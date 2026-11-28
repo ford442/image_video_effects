@@ -279,7 +279,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // ── Idea 2 (cont.): Frame-dragged C history persistence before ACES ──
     let coord = vec2<i32>(id.xy);
     let prev = textureLoad(dataTextureC, coord, 0);
-    let display = mix(acesToneMap(finalColor), prev.rgb, 0.14);
+        // Frame Drag (zoom_params.w): history weight; default 0.14 keeps the original look.
+    let frameDrag = clamp(u.zoom_params.w, 0.0, 0.5);
+    let display = mix(acesToneMap(finalColor), prev.rgb, frameDrag);
 
     // Semantic alpha: solid on surface hits and photon ring, translucent in outer void
     let ringLum = dot(photonRing, vec3<f32>(0.333));
