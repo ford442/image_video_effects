@@ -1,6 +1,7 @@
 import React, { RefObject, Suspense, lazy, useState } from 'react';
 import type { RendererManager } from '../../renderer/RendererManager';
 import type { ShaderEntry } from '../../renderer/types';
+import { ErrorBoundary } from '../ErrorBoundary';
 
 // The workspace is a separate chunk: only this button (and the flag check in the caller) ships in main.js.
 const GraphLabPanel = lazy(() => import(/* webpackChunkName: "graph-lab" */ './GraphLabPanel'));
@@ -43,6 +44,7 @@ export function GraphLabLauncher({ rendererRef, availableModes, activeSlot, setS
         Graph Lab
       </button>
       {open && (
+        <ErrorBoundary area="Graph Lab">
         <Suspense fallback={<div style={{ ...FAB_STYLE, left: 130 }}>Loading Graph Lab…</div>}>
           <GraphLabPanel
             rendererRef={rendererRef}
@@ -52,6 +54,7 @@ export function GraphLabLauncher({ rendererRef, availableModes, activeSlot, setS
             onClose={() => setOpen(false)}
           />
         </Suspense>
+        </ErrorBoundary>
       )}
     </>
   );

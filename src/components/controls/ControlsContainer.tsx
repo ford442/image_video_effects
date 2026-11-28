@@ -14,6 +14,7 @@ import { EffectCategoryPanel } from './panels/EffectCategoryPanel';
 import { ImageAutoSwitchPanel } from './panels/ImageAutoSwitchPanel';
 import { CoordinateDisplayPanel } from './panels/CoordinateDisplayPanel';
 import { AiVjStudioPanel } from './panels/AiVjStudioPanel';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { VideoSourcePanel } from './panels/VideoSourcePanel';
 import { WebcamSuggestionsPanel } from './panels/WebcamSuggestionsPanel';
 import { GenerativeSourcePanel } from './panels/GenerativeSourcePanel';
@@ -566,6 +567,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
             id: 'ai-vj', group: 'studio', title: 'AI VJ',
             keywords: 'ai vj studio vibe webcam model depth preset',
             node: (inputSource === 'image') ? (
+                <ErrorBoundary area="AI VJ" compact>
                 <AiVjStudioPanel
                     modes={modes}
                     slotParams={slotParams}
@@ -593,6 +595,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     onTriggerNextTransition={onTriggerNextTransition}
                     {...autoTransition}
                 />
+                </ErrorBoundary>
             ) : null,
         },
         {
