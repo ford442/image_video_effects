@@ -38,6 +38,7 @@ _Learn about the person you're helping. Update this as you go._
   - 2026-11-02: sent cursor/batch-36 (Cursor(2)), twelve halftone, stipple, and ink shaders (halftone through graphic-novel). `graphic-novel` is `graphic_novel.wgsl`. Notes in `docs/agents/swarm-outputs/grok-2026-11-02-batch-36/`.
   - 2026-11-02: sent cursor/batch-35 (Cursor(1)), twelve neon edge and contour shaders (neon-contour-drag through posterize-neon-edges). Notes in `docs/agents/swarm-outputs/cursor-2026-11-02-batch-35/`.
   - 2026-11-19: sent an attractor / field ten by line count (gen-lorenz-attractor through gen-wasm-hls-physarum-swarm, 263–254 lines). `dla-crystals.wgsl` is the single-pass file; the catalog id still runs the multipass graph. Notes in `docs/agents/swarm-outputs/grok-2026-11-19-attractor-field-ten/`.
+  - 2026-11-28: sent cursor/batch-59 (cursor/grok), ten dense cosmic and generative fields (stella-orbit through tensor-flow-morphological, 413–282 lines). Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-59/`.
 
 ## 2026-11-02 — cursor/batch-35 neon edge and contour (12 shaders)
 
@@ -354,6 +355,25 @@ _Learn about the person you're helping. Update this as you go._
   - gamma-ray-burst: synchrotron cooling through the cycle; jet break past 6/jetSpread. The non-compiling IQ clock-ring was removed. Spring kept.
   - gamma-ray-burst-blackbody: blast-wave shell; red cooling afterglow. Bipolar lobes kept.
 - Floor: prelude include on the eleven pasted headers; 16×16; exact C where C is read; A packing as documented; saved params exact. gamma-ray-burst left the naga known-failure list (ratchet 21).
+
+## 2026-11-28 — cursor/batch-59 cosmic and generative fields (10 shaders)
+
+- IDs: stella-orbit, gen-chronos-biomechanical-void-leviathan, gen-luminescent-aether-plasma-astro-axolotl, gen-quantum-coral-reef, gen-art-deco-sky-prismatic, audio_geometric_pulse, wolfram-data-demo, gen-luminescent-quantum-flora-symphony, nebula-gyroid, tensor-flow-morphological.
+- Per shader, the ideas actually added:
+  - stella-orbit: limb occultation; phosphor bead trail from exact C. Lattice, beads, and the breathing gamma kept.
+  - gen-chronos-biomechanical-void-leviathan: pectoral fin rays; shed starlight on misses. Wake, wear, and ampullae kept.
+  - gen-luminescent-aether-plasma-astro-axolotl: regeneration scar; current memory upstream of Current Warp. Gills, film, and eyes kept. Named params added from `x-meta`.
+  - gen-quantum-coral-reef: crevice silt; plankton afterglow. Ridges, crowns, and the existing water column kept.
+  - gen-art-deco-sky-prismatic: ziggurat setback; searchlight ghost. Cauchy fringes and the searchlight fans kept.
+  - audio_geometric_pulse: crest hold; mirror seams. Echo tunnel kept, now an exact `textureLoad`.
+  - wolfram-data-demo: limb darkening on the Airy discs; scope afterglow stored in A. Four modes kept.
+  - gen-luminescent-quantum-flora-symphony: spore settling from C.a; nectar bead. Bloom, dew, and sap kept. Named params added from `x-meta`.
+  - nebula-gyroid: Beer-Lambert fog (§12.2F); sheet veil. Five strata and the gyroid warp kept.
+  - tensor-flow-morphological: tensor-aligned element; strain inertia. Signed morphology and fringes kept.
+- Floor: `fn aces` on the eight that lacked it; exact C on all ten; A packing as documented; saved params exact where they already existed.
+- Gates: Naga 10/10, precommit 10/10, extraBuffer 0 new, dead sliders 0 new, catalogs regenerated. Vitest 2037 passed (1 skipped); two RendererManager device-loss tests failed once and passed 56/56 on re-run. `physicsLabSet2` still expects the pre-satiation physarum store; that shader was not in this batch. `npm run build` succeeded.
+- Real-GPU visual QA: external.
+
 ## 2026-10-31 — ecosystem / biological ten (10 shaders)
 
 - IDs: cyber-organic-ecosystem, gen-xeno-botanical-ecosystem, alpha-multi-state-ecosystem, gen-emergent-calligraphic-ecosystems, predator-prey, predator-prey-rgba, boids-rgba-ecosystem, digital-moss-rgba, bioluminescent, bio-touch-em.

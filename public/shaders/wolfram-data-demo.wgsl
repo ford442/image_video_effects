@@ -3,15 +3,25 @@
 //  Category: generative
 //  Features: procedural, mathematical, scientific, mouse-driven, audio-reactive, upgraded-rgba
 //  Data Source: Wolfram Alpha API
-//  Upgraded: 2026-11-08
+//  Upgraded: 2026-11-08, 2026-11-28
 //  Ideas: parastichy arms (Fibonacci 13/21 spiral families lit in phyllotaxis); Rayleigh
 //         limit twin (second Airy source at the cursor, rings fuse at 1.22 r); golden
-//         rectangle tiling (nested φ-rectangle edges behind the Fibonacci spiral)
+//         rectangle tiling (nested φ-rectangle edges behind the Fibonacci spiral);
+//         limb darkening; scope afterglow
 //  Rescues: phyllotaxis centred at uv=-0.5 (off-screen, black); mode=1.0 fell to passthrough
-//  A packing: display RGB (ACES), alpha = pattern coverage blended with input alpha
+//  A packing: A is the ACES pattern (afterglow field); writeTexture mixes it with the photo
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Wolfram Mathematical Constants
@@ -244,9 +254,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let twin = airy_disk(uv * ax, mouse * ax, radius) * (0.7 + bass * 0.5);
             let sep = length(mouse - sun_pos) / radius;
             let resolved = smoothstep(0.8, 1.22, sep);
+            // ── Idea: limb darkening — each disc is cooler toward its rim
+            let limbMain = 1.0 - 0.3 * smoothstep(0.1, 1.0, length((uv - sun_pos) * ax) / max(radius, 0.04));
+            let limbTwin = 1.0 - 0.3 * smoothstep(0.1, 1.0, length((uv - mouse) * ax) / max(radius, 0.04));
             // unresolved: warmer merged glow; resolved: twin keeps a cooler temperature
-            output_color = blackbody(temp) * airy * (1.0 + bass * 0.3)
-                         + blackbody(mix(temp - 1500.0, temp + 3000.0, resolved)) * twin;
+            output_color = blackbody(temp * mix(0.7, 1.0, limbMain)) * airy * (1.0 + bass * 0.3)
+                         + blackbody(mix(temp - 1500.0, temp + 3000.0, resolved) * mix(0.7, 1.0, limbTwin)) * twin;
             coverage = clamp(airy + twin, 0.0, 1.0);
         }
         case 2: {
@@ -274,15 +287,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     
     // Blend with input
     let blend = params.w;
-    let mapped = output_color * 1.25; // pre-exposure so ACES keeps 1.0 near white
-    let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
-    let toned = clamp((mapped * (a * mapped + b)) / (mapped * (c * mapped + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
-    let final_color = mix(input_color.rgb, toned, blend);
+    let toned = aces(output_color * 1.25);
+    // ── Idea: scope afterglow — the pattern leaves a phosphor tail; the photo does not
+    let prev = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let trailed = max(toned, prev.rgb * 0.42);
+    let final_color = mix(input_color.rgb, trailed, blend);
     let alpha = mix(input_color.a, max(coverage, 0.15), blend);
     
-    // Write output
+    // Write output. A carries the pattern field the next frame reads.
     textureStore(writeTexture, global_id.xy, vec4<f32>(final_color, alpha));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(final_color, alpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(trailed, max(coverage, 0.15)));
     
     // Pass through depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

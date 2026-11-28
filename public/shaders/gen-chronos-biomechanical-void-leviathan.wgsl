@@ -3,13 +3,22 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19
-//  Ideas: pectoral fin-membrane flutter blended into the leviathan hull; electroreceptor ampullae sparks clustered around the snout;
+//  Upgraded: 2026-10-19, 2026-11-28
+//  Ideas: pectoral fin-membrane flutter blended into the leviathan hull; electroreceptor ampullae sparks clustered around the snout; fin rays; shed starlight;
 //         polished plate wear from SDF curvature (§12.2E); seam light from step-count AO (§12.2E)
-//  A packing: ACES display RGBA; alpha = 0.9 nebula void / 0.98 hull + glow (C not read)
+//  A packing: ACES display RGBA; alpha = 0.9 nebula void / 0.98 hull + glow
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Time Offset, .y = Audio Reactivity, .z = Aurora, .w = Evolution Speed
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // --- GLOBALS & MATH ---
 const PI = 3.14159265359;
@@ -340,6 +349,13 @@ fn main(@builtin(global_invocation_id) GlobalInvocationID: vec3<u32>) {
         // so energy shows up where the armour opens (and pulses with the bass).
         let seam = smoothstep(0.08, 0.5, 1.0 - ao) * (1.0 - wear);
         col += glowCol * seam * 1.1 * (1.0 + audioReact * 1.5) * brightness;
+
+        // ── Idea: fin rays — a comb along the existing pectoral capsule
+        let finP = vec3<f32>(abs(p.x), p.y, p.z);
+        let onFin = exp(-length(finP - vec3<f32>(1.32, 0.2, 1.15)) * 2.2);
+        let finFlap = sin(time * 2.6 + p.z * 2.8);
+        let ray = pow(max(sin(finP.x * 26.0 + finFlap * 4.0), 0.0), 10.0);
+        col += vec3<f32>(0.25, 0.9, 1.0) * onFin * ray * (0.35 + audio.z * 0.2) * brightness;
     }
 
     // Add Bioluminescent Glow (Acoustic Symbiosis)
@@ -359,12 +375,12 @@ fn main(@builtin(global_invocation_id) GlobalInvocationID: vec3<u32>) {
     // Atmospheric fog
     col = mix(col, vec3<f32>(0.01, 0.02, 0.03), 1.0 - exp(-0.02 * res.dist));
 
-    // Tone mapping (ACES approx)
-    col = max(col, vec3<f32>(0.0));
-    col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14),
-        vec3<f32>(0.0), vec3<f32>(1.0));
+    col = aces(max(col, vec3<f32>(0.0)));
 
     let coord = vec2<i32>(GlobalInvocationID.xy);
+    // ── Idea: shed starlight — misses keep a decaying copy of last frame
+    let prev = textureLoad(dataTextureC, coord, 0);
+    col = max(col, prev.rgb * select(0.72, 0.0, res.hit));
     // The void nebula is part of the picture: opaque medium, full coverage on the hull
     // (HEAD's 0.04 / 0.3 composited as a pale wash).
     let alpha = clamp(select(0.9, 0.98, res.hit) + res.glow * 0.01 + res.wake_glow * 0.018, 0.0, 1.0);

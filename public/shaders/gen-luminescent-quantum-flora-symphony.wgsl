@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-13, 2026-11-19
-//  Ideas: golden-angle phyllotaxis florets on core bulb; KIFS-space petal veins + backlit translucency; stem node rings + rising sap pulse; Fresnel–Schlick dew-wet petal cuticle sheen; luminescent petal-margin aura (near-miss silhouette halo)
-//  A packing: ACES display RGB + spore accumulation in .a (C not read)
+//  Upgraded: 2026-09-13, 2026-11-19, 2026-11-28
+//  Ideas: golden-angle phyllotaxis florets on core bulb; KIFS-space petal veins + backlit translucency; stem node rings + rising sap pulse; Fresnel–Schlick dew-wet petal cuticle sheen; luminescent petal-margin aura (near-miss silhouette halo); spore settling; nectar bead
+//  A packing: ACES display RGB on writeTexture; A.a is the spore field (C.a reads it back)
 // ═══════════════════════════════════════════════════════════════════
 // History: 2026-08-03 (swarm b31, optimizer): canonical uniforms fix,
 // smooth-union SDF flora (stem + KIFS petals + core bulb), hex-tessellation
@@ -197,6 +197,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         t += m.x * 0.9;
     }
 
+    // ── Idea: spore settling — last frame's spore field decays and takes this march
+    let prevSpore = textureLoad(dataTextureC, pixel, 0).a;
+    spore = clamp(prevSpore * 0.92 + spore * 0.4, 0.0, 1.5);
+
     var col = vec3<f32>(0.0);
     if (hit) {
         let p = ro + rd * t;
@@ -234,6 +238,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         col += dew * isPetal * IDEA_4;
 
         col = mix(col, col * (0.35 + 0.65 * ph.x) + floretCol * floret * coreInt * 0.35, isCore);
+        // ── Idea: nectar bead — the innermost florets take a gold centre
+        let nectar = ph.x * (1.0 - ph.y);
+        col += vec3<f32>(1.0, 0.9, 0.45) * nectar * isCore * coreInt * 0.4;
 
         // Idea 2 — veins in KIFS fold space + backlit petal translucency
         let fp = petalFrame(p, folds, petal, twist, bass);
@@ -261,9 +268,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // 2D hex-tessellation spore field (background + halo), LOD-gated by density
     let hexD = hexBorder(uv * 6.0 + vec2<f32>(0.0, time * 0.15));
     let hexGlow = (1.0 - smoothstep(0.0, 0.06, hexD)) * sporeDensity;
-    var fft = 0.0;
-    if (arrayLength(&extraBuffer) > 40u) { fft = extraBuffer[5u + (gid.x + gid.y) % 32u]; }
-    let sporeCol = vec3<f32>(0.15, 0.7, 0.9) * (hexGlow * (0.4 + treble) + spore * (0.6 + fft * 0.5 + mids * 0.3));
+    let sporeCol = vec3<f32>(0.15, 0.7, 0.9) * (hexGlow * (0.4 + treble) + spore * (0.6 + treble * 0.35 + mids * 0.3));
     col += sporeCol * select(1.0, 0.35, hit);
     // ── Idea 5: luminescent petal-margin aura (native) ──
     // Rays that graze the bloom without landing carry its closest approach:
