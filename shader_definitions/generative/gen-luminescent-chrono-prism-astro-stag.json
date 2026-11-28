@@ -64,5 +64,43 @@
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "temporal_distortion",
+      "name": "Temporal Distortion",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 5.0,
+      "step": 0.1,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "rift_density",
+      "name": "Rift Density",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 3.0,
+      "step": 0.1,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "fractal_intensity",
+      "name": "Fractal Intensity",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.05,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "prismatic_refraction",
+      "name": "Prismatic Refraction",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 5.0,
+      "step": 0.1,
+      "mapping": "zoom_params.w"
+    }
+  ]
 }

@@ -75,5 +75,43 @@
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "cell_density",
+      "name": "Cell Density",
+      "default": 1,
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "fluid_turbulence",
+      "name": "Fluid Turbulence",
+      "default": 2.5,
+      "min": 0,
+      "max": 5,
+      "step": 0.1,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "sync_pulse",
+      "name": "Sync Pulse",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 0.1,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "disruption_radius",
+      "name": "Disruption Radius",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 2,
+      "step": 0.05,
+      "mapping": "zoom_params.w"
+    }
+  ]
 }

@@ -64,5 +64,43 @@
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "spine_density_and_length",
+      "name": "Spine Density and Length",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "audio_reactivity_multiplier",
+      "name": "Audio Reactivity Multiplier",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "bioluminescence_color_shift",
+      "name": "Bioluminescence Color Shift",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "void_fluidity_distortion",
+      "name": "Void Fluidity / Distortion",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
 }

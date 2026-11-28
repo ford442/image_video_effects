@@ -76,7 +76,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ── Idea 3: persistent drying paint canvas in C (§12.2C) ─────────────
     let prevCanvas = textureLoad(dataTextureC, coord, 0);
-    let drying = mix(0.955, 0.992, u.zoom_params.z);
+    let drying = mix(0.955, 0.992, u.zoom_params.w); // Paint Drying (was tied to Effect Strength)
     let driedCoverage = select(0.0, prevCanvas.a * drying, prevCanvas.a * drying >= 0.005);
 
     let centerSample = textureSampleLevel(readTexture, u_sampler, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);

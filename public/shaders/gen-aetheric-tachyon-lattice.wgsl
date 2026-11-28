@@ -168,12 +168,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     // Idea 4: the aura lights hits and the void alike; treble lifts it.
-    let haloAmt = halo * 0.002 * (0.7 + treble * 0.8);
+    // Aether Halo (zoom_params.w): aura gain; default 1.0 keeps the original 0.002 weight.
+    let haloAmt = halo * 0.002 * max(u.zoom_params.w, 0.0) * (0.7 + treble * 0.8);
     col += vec3<f32>(0.10, 0.55, 0.80) * haloAmt;
     coverage = clamp(coverage + haloAmt * 0.8, 0.0, 1.0);
 
     col = aces(max(col, vec3<f32>(0.0)));
-    let outCol = vec4<f32>(col, coverage);
+    // Tachyon afterglow: packets leave a fading phosphor wake in the void.
+    // Exact C readback of last frame's display RGBA; surfaces (high coverage) stay crisp.
+    let prev = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+    col = max(col, prev.rgb * 0.82 * (1.0 - coverage));
+    let outCol = vec4<f32>(col, max(coverage, prev.a * 0.82 * (1.0 - coverage)));
 
     textureStore(writeTexture, id.xy, outCol);
     textureStore(writeDepthTexture, id.xy, vec4<f32>(out_depth, 0.0, 0.0, 0.0));
