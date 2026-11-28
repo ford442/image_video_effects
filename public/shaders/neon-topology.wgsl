@@ -15,6 +15,12 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: x=LineDensity, y=HeightScale, z=MouseForce, w=GlowStrength
 
 const PI:  f32 = 3.14159265358979323846;
@@ -152,7 +158,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let finalAlpha = clamp(mix(bgSample.a, 1.0, intensity * lineWithMajor * 0.7) * edgeMask
                            + phantomLine * 0.2 + quakeGlow * 0.3, 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(final_color, finalAlpha));
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(final_color), finalAlpha));
     textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(final_color, finalAlpha));
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

@@ -78,3 +78,4 @@ coverage/
 
 # Local deploy hash manifests
 .deploy_app_manifest*.json
+build-*.tar.gz

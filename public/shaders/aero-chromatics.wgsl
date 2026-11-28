@@ -15,6 +15,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // Aero Chromatics
 // P1: Wind Speed / Force
 // P2: Decay Rate (Tail length)
@@ -182,7 +188,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let trail = vec4<f32>(finalColor, finalAlpha);
     let aOut = select(trail, vec4<f32>(windSource, 7.0, frameT), isStateTexel);
     textureStore(dataTextureA, vec2<i32>(global_id.xy), aOut);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), trail);
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(trail.rgb), trail.a));
 
     // Pass depth
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));

@@ -15,6 +15,12 @@
 //  A packing: display RGBA (afterglow-blended), C read back for temporal memory
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: .x = Point Density, .y = Rotation Speed, .z = Point Size, .w = Color Shift
 
 // --- CONSTANTS ---
@@ -269,9 +275,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let ambient = palette(min_dist, color_shift) * exp(-min_dist * 2.0) * glow_intensity;
     col += ambient * 0.2 * (1.0 + treble * 0.6);
 
-    // Tone mapping (simple exposure/ACES fit approx)
+    // Exposure; ACES is applied once, on the display store (A keeps linear history).
     col = col * 1.5;
-    col = col / (1.0 + col);
 
     // Idea 2: bioluminescent afterglow. dataTextureA/C now carry the real
     // display history (previously a dead binding), so recently-lit regions
@@ -291,7 +296,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let lum = dot(trailed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let alpha = clamp(lum * 1.4, 0.15, 1.0);
 
-    textureStore(writeTexture, id, vec4<f32>(trailed, alpha));
+    textureStore(writeTexture, id, vec4<f32>(acesToneMap(trailed), alpha));
     textureStore(dataTextureA, id, vec4<f32>(trailed, alpha));
 
     let depth_norm = clamp(d0 / MAX_DIST, 0.0, 1.0);

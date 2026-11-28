@@ -115,7 +115,7 @@ fn metallicColor(normal: vec2<f32>, lightDir: vec2<f32>, viewDir: vec2<f32>, bas
 }
 
 // Tone mapping
-fn toneMap(x: vec3<f32>) -> vec3<f32> {
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let v = max(x, vec3<f32>(0.0));
     return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
@@ -216,7 +216,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color *= 1.0 + bass * 0.15;
 
     // Tone mapping
-    color = toneMap(color * 2.0);
+    color = acesToneMap(color * 2.0);
 
     // Vignette
     let vignette = 1.0 - length(uv - 0.5) * 0.4;

@@ -278,5 +278,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     textureStore(writeTexture, pixel, vec4<f32>(trail, alpha));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, pixel, vec4<f32>(trail, bass));
-    textureStore(dataTextureB, pixel, vec4<f32>(col, bloom));
+    // B write removed: single-pass, A→C copy wins, B was never read (pass2-stores).
 }

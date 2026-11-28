@@ -12,6 +12,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // ASCII Lens
 // Param 1: Lens Radius (0.0 to 1.0)
 // Param 2: Grid Density (High values = smaller chars)
@@ -245,7 +251,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let displayColor = vec4<f32>(finalColor, finalAlpha);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), displayColor);
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(displayColor.rgb), displayColor.a));
     // dataTextureA = display RGBA, except texel (0,0): cursor-glide state (Rescue R1).
     // The display pixel at (0,0) still goes to writeTexture above.
     var aOut = displayColor;

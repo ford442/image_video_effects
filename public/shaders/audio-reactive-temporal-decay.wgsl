@@ -10,6 +10,12 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: x=DecayBase, y=AudioDrive, z=BinLo, w=BinHi
 
 // Return normalised [0,1] magnitude for FFT bin `idx` (0-127).
@@ -227,7 +233,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let display = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
   let alpha = clamp(blended.a + energy * 0.1, 0.0, 1.0);
 
-  textureStore(writeTexture, global_id.xy, vec4<f32>(display, alpha));
+  textureStore(writeTexture, global_id.xy, vec4<f32>(acesToneMap(display), alpha));
 
   // Pass-through depth
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
