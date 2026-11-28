@@ -3,8 +3,8 @@
 //  Category: distortion
 //  Features: voronoi shards, rotation, internal fractures, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-08
-//  Ideas: rutile silk needles; pointer-lit star asterism; rotation pleochroism; conchoidal shell ridges; total-internal-reflection rim; dispersive fire flashes
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: rutile silk needles; pointer-lit star asterism; rotation pleochroism; conchoidal shell ridges; total-internal-reflection rim; dispersive fire flashes; hexagonal growth colour zoning (Beer-Lambert, §12.2F); birefringent facet doubling
 //  A packing: ACES display RGBA (rgb = shaded shard colour, a = transmission alpha)
 // ═══════════════════════════════════════════════════════════════
 // Simulates fractured gemstone with variable purity/transmission. Each
@@ -146,9 +146,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let f_st = fract(st);
     let px = scale / resolution.y;          // one pixel in st units
 
-    // Voronoi / Cellular logic
-    var m_dist = 1.0;
-    var second_dist = 1.0;
+    // Voronoi / Cellular logic. F1/F2 start far away: an animated point can sit
+    // more than 1 cell from the pixel, and HEAD's 1.0 start left ~6 % of pixels
+    // with a clamped F2 (false facet edges) and ~0.2 % with no owning shard.
+    var m_dist = 8.0;
+    var second_dist = 8.0;
     var m_point = vec2<f32>(0.0);
     var cell_id = vec2<f32>(0.0);
     var m_rel = vec2<f32>(0.0);             // pixel minus cell centre (st)
@@ -208,34 +210,47 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     var color = vec3<f32>(r, g, b);
 
-    // ═══════════════════════════════════════════════════════════════
-    // Idea 3 — pleochroism: the shard's crystal c-axis is a per-cell hash
-    // plus its rotation angle; body tint swings between two hues (iolite:
-    // violet-blue vs honey) by cos(2θ). Strength follows IOR (zoomParam2).
-    // ═══════════════════════════════════════════════════════════════
+    // Per-cell fracture amount, purity (inverse of fracture) and optical path
+    // length through the shard (longer near edges).
+    let cellFracture = hash21(cell_id);
+    let effectiveFracture = fractureDensity * (0.5 + 0.5 * cellFracture);
+    let purity = 1.0 - effectiveFracture;
+    let pathLength = mix(0.05, 0.4, m_dist) / max(purity, 0.1);
+
+    // Shard c-axis (per-cell hash plus its rotation angle).
     let axisAngle = hash21(cell_id + vec2<f32>(19.1, 7.3)) * PI + rotAngle;
     let pleoMix = 0.5 + 0.5 * cos(2.0 * axisAngle);
-    let pleoHue = mix(vec3<f32>(0.80, 0.84, 1.10), vec3<f32>(1.08, 0.97, 0.78), pleoMix);
     let pleoStrength = 0.3 + 0.45 * iorMix;
+
+    // ── Idea 8: birefringent facet doubling ──────────────────────────────
+    // An anisotropic gem splits the view into two rays. The extraordinary ray
+    // lands displaced along the projected c-axis (further for higher IOR and a
+    // longer path) and carries the OTHER pleochroic colour, so image edges
+    // inside a clean shard double with a two-tone fringe. Shards viewed near
+    // their optic axis (low inclination) barely double.
+    let cAxis = vec2<f32>(cos(axisAngle), sin(axisAngle));
+    let inclination = hash21(cell_id + vec2<f32>(41.3, 2.7));
+    let split = (0.011 + 0.022 * iorMix) * (0.6 + 1.2 * min(pathLength, 0.8)) * (0.3 + 0.7 * inclination);
+    let eUV = clamp(sampleUV + cAxis * split / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0));
+    let eHue = mix(vec3<f32>(1.10, 0.97, 0.76), vec3<f32>(0.78, 0.86, 1.14), pleoMix);
+    let eRay = textureSampleLevel(readTexture, u_sampler, eUV, 0.0).rgb * eHue;
+    color = mix(color, eRay, 0.5 * clamp(purity, 0.0, 1.0) * smoothstep(0.0, 0.5, inclination));
+
+    // ═══════════════════════════════════════════════════════════════
+    // Idea 3 — pleochroism: body tint swings between two hues (iolite:
+    // violet-blue vs honey) by cos(2θ) of the c-axis. Strength follows IOR
+    // (zoomParam2).
+    // ═══════════════════════════════════════════════════════════════
+    let pleoHue = mix(vec3<f32>(0.80, 0.84, 1.10), vec3<f32>(1.08, 0.97, 0.78), pleoMix);
     color *= mix(vec3<f32>(1.0), pleoHue, pleoStrength);
 
     // ═══════════════════════════════════════════════════════════════
     // Physical Transmission & Fracture Effects
     // ═══════════════════════════════════════════════════════════════
     
-    // Per-cell fracture amount
-    let cellFracture = hash21(cell_id);
-    let effectiveFracture = fractureDensity * (0.5 + 0.5 * cellFracture);
-    
-    // Purity: inverse of fracture
-    let purity = 1.0 - effectiveFracture;
-    
     // Distance from cell center affects angle
     let cosTheta = 1.0 - m_dist; // Approximate
     let fresnel = fresnelSchlick(clamp(cosTheta, 0.0, 1.0), F0);
-    
-    // Path length (longer near edges)
-    let pathLength = mix(0.05, 0.4, m_dist) / max(purity, 0.1);
     
     // Absorption increases with fractures
     let absorptionCoeff = mix(0.2, 4.0, effectiveFracture);
@@ -259,6 +274,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let crystal = rot2(rotAngle);
     let Lc = crystal * L;
     let pc = crystal * m_rel;
+
+    // ── Idea 7: hexagonal growth colour zoning (Beer-Lambert, §12.2F) ────
+    // Corundum and quartz grow in hexagonal shells, richer or poorer in the
+    // colouring ion, and only some stones show it. The shells sit on the same
+    // three axes as the silk. Each channel is absorbed by exp(-k · zone ·
+    // path); k follows the shard's pleochroic axis (violet-blue stones eat
+    // red/green, honey eats blue). `zone` swings about 0, so the mean
+    // brightness stays put.
+    let gp = pc - (hash22(cell_id + vec2<f32>(11.9, 5.3)) - 0.5) * 0.5;
+    let hexR = max(abs(gp.x), max(abs(dot(gp, vec2<f32>(0.5, 0.8660254))),
+                                  abs(dot(gp, vec2<f32>(-0.5, 0.8660254)))));
+    let zoneFreq = 2.2 + 1.8 * hash21(cell_id + vec2<f32>(8.2, 23.4));
+    let zonePhase = 6.2831853 * (hexR * zoneFreq + cellHash.x * 7.0);
+    let zoneWave = sin(zonePhase) + 0.6 * sin(zonePhase * 2.3 + 2.0);  // uneven shell widths
+    let zoneAA = smoothstep(4.0, 9.0, 1.0 / max(px * zoneFreq * 2.3, 1e-4)); // fade when shells near pixel size
+    let zoned = smoothstep(0.2, 0.65, hash21(cell_id + vec2<f32>(27.5, 13.1)));
+    let zone = (smoothstep(-0.7, 0.9, zoneWave) - 0.5) * zoned * zoneAA;
+    let zoneK = mix(vec3<f32>(0.90, 0.75, 0.12), vec3<f32>(0.08, 0.40, 1.00), pleoMix);
+    let zonePath = 0.55 + 1.2 * min(pathLength, 0.8);
+    color *= exp(-zoneK * (zone * zonePath * (0.35 + 0.85 * pleoStrength)));
 
     // Idea 1 — rutile silk needles (density rises with fractureDensity).
     let needleDensity = 0.25 + 0.6 * fractureDensity;

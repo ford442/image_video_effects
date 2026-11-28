@@ -2,16 +2,28 @@
 //  Live Studio Tab
 //  Category: generative
 //  Features: broadcast-overlay, audio-visualizer, video-preview,
-//            scanlines, waveform-scopes, upgraded-rgba, chromatic
+//            scanlines, waveform-scopes, upgraded-rgba, chromatic,
+//            audio-reactive, mouse-driven
 //  Complexity: Medium
 //  Created: 2026-06-28
-//  Upgraded: 2026-11-09
-//  Ideas: Running Timecode Readout, Lower-Third Slide-In, Tape Dropout Tears
+//  Upgraded: 2026-11-09, 2026-11-28
+//  Ideas: Running Timecode Readout, Lower-Third Slide-In, Tape Dropout Tears, programme waveform monitor (IRE luma trace), programme vectorscope (Cb/Cr traces, 75% bar targets, skin-tone line)
+//  A packing: display RGB × 0.95, a = 0.95 (read back as the colour ghost)
+//  ACES: emitted overlay light only (tally, VU, scope phosphor, border
+//        glow, dropout flash), screen-composited. The programme video is
+//        never tone-mapped, so it is not re-graded.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
 
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
+
+const LUMA709 = vec3<f32>(0.2126, 0.7152, 0.0722);
+const INSTRUMENT_BEZEL = vec3<f32>(0.012, 0.018, 0.026);
+
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 fn hash21(p: vec2<f32>) -> f32 {
   return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
@@ -155,6 +167,76 @@ fn drawVectorScope(uv: vec2<f32>, pos: vec2<f32>, radius: f32, audio: f32, time:
   return col;
 }
 
+// ── Idea 4: programme waveform monitor ───────────────────────────────
+// What a real WFM shows: for each column of the picture, where its pixels
+// sit on the 0-100 IRE luma scale. 20 rows are measured per column; rows
+// that agree stack up into the hot phosphor core. q is scope-local, y up,
+// in [-0.5, 0.5]; hPx is the scope height in pixels.
+fn programWaveform(q: vec2<f32>, hPx: f32) -> f32 {
+  if (abs(q.x) >= 0.5 || abs(q.y) >= 0.5) { return 0.0; }
+  var acc = 0.0;
+  for (var j: i32 = 0; j < 20; j++) {
+    let suv = vec2<f32>(q.x + 0.5, (f32(j) + 0.5) / 20.0);
+    let ire = clamp(dot(textureSampleLevel(readTexture, u_sampler, suv, 0.0).rgb, LUMA709), 0.0, 1.0);
+    let d = (q.y - (ire - 0.5) * 0.86) * hPx;
+    acc += exp(-d * d * 0.7);
+  }
+  return acc;
+}
+
+// BT.709 colour-difference pair (Cb right, Cr up).
+fn chroma709(c: vec3<f32>) -> vec2<f32> {
+  return vec2<f32>(dot(c, vec3<f32>(-0.1146, -0.3854, 0.5)), dot(c, vec3<f32>(0.5, -0.4542, -0.0458)));
+}
+
+// ── Idea 5: programme vectorscope (trace) ────────────────────────────
+// 24 picture samples plotted in Cb/Cr and joined in a serpentine, so the
+// beam sweeps between neighbouring colours the way a real vector trace
+// does. q is in radius units (y up), rPx the radius in pixels.
+fn programVectors(q: vec2<f32>, rPx: f32, gain: f32) -> f32 {
+  if (dot(q, q) >= 1.0) { return 0.0; }
+  var acc = 0.0;
+  var prev = vec2<f32>(0.0);
+  for (var k: i32 = 0; k < 24; k++) {
+    let row = k / 6;
+    let colI = select(k % 6, 5 - k % 6, (row & 1) == 1);
+    let suv = (vec2<f32>(f32(colI), f32(row)) + 0.5) / vec2<f32>(6.0, 4.0);
+    let v = chroma709(textureSampleLevel(readTexture, u_sampler, suv, 0.0).rgb) * gain;
+    let dp = (q - v) * rPx;
+    acc += exp(-dot(dp, dp) * 0.35);
+    if (k > 0) {
+      let ab = v - prev;
+      let h = clamp(dot(q - prev, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+      let ds = (q - prev - ab * h) * rPx;
+      acc += 0.28 * exp(-dot(ds, ds) * 0.9);
+    }
+    prev = v;
+  }
+  return acc;
+}
+
+// ── Idea 5: vectorscope graticule — the six 75 % colour-bar target boxes
+// and the skin-tone (I) line at 123°. Returns paint colour and coverage.
+fn vectorGraticule(q: vec2<f32>, rPx: f32, gain: f32) -> vec4<f32> {
+  if (dot(q, q) >= 1.0) { return vec4<f32>(0.0); }
+  var bars = array<vec3<f32>, 6>(
+    vec3<f32>(0.75, 0.0, 0.0), vec3<f32>(0.75, 0.75, 0.0), vec3<f32>(0.0, 0.75, 0.0),
+    vec3<f32>(0.0, 0.75, 0.75), vec3<f32>(0.0, 0.0, 0.75), vec3<f32>(0.75, 0.0, 0.75));
+  var paint = vec4<f32>(0.0);
+  for (var i: i32 = 0; i < 6; i++) {
+    let bar = bars[i];
+    let d = abs(q - chroma709(bar) * gain);
+    let box = abs(max(d.x, d.y) - 0.075) * rPx;
+    let cov = (1.0 - smoothstep(0.5, 1.4, box)) * 0.85;
+    if (cov > paint.a) { paint = vec4<f32>(bar + 0.2, cov); }
+  }
+  let skin = vec2<f32>(-0.5446, 0.8387);
+  let along = clamp(dot(q, skin), 0.0, 0.95);
+  let line = (1.0 - smoothstep(0.4, 1.2, length(q - skin * along) * rPx)) * 0.55;
+  if (line > paint.a) { paint = vec4<f32>(0.85, 0.62, 0.45, line); }
+  return paint;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = vec2<u32>(u32(u.config.z), u32(u.config.w));
@@ -192,8 +274,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tearShift = (hash12(tearRow + tearSlot * 7.0) - 0.5) * 0.12 * tearOn;
   let vuv = vec2<f32>(fract(uv.x + tearShift), uv.y);
 
-  // Base video
+  // Base video, with chroma separation (glitch effect). The split is taken
+  // BEFORE grade and scanlines: HEAD replaced R and B afterwards, so the
+  // Scanline slider only ever darkened green.
+  let glitch = sin(time * 12.0) * sin(time * 7.3) * glitchAmount * bass;
   var col = textureSampleLevel(readTexture, u_sampler, vuv, 0.0).rgb;
+  col.r = textureSampleLevel(readTexture, u_sampler, vuv + vec2<f32>(glitch * 0.01, 0.0), 0.0).r;
+  col.b = textureSampleLevel(readTexture, u_sampler, vuv - vec2<f32>(glitch * 0.01, 0.0), 0.0).b;
 
   // Aspect ratio
   let aspect = res.x / res.y;
@@ -213,26 +300,60 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let scanline = sin(uv.y * res.y * 0.7) * 0.5 + 0.5;
   col = col * (1.0 - scanlineIntensity * scanline * 0.3);
 
-  // ─── Chroma Separation (glitch effect) ───
-  let glitch = sin(time * 12.0) * sin(time * 7.3) * glitchAmount * bass;
-  let rShift = textureSampleLevel(readTexture, u_sampler, vuv + vec2<f32>(glitch * 0.01, 0.0), 0.0).r;
-  let bShift = textureSampleLevel(readTexture, u_sampler, vuv - vec2<f32>(glitch * 0.01, 0.0), 0.0).b;
-  col = vec3<f32>(rShift, col.g, bShift);
-  // dropout streak: thin bright line with noise along the torn band
+  // dropout streak: thin bright line with noise along the torn band. It is
+  // signal light, so it is HDR (hot and dim cells) and tone-mapped.
   let streak = tearOn * step(0.82, hash21(vec2<f32>(floor(uv.x * 90.0), tearRow + tearSlot)));
-  col = mix(col, vec3<f32>(0.92), streak * 0.7);
+  let flashHeat = 0.8 + 3.0 * hash21(vec2<f32>(floor(uv.x * 90.0) + 31.0, tearRow - tearSlot));
+  if (streak > 0.0) { col = mix(col, acesToneMap(vec3<f32>(0.95, 1.0, 1.08) * flashHeat), 0.7); }
+
+  // ─── Instrument geometry ───
+  // Dark bezels behind every light-emitting readout. HEAD composited them
+  // with max(), so on bright video the tally, meters and scopes vanished.
+  // HEAD also centred the treble meter past the right edge and let the
+  // vectorscope hang off the bottom.
+  let livePos = vec2<f32>(0.08 * aspect, 0.92);
+  let vuPos = vec2<f32>(aspect * 0.895, 0.55);
+  let wavePos = vec2<f32>(aspect * 0.15, 0.18);
+  let waveSize = vec2<f32>(0.22 * aspect, 0.15);
+  let vecPos = vec2<f32>(aspect * 0.78, 0.19);
+  let vecR = min(0.12 * aspect, 0.165);
+
+  let tallyPlate = rect(uvAspect, vec2<f32>((0.03 * aspect + livePos.x + 0.012) * 0.5, 0.92),
+                        vec2<f32>(livePos.x - 0.03 * aspect + 0.052, 0.042));
+  let vuPlate = rect(uvAspect, vuPos + vec2<f32>(0.035 * aspect, 0.0), vec2<f32>(0.102 * aspect, 0.38));
+  let wavePlate = rect(uvAspect, wavePos, waveSize + vec2<f32>(0.012));
+  let vecPlate = length(uvAspect - vecPos) - vecR;
+  let bezel = 1.0 - smoothstep(0.0, 0.003, min(min(tallyPlate, vuPlate), min(wavePlate, vecPlate)));
+  col = mix(col, INSTRUMENT_BEZEL, bezel * 0.78 * overlayOpacity);
+
+  // Waveform monitor graticule: 0 / 50 / 100 IRE
+  let waveQ = (uvAspect - wavePos) / waveSize;
+  let hPx = waveSize.y * res.y;
+  if (abs(waveQ.x) < 0.5) {
+    let ireLine = min(abs(waveQ.y), abs(abs(waveQ.y) - 0.43)) * hPx;
+    let ireCov = (1.0 - smoothstep(0.3, 1.1, ireLine)) * step(abs(waveQ.y), 0.47);
+    col = mix(col, vec3<f32>(0.45, 0.5, 0.3), ireCov * 0.4 * overlayOpacity);
+  }
+  // Vectorscope graticule (Scope Scale is the vector gain, targets track it)
+  let vecQ = (uvAspect - vecPos) / vecR;
+  let rPx = vecR * res.y;
+  let vecGain = 1.3 * scopeScale;
+  let grat = vectorGraticule(vecQ, rPx, vecGain);
+  col = mix(col, grat.rgb, grat.a * overlayOpacity);
+  col = mix(col, vec3<f32>(0.3), (1.0 - smoothstep(0.0, 0.003, abs(vecPlate))) * 0.5 * overlayOpacity);
+  // VU meters (right side): unlit segments are glass, lit ones emit below
+  let vuBass = drawVUMeter(uvAspect, vuPos, 0.025 * aspect, 0.35, bass * scopeScale);
+  let vuMid = drawVUMeter(uvAspect, vuPos + vec2<f32>(0.035 * aspect, 0.0), 0.025 * aspect, 0.35, mid * scopeScale);
+  let vuTreble = drawVUMeter(uvAspect, vuPos + vec2<f32>(0.07 * aspect, 0.0), 0.025 * aspect, 0.35, treble * scopeScale);
+  let vu = max(vuBass, max(vuMid, vuTreble));
+  col = max(col, min(vu, vec3<f32>(0.08)) * overlayOpacity);
 
   // ─── LIVE indicator (top-left) ───
-  let livePos = vec2<f32>(0.08 * aspect, 0.92);
   let liveText = drawLiveText(uvAspect, livePos, 0.06);
   let liveBlink = 0.7 + 0.3 * sin(time * 6.0);
-  let liveCol = vec3<f32>(0.9, 0.1, 0.1) * liveText * liveBlink;
   // Red dot
   let dotDist = length(uvAspect - vec2<f32>(0.03 * aspect, 0.92)) - 0.008;
   let liveDot = 1.0 - smoothstep(0.0, 0.003, dotDist);
-  let dotCol = vec3<f32>(1.0, 0.0, 0.0) * liveDot * liveBlink;
-  col = max(col, liveCol);
-  col = max(col, dotCol);
 
   // ─── Timecode display (bottom center) ───
   let tcY = 0.06;
@@ -264,24 +385,33 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let txt = inLt * step(0.09 * aspect, uvAspect.x) * glyphGap * (row1 * glyphOn + row2 * 0.6);
   col = mix(col, vec3<f32>(0.95), txt * overlayOpacity);
 
-  // ─── VU Meters (right side) ───
-  let vuPos = vec2<f32>(aspect * 0.94, 0.55);
-  let vuBass = drawVUMeter(uvAspect, vuPos, 0.025 * aspect, 0.35, bass * scopeScale);
-  let vuMid = drawVUMeter(uvAspect, vuPos + vec2<f32>(0.035 * aspect, 0.0), 0.025 * aspect, 0.35, mid * scopeScale);
-  let vuTreble = drawVUMeter(uvAspect, vuPos + vec2<f32>(0.07 * aspect, 0.0), 0.025 * aspect, 0.35, treble * scopeScale);
-  col = max(col, vuBass * overlayOpacity);
-  col = max(col, vuMid * overlayOpacity);
-  col = max(col, vuTreble * overlayOpacity);
+  // ─── Emitted light (HDR) ───
+  // Lamp and phosphor colours are squared into linear light and driven past
+  // 1.0; ACES rolls the hot cores toward white while the skirts keep colour.
+  var emit = max(vu * vu - 0.01, vec3<f32>(0.0)) * 1.5;
 
-  // ─── Waveform Scope (bottom-left) ───
-  let wavePos = vec2<f32>(aspect * 0.15, 0.18);
-  let waveCol = drawWaveform(uvAspect, wavePos, 0.22 * aspect, 0.15, bass * 2.0, time);
-  col = max(col, waveCol * overlayOpacity);
+  // Waveform Scope (bottom-left): audio trace + programme IRE trace (Idea 4)
+  let waveCol = drawWaveform(uvAspect, wavePos, waveSize.x, waveSize.y, bass * 2.0, time);
+  emit += waveCol * waveCol * 2.0;
+  emit += vec3<f32>(0.30, 1.0, 0.36) * (programWaveform(waveQ, hPx) * 0.38);
 
-  // ─── Vector Scope (bottom-right) ───
-  let vecPos = vec2<f32>(aspect * 0.78, 0.18);
-  let vecCol = drawVectorScope(uvAspect, vecPos, 0.12 * aspect, mid, time);
-  col = max(col, vecCol * overlayOpacity);
+  // Vector Scope (bottom-right): audio rose + programme chroma trace (Idea 5)
+  let vecCol = drawVectorScope(uvAspect, vecPos, vecR, mid, time);
+  emit += vecCol * vecCol * 2.0;
+  emit += vec3<f32>(0.62, 1.0, 0.70) * (programVectors(vecQ, rPx, vecGain) * 0.7);
+
+  emit *= overlayOpacity;
+  // tally lamp and its lettering
+  emit += vec3<f32>(1.0, 0.045, 0.03) * (max(liveText, liveDot) * liveBlink * 2.6);
+
+  // ─── Audio-reactive border glow ───
+  let edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+  let borderGlow = exp(-edgeDist * 20.0) * bass * 0.3;
+  emit += vec3<f32>(0.3, 0.1, 0.5) * borderGlow;
+
+  // Screen the tone-mapped light over the picture: where nothing emits the
+  // pixel is left exactly as it was.
+  col += max(vec3<f32>(1.0) - col, vec3<f32>(0.0)) * acesToneMap(max(emit, vec3<f32>(0.0)));
 
   // ─── Safe Area Lines (overlay) ───
   let safeOuter = rect(uvAspect, vec2<f32>(aspect * 0.5, 0.5), vec2<f32>(aspect * 0.95, 0.92));
@@ -301,11 +431,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // HEAD bug: the old difference of smoothsteps was negative everywhere (darkening via mix weight < 0).
   let statusBar = 1.0 - smoothstep(0.012, 0.02, ov.y);
   col = mix(col, vec3<f32>(0.1, 0.1, 0.12), statusBar * 0.8);
-
-  // ─── Audio-reactive border glow ───
-  let edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-  let borderGlow = exp(-edgeDist * 20.0) * bass * 0.3;
-  col = col + vec3<f32>(0.3, 0.1, 0.5) * borderGlow;
 
   // ─── Temporal feedback (ghost trails) ───
   let prev = textureLoad(dataTextureC, coord, 0).rgb;

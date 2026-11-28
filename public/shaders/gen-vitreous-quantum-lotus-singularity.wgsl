@@ -5,8 +5,8 @@
 //  Upgrade: canonical uniforms fix, slider mapping fix, thin-film
 //           iridescent glass petals, per-petal cell variation, radial
 //           vein inlay, 3-point lighting + Fresnel, ACES, real depth.
-//  Upgraded: 2026-11-08
-//  Ideas: petal torsion chirality bands; photon-sphere shear arcs; quantum fluctuation core; pistil stamen filaments; lotus-effect dew beads (refracting bead lenses with key-light caustic); gravitational redshift of petal light near the singularity
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: petal torsion chirality bands; photon-sphere shear arcs; quantum fluctuation core; pistil stamen filaments; lotus-effect dew beads (refracting bead lenses with key-light caustic); gravitational redshift of petal light near the singularity; lotus receptacle carpel pits on a golden-angle spiral (12.2E Golden-angle layout); singularity light piped through the glass petals by total internal reflection (12.2F Snell)
 //  A packing: raw normal/material fields in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -17,6 +17,14 @@ const PI: f32 = 3.14159265359;
 const MAX_STEPS: i32 = 120;
 const MAX_DIST: f32 = 100.0;
 const SURF_DIST: f32 = 0.001;
+const STAMENS: f32 = 28.0;
+const CARPELS: i32 = 21;
+const GOLDEN_ANGLE: f32 = 2.39996323;
+
+// Rotations that are constant over a frame, built once per invocation.
+var<private> spinZ: mat2x2<f32>;
+var<private> spinX: mat2x2<f32>;
+var<private> foldTurn: mat2x2<f32>;
 
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -49,30 +57,72 @@ fn thinFilm(dot_nv: f32, film: f32, time: f32) -> vec3<f32> {
     return mix(vec3<f32>(r, g, b), vec3<f32>(0.6, 0.3, 1.0), 0.25) * vec3<f32>(0.8, 1.05, 1.2);
 }
 
-// Distance map: returns vec2(distance, materialId) — 1=petals, 2=singularity
-fn map(p_in: vec3<f32>) -> vec2<f32> {
-    var p = p_in;
+// The flower's two slow spins (applied to directions as well as positions).
+fn lotusRotate(v: vec3<f32>) -> vec3<f32> {
+    let q = vec3<f32>(spinZ * v.xy, v.z);
+    return vec3<f32>(q.x, spinX * q.yz);
+}
 
+// World → flower frame. Surface ornament is evaluated here so that it turns and
+// travels with the petals instead of staying fixed on screen.
+fn lotusLocal(p: vec3<f32>) -> vec3<f32> {
     // Spacetime distortion & mouse interaction
     // Rescue: was p -= mouse*3, which parked the bloom in the bottom-right
     // corner at the idle cursor (0.5,0.5). Centre on the idle cursor instead.
     let mouse = u.zoom_config.yz;
-    p -= vec3<f32>((mouse.x - 0.5) * 1.5, (0.5 - mouse.y) * 1.5, 0.0);
+    return lotusRotate(p - vec3<f32>((mouse.x - 0.5) * 1.5, (0.5 - mouse.y) * 1.5, 0.0));
+}
 
+// Gravitational stretch of the flower frame around the singularity.
+fn lotusWarp(l: f32, mass: f32) -> f32 {
+    return mix(1.0, 1.0 + (mass / (l * l + 0.1)), 0.2);
+}
+
+// Idea 2: pistil stamen filaments — a crown of filaments with anther beads
+// standing off the core on both faces (warped space). Returns
+// vec2(distance, 0 at the root .. 1 on the anther).
+fn stamenField(p: vec3<f32>, ang: f32, coreR: f32) -> vec2<f32> {
+    let sector = PI * 2.0 / STAMENS;
+    let idx = floor(ang / sector + 0.5);
+    let dA = ang - idx * sector;
+    let r = length(p.xy);
+    // |dA| <= sector/2 ≈ 0.11, so the small-angle forms save two trig calls per step
+    let q = vec3<f32>(r * (1.0 - 0.5 * dA * dA), r * dA, abs(p.z));
+    let phase = fract(u.config.x * 0.2 + ((idx + STAMENS) % STAMENS) * 0.381966);
+    let sway = (abs(phase * 2.0 - 1.0) - 0.5) * 0.08;
+    // Root on the core, a fixed length beyond it (a big core grows no spikes).
+    let root = vec3<f32>(coreR * 0.95, 0.0, coreR * 0.45);
+    let tip = root + vec3<f32>(0.25, sway * 0.6, 0.22);
+    // (stamenBound below must enclose root..tip plus the anther radius)
+    let pa = q - root;
+    let ba = tip - root;
+    let h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+    let filament = length(pa - ba * h) - 0.018;
+    let anther = length(q - tip) - 0.036;
+    return vec2<f32>(min(filament, anther), select(h * 0.8, 1.0, anther < filament));
+}
+
+// Lower bound on the distance to the whole crown: a ring-shaped box in (r, |z|).
+fn stamenBound(p: vec3<f32>, coreR: f32) -> f32 {
+    let rz = vec2<f32>(length(p.xy), abs(p.z));
+    let lo = vec2<f32>(coreR * 0.95, coreR * 0.45) - 0.04;
+    let hi = vec2<f32>(coreR * 0.95 + 0.29, coreR * 0.45 + 0.26);
+    let d = max(lo - rz, rz - hi);
+    return max(d.x, d.y);
+}
+
+// Distance map: returns vec2(distance, materialId) — 1=petals, 2=singularity, 3=stamens
+fn map(p_in: vec3<f32>) -> vec2<f32> {
+    var p = lotusLocal(p_in);
     let time = u.config.x;
-    p = vec3<f32>(rot(time * 0.1) * p.xy, p.z);
-    p = vec3<f32>(p.x, rot(time * 0.05) * p.yz);
 
     // Sliders are RAW values (see JSON defaults)
     let petalComplexity = clamp(u.zoom_params.x, 1.0, 10.0);
     let singularityMass = clamp(u.zoom_params.y, 0.1, 5.0);
 
     // Gravitational singularity warping
-    let l = length(p);
-    if (l > 0.0) {
-        let warp = 1.0 + (singularityMass / (l * l + 0.1));
-        p = p * mix(1.0, warp, 0.2);
-    }
+    let warpScale = lotusWarp(length(p), singularityMass);
+    p = p * warpScale;
 
     // Central Singularity Sphere
     // Idea 1: quantum fluctuation core
@@ -83,7 +133,8 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     let singularity = length(p) - (singularityMass * 0.5) + quantumFluct;
 
     // Polar folding for lotus petals
-    var a = atan2(p.y, p.x);
+    let polar = atan2(p.y, p.x);
+    var a = polar;
     let r = length(p.xy);
 
     let petals = petalComplexity * 2.0;
@@ -102,7 +153,7 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     for (var i = 0; i < iterations; i++) {
         fp.x = abs(fp.x) - 0.5 * scale;
         fp.y = fp.y - 0.2 * scale;
-        fp = vec3<f32>(rot(0.2) * fp.xy, fp.z);
+        fp = vec3<f32>(foldTurn * fp.xy, fp.z);
         // Idea 1: alternating chirality torsion along petal depth.
         let chir = select(-1.0, 1.0, (i & 1) == 0);
         let twist = chir * fp.z * (0.22 + singularityMass * 0.05);
@@ -123,10 +174,15 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
 
     let combined = smin(d, singularity, 0.5);
     
-    // Idea 2: pistil stamen filaments
-    let stamenAng = atan2(p.y, p.x) * 8.0;
-    let stamenRad = length(p.xy);
-    let stamen = max(abs(fract(stamenAng) - 0.5) * 0.1, abs(p.z) - 0.5) + abs(stamenRad - 0.4) * 0.5;
+    // HEAD's stamen SDF was a non-negative field zero only on lines inside the
+    // core, so no ray ever hit it. Bounding sphere first, real geometry near it.
+    let coreR = singularityMass * 0.5;
+    // The warp stretches distances; undo it so rays do not step over the
+    // thin filaments. Skip the crown when its bound is behind the flower.
+    var stamen = stamenBound(p, coreR) / warpScale;
+    if (stamen < min(combined, 0.03 / warpScale)) {
+        stamen = stamenField(p, polar, coreR).x / warpScale;
+    }
     
     let finalDist = min(combined, stamen);
     var matId = 1.0;
@@ -138,11 +194,13 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
 
 fn calcNormal(p: vec3<f32>) -> vec3<f32> {
     let e = vec2<f32>(0.001, 0.0);
-    return normalize(vec3<f32>(
+    let g = vec3<f32>(
         map(p + e.xyy).x - map(p - e.xyy).x,
         map(p + e.yxy).x - map(p - e.yxy).x,
         map(p + e.yyx).x - map(p - e.yyx).x
-    ));
+    );
+    // Inside a petal box the distance is flat: normalize(0) put NaN into A.
+    return g / max(length(g), 1e-6);
 }
 
 // Radial vein inlay: symmetry-folded spokes + concentric arcs that trace
@@ -177,6 +235,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if (pixel.x >= i32(res.x) || pixel.y >= i32(res.y)) { return; }
 
     let time = u.config.x;
+    spinZ = rot(time * 0.1);
+    spinX = rot(time * 0.05);
+    foldTurn = rot(0.2);
     // Rescue: flip y so +y is up in the world (screen rows grow downward).
     let uvRaw = (vec2<f32>(id.xy) - res * 0.5) / res.y;
     let uv = vec2<f32>(uvRaw.x, -uvRaw.y);
@@ -223,8 +284,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let v = -rd;
         let dot_nv = clamp(dot(n, v), 0.0, 1.0);
 
+        // Hit point in the flower frame (pl) and in the warped space the core
+        // and stamens are defined in (pw).
+        let pl = lotusLocal(p);
+        let pw = pl * lotusWarp(length(pl), singularityMass);
+        let coreR = singularityMass * 0.5;
+
         // Per-petal cell variation: quantize polar cell of the hit point
-        let cellSeed = hash31(floor(vec3<f32>(atan2(p.y, p.x) * petalComplexity, length(p.xy) * 3.0, p.z * 3.0)));
+        let cellSeed = hash31(floor(vec3<f32>(atan2(pl.y, pl.x) * petalComplexity, length(pl.xy) * 3.0, pl.z * 3.0)));
 
         // Chromatic Refraction / Dispersion (signature look, kept)
         let refDirR = refract(rd, n, 1.0 / refractionIndex);
@@ -262,15 +329,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col += film * pow(1.0 - dot_nv, 3.0) * (0.8 + mids * 0.4);
 
             // Radial vein inlay glowing with the audio pulse
-            let veins = veinInlay(p, petalComplexity, time);
-            let pulse = sin(length(p.xy) * 10.0 - time * 5.0) * 0.5 + 0.5;
+            let veins = veinInlay(pl, petalComplexity, time);
+            let pulse = sin(length(pl.xy) * 10.0 - time * 5.0) * 0.5 + 0.5;
             let glowCol = mix(vec3<f32>(1.0, 0.0, 0.5), vec3<f32>(1.0, 0.8, 0.0), pulse);
             col += glowCol * (veins * 0.8 + pow(pulse, 4.0) * 0.3) * audioReactiveLuminescence;
 
             // Idea 5 — lotus-effect dew beads: the superhydrophobic petal skin
             // beads water into spheres; each bead is a tiny lens with a dark
             // refracted rim and a hot key-light caustic dot.
-            let bq = p * 7.0;
+            let bq = pl * 7.0;
+            let keyLocal = lotusRotate(keyL);
             let bc = floor(bq);
             let bh = hash31(bc + 3.1);
             let bf = fract(bq) - 0.5 - (vec3<f32>(hash31(bc + 7.7), hash31(bc + 1.9), bh) - 0.5) * 0.4;
@@ -279,26 +347,75 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let bead = step(0.72, bh) * smoothstep(bR, bR * 0.6, bd);
             let beadRim = step(0.72, bh) * smoothstep(bR * 0.55, bR * 0.85, bd) * smoothstep(bR, bR * 0.85, bd);
             col *= 1.0 - beadRim * 0.55;
-            let glint = pow(clamp(1.0 - length(bf.xy - keyL.xy * bR * 0.45) / (bR * 0.35), 0.0, 1.0), 3.0);
+            let glint = pow(clamp(1.0 - length(bf.xy - keyLocal.xy * bR * 0.45) / (bR * 0.35), 0.0, 1.0), 3.0);
             col += vec3<f32>(1.0, 0.98, 0.92) * bead * glint * (1.2 + plasmaBuffer[0].z * 0.8);
+
+            // ── Idea 8: light piping (Snell). Core light that meets the glass
+            // beyond the critical angle stays trapped in the petal (fraction
+            // cos θc = sqrt(1 - 1/n²), squared here so Refraction Index reads
+            // strongly; almost none at index 1). It escapes where the glass
+            // bends away from the flat face — rims, seams and side walls — and
+            // where a dew bead touches the surface and frustrates the
+            // reflection, in pulses running out from the core.
+            let leak = smoothstep(0.995, 0.75, abs(lotusRotate(n).z));
+            let nRGB = refractionIndex * vec3<f32>(1.0, 1.02, 1.04);
+            let trapped = sqrt(max(vec3<f32>(1.0) - 1.0 / (nRGB * nRGB), vec3<f32>(0.0)));
+            let reach = length(pl);
+            let wave = 0.5 + 0.5 * sin(reach * 9.0 - time * 3.5);
+            let packet = wave * wave * wave;
+            let guided = exp(-max(reach - 0.4, 0.0) * 0.45);
+            // A little also scatters out of the faces as each packet passes.
+            let escape = leak * (0.45 + packet * (1.4 + mids)) + packet * packet * 0.16;
+            let wet = bead * (0.35 + packet * (3.2 + mids * 2.0));
+            col += vec3<f32>(0.35, 0.55, 1.5) * trapped * trapped * guided * (escape + wet);
 
             // Idea 6 — gravitational redshift: light leaving the petals deep in
             // the singularity's well shifts toward red (z = 1/sqrt(1 - rs/r) - 1).
             let rs = singularityMass * 0.5;
-            let rr = max(length(p), rs * 1.05);
+            let rr = max(reach, rs * 1.05);
             let zShift = clamp(1.0 / sqrt(max(1.0 - rs / rr, 0.05)) - 1.0, 0.0, 2.0);
             let lumP = dot(col, vec3<f32>(0.3, 0.5, 0.2));
             col = mix(col, vec3<f32>(1.3, 0.35, 0.1) * lumP, clamp(zShift * 0.6, 0.0, 0.75));
+        } else if (matId > 2.5) {
+            // Idea 2 (stamens): pollen-gold filaments with lit anthers
+            let sf = stamenField(pw, atan2(pw.y, pw.x), coreR);
+            col += vec3<f32>(1.0, 0.66, 0.14) * (0.16 + diffKey * 0.6 + diffFill * 0.2);
+            col += vec3<f32>(1.0, 0.9, 0.5) * smoothstep(0.8, 1.0, sf.y) * (0.35 + audioReactiveLuminescence * 0.8);
+            col += vec3<f32>(0.6, 0.3, 1.0) * (1.0 - dot_nv) * (1.0 - dot_nv) * 0.5;
         } else {
             // Singularity core: event-horizon disc + photon ring
             let ring = pow(1.0 - dot_nv, 2.0);
             col += vec3<f32>(0.05, 0.0, 0.1) * diffKey; // near-black horizon
             col += vec3<f32>(0.6, 0.3, 1.0) * ring * 2.0 * (0.6 + plasmaBuffer[0].x * 0.6);
             col += vec3<f32>(1.0, 0.9, 0.6) * pow(ring, 6.0) * audioPulseGlow;
-            // Idea 2: photon-sphere shear arcs around the core.
-            let pr = length(p.xy);
-            let phi = atan2(p.y, p.x);
-            let arcBand = exp(-pow((pr - singularityMass * 0.62) * 8.0, 2.0));
+            // ── Idea 7: lotus receptacle. Carpel pits set into the core on a
+            // golden-angle spiral, each a small horizon with a lit lip that
+            // fires outward in turn.
+            let disc = pw.xy / max(coreR, 0.05);
+            var pitD = 10.0;
+            var pitK = 0.0;
+            let turn = rot(GOLDEN_ANGLE);
+            var spoke = vec2<f32>(1.0, 0.0);
+            for (var k = 0; k < CARPELS; k++) {
+                let fk = f32(k);
+                let rk = 0.7 * sqrt((fk + 0.5) / f32(CARPELS));
+                let dk = length(disc - rk * spoke);
+                if (dk < pitD) { pitD = dk; pitK = fk; }
+                spoke = turn * spoke;
+            }
+            let pit = smoothstep(0.085, 0.055, pitD);
+            let lip = smoothstep(0.045, 0.0, abs(pitD - 0.098));
+            let fire = pow(0.5 + 0.5 * sin(time * 2.4 - pitK * 0.6), 6.0) * (0.5 + plasmaBuffer[0].x);
+            col *= 1.0 - pit * 0.92;
+            // A swollen core spreads the lips over its bumps: dim them with size.
+            col += vec3<f32>(1.0, 0.72, 0.3) * lip * (0.22 + fire * 1.2) * min(1.0, 0.8 / coreR);
+            // Idea 2: photon-sphere shear arcs around the core. (Evaluated in
+            // the core's warped space: HEAD's world-space band lay wholly
+            // outside the core, so the arcs never appeared.)
+            let pr = length(pw.xy);
+            let phi = atan2(pw.y, pw.x);
+            let arcOff = (pr - coreR * 0.8) * 8.0;
+            let arcBand = exp(-arcOff * arcOff);
             let shear = pow(0.5 + 0.5 * sin(phi * 12.0 - time * (3.0 + mids * 2.8) + pr * 16.0), 6.0);
             col += vec3<f32>(0.7, 0.9, 1.0) * arcBand * shear * (0.6 + plasmaBuffer[0].x * 0.5);
         }

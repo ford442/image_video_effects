@@ -3,9 +3,12 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: scute growth annuli (chrono-drifting concentric keratin rings per hex scute); hawksbill tortoiseshell mottling with backlit amber keratin translucency gating the pocket glow; triradiate osteoderm sutures; magnetotactic plankton lanes; breath-bubble column rising from the nostrils; carapace clock-hand sweep with hour pips on the marginal rim
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: scute growth annuli (chrono-drifting concentric keratin rings per hex scute); hawksbill tortoiseshell mottling with backlit amber keratin translucency gating the pocket glow; triradiate osteoderm sutures; magnetotactic plankton lanes; breath-bubble column rising from the nostrils; carapace clock-hand sweep with hour pips on the marginal rim; amber eyes with a nictitating-membrane blink; shear-lit dinoflagellate wake shed by each flipper stroke
 //  A packing: ACES display RGBA in A
+//  Fix (2026-11-28): swims upright in the app again (a negated uv.y inverted
+//       it) and click rings land under the pointer; whole animal framed (flippers
+//       were cut off); scute ids snapped to the lattice (static on the shell).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -63,7 +66,12 @@ fn hexCell(p: vec2<f32>) -> vec4<f32> {
     let a = p - floor(p / r) * r - h;
     let b = (p + h) - floor((p + h) / r) * r - h;
     let gv = select(b, a, dot(a, a) < dot(b, b));
-    return vec4<f32>(gv, p - gv);
+    // Rescue: snap the centre to its lattice index (x wraps with the shell's 10
+    // columns). `p - gv` differed in the last bits from pixel to pixel, and the
+    // id feeds a chaotic hash, so whole scutes broke into static.
+    let k = round((p - gv) / h);
+    let wrapped = k.x - floor(k.x / 20.0) * 20.0;
+    return vec4<f32>(gv, vec2<f32>(wrapped, k.y) * h);
 }
 fn valueNoise(p: vec2<f32>) -> f32 {
     let i = floor(p);
@@ -95,18 +103,108 @@ fn kifs(p: vec3<f32>, time: f32, iters: i32) -> f32 {
     return (length(z) - 1.0) / scale;
 }
 
-// Main SDF map: returns vec2(distance, materialID)
-fn map(p: vec3<f32>, time: f32, audioWobble: f32, kIters: i32) -> vec2<f32> {
-    // Gravitational drag from mouse (branchless; mouse pre-centered, y=0 top kept)
-    // Rescue: mouse y is screen-down; flip into world-up. The old 2/(d+0.5)
-    // drag twisted the whole body ~4 rad at the idle (centred) cursor and
-    // shredded the anatomy; now a gentle Gaussian twist that grows on press.
+// Gravitational drag from mouse (branchless; mouse pre-centered, y=0 top kept)
+// Rescue: mouse y is screen-down; flip into world-up. The old 2/(d+0.5)
+// drag twisted the whole body ~4 rad at the idle (centred) cursor and
+// shredded the anatomy; now a gentle Gaussian twist that grows on press.
+// Body space is `p * dragTwist(p)`; `dragTwist(q) * q` maps a body point back.
+fn dragTwist(p: vec3<f32>) -> mat3x3<f32> {
     let mouse = (u.zoom_config.yz - 0.5) * vec2<f32>(2.0, -2.0);
     let mouse_pos = vec3<f32>(mouse, 0.0);
     let dist_to_mouse = length(p - mouse_pos);
     let twist_angle = 0.35 * exp(-dist_to_mouse * dist_to_mouse * 0.35);
     let dragAxis = normalize(mouse_pos + vec3<f32>(0.0, 0.0, 1.0));
-    let pd = p * rot3D(dragAxis, twist_angle * (1.0 + u.zoom_config.w * 2.0));
+    return rot3D(dragAxis, twist_angle * (1.0 + u.zoom_config.w * 2.0));
+}
+
+// ── Idea 7: eyes. One amber iris with a round pupil and a catchlight on each
+//    side of the head, and a pale third eyelid (nictitating membrane) that
+//    sweeps up every few seconds. Returns colour + coverage in body space.
+fn turtleEye(pd: vec3<f32>, time: f32, glow: f32) -> vec4<f32> {
+    let headEnd = vec3<f32>(0.0, 0.25 + sin(time * 0.4) * 0.1, 2.1); // matches the head capsule
+    let outward = normalize(vec3<f32>(0.68, 0.4, 0.62));
+    let q = vec3<f32>(abs(pd.x), pd.y, pd.z) - (headEnd + outward * 0.32);
+    let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), outward));
+    let e = vec2<f32>(dot(q, right), dot(q, cross(outward, right))) / 0.125;
+    let r = length(e);
+    let cover = (1.0 - smoothstep(1.18, 1.3, r)) * (1.0 - smoothstep(0.07, 0.1, abs(dot(q, outward))));
+    if (cover <= 0.0) { return vec4<f32>(0.0); }
+    let fibres = 0.78 + 0.22 * sin(atan2(e.y, e.x) * 17.0);
+    let iris = smoothstep(0.36, 0.44, r) * (1.0 - smoothstep(0.76, 0.88, r));
+    var c = vec3<f32>(0.006, 0.012, 0.014) + vec3<f32>(1.0, 0.58, 0.08) * iris * fibres * glow;
+    c += vec3<f32>(1.3) * (1.0 - smoothstep(0.1, 0.19, length(e - vec2<f32>(0.3, 0.34))));
+    // lid: closes quickly, holds a beat, opens
+    let ph = fract(u.config.x * 0.21 + 0.12);
+    let closed = smoothstep(0.0, 0.035, ph) * (1.0 - smoothstep(0.07, 0.115, ph));
+    let edge = -1.15 + 2.35 * closed;
+    let membrane = (1.0 - smoothstep(edge - 0.08, edge, e.y)) * step(0.001, closed);
+    let lidCol = vec3<f32>(0.1, 0.22, 0.24) + vec3<f32>(0.45, 0.7, 0.72) * exp(-abs(e.y - edge + 0.08) * 9.0);
+    c = mix(c, lidCol, membrane * 0.92);
+    // scaly socket ridge round the eyeball
+    let ridge = smoothstep(0.92, 1.04, r);
+    c = mix(c, vec3<f32>(0.05, 0.16, 0.18) * (0.7 + 0.3 * sin(atan2(e.y, e.x) * 11.0)), ridge);
+    return vec4<f32>(c, cover);
+}
+
+// One flashing cell: a round point at a jittered spot, each on its own clock
+fn sparkField(p: vec2<f32>, time: f32) -> f32 {
+    let cell = floor(p);
+    let seed = hash21(cell + 7.0);
+    let jitter = vec2<f32>(seed, fract(seed * 57.31)) - 0.5;
+    let dotShape = 1.0 - smoothstep(0.04, 0.3, length(fract(p) - 0.5 - jitter * 0.45));
+    return dotShape * step(0.4, fract(seed * 13.7)) * (0.55 + 0.45 * sin(time * 9.0 + seed * 40.0));
+}
+
+// ── Idea 8: shear-lit wake. Dinoflagellates flash only where water is sheared,
+//    so each flipper sheds blue sparks whose brightness is the stroke speed at
+//    the moment of shedding; they trail aft, out and up, hidden by the body.
+fn flipperWake(ro: vec3<f32>, rd: vec3<f32>, tMax: f32, time: f32) -> f32 {
+    let rate = 1.8;                       // puffs shed per chrono second
+    let newest = floor(time * rate);
+    let sub = fract(time * rate);
+    // flipper tips (front pair, then back pair), carried by the drag twist
+    let r0 = vec3<f32>(1.62, -0.72, 1.04);
+    let r1 = r0 * vec3<f32>(-1.0, 1.0, 1.0);
+    let r2 = r0 * vec3<f32>(1.0, 1.0, -1.0);
+    let r3 = r0 * vec3<f32>(-1.0, 1.0, -1.0);
+    let t0 = dragTwist(r0) * r0;
+    let t1 = dragTwist(r1) * r1;
+    let t2 = dragTwist(r2) * r2;
+    let t3 = dragTwist(r3) * r3;
+    // all four flippers at once: one lane each
+    let tx = vec4<f32>(t0.x, t1.x, t2.x, t3.x) - ro.x;
+    let ty = vec4<f32>(t0.y, t1.y, t2.y, t3.y) - ro.y;
+    let tz = vec4<f32>(t0.z, t1.z, t2.z, t3.z) - ro.z;
+    let side = vec4<f32>(1.0, -1.0, 1.0, -1.0);
+    let beat = vec4<f32>(1.0, -1.0, -1.0, 1.0);   // stroke phase of the capsules
+    var glow = 0.0;
+    for (var k = 0; k < 4; k++) {
+        let age = (f32(k) + sub) / rate;
+        let born = (newest - f32(k)) / rate;
+        let stroke = born * 0.8;
+        let effort = cos(stroke);
+        let weight = (0.2 + 0.8 * effort * effort) * smoothstep(0.0, 0.14, age)
+                   * max(1.0 - age * rate / 4.0, 0.0);
+        let swirl = vec2<f32>(cos(age * 5.0 + born), sin(age * 5.0 + born)) * 0.09 * age;
+        let radius = 0.11 + 0.14 * age;
+        let cx = tx + side * (0.3 * age) + swirl.x;
+        let cy = ty + beat * (sin(stroke) * 0.15) + 0.2 * age + swirl.y;
+        let cz = tz - 0.5 * age;
+        let s = max(cx * rd.x + cy * rd.y + cz * rd.z, vec4<f32>(0.0));
+        let ox = s * rd.x - cx;
+        let oy = s * rd.y - cy;
+        let oz = s * rd.z - cz;
+        // compact gaussian-like falloff, hidden behind whatever the ray hit
+        let q = max(1.0 - (ox * ox + oy * oy + oz * oz) / (4.0 * radius * radius), vec4<f32>(0.0));
+        let q2 = q * q;
+        glow += weight * dot(q2 * q2, saturate((tMax + 0.12 - s) * 5.0));
+    }
+    return glow;
+}
+
+// Main SDF map: returns vec2(distance, materialID)
+fn map(p: vec3<f32>, time: f32, audioWobble: f32, kIters: i32) -> vec2<f32> {
+    let pd = p * dragTwist(p);
 
     // Tortoise body base (audio-pulsing breath)
     let breathe = 1.0 + audioWobble * 0.04;
@@ -185,9 +283,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let camR = 6.4 - u.zoom_config.w * 1.2; // mouse-down leans in
     let cr = rot3D(vec3<f32>(0.0, 1.0, 0.0), camA);
     let ro = cr * vec3<f32>(0.0, 1.3 - (u.zoom_config.z - 0.5) * 1.2, camR);
-    // Rescue: pixel y grows downward, so negate uv.y (the scene rendered
-    // upside down); tilt the gaze down toward the shell.
-    let rd = cr * normalize(vec3<f32>(uv.x, -uv.y - 0.1, -1.5));
+    // Generative output is presented y-up (storage row 0 is the screen bottom),
+    // so rows already increase upward. Tilt down far enough to frame all four
+    // flippers.
+    let rd = cr * normalize(vec3<f32>(uv.x, uv.y - 0.27, -1.5));
 
     // Raymarch: growing epsilon, KIFS distance-LOD, early exits
     var t = 0.0;
@@ -282,6 +381,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let bubbleCol = vec3<f32>(0.5, 0.95, 1.0) * (0.08 + fre * 1.4) + vec3<f32>(1.0) * spec * 1.2;
 
         col = select(fleshCol, shellLit, mat > 1.5);
+        let eye = turtleEye(p * dragTwist(p), time, 0.75 + bass * audioReact * 0.45);
+        col = mix(col, eye.rgb + vec3<f32>(1.0) * spec * 0.4, eye.a * f32(mat < 1.5));
         col = select(col, bubbleCol, mat > 2.5);
     }
 
@@ -300,7 +401,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (var ri = 0u; ri < rippleCount; ri++) {
         let rp = u.ripples[ri];
         let age = u.config.x - rp.z;
-        let ruv = (rp.xy - 0.5) * res / min(res.x, res.y);
+        // pointer y is 0 at the screen top, which is the highest storage row
+        let ruv = (vec2<f32>(rp.x, 1.0 - rp.y) - 0.5) * res / min(res.x, res.y);
         let ring = abs(length(uv - ruv) - age * 0.6);
         rippleGlow += (1.0 - smoothstep(0.0, 0.03, ring)) * exp(-max(age, 0.0) * 1.5) * step(0.0, age);
     }
@@ -309,9 +411,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col = select(abyss + vec3<f32>(0.4, 0.8, 0.9) * motes + vec3<f32>(0.2, 0.7, 0.9) * rippleGlow + vec3<f32>(0.25, 0.95, 0.7) * planktonGlow, col, hit);
     col += vec3<f32>(0.2, 0.7, 0.9) * rippleGlow * select(0.3, 0.0, hit);
 
+    // Idea 8 composite: discrete plankton flashes inside the shed puffs
+    let puffs = flipperWake(ro, rd, select(MAX_DIST, t, hit), time);
+    var speck = 0.0;
+    if (puffs > 0.002) {
+        speck = sparkField(uv * 46.0 + vec2<f32>(time * 1.1, -time * 1.5), time)
+              + sparkField(uv * 83.0 - vec2<f32>(time * 1.9, time * 0.9), time + 2.0) * 0.7;
+    }
+    let wake = puffs * (0.2 + speck * 1.7) * (0.85 + bass * audioReact * 0.5);
+    col += mix(vec3<f32>(0.03, 0.3, 1.0), vec3<f32>(0.55, 0.9, 1.0), saturate(speck)) * wake;
+
     col = acesToneMap(col * (0.6 + brightness * 0.8)); // Brightness = exposure
     // Semantic alpha: solid anatomy coverage when hit, glow density (motes/rings) in the sea
-    let seaDensity = clamp(0.12 + motes * 0.6 + rippleGlow * 0.5 + planktonGlow * 0.45, 0.0, 1.0);
+    let seaDensity = clamp(0.12 + motes * 0.6 + rippleGlow * 0.5 + planktonGlow * 0.45 + wake * 0.4, 0.0, 1.0);
     let bodyCoverage = clamp(0.8 + 0.2 * (1.0 - t / MAX_DIST), 0.0, 1.0);
     // Bubble glass is mostly clear: coverage tracks its fresnel rim.
     let alpha = select(seaDensity, select(bodyCoverage, clamp(0.25 + dot(col, vec3<f32>(0.33)) * 0.6, 0.0, 0.9), mat > 2.5), hit);

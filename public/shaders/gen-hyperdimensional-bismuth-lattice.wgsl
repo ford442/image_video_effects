@@ -3,9 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-19
-//  Ideas: fold-generation hopper terraces; alternating-parity twin-boundary seams; basal cleavage sheen from fold faces; treble micro-serration on later folds; ledge-cast step shadows down the hopper stairs; fresh-cleave silver fronts that strip and regrow the oxide film; recess-thickened oxide that shifts sheltered hopper steps to a higher interference order; molten bismuth bath the crystal is pulled from
+//  Upgraded: 2026-10-17, 2026-11-19, 2026-11-28
+//  Ideas: fold-generation hopper terraces; alternating-parity twin-boundary seams; basal cleavage sheen from fold faces; treble micro-serration on later folds; ledge-cast step shadows down the hopper stairs; fresh-cleave silver fronts that strip and regrow the oxide film; recess-thickened oxide that shifts sheltered hopper steps to a higher interference order; molten bismuth bath the crystal is pulled from; square screw-dislocation growth spirals stepping the oxide film across each face; incandescent melt-light on the downward faces, flickering with the bath's convection
 //  A packing: ACES display RGBA
+//  Fix (2026-11-28): the scene was upside down in Generative mode (the molten bath
+//       hung above the crystal); camera up and pointer y now match the present.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Complexity, .y = Iridescence, .z = Twist, .w = Speed
@@ -51,7 +53,8 @@ fn map(p: vec3<f32>) -> MapResult {
     if (twist > 0.0) {
         let mouse = u.zoom_config.yz;
         let aspect = u.config.z / max(u.config.w, 1.0);
-        let mouseWorld = (mouse - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
+        // Pointer y is 0 at the screen top; world y is up.
+        let mouseWorld = (mouse - 0.5) * vec2<f32>(aspect, -1.0) * 2.0;
         let r = length(pos.xy - mouseWorld);
         let a = twist * audioMod * exp(-r * 0.5);
         let rt = rot(a);
@@ -215,7 +218,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let fwd = normalize(vec3<f32>(0.0, -0.15, 0.0) - ro);
     let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), fwd));
     let upv = cross(fwd, right);
-    let rd = normalize(uv.x * right - uv.y * upv + 1.3 * fwd);
+    // Storage row 0 is the screen BOTTOM in Generative mode, so +uv.y is world-up.
+    let rd = normalize(uv.x * right + uv.y * upv + 1.3 * fwd);
 
     // Raymarching
     var d0 = 0.0;
@@ -311,6 +315,39 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col += bareMetal * freshEdge * (0.18 + spec * 0.8) * stepShadow;
         // Idea 7 applied: deep recesses keep a dim but saturated thick-film glow.
         col = mix(col, thickFilm * (0.22 + 0.5 * ndotl * stepShadow), smoothstep(0.05, 0.6, shelter) * 0.8);
+
+        // ── Idea 9: square growth spirals — hopper bismuth grows round screw dislocations, so
+        // each face carries square spiral terraces. Every turn is one step higher, the oxide
+        // thickness (interference order) steps with it, and the risers flow outward slowly.
+        let faceRef = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(n.y) > 0.8);
+        let faceU = normalize(cross(faceRef, n));
+        let faceUV = vec2<f32>(dot(p, faceU), dot(p, cross(n, faceU)));
+        let cellUV = fract(faceUV / 0.74 + vec2<f32>(0.5)) - 0.5;
+        let square = max(abs(cellUV.x), abs(cellUV.y));
+        let turn = atan2(cellUV.y, cellUV.x + 1e-6) / (2.0 * PI);
+        let spiral = square * 9.0 - turn - t * 0.16;
+        let terraceStep = floor(spiral) + turn;            // continuous except at the riser
+        let rise = fract(spiral);
+        // Pixel footprint in turns; risers fade out before they can alias.
+        let footprint = 9.0 / 0.74 * d0 / (1.3 * res.y * max(ndotv, 0.25));
+        let resolved = 1.0 - smoothstep(0.22, 0.5, footprint);
+        let faceMask = (1.0 - smoothstep(0.38, 0.5, square)) * (1.0 - 0.7 * surface.twin) * resolved;
+        let stepFilm = palette(phase + terraceStep * 0.16, iridescence);
+        col = mix(col, stepFilm * (0.24 + 0.72 * ndotl * stepShadow) * ao, faceMask * filmGrowth * 0.5);
+        let riser = 1.0 - smoothstep(0.0, max(0.16, footprint), rise);
+        let drop = smoothstep(0.72, 1.0, rise);
+        col *= 1.0 - drop * faceMask * 0.28;
+        col += bareMetal * riser * faceMask * (0.07 + 0.3 * ndotl * stepShadow);
+
+        // ── Idea 10: melt-light — the crystal hangs over its own incandescent melt, so faces
+        // turned downward catch the crucible's orange radiation, strongest near the bath and
+        // flickering with the same convection cells that shimmer on its surface.
+        let overBath = max(p.y + 2.1, 0.0);
+        let convect = 0.5 + 0.5 * sin(p.x * 3.1 + sin(p.z * 2.3 + t * 0.7) * 1.6 + t * 0.4);
+        let facingBath = clamp(0.25 - n.y, 0.0, 1.0);
+        let meltLight = facingBath * exp(-max(overBath - 0.5, 0.0) * 0.6) * (0.55 + 0.9 * convect)
+            * (0.75 + 0.7 * plasmaBuffer[0].x);
+        col += vec3<f32>(1.0, 0.36, 0.07) * (0.35 + 0.65 * albedo) * meltLight * (0.35 + 0.65 * ao);
 
         // Fog
         col = mix(col, vec3<f32>(0.05, 0.05, 0.1), 1.0 - exp(-0.02 * d0 * d0));
