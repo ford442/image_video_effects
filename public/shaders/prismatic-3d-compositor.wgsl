@@ -1,5 +1,11 @@
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // ═══════════════════════════════════════════════════════════════
 //  Prismatic 3D Compositor - PASS 2 of 2
 //  Adds parallax shifting, volumetric glow, chromatic aberration
@@ -201,7 +207,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Alpha carries composite luminance so downstream passes can key on it
     let alpha = clamp(length(finalColor) * 0.7 + depth * 0.3, 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalColor, alpha));
+    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(acesToneMap(finalColor), alpha));
     textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(feedback, alpha));
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

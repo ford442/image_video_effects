@@ -1,4 +1,10 @@
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: x=ChaosSpeed, y=ChaosAmount, z=StabilityRadius, w=RGBSplit
 
 // ═══════════════════════════════════════════════════════════════
@@ -144,6 +150,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rawRGB = max(outColor.rgb + spectral * (abs(clockRings) * 0.1 + clickFront * 0.25), vec3<f32>(0.0));
     // Idea 3: ACES on display RGB.
     let finalRGB = clamp((rawRGB * (2.51 * rawRGB + 0.03)) / (rawRGB * (2.43 * rawRGB + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalRGB, outColor.a));
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(finalRGB), outColor.a));
     textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(finalRGB, outColor.a));
 }

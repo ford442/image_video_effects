@@ -17,6 +17,12 @@
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // ----------------------------------------------------------------
 // Shader Code
 // ----------------------------------------------------------------
@@ -264,7 +270,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let hit = select(0.0, 1.0, t < 10.0);
     let alpha = clamp(hit + glow * 0.04, 0.0, 1.0);
     let outC = vec4<f32>(col, alpha);
-    textureStore(writeTexture, id.xy, outC);
+    textureStore(writeTexture, id.xy, vec4<f32>(acesToneMap(outC.rgb), outC.a));
     textureStore(dataTextureA, id.xy, outC);
     textureStore(writeDepthTexture, id.xy, vec4<f32>(select(0.0, 1.0 - t / 10.0, t < 10.0), 0.0, 0.0, 0.0));
 }

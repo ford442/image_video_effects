@@ -24,6 +24,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // Volumetric constants for rainbow clouds
 const SIGMA_T_CLOUD: f32 = 1.8;         // Cloud extinction
 const SIGMA_S_CLOUD: f32 = 1.6;         // High scattering albedo
@@ -223,6 +229,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let finalAlpha = 1.0 - exp(-totalOpticalDepth);
     
     // Output RGBA
-    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalWithFog, finalAlpha));
+    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(acesToneMap(finalWithFog), finalAlpha));
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depth, totalOpticalDepth, 0.0, finalAlpha));
 }
