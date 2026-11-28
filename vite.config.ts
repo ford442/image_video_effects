@@ -2,6 +2,7 @@ import path from 'node:path';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { buildVersionPlugin } from './scripts/vite/buildVersionPlugin';
 import { assetManifestPlugin } from './scripts/vite/assetManifestPlugin';
 import { chunkNamePlugin } from './scripts/vite/chunkNamePlugin';
 import { ortWasmPlugin } from './scripts/vite/ortWasmPlugin';
@@ -57,7 +58,7 @@ export default defineConfig(({ mode }) => {
     base: './',
     envPrefix: ['VITE_', 'REACT_APP_'],
     define,
-    plugins: [react(), chunkNames, ortWasmPlugin(), assetManifestPlugin()],
+    plugins: [react(), chunkNames, ortWasmPlugin(), assetManifestPlugin(), buildVersionPlugin()],
     server: { port: 3000, headers: ISOLATION_HEADERS },
     preview: { port: 3000, headers: ISOLATION_HEADERS },
     optimizeDeps: {

@@ -85,6 +85,7 @@
     "verify:dependency-boundaries": "node scripts/check-dependency-boundaries.mjs",
     "verify:css": "node scripts/check-css.mjs",
     "verify:no-client-secrets": "node scripts/check-no-client-secrets.mjs",
+    "verify:live-sha": "node scripts/verify-live-sha.mjs",
     "verify:shader-list-urls": "node scripts/verify-shader-list-urls.mjs",
     "verify:shader-definitions": "node scripts/validate_shader_definitions.mjs",
     "verify:generated-sync": "node scripts/verify-generated-sync.mjs",
