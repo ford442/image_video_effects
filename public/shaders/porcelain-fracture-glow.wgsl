@@ -18,6 +18,12 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: x=Crack, y=Glow, z=Light, w=Age
 
 fn hash21(p: vec2<f32>) -> f32 {
@@ -212,7 +218,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let peak = max(col.r, max(col.g, col.b));
     let displayScale = select(1.0, 2.5 / max(peak, 1e-4), peak > 2.5);
     let displayColor = max(col, vec3<f32>(0.0)) * displayScale;
-    textureStore(writeTexture, global_id.xy, vec4<f32>(displayColor, semantic_alpha));
+    textureStore(writeTexture, global_id.xy, vec4<f32>(acesToneMap(displayColor), semantic_alpha));
 
     let d = clamp(0.22 + vein * 0.6, 0.0, 0.95);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(d, 0.0, 0.0, 0.0));
