@@ -2,10 +2,11 @@
   "id": "synthwave-grid-warp",
   "name": "Synthwave Grid Warp",
   "url": "shaders/synthwave-grid-warp.wgsl",
-  "description": "3D perspective-projected synthwave floor with atmospheric fog, sun, and mountain silhouettes. Streaming grid, slatted sun, ground swell.",
+  "description": "3D perspective-projected synthwave floor with atmospheric fog, sun, and mountain silhouettes. Streaming grid, slatted sun, ground swell. The pointer dents the floor grid (deeper when held), the dent springs back with a magenta wake, and clicks send pulse rings across the floor.",
   "features": [
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "mouse-driven"
   ],
   "params": [
     {

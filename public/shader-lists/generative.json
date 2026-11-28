@@ -18005,7 +18005,7 @@
       "raymarching",
       "crystalline"
     ],
-    "description": "A pulsating, zero-gravity containment field where hyper-frozen fractal geometries endlessly unfold and shatter into luminous aether-plasma shards, reacting aggressively to ambient sonic impulses.",
+    "description": "A pulsating, zero-gravity containment field where hyper-frozen fractal geometries endlessly unfold and shatter into luminous aether-plasma shards, reacting aggressively to ambient sonic impulses. Ice thawed by the pointer now stays wet after it leaves and refreezes slowly, with six-fold hoar crystals along the wake.",
     "workgroup_size": [
       16,
       16,
@@ -18020,6 +18020,48 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "fractal_scale",
+        "name": "Fractal Scale",
+        "default": 0.5,
+        "min": 0.2,
+        "max": 1.5,
+        "step": 0.01,
+        "mapping": "zoom_params.x",
+        "description": "Expansion factor of the five-step fold (1 + value)"
+      },
+      {
+        "id": "shatter_intensity",
+        "name": "Shatter Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.y",
+        "description": "Bass jitter and width of the aether veins"
+      },
+      {
+        "id": "glow_strength",
+        "name": "Glow Strength",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 1.5,
+        "step": 0.05,
+        "mapping": "zoom_params.z",
+        "description": "Aether fog and ridge translucency"
+      },
+      {
+        "id": "thermal_melt",
+        "name": "Thermal Melt",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w",
+        "description": "Size of the thaw under the pointer; thawed ice refreezes with frost"
+      }
     ]
   },
   {
@@ -19545,7 +19587,7 @@
   {
     "id": "gen-magmatic-cyber-hex-lattice",
     "name": "Magmatic Cyber-Hex Lattice",
-    "description": "A high-tech hexagonal grid structure floating over a glowing, slow-churning lake of cybernetic magma.",
+    "description": "A high-tech hexagonal grid structure floating over a glowing, slow-churning lake of cybernetic magma. The lattice is now upright hollow hex cells over the lake. Walls the magma touched stay hot and cool down a red ramp, and blisters swell and burst on the surface. Hold the pointer to press cells under.",
     "url": "shaders/gen-magmatic-cyber-hex-lattice.wgsl",
     "category": "generative",
     "tags": [
@@ -19589,6 +19631,16 @@
         "min": 0,
         "max": 5,
         "step": 0.1
+      },
+      {
+        "id": "heat_retention",
+        "name": "Heat Retention",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w",
+        "description": "How long magma-touched walls stay hot"
       }
     ]
   },
@@ -27716,7 +27768,7 @@
       "click-reactive",
       "depth-aware"
     ],
-    "description": "A slow-motion wave of refractive glass-like particles that crests and shatters, dynamically reshaping around the mouse and reacting to audio amplitude.",
+    "description": "A slow-motion wave of refractive glass-like particles that crests and shatters, dynamically reshaping around the mouse and reacting to audio amplitude. Foam stays behind the crest and drains into lace, and beads riding the crest split open to show a deep cut face with a bright rim.",
     "workgroup_size": [
       16,
       16,
@@ -27730,11 +27782,54 @@
     "features": [
       "refractive-particle-wave",
       "density-correct-repetition",
-      "sprung-mouse-crest",
+      "mouse-driven",
       "click-shard-rings",
       "multi-band-glass-lighting",
       "depth-output",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
+    ],
+    "params": [
+      {
+        "id": "wave_height",
+        "name": "Wave Height",
+        "default": 0.5,
+        "min": 0,
+        "max": 5,
+        "step": 0.05,
+        "mapping": "zoom_params.x",
+        "description": "Amplitude of the travelling wave"
+      },
+      {
+        "id": "glass_refraction",
+        "name": "Glass Refraction",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y",
+        "description": "Refraction, dispersion and fresnel strength"
+      },
+      {
+        "id": "particle_density",
+        "name": "Particle Density",
+        "default": 0.5,
+        "min": 0.4,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.z",
+        "description": "Bead lattice density"
+      },
+      {
+        "id": "audio_reactivity",
+        "name": "Audio Reactivity",
+        "default": 0.5,
+        "min": 0,
+        "max": 3,
+        "step": 0.05,
+        "mapping": "zoom_params.w",
+        "description": "Bass swell of the crests"
+      }
     ]
   },
   {
@@ -28552,7 +28647,7 @@
       "music",
       "reactive"
     ],
-    "description": "Expanding shell structures with shockwave physics and Rayleigh-Taylor instability patterns, inspired by Hubble nebula images",
+    "description": "Expanding shell structures with shockwave physics and Rayleigh-Taylor instability patterns, inspired by Hubble nebula images Passing shells leave a recombination afterglow that coasts outward and cools to teal, while twin pulsar beams light the gas.",
     "workgroup_size": [
       16,
       16,
@@ -28563,7 +28658,53 @@
     "updated": true,
     "id": "gen-supernova-remnant",
     "url": "shaders/gen-supernova-remnant.wgsl",
-    "features": []
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "explosion_energy",
+        "name": "Explosion Energy",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x",
+        "description": "Shell expansion speed and core size"
+      },
+      {
+        "id": "shell_density",
+        "name": "Shell Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y",
+        "description": "Number of expanding shells"
+      },
+      {
+        "id": "turbulence_chaos",
+        "name": "Turbulence/Chaos",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z",
+        "description": "Turbulent displacement and ejecta fingers"
+      },
+      {
+        "id": "gas_opacity",
+        "name": "Gas Opacity",
+        "default": 0.5,
+        "min": 0,
+        "max": 3,
+        "step": 0.05,
+        "mapping": "zoom_params.w",
+        "description": "Coverage of the gas"
+      }
+    ]
   },
   {
     "name": "Symbiotic Bismuth-Crystal Dragon-Core",
@@ -28635,7 +28776,7 @@
       "quantum",
       "plasma"
     ],
-    "description": "A hyper-organic, ever-evolving cybernetic mycelial network that metabolizes temporal energy, pulsing with luminescent plasma as it entwines around a central quantum gear.",
+    "description": "A hyper-organic, ever-evolving cybernetic mycelial network that metabolizes temporal energy, pulsing with luminescent plasma as it entwines around a central quantum gear. The fruiting buds shed spores that drift upward, and a hyphal net creeps over the gear faces.",
     "workgroup_size": [
       16,
       16,
@@ -28650,6 +28791,48 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "mycelial_density",
+        "name": "Mycelial Density",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.x",
+        "description": "Noise scale of the cord; reach and fineness of the hyphal net"
+      },
+      {
+        "id": "plasma_glow",
+        "name": "Plasma Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 5,
+        "step": 0.05,
+        "mapping": "zoom_params.y",
+        "description": "Surface plasma gain"
+      },
+      {
+        "id": "temporal_warp",
+        "name": "Temporal Warp",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.z",
+        "description": "Rate of the pointer-driven bend and strength of the spore stir"
+      },
+      {
+        "id": "mouse_influence",
+        "name": "Mouse Influence",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w",
+        "description": "How strongly the pointer bends the cord and blows the spores"
+      }
     ]
   },
   {

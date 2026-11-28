@@ -5,11 +5,11 @@
 //  Complexity: Very High
 //  Upgraded by: Visualist Agent
 //  Date: 2026-05-03
-//  Upgraded: 2026-11-21
-//  Ideas: mirror-cell chirality (IFS fold count flips the chromatic offsets per mirror facet, §12.2E fold count as material); IFS orbit-trap filigree (veins from the inversion's fixed circle brighten the rainbow overlay, §12.2E orbit trap); Turing-cell lenslets (pattern gradient refracts the R/G/B taps with a +1/0/-1 dispersion spread)
-//  A packing: raw field (a, b, |grad a|, diffusionRate), no reader in this file; ACES on writeTexture only
+//  Upgraded: 2026-11-21, 2026-11-28
+//  Ideas: reaction-front luminescence (cells that jump between frames light a front that decays through C); conformal dilation tint (hue follows the map's log magnification); mirror-cell chirality (IFS fold count flips the chromatic offsets per mirror facet, §12.2E fold count as material); IFS orbit-trap filigree (veins from the inversion's fixed circle brighten the rainbow overlay, §12.2E orbit trap); Turing-cell lenslets (pattern gradient refracts the R/G/B taps with a +1/0/-1 dispersion spread)
+//  A packing: raw field (a, b, |grad a|, front glow); this file reads a, b and front back; ACES on writeTexture only
 //  Rescues: click ripples used a half-rate clock against session-time ripple starts (picture replaced by rings)
-//  Open call: no ACES (HEAD has none; the catalog fit would flatten this high-key remix), so the `upgraded-rgba` tag stays an over-claim
+//  ACES: fitted exposure/contrast pair (see acesDisplay) so the high-key remix keeps its spread
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -67,11 +67,13 @@ fn kaleidoscopeIFS(p: vec2<f32>, time: f32) -> vec4<f32> {
   return vec4<f32>(z, trap, folds);
 }
 
-fn conformalMap(z: vec2<f32>, time: f32) -> vec2<f32> {
+// Returns (w.xy, log magnification). The map is w = (z^2 - c) / |z^2 - c|^2 / 2, an inversion of a
+// square, so its local scale factor is |dw/dz| = |z| / |z^2 - c|^2.
+fn conformalMap(z: vec2<f32>, time: f32) -> vec3<f32> {
   let c = vec2<f32>(sin(time * 0.2) * 0.3, cos(time * 0.17) * 0.3);
   let z2 = vec2<f32>(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y);
   let denom = max(dot(z2 - c, z2 - c), 0.001);
-  return (z2 - c) / denom * 0.5;
+  return vec3<f32>((z2 - c) / denom * 0.5, log(max(length(z), 1e-3) / denom));
 }
 
 fn grayScott(uv: vec2<f32>, time: f32) -> vec2<f32> {
@@ -107,6 +109,15 @@ fn gammaCorrect(col: vec3<f32>, gamma: f32) -> vec3<f32> {
   return pow(max(col, vec3<f32>(0.0)), vec3<f32>(1.0 / gamma));
 }
 
+// ACES fit with the inputs pre-shaped (ACES_EXPOSURE * c^ACES_CONTRAST) so the output tracks the
+// untoned remix this file used to write, instead of washing it out.
+const ACES_EXPOSURE: f32 = 1.15;
+const ACES_CONTRAST: f32 = 1.55;
+fn acesDisplay(c: vec3<f32>) -> vec3<f32> {
+  let x = pow(max(c, vec3<f32>(0.0)), vec3<f32>(ACES_CONTRAST)) * ACES_EXPOSURE;
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let resolution = u.config.zw;
@@ -139,7 +150,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Idea 1: +1 on even-fold cells, -1 on odd-fold (mirrored) cells. Idea 2: vein strength.
   let chirality = 1.0 - 4.0 * fract(ifs.w * 0.5);
   let vein = exp(-ifs.z * 20.0);
-  warped = conformalMap(warped, time);
+  let mapped = conformalMap(warped, time);
+  warped = mapped.xy;
+  // ── Idea 5: conformal dilation. Hue swings both ways along contours of equal magnification, so
+  // the map's stretching shows as bands without rotating the overall palette.
+  let dilation = sin(mapped.z * 2.5);
   warped = warped * (0.5 + mouse_effect * 0.5 + audioPulse * 0.2);
 
   // Rescue: ripple.z is a u.config.x timestamp, but `time` here runs at half rate, so the old
@@ -182,7 +197,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let g = textureSampleLevel(readTexture, u_sampler, mixUV + vec2<f32>(0.0, patternA * abC), 0.0).g;
   let b = textureSampleLevel(readTexture, u_sampler, mixUV - vec2<f32>(patternB * abC * 0.6, patternA * abC * 0.6) - lens, 0.0).b;
 
-  let hue = fract(patternA * 0.7 + patternB * 0.3 + time * 0.05 + param4 * 0.2 + audioPulse * 0.1);
+  let hue = fract(patternA * 0.7 + patternB * 0.3 + time * 0.05 + param4 * 0.2 + audioPulse * 0.1 + dilation * 0.045);
   let sat = 0.6 + mouse_effect * 0.4;
   // Idea 2: orbit-trap veins lift the rainbow overlay where the fold orbit grazes the unit circle.
   let val = (0.8 + patternA * 0.2 + audioPulse * 0.15) * (1.0 + 0.3 * vein);
@@ -191,8 +206,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var color = mix(vec3<f32>(r, g, b), rainbow, clamp(0.2 + param1 * 0.3 + 0.25 * vein, 0.0, 0.85));
   color = gammaCorrect(color, 0.85 + param4 * 0.3);
 
-  let diffusionRate = 0.5 + 0.5 * sin(time + patternA * 6.28318530718);
-
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   color = mix(color, color * (1.0 + depth * 0.5), 0.35);
 
@@ -200,11 +213,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = mix(0.85, 1.0, luma + mouse_effect * 0.3);
   let finalAlpha = mix(alpha * 0.8, alpha, depth);
 
-  // No ACES here on purpose: this is a high-key photo remix and the catalog ACES fit cuts its
-  // clamped luma contrast by ~40 % (std .12 -> .07 on the harness). Open call for the user.
-  textureStore(writeTexture, coord, vec4<f32>(color, finalAlpha));
+  // ── Idea 4: reaction-front luminescence ─────────────────────────────────
+  // Compare the cell state with last frame's (C). Where it jumps, a reaction front is passing:
+  // light it, and let the light decay so the front drags a short chemiluminescent tail.
+  let prev = textureLoad(dataTextureC, coord, 0);
+  let seeded = step(0.001, prev.x + prev.y);
+  let jump = (abs(patternA - prev.x) + abs(patternB - prev.y)) * seeded;
+  let front = max(smoothstep(0.08, 0.45, jump), clamp(prev.w, 0.0, 1.0) * 0.86 - 0.004);
+  color += hsv2rgb(vec3<f32>(fract(hue + 0.45), 0.75, 1.0)) * front * 0.45;
+
+  textureStore(writeTexture, coord, vec4<f32>(acesDisplay(color), finalAlpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 
-  let rgbaData = vec4<f32>(patternA, patternB, clamp(gradMag, 0.0, 1.0), diffusionRate);
+  let rgbaData = vec4<f32>(patternA, patternB, clamp(gradMag, 0.0, 1.0), front);
   textureStore(dataTextureA, coord, rgbaData);
 }

@@ -3,10 +3,12 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-08-03 (Batch 33), 2026-11-01
+//  Upgraded: 2026-08-03 (Batch 33), 2026-11-01, 2026-11-28
 //  Ideas: crest foam (whitewater beads with per-bead sparkle); Beer-Lambert depth absorption;
-//         per-channel Cauchy-style dispersion in the transmission; camera uv.y flipped (was upside-down)
-//  A packing: ACES display RGBA
+//         per-channel Cauchy-style dispersion in the transmission; camera uv.y flipped (was upside-down);
+//         foam wake persisting behind the crest as thinning lace (C, reprojected along the camera path);
+//         crest cleavage (beads riding the crest split in two, showing a deep cut face with a bright rim)
+//  A packing: RGB = ACES display, a = foam memory 0..1; texel (0,0).a = fract(time) for the reprojection step
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -34,8 +36,15 @@ fn waveSurface(pxz: vec2<f32>, time: f32, waveHeight: f32) -> f32 {
     return sin(pxz.x * 0.5 - time) * cos(pxz.y * 0.5 - time) * waveHeight;
 }
 
-// Map function
-fn map(pos: vec3<f32>, time: f32) -> f32 {
+// Bead-local frame of a world position (shared by map() and the fracture-face shading)
+struct Bead {
+    q: vec3<f32>,      // position relative to the bead centre
+    r: f32,            // bead radius
+    n: vec3<f32>,      // cleavage plane normal
+    gap: f32,          // half-width of the crack, 0 away from the crest
+};
+
+fn beadAt(pos: vec3<f32>, time: f32) -> Bead {
     let waveHeight = u.zoom_params.x; // default 2.0
     let particleDensity = u.zoom_params.z; // default 1.0
     let audioReactivity = u.zoom_params.w; // default 1.5
@@ -48,8 +57,7 @@ fn map(pos: vec3<f32>, time: f32) -> f32 {
 
     // Mouse attractor/repulsor
     let mouseActive = u.zoom_config.w;
-    let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-    let mouse = select(rawMouse, vec2<f32>(extraBuffer[133], extraBuffer[134]), extraBuffer[137] > 0.5);
+    let mouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
     let mousePos = vec3<f32>((mouse.x - 0.5) * 16.0, 0.0, -time * 5.0 + (mouse.y - 0.5) * 16.0);
 
     if (mouseActive > 0.5) {
@@ -59,7 +67,8 @@ fn map(pos: vec3<f32>, time: f32) -> f32 {
     }
 
     // Wave displacement
-    let waveOffset = waveSurface(p.xz, time, waveHeight);
+    let swell = waveSurface(p.xz, time, 1.0);   // unit-height wave, shared with the cleavage test
+    let waveOffset = swell * waveHeight;
     p.y -= waveOffset + audio * sin(p.x * 2.0);
 
     // Domain repetition
@@ -67,8 +76,43 @@ fn map(pos: vec3<f32>, time: f32) -> f32 {
     p = fract(p / spacing) * spacing - half_spacing;
 
     // Base shape
-    let r = 0.3 * (0.5 + 0.5 * hash31(id));
-    return length(p) - r;
+    var bead: Bead;
+    bead.q = p;
+    let h0 = hash31(id);
+    bead.r = 0.3 * (0.5 + 0.5 * h0);
+    // ── Idea 5: crest cleavage. A bead riding the crest cracks along its own random plane and
+    // the halves drift apart; it heals as the crest moves on.
+    // map() runs this every march step, so the plane reuses the radius hash and the swell.
+    let riding = smoothstep(0.3, 0.85, swell) * clamp(waveHeight * 2.0, 0.0, 1.0);
+    bead.n = normalize(fract(h0 * vec3<f32>(13.7, 37.3, 71.9)) - 0.5 + vec3<f32>(0.001, 0.002, 0.003));
+    // beads sliced by the near clip (t = 1.4) stay whole: a crack there is seen from inside
+    let fromCam = pos - vec3<f32>(0.0, 5.0, -time * 5.0);
+    bead.gap = bead.r * 0.36 * riding * smoothstep(4.0, 9.0, dot(fromCam, fromCam));
+    return bead;
+}
+
+// Map function
+fn map(pos: vec3<f32>, time: f32) -> f32 {
+    let bead = beadAt(pos, time);
+    let h = dot(bead.q, bead.n);
+    let half = length(bead.q - bead.n * (select(-1.0, 1.0, h >= 0.0) * bead.gap)) - bead.r;
+    // max with (gap - |h|) opens the crack. Uncracked beads must return the plain sphere: the
+    // max would leave a false flat face inside it, which near-clipped beads put on screen.
+    return select(half, max(half, bead.gap - abs(h)), bead.gap > 0.0);
+}
+
+// Foam memory with manual bilinear taps
+fn foamAt(pix: vec2<f32>, size: vec2<i32>) -> f32 {
+    let base = floor(pix);
+    let f = pix - base;
+    let i = vec2<i32>(base);
+    if (i.x < 0 || i.y < 0 || i.x >= size.x - 1 || i.y >= size.y - 1) { return 0.0; }
+    if (i.x == 0 && i.y == 0) { return 0.0; }   // clock texel
+    let a = textureLoad(dataTextureC, i, 0).a;
+    let b = textureLoad(dataTextureC, i + vec2<i32>(1, 0), 0).a;
+    let c = textureLoad(dataTextureC, i + vec2<i32>(0, 1), 0).a;
+    let d = textureLoad(dataTextureC, i + vec2<i32>(1, 1), 0).a;
+    return clamp(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 0.0, 1.0);
 }
 
 fn calcNormal(p: vec3<f32>, time: f32) -> vec3<f32> {
@@ -106,20 +150,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Audio reactivity: mids boost fresnel caustics, treble adds spec sparkle
     let mids = plasmaBuffer[0].y;
     let treble = plasmaBuffer[0].z;
-    let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-    var mouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-    var mouseVelocity = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[137] < 0.5) { mouse = rawMouse; mouseVelocity = vec2<f32>(0.0); }
-    let springDt = select(0.016, clamp(time - extraBuffer[138], 0.001, 0.05), extraBuffer[137] > 0.5);
-    let springOmega = 8.0;
-    mouseVelocity += ((rawMouse - mouse) * springOmega * springOmega - mouseVelocity * 2.0 * springOmega) * springDt;
-    mouse += mouseVelocity * springDt;
-    if (id.x == 0u && id.y == 0u && arrayLength(&extraBuffer) > 138u) {
-        extraBuffer[133] = mouse.x; extraBuffer[134] = mouse.y;
-        extraBuffer[135] = mouseVelocity.x; extraBuffer[136] = mouseVelocity.y;
-        extraBuffer[137] = 1.0; extraBuffer[138] = time;
-    }
-
     var ro = vec3<f32>(0.0, 5.0, -time * 5.0);
     var rd = normalize(vec3<f32>(uv.x, uv.y - 0.5, -1.0)); // look slightly down
     let rot_xz = rot(0.2) * rd.xz;
@@ -145,6 +175,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let hit = t < max_dist;
     var surfFresnel = 0.0;
+    var foamWake = 0.0;
+    let size = vec2<i32>(textureDimensions(dataTextureC));
+    let prevPhase = textureLoad(dataTextureC, vec2<i32>(0), 0).a;
+    let dtFrame = min(fract(fract(time) - prevPhase), 0.1);
     if (hit) {
         let n = calcNormal(p, time);
         let l = normalize(vec3<f32>(-1.0, 2.0, -1.0));
@@ -187,6 +221,38 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let foam = crest * min(wh, 1.0) * sparkle * (0.7 + treble * 0.8);
         col = mix(col, vec3<f32>(1.0, 1.0, 1.0) * (0.9 + 0.5 * diff), clamp(foam, 0.0, 0.85));
 
+        // Idea 5 (surface): the cut face shows the deep glass inside the bead, with a bright
+        // broken rim. A face is where the normal lines up with the cleavage normal at the crack.
+        let bead = beadAt(p, time);
+        if (bead.gap > 0.002) {
+            let nearCrack = 1.0 - smoothstep(0.03, 0.09, abs(dot(bead.q, bead.n)) - bead.gap);
+            let face = nearCrack * smoothstep(0.75, 0.95, abs(dot(n, bead.n)));
+            let across = length(bead.q - bead.n * dot(bead.q, bead.n)) / max(bead.r, 0.01);
+            let cut = mix(vec3<f32>(0.01, 0.2, 0.42) * (0.6 + 0.8 * diff),
+                vec3<f32>(0.85, 1.05, 1.35), smoothstep(0.68, 0.92, across));
+            col = mix(col, cut, face * 0.92);
+        }
+
+        // ── Idea 4: foam wake. Whitewater stays behind on the surface after the crest passes and
+        // drains into lace. The camera flies -z at 5 units/s, so this point is looked up where
+        // last frame's camera saw it (inverse of the rd construction above).
+        let pv = p - (ro + vec3<f32>(0.0, 0.0, 5.0 * dtFrame));
+        let xz = rot(-0.2) * pv.xz;
+        if (xz.y < -0.1) {
+            let puv = vec2<f32>(xz.x, pv.y) / -xz.y + vec2<f32>(0.0, 0.5);
+            foamWake = foamAt(vec2<f32>(puv.x, -puv.y) * dims.y + 0.5 * dims, size);
+        }
+        let foamLive = crest * min(wh, 1.0);
+        foamWake = max(foamLive, foamWake * 0.97 - 0.003);
+        // gain: at low Wave Height the live foam, and so the drained remainder, is faint
+        let drained = clamp((foamWake - foamLive) * 1.8, 0.0, 1.0);
+        if (drained > 0.01) {
+            let w = p * vec3<f32>(11.0, 13.0, 9.0);
+            let cells = abs(sin(w.x + sin(w.z * 1.3)) + sin(w.y + sin(w.x * 0.7)) + sin(w.z + sin(w.y * 1.1))) / 3.0;
+            let lace = 1.0 - smoothstep(drained * 0.35, drained * 0.35 + 0.18, cells);
+            col = mix(col, vec3<f32>(0.92, 0.98, 1.0) * (0.75 + 0.35 * diff), lace * min(drained * 1.5, 0.8));
+        }
+
         // Fog
         col = mix(col, vec3<f32>(0.05, 0.1, 0.2), 1.0 - exp(-0.02 * t * t));
     } else {
@@ -220,5 +286,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let coord = vec2<i32>(id.xy);
     textureStore(writeTexture, coord, out);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, out);
+    let isClock = id.x == 0u && id.y == 0u;
+    textureStore(dataTextureA, coord, vec4<f32>(out.rgb, select(foamWake, fract(time), isClock)));
 }

@@ -1,14 +1,14 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Supernova Remnant
 //  Category: generative
-//  Features: expanding-shell, audio-shockwaves, gravitational-lensing, mouse-disturbance, chromatic-gas
+//  Features: expanding-shell, audio-shockwaves, gravitational-lensing, mouse-disturbance, chromatic-gas, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Chunks From: previous supernova work + audio season patterns
 //  Created: 2026-03-22
 //  Updated: 2026-05-31
-//  Upgraded: 2026-09-27, 2026-10-27
-//  Ideas: radial ejecta fingers; shock-compressed shell knots
-//  A packing: ACES display RGBA (no field feedback)
+//  Upgraded: 2026-09-27, 2026-10-27, 2026-11-28
+//  Ideas: radial ejecta fingers; shock-compressed shell knots; recombination afterglow (C advected outward, cooling to O III teal); pulsar lighthouse beams lighting only where there is gas
+//  A packing: ACES display RGBA (premultiplied), read back as the afterglow
 //  By: Grok (audio-driven shockwave evolution + mouse as gravitational perturber)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -106,6 +106,18 @@ fn rayleighTaylor(uv: vec2<f32>, t: f32) -> f32 {
     let n1 = fbm(vec3<f32>(uv * 8.0, t * 0.2), 3);
     let n2 = fbm(vec3<f32>(uv * 16.0 + n1, t * 0.3), 3);
     return n1 * n2;
+}
+
+// Previous frame's display colour, bilinear (the outward drift is a fraction of a pixel to a few pixels)
+fn afterglowAt(uvIn: vec2<f32>, size: vec2<i32>) -> vec4<f32> {
+    let q = clamp(uvIn * vec2<f32>(size), vec2<f32>(0.0), vec2<f32>(size) - 1.001);
+    let i = vec2<i32>(floor(q));
+    let f = fract(q);
+    let a = textureLoad(dataTextureC, i, 0);
+    let b = textureLoad(dataTextureC, i + vec2<i32>(1, 0), 0);
+    let c = textureLoad(dataTextureC, i + vec2<i32>(0, 1), 0);
+    let d = textureLoad(dataTextureC, i + vec2<i32>(1, 1), 0);
+    return clamp(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), vec4<f32>(0.0), vec4<f32>(1.0));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -215,8 +227,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let shockColor = mix(vec3<f32>(0.3, 0.5, 0.9), vec3<f32>(0.6, 0.8, 1.0), treble);
     col = col + shockColor * shock * (0.3 + treble * 0.4);
     
+    // ── Idea 4: pulsar lighthouse. The neutron star left at the centre sweeps two synchrotron
+    // beams; they are only visible where there is gas to light, so they flicker across the shells.
+    let spin = t * 0.9;
+    let along = abs(cos(angle - spin));
+    let beam = pow(along, 90.0) + 0.3 * pow(along, 14.0);
+    let gas = 0.35 * exp(-r * 7.0) + totalDensity * exp(-r * 2.4);
+    let lit = beam * gas;
+    // synchrotron light is its own emission: added after the gas premultiply so thin gas still glows
+    let beamLight = vec3<f32>(0.3, 0.62, 1.0) * lit * (0.9 + 0.8 * treble);
+
     // Vignette
-    let vignette = 1.0 - r * 0.8;
+    let vignette = max(1.0 - r * 0.8, 0.0);
     col *= vignette;
     
     // Density-based alpha so outer gas is wispy (improved for compositing)
@@ -228,7 +250,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     col = acesToneMap(col * 1.15);
 
     let a = clamp(alpha, 0.0, 1.0);
-    let outColor = vec4<f32>(col * a, a);
+    var outColor = vec4<f32>(min(col * a + beamLight, vec3<f32>(1.0)), max(a, min(lit, 1.0)));
+
+    // ── Idea 3: recombination afterglow. Gas keeps shining after the shell has passed and coasts
+    // outward with it: look 1 % closer to the centre in the last frame, then let red die first so
+    // the wake cools to O III teal. max() keeps the live shells exactly as drawn and cannot run away.
+    let centre = vec2<f32>(0.5);
+    let drift = centre + (uv + 0.5 / resolution - centre) * 0.99;
+    let old = afterglowAt(drift, vec2<i32>(textureDimensions(dataTextureC)));
+    let trail = old * vec4<f32>(0.80, 0.915, 0.93, 0.915);
+    outColor = max(outColor, trail);
     textureStore(writeTexture, pixel, outColor);
     textureStore(dataTextureA, pixel, outColor);
     textureStore(writeDepthTexture, pixel, vec4<f32>(1.0 - r * 0.5, 0.0, 0.0, 0.0));

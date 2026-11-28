@@ -2,7 +2,7 @@
   "id": "gen-abyssal-leviathan-iridescence",
   "name": "Gen Abyssal Leviathan Iridescence",
   "url": "shaders/gen-abyssal-leviathan-iridescence.wgsl",
-  "description": "Gen Abyssal Leviathan Iridescence",
+  "description": "A drifting sea of iridescent leviathan scales over a molten plasma floor. Scales carry growth ridges and thin-film colour, and the ones the pointer disturbs flash a fading ring of cyan photophores.",
   "tags": [
     "raymarching",
     "thin-film-interference",
@@ -13,7 +13,9 @@
     "raymarching",
     "thin-film-interference",
     "spectral-render",
-    "mouse-driven"
+    "mouse-driven",
+    "audio-reactive",
+    "upgraded-rgba"
   ],
   "params": [
     {
