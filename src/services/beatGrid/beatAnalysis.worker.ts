@@ -4,14 +4,16 @@
  * between jobs; the page discards results it no longer wants (stale-job cancellation).
  */
 
-import { estimateBeatGrid } from './estimate';
+import { fluxDpBackend } from './estimate';
 import type { BeatAnalysisRequest, BeatAnalysisResponse } from './protocol';
 
 self.addEventListener('message', (event: MessageEvent<BeatAnalysisRequest>) => {
   const { id, samples, sampleRate, options } = event.data;
   let response: BeatAnalysisResponse;
   try {
-    response = { id, ok: true, grid: estimateBeatGrid(samples, sampleRate, options) };
+    const grid = fluxDpBackend.estimate(samples, sampleRate, options);
+    if (grid instanceof Promise) throw new Error('the beat-analysis worker expects a synchronous backend');
+    response = { id, ok: true, grid, backend: fluxDpBackend.id };
   } catch (e) {
     response = { id, ok: false, message: e instanceof Error ? e.message : String(e) };
   }

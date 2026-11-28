@@ -96,7 +96,7 @@ describe('analyzeDecodedAudio (worker transport)', () => {
         postMessage(m: BeatAnalysisRequest, transfer: Transferable[]) {
           transferred = transfer;
           const g = estimateBeatGrid(m.samples, m.sampleRate, m.options);
-          queueMicrotask(() => onMessage?.({ data: { id: m.id, ok: true, grid: g } } as MessageEvent<BeatAnalysisResponse>));
+          queueMicrotask(() => onMessage?.({ data: { id: m.id, ok: true, grid: g, backend: 'flux-dp' } } as MessageEvent<BeatAnalysisResponse>));
         },
         addEventListener(type: string, l: unknown) { if (type === 'message') onMessage = l as typeof onMessage; },
         terminate() { terminated = true; },

@@ -12,5 +12,6 @@ export interface BeatAnalysisRequest {
 }
 
 export type BeatAnalysisResponse =
-  | { id: number; ok: true; grid: BeatGrid }
+  /** `backend`: the BeatGridBackend id that produced the grid. */
+  | { id: number; ok: true; grid: BeatGrid; backend: string }
   | { id: number; ok: false; message: string };
