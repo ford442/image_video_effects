@@ -77,10 +77,10 @@ fn transmittance(density: f32) -> f32 {
     return exp(-density);
 }
 
-// HDR tone mapping helper
-fn toneMap(hdr: vec3<f32>) -> vec3<f32> {
-    // Reinhard tone mapping
-    return hdr / (1.0 + hdr);
+// ACES filmic (Narkowicz) on the display splat colour (was Reinhard).
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // Flocking integration for boid `idx`; writes new state to dataTextureA.
@@ -270,7 +270,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Tone mapping
     // Rescue: HEAD tone-mapped the alpha-weighted sum, so colour was pre-darkened by the
     // splat alpha and again by coverage; un-premultiply so a bird keeps its hue.
-    accumulated_color = toneMap(accumulated_color / max(accumulated_density, 0.05) * 2.2);
+    accumulated_color = acesToneMap(accumulated_color / max(accumulated_density, 0.05) * 2.2);
 
     // Idea 4 — murmuration ink: where many boids overlap the flock reads as a dark core
     // (as starling murmurations do) instead of summing to white.

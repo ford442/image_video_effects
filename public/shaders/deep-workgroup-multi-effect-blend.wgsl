@@ -27,6 +27,12 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: x=blend, y=hueSpeed, z=bloomThresh, w=phosphorAmt
 
 // ── Shared memory tile ───────────────────────────────────────────────────────
@@ -202,7 +208,7 @@ fn main(
         let alpha = clamp(base.a * (0.8 + 0.2 * blendMix) + lensMask * 0.1, 0.0, 1.0);
         let final_colour = vec4<f32>(rgb, alpha);
 
-        textureStore(writeTexture, vec2<i32>(gid.xy), final_colour);
+        textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(acesToneMap(final_colour.rgb), final_colour.a));
         textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(rgb, phosphor_out.a));
         let depth_in = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
         textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth_in, 0.0, 0.0, 0.0));

@@ -38,6 +38,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // Rescue R3 (see main): uv displacement per unit of Cauchy IOR difference x slider amplitude.
 const PRISM_GAIN: f32 = 80.0;
 
@@ -213,7 +219,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(mix(1.0, 0.9, lensProfile * 0.3) + rim * 0.3, 0.0, 1.0);
 
     let outColor = vec4<f32>(finalColor, alpha);
-    textureStore(writeTexture, global_id.xy, outColor);
+    textureStore(writeTexture, global_id.xy, vec4<f32>(acesToneMap(outColor.rgb), outColor.a));
     // dataTextureA = display RGBA, except texel (0,0): cursor-glide state (Rescue R1).
     // The display pixel at (0,0) still goes to writeTexture above.
     var aOut = outColor;

@@ -10,6 +10,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // Idea 2: Cauchy dispersion n(lambda) = A + B / lambda^2 (lambda in um, relative to green).
 // Returns per-channel radial scale (<1, 1, >1): blue bends ~1.75x further than red.
 fn cauchyScale(B: f32) -> vec3<f32> {
@@ -150,6 +156,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let volAlpha = calculateVolumetricAlpha(baseDepth, fogDensity, viewDotNormal_1, clamp(c0.a, 0.0, 1.0));
     let alpha = clamp(max(volAlpha, luma3(spread * moved) * 2.0), 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(outColor, alpha));
+    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(acesToneMap(outColor), alpha));
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
 }

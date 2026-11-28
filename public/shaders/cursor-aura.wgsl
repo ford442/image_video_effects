@@ -16,6 +16,12 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 // zoom_params: x=AuraSize, y=GlowIntensity, z=EdgeSoftness, w=ColorHue
 
 // Cosine-palette hue remap (IQ): hue = 0.5 reproduces the original blue
@@ -145,8 +151,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let preFinal = mix(baseColor, insideBleach, mask) + ringColor
                + vec4<f32>(auraFill + clickRings * intensity * 2.0, 0.0);
   let finalAlpha = clamp(preFinal.a, 0.0, 1.0);
-  let acesRgb = max(preFinal.rgb, vec3<f32>(0.0));
-  let mapped = clamp((acesRgb * (2.51 * acesRgb + 0.03)) / (acesRgb * (2.43 * acesRgb + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+  let mapped = acesToneMap(preFinal.rgb);
   let finalColor = vec4<f32>(mapped, finalAlpha);
 
   // Depth read and mandatory writes
