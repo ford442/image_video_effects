@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-11-04T09:57:27.068946",
-  "naga_bin": "/home/jules/.cargo/bin/naga",
+  "timestamp": "2026-11-28T18:20:00.087147",
+  "naga_bin": "/root/.cargo/bin/naga",
   "naga_available": false,
   "total": 3,
   "passed": 3,
@@ -13,7 +13,7 @@
   "prelude_violations": 0,
   "results": [
     {
-      "file": "public/shaders/gen-abyssal-geode-matrix.wgsl",
+      "file": "public/shaders/cross-conv-mouse-bilateral.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -30,7 +30,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-bioluminescent-mycelial-nexus.wgsl",
+      "file": "public/shaders/gen-aetheric-tachyon-lattice.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -47,7 +47,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/predator-prey-rgba.wgsl",
+      "file": "public/shaders/gen-prismatic-singularity-engine.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,

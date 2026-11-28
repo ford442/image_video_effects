@@ -234,7 +234,7 @@ describe('physarum-agents (v1 ring, no hash)', () => {
     const step = readShader('physarum-agents-step');
     const stores = step.match(/textureStore\(dataTextureA,[^;]*;/g) ?? [];
     expect(stores).toEqual([
-      'textureStore(dataTextureA, t, vec4<f32>(min(c.r + dep, TRAIL_CAP), u.config.x, 0.0, 0.0));',
+      'textureStore(dataTextureA, t, vec4<f32>(min(c.r + dep * satiation, TRAIL_CAP), u.config.x, 0.0, 0.0));',
     ]);
     // c is the diffused field at that texel (dataC), dep is per frame: nothing per-agent in the value.
     expect(step).toMatch(/let c = textureLoad\(dataTextureC, t, 0\);/);

@@ -66,5 +66,43 @@
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "iterations",
+      "name": "Iterations",
+      "default": 0.4,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "color_zoom",
+      "name": "Color Zoom",
+      "default": 0.3,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "colormap_rotate",
+      "name": "Colormap Rotate",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "bailout_radius",
+      "name": "Bailout Radius",
+      "default": 0.3,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
 }

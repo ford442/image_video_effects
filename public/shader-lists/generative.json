@@ -2515,6 +2515,16 @@
         "step": 0.01,
         "mapping": "zoom_params.z",
         "description": "Thickness of the structural elements"
+      },
+      {
+        "id": "aether_halo",
+        "name": "Aether Halo",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.05,
+        "mapping": "zoom_params.w",
+        "description": "Gain of the inverse-square aura around the struts"
       }
     ]
   },
@@ -14863,6 +14873,44 @@
       "temporal-feedback",
       "depth-output",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "rotation_speed",
+        "name": "Rotation Speed",
+        "default": 1,
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "complexity",
+        "name": "Complexity",
+        "default": 1,
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "bloom_intensity",
+        "name": "Bloom Intensity",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "gravity_well_strength",
+        "name": "Gravity Well Strength",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -16765,6 +16813,44 @@
       "temporal-feedback",
       "semantic-alpha",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "tree_depth",
+        "name": "Tree Depth",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "branch_angle",
+        "name": "Branch Angle",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "color_shift",
+        "name": "Color Shift",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "saturation",
+        "name": "Saturation",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -16924,6 +17010,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "rings",
+        "name": "Rings",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "rotation_speed",
+        "name": "Rotation Speed",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "zoom",
+        "name": "Zoom",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "distortion",
+        "name": "Distortion",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17031,6 +17155,44 @@
       "temporal-feedback",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "iterations",
+        "name": "Iterations",
+        "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "spread",
+        "name": "Spread",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "heat",
+        "name": "Heat",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "chromatic_aberration",
+        "name": "Chromatic Aberration",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17065,6 +17227,44 @@
       "audio-reactive",
       "upgraded-rgba",
       "depth-aware"
+    ],
+    "params": [
+      {
+        "id": "burst_power",
+        "name": "Burst Power",
+        "default": 0.65,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "ignition",
+        "name": "Ignition",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "pixel_lift",
+        "name": "Pixel Lift",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "trail_fade",
+        "name": "Trail Fade",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17098,6 +17298,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "burst_power",
+        "name": "Burst Power",
+        "default": 0.65,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "ignition",
+        "name": "Ignition",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "trail_length",
+        "name": "Trail Length",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "hue_twist",
+        "name": "Hue Twist",
+        "default": 0,
+        "min": -1,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17204,6 +17442,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "iterations",
+        "name": "Iterations",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "color_zoom",
+        "name": "Color Zoom",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "colormap_rotate",
+        "name": "Colormap Rotate",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "bailout_radius",
+        "name": "Bailout Radius",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17386,6 +17662,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "pattern_complexity",
+        "name": "Pattern Complexity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "rotation",
+        "name": "Rotation",
+        "default": 0.15,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "zoom",
+        "name": "Zoom",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_shift",
+        "name": "Color Shift",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17413,6 +17727,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "density",
+        "name": "Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "traffic_speed",
+        "name": "Traffic Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "neon_glow",
+        "name": "Neon Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "building_height_scale",
+        "name": "Building Height Scale",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -17859,6 +18211,44 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "block_density",
+        "name": "Block Density",
+        "default": 1,
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "repulsion_radius",
+        "name": "Repulsion Radius",
+        "default": 3,
+        "min": 0,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "neon_intensity",
+        "name": "Neon Intensity",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "travel_speed",
+        "name": "Travel Speed",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -18200,7 +18590,45 @@
       "lobate-margin",
       "areolate-cracks"
     ],
-    "feedbackPacking": "A/C = display RGB + pattern_density in A.a"
+    "feedbackPacking": "A/C = display RGB + pattern_density in A.a",
+    "params": [
+      {
+        "id": "pattern_density",
+        "name": "Pattern Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "growth_rate",
+        "name": "Growth Rate",
+        "default": 0.2,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "zoom",
+        "name": "Zoom",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_shift",
+        "name": "Color Shift",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "name": "Lichtenberg Storm",
@@ -18378,6 +18806,44 @@
       "semantic-alpha",
       "generated-depth",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "cell_density",
+        "name": "Cell Density",
+        "default": 1,
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "fluid_turbulence",
+        "name": "Fluid Turbulence",
+        "default": 2.5,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "sync_pulse",
+        "name": "Sync Pulse",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "disruption_radius",
+        "name": "Disruption Radius",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -18518,6 +18984,44 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "neon_intensity",
+        "name": "Neon Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "city_density",
+        "name": "City Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "audio_reactivity",
+        "name": "Audio Reactivity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "gravity_warp",
+        "name": "Gravity Warp",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -18598,6 +19102,44 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "intensity",
+        "name": "Intensity",
+        "default": 0.65,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "speed",
+        "name": "Speed",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "scale",
+        "name": "Scale",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_shift",
+        "name": "Color Shift",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -18624,7 +19166,45 @@
     "updated": true,
     "id": "gen-live-studio-tab",
     "url": "shaders/gen-live-studio-tab.wgsl",
-    "features": []
+    "features": [],
+    "params": [
+      {
+        "id": "scanline_intensity",
+        "name": "Scanline Intensity",
+        "default": 0.33,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "overlay_opacity",
+        "name": "Overlay Opacity",
+        "default": 0.67,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "scope_scale",
+        "name": "Scope Scale",
+        "default": 0.75,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glitch_amount",
+        "name": "Glitch Amount",
+        "default": 0.15,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-lorenz-attractor-flow",
@@ -18733,6 +19313,44 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "sigma",
+        "name": "Sigma",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "rho_chaos",
+        "name": "Rho (Chaos)",
+        "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "glow_radius",
+        "name": "Glow Radius",
+        "default": 0.25,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "trail_decay",
+        "name": "Trail Decay",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -18957,6 +19575,44 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "temporal_distortion",
+        "name": "Temporal Distortion",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "rift_density",
+        "name": "Rift Density",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "fractal_intensity",
+        "name": "Fractal Intensity",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "prismatic_refraction",
+        "name": "Prismatic Refraction",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -18980,6 +19636,44 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "shell_complexity",
+        "name": "Shell Complexity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "plasma_intensity",
+        "name": "Plasma Intensity",
+        "default": 0.8,
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "chrono_distortion",
+        "name": "Chrono-Distortion",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "swim_speed",
+        "name": "Swim Speed",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24453,6 +25147,15 @@
         "max": 0.2,
         "step": 0.01,
         "mapping": "zoom_params.z"
+      },
+      {
+        "id": "frame_drag",
+        "name": "Frame Drag",
+        "default": 0.14,
+        "min": 0,
+        "max": 0.5,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
       }
     ]
   },
@@ -24555,6 +25258,44 @@
       "temporal-feedback",
       "semantic-alpha",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "cell_count",
+        "name": "Cell Count",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "surface_tension",
+        "name": "Surface Tension",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "iridescence",
+        "name": "Iridescence",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "division_rate",
+        "name": "Division Rate",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24582,6 +25323,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "layer_count",
+        "name": "Layer Count",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "delay_spread",
+        "name": "Delay Spread",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "distortion",
+        "name": "Distortion",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "chromatic_shift",
+        "name": "Chromatic Shift",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24611,6 +25390,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "intensity",
+        "name": "Intensity",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "speed",
+        "name": "Speed",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "pattern_density",
+        "name": "Pattern Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_shift",
+        "name": "Color Shift",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24705,6 +25522,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "intensity",
+        "name": "Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "speed",
+        "name": "Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "scale",
+        "name": "Scale",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "mouse_influence",
+        "name": "Mouse Influence",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24735,7 +25590,45 @@
     "updated": true,
     "supportsDepth": true,
     "id": "gen-quantum-acoustic-bioluminescent-void-urchin",
-    "url": "shaders/gen-quantum-acoustic-bioluminescent-void-urchin.wgsl"
+    "url": "shaders/gen-quantum-acoustic-bioluminescent-void-urchin.wgsl",
+    "params": [
+      {
+        "id": "spine_density_and_length",
+        "name": "Spine Density and Length",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "audio_reactivity_multiplier",
+        "name": "Audio Reactivity Multiplier",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "bioluminescence_color_shift",
+        "name": "Bioluminescence Color Shift",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "void_fluidity_distortion",
+        "name": "Void Fluidity / Distortion",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-quantum-aether-origami",
@@ -24768,6 +25661,44 @@
     "updated": true,
     "features": [
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "fold_complexity",
+        "name": "Fold Complexity",
+        "default": 5,
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "crease_glow",
+        "name": "Crease Glow",
+        "default": 1.5,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "audio_reactivity",
+        "name": "Audio Reactivity",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "interference_shift",
+        "name": "Interference Shift",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24789,6 +25720,44 @@
     "url": "shaders/gen-quantum-chrome-serpent-ouroboros.wgsl",
     "features": [
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "coil_tightness",
+        "name": "Coil Tightness",
+        "default": 1.5,
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "scale_density",
+        "name": "Scale Density",
+        "default": 1,
+        "min": 0.1,
+        "max": 2.5,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "core_heat",
+        "name": "Core Heat",
+        "default": 2,
+        "min": 1,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "dispersion",
+        "name": "Dispersion",
+        "default": 1.2,
+        "min": 0.5,
+        "max": 2.5,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24886,6 +25855,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "magnetic_strength",
+        "name": "Magnetic Strength",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "fluid_viscosity",
+        "name": "Fluid Viscosity",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 1,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "quantum_glow",
+        "name": "Quantum Glow",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "audio_reactivity",
+        "name": "Audio Reactivity",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24920,6 +25927,44 @@
       "semantic-alpha",
       "depth-output",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "swarm_density",
+        "name": "Swarm Density",
+        "default": 1,
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "curl_intensity",
+        "name": "Curl Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "glow_strength",
+        "name": "Glow Strength",
+        "default": 2,
+        "min": 0.5,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "audio_sensitivity",
+        "name": "Audio Sensitivity",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24947,6 +25992,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "fluorescence_intensity",
+        "name": "Fluorescence Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "tentacle_density",
+        "name": "Tentacle Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "audio_reactivity",
+        "name": "Audio Reactivity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "nebula_density",
+        "name": "Nebula Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -24975,6 +26058,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "cloud_density",
+        "name": "Cloud Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "uncertainty",
+        "name": "Uncertainty",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "vacuum_energy",
+        "name": "Vacuum Energy",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "collapse_strength",
+        "name": "Collapse Strength",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -26754,6 +27875,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "exoskeleton_complexity",
+        "name": "Exoskeleton Complexity",
+        "default": 4,
+        "min": 1,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "plasma_intensity",
+        "name": "Plasma Intensity",
+        "default": 1.5,
+        "min": 0,
+        "max": 5,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "obsidian_reflectivity",
+        "name": "Obsidian Reflectivity",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "core_pulse_rate",
+        "name": "Core Pulse Rate",
+        "default": 2,
+        "min": 0.1,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -26784,6 +27943,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "plasma_density",
+        "name": "Plasma Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "iris_complexity",
+        "name": "Iris Complexity",
+        "default": 0.18,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "pupil_sharpness",
+        "name": "Pupil Sharpness",
+        "default": 0.37,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "aberration",
+        "name": "Aberration",
+        "default": 0.1,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -26893,6 +28090,44 @@
       "depth-output",
       "upgraded-rgba",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "intensity",
+        "name": "Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "speed",
+        "name": "Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "scale",
+        "name": "Scale",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "mouse_influence",
+        "name": "Mouse Influence",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -27181,6 +28416,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "swarm_cohesion",
+        "name": "Swarm Cohesion",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "fractal_rigidity",
+        "name": "Fractal Rigidity",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "shatter_force",
+        "name": "Shatter Force",
+        "default": 0.8,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "oil_spill_iridescence",
+        "name": "Oil-Spill Iridescence",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -27278,6 +28551,44 @@
       "fast-motion",
       "upgraded-rgba",
       "depth-aware"
+    ],
+    "params": [
+      {
+        "id": "fractal_complexity",
+        "name": "Fractal Complexity",
+        "default": 0.5,
+        "min": 0.1,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "pulse_intensity",
+        "name": "Pulse Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "neon_saturation",
+        "name": "Neon Saturation",
+        "default": 0.5,
+        "min": 0,
+        "max": 1.5,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "bioluminescent_fog",
+        "name": "Bioluminescent Fog",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -27844,6 +29155,44 @@
       "fast-motion",
       "depth-aware",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "disk_density",
+        "name": "Disk Density",
+        "default": 1,
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "jet_intensity",
+        "name": "Jet Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "gravity_warp",
+        "name": "Gravity Warp",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "time_dilation",
+        "name": "Time Dilation",
+        "default": 1,
+        "min": 0.1,
+        "max": 2,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -27945,7 +29294,45 @@
       1
     ],
     "supportsDepth": true,
-    "supportsDof": false
+    "supportsDof": false,
+    "params": [
+      {
+        "id": "viscosity",
+        "name": "Viscosity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "flow_speed",
+        "name": "Flow Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "crust_detail",
+        "name": "Crust Detail",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glow_intensity",
+        "name": "Glow Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "name": "Sonoluminescent Chrono-Geode Matrix",
@@ -28044,6 +29431,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "field_strength",
+        "name": "Field Strength",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "viscosity",
+        "name": "Viscosity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "spike_height",
+        "name": "Spike Height",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "turbulence",
+        "name": "Turbulence",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -28076,6 +29501,44 @@
       "mouse-driven",
       "upgraded-rgba",
       "simulation"
+    ],
+    "params": [
+      {
+        "id": "viscosity",
+        "name": "Viscosity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "curl_strength",
+        "name": "Curl Strength",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "dye_injection",
+        "name": "Dye Injection",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_intensity",
+        "name": "Color Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -28428,6 +29891,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "thread_density",
+        "name": "Thread Density",
+        "default": 2,
+        "min": 0.5,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "weave_speed",
+        "name": "Weave Speed",
+        "default": 1,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "plasma_glow",
+        "name": "Plasma Glow",
+        "default": 3,
+        "min": 1,
+        "max": 8,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "thread_opacity_exponent",
+        "name": "Thread Opacity Exponent",
+        "default": 1,
+        "min": 0.25,
+        "max": 3,
+        "step": 0.05,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -28613,6 +30114,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "boiling_volatility",
+        "name": "Boiling Volatility",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "vortex_radius",
+        "name": "Vortex Radius",
+        "default": 4,
+        "min": 0,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "radiation_glow",
+        "name": "Radiation Glow",
+        "default": 1,
+        "min": 0,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "current_speed",
+        "name": "Current Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -28903,6 +30442,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "network_density",
+        "name": "Network Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "competition",
+        "name": "Competition",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "light_intensity",
+        "name": "Light Intensity",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "growth_phase",
+        "name": "Growth Phase",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -28997,6 +30574,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "reef_density",
+        "name": "Reef Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "entity_swarm_size",
+        "name": "Entity Swarm Size",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "bioluminescent_glow",
+        "name": "Bioluminescent Glow",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "fog_density",
+        "name": "Fog Density",
+        "default": 0.2,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -29095,6 +30710,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "crust_density",
+        "name": "Crust Density",
+        "default": 0.2,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "magma_turbulence",
+        "name": "Magma Turbulence",
+        "default": 0.33,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "eruption_intensity",
+        "name": "Eruption Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "tectonic_stress",
+        "name": "Tectonic Stress",
+        "default": 0.25,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -29205,6 +30858,44 @@
       "thermal-diffusion",
       "ripple-reactive",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "intensity",
+        "name": "Intensity",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "evolution_speed",
+        "name": "Evolution Speed",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "terrain_scale",
+        "name": "Terrain Scale",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_shift",
+        "name": "Color Shift",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -29308,6 +30999,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "defect_density",
+        "name": "Defect Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "defect_mobility",
+        "name": "Defect Mobility",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "perturbation",
+        "name": "Perturbation",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "color_saturation",
+        "name": "Color Saturation",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -29344,6 +31073,44 @@
       "mouse-interaction",
       "depth-output",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "flow_speed",
+        "name": "Flow Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "height_complexity",
+        "name": "Height Complexity",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "particle_density",
+        "name": "Particle Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "trail_persistence",
+        "name": "Trail Persistence",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -29660,6 +31427,44 @@
       "signed-motion-wake",
       "energy-conserving-bloom",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "velocity_threshold",
+        "name": "Velocity Threshold",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "bloom_intensity",
+        "name": "Bloom Intensity",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "bloom_radius",
+        "name": "Bloom Radius",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "decay_rate",
+        "name": "Decay Rate",
+        "default": 0.85,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -29759,6 +31564,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "shatter_threshold",
+        "name": "Shatter Threshold",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "chime_density",
+        "name": "Chime Density",
+        "default": 4,
+        "min": 1,
+        "max": 10,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "refraction_index",
+        "name": "Refraction Index",
+        "default": 1.3,
+        "min": 1,
+        "max": 2.5,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "transmission",
+        "name": "Transmission",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -30098,6 +31941,44 @@
       "upgraded-rgba",
       "audio-reactive",
       "mouse-driven"
+    ],
+    "params": [
+      {
+        "id": "arch_count",
+        "name": "Arch Count",
+        "default": 0.46,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "spin",
+        "name": "Spin",
+        "default": 0.43,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "haze",
+        "name": "Haze",
+        "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "sanctum_radius",
+        "name": "Sanctum Radius",
+        "default": 0.44,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -30128,6 +32009,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "sensor_angle",
+        "name": "Sensor Angle",
+        "default": 0.42,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "sensor_distance",
+        "name": "Sensor Distance",
+        "default": 0.42,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "trail_decay",
+        "name": "Trail Decay",
+        "default": 0.75,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "deposit_amount",
+        "name": "Deposit Amount",
+        "default": 0.36,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -30218,6 +32137,44 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "cell_scale",
+        "name": "Cell Scale",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "animation_speed",
+        "name": "Animation Speed",
+        "default": 0.25,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "chromatic_aberration",
+        "name": "Chromatic Aberration",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "organic_variation",
+        "name": "Organic Variation",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -30246,6 +32203,44 @@
     "url": "shaders/gen-xeno-botanical-synth-flora.wgsl",
     "features": [
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "flora_density",
+        "name": "Flora Density",
+        "default": 2,
+        "min": 0.5,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "bloom_intensity",
+        "name": "Bloom Intensity",
+        "default": 1.5,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "cyber_circuit_glow",
+        "name": "Cyber-Circuit Glow",
+        "default": 0.8,
+        "min": 0,
+        "max": 2,
+        "step": 0.1,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glow_spread",
+        "name": "Glow Spread",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -30272,6 +32267,44 @@
     "url": "shaders/gen-xeno-mycelial-resonance-web.wgsl",
     "features": [
       "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "intensity",
+        "name": "Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "speed",
+        "name": "Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "scale",
+        "name": "Scale",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "mouse_influence",
+        "name": "Mouse Influence",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {

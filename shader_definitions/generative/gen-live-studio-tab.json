@@ -60,5 +60,43 @@
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "scanline_intensity",
+      "name": "Scanline Intensity",
+      "default": 0.33,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "overlay_opacity",
+      "name": "Overlay Opacity",
+      "default": 0.67,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "scope_scale",
+      "name": "Scope Scale",
+      "default": 0.75,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "glitch_amount",
+      "name": "Glitch Amount",
+      "default": 0.15,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
 }

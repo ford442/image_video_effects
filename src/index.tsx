@@ -4,6 +4,10 @@ import MainApp from './App';
 import RemoteApp from './RemoteApp';
 import ShaderValidator from './components/ShaderValidator';
 import { shouldMountRemoteApp } from './utils/publicHost';
+import { installChunkLoadRecovery } from './utils/chunkLoadRecovery';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+installChunkLoadRecovery();
 
 // Check URL parameters to determine which app to render
 const urlParams = new URLSearchParams(window.location.search);
@@ -24,7 +28,9 @@ if (stageOutput !== null) {
 
   root.render(
     <React.StrictMode>
-      {isValidator ? <ShaderValidator /> : mountRemote ? <RemoteApp /> : <MainApp />}
+      <ErrorBoundary area="App">
+        {isValidator ? <ShaderValidator /> : mountRemote ? <RemoteApp /> : <MainApp />}
+      </ErrorBoundary>
     </React.StrictMode>
   );
 }
