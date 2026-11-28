@@ -17,6 +17,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // Complex arithmetic helpers
 fn cMul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
@@ -106,7 +112,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (distFromOrigin > 0.999) {
     let voidColor = vec3<f32>(0.01, 0.0, 0.02);
     let display = vec4<f32>(voidColor, 0.0);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), display);
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(display.rgb), display.a));
     textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(d, 0.0, 0.0, 0.0));
@@ -195,7 +201,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mapped = clamp((color * (aa * color + bb)) / (color * (cc * color + dd) + ee), vec3<f32>(0.0), vec3<f32>(1.0));
   let alpha = clamp(hDist / 3.0, 0.0, 1.0) * srcA;
   let display = vec4<f32>(mapped, alpha);
-  textureStore(writeTexture, vec2<i32>(global_id.xy), display);
+  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(display.rgb), display.a));
   textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
 
   // Depth passthrough
