@@ -267,6 +267,8 @@ export async function runOfflineRender(
         ...(audio ? { audio: [audio.bass, audio.mid, audio.treble], bins: audio.bins } : {}),
         ...(videoFrame ? { videoFrame } : {}),
       };
+      // timeSec is also the soundtrack's media time (the analyser starts at startMs too), so a
+      // beat grid on the bus reads getBeatPosition(timeSec) here, the same as live (#1513).
       const frame = await host.renderFrameAt(timeSec, input);
       if (!frame) throw new Error(`the renderer produced no picture for frame ${n} (device lost?)`);
       try {
