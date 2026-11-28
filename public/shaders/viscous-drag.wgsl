@@ -5,6 +5,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 fn historyLoad(pixel: vec2<i32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(dataTextureC));
     return textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), size - vec2<i32>(1)), 0);
@@ -130,7 +136,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mapped = clamp((hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
     let alpha = clamp(color.a * 0.78 + thickness * 0.12 + dragEnergy * 0.08 + length(newOffset) * 0.3, 0.0, 1.0);
     let finalColor = vec4<f32>(mapped, alpha);
-    textureStore(writeTexture, coord, finalColor);
+    textureStore(writeTexture, coord, vec4<f32>(acesToneMap(finalColor.rgb), finalColor.a));
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
