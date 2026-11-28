@@ -4,9 +4,9 @@
 //  Features: upgraded-rgba, depth-aware, audio-reactive, mouse-driven, mach-band, blackbody-spectrum
 //  Complexity: High
 //  Scientific: Multi-scale Sobel and directional second-derivative enhancement approximate Mach bands for perceptual edge glow.
-//  Upgraded: 2026-09-11, 2026-11-02
-//  Ideas: inverse-square spotlight; Kelvin isotherm bands; scale agreement; Mach trough
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-11, 2026-11-02, 2026-11-28
+//  Ideas: inverse-square spotlight; Kelvin isotherm bands; scale agreement; Mach trough; Planckian cooling afterglow (tube heat kept in C walks back down the blackbody ramp); electrode junctions where fine and coarse edge directions disagree
+//  A packing: RGB = ACES display, a = tube heat 0..1 (writeTexture alpha stays semantic)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -52,6 +52,11 @@ fn blackbodyRGB(T: f32) -> vec3<f32> {
   }
 
   return clamp(vec3<f32>(r, g, b), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+  let c = max(x, vec3<f32>(0.0));
+  return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn edgeAtScale(uv: vec2<f32>, texel: vec2<f32>) -> EdgeMetrics {
@@ -159,7 +164,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     scale3.magnitude * 0.95 +
     scale4.magnitude * 0.70 * (1.0 + bass * 0.35) +
     scale5.magnitude * 0.50 * (1.0 + bass * 0.35)
-  ) * sensitivity;
+  ) * sensitivity / 4.65;   // weight sum: a weighted mean over scales, not a 4.65x pile-up
 
   let depthEdge = (
     scale1.depthMagnitude * 1.40 +
@@ -167,7 +172,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     scale3.depthMagnitude * 0.85 +
     scale4.depthMagnitude * 0.60 +
     scale5.depthMagnitude * 0.40
-  ) * (1.0 + depthReveal * 1.8);
+  ) * (1.0 + depthReveal * 1.8) / 4.35;
 
   let machResponse = (
     scale1.mach * 1.30 * (1.0 + treble * 0.60) +
@@ -175,7 +180,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     scale3.mach * 0.85 +
     scale4.mach * 0.55 +
     scale5.mach * 0.35
-  ) * machStrength;
+  ) * machStrength / 4.2;
 
   let brightBand = max(machResponse, 0.0);
   let darkBand = max(-machResponse, 0.0);
@@ -212,13 +217,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let halo = smoothstep(0.02, 0.45, combinedEdge) * smoothstep(0.0, 0.35, darkBand) * 0.75;
   let fogLift = spectral * depthReveal * 0.06 * (1.0 - depth);
 
-  let lit = max(base.rgb * (1.0 - halo * 0.45) + glow + fineDetail + fogLift, vec3<f32>(0.0));
-  let aa = 2.51; let bb = 0.03; let cc = 2.43; let dd = 0.59; let ee = 0.14;
-  let finalColor = clamp((lit * (aa * lit + bb)) / (lit * (cc * lit + dd) + ee), vec3<f32>(0.0), vec3<f32>(1.0));
+  // ── Idea 5: Planckian cooling afterglow ──
+  // A tube that is lit (an edge the lamp reaches) is hot. When the edge moves away or the lamp
+  // leaves, the stored heat decays and its colour walks down the blackbody ramp to dull red.
+  let heatNow = edgeStrength * clamp(0.3 + 0.5 * depthReveal, 0.0, 1.0);
+  // Heat is stored capped at 0.96: a slot keeps the previous shader's C, usually opaque (a = 1),
+  // and that must not read as a frame full of hot tubes.
+  let rawHeat = textureLoad(dataTextureC, coord, 0).a;
+  let stored = select(clamp(rawHeat, 0.0, 1.0), 0.0, rawHeat > 0.97);
+  let heat = max(heatNow, stored * 0.94 - 0.002);
+  let cooling = max(heat - heatNow, 0.0);
+  let afterglow = blackbodyRGB(mix(1000.0, 4800.0, heat * heat)) * cooling * neonGain * 0.45;
+
+  // ── Idea 6: electrode junctions ──
+  // Neon tubes burn brightest at their electrodes and tight bends: where the finest and the
+  // 4-texel gradient point different ways on a contour that both scales agree is real.
+  let bend = 1.0 - abs(dot(scale1.grad, scale3.grad));
+  let electrode = smoothstep(0.12, 0.55, bend) * smoothstep(0.1, 0.6, min(scale1.magnitude, scale3.magnitude));
+  let electrodeCol = vec3<f32>(1.0, 0.42, 0.1) * (0.7 + 0.2 * neonGain + 0.2 * min(depthReveal, 2.0));
+
+  let tube = max(base.rgb * (1.0 - halo * 0.45) + glow + fineDetail + fogLift + afterglow, vec3<f32>(0.0));
+  // mixed, not added: an addition would vanish on a tube that is already white-hot
+  let lit = mix(tube, electrodeCol, electrode * 0.85);
+  let finalColor = acesToneMap(lit);
   let alpha = clamp(luminance(finalColor) + edgeStrength * 0.25, 0.0, 1.0) * base.a;
   let display = vec4<f32>(finalColor, alpha);
 
   textureStore(writeTexture, coord, display);
-  textureStore(dataTextureA, coord, display);
+  textureStore(dataTextureA, coord, vec4<f32>(finalColor, min(heat, 0.96)));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

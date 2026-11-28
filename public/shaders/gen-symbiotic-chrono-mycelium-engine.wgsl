@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-13, 2026-11-08
-//  Ideas: hyphal wrapping around the gear; chrono lag vs gear rotation; golden-angle fruiting primordia (§12.2E); cytoplasmic streaming pulses along the stalk; twisted three-strand rhizomorph cord (§12.2E)
-//  A packing: ACES display RGBA (C unused)
+//  Upgraded: 2026-09-13, 2026-11-08, 2026-11-28
+//  Ideas: hyphal wrapping around the gear; chrono lag vs gear rotation; golden-angle fruiting primordia (§12.2E); cytoplasmic streaming pulses along the stalk; twisted three-strand rhizomorph cord (§12.2E); spore drift from the fruiting primordia (rises and fades through C); colonising hyphal net creeping over the gear faces
+//  A packing: RGB = ACES display, a = spore density 0..1 (writeTexture alpha stays semantic)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -138,6 +138,32 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// ── Idea 6 helpers: spores. Density lives in C.a and is carried upward each frame by whole
+// texels, so grains stay crisp instead of blurring into smoke.
+fn sporeAt(pix: vec2<i32>, size: vec2<i32>) -> f32 {
+    return clamp(textureLoad(dataTextureC, clamp(pix, vec2<i32>(0), size - 1), 0).a, 0.0, 1.0);
+}
+
+// Fresh spores shed by the primordia that stick out above and below the gear: the buds are
+// projected with the same pinhole camera (ro.z = -5, focal 1) and shed grains around their caps.
+fn sporeEmission(uv: vec2<f32>, time: f32, bass: f32) -> f32 {
+    let grain = floor(uv * 90.0);
+    let tick = floor(time * 18.0);
+    let g = fract(sin(dot(grain, vec2<f32>(12.9898, 78.233)) + tick * 4.1414) * 43758.5453);
+    if (g < 0.972 - 0.03 * bass) { return 0.0; }
+    let dot2 = 1.0 - smoothstep(0.18, 0.46, length(fract(uv * 90.0) - 0.5));   // round grains
+    var e = 0.0;
+    for (var i = -4.0; i <= 4.0; i += 1.0) {
+        if (abs(i) < 3.0) { continue; }   // buried in the gear
+        let az = i * GOLDEN_ANGLE;
+        let c = vec3<f32>(cos(az) * 0.16, i * BUD_PITCH, sin(az) * 0.16);
+        let proj = c.xy / (c.z + 5.0);
+        let d = length(uv - proj);
+        e = max(e, 1.0 - smoothstep(0.03, 0.09, d));
+    }
+    return e * dot2;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let res = vec2<f32>(u.config.z, u.config.w);
@@ -183,6 +209,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let mycelium_color = vec3<f32>(0.0, 1.0, 1.0) * glow * diff + vec3<f32>(1.0, 0.0, 1.0) * (1.0 - glow) * diff;
 
         col = mix(gear_color, mycelium_color, smoothstep(0.0, 1.0, length(p)));
+
+        // ── Idea 7: colonising hyphal net. Fine branching veins creep out from the cord over the
+        // gear faces (the pattern turns with the gear); the colony advances and recedes slowly and
+        // reaches farther at higher Mycelial Density.
+        if (sdf_gear(p) < 0.3) {
+            let gp = rotate3D(vec3<f32>(0.0, 1.0, 0.0), u.config.x * 0.5) * p;
+            let mesh = 16.0 + 2.0 * clamp(u.zoom_params.x, 0.0, 10.0);   // Mycelial Density: finer net
+            let warpP = gp * mesh + vec3<f32>(fbm(gp.yzx * 6.0), fbm(gp.zxy * 6.0), fbm(gp * 6.0)) * 3.0;
+            let ridge = abs(sin(warpP.x) + sin(warpP.y * 1.13) + sin(warpP.z * 0.93));
+            let front = 1.45 + 0.35 * sin(u.config.x * 0.17) + 0.04 * clamp(u.zoom_params.x, 0.0, 10.0) + 0.15 * bass;
+            let reach = 1.0 - smoothstep(front - 0.35, front, length(p.xz));
+            let veins = (1.0 - smoothstep(0.04, 0.22, ridge)) * reach;
+            col = mix(col, vec3<f32>(1.0, 0.86, 0.52) * (0.3 + 0.9 * diff), veins * 0.9);
+        }
         col += vec3<f32>(0.8, 0.9, 1.0) * abs(glow) * treble * 0.15;
         wrapLit = 1.0 - smoothstep(0.0, 0.08, max(sdf_wrap(p), 0.0));
         col += vec3<f32>(0.45, 0.95, 0.7) * wrapLit * (0.35 + mids * 0.25);
@@ -203,7 +243,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         lum = clamp(diff + abs(glow) * 0.5 + wrapLit * 0.3 + stream * 0.3 + budLit * 0.2, 0.0, 1.0);
     }
 
-    let alpha = clamp(select(0.0, 0.3, hit) + lum * 0.6, 0.0, 1.0);
+    // ── Idea 6: spore drift ────────────────────────────────────────────
+    // Take last frame's density from just below (screen y grows downward) with a slow sway, so
+    // spores float up and thin out; the buds keep shedding new grains, more on bass.
+    let size = vec2<i32>(textureDimensions(dataTextureC));
+    let rise = max(i32(res.y * 0.004 + 0.5), 1);
+    // Temporal Warp stirs the plume; the pointer (scaled by Mouse Influence) blows it sideways
+    let stir = 0.3 + 0.8 * clamp(u.zoom_params.z, 0.0, 2.0);
+    let wind = (u.zoom_config.y - 0.5) * 3.0 * clamp(u.zoom_params.w, 0.0, 1.0);
+    let sway = i32(round((sin(fragCoord.y / res.y * 21.0 + u.config.x * 1.7) * stir - wind) * f32(rise)));
+    let drifted = sporeAt(vec2<i32>(id.xy) + vec2<i32>(sway, rise), size);
+    let spore = max(sporeEmission(uv, u.config.x, bass), drifted * 0.975 - 0.002);
+    col += vec3<f32>(0.85, 1.0, 0.6) * spore * spore * (1.1 + 0.5 * bass);
+
+    let alpha = clamp(select(0.0, 0.3, hit) + lum * 0.6 + spore * 0.5, 0.0, 1.0);
     let display = acesToneMap(col);
     let outColor = vec4<f32>(display, alpha);
 
@@ -211,5 +264,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let coord = vec2<i32>(id.xy);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(display, spore));
 }

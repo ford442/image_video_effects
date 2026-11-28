@@ -2,7 +2,7 @@
   "id": "neon-edges",
   "name": "Neon Edges",
   "url": "shaders/neon-edges.wgsl",
-  "description": "Multi-scale Mach-band edge enhancement colorized by blackbody temperature and depth-aware spotlighting.",
+  "description": "Multi-scale Mach-band edge enhancement colorized by blackbody temperature and depth-aware spotlighting. Tubes that go dark cool down the blackbody ramp, and bends and corners glow like electrodes. Edge energy is averaged across scales so photos wash out to white less.",
   "params": [
     {
       "id": "edge_sensitivity",

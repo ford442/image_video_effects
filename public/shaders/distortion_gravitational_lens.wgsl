@@ -1,11 +1,11 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Gravitational Lens
 //  Category: artistic
-//  Features: mouse-driven, audio-reactive, relativistic, hdr
+//  Features: mouse-driven, audio-reactive, relativistic, hdr, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-20
-//  Ideas: critical-curve magnification glow (§12.2F); Doppler-beamed accretion disk (§12.2F blackbody)
-//  A packing: display RGBA (tone-mapped; alpha = lens coverage / emission)
+//  Upgraded: 2026-11-20, 2026-11-28
+//  Ideas: critical-curve magnification glow (§12.2F); Doppler-beamed accretion disk (§12.2F blackbody); event-horizon shadow with a thin photon ring; Shapiro delay (light near the critical curve arrives late, via C)
+//  A packing: display RGBA (ACES; alpha = lens coverage / emission), read back for the delay
 // ═══════════════════════════════════════════════════════════════════════════════
 //  distortion_gravitational_lens.wgsl - Einstein Ring Gravitational Lensing
 //
@@ -91,9 +91,10 @@ fn accretionDiskColor(radius: f32, innerRadius: f32, doppler: f32) -> vec3<f32> 
     return color * temp * temp * doppler;
 }
 
-// Tone mapping
-fn toneMap(x: vec3<f32>) -> vec3<f32> {
-    return x / (1.0 + x * 0.5);
+// Tone mapping: ACES fit at 0.6 exposure (close to the previous x/(1+x/2) curve on a photo)
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let c = max(x, vec3<f32>(0.0)) * 0.6;
+    return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -114,8 +115,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let diskIntensity = u.zoom_params.z;              // 0-1
     let aberration = u.zoom_params.w * 0.05;          // 0-0.05 (chromatic)
     
+    // Lens plane in height units: x is scaled by the aspect so rings and orbits are circles
+    // (HEAD worked in raw uv and drew ellipses on a widescreen canvas).
+    let asp = vec2<f32>(resolution.x / resolution.y, 1.0);
+
     // Mouse position as primary mass
-    let mousePos = u.zoom_config.yz;
+    let mousePos = u.zoom_config.yz * asp;
     // Rescue: HEAD read zoom_config.w (mouse_down) as "audioPulse". The click
     // keeps its HEAD role (feeds the hole, pumps the disk); audio is bass now.
     let held = u.zoom_config.w;
@@ -142,8 +147,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
     }
 
-    // Ray starting position (screen space)
-    var rayPos = uv;
+    // Ray starting position (lens plane)
+    var rayPos = uv * asp;
 
     // Accumulate deflections from all masses (+ the Jacobian they imply)
     var totalDeflection = vec2<f32>(0.0);
@@ -170,9 +175,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let jyy = 1.0 - 0.5 * jac.z;
 
     // Sample background with lensing
-    let tapR = lensTap(sourcePosR);
-    let tapG = lensTap(sourcePosG);
-    let tapB = lensTap(sourcePosB);
+    let tapR = lensTap(sourcePosR / asp);
+    let tapG = lensTap(sourcePosG / asp);
+    let tapB = lensTap(sourcePosB / asp);
     var color = vec3<f32>(tapR.r, tapG.g, tapB.b);
     let coverage = (tapR.a + tapG.a + tapB.a) / 3.0;
 
@@ -187,7 +192,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color *= 1.0 + ringGain * 0.8;                         // magnified background light
 
     // Add accretion disk around primary mass
-    let toPrimary = uv - masses[0].pos;
+    let toPrimary = uv * asp - masses[0].pos;
     let distPrimary = length(toPrimary);
     let innerDisk = masses[0].radius * 3.0;
     let outerDisk = masses[0].radius * 15.0;
@@ -225,15 +230,38 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color.r += color.r * redshift * 0.3;
     color.b -= color.b * redshift * 0.2;
     
+    // ── Idea 3: event-horizon shadow + photon ring ──────────────────────────
+    // Rays with impact parameter below b_c = 2.6 r_s are captured; light that orbits once
+    // piles up in a thin ring just outside. Sits inside the disk's inner edge (3 r_s) and
+    // swells with the primary's mass (held pointer, bass).
+    let shadowR = masses[0].radius * 2.6 * (0.75 + 0.125 * masses[0].mass);
+    let px = 1.5 / resolution.y;
+    let escape = smoothstep(shadowR - px, shadowR + px, distPrimary);
+    let ringW = max(shadowR * 0.07, px);
+    let ringOff = (distPrimary - shadowR * 1.06) / ringW;
+    let beam = 1.0 - 0.45 * toPrimary.x / max(distPrimary, 1e-4);   // approaching side brighter
+    let photon = exp(-ringOff * ringOff) * beam;
+    color = color * escape + vec3<f32>(1.0, 0.82, 0.55) * photon * (0.45 + diskIntensity * 1.1);
+
     // Tone mapping
-    color = toneMap(color);
+    color = acesToneMap(color);
     
     // Vignette
     let vignette = 1.0 - length(uv - 0.5) * 0.3;
     color *= vignette;
+
+    // ── Idea 4: Shapiro delay ───────────────────────────────────────────────
+    // Light that passes deep in the potential arrives late. Near the critical curve and just
+    // outside the shadow the pixel still shows older light (C), so a moving lens or moving
+    // video leaves delayed echoes there while the far field stays live.
+    let prev = textureLoad(dataTextureC, coord, 0);
+    let depthInWell = smoothstep(shadowR * 6.0, shadowR * 1.3, distPrimary);
+    let lag = 0.9 * max(crit, depthInWell) * escape * step(0.001, prev.a);
+    color = mix(color, clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), lag);
     
-    // Semantic alpha: lens coverage (void where rays leave the frame), lifted by emission
-    let alpha = clamp(mix(0.55, 1.0, coverage) + max(ringGain, diskEmit) * 0.5, 0.0, 1.0);
+    // Semantic alpha: lens coverage (void where rays leave the frame), lifted by emission;
+    // the captured disk is opaque
+    let alpha = clamp(max(mix(0.55, 1.0, coverage) + max(ringGain, diskEmit) * 0.5, 1.0 - escape + photon), 0.0, 1.0);
     let finalOut = vec4<f32>(color, alpha);
 
     textureStore(writeTexture, coord, finalOut);

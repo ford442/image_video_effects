@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: generative, mouse-driven, audio-reactive, raymarched, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-13, 2026-11-08
-//  Ideas: frost-rime orbit trap; aether shatter veins along fold mirror planes; fold-count ice grade (§12.2E fold count); ridge translucency (§12.2E SDF curvature); meltwater sheen from the smin blend weight
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-13, 2026-11-08, 2026-11-28
+//  Ideas: frost-rime orbit trap; aether shatter veins along fold mirror planes; fold-count ice grade (§12.2E fold count); ridge translucency (§12.2E SDF curvature); meltwater sheen from the smin blend weight; refreeze lag (the thaw persists after the pointer leaves); six-fold hoar-frost feathers on the refreezing wake
+//  A packing: RGB = ACES display, a = screen-space thaw memory 0..1 (writeTexture alpha stays semantic)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -82,6 +82,28 @@ fn map(p: vec3<f32>, time: f32, scale: f32, melt: f32, audio: f32, shatter: f32)
     d = select(d, smin(d, melt_sphere, max(melt * 2.0, 0.0001)), melt > 0.0);
 
     return d;
+}
+
+// ── Idea 7 helper: six-fold hoar crystals. One jittered seed per screen cell; arm reach stays
+// inside the cell, so a single lookup is enough.
+fn hoarFrost(uv: vec2<f32>, growth: f32) -> f32 {
+    // warp the lattice so the seeds do not line up in rows
+    let g = uv * 11.0 + 0.55 * sin(uv.yx * vec2<f32>(11.0, 13.0) + vec2<f32>(1.7, 4.1));
+    let cell = floor(g);
+    let h = hash31(cell.x * 57.0 + cell.y * 131.0);
+    let q = g - cell - 0.5 - (h.xy - 0.5) * 0.4;
+    let r = length(q);
+    let reach = (0.12 + 0.28 * growth) * (0.55 + 0.45 * h.y);
+    if (r > reach || h.x < 0.1) { return 0.0; }
+    // fold the angle into one 60° sector, then measure to the main needle and its side spurs
+    let sector = PI / 3.0;
+    let a = atan2(q.y, q.x) + h.z * sector;
+    let fa = abs(a - sector * floor(a / sector + 0.5));
+    let arm = vec2<f32>(r * cos(fa), r * sin(fa));
+    let needle = 1.0 - smoothstep(0.012, 0.04, arm.y);
+    let along = arm.x * 11.0 - arm.y * 6.4;
+    let spur = (1.0 - smoothstep(0.06, 0.17, abs(fract(along) - 0.5))) * (1.0 - smoothstep(0.05, 0.13, arm.y));
+    return max(needle, spur * 0.8) * (1.0 - smoothstep(reach * 0.75, reach, r));
 }
 
 // Ideas 1–3: replay map()'s fold loop once at the hit and keep its orbit data.
@@ -182,7 +204,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     ro.x = ro_xz.x; ro.z = ro_xz.y;
 
     let mouse_dist = length(uv - m_uv);
-    let active_melt = melt_param * smoothstep(0.5, 0.0, mouse_dist);
+    // ── Idea 6: refreeze lag. Ice thaws at once under the pointer but freezes back slowly: the
+    // strongest recent thaw is kept per pixel in C.a and drives the same melt smin.
+    let liveThaw = smoothstep(0.5, 0.0, mouse_dist);
+    let storedThaw = clamp(textureLoad(dataTextureC, coords, 0).a, 0.0, 1.0);
+    let thaw = max(liveThaw, storedThaw * 0.975 - 0.002);
+    let active_melt = melt_param * thaw;
 
     var t = 0.0;
     var d = 0.0;
@@ -265,6 +292,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     col += glow;
 
+    // ── Idea 7: hoar-frost feathers — only where water is freezing back (memory above live thaw).
+    let refreeze = clamp(thaw - liveThaw, 0.0, 1.0);
+    if (refreeze > 0.02) {
+        let env = smoothstep(0.02, 0.22, refreeze) * min(melt_param * 4.0, 1.0);
+        let needles = hoarFrost(uv, 1.0 - thaw);
+        col = mix(col, col * 0.55 + vec3<f32>(0.0, 0.06, 0.22), env * 0.65);
+        col += vec3<f32>(0.85, 0.96, 1.0) * needles * env * (1.1 + 0.6 * treble);
+    }
+
     // deep cyan, glacial blue, void black
     col = mix(col, vec3<f32>(0.0, 0.05, 0.1), smoothstep(0.0, 10.0, t));
     col += vec3<f32>(0.05, 0.0, 0.1) * treble * 0.3;
@@ -276,5 +312,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     textureStore(writeTexture, coords, vec4<f32>(display, semantic_alpha));
     textureStore(writeDepthTexture, coords, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coords, vec4<f32>(display, semantic_alpha));
+    textureStore(dataTextureA, coords, vec4<f32>(display, thaw));
 }

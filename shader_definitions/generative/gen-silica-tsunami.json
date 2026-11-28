@@ -11,7 +11,7 @@
     "click-reactive",
     "depth-aware"
   ],
-  "description": "A slow-motion wave of refractive glass-like particles that crests and shatters, dynamically reshaping around the mouse and reacting to audio amplitude.",
+  "description": "A slow-motion wave of refractive glass-like particles that crests and shatters, dynamically reshaping around the mouse and reacting to audio amplitude. Foam stays behind the crest and drains into lace, and beads riding the crest split open to show a deep cut face with a bright rim.",
   "workgroup_size": [
     16,
     16,
@@ -25,11 +25,12 @@
   "features": [
     "refractive-particle-wave",
     "density-correct-repetition",
-    "sprung-mouse-crest",
+    "mouse-driven",
     "click-shard-rings",
     "multi-band-glass-lighting",
     "depth-output",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
   "x-meta": {
     "upgrade": {
@@ -37,15 +38,15 @@
         {
           "index": 0,
           "name": "Wave Height",
-          "default": 2,
+          "default": 0.5,
           "min": 0,
           "max": 5,
-          "step": 0.1
+          "step": 0.05
         },
         {
           "index": 1,
           "name": "Glass Refraction",
-          "default": 0.8,
+          "default": 0.5,
           "min": 0,
           "max": 1,
           "step": 0.01
@@ -53,20 +54,62 @@
         {
           "index": 2,
           "name": "Particle Density",
-          "default": 1,
-          "min": 0.1,
+          "default": 0.5,
+          "min": 0.4,
           "max": 2,
           "step": 0.05
         },
         {
           "index": 3,
           "name": "Audio Reactivity",
-          "default": 1.5,
+          "default": 0.5,
           "min": 0,
           "max": 3,
-          "step": 0.1
+          "step": 0.05
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "wave_height",
+      "name": "Wave Height",
+      "default": 0.5,
+      "min": 0,
+      "max": 5,
+      "step": 0.05,
+      "mapping": "zoom_params.x",
+      "description": "Amplitude of the travelling wave"
+    },
+    {
+      "id": "glass_refraction",
+      "name": "Glass Refraction",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y",
+      "description": "Refraction, dispersion and fresnel strength"
+    },
+    {
+      "id": "particle_density",
+      "name": "Particle Density",
+      "default": 0.5,
+      "min": 0.4,
+      "max": 2,
+      "step": 0.05,
+      "mapping": "zoom_params.z",
+      "description": "Bead lattice density"
+    },
+    {
+      "id": "audio_reactivity",
+      "name": "Audio Reactivity",
+      "default": 0.5,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "mapping": "zoom_params.w",
+      "description": "Bass swell of the crests"
+    }
+  ]
 }

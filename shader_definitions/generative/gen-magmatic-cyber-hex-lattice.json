@@ -1,7 +1,7 @@
 {
   "id": "gen-magmatic-cyber-hex-lattice",
   "name": "Magmatic Cyber-Hex Lattice",
-  "description": "A high-tech hexagonal grid structure floating over a glowing, slow-churning lake of cybernetic magma.",
+  "description": "A high-tech hexagonal grid structure floating over a glowing, slow-churning lake of cybernetic magma. The lattice is now upright hollow hex cells over the lake. Walls the magma touched stay hot and cool down a red ramp, and blisters swell and burst on the surface. Hold the pointer to press cells under.",
   "url": "shaders/gen-magmatic-cyber-hex-lattice.wgsl",
   "category": "generative",
   "tags": [
@@ -45,14 +45,53 @@
       "min": 0.0,
       "max": 5.0,
       "step": 0.1
+    },
+    {
+      "id": "heat_retention",
+      "name": "Heat Retention",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "mapping": "zoom_params.w",
+      "description": "How long magma-touched walls stay hot"
     }
   ],
   "x-meta": {
     "upgrade": {
       "params": [
-        { "index": 0, "name": "Hex Scale", "default": 1.0, "min": 0.1, "max": 5.0, "step": 0.1 },
-        { "index": 1, "name": "Magma Speed", "default": 1.0, "min": 0.0, "max": 3.0, "step": 0.1 },
-        { "index": 2, "name": "Neon Intensity", "default": 1.0, "min": 0.0, "max": 5.0, "step": 0.1 }
+        {
+          "index": 0,
+          "name": "Hex Scale",
+          "default": 1.0,
+          "min": 0.1,
+          "max": 5.0,
+          "step": 0.1
+        },
+        {
+          "index": 1,
+          "name": "Magma Speed",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 3.0,
+          "step": 0.1
+        },
+        {
+          "index": 2,
+          "name": "Neon Intensity",
+          "default": 1.0,
+          "min": 0.0,
+          "max": 5.0,
+          "step": 0.1
+        },
+        {
+          "index": 3,
+          "name": "Heat Retention",
+          "default": 0.5,
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01
+        }
       ]
     }
   }

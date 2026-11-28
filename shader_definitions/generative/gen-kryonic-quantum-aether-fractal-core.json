@@ -8,7 +8,7 @@
     "raymarching",
     "crystalline"
   ],
-  "description": "A pulsating, zero-gravity containment field where hyper-frozen fractal geometries endlessly unfold and shatter into luminous aether-plasma shards, reacting aggressively to ambient sonic impulses.",
+  "description": "A pulsating, zero-gravity containment field where hyper-frozen fractal geometries endlessly unfold and shatter into luminous aether-plasma shards, reacting aggressively to ambient sonic impulses. Ice thawed by the pointer now stays wet after it leaves and refreezes slowly, with six-fold hoar crystals along the wake.",
   "workgroup_size": [
     16,
     16,
@@ -30,10 +30,10 @@
         {
           "index": 0,
           "name": "Fractal Scale",
-          "default": 1.5,
-          "min": 0.5,
-          "max": 5,
-          "step": 0.1
+          "default": 0.5,
+          "min": 0.2,
+          "max": 1.5,
+          "step": 0.01
         },
         {
           "index": 1,
@@ -46,20 +46,62 @@
         {
           "index": 2,
           "name": "Glow Strength",
-          "default": 1,
+          "default": 0.5,
           "min": 0.1,
-          "max": 3,
-          "step": 0.1
+          "max": 1.5,
+          "step": 0.05
         },
         {
           "index": 3,
           "name": "Thermal Melt",
-          "default": 0.2,
+          "default": 0.5,
           "min": 0,
           "max": 1,
-          "step": 0.05
+          "step": 0.01
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "fractal_scale",
+      "name": "Fractal Scale",
+      "default": 0.5,
+      "min": 0.2,
+      "max": 1.5,
+      "step": 0.01,
+      "mapping": "zoom_params.x",
+      "description": "Expansion factor of the five-step fold (1 + value)"
+    },
+    {
+      "id": "shatter_intensity",
+      "name": "Shatter Intensity",
+      "default": 0.5,
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "mapping": "zoom_params.y",
+      "description": "Bass jitter and width of the aether veins"
+    },
+    {
+      "id": "glow_strength",
+      "name": "Glow Strength",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 1.5,
+      "step": 0.05,
+      "mapping": "zoom_params.z",
+      "description": "Aether fog and ridge translucency"
+    },
+    {
+      "id": "thermal_melt",
+      "name": "Thermal Melt",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w",
+      "description": "Size of the thaw under the pointer; thawed ice refreezes with frost"
+    }
+  ]
 }
