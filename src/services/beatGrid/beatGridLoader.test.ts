@@ -48,6 +48,18 @@ describe('analyzeSoundtrack', () => {
     expect(modulationStore.getBeatSnapshot().fileGrid?.bpm).toBe(140);
   });
 
+  it('reuses a project grid (with its nudge) for the same file instead of re-analysing', async () => {
+    const saved = { ...grid(100), phaseOffsetBeats: 0.2, fileIdentity: { name: 'a.mp3', size: 9, durationSec: 30 } };
+    modulationStore.setRememberedGrid(saved);
+    let called = 0;
+    const analyze = async () => { called++; return grid(64); };
+    await expect(analyzeSoundtrack({ name: 'a.mp3', size: 9 }, decoded, analyze)).resolves.toBe('ready');
+    expect(modulationStore.getBeatSnapshot().fileGrid).toEqual(saved);
+    await analyzeSoundtrack({ name: 'b.mp3', size: 9 }, decoded, analyze);
+    expect(called).toBe(1);
+    expect(modulationStore.getBeatSnapshot().fileGrid?.bpm).toBe(64);
+  });
+
   it('too large / too long files get the manual fallback without analysis', async () => {
     let called = false;
     const analyze = async () => { called = true; return grid(1); };

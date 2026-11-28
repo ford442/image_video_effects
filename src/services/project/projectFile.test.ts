@@ -37,7 +37,8 @@ describe('project file export/import', () => {
       createdAt: '2026-10-11T00:00:00.000Z',
       appVersion: 'test-version',
     });
-    expect(project.schemaVersion).toBe(3);
+    expect(project.schemaVersion).toBe(4);
+    expect(project.tempo).toEqual({ bpm: 120, clockSource: 'auto' });
     expect(project.modulation).toHaveLength(1);
 
     const parsed = parseProjectFile(serializeProjectFile(project));

@@ -24,11 +24,12 @@ import {
 import { compactSlotLayerErrors } from '../../renderer/layerState';
 import { routeErrors, toRoute } from '../../modulation/validate';
 import type { Route } from '../../modulation/types';
+import { BEAT_CLOCK_SOURCES, beatGridErrors, toBeatGrid, type BeatClockSource, type BeatGrid } from '../../modulation/beatGrid';
 
 /** Accepted nits for render.hdr (a range any real panel and any sane paper white fit in). */
 export const HDR_NITS_RANGE = { min: 80, max: 10000 } as const;
 
-const TOP_LEVEL_KEYS = ['schemaVersion', 'app', 'createdAt', 'chain', 'activeSlot', 'source', 'render', 'audio', 'timeline', 'modulation'];
+const TOP_LEVEL_KEYS = ['schemaVersion', 'app', 'createdAt', 'chain', 'activeSlot', 'source', 'render', 'audio', 'timeline', 'modulation', 'tempo'];
 /** Upper bound on routes in one project. */
 export const MAX_MODULATION_ROUTES = 256;
 const SLOT_PARAM_KEYS: Array<keyof SlotParams> = [
@@ -367,6 +368,28 @@ function validateModulation(raw: unknown, errors: string[]): Route[] {
   return routes;
 }
 
+function validateTempo(raw: unknown, errors: string[]): ProjectFile['tempo'] | undefined {
+  const path = 'project.tempo';
+  if (!isRecord(raw)) {
+    errors.push(`${path} must be an object`);
+    return undefined;
+  }
+  checkExtraKeys(raw, ['bpm', 'clockSource', 'beatGrid'], path, errors);
+  let ok = true;
+  if (!isFiniteNumber(raw.bpm) || raw.bpm < 20 || raw.bpm > 300) { errors.push(`${path}.bpm must be 20–300`); ok = false; }
+  if (typeof raw.clockSource !== 'string' || !BEAT_CLOCK_SOURCES.includes(raw.clockSource as BeatClockSource)) {
+    errors.push(`${path}.clockSource must be one of ${BEAT_CLOCK_SOURCES.join(', ')}`);
+    ok = false;
+  }
+  let beatGrid: BeatGrid | undefined;
+  if (raw.beatGrid !== undefined) {
+    const errs = beatGridErrors(raw.beatGrid, `${path}.beatGrid`);
+    if (errs.length > 0) { errors.push(...errs); ok = false; } else beatGrid = toBeatGrid(raw.beatGrid as BeatGrid);
+  }
+  if (!ok) return undefined;
+  return { bpm: raw.bpm as number, clockSource: raw.clockSource as BeatClockSource, ...(beatGrid ? { beatGrid } : {}) };
+}
+
 export function validateProjectFile(raw: unknown): ProjectValidationResult {
   const errors: string[] = [];
   if (!isRecord(raw)) return { ok: false, errors: ['project must be an object'] };
@@ -453,8 +476,9 @@ export function validateProjectFile(raw: unknown): ProjectValidationResult {
   }
   const timeline = validateVjSetExport(raw.timeline, errors);
   const modulation = validateModulation(raw.modulation, errors);
+  const tempo = validateTempo(raw.tempo, errors);
 
-  if (errors.length > 0 || !chain || !source) return { ok: false, errors };
+  if (errors.length > 0 || !chain || !source || !tempo) return { ok: false, errors };
   const project: ProjectFile = {
     schemaVersion: PROJECT_FILE_SCHEMA_VERSION,
     app: { name: PROJECT_APP_NAME, version: appVersion },
@@ -466,6 +490,7 @@ export function validateProjectFile(raw: unknown): ProjectValidationResult {
     ...(audio ? { audio } : {}),
     ...(timeline ? { timeline } : {}),
     modulation,
+    tempo,
   };
   return { ok: true, project };
 }

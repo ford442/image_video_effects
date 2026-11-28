@@ -60,6 +60,8 @@ let clockSource: BeatClockSource = 'auto';
 let fileGrid: BeatGrid | null = null;
 let fileIsSource = false;
 let beatAnchor: BeatClockAnchor | null = null;
+/** A grid from an imported project, reused when its file is loaded again (beatGridLoader). */
+let rememberedGrid: BeatGrid | null = null;
 const beatListeners = new Set<BeatListener>();
 const beatClockListeners = new Set<BeatClockListener>();
 
@@ -174,6 +176,13 @@ export const modulationStore = {
     for (const l of beatClockListeners) l(anchor);
   },
   getBeatAnchor: () => beatAnchor,
+  /** Project import: keep this grid until its file is loaded (it is not applied before). */
+  setRememberedGrid(grid: BeatGrid | null): void {
+    rememberedGrid = grid;
+  },
+  getRememberedGrid: () => rememberedGrid,
+  /** What a project export stores: the live file grid, else a remembered one. */
+  getPersistableGrid: (): BeatGrid | null => fileGrid ?? rememberedGrid,
   subscribeBeat(listener: BeatListener): () => void {
     beatListeners.add(listener);
     return () => beatListeners.delete(listener);
@@ -218,6 +227,7 @@ export const modulationStore = {
     fileGrid = null;
     fileIsSource = false;
     beatAnchor = null;
+    rememberedGrid = null;
     beatListeners.clear();
     beatClockListeners.clear();
     beatSnap = computeBeatSnapshot();

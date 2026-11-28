@@ -7,7 +7,7 @@
  */
 
 import { modulationStore } from '../../modulation/store';
-import type { BeatGrid, BeatGridFileIdentity } from '../../modulation/beatGrid';
+import { sameFile, type BeatGrid, type BeatGridFileIdentity } from '../../modulation/beatGrid';
 
 /** Files above these get the manual / tap-tempo fallback instead of analysis. */
 export const MAX_ANALYSIS_BYTES = 150 * 1024 * 1024;
@@ -67,6 +67,13 @@ export async function analyzeSoundtrack(
     const reason = file.size > MAX_ANALYSIS_BYTES ? 'over 150 MB' : 'over 20 minutes';
     setStatus({ state: 'too-large', name: file.name, reason });
     return 'too-large';
+  }
+  // The project this session came from already analysed (and maybe nudged) this file.
+  const remembered = modulationStore.getRememberedGrid();
+  if (remembered && sameFile(remembered.fileIdentity, identity)) {
+    modulationStore.setFileGrid(remembered);
+    setStatus({ state: 'ready', name: file.name, bpm: remembered.bpm, confidence: remembered.confidence });
+    return 'ready';
   }
   setStatus({ state: 'analyzing', name: file.name });
   try {

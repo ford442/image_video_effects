@@ -20,6 +20,7 @@ import {
   type ProjectApplyPlan,
   type ProjectSource,
 } from '../services/project';
+import type { BeatGrid } from '../modulation/beatGrid';
 import { modulationStore } from '../modulation/store';
 
 export interface UseProjectFileOptions {
@@ -108,6 +109,10 @@ async function applyPlan(plan: ProjectApplyPlan, options: UseProjectFileOptions)
   if (plan.timeline?.timeline) options.setTimeline(plan.timeline.timeline);
   // Modulation routes (v3, #1513): a project replaces the whole bus (v1/v2 files clear it).
   modulationStore.setRoutes(plan.modulation);
+  // Tempo (v4): manual BPM + clock source now; a saved beat grid waits for its file.
+  modulationStore.setBpm(plan.tempo.bpm);
+  modulationStore.setClockSource(plan.tempo.clockSource);
+  modulationStore.setRememberedGrid(plan.tempo.beatGrid ?? null);
 
   try {
     switch (plan.source.kind) {
@@ -169,6 +174,11 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
       audioMappings: options.bindings,
       timeline,
       modulation: modulationStore.getRoutes(),
+      tempo: {
+        bpm: modulationStore.getBpm(),
+        clockSource: modulationStore.getBeatSnapshot().mode,
+        ...(modulationStore.getPersistableGrid() ? { beatGrid: modulationStore.getPersistableGrid() as BeatGrid } : {}),
+      },
     });
     return {
       contents: serializeProjectFile(project),

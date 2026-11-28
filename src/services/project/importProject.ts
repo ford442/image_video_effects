@@ -8,6 +8,7 @@ import type {
 } from './types';
 import { validateProjectFile } from './validate';
 import { PROJECT_FILE_SCHEMA_VERSION } from './types';
+import { toBeatGrid } from '../../modulation/beatGrid';
 
 export interface ProjectImportEnvironment {
   knownShaderIds: ReadonlySet<string>;
@@ -96,6 +97,11 @@ export function createProjectApplyPlan(
       warnings.push(`Modulation route "${route.id}" targets empty slot ${route.target.slot + 1}; dropped.`);
       return false;
     }).map((route) => ({ ...route, source: structuredCloneRoute(route.source), target: { ...route.target } })),
+    tempo: {
+      bpm: project.tempo.bpm,
+      clockSource: project.tempo.clockSource,
+      ...(project.tempo.beatGrid ? { beatGrid: toBeatGrid(project.tempo.beatGrid) } : {}),
+    },
     warnings,
   };
 }
