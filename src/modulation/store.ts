@@ -65,13 +65,17 @@ const beatClockListeners = new Set<BeatClockListener>();
 
 const snapshot = (): ModulationSnapshot => ({ routes, bpm });
 
-const beatSnapshot = (): BeatSnapshot => {
+const computeBeatSnapshot = (): BeatSnapshot => {
   const r = resolveBeatClock({ mode: clockSource, fileGrid, fileIsSource });
   return { mode: clockSource, fileGrid, fileIsSource, ...r };
 };
+/** Cached: stable identity between changes (useSyncExternalStore). */
+let beatSnap = computeBeatSnapshot();
+const beatSnapshot = (): BeatSnapshot => beatSnap;
 
 function publishBeat(): void {
-  const s = beatSnapshot();
+  beatSnap = computeBeatSnapshot();
+  const s = beatSnap;
   getModulationRuntime().setBeatGrid(s.grid, s.live);
   for (const l of beatListeners) l(s);
 }
@@ -216,6 +220,7 @@ export const modulationStore = {
     beatAnchor = null;
     beatListeners.clear();
     beatClockListeners.clear();
+    beatSnap = computeBeatSnapshot();
     panelOpen = false;
     panelTarget = null;
     rangeOf = () => DEFAULT_RANGE;
