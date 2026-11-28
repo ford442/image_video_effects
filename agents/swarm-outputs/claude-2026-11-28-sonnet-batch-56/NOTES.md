@@ -26,9 +26,9 @@ Luma: 384×224, 90 frames, default sliders, centred idle pointer.
 - audit:dead-sliders on the ten ids: 0 new. audit:extrabuffer: pass.
 - verify:toolchain-foundation 13/13; npm run build ok.
 - test:ci on base 8fdfebb5: 1 failure, physicsLabSet2.test.ts vs physarum-agents-step.wgsl
-  (neither touched here). After merging origin/main cb844589, which updates that test:
+  (neither touched here). After merging origin/main (through 92fdcdf4, PR #1741), which updates that test:
   2045 pass, 1 skipped, 0 fail; verify:shaders 11/11, build ok, toolchain-foundation 13/13.
-  Renders and timings were not repeated; main changed none of the ten.
+  Renders and timings were not repeated; main changed none of the ten shaders.
 - Slider min/max renders: no NaN, no validation errors.
 - Each new idea was switched off and the picture diffed; every one changes pixels. Small ones:
   lens photon ring (0.6 % of pixels), neon electrodes (about 1 %), neon cooling on a still photo
