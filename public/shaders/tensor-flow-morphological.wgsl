@@ -7,10 +7,12 @@
 //  Created: 2026-04-18
 //  By: Agent CB-3 — Convolution Post-Processor
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-08
+//  Upgraded: 2026-11-08, 2026-11-28
 //  Ideas: tensor-signed morphology (compression erodes, tension dilates, per pixel);
 //         photoelastic isochromatic fringes along the morphological gradient;
-//         bass-pressed structuring element (radius swells on the beat)
+//         bass-pressed structuring element (radius swells on the beat);
+//         tensor-aligned element; strain inertia
+//  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  Depth-aware tensor eigenwarp with morphological post-processing.
 //  Erosion darkens compressed tensor regions, dilation brightens
@@ -26,6 +28,15 @@
 
 #include "_prelude.wgsl"
 // zoom_params: x=StrainScale, y=DetailPreserve, z=DepthWeight, w=TensorMode
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // ═══ CHUNK: sampleDepth (from tensor-flow-sculpting.wgsl) ═══
 fn sampleDepth(uv: vec2<f32>) -> f32 {
@@ -241,10 +252,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let sample = textureSampleLevel(readTexture, u_sampler, clamp(uv + offset, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
       // Apply similar tensor warp approximation for neighborhood
       let sampleWarped = mix(sample, sculpted, 0.5);
-      let luma = dot(sampleWarped, vec3<f32>(0.299, 0.587, 0.114));
+      // ── Idea: tensor-aligned element — off-axis taps drop out as Tensor Mode rises
+      let dir = vec2<f32>(dxF, dyF);
+      let dirLen = length(dir);
+      let align = abs(dot(dir / max(dirLen, 1e-4), eigen.vec_pos));
+      let along = mix(1.0, smoothstep(0.2, 0.85, align), tensorMode * step(0.5, dirLen));
+      let sampleBiased = mix(sculpted, sampleWarped, along);
+      let luma = dot(sampleBiased, vec3<f32>(0.299, 0.587, 0.114));
 
-      minVal = min(minVal, sampleWarped);
-      maxVal = max(maxVal, sampleWarped);
+      minVal = min(minVal, sampleBiased);
+      maxVal = max(maxVal, sampleBiased);
       minLuma = min(minLuma, luma);
       maxLuma = max(maxLuma, luma);
     }
@@ -274,7 +291,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let topHatLuma = max(dot(topHat, vec3<f32>(0.299, 0.587, 0.114)), 0.0);
 
   let finalColor = clamp(mix(sculpted, morphResult, morphBlend), vec3<f32>(0.0), vec3<f32>(1.0));
-  let outC = vec4<f32>(finalColor, clamp(0.7 + topHatLuma * 3.0, 0.0, 1.0));
+  // ── Idea: strain inertia — Detail Preserve holds the frame; its complement keeps last frame
+  let prev = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let inertia = (1.0 - detailPreserve) * 0.4;
+  let settled = aces(max(mix(finalColor, prev.rgb, inertia), vec3<f32>(0.0)));
+  let outC = vec4<f32>(settled, clamp(0.7 + topHatLuma * 3.0, 0.0, 1.0));
 
   textureStore(writeTexture, global_id.xy, outC);
   textureStore(dataTextureA, vec2<i32>(global_id.xy), outC);

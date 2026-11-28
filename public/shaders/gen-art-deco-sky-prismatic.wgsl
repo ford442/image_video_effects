@@ -3,9 +3,9 @@
 //  Category: advanced-hybrid
 //  Features: raymarching, spectral-dispersion, physical-refraction, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-11-08
-//  Ideas: Cauchy-shifted interior lattice fringes behind the glass; dispersed searchlight fans (per-wavelength beam tilt); split-spectrum gold sheen lobes
-//  A packing: display RGBA (alpha = 1 on geometry, beam/sky glow coverage on open sky)
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: Cauchy-shifted interior lattice fringes behind the glass; dispersed searchlight fans (per-wavelength beam tilt); split-spectrum gold sheen lobes; ziggurat setback; searchlight ghost
+//  A packing: ACES display RGBA (alpha = 1 on geometry, beam/sky glow coverage on open sky)
 //  Chunks From: gen-art-deco-sky.wgsl, spec-prismatic-dispersion.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-20 — Generative Nature Enhancer
@@ -16,6 +16,15 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 fn sdBox(p: vec3<f32>, b: vec3<f32>) -> f32 {
     let q = abs(p) - b;
@@ -62,9 +71,11 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     cp = opSymXZ(cp);
     let floor_h = 10.0;
     let local_y = (fract((cp.y + floor_h * 0.5) / floor_h) - 0.5) * floor_h;
-    var d_walls = sdBox(vec3<f32>(cp.x, local_y, cp.z), vec3<f32>(6.0, 5.0, 6.0));
-    let d_windows_cut = sdBox(vec3<f32>(cp.x, local_y, cp.z), vec3<f32>(4.0, 4.0, 6.5));
-    var d_windows = sdBox(vec3<f32>(cp.x, local_y, cp.z), vec3<f32>(3.8, 3.8, 5.8));
+    // ── Idea: ziggurat setback — the plan steps in toward the top of each floor
+    let terrace = smoothstep(-0.5, 4.2, local_y) * 1.15;
+    var d_walls = sdBox(vec3<f32>(cp.x, local_y, cp.z), vec3<f32>(6.0 - terrace, 5.0, 6.0 - terrace));
+    let d_windows_cut = sdBox(vec3<f32>(cp.x, local_y, cp.z), vec3<f32>(4.0 - terrace * 0.7, 4.0, 6.5));
+    var d_windows = sdBox(vec3<f32>(cp.x, local_y, cp.z), vec3<f32>(3.8 - terrace * 0.7, 3.8, 5.8));
     d_walls = max(d_walls, -d_windows_cut);
     let d_col1 = sdBox(vec3<f32>(cp.x - 5.0, local_y, cp.z - 6.0), vec3<f32>(0.5, 5.0, 0.5));
     let d_col2 = sdBox(vec3<f32>(cp.x - 6.0, local_y, cp.z - 5.0), vec3<f32>(0.5, 5.0, 0.5));
@@ -290,10 +301,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let vign = 1.0 - length(uv) * 0.5;
     color = color * vign;
-    // ACES fit (clamped input: ACES maps negatives bright) replaces HEAD's Reinhard
-    let cx = max(color, vec3<f32>(0.0));
-    color = clamp((cx * (2.51 * cx + 0.03)) / (cx * (2.43 * cx + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+    color = aces(max(color, vec3<f32>(0.0)));
     color = pow(color, vec3<f32>(1.0 / 2.2));
+    // ── Idea: searchlight ghost — bright pixels of last frame linger, mostly in open sky
+    let prev = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let prevL = max(prev.r, max(prev.g, prev.b));
+    let skyW = select(1.0, 0.25, t < 200.0);
+    color += prev.rgb * smoothstep(0.25, 0.7, prevL) * 0.55 * skyW;
+    color = clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
 
     let skyA = clamp(max(color.r, max(color.g, color.b)) * 1.5, 0.0, 1.0);
     let alpha = select(skyA, 1.0, t < 200.0);

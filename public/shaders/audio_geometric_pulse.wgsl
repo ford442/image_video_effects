@@ -15,19 +15,29 @@
 //      (pos.xy + vel.xy) — cursor glides instead of teleporting.
 //    * Click SDF rings: expanding geometric rings spawn from each
 //      recorded click (u.ripples) and fade with ripple age.
-//  Upgraded: 2026-11-08 (opus/batch-22)
-//  Ideas: receding echo tunnel (C fed back with an outward zoom, bass
+//  Upgraded: 2026-11-08 (opus/batch-22), 2026-11-28
+//  Ideas: receding echo tunnel (exact C load, outward zoom, bass
 //         pushes it); white-hot lattice nodes where neighbouring shape
-//         edges cross; bevelled gem facets lit by a slowly orbiting light
+//         edges cross; bevelled gem facets lit by a slowly orbiting light;
+//         crest hold; mirror seams
 //  Rescues: spring centre lived in extraBuffer[133..136] (zeroed every
 //         frame, only invocation 0 read it) -> mouse was dead; band rings
 //         read plasmaBuffer[1..5] (never uploaded) -> now bass/mids/treble;
 //         neon edges were sub-pixel (0.003) -> pixel-scaled width; the
 //         neon glow ignored the SDF sign, so every shape rendered solid
-//  A packing: display RGBA (rgb = tone-mapped colour incl. echo; a = coverage)
+//  A packing: ACES display RGBA (rgb includes the echo; a = coverage)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 const PI: f32 = 3.14159265359;
 
@@ -157,7 +167,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
         // Pulsing radius
         let baseRadius = 0.1 + fi * 0.08;
-        let pulse = sin(time * pulseSpeed + fi) * 0.02 * (1.0 + audioPulse);
+        // ── Idea: crest hold — the sine spends longer near its peak
+        let sPulse = sin(time * pulseSpeed + fi);
+        let pulse = sign(sPulse) * pow(abs(sPulse), 0.45) * 0.02 * (1.0 + audioPulse);
         let radius = baseRadius + pulse;
 
         // Rotation
@@ -209,6 +221,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     color += vec3<f32>(1.0, 0.95, 0.85) * min(nodes, 1.5) * (1.2 + mids * 2.0);
 
+    // ── Idea: mirror seams — a rib on each kaleidoscope fold
+    let seamAng = atan2(kUV.y, kUV.x);
+    let seg = 6.2831853 / f32(max(symmetry, 1));
+    let seamFrac = abs(fract(seamAng / seg + 0.5) - 0.5) * seg;
+    let seam = 1.0 - smoothstep(0.0, 0.015, seamFrac);
+    color += vec3<f32>(0.65, 0.85, 1.0) * seam * (0.06 + treble * 0.12);
+
     // Central pulse burst (mids add a warm shimmer on top of bass drive)
     let centerPulse = pulseWave(uv, time, pulseSpeed * 2.0, 20.0 + audioPulse * 30.0);
     color += vec3<f32>(1.0, 0.8, 0.6) * max(centerPulse, 0.0) * (0.5 + audioPulse + mids * 0.3);
@@ -255,7 +274,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     // Tone mapping
-    color = color / (1.0 + max(color, vec3<f32>(0.0)));
+    color = aces(max(color, vec3<f32>(0.0)));
 
     // Idea 1 — receding echo tunnel: last frame (C, display space) is
     // re-sampled slightly zoomed toward the pattern centre, so every pulse
@@ -264,10 +283,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let zoom = 1.035 + audioPulse * 0.03;
     let echoUV = (uv - centre) * zoom + centre;
     let echoFull = vec2<f32>(echoUV.x * resolution.y / resolution.x, echoUV.y) + 0.5;
-    var echo = vec3<f32>(0.0);
-    if (all(echoFull >= vec2<f32>(0.0)) && all(echoFull <= vec2<f32>(1.0))) {
-        echo = textureSampleLevel(dataTextureC, u_sampler, echoFull, 0.0).rgb;
-    }
+    let echoPx = clamp(vec2<i32>(echoFull * resolution), vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1));
+    let echo = textureLoad(dataTextureC, echoPx, 0).rgb;
     let echoKeep = 0.55 + audioPulse * 0.25;
     color = max(color, echo * echoKeep * vec3<f32>(0.85, 0.9, 1.0));
 

@@ -2,11 +2,20 @@
 // Quantum Coral Reef
 // Category: generative
 // Features: audio-reactive, mouse-driven, upgraded-rgba
-// Upgraded: 2026-10-25
-// Ideas: KIFS orbit trap (§12.2E) -> brain-coral growth ridges + hue split; SDF curvature (§12.2E) -> luminous convex polyp crowns, dark crevices; Beer-Lambert water column (§12.2F) -> red absorbed first, blue in-scatter
+// Upgraded: 2026-10-25, 2026-11-28
+// Ideas: KIFS orbit trap (§12.2E) -> brain-coral growth ridges + hue split; SDF curvature (§12.2E) -> luminous convex polyp crowns, dark crevices; Beer-Lambert water column (§12.2F) -> red absorbed first, blue in-scatter; crevice silt; plankton afterglow
 // A packing: ACES display RGBA (alpha = coverage / water translucency)
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // ----------------------------------------------------------------
 // Audio-reactive baseline map
@@ -277,6 +286,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col += bioColor * glowIntens;
         col += bioColor * ridge * (0.12 + 0.25 * glowIntens);
         col += mix(bioColor, vec3<f32>(1.0), 0.35) * convex * (0.25 + 0.5 * glowIntens);
+        // ── Idea: crevice silt — grooves the curvature already marks fill with brown
+        col = mix(col, col * vec3<f32>(0.32, 0.24, 0.18), concave * 0.7);
 
         // ── Idea 3: Beer-Lambert water column (§12.2F) — red goes first, then green; the
         // lost light is replaced by blue in-scatter (replaces the linear smoothstep fog).
@@ -293,18 +304,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let trebleBloom = audio.z * 0.1 * u.zoom_params.w;
     col += vec3<f32>(1.0, 0.5, 0.2) * trebleBloom * smoothstep(1.0, 0.0, length(uv));
 
-    // ACES Tonemapping (clamped input: the catalog ACES fit maps negatives to bright)
-    col = max(col, vec3<f32>(0.0));
-    let a = 2.51;
-    let b = 0.03;
-    let c = 2.43;
-    let d = 0.59;
-    let e = 0.14;
-    col = clamp((col * (a * col + b)) / (col * (c * col + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+    col = aces(max(col, vec3<f32>(0.0)));
+
+    // ── Idea: plankton afterglow — open water keeps a decaying copy of last frame
+    let outPix = vec2<i32>(global_id.xy);
+    let prev = textureLoad(dataTextureC, outPix, 0);
+    col = max(col, prev.rgb * select(0.4, 0.05, hit));
 
     // Semantic alpha: solid coral is opaque, open water is translucent and glows with the accumulated bloom.
     let alpha = select(clamp(0.45 + g_glow * 0.02, 0.45, 0.85), 1.0, hit);
-    let outPix = vec2<i32>(global_id.xy);
     textureStore(writeTexture, outPix, vec4<f32>(col, alpha));
     textureStore(writeDepthTexture, outPix, vec4<f32>(select(0.0, 1.0 - clamp(t / maxDist, 0.0, 1.0), hit), 0.0, 0.0, 0.0));
     textureStore(dataTextureA, outPix, vec4<f32>(col, alpha));

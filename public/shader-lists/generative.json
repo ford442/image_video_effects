@@ -19426,7 +19426,45 @@
       1
     ],
     "updated": true,
-    "supportsDepth": true
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "gill_expansion",
+        "name": "Gill Expansion",
+        "default": 1,
+        "min": 0.1,
+        "max": 3,
+        "step": 0.05,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "current_warp",
+        "name": "Current Warp",
+        "default": 0.6,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "nebula_density",
+        "name": "Nebula Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "bioluminescence",
+        "name": "Bioluminescence",
+        "default": 1.2,
+        "min": 0,
+        "max": 3,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-luminescent-aether-plasma-nebula-koi",
@@ -19772,7 +19810,45 @@
       "mouse-interactive",
       "depth-aware"
     ],
-    "description": "A luminescent quantum-flora bloom raymarched from smooth-union SDF primitives: a capsule stem, an audio-pulsing emissive core bulb, and a KIFS petal lattice whose fold count adapts to the Petal Complexity slider. A mouse-driven Gravity Twist swirls the growth field, Spore Density seeds a hex-tessellation spore lattice fed by real FFT bins, and Core Intensity drives the bloom's glow. Adaptive raymarch step counts, fold LOD, early exits, real depth and semantic alpha."
+    "description": "A luminescent quantum-flora bloom raymarched from smooth-union SDF primitives: a capsule stem, an audio-pulsing emissive core bulb, and a KIFS petal lattice whose fold count adapts to the Petal Complexity slider. A mouse-driven Gravity Twist swirls the growth field, Spore Density seeds a hex-tessellation spore lattice that settles through the previous frame, and Core Intensity drives the bloom's glow. Adaptive raymarch step counts, fold LOD, early exits, real depth and semantic alpha.",
+    "params": [
+      {
+        "id": "petal_complexity",
+        "name": "Petal Complexity",
+        "default": 1,
+        "min": 0.1,
+        "max": 5,
+        "step": 0.1,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "gravity_twist",
+        "name": "Gravity Twist",
+        "default": 0.5,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "spore_density",
+        "name": "Spore Density",
+        "default": 0.8,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "core_intensity",
+        "name": "Core Intensity",
+        "default": 1.5,
+        "min": 0.1,
+        "max": 4,
+        "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "name": "Luminescent Quantum-Glass Phoenix-Egg",
@@ -33961,7 +34037,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "audio-driven"
+      "audio-driven",
+      "upgraded-rgba"
     ],
     "params": [
       {

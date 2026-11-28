@@ -3,9 +3,9 @@
 //  Category: artistic
 //  Features: raymarched, stella-octangula, orbit-trails, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: spoke charge pulses; stella lattice glints; orbit-line pulse beads
-//  A packing: display RGB (post-gamma) in A; alpha = surface/line coverage
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: spoke charge pulses; stella lattice glints; orbit-line pulse beads; limb occultation; phosphor bead trail
+//  A packing: ACES display RGBA after the breathing gamma; alpha = surface/line coverage
 // ═══════════════════════════════════════════════════════════════════
 //  Rescues (HEAD did not compile / rendered garbage):
 //   * stray `u_zoom_dummy` assignment -> unresolved identifier, shader never compiled
@@ -17,6 +17,15 @@
 
 // 1. UNIFORMS & BINDINGS
 #include "_prelude.wgsl"
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // Global private variables for the accumulation logic
 var<private> g1 : f32;
@@ -354,26 +363,31 @@ fn mainImage(fragColor : ptr<function, vec4<f32>>, fragCoord : vec2<f32>) {
        
        let starScale = u.zoom_params.y;
        let s_2 = pow(max(0.0, 0.6 - de.z), 2.0) * 0.1 * (0.5 + starScale);
-       var cond = de.y > 0.0;
-       if (cond) { cond = z > de.y; }
-       
-       if (cond) {
+       if (de.y > 0.0) {
            var param_46 = i_5;
            let hcol = hue_f1_(&param_46);
            let lineK = 1.0 - smoothstep(s_2, s_2 + 0.17, de.x);
+           // ── Idea: limb occultation — the stella eclipses its orbit through a soft limb
+           let occult = smoothstep(-0.2, 0.05, z - de.y);
            // Idea 3 — orbit-line pulse heads: a bright bead runs down each
            // orbit trail from its head; mids speed the pulse.
            let pulse = exp(-pow(fract(de.z * 2.0 - u.config.x * (0.6 + gMids * 1.2) + off_1) - 0.5, 2.0) * 120.0);
-           col += mix(vec3<f32>(1.0), hcol, vec3<f32>(0.8)) * (1.0 - de.z * 0.9) * lineK * (0.7 + u.zoom_params.z) * (1.0 + pulse * 1.6);
-           cover = max(cover, lineK * (1.0 - de.z * 0.9));
+           let lineVis = lineK * occult;
+           col += mix(vec3<f32>(1.0), hcol, vec3<f32>(0.8)) * (1.0 - de.z * 0.9) * lineVis * (0.7 + u.zoom_params.z) * (1.0 + pulse * 1.6);
+           cover = max(cover, lineVis * (1.0 - de.z * 0.9));
        }
     }
     
-    // Gamma / Tone mapping
+    // ACES on the linear picture, then the existing breathing gamma.
+    col = aces(max(col, vec3<f32>(0.0)));
     let gamma = 0.8 + 0.3 * sin(u.config.x * 0.5 + 3.0 * sin(u.config.x * 0.3));
-    col = pow(max(col, vec3<f32>(0.0)), vec3<f32>(gamma));
+    col = pow(col, vec3<f32>(gamma));
 
     let surf = select(0.0, 1.0, d < 0.001);
+    // ── Idea: phosphor bead trail — last frame's line alpha (not the metal, not the void)
+    let prev = textureLoad(dataTextureC, vec2<i32>(fragCoord), 0);
+    let lineMem = smoothstep(0.32, 0.7, prev.a) * (1.0 - smoothstep(0.78, 0.95, prev.a));
+    col = max(col, prev.rgb * lineMem);
     let alpha = clamp(0.25 + surf * 0.6 + cover * 0.5 + (g2 * 0.004), 0.0, 1.0);
     *fragColor = vec4<f32>(col, alpha);
     gDepth = select(0.0, clamp(1.0 - z / 30.0, 0.0, 1.0), d < 0.001);
@@ -382,6 +396,7 @@ fn mainImage(fragColor : ptr<function, vec4<f32>>, fragCoord : vec2<f32>) {
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
+    if (gid.x >= u32(u.config.z) || gid.y >= u32(u.config.w)) { return; }
     // Evaluate unused parameters
     let unused_x = u.zoom_params.x;
     let unused_y = u.zoom_params.y;
