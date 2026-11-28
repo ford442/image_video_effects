@@ -1,11 +1,21 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Nebula Gyroid — layered recursive zoom nebula
 //  Category: generative
-//  Upgraded: 2026-11-19
-//  Ideas: Gyroid veil warp (layer flow follows a gyroid-field gradient, thin |g| sheets glow as filaments, bass thickens them); Depth-strata nebula tint (each zoom layer tinted hot-core→cold-rim by its depth)
-//  A packing: alpha = volumetric fog/fresnel coverage (unchanged)
+//  Features: mouse-driven, audio-reactive, upgraded-rgba
+//  Upgraded: 2026-11-19, 2026-11-28
+//  Ideas: Gyroid veil warp (layer flow follows a gyroid-field gradient, thin |g| sheets glow as filaments, bass thickens them); Depth-strata nebula tint (each zoom layer tinted hot-core→cold-rim by its depth); Beer-Lambert fog (§12.2F); sheet veil
+//  A packing: A is linear pre-ACES display (the veil field); writeTexture is ACES; alpha = volumetric coverage
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 const IDEA_1: f32 = 1.0;
 const IDEA_2: f32 = 1.0;
@@ -156,6 +166,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let _e4 = u.config.z;
     let _e8 = u.config.w;
     resolution = vec2<f32>(_e4, _e8);
+    if (gid.x >= u32(resolution.x) || gid.y >= u32(resolution.y)) { return; }
     let _e13 = resolution;
     uv = (vec2<f32>(gid.xy) / _e13);
     let time = u.config.x;
@@ -276,10 +287,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let _e281 = totalWeight;
     let normalizedWeight = (_e281 / f32(5));
     let _e284 = calculateVolumetricAlpha(0.5, fogDensity_1, viewDotNormal_1, normalizedWeight);
-    let fog = exp(((-(baseDepth) * fogDensity_1) * 3.0));
-    let fogColor = vec3<f32>(0.02, 0.05, 0.1);
-    let outColor = mix(finalColor, fogColor, (1.0 - fog));
-    textureStore(writeTexture, vec2<u32>(gid.xy), applyGenerativePrimaryControls(vec4<f32>(outColor, _e284)));
+    // ── Idea: Beer-Lambert fog (§12.2F) — red dies first; the blue amount is the old exponential
+    let fogAmt = 1.0 - exp(-baseDepth * fogDensity_1 * 3.0);
+    let absorb = exp(-vec3<f32>(1.4, 0.7, 0.35) * baseDepth * max(fogDensity_1, 0.05));
+    let fogged = finalColor * absorb + vec3<f32>(0.02, 0.05, 0.12) * fogAmt;
+    // ── Idea: sheet veil — last frame's linear picture lingers on the thin sheets
+    let prev = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let fil = clamp(filament / 3.75, 0.0, 1.0);
+    let veiled = max(mix(fogged, max(fogged, prev.rgb * 0.8), fil * 0.45), vec3<f32>(0.0));
+    let graded = applyGenerativePrimaryControls(vec4<f32>(veiled, _e284));
+    let shown = aces(max(graded.rgb, vec3<f32>(0.0)));
+    textureStore(writeTexture, vec2<u32>(gid.xy), vec4<f32>(shown, graded.a));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(veiled, _e284));
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
     return;
 }

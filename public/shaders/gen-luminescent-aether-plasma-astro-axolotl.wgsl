@@ -3,15 +3,15 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-11-28
 //  Ideas: gill regeneration wave through fractal branch generations (bass-kicked);
 //         root-to-tip capillary plasma flow along gill filaments (mids);
 //         leucistic gold iridophore speckle on body skin (treble glint);
 //         lateral-line neuromast dots with a head-to-tail pulse (air-band FFT);
 //         feathered gill fimbriae that breathe with Gill Expansion;
 //         thin-film guanine iridophore sheen (§12.2F thin-film phase);
-//         lidless eyes with a Fresnel–Schlick cornea (§12.2F)
-//  A packing: ACES display RGBA (C not read); alpha 0.86+ on nebula misses, 0.9+ on the creature
+//         lidless eyes with a Fresnel–Schlick cornea (§12.2F); regeneration scar; current memory
+//  A packing: ACES display RGBA; alpha 0.86+ on nebula misses, 0.9+ on the creature
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: x=Gill Expansion, y=Current Warp, z=Nebula Density, w=Bioluminescence
@@ -353,7 +353,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let gd = gen - regenFront(t);
             let fresh = exp(-gd * gd * 2.0);
             let capillary = vec3<f32>(1.0, 0.35, 0.55) * pulse * (0.35 + fresh * 1.2) * biolum;
-            col = base_col * 0.5 + emission * (1.0 + fresh * 0.5) + capillary + vec3<f32>(1.0) * fresnel;
+            // ── Idea: regeneration scar — generations the front has passed keep a faint magenta
+            let passed = smoothstep(0.15, -0.8, gd);
+            let scar = vec3<f32>(0.55, 0.12, 0.45) * passed * (1.0 - fresh) * biolum * 0.3;
+            col = base_col * 0.5 + emission * (1.0 + fresh * 0.5) + capillary + scar + vec3<f32>(1.0) * fresnel;
         }
 
         // Real depth: near = 1, far = 0
@@ -363,6 +366,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // ACES on display RGB + gentle gamma
     col = aces(max(col, vec3<f32>(0.0)) * 0.9);
     col = pow(col, vec3<f32>(1.0 / 2.2));
+
+    // ── Idea: current memory — misses sample last frame upstream of Current Warp
+    let warp = u.zoom_params.y;
+    let flow = vec2<i32>(i32(warp * 5.0 * sin(t * 0.7)), i32(warp * 3.0));
+    let src = clamp(coord - flow, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+    let prev = textureLoad(dataTextureC, src, 0);
+    let miss = select(1.0, 0.0, d < MAX_DIST);
+    col = mix(col, max(col, prev.rgb * 0.86), miss * nebula_density * 0.45);
+    col = clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
 
     // Semantic alpha: creature coverage is solid, nebula/caustic transmission follows luma
     let luma = dot(col, vec3<f32>(0.299, 0.587, 0.114));
