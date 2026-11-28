@@ -64,5 +64,43 @@
         }
       ]
     }
-  }
+  },
+  "params": [
+    {
+      "id": "sensor_angle",
+      "name": "Sensor Angle",
+      "default": 0.42,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "sensor_distance",
+      "name": "Sensor Distance",
+      "default": 0.42,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "trail_decay",
+      "name": "Trail Decay",
+      "default": 0.75,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "deposit_amount",
+      "name": "Deposit Amount",
+      "default": 0.36,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
 }

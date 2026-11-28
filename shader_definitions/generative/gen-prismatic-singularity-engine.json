@@ -35,6 +35,15 @@
       "max": 0.2,
       "step": 0.01,
       "mapping": "zoom_params.z"
+    },
+    {
+      "id": "frame_drag",
+      "name": "Frame Drag",
+      "default": 0.14,
+      "min": 0.0,
+      "max": 0.5,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
     }
   ]
 }

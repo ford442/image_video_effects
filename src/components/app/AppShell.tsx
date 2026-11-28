@@ -23,6 +23,7 @@ import {
     installErrorNoticeHandler,
     subscribeErrorNotice,
 } from '../../renderer/errorNotices';
+import { ErrorBoundary } from '../ErrorBoundary';
 
 const LiveStudioTab = lazy(() => import(/* webpackChunkName: "live-studio" */ '../LiveStudioTab'));
 
@@ -490,6 +491,7 @@ export function AppShell(props: AppShellProps) {
                             Show Controls
                         </button>
                     )}
+                    <ErrorBoundary area="Renderer">
                     <WebGPUCanvas
                         modes={modes} slotParams={slotParams}
                         rendererRef={rendererRef} farthestPoint={{x:0.5, y:0.5}}
@@ -507,6 +509,7 @@ export function AppShell(props: AppShellProps) {
                         onCanvasRef={(el) => { webgpuCanvasRef.current = el; }}
                         shaderCatalog={availableModes}
                     />
+                    </ErrorBoundary>
                     <RendererErrorNotice
                         notice={errorNotice}
                         onDismiss={dismissErrorNotice}
