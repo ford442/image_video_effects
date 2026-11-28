@@ -159,5 +159,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     textureStore(writeTexture, coord, finalColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(luma, 0.0, 0.0, 1.0));
     textureStore(dataTextureA, coord, finalColor);
-    textureStore(dataTextureB, coord, finalColor);
+    // B write removed: single-pass, A→C copy wins, B was never read (pass2-stores).
 }

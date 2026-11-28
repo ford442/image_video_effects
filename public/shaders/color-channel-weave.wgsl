@@ -158,5 +158,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let weaveDepth = clamp(sourceDepth + topBright * shadowDepth * 0.18 + abs(pluck) * topBright * 0.05, 0.0, 1.0);
     textureStore(writeDepthTexture, coord, vec4<f32>(weaveDepth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, coord, outColor);
-    textureStore(dataTextureB, coord, vec4<f32>(warpBright, weftBright, bass, mid));
+    // B write removed: single-pass, A→C copy wins, B was never read (pass2-stores).
 }

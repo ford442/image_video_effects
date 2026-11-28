@@ -333,10 +333,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outColor = vec4<f32>(finalRGB * vignette, alpha);
 
     textureStore(writeTexture, coord, outColor);
-    // A carries DISPLAY RGBA so the feedback read above is meaningful; the
-    // surface normal that used to live here (and that nothing read) moves to B.
+    // A carries DISPLAY RGBA so the feedback read above is meaningful.
     textureStore(dataTextureA, coord, outColor);
-    textureStore(dataTextureB, coord, vec4<f32>(normal * 0.5 + 0.5, interiorPath));
+    // B write removed: single-pass, A→C copy wins, B was never read (pass2-stores).
 
     // Depth: scene geometry preserved (was overwritten with the glass alpha),
     // pulled forward where the glass body sits in front of the plate.

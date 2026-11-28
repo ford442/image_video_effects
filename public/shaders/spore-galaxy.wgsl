@@ -258,5 +258,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(dataTextureA, coord, vec4<f32>(feedbackColor, finalAlpha));
   // B = per-channel masks for debug / downstream passes.
   // (Previously these masks lived in A and were read back AS color.)
-  textureStore(dataTextureB, coord, vec4<f32>(armCore, spore, dust, burst));
+    // B write removed: single-pass, A→C copy wins, B was never read (pass2-stores).
 }
