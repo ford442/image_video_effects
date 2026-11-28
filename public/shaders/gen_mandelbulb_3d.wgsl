@@ -3,7 +3,7 @@
 //  
 //  Upgraded: 2026-08-21 (Batch 42), 2026-11-01
 //  Ideas (2026-11): DE ambient occlusion (5 taps along the normal); curvature edge wear (DE Laplacian: ridges catch light, crevices tarnish)
-//  A packing: final display colour + alpha in A (read as C colour); Reinhard-style tone curve kept as the look
+//  A packing: final display colour + alpha in A (read as C colour); ACES on writeTexture only (Reinhard pre-curve removed to avoid double compression)
 //  Techniques:
 //    - 3D Mandelbulb fractal (power 8)
 //    - Audio-reactive power, glow, and color shifting via plasmaBuffer
@@ -13,6 +13,12 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 const PI: f32 = 3.14159265359;
 // Calibrated on a SwiftShader run (64 px, default camera, 4085 hit pixels): the Mandelbulb DE is a
@@ -259,13 +265,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let prevColor = textureLoad(dataTextureC, vec2<i32>(coord), 0).rgb;
     finalRGB = mix(finalRGB, prevColor, 0.5 * (1.0 - hitAlpha));
     
-    finalRGB = finalRGB / (1.0 + finalRGB * 0.5);
     let vignette = 1.0 - length(uvFull - 0.5) * 0.4;
     finalRGB *= vignette;
     
     let finalDepth = select(inputDepth, t / 5.0, hit);
     
-    textureStore(writeTexture, coord, vec4<f32>(finalRGB, finalAlpha));
+    textureStore(writeTexture, coord, vec4<f32>(acesToneMap(finalRGB), finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(finalDepth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, coord, vec4<f32>(finalRGB, finalAlpha));
 }

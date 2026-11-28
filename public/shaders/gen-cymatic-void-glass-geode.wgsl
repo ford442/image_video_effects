@@ -8,6 +8,12 @@
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 const MAX_STEPS = 100;
 const SURF_DIST = 0.001;
 const MAX_DIST = 10.0;
@@ -196,7 +202,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Gamma correction
     col = pow(max(col, vec3<f32>(0.0)), vec3<f32>(0.4545));
 
-    textureStore(writeTexture, vec2<i32>(id.xy), vec4<f32>(col, 1.0));
+    textureStore(writeTexture, vec2<i32>(id.xy), vec4<f32>(acesToneMap(col), 1.0));
     // Truthful relief depth: the nearer the geode surface, the higher the value.
     textureStore(writeDepthTexture, vec2<i32>(id.xy), vec4<f32>(select(0.0, 1.0 - clamp(d / MAX_DIST, 0.0, 1.0), d < MAX_DIST), 0.0, 0.0, 0.0));
 }

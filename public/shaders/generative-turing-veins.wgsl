@@ -26,6 +26,12 @@
 
 #include "_prelude.wgsl"
 
+// ACES filmic (Narkowicz) — display RGB only; stored A/sim fields stay linear.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+    let v = max(x, vec3<f32>(0.0));
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
 
@@ -268,7 +274,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Display: ACES on the clamped linear colour; A keeps the linear history C reads.
   let display = clamp((final_rgb * (2.51 * final_rgb + 0.03)) / (final_rgb * (2.43 * final_rgb + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
-  textureStore(writeTexture, coord, vec4(display, alpha));
+  textureStore(writeTexture, coord, vec4<f32>(acesToneMap(display), alpha));
   textureStore(dataTextureA, coord, vec4(final_rgb, alpha));
   // Truthful relief: vessels stand proud of the dark tissue.
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(veinMask * 0.6 + veinRidge * 0.4, 0.0, 1.0), 0.0, 0.0, 0.0));
