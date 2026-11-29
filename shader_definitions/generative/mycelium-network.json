@@ -3,7 +3,7 @@
   "name": "Mycelium Network",
   "category": "generative",
   "url": "shaders/mycelium-network.wgsl",
-  "description": "Underground fungal hyphae network with pulsing nutrient flows traveling along branches. Neighbouring tips fuse into anastomosis bridges that shuttle nutrients, fruiting primordia knots swell on bass, and clicks launch a nutrient packet through the net.",
+  "description": "Underground fungal hyphae network with pulsing nutrient flows traveling along branches. Neighbouring tips fuse into anastomosis bridges that shuttle nutrients, fruiting primordia knots swell on bass, and clicks launch a nutrient packet through the net. Side hyphae elongate from their nodes behind glowing tip bodies, and colony patches give off breathing green foxfire.",
   "features": [
     "audio-reactive",
     "generative",
@@ -13,7 +13,9 @@
     "mouse-driven",
     "anastomosis-bridges",
     "fruiting-primordia",
-    "click-pulse-packets"
+    "click-pulse-packets",
+    "apical-growth",
+    "foxfire"
   ],
   "params": [
     {

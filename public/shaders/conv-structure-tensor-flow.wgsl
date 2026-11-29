@@ -4,8 +4,8 @@
 //  Features: advanced-convolution, rgba32float-exploiting, mouse-driven
 //  Convolution Type: structure-tensor + LIC
 //  Complexity: Very High
-//  Upgraded: 2026-09-08, 2026-11-20
-//  Ideas: minor-eigenvector LIC; source-luma tint; coherence-adaptive LIC length (§12.2A structure-tensor orientation); curved streamlines via midpoint re-orientation (§12.2A structure-tensor orientation)
+//  Upgraded: 2026-09-08, 2026-11-20, 2026-11-29
+//  Ideas: minor-eigenvector LIC; source-luma tint; coherence-adaptive LIC length (§12.2A structure-tensor orientation); curved streamlines via midpoint re-orientation (§12.2A structure-tensor orientation); brush-fibre noise LIC along the same streamline; flow-aligned DoG contour ink
 //  Floor: pi-periodic orientation hue (no seam on horizontal structure); robust eigenvector; one shared 5x5 luma window for the tensor
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
@@ -41,6 +41,7 @@ var<private> g_mouseInf: f32;
 var<private> g_time: f32;
 var<private> g_cos: f32;
 var<private> g_sin: f32;
+var<private> g_phase: f32;
 
 fn sampleLuma(uv: vec2<f32>, pixelSize: vec2<f32>, dx: i32, dy: i32) -> f32 {
     let offset = vec2<f32>(f32(dx), f32(dy)) * pixelSize;
@@ -96,8 +97,8 @@ fn smoothTensor(uv: vec2<f32>, pixelSize: vec2<f32>) -> vec3<f32> {
     return sum / 9.0;
 }
 
-// (dominant eigenvector xy = gradient direction, coherency) of the smoothed tensor at p.
-fn orientAt(p: vec2<f32>) -> vec3<f32> {
+// (dominant eigenvector xy = gradient direction, coherency, trace = gradient energy) at p.
+fn orientAt(p: vec2<f32>) -> vec4<f32> {
     let t = smoothTensor(p, g_pix);
     let Jxx = t.x;
     let Jyy = t.y;
@@ -119,7 +120,7 @@ fn orientAt(p: vec2<f32>) -> vec3<f32> {
 
     // Coherency: how strongly oriented
     let coherency = select(0.0, (lambda1 - lambda2) / (lambda1 + lambda2 + 0.0001), lambda1 + lambda2 > 0.0001);
-    return vec3<f32>(eigenvec, coherency);
+    return vec4<f32>(eigenvec, coherency, trace);
 }
 
 // Mouse vortex + ripple turbulence acting on an orientation vector at p.
@@ -159,19 +160,30 @@ fn tangentAt(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(fd.x * g_cos - fd.y * g_sin, fd.x * g_sin + fd.y * g_cos, o.z);
 }
 
-// One LIC tap: luma at pos with the tent weight of tap i out of n; steps pos along d.
-fn licTap(pos: ptr<function, vec2<f32>>, d: vec2<f32>, i: i32, n: i32, stepSize: f32) -> vec2<f32> {
-    let lum = dot(textureSampleLevel(readTexture, u_sampler, *pos, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
-    let w = 1.0 - f32(i) / f32(n);
-    *pos = clamp(*pos + d * stepSize * g_pix, vec2<f32>(0.0), vec2<f32>(1.0));
-    return vec2<f32>(lum * w, w);
+// Input noise of the LIC: one value per 3 px cell (coarser than the 1.5 px step, so neighbouring
+// pixels on a streamline share samples), each cell's value drifting smoothly at its own phase.
+fn fibreNoise(p: vec2<f32>) -> f32 {
+    let h = hash12(floor(p / (g_pix * 3.0)));
+    return abs(fract(h + g_phase) * 2.0 - 1.0);
 }
 
-// One arm of the LIC (tent-weighted, `n` taps). Returns (accum, weight).
-fn licArm(uv: vec2<f32>, dir0: vec2<f32>, n: i32, stepSize: f32) -> vec2<f32> {
+// One LIC tap: (luma, weight, noise) at pos with the tent weight of tap i out of n; steps pos along d.
+fn licTap(pos: ptr<function, vec2<f32>>, d: vec2<f32>, i: i32, n: i32, stepSize: f32) -> vec3<f32> {
+    let lum = dot(textureSampleLevel(readTexture, u_sampler, *pos, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+    let w = 1.0 - f32(i) / f32(n);
+    // ── Idea 3: brush-fibre LIC ──
+    // Along the minor eigenvector luma is constant by construction, so convolving the photo cannot
+    // draw streaks where the structure is strongest. Convolve noise along the same path as well.
+    let fibre = fibreNoise(*pos);
+    *pos = clamp(*pos + d * stepSize * g_pix, vec2<f32>(0.0), vec2<f32>(1.0));
+    return vec3<f32>(lum * w, w, fibre * w);
+}
+
+// One arm of the LIC (tent-weighted, `n` taps). Returns (lumaAccum, weight, noiseAccum).
+fn licArm(uv: vec2<f32>, dir0: vec2<f32>, n: i32, stepSize: f32) -> vec3<f32> {
     var pos = uv;
     var d = dir0;
-    var acc = vec2<f32>(0.0);
+    var acc = vec3<f32>(0.0);
     let nMid = n / 2;
 
     for (var i = 0; i < nMid; i++) {
@@ -192,6 +204,10 @@ fn licArm(uv: vec2<f32>, dir0: vec2<f32>, n: i32, stepSize: f32) -> vec2<f32> {
         acc += licTap(&pos, d, i, n, stepSize);
     }
     return acc;
+}
+
+fn lumaAt(p: vec2<f32>) -> f32 {
+    return dot(textureSampleLevel(readTexture, u_sampler, clamp(p, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
 }
 
 fn palette(t: f32, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
@@ -230,6 +246,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     g_time = time;
     g_cos = cos(rotAngle);
     g_sin = sin(rotAngle);
+    g_phase = fract(time * 0.35 * flowSpeed);
 
     // Smoothed structure tensor -> dominant eigenvector + coherency
     let o = orientAt(uv);
@@ -264,6 +281,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let srcLuma = dot(src.rgb, vec3<f32>(0.299, 0.587, 0.114));
     var finalColor = color * (0.3 + 0.7 * boostedCoherency) * (0.5 + 0.5 * licValue);
     finalColor = mix(finalColor, src.rgb * (0.45 + licValue * 0.8), 0.32 * (0.5 + srcLuma));
+
+    // ── Idea 3 (apply): the averaged noise loses contrast roughly as 1/sqrt(taps), so scale it back
+    // up to keep short and long arms equally legible; only oriented structure gets brushed.
+    let fibreMean = (fwd.z + bwd.z) / max(fwd.y + bwd.y, 0.001);
+    let fibre = clamp((fibreMean - 0.5) * sqrt(f32(arm)), -0.35, 0.35);
+    // Quantisation steps in a smooth sky are perfectly "coherent", so weigh by gradient energy too.
+    let energy = mix(0.35, 1.0, smoothstep(0.0005, 0.03, o.w));
+    finalColor *= 1.0 + fibre * 0.62 * energy * smoothstep(0.2, 0.75, boostedCoherency);
+
+    // ── Idea 4: flow-aligned DoG ink ──
+    // Difference of Gaussians (sigma 1 vs 1.6) taken ACROSS the flow, i.e. along the undisturbed
+    // gradient eigenvector, so the ink stays on real contours while the flow rotates over them. The
+    // negative lobe (dark side of an edge) inks a line; isotropic patches are gated out by coherency.
+    let across = o.xy * pixelSize;
+    let c1 = lumaAt(uv + across) + lumaAt(uv - across);
+    let c2 = lumaAt(uv + across * 2.0) + lumaAt(uv - across * 2.0);
+    let c3 = lumaAt(uv + across * 3.0) + lumaAt(uv - across * 3.0);
+    let narrow = (srcLuma + 0.6065 * c1 + 0.1353 * c2 + 0.0111 * c3) / 2.5058;
+    let wide = (srcLuma + 0.8226 * c1 + 0.4578 * c2 + 0.1724 * c3) / 3.9056;
+    let ink = smoothstep(0.012, 0.075, wide - narrow) * smoothstep(0.15, 0.6, coherency);
+    finalColor *= 1.0 - 0.7 * ink;
+
     finalColor = acesToneMap(finalColor * (1.0 + mids * 0.2));
 
     let alpha = clamp(licValue * (0.5 + boostedCoherency * 0.5) * (0.6 + treble * 0.3), 0.0, 1.0);

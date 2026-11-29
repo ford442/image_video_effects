@@ -16,7 +16,7 @@
     "phonon",
     "bravais"
   ],
-  "description": "Geometric crystal formations based on diamond cubic Bravais lattice structure with phonon pulse propagation. FCC lattice positions, acoustic phonon frequency ω = 2√(k/m)|sin(ka/2)|, bass-driven vibration, temporal feedback trails, chromatic aberration, and mouse lattice defect injection create a scientifically-grounded crystallographic visualization. Each crystal is shaded as a lit pyramidal gem, a phonon compression front sweeps the lattice, and crystals it crosses flash Laue diffraction-spot stars.",
+  "description": "Geometric crystal formations based on diamond cubic Bravais lattice structure with phonon pulse propagation. FCC lattice positions, acoustic phonon frequency ω = 2√(k/m)|sin(ka/2)|, bass-driven vibration, temporal feedback trails, chromatic aberration, and mouse lattice defect injection create a scientifically-grounded crystallographic visualization. Each crystal is shaded as a lit pyramidal gem, a phonon compression front sweeps the lattice, and crystals it crosses flash Laue diffraction-spot stars. Crystals grow as straight-faced polygons banded with growth zones, and the passing phonon front squeezes the lattice together.",
   "workgroup_size": [
     16,
     16,

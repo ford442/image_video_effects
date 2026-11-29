@@ -4,9 +4,10 @@
 //  Features: cooperative-workgroup, edge-linking, segmentation, mouse-driven,
 //            audio-reactive, upgraded-rgba, semantic-alpha
 //  Complexity: High
-//  Upgraded: 2026-11-09
-//  Ideas: gap bridging (link_radius enables diagonal + distance-2 links, 3→9 passes, bridge pixels drawn); chain-size confidence via workgroup atomic member count; per-chain strobe on its own hash(id) rhythm driven by mids; chain terminals (open-end nodes where linking stopped, 8-neighbour count == 1); held-pointer chain pick (atomic flag per root lights the whole linked chain)
-//  A packing: diagnostic (gradMag, chainId/256, isEdge, alpha)
+//  Upgraded: 2026-11-09, 2026-11-29
+//  Ideas: gap bridging (link_radius enables diagonal + distance-2 links, 3→9 passes, bridge pixels drawn); chain-size confidence via workgroup atomic member count; per-chain strobe on its own hash(id) rhythm driven by mids; chain terminals (open-end nodes where linking stopped, 8-neighbour count == 1); held-pointer chain pick (atomic flag per root lights the whole linked chain); Canny hysteresis (faint ridge pixels survive only on a chain with a strong member); contrast-polarity shading (bright side lifted, dark side deepened)
+//  Floor: race-free union-find (double buffer + pointer jump); Edge Glow also scales the chain colour in modes 0/1
+//  A packing: diagnostic (gradMag, chainId/256, isEdge = kept edge, alpha)
 // ═══════════════════════════════════════════════════════════════════
 // Workgroup-Cooperative Edge Linking
 // After detecting edges, uses workgroup shared memory to trace edge
@@ -18,7 +19,11 @@
 #include "_prelude.wgsl"
 
 var<workgroup> edgeFlags: array<u32, 256>;
-var<workgroup> edgeIds: array<u32, 256>;
+// Two label buffers (0..255 and 256..511): each union pass reads one and writes the other, so no
+// pass races itself. The final labels end up in the first.
+var<workgroup> edgeIds: array<u32, 512>;
+// Idea 6: 1 when the chain (root id) holds at least one above-threshold pixel.
+var<workgroup> chainStrong: array<atomic<u32>, 256>;
 // Idea 2: members per root id, filled after the union passes.
 var<workgroup> chainCount: array<atomic<u32>, 256>;
 // Idea 5: 1 when any member of the chain (root id) lies under the held pointer.
@@ -91,11 +96,31 @@ fn main(
     let gy = (cyp - cym) * 0.5;
     let gradMag = length(gx) + length(gy);
 
-    let isEdge = select(0u, 1u, (gradMag > edgeThreshold) && inBounds);
+    // ── Idea 6: hysteresis, first half. Strong = above the slider threshold (HEAD's edge test). Weak =
+    // a ridge pixel above a lower threshold; Link Radius lowers that floor (a longer reach for linking).
+    let lowThreshold = edgeThreshold * mix(0.78, 0.32, clamp(u.zoom_params.y, 0.0, 1.0));
+    let isStrong = (gradMag > edgeThreshold) && inBounds;
+    var isWeak = false;
+    if (!isStrong && inBounds && gradMag > lowThreshold) {
+        // Non-maximum suppression along the dominant gradient axis: the central difference here beats
+        // the ones one pixel either way (>= one side, > the other, so a 2 px step edge keeps exactly
+        // one) and stands clear of them, so the plateau of a smooth ramp (a specular highlight, a
+        // banded sky) is not a contour. Taps come from the texture: no tile seams.
+        let alongX = length(gx) >= length(gy);
+        let axis = select(vec2<f32>(0.0, texel.y), vec2<f32>(texel.x, 0.0), alongX);
+        let fwd2 = textureSampleLevel(readTexture, u_sampler, uv + axis * 2.0, 0.0).rgb;
+        let bwd2 = textureSampleLevel(readTexture, u_sampler, uv - axis * 2.0, 0.0).rgb;
+        let gHere = select(length(gy), length(gx), alongX);
+        let gFwd = length(fwd2 - c) * 0.5;
+        let gBwd = length(c - bwd2) * 0.5;
+        isWeak = gHere >= gFwd && gHere > gBwd && gHere - 0.5 * (gFwd + gBwd) > 0.2 * gHere;
+    }
+    let isCandidate = isStrong || isWeak;
 
     // Store in shared memory
-    edgeFlags[lidx] = isEdge;
+    edgeFlags[lidx] = select(0u, 1u, isCandidate);
     edgeIds[lidx] = lidx; // Initially each edge is its own component
+    atomicStore(&chainStrong[lidx], 0u);
     atomicStore(&chainCount[lidx], 0u);
     atomicStore(&chainPicked[lidx], 0u);
     workgroupBarrier();
@@ -107,6 +132,70 @@ fn main(
     let u_idx = lidx - 16u;
     let d = lidx + 16u;
 
+    // Union-Find style linking within workgroup
+    // Iteratively link connected candidates (4-connectivity, plus the bridging
+    // neighbours when Link Radius enables them). Fixed 10-iteration loop so
+    // the barriers sit in uniform control flow; passes beyond linkPasses just carry labels over.
+    // Each pass only READS buffer `rd` and only WRITES the other one: the result no longer
+    // depends on the order the GPU runs the threads in.
+    for (var iter = 0u; iter < 10u; iter = iter + 1u) {
+        let rd = (iter & 1u) * 256u;
+        var minId = edgeIds[rd + lidx];
+        if (isCandidate && i32(iter) < linkPasses) {
+
+            // Check neighbors
+            if (lx < 15u && edgeFlags[r] == 1u) { minId = min(minId, edgeIds[rd + r]); }
+            if (lx > 0u && edgeFlags[l] == 1u) { minId = min(minId, edgeIds[rd + l]); }
+            if (ly > 0u && edgeFlags[u_idx] == 1u) { minId = min(minId, edgeIds[rd + u_idx]); }
+            if (ly < 15u && edgeFlags[d] == 1u) { minId = min(minId, edgeIds[rd + d]); }
+
+            if (linkDiag) {
+                if (lx < 15u && ly > 0u && edgeFlags[u_idx + 1u] == 1u) { minId = min(minId, edgeIds[rd + u_idx + 1u]); }
+                if (lx > 0u && ly > 0u && edgeFlags[u_idx - 1u] == 1u) { minId = min(minId, edgeIds[rd + u_idx - 1u]); }
+                if (lx < 15u && ly < 15u && edgeFlags[d + 1u] == 1u) { minId = min(minId, edgeIds[rd + d + 1u]); }
+                if (lx > 0u && ly < 15u && edgeFlags[d - 1u] == 1u) { minId = min(minId, edgeIds[rd + d - 1u]); }
+            }
+            if (linkTwo) {
+                if (lx < 14u && edgeFlags[lidx + 2u] == 1u) { minId = min(minId, edgeIds[rd + lidx + 2u]); }
+                if (lx > 1u && edgeFlags[lidx - 2u] == 1u) { minId = min(minId, edgeIds[rd + lidx - 2u]); }
+                if (ly > 1u && edgeFlags[lidx - 32u] == 1u) { minId = min(minId, edgeIds[rd + lidx - 32u]); }
+                if (ly < 14u && edgeFlags[lidx + 32u] == 1u) { minId = min(minId, edgeIds[rd + lidx + 32u]); }
+            }
+
+            // Pointer jump: adopt the label my label already holds (doubles the reach per pass).
+            minId = min(minId, edgeIds[rd + minId]);
+        }
+        edgeIds[(256u - rd) + lidx] = minId;
+        workgroupBarrier();
+    }
+
+    // A weak pixel must also be a continuation (two linked candidates around it, one at a tile
+    // border), not a one-neighbour spur hanging off a strong pixel: that is what sensor noise makes.
+    // (Counted here, while every thread still sees the candidate flags.)
+    var support = 0u;
+    if (isWeak) {
+        for (var dy = -1; dy <= 1; dy = dy + 1) {
+            for (var dx = -1; dx <= 1; dx = dx + 1) {
+                let n = vec2<i32>(i32(lx) + dx, i32(ly) + dy);
+                if ((dx != 0 || dy != 0) && all(n >= vec2<i32>(0)) && all(n < vec2<i32>(16))) {
+                    support += edgeFlags[u32(n.y) * 16u + u32(n.x)];
+                }
+            }
+        }
+    }
+    let onBorder = lx == 0u || lx == 15u || ly == 0u || ly == 15u;
+    let continues = support >= select(2u, 1u, onBorder);
+
+    // ── Idea 6: hysteresis, second half. A strong member flags its root; weak members survive only
+    // on a flagged chain, so faint continuations of a real contour are kept and faint noise is not.
+    let rootId = edgeIds[lidx];
+    if (isStrong) { atomicStore(&chainStrong[rootId], 1u); }
+    workgroupBarrier();
+    let kept = isStrong || (isWeak && continues && atomicLoad(&chainStrong[rootId]) == 1u);
+    let isEdge = select(0u, 1u, kept);
+    edgeFlags[lidx] = isEdge;   // nobody reads the flags between this barrier pair
+    workgroupBarrier();
+
     // Idea 1: a non-edge pixel sitting in a one-pixel break between two edges
     // (left+right or up+down) is a bridge pixel; it is drawn at half strength
     // in the chain colour so the join is visible, not just an id merge.
@@ -116,41 +205,8 @@ fn main(
     let hasD = ly < 15u && edgeFlags[d] == 1u;
     let isBridge = linkTwo && isEdge == 0u && inBounds && ((hasL && hasR) || (hasU && hasD));
 
-    // Union-Find style linking within workgroup
-    // Iteratively link connected edges (4-connectivity, plus the bridging
-    // neighbours when Link Radius enables them). Fixed 9-iteration loop so
-    // the barriers sit in uniform control flow; passes beyond linkPasses are no-ops.
-    for (var iter = 0; iter < 9; iter = iter + 1) {
-        workgroupBarrier();
-        if (isEdge == 1u && iter < linkPasses) {
-            var minId = edgeIds[lidx];
-
-            // Check neighbors
-            if (lx < 15u && edgeFlags[r] == 1u) { minId = min(minId, edgeIds[r]); }
-            if (lx > 0u && edgeFlags[l] == 1u) { minId = min(minId, edgeIds[l]); }
-            if (ly > 0u && edgeFlags[u_idx] == 1u) { minId = min(minId, edgeIds[u_idx]); }
-            if (ly < 15u && edgeFlags[d] == 1u) { minId = min(minId, edgeIds[d]); }
-
-            if (linkDiag) {
-                if (lx < 15u && ly > 0u && edgeFlags[u_idx + 1u] == 1u) { minId = min(minId, edgeIds[u_idx + 1u]); }
-                if (lx > 0u && ly > 0u && edgeFlags[u_idx - 1u] == 1u) { minId = min(minId, edgeIds[u_idx - 1u]); }
-                if (lx < 15u && ly < 15u && edgeFlags[d + 1u] == 1u) { minId = min(minId, edgeIds[d + 1u]); }
-                if (lx > 0u && ly < 15u && edgeFlags[d - 1u] == 1u) { minId = min(minId, edgeIds[d - 1u]); }
-            }
-            if (linkTwo) {
-                if (lx < 14u && edgeFlags[lidx + 2u] == 1u) { minId = min(minId, edgeIds[lidx + 2u]); }
-                if (lx > 1u && edgeFlags[lidx - 2u] == 1u) { minId = min(minId, edgeIds[lidx - 2u]); }
-                if (ly > 1u && edgeFlags[lidx - 32u] == 1u) { minId = min(minId, edgeIds[lidx - 32u]); }
-                if (ly < 14u && edgeFlags[lidx + 32u] == 1u) { minId = min(minId, edgeIds[lidx + 32u]); }
-            }
-
-            edgeIds[lidx] = minId;
-        }
-        workgroupBarrier();
-    }
-
-    // A bridge pixel borrows the id of the chain it joins.
-    var myEdgeId = edgeIds[lidx];
+    // A bridge pixel borrows the id of the chain it joins; a dropped candidate is a plain non-edge.
+    var myEdgeId = select(lidx, rootId, kept);
     if (isBridge) {
         myEdgeId = select(edgeIds[u_idx], edgeIds[l], hasL && hasR);
     }
@@ -190,7 +246,8 @@ fn main(
     // Tile-border pixels are skipped: their neighbours sit in another workgroup,
     // so every seam would otherwise read as a false open end.
     let interior = lx > 0u && lx < 15u && ly > 0u && ly < 15u;
-    let isTerminal = isEdge == 1u && nbr == 1u && interior;
+    // Nodes mark where a strong chain stops; faint recovered ends are left to fade out.
+    let isTerminal = isEdge == 1u && isStrong && nbr == 1u && interior;
 
     let edgeIdHash = hash12(vec2<f32>(f32(myEdgeId % 16u), f32(myEdgeId / 16u)));
 
@@ -201,9 +258,21 @@ fn main(
     let strobeDepth = 0.10 + mid * 0.55;
     let strobe = 1.0 - strobeDepth * (0.5 + 0.5 * sin(time * strobeRate + edgeIdHash * TAU));
 
-    // Edge presence for the overlays: full for edges, half for bridge pixels.
-    let edgeMix = select(select(0.0, 0.5, isBridge), 1.0, isEdge == 1u);
+    // Edge presence for the overlays: full for strong edges, reduced for hysteresis-recovered
+    // continuations (so they read as recovered), half for bridge pixels.
+    let edgeMix = select(select(0.0, 0.5, isBridge), select(1.0, 0.65, isWeak), isEdge == 1u);
     let chainGain = confGain * strobe;
+
+    // ── Idea 7: contrast polarity. An edge has a bright side and a dark side; compare this pixel with
+    // its four neighbours (taps the Sobel already holds) and paint the chain colour lifted on the
+    // bright side, deepened on the dark side, so each chain also shows which way its contrast runs.
+    let lumW = vec3<f32>(0.299, 0.587, 0.114);
+    let side = smoothstep(-0.03, 0.03, dot(c - 0.25 * (cxp + cxm + cyp + cym), lumW));
+    let polarLift = select(0.0, 0.24 * side, isEdge == 1u);
+    let polarGain = select(1.0, mix(0.62, 1.08, side), isEdge == 1u);
+    // Edge Glow drives the glow band in mode 2; in modes 0/1 it scales the chain colour
+    // (1.0 at the 0.5 default).
+    let inkGain = polarGain * (0.6 + 0.8 * clamp(u.zoom_params.w, 0.0, 1.0));
 
     // Branchless color mode selection using select()
     let isMode0 = colorMode < 0.33;
@@ -216,7 +285,7 @@ fn main(
         0.5 + 0.5 * cos(TAU * (hue0 + 0.33)),
         0.5 + 0.5 * cos(TAU * (hue0 + 0.67))
     );
-    let outColor0 = mix(c, edgeColor * chainGain, edgeMix);
+    let outColor0 = mix(c, mix(edgeColor, vec3<f32>(1.0), polarLift) * chainGain * inkGain, edgeMix);
 
     // Mode 1: Gradient direction coloring
     let angle1 = atan2(gy.g, gx.g) / TAU + 0.5;
@@ -225,7 +294,10 @@ fn main(
         0.5 + 0.5 * cos(TAU * (angle1 + 0.33)),
         0.5 + 0.5 * cos(TAU * (angle1 + 0.67))
     );
-    let outColor1 = mix(c, dirColor * mix(1.0, chainGain, edgeMix), smoothstep(0.0, edgeThreshold * 2.0, gradMag));
+    let dirTone = mix(dirColor, vec3<f32>(1.0), polarLift) * mix(1.0, chainGain * inkGain, edgeMix);
+    // A recovered continuation sits below the gradient ramp, so give it its own presence.
+    let dirMix = max(smoothstep(0.0, edgeThreshold * 2.0, gradMag), select(0.0, edgeMix, isWeak && isEdge == 1u));
+    let outColor1 = mix(c, dirTone, dirMix);
 
     // Mode 2: Glow edges on original
     // FIX: HEAD's exp(-gradMag^2 * 4) peaked on flat areas; the glow now peaks
@@ -233,7 +305,10 @@ fn main(
     let gradOff = gradMag - edgeThreshold;
     let edgeGlow = exp(-gradOff * gradOff * 50.0) * glowAmount;
     let glowColor = vec3<f32>(1.0, 0.9, 0.6) * edgeGlow * mix(1.0, chainGain, edgeMix);
-    let outColor2 = c + glowColor * smoothstep(0.0, edgeThreshold * 2.0, gradMag);
+    let recovered = select(0.0, 0.35, isWeak && isEdge == 1u)
+                  + select(0.0, 0.45 * side, isEdge == 1u);   // Idea 7 in glow mode: lit side
+    let outColor2 = c + glowColor * smoothstep(0.0, edgeThreshold * 2.0, gradMag)
+                      + vec3<f32>(1.0, 0.9, 0.6) * recovered * chainGain * glowAmount;
 
     let outColor = select(
         select(outColor2, outColor1, isMode1),
