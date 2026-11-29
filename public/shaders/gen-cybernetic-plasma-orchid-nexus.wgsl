@@ -3,10 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
+//  Upgraded: 2026-10-17, 2026-11-28
 //  Ideas: anther-filament whiskers tethering pollinia to the column; serrated petal-edge corona around the bloom ring;
 //         3rd pass: pollinarium pull (held pointer = pollinator; pollinia stretch toward it on glowing
-//         caudicle threads); nectar-guide freckles on the labellum lit by a mids wave flowing into the throat
+//         caudicle threads); nectar-guide freckles on the labellum lit by a mids wave flowing into the throat;
+//         callus keels on the labellum; nectar meniscus at the throat
 //  A packing: ACES display RGBA (rgb = tone-mapped colour, a = surface/glow coverage); C is not read
 // ═══════════════════════════════════════════════════════════════════
 //  A raymarched plasma core (sphere smin spinning torus) inside a polar
@@ -446,6 +447,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let guideWave = pow(0.5 + 0.5 * sin(lc.x * 6.0 + time * 2.0), 4.0);
             col = mix(col, vec3<f32>(0.28, 0.02, 0.22), freckle * 0.75);
             col += nectar_col * freckle * guideWave * (0.25 + mids * 0.9) * plasma_intensity * 0.35;
+            // ── Idea: callus keels. Longitudinal ridges the pollinator walks,
+            // between the freckle rows, running from the blade into the throat.
+            let ls = clamp((lc.x - LIP_START) / LIP_LEN, 0.0, 1.0);
+            let keel = pow(0.5 + 0.5 * cos(lc.y * 14.0), 20.0) * smoothstep(0.05, 0.35, ls) * (1.0 - smoothstep(0.88, 1.0, ls));
+            col += vec3<f32>(1.0, 0.92, 0.7) * keel * (0.18 + mids * 0.12) * (diff + 0.45);
+            // ── Idea: nectar meniscus. The well's free surface throws a tight
+            // specular disc at the throat. Mids already feed the nectar glow.
+            let throatLc = vec2<f32>(lc.x - LIP_START, lc.y * 1.6);
+            let meniscus = exp(-dot(throatLc, throatLc) * 14.0);
+            col += vec3<f32>(1.0, 0.96, 0.88) * meniscus * pow(max(ndv, 0.0), 8.0) * (0.45 + mids * 1.1) * plasma_intensity * 0.35;
         } else if (m < 4.5) { // Column: waxy, lit from within by the core
             let sss = smoothstep(0.0, 1.0, 0.5 + 0.5 * ndv);
             col = vec3<f32>(0.62, 0.8, 0.7) * (diff + amb) * 0.6 + paletteCA(time + 0.2, pk) * sss * 0.25;

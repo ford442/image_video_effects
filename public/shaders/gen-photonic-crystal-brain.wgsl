@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: Bragg-reflection structural color (lambda = 2 n d cos theta from lattice spacing); line-defect waveguide spikes (photon packets travelling along sparse firing rods); defect-cavity resonator blooms; synaptic junction avalanche flashes; myelin sheath + nodes of Ranvier (rods banded into sheathed internodes, packets jump saltatorily gap to gap); opal grain domains (polycrystalline Bragg mosaic: each grain's lattice constant jittered so play-of-colour changes across grain boundaries)
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: Bragg-reflection structural color (lambda = 2 n d cos theta from lattice spacing); line-defect waveguide spikes (photon packets travelling along sparse firing rods); defect-cavity resonator blooms; synaptic junction avalanche flashes; myelin sheath + nodes of Ranvier (rods banded into sheathed internodes, packets jump saltatorily gap to gap); opal grain domains (polycrystalline Bragg mosaic: each grain's lattice constant jittered so play-of-colour changes across grain boundaries); refractory wake behind each packet; slow light piled at the stop-band edge
 //  A packing: ACES display RGBA in A (C unused)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -160,6 +160,10 @@ fn braggStructuralColor(cosTheta: f32, spacing: f32, bass: f32, grain: f32) -> v
     return spectralRGB(lam1) + spectralRGB(lam2) * 0.5;
 }
 
+// Refractory fraction of the rod the packet just left. Written by waveguideSpike
+// at the sample the march is on; the surface shade reads the hit sample.
+var<private> g_refr: f32 = 0.0;
+
 // Idea 2: line-defect waveguides. Sparse hashed cells carry a photon packet
 // travelling along one of their three rods (a firing axon). Returns glow.
 fn waveguideSpike(p: vec3<f32>, t: f32, mids: f32) -> f32 {
@@ -168,7 +172,7 @@ fn waveguideSpike(p: vec3<f32>, t: f32, mids: f32) -> f32 {
     let cid = floor(wp / spacing);
     let q = fract(wp / spacing) * spacing - spacing * 0.5;
     let h = hash3(cid + vec3<f32>(7.13, 1.71, 3.37));
-    if (h.y < 0.55) { return 0.0; }
+    if (h.y < 0.55) { g_refr = 0.0; return 0.0; }
     let axis = i32(floor(h.x * 2.999));
     var along = q.x;
     var radial = length(q.yz);
@@ -182,7 +186,11 @@ fn waveguideSpike(p: vec3<f32>, t: f32, mids: f32) -> f32 {
     let saltPhase = (floor(seg) + smoothstep(0.65, 1.0, fract(seg))) / 5.0;
     let dir = select(a01, 1.0 - a01, h.z > 0.5);
     let phase2 = saltPhase;
-    let packet = exp(-pow((dir - phase2) * 10.0, 2.0));
+    let packD = (dir - phase2) * 10.0;
+    let packet = exp(-packD * packD);
+    // ── Idea: refractory wake. The stretch of rod behind the packet stays dark.
+    let trail = fract(phase2 - dir);
+    g_refr = smoothstep(0.02, 0.08, trail) * exp(-trail * 2.8) * exp(-radial * radial * 40.0);
     return packet * 0.004 / (radial * radial + 0.004);
 }
 
@@ -317,7 +325,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let cosTheta = clamp(abs(dot(rd, n)), 0.0, 1.0);
         let myelin = myelinBands(p);
         col *= myelin.y;
-        col += braggStructuralColor(cosTheta, crystalSpacing(), bass, opalGrain(p)) * (0.34 + treble * 0.18) * (0.4 + 0.6 * diff);
+        let grain = opalGrain(p);
+        let bragg = braggStructuralColor(cosTheta, crystalSpacing(), bass, grain);
+        col += bragg * (0.34 + treble * 0.18) * (0.4 + 0.6 * diff);
+        // ── Idea: slow light. Where the Bragg peak sits on the red or violet
+        // edge of the stop-band, the same structural colour piles up.
+        let dNm = 260.0 * clamp(crystalSpacing() / 8.0, 0.35, 2.5) * (1.0 + bass * 0.04) * grain;
+        let lamEdge = 2.0 * 1.45 * dNm * cosTheta;
+        let redEdge = (lamEdge - 650.0) / 35.0;
+        let vioEdge = (lamEdge - 430.0) / 28.0;
+        let bandEdge = exp(-redEdge * redEdge) + exp(-vioEdge * vioEdge);
+        col += bragg * bandEdge * 0.55;
+        // ── Idea: refractory shadow. The rod the packet just left stays dark.
+        // waveguideSpike wrote g_refr for this hit sample during the march;
+        // call once more so the value is the surface point, not the last step.
+        // packetAt is the surface sample; g_refr is written by that call.
+        let packetAt = waveguideSpike(p, u.config.x, mids);
+        col *= 1.0 - 0.6 * g_refr * step(packetAt, 1.0);
         // Ambient occlusion approximation
         let ao = exp(-t * 0.08); // was 0.15: lattice at default spacing (8) sat at t~8-15 and AO+fog crushed it to black
         col *= ao;

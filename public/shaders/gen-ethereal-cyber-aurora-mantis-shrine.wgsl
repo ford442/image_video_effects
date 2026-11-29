@@ -2,8 +2,8 @@
 // Ethereal Cyber-Aurora Mantis-Shrine
 // Category: generative
 // Features: mouse-driven, audio-reactive, upgraded-rgba
-// Upgraded: 2026-11-15
-// Ideas: aurora curtain sky fused to the lotus palette hue clock; chrome mantis mirrors the curtains (environment reflection); heartbeat ring travelling out of the heart along the filaments and washing the body
+// Upgraded: 2026-11-15, 2026-11-28
+// Ideas: aurora curtain sky fused to the lotus palette hue clock; chrome mantis mirrors the curtains (environment reflection); heartbeat ring travelling out of the heart along the filaments and washing the body; dew beads on the lotus; hem-lit ground mist
 // A packing: ACES display RGBA (HEAD stored nothing in A; C is never read)
 // Rescues: audio from plasmaBuffer[0].x (HEAD read dataTextureC(0,0), never written); upright camera (HEAD screen-y was world-down: mantis head-down, mist a ceiling); camera pitch clamped above the ground mist (HEAD white-out at the bottom edge); semantic alpha; m_scale / normalize guards
 // ----------------------------------------------------------------
@@ -368,6 +368,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 col += chromeEnv(reflect(rd, n), time, bass) * fresnel * 0.6;
             }
             col += vec3<f32>(0.1, 0.9, 1.0) * beatRing(p, heartP, ringR, beatPhase, m_scale).x * beatAmp * 1.1;
+            // ── Idea: dew beads. A lotus standing in the shrine mist holds
+            // droplets. They catch the specular the petal already computes.
+            let bp = p * 6.5;
+            let seed = hash3(floor(bp)).x * 0.5 + 0.5;
+            let bead = step(0.72, seed) * smoothstep(0.16, 0.02, length(fract(bp) - 0.5));
+            col += vec3<f32>(0.85, 0.95, 1.0) * bead * (0.35 + spec * 1.4);
         } else if (mat == 4.0) { // Heart/Filaments (Emissive)
             // Rescue 1: bass (plasmaBuffer[0].x), not the never-written C(0,0) texel.
             let intensity = u.zoom_params.w * (1.0 + bass * 2.0);
@@ -378,6 +384,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Add Mist Volumetrics
     col += vec3<f32>(0.1, 0.3, 0.5) * mist;
+    // ── Idea: hem-lit mist. Ground mist scatters the curtain hem. The sample
+    // stays at the hem altitude, along the azimuth the ray is already looking.
+    let horiz = vec2<f32>(rd.x, rd.z);
+    let hlen = max(length(horiz), 1e-3);
+    let hemRd = vec3<f32>(horiz.x / hlen * 0.995, 0.10, horiz.y / hlen * 0.995);
+    col += auroraSky(hemRd, time, bass) * mist * 0.55;
 
     // Background: faint nebula + the aurora curtains (rays that left the scene)
     if (d >= MAX_DIST) {
