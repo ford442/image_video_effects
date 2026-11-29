@@ -3,9 +3,13 @@
 //  Category: image
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-11-28
 //  Ideas: colour-under bandwidth (7-tap Y/C split, delayed chroma plane); cross-colour rainbow crawl; chroma loss in dropout rows;
-//         head-switching band (bottom-of-frame shear + line noise); luma peaking (VCR sharpness halo on Y only)
+//         head-switching band (bottom-of-frame shear + line noise); luma peaking (VCR sharpness halo on Y only);
+//         top-of-field flagging (§12.2B sync-pulse timing); rolling mistracking bar with sync tear and FM snow (§12.2B
+//         sync-pulse timing); oxide dropout comets patched by a 1H dropout compensator (§12.2B dropout bursts)
+//  Rescue (2026-11-28): the per-row "micro" jitter was a ±10% of screen height vertical offset at the default Noise
+//          setting (picture destroyed); it is scaled back to micro size.
 //  A packing: ACES display RGB + source alpha (no C read)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -163,7 +167,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // The row hash is re-rolled ~24x/s so dropout rows flicker instead of sitting still.
     let lineHash = hash21(vec2<f32>(floor(time * 24.0), uv.y * resolution.y));
     let dropOut = step(1.0 - bass * 0.15, lineHash);
-    let microJitter = (hash21(vec2<f32>(time * 100.0, uv.y * 500.0)) - 0.5) * jitterAmt * (1.0 + treble);
+    // ×0.02: unscaled, this per-row vertical offset reached ±10% of the frame height.
+    let microJitter = (hash21(vec2<f32>(time * 100.0, uv.y * 500.0)) - 0.5) * jitterAmt * (1.0 + treble) * 0.02;
 
     let dToMouse = uv - mousePos;
     let lenD = length(dToMouse);
@@ -185,16 +190,49 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let headJit = 0.6 + 0.4 * hash21(vec2<f32>(floor(time * 30.0), headRow * 0.13));
     let headSkew = headZone * headZone * (0.012 + jitterAmt * 0.04) * headJit;
 
+    // The tape is written as ~240 lines per field; every timing fault below is per tape line.
+    let tapeLine = floor(uv.y * 240.0);
+    let fieldNo = floor(time * 30.0) % 512.0;
+
+    // ── Idea 1: top-of-field flagging (§12.2B sync-pulse timing) ──
+    // Right after the head switch the TV's horizontal PLL is still re-locking, so the first
+    // lines of the field are displaced and settle exponentially: the picture's top "flag-waves".
+    let flagWave = sin(time * 2.3) * 0.7 + sin(time * 5.9 + 1.7) * 0.3;
+    let flagSkew = min(0.008 + jitterAmt * 0.12, 0.06) * (0.4 + 0.6 * flagWave) * exp(-tapeLine / 17.0);
+
+    // ── Idea 2: rolling mistracking bar (§12.2B sync-pulse timing) ──
+    // A head that strays off its track reads a band of weak RF. Tape-speed error makes the
+    // band roll up the picture (Jitter Amount = how fast); inside it each line starts late by
+    // a saw-tooth measured from the sync edge.
+    let barPos = fract(0.62 - time * (0.04 + driftSpeed * 0.13)) * 1.3 - 0.15;
+    let barDy = (uv.y - barPos) / 0.055;
+    let barEnv = exp(-barDy * barDy * barDy * barDy) * clamp(jitterAmt * 3.6, 0.0, 1.0);
+    let barSaw = fract(tapeLine * 0.137 + hash21(vec2<f32>(fieldNo, 3.0)));
+    let barTear = barEnv * (barSaw - 0.3) * (0.018 + jitterAmt * 0.03);
+
+    // ── Idea 3: oxide dropout comets + 1H dropout compensator (§12.2B dropout bursts) ──
+    // Flaked oxide kills the RF for a stretch of one tape line. The envelope has a hard onset
+    // and an exponential tail; while it is deep the VCR's delay line repeats the line above.
+    let burstField = floor(time * 20.0) % 512.0;
+    let burstKey = vec2<f32>(tapeLine, burstField);
+    let burstOn = step(1.0 - min(0.006 + jitterAmt * 0.17, 0.08) - bass * 0.05, hash21(burstKey + vec2<f32>(31.0, 17.0)));
+    let burstX = uv.x - hash21(burstKey + vec2<f32>(5.0, 91.0)) * 0.9;
+    let burst = burstOn * step(0.0, burstX) * exp(-max(burstX, 0.0) * (6.0 + 18.0 * hash21(burstKey + vec2<f32>(67.0, 2.0))));
+    let compensate = smoothstep(0.12, 0.3, burst) / 240.0;
+
     // Tape tracking error
     let trackingOffset = tapeTracking(uv, time, jitterAmt, bass) + headSkew;
+    // Ideas 1+2 are time-base errors: the whole line (Y and C) arrives late together.
+    let timeBase = flagSkew + barTear;
 
     // Time-varying VHS chromatic aberration
     let vhsCA = vhsChromatic(uv, time, 1.0 + bass * 0.5);
 
     // Chromatic bleed: R and B shift in opposite directions with VHS-specific offsets
-    let rOff = clamp(validUV + vec2<f32>(-bleed * (1.0 + rgbShift) + vhsCA.r + trackingOffset, jitter), vec2<f32>(0.0), vec2<f32>(1.0));
-    let bOff = clamp(validUV + vec2<f32>(bleed * (1.0 + rgbShift) + vhsCA.b + trackingOffset, -jitter), vec2<f32>(0.0), vec2<f32>(1.0));
-    let gOff = clamp(validUV + vec2<f32>(vhsCA.g + trackingOffset * 0.5, jitter * 0.5), vec2<f32>(0.0), vec2<f32>(1.0));
+    // Idea 3: `compensate` lifts all three channels to the previous tape line.
+    let rOff = clamp(validUV + vec2<f32>(-bleed * (1.0 + rgbShift) + vhsCA.r + trackingOffset + timeBase, jitter - compensate), vec2<f32>(0.0), vec2<f32>(1.0));
+    let bOff = clamp(validUV + vec2<f32>(bleed * (1.0 + rgbShift) + vhsCA.b + trackingOffset + timeBase, -jitter - compensate), vec2<f32>(0.0), vec2<f32>(1.0));
+    let gOff = clamp(validUV + vec2<f32>(vhsCA.g + trackingOffset * 0.5 + timeBase, jitter * 0.5 - compensate), vec2<f32>(0.0), vec2<f32>(1.0));
 
     let r = textureSampleLevel(readTexture, u_sampler, rOff, 0.0).r;
     let gSample = textureSampleLevel(readTexture, u_sampler, gOff, 0.0);
@@ -258,7 +296,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let edgeStart = hash21(vec2<f32>(rowKey, 7.0)) * 0.35;
     let edgeRag = (hash21(vec2<f32>(rowKey, floor(time * 24.0))) - 0.5) * 0.06;
     let chromaDrop = chromaDropRow * smoothstep(edgeStart + edgeRag - 0.01, edgeStart + edgeRag + 0.01, uv.x);
-    ycc = vec3<f32>(ycc.x, ycc.yz * (1.0 - chromaDrop));
+    // Idea 2: the weak signal in the mistracking bar loses the colour-under carrier first.
+    ycc = vec3<f32>(ycc.x, ycc.yz * (1.0 - chromaDrop) * (1.0 - barEnv * 0.65));
 
     rgb = yccToRgb(ycc);
 
@@ -267,6 +306,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     rgb = rgb + grain * jitterAmt * 0.4;
     // Idea 4: the switching lines also carry line noise.
     rgb = rgb + vec3<f32>((hash21(vec2<f32>(f32(global_id.x) * 0.37, headRow + floor(time * 30.0))) - 0.5) * headZone * 0.35);
+
+    // Idea 2: FM snow — short white dashes where the bar's RF falls below the limiter.
+    if (barEnv > 0.01) {
+        let lineRnd = hash21(vec2<f32>(tapeLine, fieldNo));
+        let dashCell = floor(uv.x * (35.0 + 130.0 * lineRnd * lineRnd) + lineRnd * 9.0);
+        let snow = hash21(vec2<f32>(dashCell, tapeLine * 7.0 + fieldNo * 13.0));
+        rgb += vec3<f32>((snow - 0.5) * barEnv * 0.16);
+        rgb = mix(rgb, vec3<f32>(0.25 + snow * 0.75), barEnv * smoothstep(0.7, 0.95, snow));
+    }
+    // Idea 3: the comet's head is bright, grainy RF noise that dies away along the line.
+    if (burst > 0.01) {
+        let spark = hash21(vec2<f32>(floor(uv.x * 260.0), tapeLine + burstField * 3.0));
+        rgb = mix(rgb, vec3<f32>(0.55 + spark * 0.65), clamp(burst * (0.35 + spark), 0.0, 0.95));
+    }
 
     // ── Scanlines ──
     let scan = vhsScanlines(uv.y, time, scanlineIntensity);

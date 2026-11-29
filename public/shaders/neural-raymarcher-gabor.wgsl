@@ -6,11 +6,14 @@
 //  Chunks From: neural-raymarcher.wgsl, conv-gabor-texture-analyzer.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-3 — Convolution Post-Processor
-//  Upgraded: 2026-10-19, 2026-11-22
+//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-28
 //  Ideas: quadrature Gabor energy (V1 complex cell); cross-orientation
 //         divisive normalization of the palette weights; Gabor phase colouring
 //         (odd/even polarity shifts the palette); iso-orientation surround suppression
-//         (texture pop-out: the same bank pooled over a 2.5x wider patch quiets uniform texture)
+//         (texture pop-out: the same bank pooled over a 2.5x wider patch quiets uniform texture);
+//         contour spike trains (the dominant orientation sends short palette-tinted pulses along
+//         coherent lines, rate-coded by energy, so edges act as axons); junction somata (high energy with low
+//         orientation coherence — corners, crossings, blobs — lights an end-stopped cell body)
 //  A packing: A unused (C never read)
 //  Rescue (2026-11-22): the even (cosine) kernel was not zero-mean, so every orientation channel responded
 //          to plain brightness (a flat source gave alpha = 1 and a brightness-dependent colour) — the
@@ -104,6 +107,8 @@ fn schlickFresnel(cosTheta: f32, f0: f32) -> f32 {
 // mean is subtracted on the same taps: even = Σ L·g·cosφ − (Σ g·cosφ / Σ g)·Σ L·g.
 const ZERO_MEAN: f32 = 1.0;
 const SURROUND_SCALE: f32 = 2.5; // tap spacing of the Idea 4 surround bank
+const IDEA_5: f32 = 1.0;
+const IDEA_6: f32 = 1.0;
 struct GaborBank { even: vec4<f32>, odd: vec4<f32> };
 
 fn gaborBank(uv: vec2<f32>, theta0: f32, freq: f32, sigma: f32, pixelSize: vec2<f32>) -> GaborBank {
@@ -292,7 +297,50 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   gaborColor = mix(gaborColor, foggedColor, 0.65 * iso * surroundGate);   // suppressed => the photo shows through
 
   // Blend Gabor onto raymarched result based on activationVis
-  let neuralColor = mix(foggedColor, foggedColor * 0.5 + gaborColor * 0.5, activationVis);
+  var neuralColor = mix(foggedColor, foggedColor * 0.5 + gaborColor * 0.5, activationVis);
+
+  // Orientation statistics of the bank (shared by Ideas 5 and 6): the doubled-angle vector of
+  // the four energies; its length over their sum is the structure-tensor coherence.
+  let eSq = energy4 * energy4 * (gaborScale * gaborScale);
+  let eSum = dot(eSq, vec4<f32>(1.0));
+  let oriVec = vec2<f32>(eSq.x - eSq.z, eSq.y - eSq.w);
+  let coherence = length(oriVec) / (eSum + 0.0001);
+
+  // ── Idea 5: contour spike trains. Only the dominant orientation conducts. Its contour is
+  // parameterised by x when it runs flatter than 45 degrees and by y when steeper (theta is the
+  // carrier direction, the contour is perpendicular), so every pulse is one short dash on one
+  // line and two directions never cross. Coherence gates it to real lines (corners are Idea 6's),
+  // energy widens the narrow duty (rate code), and the dash wears its orientation's palette.
+  let flatContour = oriVec.x * cos(2.0 * rotationOffset) - oriVec.y * sin(2.0 * rotationOffset) < 0.0;
+  let px = vec2<f32>(global_id.xy);
+  let spikeLen = max(resolution.y / 11.0, 20.0);
+  let along = select(px.y, px.x, flatContour);
+  let across = select(px.x, px.y, flatContour);
+  // a slight linear shear staggers neighbouring parallel lines
+  let wave = 0.5 + 0.5 * cos(6.2831853 * ((along + 0.45 * across) / spikeLen - time * 1.1));
+  // only real contours conduct: smooth gradients sit well under 1.5 in this unnormalised bank
+  let drive = smoothstep(1.5, 6.5, sqrt(eSum));
+  let spike = smoothstep(0.94 - 0.1 * drive, 0.99, wave) * drive * smoothstep(0.26, 0.55, coherence);
+  // one steady hue per orientation: each channel's palette read at a fixed point (the live
+  // pal0..pal135 cycle with raw energy and turn a moving dash into rainbow speckle)
+  let own3 = normW * normW * normW;
+  let ownSum = dot(own3, vec4<f32>(1.0)) + 0.0001;
+  let hueA = vec3<f32>(0.55);
+  let hueB = vec3<f32>(0.34); // softer than the field palette's 0.5 swing
+  let hueC = vec3<f32>(1.0);
+  let spikeTint = (palette(0.15, hueA, hueB, hueC, vec3<f32>(0.0, 0.33, 0.67)) * own3.x
+                 + palette(0.15, hueA, hueB, hueC, vec3<f32>(0.33, 0.67, 0.0)) * own3.y
+                 + palette(0.15, hueA, hueB, hueC, vec3<f32>(0.67, 0.0, 0.33)) * own3.z
+                 + palette(0.15, hueA, hueB, hueC, vec3<f32>(0.0, 0.67, 0.33)) * own3.w) / ownSum;
+  neuralColor = mix(neuralColor, spikeTint * 0.75 + vec3<f32>(0.06),
+                    clamp(spike * (1.0 + 0.5 * audio.z) * activationVis * 1.5 * IDEA_5, 0.0, 0.75));
+
+  // ── Idea 6: junction somata (end-stopped cells). A straight contour is coherent; a corner,
+  // line end or blob drives several orientations at once, and a cell body fires there.
+  let junction = smoothstep(2.0, 7.0, sqrt(eSum)) * (1.0 - smoothstep(0.2, 0.5, coherence));
+  let somaBeat = 0.72 + 0.28 * sin(time * 5.0 - dot(uv, vec2<f32>(23.0, 17.0)));
+  neuralColor = mix(neuralColor, vec3<f32>(1.25, 0.8, 0.35),
+                    clamp(junction * somaBeat * (1.0 + 0.5 * audio.x) * activationVis * 1.4 * IDEA_6, 0.0, 1.0));
 
   // Dominant orientation magnitude for alpha
   let dominantOrientation = max(max(abs(r0), abs(r45)), max(abs(r90), abs(r135))) / gaborScale;

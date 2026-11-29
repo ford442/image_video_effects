@@ -3,8 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-08
-//  Ideas: real interior march with per-channel Beer-Lambert replacing the fake dot(r_rd,1) colour; checkerboard-parity counter-rotating cells with per-cell ior and hollow radius; audio bands as wavelength (bass widens red eta, treble blue eta, mids nudge ior); Cauchy dispersion (§12.2F); Fresnel-Schlick from per-cell ior + exit-face transmittance (§12.2F); one-bounce reflection march into the neighbouring glass cell
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-28
+//  Ideas: real interior march with per-channel Beer-Lambert replacing the fake dot(r_rd,1) colour; checkerboard-parity counter-rotating cells with per-cell ior and hollow radius; audio bands as wavelength (bass widens red eta, treble blue eta, mids nudge ior); Cauchy dispersion (§12.2F); Fresnel-Schlick from per-cell ior + exit-face transmittance (§12.2F); one-bounce reflection march into the neighbouring glass cell; colour-confinement flux tubes along each cube-frame edge inside the glass (one colour charge per edge axis, parity swaps the cycle, pulses run along them; read along the refracted interior rays, red and blue fringing about green); SDF-curvature bevel flash on cut edges and hole rims (§12.2E)
+//  Rescue 2026-11-28: held pointer scales the folded domain, map() now returns the true world distance (was up to 1.5x over, rays stopped inside the glass)
 //  Rescue 2026-11-08: camera-in-glass (on-axis ride crossed cell corners at every integer second) -> start ray marched out through the glass, Beer-Lambert tinted
 //  A packing: ACES display RGBA (alpha = glass transmission coverage)
 // ═══════════════════════════════════════════════════════════════════
@@ -24,6 +25,11 @@ fn smax(a: f32, b: f32, k: f32) -> f32 {
     let h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
     return mix(b, a, h) + k * h * (1.0 - h);
 }
+
+// Rescue 2026-11-28: while held, warp_p() stretches the domain by 1 + (mouseY - 0.5), so a
+// distance measured there is multiplied by the inverse (set once in main) to stay a true
+// world distance. Exactly 1.0 when not held.
+var<private> warp_inv: f32 = 1.0;
 
 // Mouse structural warp (shared by map() and the per-cell lookup so ids agree).
 fn warp_p(p_in: vec3<f32>) -> vec3<f32> {
@@ -77,12 +83,12 @@ fn map(p_in: vec3<f32>) -> f32 {
     // rounded intersection / subtraction
     let d = smax(d_box, -d_sphere, cell_size * 0.1);
 
-    return d;
+    return d * warp_inv;
 }
 
-fn get_normal(p: vec3<f32>) -> vec3<f32> {
+// `d` is map(p), which both callers' marches have already sampled.
+fn get_normal(p: vec3<f32>, d: f32) -> vec3<f32> {
     let e = vec2<f32>(0.001, 0.0);
-    let d = map(p);
     let n = vec3<f32>(
         map(p + e.xyy) - d,
         map(p + e.yxy) - d,
@@ -125,22 +131,115 @@ fn reflectLattice(p: vec3<f32>, refl: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return select(sky, neighbour, hit);
 }
 
+// ── Idea 7: colour-confinement flux tubes ────────────────────────
+// The rotating frame of lattice cell `id` (same transform as map()), built once per hit.
+struct Frame {
+    origin: vec3<f32>,
+    r_xz: mat2x2<f32>,
+    r_yz: mat2x2<f32>,
+};
+
+fn cell_frame(id: vec3<f32>, h: f32) -> Frame {
+    let cell_size = 4.0 / u.zoom_params.x;
+    let parity = select(-1.0, 1.0, fract((id.x + id.y + id.z) * 0.5) < 0.25);
+    let spin = parity * (0.85 + 0.3 * h);
+    return Frame(id * cell_size, rot2D(u.config.x * 0.2 * spin), rot2D(u.config.x * 0.15 * spin));
+}
+
+fn cell_local(p_world: vec3<f32>, f: Frame) -> vec3<f32> {
+    var p = warp_p(p_world) - f.origin;
+    let p_xz = p.xz * f.r_xz;
+    p = vec3<f32>(p_xz.x, p.y, p_xz.y);
+    let p_yz = p.yz * f.r_yz;
+    return vec3<f32>(p.x, p_yz.x, p_yz.y);
+}
+
+// One family of four parallel frame edges, seen end-on. Only the edge in the quadrant of
+// the green interior ray's middle can come close enough to show, so the closest approach is
+// found analytically on that ray a -> (bu.y, bv.y); red and blue are measured at the same
+// fraction of their own exit rays, so a thin tube stays continuous and still fringes.
+// sa -> sb is the coordinate along the edges. Returns (rgb glow, ray fraction).
+fn edgeGlow(a: vec2<f32>, bu: vec3<f32>, bv: vec3<f32>, sa: f32, sb: f32,
+            e: f32, w: f32, flow: f32) -> vec4<f32> {
+    let ab = vec2<f32>(bu.y, bv.y) - a;
+    let inv = 1.0 / max(dot(ab, ab), 1e-6);
+    let m = a + ab * 0.5;
+    let cu = select(-e, e, m.x > 0.0);
+    let cv = select(-e, e, m.y > 0.0);
+    let h = clamp(((cu - a.x) * ab.x + (cv - a.y) * ab.y) * inv, 0.0, 1.0);
+    let tau = h;
+    let eu = a.x + (bu - a.x) * tau - cu;
+    let ev = a.y + (bv - a.y) * tau - cv;
+    let x = vec3<f32>(1.0) / (vec3<f32>(1.0) + (eu * eu + ev * ev) / (w * w));
+    let along = mix(sa, sb, tau);
+    let ends = 1.0 - smoothstep(e, e * 1.2, abs(along));
+    let tri = abs(fract((along / e * 7.0 - flow) * 0.15915494) * 2.0 - 1.0);
+    let wave = tri * tri * (3.0 - 2.0 * tri);
+    return vec4<f32>(x * x * x * (ends * (0.25 + 1.5 * wave * wave * wave)), tau);
+}
+
+// Light the three interior rays (cell-local a -> qr/qg/qb) pick up from the 12 frame edges:
+// three colour charges, one per edge axis, dimmed by the same Beer-Lambert law.
+fn fluxTubes(a: vec3<f32>, qr: vec3<f32>, qg: vec3<f32>, qb: vec3<f32>,
+             cx: vec3<f32>, cy: vec3<f32>, cz: vec3<f32>, absorbance: vec3<f32>,
+             flow: f32, footprint: f32) -> vec3<f32> {
+    let cell_size = 4.0 / u.zoom_params.x;
+    let e = cell_size * 0.29;
+    let w0 = cell_size * 0.018;
+    let w = max(w0, footprint);          // never thinner than a pixel: widen and dim instead
+    let xs = vec3<f32>(qr.x, qg.x, qb.x);
+    let ys = vec3<f32>(qr.y, qg.y, qb.y);
+    let zs = vec3<f32>(qr.z, qg.z, qb.z);
+    let gx = edgeGlow(a.yz, ys, zs, a.x, qg.x, e, w, flow);
+    let gy = edgeGlow(a.zx, zs, xs, a.y, qg.y, e, w, flow + 2.094);
+    let gz = edgeGlow(a.xy, xs, ys, a.z, qg.z, e, w, flow + 4.189);
+    let kx = absorbance * gx.w;
+    let ky = absorbance * gy.w;
+    let kz = absorbance * gz.w;
+    let lit = cx * gx.rgb / (1.0 + kx * (1.0 + 0.6 * kx))
+            + cy * gy.rgb / (1.0 + ky * (1.0 + 0.6 * ky))
+            + cz * gz.rgb / (1.0 + kz * (1.0 + 0.6 * kz));
+    return lit * (w0 / w);
+}
+
+// ── Idea 8: SDF curvature (§12.2E). Hole rims and bevels bend across the direction that
+// leads back toward the cell centre, so one tap along that tangent measures the curvature
+// that matters: on the surface the gradient has no tangential part. d0 is the march's own
+// sample at the hit; scaled by cell size so a bevel reads the same at any density.
+fn curvature(p: vec3<f32>, n: vec3<f32>, centre: vec3<f32>, d0: f32) -> f32 {
+    let cell_size = 4.0 / u.zoom_params.x;
+    let e = cell_size * 0.016;
+    let inward = centre - warp_p(p);
+    let across = inward - n * dot(inward, n);
+    let t1 = across / max(length(across), 1e-4);   // zero on a face centre -> curvature 0
+    return 2.0 * (map(p + t1 * e) - d0) / (e * e) * cell_size;
+}
+
 // Idea 1: march INSIDE the glass for one wavelength. Returns (exit-direction
 // phase for the palette lookup, interior path length). Inside, -map() is the
 // distance to the nearest wall; rays that hit total internal reflection leave
 // along the mirror direction.
-// Returns (exit-direction phase, interior path length, exit-face transmittance).
-fn interior(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, eta: f32) -> vec3<f32> {
+// Returns (exit-direction phase, interior path length, exit-face transmittance) and the
+// exit point q for Idea 7.
+struct Inner {
+    v: vec3<f32>,
+    q: vec3<f32>,
+};
+
+fn interior(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, eta: f32) -> Inner {
     var r = refract(rd, n, 1.0 / eta);
     if (dot(r, r) < 0.5) { r = reflect(rd, n); }
     var t = 0.03;
+    var di = 0.0;
+    var onWall = false;
     for (var i = 0; i < 12; i++) {
-        let di = -map(p + r * t);
-        if (di < 0.002) { break; }
+        di = -map(p + r * t);
+        if (di < 0.002) { onWall = true; break; }
         t += max(di, 0.01);
     }
     let q = p + r * t;
-    let n_out = get_normal(q);
+    if (!onWall) { di = -map(q); }
+    let n_out = get_normal(q, -di);
     var e = refract(r, -n_out, eta);
     let tir = dot(e, e) < 0.5;
     if (tir) { e = reflect(r, -n_out); }
@@ -150,7 +249,7 @@ fn interior(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, eta: f32) -> vec3<f32> {
     let cosIn = clamp(dot(r, n_out), 0.0, 1.0);
     let f0 = schlickF0(eta);
     let fExit = f0 + (1.0 - f0) * pow(1.0 - cosIn, 5.0);
-    return vec3<f32>(dot(e, vec3<f32>(1.0)), t, select(1.0 - fExit, 0.4, tir));
+    return Inner(vec3<f32>(dot(e, vec3<f32>(1.0)), t, select(1.0 - fExit, 0.4, tir)), q);
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -166,6 +265,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     let uv = (vec2<f32>(id.xy) - 0.5 * dims) / dims.y;
+    warp_inv = select(1.0, 1.0 / max(0.5 + u.zoom_config.z, 0.25), u.zoom_config.w > 0.5);
 
     // Audio reactivity
     let audio_val = plasmaBuffer[0].x;
@@ -196,22 +296,22 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let camClear = map(ro);
     var t = 0.8 * (1.0 - smoothstep(0.05, 0.5, camClear));
     var camPath = 0.0;
+    // `d` always holds map() at the current t, so no point is sampled twice.
+    var d = camClear;
+    if (t > 0.0) { d = map(ro + rd * t); }
     for (var k = 0; k < 20; k++) {
-        let dIn = map(ro + rd * t);
-        if (dIn > 0.01) { break; }
-        let stepIn = max(-dIn, 0.02);
+        if (d > 0.01) { break; }
+        let stepIn = max(-d, 0.02);
         t += stepIn;
         camPath += stepIn;
+        d = map(ro + rd * t);
     }
     let camSigma = (vec3<f32>(1.0) - palette(length(ro) * 0.1 + u.config.x * 0.5)) * 0.9 + vec3<f32>(0.08);
     let camTrans = exp(-camSigma * camPath);
-    var d = 0.0;
     var hit = false;
     var steps_taken: i32 = 0;
 
     for (var i = 0; i < 100; i++) {
-        let p = ro + rd * t;
-        d = map(p);
         if (d < 0.001) {
             hit = true;
             steps_taken = i;
@@ -221,6 +321,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             break;
         }
         t += d * 0.8;
+        d = map(ro + rd * t);
     }
 
     var color = vec3<f32>(0.0);
@@ -229,11 +330,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     if (hit) {
         let p = ro + rd * t;
-        let n = get_normal(p);
+        let n = get_normal(p, d);
         let v = -rd;
 
         // Idea 2: per-cell ior from hash(id)
-        let cell_h = cell_hash(cell_id_at(p - n * 0.01));
+        let cid = cell_id_at(p - n * 0.01);
+        let cell_h = cell_hash(cid);
         // Idea 3: bands as wavelength - mids nudge ior, bass widens the red
         // eta spread, treble widens the blue spread.
         let ior = u.zoom_params.y * (1.0 + 0.10 * (cell_h - 0.5)) + mids * 0.12;
@@ -263,9 +365,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         // Idea 1: real interior march per wavelength + Beer-Lambert absorption
         // (dyed by the palette tint) instead of palette(dot(refracted,1)).
-        let ir = interior(p, rd, n, eta_r);
-        let ig = interior(p, rd, n, eta_g);
-        let ib = interior(p, rd, n, eta_b);
+        let inR = interior(p, rd, n, eta_r);
+        let inG = interior(p, rd, n, eta_g);
+        let inB = interior(p, rd, n, eta_b);
+        let ir = inR.v;
+        let ig = inG.v;
+        let ib = inB.v;
         let sigma = (vec3<f32>(1.0) - mat_color) * 0.9 + vec3<f32>(0.08);
         let trans = vec3<f32>(exp(-sigma.x * ir.y) * ir.z, exp(-sigma.y * ig.y) * ig.z, exp(-sigma.z * ib.y) * ib.z);
         let refr_color = vec3<f32>(palette(ir.x).r, palette(ig.x).g, palette(ib.x).b) * trans;
@@ -273,6 +378,33 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let reflCol = reflectLattice(p, refl, n);
         color = mix(refr_color * mat_color, reflCol + vec3<f32>(1.0) * spec + audio_bump, fresnel);
         transmission = clamp((trans.x + trans.y + trans.z) / 3.0, 0.0, 1.0) * (1.0 - fresnel);
+
+        // ── Idea 7: the flux tubes seen through the glass; each channel reads its own
+        // refracted ray, so Refraction Index shifts them and Dispersion fringes them.
+        let footprint = t / dims.y;
+        let frame = cell_frame(cid, cell_h);
+        let even = fract((cid.x + cid.y + cid.z) * 0.5) < 0.25;
+        let flow = u.config.x * select(-3.0, 3.0, even);
+        let red = vec3<f32>(1.0, 0.1, 0.06);
+        let green = vec3<f32>(0.08, 1.0, 0.22);
+        let blue = vec3<f32>(0.1, 0.28, 1.0);
+        // parity swaps the colour cycle (charge <-> anticharge neighbours)
+        let cy = select(blue, green, even);
+        let cz = select(green, blue, even);
+        let flux = fluxTubes(cell_local(p, frame),
+            cell_local(inR.q, frame), cell_local(inG.q, frame), cell_local(inB.q, frame),
+            red, cy, cz, sigma * vec3<f32>(ir.y, ig.y, ib.y), flow, footprint);
+        // screen-like: the tubes read in the dark glass and do not bleach the bright bands
+        let room = 1.0 - clamp(dot(color, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 0.8);
+        color += flux * (1.0 - fresnel) * room * (0.7 + mids * 1.2);
+
+        // ── Idea 8: polished cut edges. Convex bevels and hole rims (high curvature) flash
+        // along the existing reflection vector; the >35 gate drops cell-boundary jumps.
+        let kappa = curvature(p, n, cid * (4.0 / u.zoom_params.x), d);
+        let bevel = smoothstep(7.0, 22.0, kappa) * (1.0 - smoothstep(35.0, 48.0, kappa));
+        let flash = pow(max(dot(refl, normalize(vec3<f32>(-0.6, 0.7, -0.4))), 0.0), 6.0);
+        let tint = mix(vec3<f32>(1.0), palette(dot(refl, vec3<f32>(0.35, 0.5, 0.2)) + u.config.x * 0.1), 0.6);
+        color += tint * bevel * (0.025 + 1.0 * flash + 0.4 * fresnel) * (1.0 + treble * 0.8);
 
         // AO
         let ao = 1.0 - f32(steps_taken) / 100.0;
