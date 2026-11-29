@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-10-25
-//  Ideas: warp-thread helices along the loom axis; weft shuttle bead at flow speed; chrono-petal clock face; temporal gear-tooth rims; 2nd pass (2026-10-25): soft inverse-square shuttle lamp lights the petals it passes (§12.2F); warp-thread pluck wave where the shuttle crosses (§12.1 device artifact). HEAD fix: upside-down view.
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
+//  Ideas: warp-thread helices along the loom axis; weft shuttle bead at flow speed; chrono-petal clock face; temporal gear-tooth rims; 2nd pass (2026-10-25): soft inverse-square shuttle lamp lights the petals it passes (§12.2F); warp-thread pluck wave where the shuttle crosses (§12.1 device artifact); shed around the shuttle; heddle ring at the fell. HEAD fix: upside-down view.
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -88,9 +88,13 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let shut = shuttlePos(t);
     let dz = p_mod.z - shut.z;
     let pluck = 0.07 * exp(-dz * dz) * sin(dz * 7.0 - u.config.x * 6.0);
-    let helixR = 1.15 + pluck;
-    let helixA = vec2<f32>(cos(p_mod.z * 2.4 + t), sin(p_mod.z * 2.4 + t)) * helixR;
-    let helixB = vec2<f32>(cos(p_mod.z * 2.4 + t + 3.14159), sin(p_mod.z * 2.4 + t + 3.14159)) * helixR;
+    let helixMid = 1.15 + pluck;
+    // ── Idea 1: shed ────────────────────────────────────────────────
+    // The two warp sheets part around the shuttle so the weft has a gap.
+    // Flow Speed moves the shuttle, so the shed travels with it.
+    let shed = 0.28 * exp(-dz * dz * 0.45);
+    let helixA = vec2<f32>(cos(p_mod.z * 2.4 + t), sin(p_mod.z * 2.4 + t)) * (helixMid + shed);
+    let helixB = vec2<f32>(cos(p_mod.z * 2.4 + t + 3.14159), sin(p_mod.z * 2.4 + t + 3.14159)) * max(helixMid - shed, 0.15);
     let d_warp = min(length(p_mod.xy - helixA), length(p_mod.xy - helixB)) - threadR;
 
     // Idea 1: Chrono-petal clock face
@@ -105,9 +109,15 @@ fn map(p: vec3<f32>) -> vec2<f32> {
 
     // Idea 2 — weft shuttle riding the twist at Flow Speed.
     let d_shuttle = length(p - shut) - 0.07;
+    // ── Idea 2: heddle ring ─────────────────────────────────────────
+    // A brass ring in the shuttle's plane, at the unsplit warp radius.
+    let d_heddle = length(vec2<f32>(length(p_mod.xy) - helixMid, p_mod.z - shut.z)) - (0.02 + 0.01 * density);
 
     var mat = 1.0;
-    if (d_shuttle < d) {
+    if (d_heddle < d && d_heddle < d_shuttle) {
+        d = d_heddle;
+        mat = 5.0;
+    } else if (d_shuttle < d) {
         d = d_shuttle;
         mat = 3.0;
     } else if (d_clock < d_stem && d_clock < d_orb && d_clock < d_warp && d_clock < d_shuttle) {
@@ -211,7 +221,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let lampDif = clamp(dot(n, normalize(toShuttle + vec3<f32>(1e-4))), 0.0, 1.0) * 0.6 + 0.4;
         col += (vec3<f32>(1.0, 0.8, 0.5) * 0.7 + baseCol * 0.3) * lamp * lampDif * 0.6 * (0.4 + 0.6 * glowAmt) * (1.0 + audioBass * 0.5);
 
-        if (mat > 3.5) {
+        if (mat > 4.5) {
+            col += vec3<f32>(0.75, 0.55, 0.22) * (0.85 + audioBass);
+        } else if (mat > 3.5) {
             col += vec3<f32>(0.5, 0.8, 1.0) * (0.8 + audioBass);
         } else if (mat > 2.5) {
             col += vec3<f32>(1.0, 0.92, 0.75) * (1.2 + audioBass);

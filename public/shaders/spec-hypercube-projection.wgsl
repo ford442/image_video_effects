@@ -2,10 +2,10 @@
 //  spec-hypercube-projection
 //  Category: geometric
 //  Features: 4D, hypercube, tesseract, projection, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-10
+//  Upgraded: 2026-11-10, 2026-11-29
 //  Ideas: W-silhouette on inner-cube edges; photo sampled at closest-edge h;
 //         24 projected square faces stacked as glass; perspective vertex nodes;
-//         W-parallax refraction through faces
+//         W-parallax refraction through faces; far-cell dash; pane crease
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -154,6 +154,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var faceCount = 0.0;
     var faceW = 0.0;
     var faceShift = vec2<f32>(0.0);
+    var crease = 1000.0;
     let axisA = array<i32, 6>(8, 8, 8, 4, 4, 2);
     let axisB = array<i32, 6>(4, 2, 1, 2, 1, 1);
     // Faces and nodes live inside the projected bounding box (+ node radius).
@@ -176,6 +177,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 // its centroid by its mean w (inner cell pulls, outer pushes).
                 let centroid = (p0 + p1 + p2 + p3) * 0.25;
                 faceShift = faceShift + (centroid - screenUV) * fw * 0.55;
+                // ── Idea 2: pane crease ─────────────────────────────
+                // The square's diagonal is the fold of the glass pane.
+                crease = min(crease, lineSDF(screenUV, p0, p2).x);
             }
         }
     }
@@ -186,7 +190,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let edgePhoto = textureSampleLevel(readTexture, u_sampler, wireUV, 0.0).rgb;
 
     let wBoost = mix(1.0, 1.85 + treble * 0.35, wEdge);
-    let glow = exp(-minEdgeDist * minEdgeDist / max(edgeGlow * edgeGlow / wBoost, 1e-8));
+    var glow = exp(-minEdgeDist * minEdgeDist / max(edgeGlow * edgeGlow / wBoost, 1e-8));
+    // ── Idea 1: far-cell dash ───────────────────────────────────────
+    // A tesseract drawing breaks the far cell into dashes. Edge Glow still
+    // sets the thickness; only the mask changes with mean w.
+    let farCell = smoothstep(0.1, -0.35, edgeDepth);
+    let dashOn = smoothstep(0.12, 0.28, abs(fract(edgeH * 14.0) - 0.5));
+    glow = glow * mix(1.0, dashOn, farCell);
     let depthFade = 1.0 - smoothstep(-0.5, 0.5, edgeDepth);
 
     let edgeHue = edgeDepth * 0.3 + time * 0.05 + wEdge * 0.18;
@@ -223,6 +233,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     outColor = outColor + mix(edgeColor, edgePhoto, 0.55) * glow * depthFade * 2.0 * (1.0 + bass * 0.2);
 
     outColor = outColor + vec3<f32>(1.0, 0.97, 0.9) * nodeGlow * 1.8;
+    let creaseMask = exp(-crease * crease / max(edgeGlow * edgeGlow * 6.0, 1e-8));
+    outColor = outColor * (1.0 - creaseMask * smoothstep(0.0, 0.6, faceOpacity) * 0.85);
 
     let alpha = clamp(src.a * 0.35 + glow * depthFade + faceFill * 0.4 + nodeGlow * 0.5, 0.0, 1.0);
     let out4 = vec4<f32>(acesToneMap(outColor), alpha);

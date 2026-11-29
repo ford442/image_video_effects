@@ -10,8 +10,8 @@
 //  Created: 2026-05-31
 //  Upgraded: 2026-07-22 (Visualist: curl-noise stroke field, real brush
 //            constants on all 4 sliders, treble dry-brush edge sparkle);
-//            2026-11-19
-//  Ideas: streamline strokes (ink ribbons laid along isolines of the curl potential, brush lifts where its load runs out); tamari ink pooling at stroke tails; nijimi fiber wicking (anisotropic capillary bleed along the paper fibre)
+//            2026-11-19, 2026-11-29
+//  Ideas: streamline strokes (ink ribbons laid along isolines of the curl potential, brush lifts where its load runs out); tamari ink pooling at stroke tails; nijimi fiber wicking (anisotropic capillary bleed along the paper fibre); nib slit; ink meniscus
 //  A packing: raw sim state (r=stroke ink, g=angle, b=ink concentration, a=density)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -158,7 +158,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let brushLoad = smoothstep(0.3, 0.7, vnoise(uv * 2.5 + vec2<f32>(strokeId * 3.7, time * 0.25)));
     // dry-brush gates only the fresh deposit (HEAD multiplied the stored field,
     // which compounded every frame into salt-and-pepper static)
-    let deposit = ribbon * brushLoad * (0.35 + 0.65 * dryBrush) * 0.24 * inkConcentration * (1.0 + bass * 0.4);
+    var deposit = ribbon * brushLoad * (0.35 + 0.65 * dryBrush) * 0.24 * inkConcentration * (1.0 + bass * 0.4);
+    // ── Idea 1: nib slit ────────────────────────────────────────────
+    // A metal nib leaves a pale centre between two ink rails. Mild on
+    // every ribbon; harder while the pointer is down. Not written as a
+    // new field — it only scales this frame's deposit.
+    let slit = exp(-bandDist * bandDist / max(strokeWidth * strokeWidth * 6.0, 1e-5));
+    let pressed = clamp(pressure, 0.0, 1.0);
+    deposit = deposit * (1.0 - slit * (0.35 + 0.4 * pPersistence) * (0.35 + 0.65 * pressed));
 
     // IDEA 3: nijimi fiber wicking — wet ink creeps along the paper fibre axis.
     let fiberDir = normalize(vec2<f32>(1.7, -2.3));
@@ -209,6 +216,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var finalCol = col * (1.0 + hueShift) + yellowing;
     // pooled ink reads as a deep, slightly blue-black bead at the stroke tail
     finalCol = mix(finalCol, vec3<f32>(0.02, 0.02, 0.05), tail * 0.7);
+    // ── Idea 2: ink meniscus ────────────────────────────────────────
+    // The pool's own gradient, just outside the darkest bead. Display
+    // only: the stored ink field does not gain a rim that would feed back.
+    let poolGrad = sampled.r - neighbor.r;
+    let meniscus = smoothstep(0.04, 0.14, poolGrad) * (1.0 - smoothstep(0.14, 0.32, poolGrad));
+    finalCol = finalCol + vec3<f32>(0.55, 0.50, 0.42) * meniscus * (0.35 + 0.4 * pPersistence);
 
     // Dry-brush sparkle as warm paper-grain glint on stroke edges
     finalCol = finalCol + vec3<f32>(0.85, 0.8, 0.65) * sparkle * 0.6;
@@ -223,7 +236,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // ACES tone map
     finalCol = acesToneMap(finalCol * 1.1);
 
-    let alpha = clamp(ink * paperAbsorb * (0.6 + 0.4 * depth) + tail * 0.3 + splatter * 0.5 + sparkle * 0.3, 0.0, 1.0);
+    let alpha = clamp(ink * paperAbsorb * (0.6 + 0.4 * depth) + tail * 0.3 + splatter * 0.5 + sparkle * 0.3 + meniscus * 0.2, 0.0, 1.0);
 
     textureStore(writeTexture, gid.xy, vec4<f32>(finalCol, alpha));
     textureStore(dataTextureA, gid.xy, vec4<f32>(newStroke, angle, inkConcentration, density));
