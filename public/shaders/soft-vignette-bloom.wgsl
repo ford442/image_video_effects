@@ -5,10 +5,15 @@
 //            chromatic-aberration, bokeh-dof, starburst-diffraction,
 //            anamorphic-streaks, enhanced-falloff, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-05-30, 2026-06-28, 2026-11-08
+//  Upgraded: 2026-05-30, 2026-06-28, 2026-11-08, 2026-11-28
 //  Ideas: cursor rack-focus (focal plane = depth under the cursor); film halation (red-orange
-//         wide-scale bloom fringe); lens dirt smudges lit only by bloom/flare energy
-//  A packing: rgb = graded display colour, a = max(source alpha, bloom energy × vignette)
+//         wide-scale bloom fringe); lens dirt smudges lit only by bloom/flare energy;
+//         highlight-priority vignette (a soft, capped ember of clipping sources survives in the border);
+//         optical-axis ghost chain (dispersed reflections of real highlights mirrored through the
+//         vignette centre, 12.2F)
+//  Rescue 2026-11-28: Vignette Strength 0 still crushed the frame edges to black (now fades out
+//         below 0.5; 0.5 and above unchanged)
+//  A packing: rgb = graded display colour, a = max(source alpha, bloom energy × vignette × 2, ghost light)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -119,6 +124,46 @@ fn lensDirt(uv: vec2<f32>) -> f32 {
   return smudge * 0.6 + speck;
 }
 
+// ── Idea 5: optical-axis ghost chain (12.2F lens-flare ghosts) ──────────
+// Internal reflections re-image the real bright sources mirrored through the optical axis:
+// uv_g = c + (c - uv) * s, with each colour at a slightly different s (Cauchy: blue bends most).
+// A ghost is out of focus, so each channel averages two taps across the aperture before the
+// bright-pass: broad sources (sun, lamps) ghost, thin bright detail does not.
+fn lensGhosts(uv: vec2<f32>, axis: vec2<f32>, aspect: f32) -> vec3<f32> {
+  let scale = array<f32, 3>(0.62, 1.30, 2.30);
+  let tint = array<vec3<f32>, 3>(
+    vec3<f32>(0.55, 0.85, 1.0),
+    vec3<f32>(1.0, 0.65, 0.35),
+    vec3<f32>(0.75, 0.55, 1.0)
+  );
+  let cauchy = vec3<f32>(0.955, 1.0, 1.065); // 650 / 550 / 450 nm
+  // half-aperture per channel: three directions 60 deg apart, 0.016 of frame height
+  let apR = vec2<f32>(0.016 / aspect, 0.0);
+  let apG = vec2<f32>(0.008 / aspect, 0.01386);
+  let apB = vec2<f32>(-0.008 / aspect, 0.01386);
+  var ghosts = vec3<f32>(0.0);
+  for (var i = 0; i < 3; i = i + 1) {
+    let ray = (axis - uv) * scale[i];
+    let uvR = clamp(axis + ray * cauchy.r, vec2<f32>(0.0), vec2<f32>(1.0));
+    let uvG = axis + ray * cauchy.g;
+    let uvB = clamp(axis + ray * cauchy.b, vec2<f32>(0.0), vec2<f32>(1.0));
+    // fade out where the mirrored source leaves the frame (no clamped-edge streaks)
+    let inset = min(uvG, vec2<f32>(1.0) - uvG);
+    let window = smoothstep(0.0, 0.08, min(inset.x, inset.y));
+    if (window <= 0.0) { continue; }
+    let src = vec3<f32>(
+      textureSampleLevel(readTexture, u_sampler, uvR + apR, 0.0).r + textureSampleLevel(readTexture, u_sampler, uvR - apR, 0.0).r,
+      textureSampleLevel(readTexture, u_sampler, uvG + apG, 0.0).g + textureSampleLevel(readTexture, u_sampler, uvG - apG, 0.0).g,
+      textureSampleLevel(readTexture, u_sampler, uvB + apB, 0.0).b + textureSampleLevel(readTexture, u_sampler, uvB - apB, 0.0).b
+    ) * 0.5;
+    // bright-pass on the three channel samples together: saturated mid-bright paint does not ghost,
+    // sources do, and their edges keep the channel separation as a colour fringe
+    let flux = smoothstep(0.58, 0.92, (src.r + src.g + src.b) / 3.0);
+    ghosts = ghosts + src * flux * tint[i] * window;
+  }
+  return ghosts;
+}
+
 fn bokehDOF(uv: vec2<f32>, center: vec2<f32>, depth: f32, focusDepth: f32, blurAmount: f32) -> vec3<f32> {
   let coc = abs(depth - focusDepth) * blurAmount; // Circle of confusion
   if (coc < 0.001) {
@@ -183,6 +228,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Multi-scale Gaussian bloom pyramid (3 scales) with enhanced threshold
   var bloom = vec3<f32>(0.0);
   var bloomEnergy = 0.0;
+  var clipCov = 0.0; // Idea 4: how much clipping light the tight bloom scale sees nearby
   let scales = array<f32, 3>(1.0, 2.5, 5.0);
   let weights = array<f32, 3>(0.5, 0.3, 0.2);
 
@@ -201,6 +247,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let brightMask = smoothstep(thresh, thresh + 0.2, luma);
         lvlBloom = lvlBloom + samp * brightMask;
         lvlWeight = lvlWeight + brightMask;
+        if (level == 0u) {
+          // quadratic knee above 0.86, tapered over the 5x5 grid; wider scales would print copies
+          let over = max(luma - 0.86, 0.0);
+          clipCov = clipCov + over * over * (1.0 - 0.11 * f32(dx * dx + dy * dy));
+        }
       }
     }
     if (lvlWeight > 0.0) {
@@ -259,7 +310,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let d = uv - vignetteCenter;
   let aspect = res.x / res.y;
   let dist = pow(pow(abs(d.x) * aspect, 2.5) + pow(abs(d.y), 2.5), 1.0 / 2.5);
-  let vignette = smoothstep(0.8, 0.25, dist * (1.0 + vignetteStrength));
+  // Below 0.5 the superellipse fades out (HEAD kept black edges at Strength 0); >= 0.5 is unchanged.
+  let vignetteShape = smoothstep(0.8, 0.25, dist * (1.0 + vignetteStrength));
+  let vignette = mix(1.0, vignetteShape, clamp(vignetteStrength * 2.0, 0.0, 1.0));
 
   // ═══ ENHANCED LIGHT FALLOFF ═══
   // Realistic light attenuation: 1/(1 + kd + qd^2)
@@ -290,11 +343,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Apply vignette and tone map
   col = col * vignette;
+  // ── Idea 4: highlight-priority vignette ─────────────────────────────
+  // As in a raw converter's "highlight priority", only light near clipping resists the darkening, and
+  // only partly: a soft ember (at most 0.15 scene-linear, about 0.22 after ACES) built from the
+  // tight bloom taps, dying away the deeper it sits past the iris edge. The border stays a vignette.
+  let pastIris = 1.0 - smoothstep(0.6, 1.2, dist * (1.0 + vignetteStrength));
+  // clipCov x 5.8 reaches 1 inside a clipping area; clipping light is near white, so the ember is too.
+  let ember = min(clipCov * 5.8, 1.0) * (0.15 * (1.0 - vignette) * pastIris);
+  col = col + vec3<f32>(1.0, 0.97, 0.93) * ember;
+  // ── Idea 5: ghosts are reflections inside the lens, so they sit on top of the vignette ──
+  let ghosts = lensGhosts(uv, vignetteCenter, aspect) * bloomIntensity * (0.24 + bass * 0.08);
+  col = col + ghosts;
   col = aces_approx(max(col, vec3<f32>(0.0)));
 
   // Alpha: source coverage, raised where bloom spills past it. HEAD premultiplied
   // col by an alpha that was ~0.3 on non-bloom pixels, dimming the frame to a third.
-  let alpha = clamp(max(baseAlpha, bloomEnergy * vignette * 2.0), 0.0, 1.0);
+  let ghostCover = max(ghosts.r, max(ghosts.g, ghosts.b));
+  let alpha = clamp(max(max(baseAlpha, bloomEnergy * vignette * 2.0), ghostCover), 0.0, 1.0);
   let outC = vec4<f32>(col, alpha);
   textureStore(writeTexture, coord, outC);
   textureStore(dataTextureA, coord, outC);

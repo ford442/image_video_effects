@@ -10,7 +10,7 @@ function validationErrors(raw: unknown): string[] {
 }
 
 const minimalProject = (): ProjectFile => ({
-  schemaVersion: 3,
+  schemaVersion: 4,
   app: { name: 'pixelocity', version: '0.1.0' },
   createdAt: '2026-10-11T00:00:00.000Z',
   chain: { v: 1, slots: [] },
@@ -18,22 +18,35 @@ const minimalProject = (): ProjectFile => ({
   source: { kind: 'none' },
   render: {},
   modulation: [],
+  tempo: { bpm: 120, clockSource: 'auto' },
 });
 
-describe('project file v3 validation', () => {
+describe('project file v4 validation', () => {
   it('keeps the JSON contract version aligned with code and SharedChain', () => {
     expect(projectFileSchema.properties.schemaVersion.const).toBe(PROJECT_FILE_SCHEMA_VERSION);
     expect(projectFileSchema.$defs.sharedChain.properties.v.const).toBe(SHARED_CHAIN_VERSION);
     expect(projectFileSchema.additionalProperties).toBe(false);
   });
 
-  it('accepts a minimal valid v3 project', () => {
+  it('accepts a minimal valid v4 project', () => {
     expect(validateProjectFile(minimalProject())).toEqual({ ok: true, project: minimalProject() });
   });
 
   it('rejects a v1 envelope (migrate first) and an unknown version', () => {
-    expect(validationErrors({ ...minimalProject(), schemaVersion: 1 })).toContain('project.schemaVersion must be 3');
-    expect(validationErrors({ ...minimalProject(), schemaVersion: 2 })).toContain('project.schemaVersion must be 3');
+    expect(validationErrors({ ...minimalProject(), schemaVersion: 1 })).toContain('project.schemaVersion must be 4');
+    expect(validationErrors({ ...minimalProject(), schemaVersion: 3 })).toContain('project.schemaVersion must be 4');
+  });
+
+  it('validates tempo and its beat grid (#1513)', () => {
+    const grid = { version: 1, bpm: 128, firstBeatSec: 0.5, beatsSec: [0.5, 0.969], barStride: 4, phaseOffsetBeats: 0.1, confidence: 0.8, source: 'auto' };
+    const ok = validateProjectFile({ ...minimalProject(), tempo: { bpm: 100, clockSource: 'file', beatGrid: grid } });
+    expect(ok.ok && ok.project.tempo.beatGrid).toEqual(grid);
+    expect(validationErrors({ ...minimalProject(), tempo: undefined })).toContain('project.tempo must be an object');
+    expect(validationErrors({ ...minimalProject(), tempo: { bpm: 5, clockSource: 'auto' } })).toContain('project.tempo.bpm must be 20–300');
+    expect(validationErrors({ ...minimalProject(), tempo: { bpm: 120, clockSource: 'mic' } })[0]).toMatch(/clockSource/);
+    expect(validationErrors({ ...minimalProject(), tempo: { bpm: 120, clockSource: 'auto', beatGrid: { ...grid, beatsSec: [2, 1] } } }))
+      .toContain('project.tempo.beatGrid.beatsSec must be ascending');
+    expect(validationErrors({ ...minimalProject(), tempo: { bpm: 120, clockSource: 'auto', extra: 1 } }).join()).toMatch(/extra/);
   });
 
   it('accepts compositor fields and render.hdr (#1512)', () => {

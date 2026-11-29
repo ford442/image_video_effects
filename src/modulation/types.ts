@@ -11,6 +11,11 @@ export interface ModClock {
   now(): number;
   /** Tempo for beat-synced sources. */
   bpm(): number;
+  /**
+   * Beat position from an audio-file beat grid on the media clock (beatGrid.ts), or null
+   * when no grid drives the bus. Absent / null → beats are `now() × bpm / 60`, as before.
+   */
+  beats?(): number | null;
 }
 
 export const MOD_TARGET_PARAMS = ['p1', 'p2', 'p3', 'p4', 'opacity'] as const;

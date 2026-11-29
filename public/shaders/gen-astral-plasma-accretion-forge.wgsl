@@ -3,42 +3,43 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-19
-//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring
+//  Upgraded: 2026-11-19, 2026-11-28
+//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Core Density, .y = Accretion Spin, .z = Flux Intensity, .w = Core Temp
 
 // --- Noise Functions ---
-fn hash3(p: vec3<f32>) -> f32 {
-    var p2 = fract(p * 0.3183099 + 0.1);
-    p2 = p2 * 17.0;
-    return fract(p2.x * p2.y * p2.z * (p2.x + p2.y + p2.z));
+// Value noise on a hashed lattice: fract(x·y·z·(x+y+z)) of the wrapped corner
+// coordinates. Each wrapped coordinate is computed once (6 per cell rather than
+// 24, same values as HEAD's per-corner hash) — noise dominates the march.
+fn corner(x: f32, y: f32, z: f32) -> f32 {
+    return fract(x * y * z * (x + y + z));
 }
 
 fn snoise(x: vec3<f32>) -> f32 {
-    let step = vec3<f32>(110.0, 241.0, 171.0);
     let i = floor(x);
     let f = fract(x);
-    let n = dot(i, step);
     let u = f * f * (vec3<f32>(3.0) - vec3<f32>(2.0) * f);
-    return mix(mix(mix(hash3(i + vec3<f32>(0.0,0.0,0.0)), hash3(i + vec3<f32>(1.0,0.0,0.0)), u.x),
-                   mix(hash3(i + vec3<f32>(0.0,1.0,0.0)), hash3(i + vec3<f32>(1.0,1.0,0.0)), u.x), u.y),
-               mix(mix(hash3(i + vec3<f32>(0.0,0.0,1.0)), hash3(i + vec3<f32>(1.0,0.0,1.0)), u.x),
-                   mix(hash3(i + vec3<f32>(0.0,1.0,1.0)), hash3(i + vec3<f32>(1.0,1.0,1.0)), u.x), u.y), u.z);
+    let q0 = fract(i * 0.3183099 + 0.1) * 17.0;
+    let q1 = fract((i + vec3<f32>(1.0)) * 0.3183099 + 0.1) * 17.0;
+    return mix(mix(mix(corner(q0.x, q0.y, q0.z), corner(q1.x, q0.y, q0.z), u.x),
+                   mix(corner(q0.x, q1.y, q0.z), corner(q1.x, q1.y, q0.z), u.x), u.y),
+               mix(mix(corner(q0.x, q0.y, q1.z), corner(q1.x, q0.y, q1.z), u.x),
+                   mix(corner(q0.x, q1.y, q1.z), corner(q1.x, q1.y, q1.z), u.x), u.y), u.z);
 }
 
 fn fbm(p: vec3<f32>) -> f32 {
     var f = 0.0;
     var w = 0.5;
     var pp = p;
-    for(var i=0; i<5; i=i+1) {
+    for(var i=0; i<4; i=i+1) {
         f = f + w * snoise(pp);
         pp = pp * 2.0;
         w = w * 0.5;
     }
-    return f;
+    return f + w * 0.5; // mean of the dropped 5th octave
 }
 
 // Rotations
@@ -68,34 +69,40 @@ fn shear_phase(time: f32) -> vec3<f32> {
 // plus (Idea 2) Keplerian differential rotation Omega ∝ r_xz^-1.5, normalised to 1
 // at the torus centreline r_xz = 1.5, so the inner rim laps the outer rim.
 // Fix: HEAD rebuilt the frame with the 3D radius as the xz radius.
-fn kepler_frame(p: vec3<f32>, time: f32, spin: f32, age: f32) -> vec3<f32> {
+// The two sheared frames (shear ages `ages.x`, `ages.y`) that map() builds near
+// the disk, reused by dust_lanes() for the same sample point (dust only survives
+// where map() has just built them).
+var<private> frame_a: vec3<f32>;
+var<private> frame_b: vec3<f32>;
+
+fn kepler_frames(p: vec3<f32>, time: f32, spin: f32, ages: vec2<f32>) {
     let r = length(p);
     let r_xz = length(p.xz);
     let theta = atan2(p.x, p.z);
     let omega = pow(1.5 / max(r_xz, 0.35), 1.5);
-    let twist = theta + (1.0 / (r + 0.1)) * spin * 2.0 + time * spin + spin * (omega - 1.0) * age;
-    return vec3<f32>(sin(twist) * r_xz, p.y, cos(twist) * r_xz);
+    let twist = vec2<f32>(theta + (1.0 / (r + 0.1)) * spin * 2.0 + time * spin) + spin * (omega - 1.0) * ages;
+    let sn = sin(twist) * r_xz;
+    let cs = cos(twist) * r_xz;
+    frame_a = vec3<f32>(sn.x, p.y, cs.x);
+    frame_b = vec3<f32>(sn.y, p.y, cs.y);
 }
 
 // Distance estimation and density
 fn map(p: vec3<f32>, time: f32, audio: f32, spin: f32, density: f32) -> f32 {
-    // Gravitational lensing / distortion (Keplerian-sheared orbital frame, layer A)
-    let sp = shear_phase(time);
-    let distorted_p = kepler_frame(p, time, spin, sp.x);
+    // Base shape (flattened torus). The orbital frame only turns p about y, so
+    // this distance needs no rotation.
+    let d_torus = length(vec2<f32>(length(p.xz) - 1.5, p.y * 4.0)) - 0.5;
 
-    // Flatten torus for accretion disk
-    let disk_p = distorted_p * vec3<f32>(1.0, 4.0, 1.0);
-
-    // Base shape (disk)
-    let d_torus = length(vec2<f32>(length(disk_p.xz) - 1.5, disk_p.y)) - 0.5;
-
-    // Add noise for fluid/plasma
-    var n = fbm(distorted_p * 2.0 - vec3<f32>(0.0, time, 0.0));
-    // Idea 2: crossfade in shear layer B near the disk (far away d stays > 0.1
-    // whatever the noise, so only the step length would differ).
-    if (d_torus < 1.2) {
-        let distorted_b = kepler_frame(p, time, spin, sp.y);
-        n = mix(fbm(distorted_b * 2.0 - vec3<f32>(0.0, time, 0.0)), n, sp.z);
+    // Add noise for fluid/plasma. Beyond d_torus 0.35 d stays > 0.1 whatever the
+    // noise (only the step length would differ), so its mean stands in there.
+    var n = 0.47;
+    if (d_torus < 0.25) {
+        // Gravitational distortion: Keplerian-sheared orbital frame, layer A.
+        let sp = shear_phase(time);
+        kepler_frames(p, time, spin, sp.xy);
+        n = fbm(frame_a * 2.0 - vec3<f32>(0.0, time, 0.0));
+        // Idea 2: crossfade in shear layer B near the disk.
+        n = mix(fbm(frame_b * 2.0 - vec3<f32>(0.0, time, 0.0)), n, sp.z);
     }
 
     // Combine
@@ -114,18 +121,19 @@ fn map(p: vec3<f32>, time: f32, audio: f32, spin: f32, density: f32) -> f32 {
 // Idea 1: dust lanes — cool midplane dust riding the same Keplerian-sheared frame.
 // Azimuthally elongated (radial frequency 6 vs azimuthal 1.5) so shear winds it into
 // trailing spiral lanes; sublimated inside r_sub, which the Core Temp pushes outward.
-fn dust_lanes(p: vec3<f32>, time: f32, spin: f32, core_temp: f32) -> f32 {
-    let sp = shear_phase(time);
+fn dust_lanes(p: vec3<f32>, time: f32, core_temp: f32) -> f32 {
     let r_xz = length(p.xz);
-    let qa = kepler_frame(p, time, spin, sp.x);
-    let qb = kepler_frame(p, time, spin, sp.y);
+    let midplane = 1.0 - smoothstep(0.05, 0.16, abs(p.y));
+    let r_sub = 0.9 + 0.5 * core_temp;
+    let sublimation = smoothstep(r_sub, r_sub + 0.25, r_xz);
+    if (midplane * sublimation <= 0.0) { return 0.0; }
+    let sp = shear_phase(time);
+    let qa = frame_a;
+    let qb = frame_b;
     let base = vec3<f32>(r_xz * 6.0, p.y * 14.0, 0.0);
     let na = snoise(base + qa * 1.5) * 0.65 + snoise(base * 2.0 + qa * 3.0 + vec3<f32>(5.2, 1.3, 8.7)) * 0.35;
     let nb = snoise(base + qb * 1.5) * 0.65 + snoise(base * 2.0 + qb * 3.0 + vec3<f32>(5.2, 1.3, 8.7)) * 0.35;
     let lanes = smoothstep(0.42, 0.60, mix(nb, na, sp.z));
-    let midplane = 1.0 - smoothstep(0.05, 0.16, abs(p.y));
-    let r_sub = 0.9 + 0.5 * core_temp;
-    let sublimation = smoothstep(r_sub, r_sub + 0.25, r_xz);
     return lanes * midplane * sublimation;
 }
 
@@ -136,6 +144,27 @@ fn dust_lanes(p: vec3<f32>, time: f32, spin: f32, core_temp: f32) -> f32 {
 const REDSHIFT_RS: f32 = 0.55;
 fn redshift_g(r: f32) -> f32 {
     return sqrt(max(1.0 - REDSHIFT_RS / max(r, 1e-3), 0.0) / (1.0 - REDSHIFT_RS / 1.5));
+}
+
+// Horizon radius (HEAD's black sphere) and the critical impact parameter
+// 3·sqrt(3)/2 · rs that the photon ring already marks.
+const HORIZON_R: f32 = 0.2;
+const B_CRIT: f32 = 0.5196;
+
+// Idea 8 (2026-11-28): gas inside the innermost stable orbit cannot circle — it
+// plunges in trailing log-spiral filaments (phi + k·ln r = const), with clumps
+// sliding inward along each filament. Evaluated where the ray crosses the midplane.
+fn plunge_streams(q: vec3<f32>, time: f32, spin: f32) -> f32 {
+    let r = length(q.xz);
+    let window = smoothstep(0.52, 0.68, r) * (1.0 - smoothstep(0.98, 1.3, r));
+    if (window <= 0.0) { return 0.0; }
+    let phi = atan2(q.z, q.x);
+    let lr = log(r);
+    let wob = snoise(vec3<f32>(q.x * 3.0, q.z * 3.0, 7.3));
+    let arm = 0.5 + 0.5 * cos(3.0 * (phi + 2.6 * lr - time * (0.35 + 1.6 * spin)) + wob * 2.4);
+    let fall = 0.55 + 0.45 * sin(lr * 17.0 + time * (1.5 + 5.0 * spin) + wob * 4.0);
+    let a2 = arm * arm;
+    return window * a2 * a2 * fall;
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -164,7 +193,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let ndc = (uv - 0.5) * 2.0;
     let aspect = resolution.x / resolution.y;
     var ro = vec3<f32>(0.0, 2.0, -4.0);
-    var rd = normalize(vec3<f32>(ndc.x * aspect, -ndc.y, 1.5));
+    // Rescue (2026-11-28): aim the view at the hole — HEAD looked straight along
+    // +z, which put the disk centre at 87 % of the frame height at all times.
+    let cam_fwd = normalize(-ro);
+    let cam_up = vec3<f32>(0.0, cam_fwd.z, -cam_fwd.y);
+    var rd = normalize(vec3<f32>(ndc.x * aspect, 0.0, 0.0) + cam_up * (-ndc.y) + cam_fwd * 1.5);
 
     // Mouse interaction (Gravitational Anomaly)
     var m = u.zoom_config.yz;
@@ -190,43 +223,47 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mids = plasmaBuffer[0].y;
     let audio = clamp((bass * 0.7 + mids * 0.3) * 0.5, 0.0, 0.5);
 
-    // Singularity Core (Black Hole) — intersected before the march so the march
-    // can stop at the horizon (fix: HEAD zeroed emission in FRONT of it too).
-    var dist_to_center = 999.0;
-    let v_to_center = -ro;
-    let b = dot(v_to_center, rd);
-    let c = dot(v_to_center, v_to_center) - 0.2*0.2; // radius 0.2
-    let h = b*b - c;
-    if (h > 0.0) {
-        dist_to_center = b - sqrt(h);
-    }
-    let hole_ahead = dist_to_center > 0.0 && dist_to_center < 999.0;
+    // ── Idea 8: Schwarzschild ray bending. The photon path obeys
+    // dv/ds = -1.5·rs·h²·x/r⁵ with h = |x × v| (conserved = impact parameter), so
+    // the march follows the geodesic: the far side of the disk lenses round the
+    // hole and every ray inside B_CRIT is captured (the shadow).
+    let h_vec = cross(ro, rd);
+    let h2 = dot(h_vec, h_vec);
 
     // Raymarching
     var t = 0.0;
     var d = 0.0;
     var p = ro;
+    var vel = rd;             // affine photon velocity (|vel| grows near the hole)
+    var dir = rd;
 
     var color = vec3<f32>(0.0);
     var trans = 1.0;          // Idea 1: front-to-back transmittance
     var hit_horizon = false;
     var t_surface = -1.0;
+    var t_hole = -1.0;
+    // Core Density also sets emitting mass (1.0 at the 0.5 default).
+    let emit_mass = 0.4 + 1.2 * core_density;
 
     let max_steps = 80;
     let max_dist = 10.0;
 
     // Raymarch for volumetric density
     for(var i=0; i<max_steps; i=i+1) {
-        p = ro + rd * t;
-        if (hole_ahead && t >= dist_to_center) {
-            hit_horizon = true; // far side occluded by the horizon
+        let r2 = dot(p, p);
+        if (r2 < HORIZON_R * HORIZON_R) {
+            hit_horizon = true; // captured: nothing behind reaches the eye
+            t_hole = t;
             break;
         }
         d = map(p, u.config.x, audio, accretion_spin, core_density);
+        // Light that has wound far round the hole forms images thinner than a
+        // pixel at this step size: fade it out (1.0 for anything bent < 70°).
+        let wound = smoothstep(-0.25, 0.35, dot(dir, rd));
 
         // Volumetric accumulation
         if (d < 0.1) {
-            let dens = (0.1 - d) * 10.0;
+            let dens = (0.1 - d) * 10.0 * (0.075 / max(d, 0.05));
 
             // Temperature gradient
             let dist_to_core = length(p);
@@ -234,50 +271,84 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let g = redshift_g(dist_to_core);
             let local_temp = ((1.0 / (dist_to_core + 0.1)) * core_temp + audio * 0.5) * g;
             // Idea 1: cool dust emits 10% and absorbs 9x (Core Density = extinction)
-            let dust = dust_lanes(p, u.config.x, accretion_spin, core_temp);
+            let dust = dust_lanes(p, u.config.x, core_temp);
             // Idea 4: Rossby-vortex eye knots embedded in sheared lanes.
             let phi = atan2(p.z, p.x);
-            let rossby = exp(-pow((length(p.xz) - 1.6) * 3.2, 2.0))
-                       * pow(0.5 + 0.5 * sin(phi * 7.0 - u.config.x * 1.8 + dust * 4.0), 5.0);
+            let eyeR = (length(p.xz) - 1.6) * 3.2;
+            let rossby = exp(-eyeR * eyeR)
+                       * pow(max(0.5 + 0.5 * sin(phi * 7.0 - u.config.x * 1.8 + dust * 4.0), 0.0), 5.0);
             // ── Idea: orbital Doppler beaming — approaching limb of the Keplerian disk, not the polar flare
             let rXz = max(length(p.xz), 1e-3);
             let ePhi = vec3<f32>(-p.z, 0.0, p.x) / rXz;
             let omegaK = min(pow(1.5 / max(rXz, 0.35), 1.5), 6.0);
-            let betaLos = clamp(dot(ePhi, rd) * omegaK * accretion_spin * 0.18, -0.4, 0.4);
+            let betaLos = clamp(dot(ePhi, dir) * omegaK * accretion_spin * 0.18, -0.4, 0.4);
             let doppler = (1.0 + betaLos) / max(1.0 - betaLos, 0.3);
             let diskW = 1.0 - smoothstep(0.1, 0.55, abs(p.y));
             let beamed = mix(1.0, doppler * doppler, diskW);
             let c = (get_color(local_temp) * g * (1.0 - 0.9 * dust) + vec3<f32>(1.0, 0.72, 0.35) * rossby * 0.22) * beamed;
-            color = color + trans * c * dens * 0.05;
+            color = color + trans * c * dens * 0.05 * emit_mass * wound;
             trans = trans * exp(-dens * 0.05 * core_density * (1.0 + 8.0 * dust));
             if (t_surface < 0.0 && trans < 0.9) {
                 t_surface = t;
             }
         }
 
-        t = t + max(d, 0.05); // step size min to avoid getting stuck
+        // Step size min to avoid getting stuck; capped near the hole so the
+        // bend is resolved (the cap grows as r², leaving open space unchanged).
+        let r = sqrt(r2);
+        var ds = min(max(d, 0.075), 0.07 + 0.34 * r2);
+        // Rescue: the y-squashed torus distance overstates the gap to the thin
+        // disk, so steps over the annulus are limited by the height above it
+        // (HEAD's long steps jumped clean over the far side).
+        if (r < 2.5) { ds = min(ds, 0.24 + 0.85 * abs(p.y)); }
+        // Symplectic Euler: conserves h exactly, so the capture radius stays at
+        // B_CRIT even with these coarse steps.
+        let speed = max(length(vel), 1e-4);
+        let dl = ds / speed;
+        vel = vel - p * (1.5 * HORIZON_R * h2 * dl / max(r2 * r2 * r, 1e-5));
+        dir = normalize(vel);
+        let prev = p;
+        p = p + vel * dl;
+        // ── Idea 9: plunging streams on the midplane crossing of the bent ray
+        if (prev.y * p.y < 0.0) {
+            let q = mix(prev, p, prev.y / (prev.y - p.y));
+            let stream = plunge_streams(q, u.config.x, accretion_spin);
+            if (stream > 0.0) {
+                let rq = length(q.xz);
+                let gq = redshift_g(rq);
+                let hot = get_color((core_temp * (0.35 + 0.45 / rq) + audio * 0.5) * gq);
+                color += trans * hot * stream * gq * emit_mass * (0.9 + audio) * wound;
+                trans *= 1.0 - 0.35 * stream * gq;
+            }
+        }
+        t = t + ds;
         if (t > max_dist || trans < 0.02) {
             break;
         }
     }
 
+    // Every ray inside the critical impact parameter belongs to the shadow, even
+    // if the step budget ran out before it reached the horizon.
+    let bImp = sqrt(h2);
+    if (bImp < B_CRIT) { hit_horizon = true; }
+    let shadow = 1.0 - smoothstep(B_CRIT - 0.05, B_CRIT, bImp);
+
     // Volumetric Bloom (Fake) — the horizon silhouette hides the part of the core
     // glow behind it (Idea 3's well emits almost nothing near the hole, so this is
-    // what keeps the small black sphere readable).
-    let bloom_factor = (1.0 / (length(cross(ro, rd)) + 0.1));
-    let bloom_occlusion = select(1.0, 0.3, hit_horizon);
+    // what keeps the black shadow readable).
+    let bloom_factor = (1.0 / (bImp + 0.1));
+    let bloom_occlusion = mix(1.0, 0.12, shadow);
     color = color + get_color(core_temp * 0.8) * bloom_factor * 0.1 * flux_intensity * bloom_occlusion;
 
     // Add audio flare glow
-    let flare_glow = audio * 0.5 / (length(cross(ro, rd)) + 0.1);
+    let flare_glow = audio * 0.5 / (bImp + 0.1) * mix(1.0, 0.2, shadow);
     color = color + vec3<f32>(0.8, 0.4, 1.0) * flare_glow;
     // Idea 5: reconnection knots along polar flare channels.
     let pole = exp(-length(ro.xy + rd.xy * max(t, 1.0)) * 2.4);
     let recon = pow(0.5 + 0.5 * sin((ro.z + rd.z * max(t, 1.0)) * 6.0 - u.config.x * 5.5), 6.0);
     color += vec3<f32>(1.0, 0.9, 0.55) * pole * recon * (0.08 + audio * 0.25);
     // ── Idea: Schwarzschild photon ring — critical impact parameter 2.598 × the horizon radius already used
-    let bImp = length(cross(ro, rd));
-    let photonRing = exp(-abs(bImp - 0.5196) * 42.0);
+    let photonRing = exp(-abs(bImp - B_CRIT) * 42.0);
     color += get_color(clamp(core_temp, 0.0, 1.0)) * photonRing * (0.4 + flux_intensity * 0.7);
 
     // ACES display + semantic alpha (plasma coverage / horizon occluder / glow)
@@ -289,7 +360,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Depth: first opaque-ish plasma, else the horizon; near = 1, miss = 0
     var hit_t = t_surface;
     if (hit_t < 0.0 && hit_horizon) {
-        hit_t = dist_to_center;
+        hit_t = select(length(ro) - HORIZON_R, t_hole, t_hole >= 0.0);
     }
     let depth = select(0.0, 1.0 - clamp(hit_t / max_dist, 0.0, 1.0), hit_t >= 0.0);
 

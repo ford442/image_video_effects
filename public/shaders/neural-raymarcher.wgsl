@@ -3,12 +3,13 @@
 //  Category: advanced-hybrid
 //  Features: audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-19, 2026-11-22
+//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-29
 //  Ideas: marched in-scatter (the discarded layer-march colour lights the fog);
 //         action-potential wavefronts through the march's depth shells;
 //         firing-shell portal (the wavefront shows the marched deeper layer);
-//         depth-crease occlusion (Step-count AO, §12.2E, along the depth-gradient direction)
-//  A packing: A unused (C never read)
+//         depth-crease occlusion (Step-count AO, §12.2E, along the depth-gradient direction);
+//         refractory trough behind the spike; saltatory hop between even depth shells
+//  A packing: ACES display RGBA (C not read)
 //  Rescue (2026-11-22): audio now comes from plasmaBuffer[0].xyz — HEAD used extraBuffer[0] (engine bass)
 //          raw as a UV offset (ghost images the size of the frame) and extraBuffer[10] (FFT bin 5) as a
 //          "click"; the edge glow was inverted (a +2*depth fill on every smooth-depth pixel, dark rims at
@@ -243,14 +244,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let firePhase = fract(baseDepth * 6.0 - time * 0.35 - clamp(clickIntensity, 0.0, 1.0) * 0.4);
     let spike = exp(-firePhase * 14.0) * smoothstep(1.0, 0.96, firePhase);
     let membrane = smoothstep(0.002, 0.03, depthGrad);
-    let actionPotential = spike * (0.2 + 0.8 * membrane) * glowAmt * 1.2;
+    // ── Idea: saltatory hop. Even depth shells (the myelin nodes) fire fully;
+    // odd shells keep a dim axon so the front jumps instead of burning evenly.
+    let shellN = floor(baseDepth * 6.0);
+    let node = 1.0 - smoothstep(0.0, 0.49, fract(shellN * 0.5));
+    let hop = mix(0.22, 1.0, node);
+    let actionPotential = spike * (0.2 + 0.8 * membrane) * hop * glowAmt * 1.2;
+    // ── Idea: refractory trough. Just behind the spike the shell darkens.
+    let refractory = smoothstep(0.05, 0.12, firePhase) * exp(-firePhase * 4.0);
     // ── Idea 3: firing-shell portal. Inside the action-potential front the picture is mixed toward
     // baseColor, the colour the 5-shell march accumulated (the zoomed, deeper layer): each wavefront is
     // a band that shows the layer it is firing through. Same firePhase/membrane as Idea 2 with a longer
     // tail (exp(-5*phase)) so the band is wide enough to read.
     let shellTail = exp(-firePhase * 5.0) * smoothstep(1.0, 0.96, firePhase);
     let portal = clamp(shellTail * (0.2 + 0.8 * membrane) * glowAmt * 1.6, 0.0, 0.85);
-    let shellColor = mix(chromaticColor, baseColor, portal);
+    let shellColor = mix(chromaticColor, baseColor, portal) * (1.0 - 0.42 * refractory * (0.25 + 0.75 * membrane));
     // ── Idea 4: depth-crease occlusion (Step-count AO, §12.2E). Depth here is the catalog's DPT
     // convention (1 = near), so occluders are the *higher* texels. 3 taps at doubling radii
     // (2.5 / 5 / 10 px) along the up-gradient direction, which is -n.xy; weights 1, 1/2, 1/4. The far
@@ -280,7 +288,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fogColor = vec3<f32>(0.02, 0.05, 0.1) + inScatter;
     let outColor = mix(finalColor, fogColor, (1.0 - fog));
     let displayColor = aces_tonemap(clamp(outColor, vec3<f32>(0.0), vec3<f32>(4.0)));
-    textureStore(writeTexture, vec2<u32>(gid.xy), vec4<f32>(displayColor, _e284));
+    let display = vec4<f32>(displayColor, _e284);
+    textureStore(writeTexture, vec2<u32>(gid.xy), display);
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), display);
     return;
 }

@@ -1024,6 +1024,10 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     };
     this.clock = clock;
     this.currentTime = clock.now();
+    // Beat grid (#1513): offline frames read the grid at their own simulation time, which is
+    // the soundtrack's media time (offlineRenderJob analyses audio at the same t). The grid
+    // itself arrived earlier (setBeatGrid precedes this call on the same port / realm).
+    getModulationRuntime().setOfflineBeatClock(true);
     this.adaptiveQuality = false;
     // Its own (initially empty) video source: a live <video> or worker pump never feeds it.
     this.videoIngest.setExternalSource(offlineVideo);
@@ -1099,6 +1103,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     if (!session) return;
     this.offline = null;
     session.video.detach();
+    getModulationRuntime().setOfflineBeatClock(false);
     const live = session.live;
     this.clock = live.clock;
     this.adaptiveQuality = live.adaptiveQuality;

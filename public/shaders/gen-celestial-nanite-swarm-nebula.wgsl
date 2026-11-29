@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19
-//  Ideas: shepherd-ring traffic lanes around the cursor attractor; quorum-front ignition where synchronized nanite cohorts flip into amber pulse bands; Kuramoto nanite sync flashes; lattice self-assembly docking; Beer-Lambert face dust; Henyey-Greenstein backlit dust silver-lining from a hidden beacon star; flash relay across shared Voronoi faces
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29
+//  Ideas: shepherd-ring traffic lanes around the cursor attractor; quorum-front ignition where synchronized nanite cohorts flip into amber pulse bands; Kuramoto nanite sync flashes; lattice self-assembly docking; Beer-Lambert face dust; Henyey-Greenstein backlit dust silver-lining from a hidden beacon star; flash relay across shared Voronoi faces; wind bow and lee around the cursor; nanite corona shell
 //  A packing: ACES display RGBA + semantic alpha (C not read)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -17,6 +17,7 @@ struct NebulaSample {
     blink: f32,     // Idea 1: Kuramoto flash of the nearest nanite, 0..1
     core: f32,      // closeness to the nearest nanite's feature point
     dust: f32,      // Idea 3: Voronoi-face dust mask, 0..1
+    corona: f32,    // thin shell at F1 = 0.12, the nanite's own halo
 };
 
 struct Voro {
@@ -140,6 +141,16 @@ fn map_density(p: vec3<f32>) -> NebulaSample {
     if (dist_to_mouse > 0.01) {
         pos = mix(pos, mouse_pos, pull * 0.1);
     }
+    // ── Idea: wind bow and lee. The cursor clump is an obstacle in the wind
+    // that already advects the swarm. Density piles on the windward face and
+    // the lee is a cleared corridor. Wind Speed scales both.
+    let windDir = normalize(vec3<f32>(1.0, 0.25, 0.6));
+    let relW = pos - mouse_pos;
+    let alongW = dot(relW, windDir);
+    let periW = relW - windDir * alongW;
+    let windAmt = 0.35 + wind_param;
+    let bow = exp(-dot(periW, periW) * 2.2) * exp(-abs(alongW) * 0.85) * (1.0 - smoothstep(-0.15, 0.2, alongW));
+    let lee = exp(-dot(periW, periW) * 0.5) * smoothstep(0.0, 0.7, alongW) * exp(-max(alongW, 0.0) * 0.45);
     // Idea 4: shepherd lanes — narrow orbital traffic corridors around the cursor attractor.
     let laneAng = atan2(pos.y - mouse_pos.y, pos.x - mouse_pos.x);
     let lane = pow(max(cos(laneAng * 6.0 - t * 1.3), 0.0), 6.0) * exp(-dist_to_mouse * 0.35);
@@ -171,6 +182,7 @@ fn map_density(p: vec3<f32>) -> NebulaSample {
     density = mix(density, density * shape_density * 2.0, order_param);
     density += audio_react * link_density;
     density += lane * order_param * 0.18;
+    density = max(density * (1.0 - lee * 0.5 * windAmt) + bow * 0.42 * windAmt, 0.0);
 
     // Idea 1: coupling K from Geometric Order; bass kicks it (audio rides along, not the idea).
     let K = order_param * 1.6 * (1.0 + bass * 0.6);
@@ -180,8 +192,11 @@ fn map_density(p: vec3<f32>) -> NebulaSample {
     // bright cell cores so the dark lanes sit *between* the glowing nanites.
     let face = 1.0 - smoothstep(0.0, 0.1, link_density);
     let dust = face * (1.0 - smoothstep(0.35, 0.7, cell_density));
+    // ── Idea: nanite corona. A shell outside the core, wide enough that a
+    // march step cannot skip it. F1 is in voronoi space (world × 2).
+    let corona = exp(-abs(v.f.x - 0.12) * 8.0);
 
-    return NebulaSample(max(0.0, density - 0.3), blink, 1.0 - smoothstep(0.0, 0.3, v.f.x), dust);
+    return NebulaSample(max(0.0, density - 0.3), blink, 1.0 - smoothstep(0.0, 0.3, v.f.x), dust, corona);
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -256,6 +271,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // ── Idea 7: flash relay — a flashing nanite hands its pulse to the face sheets it shares with its
         // neighbours (the dust lies where nothing else emits), so the faces light magenta in the Kuramoto wave. ──
         col += vec3<f32>(1.0, 0.15, 0.85) * s.blink * s.dust * trans * dt * (0.6 + u.zoom_params.y) * exp(-t * 0.2) * IDEA_7;
+        // Corona sits outside the dense core, so it is added whether or not the cell fill fired.
+        col += vec3<f32>(0.55, 0.88, 1.0) * s.corona * (0.4 + 0.6 * s.blink) * trans * (0.45 + u.zoom_params.x) * 0.22 * exp(-t * 0.2);
+        density_sum += s.corona * 0.012;
         // Idea 3: dust absorbs light from everything behind it (emission-only HEAD had no extinction).
         trans *= exp(-0.7 * s.dust * dt);
 

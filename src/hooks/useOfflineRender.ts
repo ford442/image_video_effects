@@ -23,6 +23,7 @@ import {
 } from '../recording/offlineExportPlan';
 import type { OfflineRenderHost, OfflineRenderProgress } from '../recording/offlineRenderJob';
 import { decodeAudioFile, type DecodedAudio } from '../services/offlineAudio';
+import { analyzeSoundtrack, unloadSoundtrackGrid } from '../services/beatGrid/beatGridLoader';
 import type { TimelineSource, VjTimeline } from '../services/vjSetExport';
 import { takeSnapshot } from '../services/vjSetRecorder';
 import { resolveShaderId } from '../utils/resolveShaderId';
@@ -162,6 +163,8 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     try {
       const decoded = await decodeAudioFile(await file.arrayBuffer());
       setAudio({ ...decoded, name: file.name });
+      // Beat grid (#1513): lazy worker analysis; replacing / clearing the file drops it.
+      void analyzeSoundtrack(file, decoded);
     } catch (e) {
       setError(`Could not decode "${file.name}": ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -307,7 +310,10 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     outcome,
     audio: audio ? { name: audio.name, durationSec: audio.durationSec } : null,
     loadAudio,
-    clearAudio: () => setAudio(null),
+    clearAudio: () => {
+      unloadSoundtrackGrid();
+      setAudio(null);
+    },
     start,
     cancel,
     busy,

@@ -21,7 +21,7 @@ import { loadDisplayP3 } from '../../services/displayP3';
 import { DEFAULT_FORMAT_CAPABILITIES, DeviceFormatCapabilities, InternalColorFormat } from '../../config/formatPolicy';
 import { createDefaultBreadcrumbs } from '../../gpuChores/types';
 import { reportError } from '../ErrorHandling';
-import { modulationStore, type ModulationSnapshot } from '../../modulation/store';
+import { modulationStore, type BeatSnapshot, type ModulationSnapshot } from '../../modulation/store';
 import { VideoFramePump, VideoIngestStats } from '../media/videoFramePump';
 import type { MultipassGraphDef } from '../multipassGraph';
 import type { RuntimeSimRingRequest } from '../runtimeGraphs';
@@ -262,7 +262,13 @@ export class WorkerWebGPUBackend implements WebGPUBackendApi {
     send(modulationStore.getSnapshot());
     const offRoutes = modulationStore.subscribe(send);
     const offExternal = modulationStore.subscribeExternal((values) => client.send({ type: 'setModulationExternal', values }));
-    this.unsubscribeModulation = () => { offRoutes(); offExternal(); };
+    // Beat grid + media clock: their own messages, sent on change (never per frame).
+    const sendBeat = ({ grid, live }: BeatSnapshot) => client.send({ type: 'setBeatGrid', grid, live });
+    sendBeat(modulationStore.getBeatSnapshot());
+    client.send({ type: 'syncBeatClock', anchor: modulationStore.getBeatAnchor() });
+    const offBeat = modulationStore.subscribeBeat(sendBeat);
+    const offBeatClock = modulationStore.subscribeBeatClock((anchor) => client.send({ type: 'syncBeatClock', anchor }));
+    this.unsubscribeModulation = () => { offRoutes(); offExternal(); offBeat(); offBeatClock(); };
   }
 
   private shutdownClient(): void {

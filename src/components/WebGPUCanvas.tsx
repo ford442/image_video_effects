@@ -12,6 +12,7 @@ import {
     type WebGpuProbeSerializable,
 } from '../renderer/webgpuBootProbe';
 import { LiveStreamBridge } from './LiveStreamBridge';
+import { attachMediaBeatClock } from '../services/beatGrid/mediaBeatClock';
 import { WebGpuProbeFailureOverlay } from './WebGpuProbeFailureOverlay';
 
 interface WebGPUCanvasProps {
@@ -123,6 +124,14 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
         }
         return false;
     }, [shaderCatalog]);
+
+    // Beat grid (#1513): the live <video> is the media clock tempo-synced sources follow
+    // when it plays the analysed soundtrack (Auto) or always (Audio file clock source).
+    useEffect(() => {
+        const el = videoRef.current;
+        if (!el) return;
+        return attachMediaBeatClock(el);
+    }, []);
 
     // Expose canvas element to parent (e.g. for recording) via onCanvasRef callback
     useEffect(() => {

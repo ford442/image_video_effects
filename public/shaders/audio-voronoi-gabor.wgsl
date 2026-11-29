@@ -9,8 +9,8 @@
 //               texture detection, 4-orientation filter bank)
 //  Created: 2026-04-18
 //  By: Agent CB-7 — Flow & Multi-Pass Enhancer
-//  Upgraded: 2026-11-09
-//  Ideas: grain-lit cell membranes (F2−F1 wall embossed and lit along the Gabor texture orientation: walls facing the grain brighten, walls across it darken, walls parallel to the grain glow); rigid cell translation (displacement direction uses the Gabor orientation sampled at the cell's own seed, so each cell slides as one plate and tears only at its membrane)
+//  Upgraded: 2026-11-09, 2026-11-29
+//  Ideas: grain-lit cell membranes (F2−F1 wall embossed and lit along the Gabor texture orientation: walls facing the grain brighten, walls across it darken, walls parallel to the grain glow); rigid cell translation (displacement direction uses the Gabor orientation sampled at the cell's own seed, so each cell slides as one plate and tears only at its membrane); membrane tear fringe; orientation shear hatch
 //  A packing: display RGBA (ACES) + semantic alpha; C is not read
 // ═══════════════════════════════════════════════════════════════════
 //  Audio-reactive Voronoi displacement modulated by Gabor texture
@@ -250,6 +250,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let parallel = 1.0 - abs(lit);
   color = color * (1.0 + 0.45 * lit * slopeAmt * gate);
   color = color + vec3<f32>(0.85, 0.9, 1.0) * ridge * ridge * parallel * gate * 0.22;
+  // ── Idea: membrane tear fringe. The plate slides as one piece, so colour
+  // splits only on the wall, along the wall normal. Displacement widens it.
+  let tearPx = (1.2 + displacement * 28.0) * ridge;
+  let shiftUV = nW * pixelSize * tearPx;
+  let tearR = textureSampleLevel(readTexture, u_sampler, clamp(displacedUV + shiftUV, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+  let tearB = textureSampleLevel(readTexture, u_sampler, clamp(displacedUV - shiftUV, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+  color = mix(color, vec3<f32>(tearR, color.g, tearB), ridge * 0.85);
+  // ── Idea: orientation shear. Where the pixel's grain angle disagrees with
+  // the plate's seed angle, a fine hatch darkens. Texture Influence gates it.
+  let misalign = 1.0 - abs(cos(dominantAngle - seedAngle));
+  let shear = misalign * clamp(gaborStrength * 0.25, 0.0, 1.0);
+  let hatchCoord = dot(uv * resolution, vec2<f32>(-grain.y, grain.x));
+  let hatch = abs(fract(hatchCoord * 0.08) - 0.5);
+  let hatchLine = 1.0 - smoothstep(0.08, 0.22, hatch);
+  color = color * (1.0 - shear * hatchLine * 0.4);
 
   // Cell edge glow
   let edgeGlow = (1.0 - edge) * audioBands.y * 0.5;

@@ -16,6 +16,14 @@ let analyserNode: AnalyserNode | null = null;
 let mediaStream: MediaStream | null = null;
 let mediaElement: HTMLMediaElement | null = null;
 
+/**
+ * The shared context and the media element routed into it (null when none): the beat
+ * clock (beatGrid/mediaBeatClock.ts) reads output latency for that element (#1513).
+ */
+export function getRoutedMediaElement(): { context: AudioContext; element: HTMLMediaElement } | null {
+  return sharedContext && mediaElement && currentSourceType === 'element' ? { context: sharedContext, element: mediaElement } : null;
+}
+
 function detachCurrentGraph() {
   sourceNode?.disconnect();
   lowpassNode?.disconnect();

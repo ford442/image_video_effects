@@ -1,8 +1,11 @@
 import { buildVjSetExport } from '../vjSetExport';
 import type { SharedChain } from '../layerChainShare';
-import { migrateProjectFile, migrateV1ToV2, migrateV2ToV3 } from './migrate';
+import { DEFAULT_PROJECT_TEMPO, migrateProjectFile, migrateV1ToV2, migrateV2ToV3, migrateV3ToV4 } from './migrate';
 import { parseProjectFile } from './importProject';
-import type { ProjectFileV1, ProjectFileV2 } from './types';
+import type { ProjectFileV1, ProjectFileV2, ProjectFileV3 } from './types';
+import { buildProjectFile } from './exportProject';
+import { ModulationRuntime } from '../../modulation/runtime';
+import type { ResolvedRoute } from '../../modulation/types';
 import { validateProjectFile } from './validate';
 
 const chain: SharedChain = {
@@ -16,8 +19,9 @@ describe('project file migration', () => {
     const migrated = migrateProjectFile(chain, fixedNow);
     expect(migrated.migratedFrom).toBe(0);
     expect(migrated.project).toMatchObject({
-      schemaVersion: 3,
+      schemaVersion: 4,
       modulation: [],
+      tempo: { bpm: 120, clockSource: 'auto' },
       createdAt: '2026-10-11T00:00:00.000Z',
       chain,
       activeSlot: 0,
@@ -55,7 +59,7 @@ describe('project file migration', () => {
     expect(migrated.reason).toContain('99');
   });
 
-  it('migrates a v1 project to v3: every slot becomes a replace layer, no routes', () => {
+  it('migrates a v1 project to v4: every slot becomes a replace layer, no routes', () => {
     const v1: ProjectFileV1 = {
       schemaVersion: 1,
       app: { name: 'pixelocity', version: '0.1.0' },
@@ -68,16 +72,16 @@ describe('project file migration', () => {
     };
     const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v1)));
     expect(migrated.migratedFrom).toBe(1);
-    expect(migrated.project).toEqual({ ...v1, schemaVersion: 3, modulation: [] });
+    expect(migrated.project).toEqual({ ...v1, schemaVersion: 4, modulation: [], tempo: DEFAULT_PROJECT_TEMPO });
     expect(migrateV1ToV2(v1)).toEqual({ ...v1, schemaVersion: 2 });
     expect(validateProjectFile(migrated.project).ok).toBe(true);
 
     const parsed = parseProjectFile(JSON.stringify(v1));
-    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v1 to v3');
+    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v1 to v4');
     expect(parsed.ok && parsed.project.chain.slots[0]).toEqual(v1.chain.slots[0]);
   });
 
-  it('migrates a v2 project to v3 with no routes (#1513)', () => {
+  it('migrates a v2 project to v4 with no routes (#1513)', () => {
     const v2: ProjectFileV2 = {
       schemaVersion: 2,
       app: { name: 'pixelocity', version: '0.1.0' },
@@ -89,17 +93,81 @@ describe('project file migration', () => {
     };
     const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v2)));
     expect(migrated.migratedFrom).toBe(2);
-    expect(migrated.project).toEqual({ ...v2, schemaVersion: 3, modulation: [] });
+    expect(migrated.project).toEqual({ ...v2, schemaVersion: 4, modulation: [], tempo: DEFAULT_PROJECT_TEMPO });
     expect(migrateV2ToV3(v2)).toEqual({ ...v2, schemaVersion: 3, modulation: [] });
     const parsed = parseProjectFile(JSON.stringify(v2));
-    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v2 to v3');
+    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v2 to v4');
     expect(parsed.ok && parsed.project.modulation).toEqual([]);
   });
 
-  it('passes a current v3 project through untouched', () => {
-    const v3 = { schemaVersion: 3, chain: { v: 1, slots: [{ shaderId: 'a', b: 'add' }] }, modulation: [] };
-    const migrated = migrateProjectFile(v3);
-    expect(migrated.project).toBe(v3);
+  it('passes a current v4 project through untouched', () => {
+    const v4 = { schemaVersion: 4, chain: { v: 1, slots: [{ shaderId: 'a', b: 'add' }] }, modulation: [], tempo: DEFAULT_PROJECT_TEMPO };
+    const migrated = migrateProjectFile(v4);
+    expect(migrated.project).toBe(v4);
     expect(migrated.migratedFrom).toBeUndefined();
+  });
+
+  describe('v3 → v4 (#1513 tempo)', () => {
+    const lfoRoute: ResolvedRoute = {
+      id: 'lfo', source: { kind: 'lfo', shape: 'sine', unit: 'beats', rate: 1 }, target: { slot: 0, param: 'p1' },
+      depth: 1, offset: 0, curve: 'linear', min: 0, max: 1,
+    };
+    const v3: ProjectFileV3 = {
+      schemaVersion: 3,
+      app: { name: 'pixelocity', version: '0.1.0' },
+      createdAt: '2026-10-11T00:00:00.000Z',
+      chain: { v: 1, slots: [{ shaderId: 'a', mode: 'parallel' }] },
+      activeSlot: 0,
+      source: { kind: 'none' },
+      render: {},
+      modulation: [lfoRoute],
+    };
+
+    it('adds the default tempo (no grid) and validates', () => {
+      const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v3)));
+      expect(migrated.migratedFrom).toBe(3);
+      expect(migrated.project).toEqual({ ...v3, schemaVersion: 4, tempo: { bpm: 120, clockSource: 'auto' } });
+      expect(migrateV3ToV4(v3).tempo).not.toBe(DEFAULT_PROJECT_TEMPO);
+      expect(validateProjectFile(migrated.project).ok).toBe(true);
+      const parsed = parseProjectFile(JSON.stringify(v3));
+      expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v3 to v4');
+    });
+
+    it('produces identical LFO values from t = 0 to 10 s', () => {
+      // A v3 session: the bus at its default tempo, no beat grid.
+      const before = new ModulationRuntime(() => 0);
+      before.setRoutes([lfoRoute]);
+      // The migrated project applied the way useProjectFile does (bpm + clock source; Auto + no grid → no grid).
+      const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v3))).project;
+      const after = new ModulationRuntime(() => 0);
+      after.setRoutes([lfoRoute]);
+      after.setBpm(migrated?.tempo.bpm ?? NaN);
+      after.setBeatGrid(migrated?.tempo.beatGrid ?? null, false);
+      for (let f = 0; f <= 600; f++) {
+        const t = f / 60;
+        const a = [{ params: [0.5, 0.5, 0.5, 0.5] }];
+        const b = [{ params: [0.5, 0.5, 0.5, 0.5] }];
+        before.applyOverlay(a, t, { bass: 0, mid: 0, treble: 0 });
+        after.applyOverlay(b, t, { bass: 0, mid: 0, treble: 0 });
+        expect(b[0]?.params[0]).toBe(a[0]?.params[0]);
+      }
+    });
+
+    it('a v4 round-trip preserves beatsSec and phaseOffsetBeats', () => {
+      const beatGrid = {
+        version: 1 as const, bpm: 127.98, firstBeatSec: 0.512, beatsSec: [0.512, 0.981, 1.45, 1.919, 2.388],
+        barStride: 4, phaseOffsetBeats: -0.15, confidence: 0.71, source: 'auto' as const,
+        fileIdentity: { name: 'track.flac', size: 31_337_000, durationSec: 241.3 },
+      };
+      const project = buildProjectFile({
+        chain: v3.chain, activeSlot: 0, source: { kind: 'none' }, modulation: [lfoRoute],
+        tempo: { bpm: 96, clockSource: 'file', beatGrid }, createdAt: v3.createdAt,
+      });
+      const parsed = parseProjectFile(JSON.stringify(project));
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      expect(parsed.project.tempo).toEqual({ bpm: 96, clockSource: 'file', beatGrid });
+      expect(parsed.migrationReason).toBeUndefined();
+    });
   });
 });

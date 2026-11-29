@@ -4,10 +4,13 @@
 //   radioactive-decay, chromatic-aberration, upgraded-rgba,
 //   blackbody-cooling, volumetric-fog, ign-dither, alpha-layered,
 //   physical-transmittance, luminance-key, depth-layered,
-//   spectrum-rays, click-sedov-rings, spring-companion
-// Upgraded: 2026-10-19
+//   spectrum-rays, click-sedov-rings, pointer-companion
+// Upgraded: 2026-10-19, 2026-11-28
 // Ideas: dust light echoes beyond the shock; companion shadow cone carved in the
-//   ejecta; inward reverse shock that ignites the RT fingers it crosses
+//   ejecta; inward reverse shock that ignites the RT fingers it crosses;
+//   limb-brightened O III / S II filament shell (front and back faces of the
+//   blast sphere, Doppler-split and counter-drifting); pulsar lighthouse whose
+//   tilted beams sweep the ejecta
 // A packing: premultiplied ACES display RGBA (C unused)
 
 #include "_prelude.wgsl"
@@ -28,6 +31,44 @@ fn fbm(p: vec2<f32>, oct: i32) -> f32 {
   var s = 0.0; var a = 0.5; var f = 1.0;
   for (var i = 0; i < oct; i++) { s += a * valueNoise(p * f); f *= 2.0; a *= 0.5; }
   return s;
+}
+
+// Angle-periodic twin of fbm for polar coordinates: lattice x wraps at `per`
+// (doubling with each octave), so there is no seam at atan2's branch cut.
+fn wrapNoise(p: vec2<f32>, per: f32) -> f32 {
+  let i = floor(p); let f = fract(p); let u = f * f * (3.0 - 2.0 * f);
+  let x0 = i.x - per * floor(i.x / per);
+  let x1 = (i.x + 1.0) - per * floor((i.x + 1.0) / per);
+  return mix(mix(hash21(vec2<f32>(x0, i.y)), hash21(vec2<f32>(x1, i.y)), u.x),
+             mix(hash21(vec2<f32>(x0, i.y + 1.0)), hash21(vec2<f32>(x1, i.y + 1.0)), u.x), u.y);
+}
+
+fn wrapFbm(p: vec2<f32>, per: f32, oct: i32) -> f32 {
+  var s = 0.0; var a = 0.5; var f = 1.0;
+  for (var i = 0; i < oct; i++) { s += a * wrapNoise(p * f, per * f); f *= 2.0; a *= 0.5; }
+  return s;
+}
+
+fn hash31(q: vec3<f32>) -> f32 {
+  var h = fract(q * 0.1031);
+  h += dot(h, h.zyx + 31.32);
+  return fract((h.x + h.y) * h.z);
+}
+
+fn valueNoise3(q: vec3<f32>) -> f32 {
+  let i = floor(q); let f = fract(q); let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash31(i), hash31(i + vec3<f32>(1.0, 0.0, 0.0)), u.x),
+                 mix(hash31(i + vec3<f32>(0.0, 1.0, 0.0)), hash31(i + vec3<f32>(1.0, 1.0, 0.0)), u.x), u.y),
+             mix(mix(hash31(i + vec3<f32>(0.0, 0.0, 1.0)), hash31(i + vec3<f32>(1.0, 0.0, 1.0)), u.x),
+                 mix(hash31(i + vec3<f32>(0.0, 1.0, 1.0)), hash31(i + vec3<f32>(1.0, 1.0, 1.0)), u.x), u.y), u.z);
+}
+
+// Knotty filament web on the unit sphere: ridges of two-octave noise, frozen
+// into the gas so homologous expansion carries them outward.
+fn filamentWeb(n: vec3<f32>) -> f32 {
+  let v = valueNoise3(n * 4.2 + vec3<f32>(11.3)) * 0.67 + valueNoise3(n * 9.1 + vec3<f32>(3.7)) * 0.33;
+  let ridge = clamp(1.0 - abs(v - 0.5) * 6.5, 0.0, 1.0);
+  return ridge * ridge * ridge;
 }
 
 fn linear_srgb_to_oklab(c: vec3<f32>) -> vec3<f32> {
@@ -107,28 +148,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let aspect = res.x / res.y;
   let p = (uv01 - 0.5) * vec2<f32>(aspect, 1.0); let dist = length(p); let angle = atan2(p.y, p.x);
 
-  // ── Spring-damper companion star (persistent state) ─────────────
-  // extraBuffer[133..134] = eased companion-star position (world space).
-  // Position-only critically damped step (zeta = 1) so fast mouse moves
-  // relax the ejecta asymmetry and rim light instead of snapping them.
-  // Only invocation (0,0) integrates; every pixel reads the eased value.
-  let mouseWorldRaw = (mouse - 0.5) * vec2<f32>(aspect, 1.0);
-  var companion = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-  if (global_id.x == 0u && global_id.y == 0u) {
-    if (time < 0.1) {
-      companion = mouseWorldRaw; // cold start: snap to avoid a startup swoop
-    } else {
-      let springK = 1.0 - exp(-(1.0 / 60.0) * 9.0);
-      companion = mix(companion, mouseWorldRaw, springK);
-    }
-    extraBuffer[133] = companion.x;
-    extraBuffer[134] = companion.y;
-  }
-  let mouseWorld = companion;
+  // ── Companion star at the pointer ───────────────────────────────
+  // Rescue (2026-11-28): HEAD eased it through extraBuffer[133..134], which the
+  // engine zeroes every frame, so it never reached the cursor. Generative
+  // present shows storage row 0 at the screen bottom, so pointer y is flipped.
+  let mouseWorld = vec2<f32>((mouse.x - 0.5) * aspect, 0.5 - mouse.y);
   let asymmetry = 1.0 + smoothstep(0.15, 0.0, length(p - mouseWorld)) * 0.6;
 
   // Sedov-Taylor main blast: r ~ t^0.4, driven by shockwaves + bass.
-  let blastRadius = pow(time * 0.12 * (1.0 + shockwaves) * (1.0 + bass), 0.4) * 0.5 * (1.0 + expansion);
+  // Rescue (2026-11-28): the radius grew with absolute time and the remnant left
+  // the frame for good; it now re-detonates every two 56Ni cycles (25 s), the old
+  // ejecta fading out over the last 3 s. The first epoch is timed as before.
+  let blastAge = time - floor(time / 25.0) * 25.0;
+  let epoch = 1.0 - smoothstep(22.0, 25.0, blastAge);
+  let blastRadius = pow(blastAge * 0.12 * (1.0 + shockwaves) * (1.0 + bass), 0.4) * 0.5 * (1.0 + expansion);
 
   // Radioactive decay luminosity: 56Ni -> 56Co -> 56Fe.
   let decayTime = fract(time * 0.08);
@@ -146,6 +179,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let shadowCone = smoothstep(coneHalf, coneHalf * 0.4, perpC) * smoothstep(compLen - 0.01, compLen + 0.03, alongC)
                  * smoothstep(0.02, 0.06, compLen);
   let ejectaPass = 1.0 - shadowCone * 0.85;
+  let shellPass = ejectaPass * epoch;
 
   var hdr = vec3<f32>(0.0);
   var ejectaDensity = 0.0;
@@ -164,17 +198,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let waveRadius = blastRadius * (0.25 + wf * 0.25);
     let waveWidth = 0.006 * (1.0 + treble * 0.5) * asymmetry;
     let wave = smoothstep(waveRadius + waveWidth, waveRadius, dist) * smoothstep(waveRadius - waveWidth, waveRadius, dist);
+    // Rescue: Chromatic Shift also splits the shock fronts (it moved only the
+    // faint rays before, ~0.2 % of pixels across its whole range).
+    let split = chromatic * chromatic * 0.045 * waveRadius;
+    let waveR = smoothstep(waveRadius + split + waveWidth, waveRadius + split, dist) * smoothstep(waveRadius + split - waveWidth, waveRadius + split, dist);
+    let waveB = smoothstep(waveRadius - split + waveWidth, waveRadius - split, dist) * smoothstep(waveRadius - split - waveWidth, waveRadius - split, dist);
     let cooling = 1.0 - wf / 4.0 - dist * 0.8;
     let tempK = mix(15000.0, 2500.0, smoothstep(0.0, 1.0, cooling));
     let shell = mixOkLab(blackbodyRGB(tempK), blackbodyRGB(tempK * 0.6), wf / 4.0) * (1.2 + mids * 0.8);
-    hdr += shell * wave * ejectaPass;
-    shockTemp += wave * coreTemp * (1.0 - wf * 0.2) * ejectaPass;
-    ejectaDensity += wave * 0.3 * ejectaPass;
+    hdr += shell * vec3<f32>(waveR, wave, waveB) * shellPass;
+    shockTemp += wave * coreTemp * (1.0 - wf * 0.2) * shellPass;
+    ejectaDensity += wave * 0.3 * shellPass;
   }
 
   // ── Rayleigh-Taylor instability fingers (iron emission) ─────────
-  let rtCoord = vec2<f32>(angle * 3.0, dist * 8.0 - time * 0.5);
-  let rtFingers = smoothstep(0.45, 0.65, fbm(rtCoord * vec2<f32>(1.0, 2.0 + mids * 2.0), 3)) * smoothstep(blastRadius + 0.05, blastRadius - 0.05, dist);
+  // Rescue: 19 whole noise cells round the circle (was angle * 3.0, seam at ±π).
+  let rtCoord = vec2<f32>(angle / TAU * 19.0, dist * 8.0 - time * 0.5);
+  let rtFingers = smoothstep(0.45, 0.65, wrapFbm(rtCoord * vec2<f32>(1.0, 2.0 + mids * 2.0), 19.0, 3)) * smoothstep(blastRadius + 0.05, blastRadius - 0.05, dist) * epoch;
   let ironColor = mixOkLab(vec3<f32>(0.55, 0.75, 0.85), vec3<f32>(0.25, 0.45, 0.65), mids);
   hdr += ironColor * rtFingers * mids * 1.5 * ejectaPass;
   ejectaDensity += rtFingers * 0.2 * ejectaPass;
@@ -183,7 +223,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // cycle; where it crosses an RT finger the iron reheats to a hot white-blue.
   let rsPhase = fract(time * 0.07 * (1.0 + shockwaves));
   let rsRadius = blastRadius * mix(0.85, 0.2, rsPhase);
-  let rsRing = exp(-pow((dist - rsRadius) * 70.0, 2.0)) * (1.0 - rsPhase) * ejectaPass;
+  let rsX = (dist - rsRadius) * 70.0;
+  let rsRing = exp(-rsX * rsX) * (1.0 - rsPhase) * shellPass;
   hdr += blackbodyRGB(mix(9000.0, 4000.0, rsPhase)) * rsRing * (0.25 + rtFingers * 2.2) * (1.0 + mids * 0.5);
   shockTemp += rsRing * coreTemp * 0.3;
   ejectaDensity += rsRing * 0.15;
@@ -193,7 +234,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   for (var ei = 0; ei < 3; ei++) {
     let ef = f32(ei);
     let echoR = blastRadius * (1.35 + ef * 0.5) + fract(time * 0.03 + ef * 0.33) * 0.06;
-    let echoRing = exp(-pow((dist - echoR) * 85.0, 2.0));
+    let echoX = (dist - echoR) * 85.0;
+    let echoRing = exp(-echoX * echoX) * epoch;
     let dust = smoothstep(0.4, 0.75, fbm(p * 5.5 + vec2<f32>(ef * 3.1, ef * 1.7), 3));
     hdr += blackbodyRGB(mix(9000.0, 5000.0, ef / 2.0)) * echoRing * dust * (0.4 - ef * 0.1) * (1.0 + bass * 0.4);
     ejectaDensity += echoRing * dust * 0.05;
@@ -201,23 +243,76 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // ── Neutrino-driven convection cells ────────────────────────────
   let cellMask = smoothstep(0.08, 0.0, abs(dist - blastRadius * 0.6)) * fbm(p * 6.0 + vec2<f32>(cos(time * 0.3), sin(time * 0.25)) * 0.5, 3) * fbm(p * 13.8 + vec2<f32>(10.0, 20.0), 2);
-  hdr += vec3<f32>(0.45, 0.25, 0.65) * cellMask * 0.45 * ejectaPass;
+  hdr += vec3<f32>(0.45, 0.25, 0.65) * cellMask * 0.45 * shellPass;
 
-  // ── Companion-star rim light (uses eased spring position) ───────
+  // ── Idea 4: limb-brightened filament shell ──────────────────────
+  // The blast front is a thin sphere (radius R, inner radius 0.86 R). Along each
+  // sight line the emitting chord is longest at the limb; the near face
+  // approaches (O III, blue-shifted teal) and the far face recedes (S II red).
+  // A slow spin about the vertical axis drifts the two faces against each other.
+  var shellWeb = 0.0;
+  let shellR = max(blastRadius, 1e-3);
+  if (dist < shellR) {
+    let chord = sqrt(shellR * shellR - dist * dist) - sqrt(max(0.7396 * shellR * shellR - dist * dist, 0.0));
+    let limb = clamp(chord / (shellR * 0.51), 0.0, 1.0);
+    let sx = p / shellR;
+    let sz = sqrt(max(1.0 - dot(sx, sx), 0.0));
+    let spin = time * 0.07;
+    let cs3 = cos(spin); let sn3 = sin(spin);
+    let nNear = vec3<f32>(cs3 * sx.x + sn3 * sz, sx.y, cs3 * sz - sn3 * sx.x);
+    let nFar = vec3<f32>(cs3 * sx.x - sn3 * sz, sx.y, -cs3 * sz - sn3 * sx.x);
+    let near = filamentWeb(nNear);
+    let far = filamentWeb(nFar);
+    let oiii = vec3<f32>(0.02, 0.85, 0.62);
+    let sii = vec3<f32>(0.95, 0.07, 0.10);
+    let shellGain = (0.08 + 0.72 * limb) * (1.0 + mids * 0.6) * shellPass * smoothstep(0.03, 0.2, dist);
+    hdr += (oiii * near + sii * far * 0.8) * shellGain;
+    shellWeb = max(near, far * 0.8) * limb * shellPass;
+    ejectaDensity += (near + far) * limb * 0.16 * shellPass;
+  }
+
+  // ── Idea 5: pulsar lighthouse ───────────────────────────────────
+  // The remnant neutron star spins about an axis tipped toward the viewer with its
+  // magnetic axis tilted off it; two synchrotron cones sweep the ejecta, shorten
+  // when they swing along the sight line and flash the core when they point here.
+  let psr = time * (1.4 + shockwaves * 2.6);
+  let mag = vec3<f32>(0.87 * cos(psr), 0.49 * 0.8 - 0.87 * sin(psr) * 0.6, 0.49 * 0.6 + 0.87 * sin(psr) * 0.8);
+  let magLen = length(mag.xy);
+  let beamDir = mag.xy / max(magLen, 1e-3);
+  let radialDir = p / max(dist, 1e-4);
+  let along = abs(dot(radialDir, beamDir));
+  let coneW = 0.012 + 0.05 * (1.0 - magLen);
+  let cone = exp(-(1.0 - along) / coneW);
+  // Soft inverse-square from the star, reach foreshortened with the beam.
+  let reach = 0.06 + 0.2 * magLen;
+  let beam = cone * (reach * reach / (dist * dist + reach * reach)) * ejectaPass * (1.0 + bass * 0.5);
+  let synch = vec3<f32>(0.06, 0.28, 1.0);
+  hdr += synch * beam * (0.95 + shellWeb * 2.6 + rtFingers * 1.4);
+  let pulse = pow(clamp(abs(mag.z), 0.0, 1.0), 24.0);
+  hdr += synch * pulse * exp(-dist * 32.0) * 1.6;
+  ejectaDensity += beam * 0.3;
+
+  // ── Companion-star rim light ────────────────────────────────────
   let toCompanion = normalize(mouseWorld - p + vec2<f32>(0.001));
   let normal = normalize(p + vec2<f32>(0.001));
-  let rim = pow(max(0.0, 1.0 + dot(normal, toCompanion)), 3.0) * smoothstep(blastRadius + 0.04, blastRadius - 0.04, dist) * (1.0 + treble);
-  hdr += blackbodyRGB(6500.0) * rim * 0.9;
+  // Rescue: a working pointer exposes HEAD's (1 + dot)³ term as a half-disc
+  // white-out; keep it to the outer ejecta facing the star, brightest near it.
+  let toStar = length(mouseWorld - p);
+  let rim = pow(max(0.0, dot(normal, toCompanion)), 2.0) * smoothstep(blastRadius + 0.04, blastRadius - 0.04, dist)
+          * smoothstep(blastRadius * 0.15, blastRadius * 0.8, dist) * (0.35 + 0.65 * 0.09 / (toStar * toStar + 0.09))
+          * smoothstep(0.02, 0.1, compLen) * (1.0 + treble);
+  hdr += blackbodyRGB(6500.0) * rim * 0.9 * epoch;
 
   // ── Spectrum-driven rays ────────────────────────────────────────
-  // Ray i reads FFT bin (i % 8) + 1 so the light echo decomposes into
-  // the audio spectrum; the per-ray hash shimmer stays as the floor.
+  // Ray i reads one of 8 bands of the engine FFT (extraBuffer[5..132], read
+  // only) so the light echo decomposes into the audio spectrum; the per-ray hash
+  // shimmer stays as the floor. Rescue: plasmaBuffer[1..8] is never uploaded.
   for (var ri = 0; ri < rayCount; ri++) {
     let rf = f32(ri);
     let rayAngle = rf / f32(rayCount) * TAU + hash21(vec2<f32>(rf, 0.0)) * 0.35;
     let angleDiff = abs(fract((angle - rayAngle) / TAU + 0.5) - 0.5) * TAU;
     let rayWidth = 0.015 + hash21(vec2<f32>(rf, 1.0)) * 0.035;
-    let binVal = plasmaBuffer[u32(ri % 8) + 1u].x;
+    let binVal = clamp(extraBuffer[u32(ri % 8) * 16u + 6u], 0.0, 1.0);
     let shimmer = 0.3 + hash21(vec2<f32>(rf, time)) * 0.7;
     let spectral = 0.45 + binVal * 1.4;
     let ray = smoothstep(rayWidth, 0.0, angleDiff) * smoothstep(0.35 * (1.0 + expansion) * asymmetry, 0.0, dist) * shimmer * spectral;
@@ -238,7 +333,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let click = u.ripples[ci];
     let clickAge = time - click.z;
     if (clickAge > 0.0 && clickAge < 6.0) {
-      let clickWorld = (click.xy - 0.5) * vec2<f32>(aspect, 1.0);
+      let clickWorld = vec2<f32>((click.x - 0.5) * aspect, 0.5 - click.y);
       let clickDist = length(p - clickWorld);
       let ringRadius = pow(clickAge * 0.30 * (1.0 + shockwaves * 0.8), 0.4) * 0.6;
       let ringWidth = 0.008 + clickAge * 0.004;
@@ -254,7 +349,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Cobalt flare + bass shock glint ─────────────────────────────
   hdr += blackbodyRGB(8000.0) * flareTrigger * core * 1.2;
   shockTemp += flareTrigger * coreTemp * 0.5;
-  hdr += vec3<f32>(0.5, 0.55, 0.65) * smoothstep(0.02, 0.0, abs(dist - blastRadius)) * bass * 0.8;
+  hdr += vec3<f32>(0.5, 0.55, 0.65) * smoothstep(0.02, 0.0, abs(dist - blastRadius)) * bass * 0.8 * epoch;
 
   // ── Volumetric ejecta fog + depth light-echo tint ───────────────
   let fogDensity = ejectaDensity * 2.5;

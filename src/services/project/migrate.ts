@@ -6,7 +6,9 @@ import {
   type ProjectFile,
   type ProjectFileV1,
   type ProjectFileV2,
+  type ProjectFileV3,
   type ProjectMigrationResult,
+  type ProjectTempo,
 } from './types';
 
 const DEFAULT_APP_VERSION = process.env.REACT_APP_VERSION || '0.1.0';
@@ -37,17 +39,31 @@ export function migrateV1ToV2(project: ProjectFileV1): ProjectFileV2 {
 }
 
 /** v2 → v3 (#1513). v2 had no modulation bus, so a v2 file has no routes. */
-export function migrateV2ToV3(project: ProjectFileV2): ProjectFile {
-  return { ...project, schemaVersion: PROJECT_FILE_SCHEMA_VERSION, modulation: [] };
+export function migrateV2ToV3(project: ProjectFileV2): ProjectFileV3 {
+  return { ...project, schemaVersion: 3, modulation: [] };
 }
 
-const v1ToCurrent = (project: ProjectFileV1): ProjectFile => migrateV2ToV3(migrateV1ToV2(project));
+/** The tempo a pre-v4 session ran with: the bus default BPM on the wall clock, no grid. */
+export const DEFAULT_PROJECT_TEMPO: ProjectTempo = { bpm: 120, clockSource: 'auto' };
+
+/**
+ * v3 → v4 (#1513). v3 never stored a tempo (the bus ran at its 120 BPM default, beats on
+ * the wall clock), so the step adds exactly that: same LFO values, and no beat grid —
+ * a grid would move beats onto the media clock. Auto keeps a later-loaded soundtrack's
+ * analysis usable.
+ */
+export function migrateV3ToV4(project: ProjectFileV3): ProjectFile {
+  return { ...project, schemaVersion: PROJECT_FILE_SCHEMA_VERSION, tempo: { ...DEFAULT_PROJECT_TEMPO } };
+}
+
+const v2ToCurrent = (project: ProjectFileV2): ProjectFile => migrateV3ToV4(migrateV2ToV3(project));
+const v1ToCurrent = (project: ProjectFileV1): ProjectFile => v2ToCurrent(migrateV1ToV2(project));
 
 /**
  * Migrate one version at a time toward the current project format.
  *
  * v0 is the pair of pre-project portable formats: a bare SharedChain or a bare
- * VjSetExportPayload, lifted into v1 and then stepped to v3. Current v3 input
+ * VjSetExportPayload, lifted into v1 and then stepped to v4. Current v4 input
  * is returned unchanged; the caller validates the result.
  */
 export function migrateProjectFile(
@@ -58,8 +74,11 @@ export function migrateProjectFile(
 
   if ('schemaVersion' in raw) {
     if (raw.schemaVersion === PROJECT_FILE_SCHEMA_VERSION) return { project: raw as unknown as ProjectFile };
+    if (raw.schemaVersion === 3) {
+      return { project: migrateV3ToV4(raw as unknown as ProjectFileV3), migratedFrom: 3 };
+    }
     if (raw.schemaVersion === 2) {
-      return { project: migrateV2ToV3(raw as unknown as ProjectFileV2), migratedFrom: 2 };
+      return { project: v2ToCurrent(raw as unknown as ProjectFileV2), migratedFrom: 2 };
     }
     if (raw.schemaVersion === 1) {
       return { project: v1ToCurrent(raw as unknown as ProjectFileV1), migratedFrom: 1 };

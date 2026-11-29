@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { getBeatAnalysisStatus, subscribeBeatAnalysis } from '../../../services/beatGrid/beatGridLoader';
+import { LOW_CONFIDENCE } from '../../../modulation/beatGrid';
 import type { UseOfflineRenderReturn } from '../../../hooks/useOfflineRender';
 import type { UseSetRecorderReturn } from '../../../hooks/useSetRecorder';
 import { formatBytes, OFFLINE_FPS_CHOICES, RESOLUTION_PRESETS } from '../../../recording/offlineExportPlan';
@@ -115,6 +117,7 @@ export const RenderPanel: React.FC<RenderPanelProps> = ({ offline, recorder, slo
                     e.target.value = '';
                 }} />
             </div>
+            {offline.audio && <BeatAnalysisLine />}
             <div style={{ fontSize: '10px', color: '#a0a0b0' }} data-testid="vj-render-estimate">
                 {estimate.frames} frames · {(estimate.bitrate / 1e6).toFixed(1)} Mbps · ≈ {formatBytes(estimate.bytes)}
                 {' '}(video only; the soundtrack drives shaders, it is not muxed)
@@ -196,3 +199,21 @@ export const RenderPanel: React.FC<RenderPanelProps> = ({ offline, recorder, slo
 };
 
 export default RenderPanel;
+
+/** The soundtrack's beat-grid analysis (#1513): tempo-synced modulation locks to it. */
+function BeatAnalysisLine(): React.ReactElement {
+    const status = React.useSyncExternalStore(subscribeBeatAnalysis, getBeatAnalysisStatus);
+    let text: string;
+    let color = '#a0a0b0';
+    switch (status.state) {
+        case 'idle': text = 'Beat grid: none'; break;
+        case 'analyzing': text = 'Beat grid: analysing…'; break;
+        case 'ready':
+            text = `Beat grid: ${status.bpm.toFixed(1)} BPM · confidence ${Math.round(status.confidence * 100)}%`;
+            if (status.confidence < LOW_CONFIDENCE) { color = '#f0b040'; text += ' (low: check tap / ×2 / ÷2 in the mod matrix)'; }
+            break;
+        case 'too-large': text = `Beat grid: file ${status.reason}, not analysed (set the tempo by hand or tap it in the mod matrix)`; color = '#f0b040'; break;
+        case 'error': text = `Beat grid: analysis failed (${status.message}); tap tempo still works`; color = '#f0b040'; break;
+    }
+    return <div style={{ fontSize: '10px', color }} data-testid="vj-render-beat-grid">{text}</div>;
+}

@@ -809,6 +809,46 @@ describe('WorkerWebGPUBackend (main-thread proxy)', () => {
     await backend.destroy();
   });
 
+  it('applies setBeatGrid / syncBeatClock to the worker-realm bus', async () => {
+    resetModulationRuntime();
+    const { mainPort } = setup();
+    const client = await connectRenderWorker(mainPort);
+    const grid = { version: 1 as const, bpm: 120, firstBeatSec: 0, barStride: 4, phaseOffsetBeats: 0, confidence: 1, source: 'manual' as const };
+    client.send({ type: 'setBeatGrid', grid, live: true });
+    client.send({ type: 'syncBeatClock', anchor: { mediaTimeSec: 2, wallMs: 0, playbackRate: 1, playing: false } });
+    await flushPorts();
+    const bus = getModulationRuntime();
+    expect(bus.getBeatGrid()).toEqual(grid);
+    expect(bus.beatAt(0)).toBeCloseTo(4, 12);
+    client.send({ type: 'setBeatGrid', grid: null, live: false });
+    await flushPorts();
+    expect(bus.beatAt(0)).toBeNull();
+    resetModulationRuntime();
+  });
+
+  it('forwards the beat grid and media-clock anchors after init and on change', async () => {
+    modulationStore.reset();
+    const { backend, mainPort } = await backendWithWorker();
+    const sent = (mainPort as FakePort).sent as Array<{ type: string; grid?: unknown; live?: boolean; anchor?: unknown }>;
+    const beatMsgs = () => sent.filter((m) => m.type === 'setBeatGrid').map(({ grid, live }) => ({ grid, live }));
+    const clockMsgs = () => sent.filter((m) => m.type === 'syncBeatClock').map(({ anchor }) => anchor);
+    expect(beatMsgs()).toEqual([{ grid: null, live: false }]);
+    expect(clockMsgs()).toEqual([null]);
+    const grid = { version: 1 as const, bpm: 100, firstBeatSec: 0.2, barStride: 4, phaseOffsetBeats: 0, confidence: 1, source: 'auto' as const };
+    modulationStore.setFileGrid(grid);
+    modulationStore.setFileIsSource(true);
+    const anchor = { mediaTimeSec: 1, wallMs: 5, playbackRate: 1, playing: true };
+    modulationStore.syncBeatClock(anchor);
+    expect(beatMsgs().slice(1)).toEqual([{ grid, live: false }, { grid, live: true }]);
+    expect(clockMsgs().pop()).toEqual(anchor);
+    await backend.destroy();
+    const before = sent.length;
+    modulationStore.setFileGrid(null);
+    expect(sent.length).toBe(before);
+    modulationStore.reset();
+    resetModulationRuntime();
+  });
+
   it('sends the modulation routes after init and on every change, and stops on dispose', async () => {
     modulationStore.reset();
     const { backend, mainPort } = await backendWithWorker();
