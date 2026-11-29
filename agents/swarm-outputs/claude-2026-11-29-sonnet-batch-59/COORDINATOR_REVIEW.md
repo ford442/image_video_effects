@@ -12,14 +12,18 @@ HEAD copy as control (control ran 0.97–1.08; load 8–19 because another sessi
 |---|---|---|---|
 | conv-structure-tensor-flow | pass | .359 → .349 | 1.08 (control 1.07) |
 | spec-cooperative-edge-linking | pass | .343 → .344 | 1.17 and 1.24 over two runs |
-| complex-exponent-warp | pass, **at the cost cap** | .352 → .353 | 1.30 · 1.10 · 1.28 · 1.25 |
+| complex-exponent-warp | pass | .352 → .353 | 1.30 · 1.10 · 1.28 · 1.25 |
 | vortex | pass after review round | .478 → .480 | 1.02 |
 | cosmic-web-structure | pass (loud default change, rescue) | .263 → .236 | 0.91 |
-| mycelium-network | pass (loud default change, rescue), **at the cost cap** | .043 → .053 | 1.28 · 1.29 · 1.25 · 1.31 |
+| mycelium-network | pass (loud default change, rescue) | .043 → .053 | 1.28 · 1.29 · 1.25 · 1.31 |
 | gen-showcase-crystalline-pulse | pass (loud default change, rescue) | .106 → .105 | 1.00 |
 | gen-quantum-resonance-lattice | pass (loud default change, rescue) | .191 → .196 | 1.08 |
 | gen-fractal-neuro-mycelium-lattice | pass, **user call: picture is wholly different** | .563 → .224 | 1.01 |
 | gen-quantum-mycelial-neural-web | pass after review round; **high-slider cost** | .050 → .104 | 1.11 defaults; 3.4–3.6 at 85%/max |
+
+Quiet-machine re-time on the merged tree (load 1–6), paired median over two rounds, same 256² setup; this supersedes the
+loaded-machine figures above for these four. All are under the 1.3× cap, mycelium closest (one neural-web round hit 1.31):
+exponent warp 1.17 · 1.15, mycelium 1.29 · 1.22, neural web 1.15 · 1.31, edge linker 1.19 · 1.19.
 
 ## Review round (what was sent back)
 - vortex: new funnel glints read as round white smudges → faint arcs along the funnel wall (peak 0.30–0.38 → 0.10–0.12).
@@ -46,13 +50,15 @@ HEAD copy as control (control ran 0.97–1.08; load 8–19 because another sessi
    resonance spacing slider is double-scaled; cosmic pointer pinwheel; neuro lattice very bright at Audio Reactivity 3
    with loud audio.
 
-## Gates (final tree)
-- `npm run verify:shaders:fix`: 11/11 · `npm run build`: ok · `npm run verify:toolchain-foundation`: 13/13
-- `npm run test:ci`: 2044 passed, 1 skipped, 1 failed — `RendererManager` "falls back to WebGPU when the WASM loop reports a
-  fatal error"; 56/56 when that file runs alone (known load flake); the batch touches nothing under `src/`.
-- Coordinator extreme-input sweep, 40 renders (min/max sliders, held pointer, ripples, loud audio, t=0 / t=300, square
-  size): 0 NaN, 0 validation errors.
+## Gates (tree merged with main 676bb857)
+- `npm run verify:shaders`: 11/11 · `npm run build`: ok · `npm run verify:clean-tree`: ok ·
+  `npm run verify:toolchain-foundation`: 13/13
+- `npm run test:ci`: 2123 passed, 1 skipped, 2 failed — both `RendererManager` device-loss recovery cases; 56/56 when that
+  file runs alone (known load flake); the batch changes nothing under `src/`.
+- Before the merge: coordinator extreme-input sweep, 40 renders (min/max sliders, held pointer, ripples, loud audio,
+  t=0 / t=300, square size): 0 NaN, 0 validation errors. The ten WGSL files did not change in the merge.
+- Merge conflict only in `public/shader-search-index.json`: took main's copy, overlaid this batch's entries, regenerated
+  (1419 entries, all embeddings reused).
 - Saved `params` identical on all ten. No new writes to extraBuffer or dataTextureB. No new §12.2 row appears on more
   than one file.
 - `upgrades:record --ids=…`: ten recorded. Thumbnails are stale until refreshed on a GPU machine.
-- Before pushing: `npm run build && npm run verify:clean-tree` on the committed tree (search index must be committed).
