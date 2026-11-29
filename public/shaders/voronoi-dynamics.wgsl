@@ -1,9 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Voronoi Dynamics - Interactive Bubble Physics
 //  Category: artistic
-//  Features: interactive, depth-aware, physics, mouse-driven, audio-reactive
-//  Upgraded: 2026-11-19 (prev 2026-09-11)
-//  Ideas: pointer bubble inflation; pointer-ward merge; Plateau junctions; border-oriented iridescence
+//  Features: interactive, depth-aware, physics, mouse-driven, audio-reactive, upgraded-rgba
+//  Upgraded: 2026-11-19 (prev 2026-09-11), 2026-11-29
+//  Ideas: pointer bubble inflation; pointer-ward merge; Plateau junctions; border-oriented iridescence; Young-Laplace specular; Newton black film
 //  A packing: raw sim state (centroidPos, nearestDist, nearestIdx) — unchanged
 // ═══════════════════════════════════════════════════════════════════
 // Dynamic Voronoi cells with physics-based centroid movement
@@ -226,8 +226,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let edgeHue = fract(f32(nearestIdx) * 0.1 + time * (0.1 + mids * 0.35) + borderAng * 0.35);
   let edgeColor = hsv2rgb(edgeHue, 0.7, 1.0);
 
-  // Bubble-like specular highlight
-  let bubbleHighlight = pow(1.0 - effDist * 3.0, 8.0) * bubblePulse;
+  // ── Idea: Young-Laplace specular. Closer sites mean a smaller bubble and a
+  // tighter highlight. The spacing is the distance between the two nearest sites.
+  let siteGap = length(voronoiNearestPos - voronoiSecondPos);
+  let tight = clamp(0.12 / max(siteGap, 0.02), 0.55, 2.6);
+  let bubbleHighlight = pow(max(1.0 - effDist * 3.0 * tight, 0.0), 8.0) * bubblePulse;
   let highlightPos = centroidPos + vec2<f32>(-0.02, -0.02);
   let highlightDist = length(uv - highlightPos);
   let highlight = exp(-highlightDist * 50.0) * 0.5;
@@ -252,6 +255,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   
   // Blend with edge
   finalColor = mix(edgeColor * 0.3, finalColor, edge);
+  // ── Idea: Newton black film. Just inside the border the soap thins to a dark
+  // band. Edge Width still sets how wide that border is (it shapes `edge`).
+  let blackFilm = smoothstep(0.02, 0.28, edge) * (1.0 - smoothstep(0.28, 0.72, edge));
+  finalColor = finalColor * (1.0 - blackFilm * 0.62);
 
   // ── Idea: Plateau junctions — the third site collapses onto the border ──
   let junction = exp(-abs(voronoiThird - secondDist) / max(edgeWidth * 3.0, 1e-4));

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: torsion-shaft filaments threading the stacked gear volumes; flyball-governor flare spokes pulsing at high kinetic speed; amber-past temporal depth haze; time-dilation lens ring
+//  Upgraded: 2026-11-08, 2026-11-29
+//  Ideas: torsion-shaft filaments threading the stacked gear volumes; flyball-governor flare spokes pulsing at high kinetic speed; amber-past temporal depth haze; time-dilation lens ring; gear-oil bead at the torus/octahedron neck; ruby pivots on the octahedron vertices
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -52,6 +52,10 @@ fn sdOctahedron(p: vec3<f32>, s: f32) -> f32 {
   let k = clamp(0.5 * (q.z - q.y + s), 0.0, s);
   return length(vec3<f32>(q.x, q.y - s + k, q.z - k));
 }
+
+// Set by map() at the surface sample. Captured before calcNormal overwrites them.
+var<private> g_oil: f32;
+var<private> g_jewel: f32;
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
@@ -101,6 +105,8 @@ fn map(p: vec3<f32>) -> vec3<f32> {
     let max_i = clamp(complexity, 2, 7);
 
     var d = 100.0;
+    g_oil = 0.0;
+    g_jewel = 0.0;
 
     // Procedural Temporal Gears
     for(var i = 0; i < max_i; i++) {
@@ -133,6 +139,16 @@ fn map(p: vec3<f32>) -> vec3<f32> {
         // Complex boolean with smin
         let step_d = smin(t_d, o_d, 0.2);
         d = smin(d, step_d, 0.3);
+        // ── Idea: gear oil. The neck where the torus and the octahedron meet.
+        // Far layers (large step_d) do not light it.
+        g_oil = max(g_oil, exp(-abs(t_d - o_d) * 16.0) * exp(-abs(step_d) * 10.0));
+        // ── Idea: jewel pivots. The six vertices of this layer's octahedron.
+        let pivot = 0.8 * layer_scale;
+        let tipA = length(abs(pos) - vec3<f32>(pivot, 0.0, 0.0));
+        let tipB = length(abs(pos) - vec3<f32>(0.0, pivot, 0.0));
+        let tipC = length(abs(pos) - vec3<f32>(0.0, 0.0, pivot));
+        let tip = min(tipA, min(tipB, tipC));
+        g_jewel = max(g_jewel, exp(-tip * tip * 55.0));
 
         orbit_trap = min(orbit_trap, length(pos));
     }
@@ -181,6 +197,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var nearest_depth = MAX_DIST;
     var hit_coverage = 0.0;
     var escapement_glow = 0.0;
+    var oilAcc = 0.0;
+    var jewelAcc = 0.0;
     let audio = plasmaBuffer[0].xyz;
 
     let iridescence = u.zoom_params.z;
@@ -194,6 +212,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         var m = 0.0;
         var escapement = 0.0;
         var p = vec3<f32>(0.0);
+        var oilHit = 0.0;
+        var jewelHit = 0.0;
 
         for (var i_step = 0; i_step < MAX_STEPS; i_step++) {
             p = ro + rd * dO;
@@ -202,6 +222,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             m = dS.y;
             escapement = max(escapement, dS.z);
             if (dS.x < SURF_DIST || dO > MAX_DIST) {
+                let onSurf = dS.x < SURF_DIST;
+                oilHit = select(0.0, g_oil, onSurf);
+                jewelHit = select(0.0, g_jewel, onSurf);
                 break;
             }
         }
@@ -250,6 +273,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             nearest_depth = min(nearest_depth, dO);
             hit_coverage = max(hit_coverage, clamp(diff * 0.65 + fresnel * 0.5, 0.0, 1.0));
             escapement_glow = max(escapement_glow, escapement);
+            oilAcc = max(oilAcc, oilHit);
+            jewelAcc = max(jewelAcc, jewelHit);
         } else {
             // Background / Void
             channel_col = 0.01;
@@ -259,6 +284,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     col += vec3<f32>(1.0, 0.42 + audio.y * 0.08, 0.08) * escapement_glow * 0.25;
+    // Oil darkens the neck; a thin green specular sits on the bead.
+    col = mix(col, col * vec3<f32>(0.28, 0.36, 0.16), clamp(oilAcc, 0.0, 1.0) * 0.85);
+    col = col + vec3<f32>(0.12, 0.2, 0.08) * oilAcc * 0.35;
+    // Ruby endstones on the pivots. Iridescence brightens the stone, it does not recolour the metal.
+    col = col + vec3<f32>(0.9, 0.06, 0.1) * jewelAcc * (0.55 + iridescence * 0.25);
 
     // Idea 6: time-dilation lens ring - a thin chromatic halo around the
     // cursor's gravity well; radius follows Warp Strength, bass pulses it.

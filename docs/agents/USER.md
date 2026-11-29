@@ -40,6 +40,7 @@ _Learn about the person you're helping. Update this as you go._
   - 2026-11-19: sent an attractor / field ten by line count (gen-lorenz-attractor through gen-wasm-hls-physarum-swarm, 263–254 lines). `dla-crystals.wgsl` is the single-pass file; the catalog id still runs the multipass graph. Notes in `docs/agents/swarm-outputs/grok-2026-11-19-attractor-field-ten/`.
   - 2026-11-28: sent cursor/batch-59 (cursor/grok), ten dense cosmic and generative fields (stella-orbit through tensor-flow-morphological, 413–282 lines). Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-59/`.
   - 2026-11-28: sent cursor/batch-60, ten generative plasma, flora, and ouroboros fields (gen-prismatic-cyber-auroral-manta-swarm through gen-photonic-crystal-brain). `gen-kimi-nebula` is `gen_kimi_nebula.wgsl`. Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-60/`.
+  - 2026-11-29: sent cursor/batch-61, ten nanite, zoom, fractal-compositor, and voronoi shaders (gen-celestial-nanite-swarm-nebula through audio-voronoi-gabor). Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-61/`.
 
 ## 2026-11-02 — cursor/batch-35 neon edge and contour (12 shaders)
 
@@ -356,6 +357,24 @@ _Learn about the person you're helping. Update this as you go._
   - gamma-ray-burst: synchrotron cooling through the cycle; jet break past 6/jetSpread. The non-compiling IQ clock-ring was removed. Spring kept.
   - gamma-ray-burst-blackbody: blast-wave shell; red cooling afterglow. Bipolar lobes kept.
 - Floor: prelude include on the eleven pasted headers; 16×16; exact C where C is read; A packing as documented; saved params exact. gamma-ray-burst left the naga known-failure list (ratchet 21).
+
+## 2026-11-29 — cursor/batch-61 nanite, zoom, fractal compositor, voronoi (10 shaders)
+
+- IDs: gen-celestial-nanite-swarm-nebula, infinite-zoom, multi-fractal-compositor, neural-raymarcher, hybrid-spectral-decomposed, gen-chrono-kinetic-fractal-engine, voronoi-dynamics, gen-quantum-mycelium, gen-prismatic-quantum-glass-chrysalis-engine, audio-voronoi-gabor.
+- Per shader, the ideas actually added:
+  - gen-celestial-nanite-swarm-nebula: wind bow and lee around the cursor clump; nanite corona at F1 = 0.12. Docking, Kuramoto blink, face dust, and the beacon kept.
+  - infinite-zoom: Möbius orbit trap (§12.2E); log branch cut on the wrap. Pole, hex etch, and aerial haze kept.
+  - multi-fractal-compositor: Droste frame of each octave; depth parallax of that octave's taps. Staggered zoom, dispersion, twist, and annuli kept.
+  - neural-raymarcher: refractory trough behind the spike; saltatory hop between depth shells. Portal, in-scatter, and depth-crease AO kept.
+  - hybrid-spectral-decomposed: crossover mud where the middle bands match; sort comet past the run. DoG packing in A and the four sort axes kept.
+  - gen-chrono-kinetic-fractal-engine: gear-oil bead at the torus/octahedron neck; ruby pivots on the octahedron vertices. Teeth, escapement, shafts, and the dilation ring kept.
+  - voronoi-dynamics: Young-Laplace specular from site spacing; Newton black film inside the border. Inflation, merge, and Plateau junctions kept. A stays the sim record.
+  - gen-quantum-mycelium: apical vesicles on the bridge tip; tan sheath from near-miss steps. Septa, clamps, granules, and the wound rim kept.
+  - gen-prismatic-quantum-glass-chrysalis-engine: inter-rib windows; photoelastic colour on the cracks. Ribs, caustics, fissure, and the thin film kept.
+  - audio-voronoi-gabor: membrane tear fringe along the wall normal; orientation-shear hatch where the grain disagrees with the plate. Rigid slide and grain-lit walls kept.
+- Floor: 16×16; exact C where C is read; A packing as documented; saved params exact. multi-fractal-compositor and neural-raymarcher now store the display colour in A (C is unread).
+- Gates: Naga 10/10, extraBuffer 0 new, dead sliders 0 new. `npm run verify:shaders:fix` 11/11. Vitest 2024 passed, 1 skipped; 20 load failures passed on re-run. `sph_fluid.py` still times out at 240s and is not in this batch. `npm run build` succeeded.
+- Real-GPU visual QA: external.
 
 ## 2026-11-28 — cursor/batch-60 plasma, flora, and ouroboros fields (10 shaders)
 

@@ -3,9 +3,9 @@
 //  Category: advanced-hybrid
 //  Features: layered-zoom, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-11-22
-//  Ideas: staggered octave composite (the layer composite finally reaches the picture; Droste-style self-similar zoom, sin^2 birth/death windows); zoom dispersion (R/B taps at zoom*(1 -+ 0.018)); Droste spiral twist (rotation proportional to log2 of each layer's zoom: log-polar self-similarity); expanding annulus windows (each layer's composite weight is a ring that grows with its zoom phase)
-//  A packing: none - writes no A, reads no C. ACES display on writeTexture.
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-11-29
+//  Ideas: staggered octave composite (the layer composite finally reaches the picture; Droste-style self-similar zoom, sin^2 birth/death windows); zoom dispersion (R/B taps at zoom*(1 -+ 0.018)); Droste spiral twist (rotation proportional to log2 of each layer's zoom: log-polar self-similarity); expanding annulus windows (each layer's composite weight is a ring that grows with its zoom phase); Droste fold crease; octave depth parallax
+//  A packing: ACES display RGBA (C not read)
 //  Note: despite the name and JSON text this is a layered zoom tunnel of the input image, not a
 //  Mandelbrot/Julia/Newton blend; the identity is kept and the description now says so.
 // ═══════════════════════════════════════════════════════════════════
@@ -139,6 +139,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var ghostDensity: f32 = 0.0;
     var ringAcc: vec3<f32> = vec3(0.0);
     var ringWeight: f32 = 0.0;
+    var creaseAcc: f32 = 0.0;
 
     let _e4 = u.config.z;
     let _e8 = u.config.w;
@@ -197,17 +198,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let warpAmp = 0.015 * (1.0 + 6.0 * u.zoom_params.z);
             let flowUV = (rotatedUV + ((vec2<f32>(_e126, _e132) * warpAmp) * layerDepth_1));
             let transformed = (((flowUV - zoom_center) / vec2(layerZoom)) + zoom_center);
-            let _e142 = ping_pong_v2_(transformed);
+            // ── Idea: Droste fold crease. The border of this octave is the preimage of
+            // the unit square: a rectangle of half-width 0.5/zoom around the zoom centre.
+            // At zoom > 1 the photo's own integer edge falls off-screen, so the frame is
+            // measured in screen space and stays nested in the tunnel. layerWindow fades it.
+            let halfFrame = 0.5 / max(layerZoom, 0.25);
+            let qFrame = abs(flowUV - zoom_center);
+            let boxEdge = max(qFrame.x, qFrame.y) - halfFrame;
+            let fold = exp(-abs(boxEdge) * 90.0) * layerWindow;
+            creaseAcc = creaseAcc + fold;
+            // Depth at the unshifted copy, then a parallax slide of the colour taps.
+            let uvFlat = ping_pong_v2_(transformed);
+            let sampleDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvFlat, 0.0).x;
+            // ── Idea: octave parallax. Nearer depth in a more-zoomed octave slides farther.
+            let par = (sampleDepth - 0.5) * 0.022 * layerPhase;
+            let parV = vec2<f32>(par, -par * 0.35);
+            let _e142 = ping_pong_v2_(transformed + parV);
             let _e146 = textureSampleLevel(readTexture, u_sampler, _e142, 0.0);
             let sampleColor = _e146.xyz;
             // 2026-11 Idea 2: zoom dispersion. Red and blue sample the layer at zoom * (1 -+ 0.018), the
             // chromatic fringe of a zoom lens, growing with the layer's own zoom.
-            let uvTapR = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 0.982)) + zoom_center);
-            let uvTapB = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 1.018)) + zoom_center);
+            let uvTapR = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 0.982)) + zoom_center + parV);
+            let uvTapB = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 1.018)) + zoom_center + parV);
             let tapR = textureSampleLevel(readTexture, u_sampler, uvTapR, 0.0).x;
             let tapB = textureSampleLevel(readTexture, u_sampler, uvTapB, 0.0).z;
-            let _e151 = textureSampleLevel(readDepthTexture, non_filtering_sampler, _e142, 0.0);
-            let sampleDepth = _e151.x;
             let density = exp((-(layerDepth_1) * 1.5));
             let weight = (density * (1.0 + (sampleDepth * 0.5)));
             let _e162 = accumulatedColor;
@@ -271,7 +285,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // (0.75..1.0, flat across the frame), here ~0.78 (0.63..0.92) with the rings carving the frame (stdL 0.14..0.29).
     let ghostPresence = ringWeight / max(ghostDensity, 0.0001) * 2.2;
     let layered = mix(chromaticColor, ghostColor, 0.55 * clamp(ghostPresence * 2.0, 0.0, 1.0));
-    let finalColor = (layered + vec3<f32>(edgeGlow, (edgeGlow * 0.8), (edgeGlow * 0.6)));
+    var finalColor = (layered + vec3<f32>(edgeGlow, (edgeGlow * 0.8), (edgeGlow * 0.6)));
+    let crease = clamp(creaseAcc * 1.1, 0.0, 1.0);
+    finalColor = mix(finalColor, finalColor * vec3<f32>(0.2, 0.15, 0.11), crease * 0.7);
+    finalColor = finalColor + vec3<f32>(0.9, 0.82, 0.64) * crease * crease * 0.22;
     let fogDensity_1 = u.zoom_params.w;
     let _e273 = uv;
     let _e274 = reconstruct_normal(_e273, baseDepth);
@@ -283,7 +300,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fog = exp(((-(baseDepth) * fogDensity_1) * 3.0));
     let fogColor = vec3<f32>(0.02, 0.05, 0.1);
     let outColor = mix(finalColor, fogColor, (1.0 - fog));
-    textureStore(writeTexture, vec2<u32>(gid.xy), vec4<f32>(acesToneMap(max(outColor, vec3<f32>(0.0))), _e284));
+    let display = vec4<f32>(acesToneMap(max(outColor, vec3<f32>(0.0))), _e284);
+    textureStore(writeTexture, vec2<u32>(gid.xy), display);
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), display);
     return;
 }

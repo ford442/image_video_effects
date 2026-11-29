@@ -9,9 +9,10 @@
 //               frequency decomposition, multi-scale Gaussian)
 //  Created: 2026-04-18
 //  By: Agent CB-7 — Flow & Multi-Pass Enhancer
-//  Upgraded: 2026-11-08
+//  Upgraded: 2026-11-08, 2026-11-29
 //  Ideas: audio-spectrum band EQ (bass→low … treble→high); band-rotated
-//         sort axes; threshold-gated streak runs
+//         sort axes; threshold-gated streak runs; crossover mud where
+//         adjacent DoG bands match; sort comet past the run
 //  A packing: rgba = signed DoG band lumas (low, midLow, midHigh, high)
 // ═══════════════════════════════════════════════════════════════════
 //  4-band spectral decomposition meets audio-reactive pixel sorting.
@@ -69,7 +70,12 @@ fn sortBand(uv: vec2<f32>, bandEnergy: f32, sortThreshold: f32, sortDir: vec2<f3
   if (runLen < 1.0) { return current; }
   let runMean = runCol / (runLen + 1.0);
   // Brighter pixels sink along the run (sorted order), mean fills the body.
-  return mix(current, mix(runMean, runMax, 0.55), clamp(runLen / 6.0, 0.0, 1.0) * 0.8);
+  let body = mix(current, mix(runMean, runMax, 0.55), clamp(runLen / 6.0, 0.0, 1.0) * 0.8);
+  // ── Idea: sort comet. One sample past the run, mixed back along the sort axis.
+  let tailUV = clamp(uv - sortDir * stepLen * (runLen + 1.0), vec2<f32>(0.0), vec2<f32>(1.0));
+  let tail = textureSampleLevel(readTexture, u_sampler, tailUV, 0.0).rgb;
+  let comet = clamp(runLen / 6.0, 0.0, 1.0) * 0.42;
+  return mix(body, tail, comet);
 }
 
 fn acesFit(x: vec3<f32>) -> vec3<f32> {
@@ -235,6 +241,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let sortedDetail = (sortedMidLow + sortedMidHigh + sortedHigh) / 3.0 - sourceColor;
   recomposed += sortedDetail * 0.8;
   recomposed = max(recomposed, vec3<f32>(0.0));
+  // ── Idea: crossover mud. Where the two middle DoG bands carry similar
+  // energy, an analog filter overlap desaturates the join.
+  let bandPair = abs(bandG) + abs(bandB);
+  let cross = (1.0 - smoothstep(0.0, 0.12, abs(abs(bandG) - abs(bandB)))) * smoothstep(0.02, 0.1, bandPair);
+  let mudL = dot(recomposed, vec3<f32>(0.299, 0.587, 0.114));
+  recomposed = mix(recomposed, vec3<f32>(mudL), clamp(cross, 0.0, 1.0) * 0.55);
 
   // Add back some original and displaced for recognizability
   recomposed = mix(recomposed, displaced, 0.25);

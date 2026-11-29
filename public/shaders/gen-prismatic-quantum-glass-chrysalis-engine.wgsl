@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: chrysalis chamber ribs; internal TIR caustics; helical emergence fissure; dichroic aurora backdrop; crack-junction sparks
+//  Upgraded: 2026-11-08, 2026-11-29
+//  Ideas: chrysalis chamber ribs; internal TIR caustics; helical emergence fissure; dichroic aurora backdrop; crack-junction sparks; inter-rib windows; photoelastic cracks
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -202,11 +202,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let internalP = p + refractedRay * (0.10 + chromDisp * 0.08);
         let plasmaDist = map(internalP);
         let plasmaGain = plasmaIntensity * (1.0 + audio.x * 0.25);
-        let plasmaCol = vec3<f32>(1.0, 0.2, 0.8)
+        var plasmaCol = vec3<f32>(1.0, 0.2, 0.8)
           * exp(-abs(plasmaDist) * 5.0) * plasmaGain * 0.45;
         // (0.45 / 0.6 trims: both glows saturate just under the shell and
         // the ACES output washed to white once the camera rescue made it visible.)
-        let cyanCore = vec3<f32>(0.0, 0.8, 1.0)
+        var cyanCore = vec3<f32>(0.0, 0.8, 1.0)
           * exp(-abs(plasmaDist) * 10.0) * plasmaGain * 0.6;
 
         // Refraction / thin film
@@ -219,10 +219,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
            sin(filmPhase * 1.47 - chromDisp * 2.1) * 0.5 + 0.5
         ) * 0.5;
 
-        let glass = mix(vec3<f32>(0.1, 0.1, 0.2), thinFilm, fresnel);
+        var glass = mix(vec3<f32>(0.1, 0.1, 0.2), thinFilm, fresnel);
         let ribMask = exp(-abs(chamberRibDistance(localP)) * 34.0);
         let ribLight = vec3<f32>(0.24, 0.62, 0.78) * ribMask
           * (0.35 + fresnel * 0.65);
+        // ── Idea: inter-rib windows. Between the ribs the cuticle is thin and
+        // the plasma shows through. On a rib, windowMask falls to 0.
+        let windowMask = 1.0 - smoothstep(0.0, 0.4, ribMask);
+        glass = mix(glass, glass * 0.38, windowMask * 0.8);
+        plasmaCol = plasmaCol * (1.0 + windowMask * 1.1);
+        cyanCore = cyanCore * (1.0 + windowMask * 0.35);
 
         // Idea 2: wavelength-separated caustic threads follow the interior
         // Voronoi cut lips and intensify at grazing, TIR-like angles.
@@ -260,13 +266,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let junction = exp(-(surfCells.y - surfCells.x) * 40.0);
         let blink = step(0.82, fract(hash3(floor(localP * 2.0)).x + time * 0.35));
         let sparks = vec3<f32>(0.9, 0.95, 1.0) * junction * blink * (0.6 + audio.z * 1.2);
+        // ── Idea: photoelastic cracks. Stressed glass colours along the crack,
+        // following the surface tangent, separate from the thin-film term.
+        let stress = exp(-(surfCells.y - surfCells.x) * 14.0);
+        let stressAng = atan2(n.y, n.x);
+        let pe = 0.5 + 0.5 * sin(vec3<f32>(stressAng, stressAng + 2.0943951, stressAng + 4.1887902) + stress * 3.0);
+        let photoelastic = pe * stress * fresnel * (0.18 + chromDisp * 0.55);
 
-        col = glass + plasmaCol + cyanCore + ribLight + causticThreads + fissureCol + sparks;
+        col = glass + plasmaCol + cyanCore + ribLight + causticThreads + fissureCol + sparks + photoelastic;
         surfaceAlpha = clamp(
           0.32 + fresnel * 0.38 + ribMask * 0.18 + cutLip * tirFocus * 0.22 + fissure * 0.25,
           0.0,
           1.0
         );
+        surfaceAlpha = mix(surfaceAlpha, surfaceAlpha * 0.62, windowMask);
         sceneDepth = clamp(t / 20.0, 0.0, 1.0);
     }
 

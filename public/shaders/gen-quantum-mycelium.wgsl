@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-11-29
 //  Ideas: septate rings along cylinder axis; neighbor-cell fusion bridges; cytoplasmic streaming granules; melanized wound rim;
-//         clamp-connection hooks beside each septum; compartment-quantized pulse stepping between septa
+//         clamp-connection hooks beside each septum; compartment-quantized pulse stepping between septa;
+//         apical vesicles at the bridge tip; hyphal sheath on near-miss rays
 //  A packing: ACES display RGBA (C unused)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -69,6 +70,7 @@ var<private> g_mouse3D: vec3<f32>;
 var<private> g_granule: f32;
 var<private> g_wound: f32;
 var<private> g_compartment: f32;
+var<private> g_vesicle: f32;
 
 // returns (sdf, septum, threadCenterDist)
 fn map(p: vec3<f32>) -> vec3<f32> {
@@ -131,6 +133,14 @@ fn map(p: vec3<f32>) -> vec3<f32> {
         useX);
     let dBridge = sdCapsule(q, vec3<f32>(0.0), toFace, radius * 0.55);
     d = smin(d, dBridge, 0.22);
+    // ── Idea: apical vesicles. A small cluster at the growing tip of the bridge.
+    let tip = toFace * 0.8;
+    let dVesA = length(q - tip) - radius * 0.42;
+    let dVesB = length(q - tip - vec3<f32>(radius * 0.9, 0.0, 0.0)) - radius * 0.22;
+    let dVesC = length(q - tip - vec3<f32>(0.0, 0.0, radius * 0.9)) - radius * 0.22;
+    let dVes = min(dVesA, min(dVesB, dVesC));
+    d = smin(d, dVes, radius * 0.25);
+    g_vesicle = exp(-max(dVes, 0.0) * 22.0);
 
     // Idea 3 — cytoplasmic streaming: organelle beads flow along the thread
     // axis (q.y) at Pulse Speed and pile up against each septum wall.
@@ -195,6 +205,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var d = 0.0;
     let maxT = 30.0;
     var accumDens = 0.0;
+    var accumSheath = 0.0;
 
     for (var i = 0; i < 90; i++) {
         let p = ro + rd * t;
@@ -204,6 +215,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let sporeThick = u.zoom_params.w * 0.5;
         if (d > 0.1) {
             accumDens += sporeThick * 0.02 * (1.0 / (1.0 + d * d));
+        }
+        // ── Idea: hyphal sheath. A near miss lays down a tan rind; a hit still
+        // accumulated the rind on the way in, which reads as the cord's wall.
+        if (d > 0.008 && d < 0.22) {
+            accumSheath += (0.22 - d) * 0.07;
         }
 
         if (d < 0.005 || t > maxT) { break; }
@@ -220,6 +236,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let n = calcNormal(p);
         let res = map(p);
         let granule = g_granule;
+        let vesicle = g_vesicle;
         let wound = g_wound;
         let compartment = g_compartment;
         let distToThread = res.z;
@@ -254,6 +271,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col += vec3<f32>(0.95, 0.85, 0.55) * septumLit * (0.55 + mids * 0.35);
         // Streaming granules glow through the translucent flesh (SSS-weighted).
         col += vec3<f32>(1.0, 0.72, 0.42) * granule * (0.35 + sss * 1.2) * (1.0 + bass * 0.4);
+        col += vec3<f32>(0.95, 0.84, 0.42) * vesicle * (0.45 + sss);
         // Melanin: cut faces brown to dark amber with a thin hot rim.
         col = mix(col, vec3<f32>(0.22, 0.10, 0.03) * (0.6 + dif), wound * 0.8);
         col += vec3<f32>(1.0, 0.45, 0.1) * wound * (1.0 - wound) * 1.6;
@@ -264,8 +282,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let sporeCol = vec3<f32>(0.4, 0.8, 0.5);
     col += sporeCol * min(accumDens, 1.0);
+    col += vec3<f32>(0.42, 0.30, 0.14) * min(accumSheath, 1.2) * 0.55;
 
-    alpha = clamp(alpha + min(accumDens, 1.0) * 0.25 + septumLit * 0.2, 0.04, 1.0);
+    alpha = clamp(alpha + min(accumDens, 1.0) * 0.25 + septumLit * 0.2 + min(accumSheath, 1.0) * 0.15, 0.04, 1.0);
 
     let display = acesToneMap(col);
     let screenUV = fragCoord / dims;
