@@ -5,12 +5,13 @@
 //           Fresnel-rim-lighting, audio-reactive, depth-aware,
 //           upgraded-rgba, mouse-driven
 // Upgraded: 2026-06-28 — Visualist Batch (OkLab + blackbody + Fresnel)
-// Upgraded: 2026-10-19
+// Upgraded: 2026-10-19, 2026-11-28
 // Ideas: peristaltic plasma bolus hinging the scale plates outward;
 //        seam light leaking through the hex gaps, gated by the bolus phase;
 //        scale-edge sputter aurora; magnetotail streamer ribbons;
 //        glass scales transmit the plasma river (§12.2F Fresnel–Schlick + Beer–Lambert chord);
-//        plasma corona in-scatter around the coil (§12.2F soft inverse-square, HG phase)
+//        plasma corona in-scatter around the coil (§12.2F soft inverse-square, HG phase);
+//        scale circuli (growth rings in the hex frame); counter-propagating Alfvén ripple on the magnetotail
 // A packing: display RGBA (ACES); alpha = shell/glow/corona coverage, 0.85 void
 // ----------------------------------------------------------------
 
@@ -299,6 +300,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let seamAmp = 0.25 + 1.6 * bolus;
             let seamCol = blackbody(0.75 + 0.25 * bolus) * (0.6 + 0.8 * n_fbm);
             col += seamCol * seamGate * seamAmp * (plasmaIntensity * 0.4) * (1.0 + treble * 0.5);
+            // ── Idea: scale circuli. Concentric growth rings in the hex plate's
+            // own frame. Face-on glass (low Fresnel) shows them; the seam stays.
+            let circArg = length(q.xy) * 34.0;
+            let circ = pow(0.5 + 0.5 * sin(circArg), 10.0);
+            col += vec3<f32>(1.0, 0.72, 0.28) * circ * (0.08 + 0.14 * bolus) * (1.0 - F);
             // IDEA 3: sputter aurora from charged scale edges.
             let edgeSpark = pow(1.0 - smoothstep(0.0, 0.1, abs(hexD)), 2.0);
             let sputter = pow(0.5 + 0.5 * sin(p.z * 18.0 - time * 11.0 + n_fbm * 5.0), 4.0);
@@ -320,6 +326,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let tail = smoothstep(0.7, 4.0, abs(p.z)) * exp(-abs(length(p.xy) - 1.8) * 8.0);
             let streamer = pow(0.5 + 0.5 * sin(p.z * 6.0 + atan2(p.y, p.x) * 5.0 - time * 5.0), 3.0);
             glow += vec3<f32>(0.25, 0.55, 1.0) * tail * streamer * 0.02 * (1.0 + audioReactivity * 0.8);
+            // ── Idea: counter-propagating Alfvén ripple on the same magnetotail.
+            let alfven = pow(0.5 + 0.5 * sin(-p.z * 3.2 + atan2(p.y, p.x) * 5.0 - time * 2.1), 8.0);
+            glow += vec3<f32>(0.75, 0.4, 1.0) * tail * alfven * 0.015 * (0.6 + mids * 0.7);
         }
 
         t += d * 0.5;

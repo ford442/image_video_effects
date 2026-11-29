@@ -3,12 +3,14 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, raymarched, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-21
+//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28
 //  Ideas: ichor seep along the symbiotic crystal/sinew seam; peristaltic
 //         lub-dub heart-bolus travelling down the sinew artery; furnace
 //         underlight + heat haze from the artery through the labyrinth;
 //         fold-count oxide terraces (fold count as material, 12.2E);
-//         Schlick conductor Fresnel silver rim on grazing terrace walls (12.2F)
+//         Schlick conductor Fresnel silver rim on grazing terrace walls (12.2F);
+//         semilunar heart valve on the artery mouth that parts on each lub-dub;
+//         the beating artery mirrored in the polished bismuth faces
 //  A packing: ACES display RGBA (alpha = surface coverage x fog
 //             transmission + core haze); stateless, no C read
 //  Fix: camera sat inside the infinite sinew cylinder (every ray hit at
@@ -20,6 +22,11 @@
 //       Bindings + struct now come from _prelude.wgsl. Rays that ran out of
 //       steps without landing were shaded as hits (speckle); only a real
 //       landing counts now.
+//  Fix (2026-11-28): the crystal box distance was unsigned (0 everywhere
+//       inside), so most crystal hits had a zero gradient and normalize(0)
+//       drove the shading. Signed box, finer normal step, guarded normalise.
+//       Pointer well overshot the screen (+-5 folded units); now matched to
+//       the view. Its y sign is unchanged: the generative blit flips Y.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -35,6 +42,9 @@ var<private> g_gap: f32;       // [IDEA 1] sinew-minus-crystal distance (folded 
 var<private> g_bolus: f32;     // [IDEA 2] heart-bolus bump at this point of the artery
 var<private> g_sinew: f32;     // [IDEA 3] signed distance to the artery (world units)
 var<private> g_fold: f32;      // [IDEA 4] reflections (abs folds that flipped a sign) this point took in the KIFS loop
+var<private> g_axis: vec2<f32>; // [IDEA 6] artery cross-section coordinates (rotated, warped)
+var<private> g_rim: f32;       // [IDEA 6] visible mouth radius at this angle
+var<private> g_cap: f32;       // [IDEA 6] > 0 on the flat mouth face, < 0 on the side wall
 
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -71,6 +81,55 @@ fn heartBolus(z: f32, t: f32, rate: f32) -> f32 {
     return lub + dub;
 }
 
+// ── Idea 6: semilunar valve. q = mouth-face coordinates in rim radii. Three cusps
+// close along a Y seam at rest; each bolus pushes their free edges apart and the
+// throat shows the next pulses rising up the artery.
+fn semilunarValve(q: vec2<f32>, zMouth: f32, t: f32, rate: f32, bass: f32) -> vec3<f32> {
+    let sector = 2.0943951;                       // 2*pi/3
+    let rn = max(length(q), 1e-4);
+    let er = q / rn;
+    let angle = atan2(q.y, q.x + 1e-6);
+    let phi = (fract((angle + 1.5707963) / sector) - 0.5) * sector;
+    let k = abs(phi) / 1.0471976;                 // 0 cusp belly, 1 commissure
+    let beat = heartBolus(zMouth, t, rate);
+    let open = 0.14 + 0.82 * smoothstep(0.05, 0.85, beat);
+    let free = open * mix(0.36, 0.84, k * k);     // concave triangular orifice
+
+    // Throat: radius reads as depth, so fixed-phase pulses travel outward (up the artery).
+    let depth = clamp(free / max(rn, 0.04) - 1.0, 0.0, 6.0);
+    let ring = heartBolus(zMouth + depth * 0.55, t, rate);
+    let core = exp(-1.6 * rn / free);
+    let throat = mix(vec3<f32>(0.5, 0.07, 0.01), vec3<f32>(1.35, 0.85, 0.35), core)
+        * (0.55 + 0.9 * ring + 0.35 * bass);
+
+    // Cusp membrane: a domed pocket between the free edge (w = 0) and the annulus (w = 1).
+    let span = max(0.88 - free, 0.08);
+    let w = clamp((rn - free) / span, 0.0, 1.0);
+    let flat_k = 1.0 - k * k;
+    let belly = sin(w * 2.7) * flat_k;
+    let slope = clamp(cos(w * 2.7) * 2.7 * flat_k * 0.22 / span, -1.2, 1.2);
+    let nrm = normalize(vec3<f32>(-er * slope, -1.0));
+    let lit = max(dot(nrm, normalize(vec3<f32>(-0.5, -0.62, -0.6))), 0.0);
+    let thin = (1.0 - w) * (1.0 - w);             // furnace shows through the thin free margin
+    var leaf = mix(vec3<f32>(0.30, 0.035, 0.02), vec3<f32>(0.62, 0.19, 0.06), belly) * (0.25 + 1.0 * lit);
+    leaf += vec3<f32>(0.9, 0.30, 0.04) * thin * (0.2 + 0.7 * min(beat, 1.0));
+    leaf *= 0.84 + 0.16 * cos(w * 31.0 + k * k * 5.0);            // circumferential collagen
+    leaf *= 1.0 - 0.75 * smoothstep(0.82, 1.0, k);                // commissure crease
+    let lip = 1.0 - smoothstep(0.0, 0.05, abs(rn - free - 0.015));
+    leaf = mix(leaf, vec3<f32>(1.15, 0.68, 0.26), lip * (1.0 - 0.5 * k));
+    // Nodule of Arantius: the bead at the middle of each free edge.
+    let nodule = 1.0 - smoothstep(0.03, 0.065, length(vec2<f32>(rn - open * 0.36 - 0.04, phi * rn)));
+    leaf = mix(leaf, vec3<f32>(1.3, 0.92, 0.5), nodule);
+
+    var out_col = mix(leaf, throat, 1.0 - smoothstep(free - 0.015, free + 0.012, rn));
+    // Fibrous annulus anchoring the three cusps.
+    let ann = smoothstep(0.85, 0.9, rn);
+    let glint = pow(max(dot(er, vec2<f32>(-0.6, -0.8)), 0.0), 6.0);
+    let collar = vec3<f32>(0.62, 0.33, 0.07) * (0.7 + 0.5 * smoothstep(0.9, 0.98, rn))
+        * (0.85 + 0.15 * cos(angle * 36.0)) + vec3<f32>(1.0, 0.8, 0.45) * glint * 0.7;
+    return mix(out_col, collar, ann);
+}
+
 fn map(p_in: vec3<f32>) -> vec2<f32> {
     var p = p_in;
 
@@ -90,7 +149,10 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     // Mouse interaction - volumetric gravity well
     let mouse_uv = u.zoom_config.yz;
     if (mouse_uv.x > 0.0 && mouse_uv.y > 0.0) {
-        let mouse_pos = vec3<f32>((mouse_uv.x - 0.5) * 5.0, -(mouse_uv.y - 0.5) * 5.0, -2.0);
+        // The generative present flips Y (storage row 0 is the screen bottom) while
+        // zoom_config.z is 0 at the screen top, so y stays negated here.
+        let aspect = u.config.z / max(u.config.w, 1.0);
+        let mouse_pos = vec3<f32>((mouse_uv.x - 0.5) * aspect * 1.8, -(mouse_uv.y - 0.5) * 1.8, -2.0);
         let d2m = length(p - mouse_pos);
         if (d2m < 2.0) {
              let pull = 1.0 - smoothstep(0.0, 2.0, d2m);
@@ -141,7 +203,9 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     let sp_r = length(sp.xy);
 
     // Box SDF for crystal
-    let d_box = length(max(abs(bp) - vec3<f32>(0.5), vec3<f32>(0.0))) / scale;
+    // Fix: signed distance, so a hit inside the solid still has a surface gradient.
+    let q_box = abs(bp) - vec3<f32>(0.5);
+    let d_box = (length(max(q_box, vec3<f32>(0.0))) + min(max(q_box.x, max(q_box.y, q_box.z)), 0.0)) / scale;
     // Fix: the artery bores a lumen through the labyrinth so it is seen running down a channel.
     let crystal_dist = max(d_box, LUMEN_RADIUS - sp_r) * zoom_level * breathe;
 
@@ -164,6 +228,9 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     g_bolus = bolus;
     g_sinew = sinew_dist;
     g_fold = folds;
+    g_axis = sp.xy;
+    g_rim = max(0.3 * bulge - noise, 0.12);
+    g_cap = mouth_cap - (sp_r - 0.3 * bulge);
 
 
     // Combine
@@ -186,15 +253,17 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     return res;
 }
 
-fn getNormal(p: vec3<f32>) -> vec3<f32> {
+fn getNormal(p: vec3<f32>, rd: vec3<f32>) -> vec3<f32> {
     let d = map(p).x;
-    let e = vec2<f32>(0.001, 0.0);
+    // Short step: a longer one straddles the floor() stair jumps and speckles the faces.
+    let e = vec2<f32>(0.0003, 0.0);
     let n = d - vec3<f32>(
         map(p - e.xyy).x,
         map(p - e.yxy).x,
         map(p - e.yyx).x
     );
-    return normalize(n);
+    let len = length(n);
+    return select(-rd, n / max(len, 1e-12), len > 1e-9);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -248,7 +317,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hit = landed;
 
     if (hit) {
-        let n = getNormal(p);
+        let n = getNormal(p, rd);
         let hit_info = map(p); // refresh g_* side channels at the hit (getNormal overwrote them)
         let v = -rd;
         let ndotv = max(dot(n, v), 0.0);
@@ -293,6 +362,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let rr = length(p.xy) / (zoom_level * breathe);
             let core_light = exp(-max(rr - 0.3, 0.0) * 2.2) * facing * (0.3 + 0.9 * g_bolus);
             col += vec3<f32>(1.0, 0.42, 0.1) * core_light;
+
+            // ── Idea 7: the heart in the mirror. Bismuth is a polished metal, so a face reflects the
+            // artery wherever its mirror ray strikes the vessel (closest approach to the z axis,
+            // analytic): a corrugated molten-gold image with the travelling bolus in it.
+            let mr = reflect(rd, n);
+            let along = max(-dot(p.xy, mr.xy) / max(dot(mr.xy, mr.xy), 1e-4), 0.0);
+            let miss = length(p.xy + mr.xy * along) / (zoom_level * breathe);
+            let seen_z = p.z + mr.z * along;
+            let vessel = (1.0 - smoothstep(0.2, 0.36, miss)) * smoothstep(-0.15, 0.15, seen_z - ARTERY_MOUTH_Z);
+            if (vessel > 0.0) {
+                let pulse_seen = heartBolus(seen_z / (zoom_level * breathe), u.config.x,
+                                            0.05 + u.zoom_params.z * 0.6);
+                let ribs = 0.65 + 0.35 * sin(seen_z * 11.0 + miss * 9.0);
+                let gloss = 0.45 + 0.55 * pow(clamp(1.0 - ndotv, 0.0, 1.0), 3.0);
+                let image = mix(vec3<f32>(0.85, 0.22, 0.02), vec3<f32>(1.35, 0.9, 0.35),
+                                clamp(pulse_seen + (1.0 - miss / 0.36) * 0.35, 0.0, 1.0))
+                    * ribs * (0.55 + 0.8 * pulse_seen + 0.35 * bass);
+                col = mix(col, image, vessel * gloss * exp(-along * 0.2));
+            }
         } else {
             // Sinew (Liquid Gold)
             let gold = vec3<f32>(1.0, 0.7, 0.2);
@@ -304,6 +392,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // when a pulse arrives there.
             let mouth = smoothstep(0.35, 0.0, p.z - ARTERY_MOUTH_Z);
             col += vec3<f32>(1.0, 0.45, 0.08) * g_bolus * (0.6 + bass) * (1.0 + 1.5 * mouth);
+
+            // ── Idea 6: the mouth face is a three-cusp valve (side wall keeps the molten gold).
+            let on_cap = smoothstep(-0.015, 0.025, g_cap);
+            if (on_cap > 0.0) {
+                let valve = semilunarValve(g_axis / g_rim, ARTERY_MOUTH_Z / (zoom_level * breathe),
+                                           u.config.x, 0.05 + u.zoom_params.z * 0.6, bass);
+                col = mix(col, valve, on_cap);
+            }
         }
 
         // Ambient Occlusion
