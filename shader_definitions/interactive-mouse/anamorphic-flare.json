@@ -2,7 +2,7 @@
   "id": "anamorphic-flare",
   "name": "Anamorphic Flare",
   "url": "shaders/anamorphic-flare.wgsl",
-  "description": "Generates a cinematic horizontal lens flare centered on the mouse position.",
+  "description": "Generates a cinematic horizontal lens flare centered on the mouse position. The streak splits into fine cylinder-element hairlines, and dust on the front element glows as soft oval motes where the flare light reaches it.",
   "params": [
     {
       "id": "width",

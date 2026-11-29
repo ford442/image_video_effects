@@ -8,8 +8,9 @@
 //  By: Agent CB-26
 // ═══════════════════════════════════════════════════════════════════
 //  Raymarches a 4D quaternion Julia set through hyperbolic Poincaré
-//  Upgraded: 2026-09-11, 2026-11-01
-//  Ideas: photo albedo on Julia hit; horocycle fog; hyperboloid-perspective rays (Poincare disk compresses toward the rim); Snell refraction of the photo with Cauchy-split RGB
+//  Upgraded: 2026-09-11, 2026-11-01, 2026-11-29
+//  Ideas: photo albedo on Julia hit; horocycle fog; hyperboloid-perspective rays (Poincare disk compresses toward the rim); Snell refraction of the photo with Cauchy-split RGB; warp-and-weft orbit-trap threads (§12.2E); closest-approach dream halo
+//  Rescue (2026-11-29): the camera spread was ~4x the pixel position with no aspect correction, so the Julia body was a speck and all four sliders moved under 2% of pixels (FRAMING); the distance estimate overshot from far outside the set, so the body had vanished by Zoom 0.9 (Zoom now scales the camera spread, identical at the default); bass multiplied absolute time, so the drift teleported under audio (it now scales the drift amplitude)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -46,6 +47,24 @@ fn quaternionJuliaDE(p: vec3<f32>, c: vec4<f32>) -> f32 {
     return 0.5 * r * log(r) / max(dr, 0.001);
 }
 
+// ── Idea 5 helper: the same quaternion orbit the DE walks, trapped against the q.x ("warp") and q.y
+// ("weft") hyperplanes. Returns the closest approach to each.
+fn quaternionJuliaTrap(p: vec3<f32>, c: vec4<f32>) -> vec2<f32> {
+    var q = vec4<f32>(p, 0.0);
+    var trap = vec2<f32>(1e9, 1e9);
+    for (var i: i32 = 0; i < 12; i = i + 1) {
+        q = quaternionMul(q, q) + c;
+        if (dot(q, q) > 256.0) { break; }
+        trap = min(trap, abs(q.xy));
+    }
+    return trap;
+}
+
+// Step-hue cosine palette shared by the surface, the threads and the halo
+fn dreamPalette(hue: f32) -> vec3<f32> {
+    return 0.5 + 0.5 * cos(6.28318 * (hue + vec3<f32>(0.0, 0.33, 0.67)));
+}
+
 // ═══ CHUNK: toneMapACES (from spec-quaternion-julia) ═══
 fn toneMapACES(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
@@ -74,6 +93,14 @@ fn hyperbolicTranslate(z: vec2<f32>, t: vec2<f32>) -> vec2<f32> {
     return num / safeDen;
 }
 
+// Lateral camera spread. HEAD spread ray origin and direction across the full disk coordinate, which
+// put the whole set inside a few percent of the frame.
+const FRAMING: f32 = 0.28;
+const ZOOM_REF: f32 = 2.75; // set-coordinate scale of the march (HEAD's value at the default Zoom)
+// Quaternion Julia radius for this c orbit is < 1.55; the halo reaches HALO_REACH past it.
+const SET_RADIUS: f32 = 1.55;
+const HALO_REACH: f32 = 0.6;
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let res = u.config.zw;
@@ -83,7 +110,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let time = u.config.x;
     let coord = vec2<i32>(i32(gid.x), i32(gid.y));
 
-    let zoom = mix(1.5, 4.0, u.zoom_params.x);
+    // Zoom sets the apparent size through the camera spread; the march itself stays at ZOOM_REF.
+    // (HEAD scaled the set's coordinates instead: from far out the quaternion DE overshoots, so by
+    // Zoom 0.9 every ray jumped clean over the body and it vanished.)
+    let sizeZoom = mix(1.5, 4.0, u.zoom_params.x);
+    let zoom = ZOOM_REF;
     let morphSpeed = mix(0.1, 1.0, u.zoom_params.y);
     let colorCycles = mix(0.5, 3.0, u.zoom_params.z);
     let detail = mix(6.0, 12.0, u.zoom_params.w);
@@ -102,21 +133,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hasAudio = arrayLength(&plasmaBuffer) > 0u;
     let bass = select(0.0, plasmaBuffer[0].x, hasAudio);
     let audioReactivity = 1.0 + bass * 0.3;
+    // Bass widens the drift. (HEAD multiplied absolute time by it: a phase jump on every level change.)
     let t = vec2<f32>(
-        cos(time * 0.2 * audioReactivity) * intensity * 0.3,
-        sin(time * 0.3 * audioReactivity) * intensity * 0.3
-    );
+        cos(time * 0.2) * intensity * 0.3,
+        sin(time * 0.3) * intensity * 0.3
+    ) * audioReactivity;
     let translated = hyperbolicTranslate(centered, t);
 
     // Camera setup in hyperbolic-warped space
-    var ro = vec3<f32>(translated * 1.5, -2.5);
+    // Camera footprint: aspect-correct (the body was stretched with the frame) and framed by FRAMING.
+    let camSpread = vec2<f32>(res.x / max(res.y, 1.0), 1.0) * FRAMING * (sizeZoom / ZOOM_REF);
+    var ro = vec3<f32>(translated * camSpread * 1.5, -2.5);
     // 2026-11 Idea 1: hyperboloid-perspective rays. HEAD moved only the ray ORIGIN through the disk;
     // directions were a plain pinhole. The hyperboloid-model spatial coordinate of a Poincare point p
     // is p / (1 - |p|^2) (up to a constant); here p / (1 - 0.8|p|^2), equal to HEAD near the centre,
     // so the scene compresses toward the rim the way a Poincare disk does.
     let diskP = translated;
     let hypScale = 1.0 / max(1.0 - 0.8 * dot(diskP, diskP), 0.15);
-    var rd = normalize(vec3<f32>(diskP * hypScale, 1.0));
+    var rd = normalize(vec3<f32>(diskP * camSpread * hypScale, 1.0));
 
     // Mouse orbit
     if (isMouseDown) {
@@ -150,18 +184,32 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var t_dist = 0.0;
     var hit = false;
     var steps = 0;
+    var nearest = 1e9; // closest approach in set units (Idea 6)
+
+    // Bounding sphere: rays that pass wider than the set plus its halo never march; others stop at the
+    // far side instead of walking to t = 10. Marching still starts at t = 0, so the hits are unchanged.
+    let bound = (SET_RADIUS + HALO_REACH) / zoom;
+    let along = dot(ro, rd);
+    let missDist2 = max(dot(ro, ro) - along * along, 0.0);
+    let reachable = missDist2 < bound * bound;
+    let tFar = min(-along + sqrt(max(bound * bound - missDist2, 0.0)), 10.0);
 
     for (var i: i32 = 0; i < 48; i = i + 1) {
+        if (!reachable) { break; }
         let p = ro + rd * t_dist;
-        let d = quaternionJuliaDE(p * zoom, c) / zoom;
+        let de = quaternionJuliaDE(p * zoom, c);
+        nearest = min(nearest, de);
+        let d = de / zoom;
         if (d < 0.001) {
             hit = true;
             steps = i;
             break;
         }
-        if (t_dist > 10.0) { break; }
+        if (t_dist > tFar) { break; }
         t_dist = t_dist + d;
     }
+    // A ray that used all 48 steps without leaving the sphere is stuck in the crumbled surface
+    let stalled = reachable && !hit && t_dist <= tFar;
 
     var col = vec3<f32>(0.0);
     var alpha = 0.0;
@@ -179,11 +227,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let spec = pow(max(dot(reflect(-lightDir, n), -rd), 0.0), 32.0);
         let ao = 1.0 - f32(steps) / 48.0;
         let hue = f32(steps) / detail + time * 0.05 * colorCycles;
-        let baseColor = vec3<f32>(
-            0.5 + 0.5 * cos(6.28318 * (hue + 0.0)),
-            0.5 + 0.5 * cos(6.28318 * (hue + 0.33)),
-            0.5 + 0.5 * cos(6.28318 * (hue + 0.67))
-        );
+        let baseColor = dreamPalette(hue);
         // 2026-11 Idea 2: Snell refraction of the photo (HEAD: a pseudo-offset uv + n.xy * 0.08).
         // refract() bends the view ray through the surface; Cauchy-split IORs (1.43 / 1.45 / 1.48) send
         // R, G, B through slightly different directions. Total internal reflection returns the zero
@@ -196,6 +240,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let photoB = textureSampleLevel(readTexture, u_sampler, clamp(uv + rfB.xy * 0.12, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
         let photo = vec3<f32>(photoR, photoG, photoB);
         col = mix(photo * (diff * 0.7 + 0.3) * ao, baseColor * (diff * 0.7 + 0.3) * ao, 0.35) + vec3<f32>(spec * 0.5);
+
+        // ── Idea 5: warp-and-weft orbit-trap threads (§12.2E) ────────
+        // Where the orbit grazes a q-space hyperplane a thread surfaces on the body; the two families
+        // take opposite phases of the step palette, so the surface reads as woven over the photo.
+        let trap = quaternionJuliaTrap(p * zoom, c);
+        let warp = exp(-trap.x * 40.0);
+        let weft = exp(-trap.y * 40.0);
+        let threadCol = (dreamPalette(hue + 0.18) * warp + dreamPalette(hue + 0.68) * weft) / max(warp + weft, 1e-4);
+        // Faded where the march needed many steps (grazing, crumbled parts), where veins would be confetti.
+        let weave = clamp(max(warp, weft), 0.0, 1.0) * smoothstep(0.35, 0.75, ao);
+        col = mix(col, threadCol * (0.45 + diff * 0.9), weave * 0.8);
         alpha = 1.0;
     } else {
         let hyperDist = hyperbolicDist(centered);
@@ -211,9 +266,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col = mix(col, photoBg, hFog * 0.45 * (1.0 - alpha));
     col *= colorEnhancement;
 
+    // ── Idea 6: closest-approach dream halo ─────────────────────────
+    // The march already measures how near every missed ray came. That distance becomes a halo in the
+    // step palette around the body, thinning into the horocycle fog. Windowed to zero both at
+    // HALO_REACH and before the bounding sphere, so it has no cut-off edge.
+    let reachFade = smoothstep(bound, bound * 0.72, sqrt(missDist2));
+    let floorG = exp(-HALO_REACH * 6.0);
+    let halo = max(exp(-max(nearest, 0.0) * 6.0) - floorG, 0.0) / (1.0 - floorG)
+             * reachFade * (1.0 - alpha) * (1.0 - hFog * 0.6)
+             * select(1.0, 0.3, stalled); // keep unconverged pinholes from lighting up
+    let haloHue = time * 0.05 * colorCycles + clamp(nearest, 0.0, 1.0) * 8.0 / detail;
+    col = col * (1.0 - halo * 0.35) + dreamPalette(haloHue) * halo * 0.85;
+
     let display = toneMapACES(col);
     let finalColor = mix(display, vec3<f32>(0.0), 1.0 - edgeThreshold);
-    let finalAlpha = mix(hFog * 0.35, 1.0, alpha) * edgeThreshold;
+    let finalAlpha = max(mix(hFog * 0.35, 1.0, alpha), halo * 0.85) * edgeThreshold;
     let outCol = vec4<f32>(finalColor, finalAlpha);
 
     textureStore(writeTexture, gid.xy, outCol);
