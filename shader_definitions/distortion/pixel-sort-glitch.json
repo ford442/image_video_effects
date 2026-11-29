@@ -7,7 +7,7 @@
     "audio-reactive",
     "upgraded-rgba"
   ],
-  "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence.",
+  "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence. In Horizontal and Vertical modes a few hashed line bands sort over four times the span; some lines let bright run ends drip on into the protected darks with a fading tail (horizontally in Angular mode).",
   "params": [
     {
       "id": "threshold",

@@ -3,7 +3,7 @@
   "name": "Fractal Image Surf",
   "category": "distortion",
   "url": "shaders/fractal-image-surf.wgsl",
-  "description": "The photo surfs a morph of Julia, Mandelbrot, and Burning Ship. Orbit-trap veins light the closest approach, and the interior lake holds the picture still.",
+  "description": "The photo surfs a morph of Julia, Mandelbrot, and Burning Ship. Orbit-trap veins light the closest approach, and the interior lake holds the picture still. Swell crests roll in toward the set, refracting the photo into a spray prism where they break, and faint ripple rings spread across the lake.",
   "params": [
     {
       "name": "Iterations",
