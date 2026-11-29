@@ -47,9 +47,9 @@ Only koch is restored here. The commit title mentions rotate/float errors, so ch
 - `textureLoad(readDepthTexture, coord)` with a canvas-sized depth texture (resources.ts) reads a crop below render scale 1; fixed in
   crystalline-shatter only. Fork B's grep says ~240 other shaders match the pattern (not audited).
 
-## Gates (final tree, uncommitted)
+## Gates (final tree)
 - verify:shaders:fix 11/11 (removed koch from prelude_migration pending)
 - npm run build ok; test:ci 233 files, 2125 passed + 1 skipped; verify:toolchain-foundation 13/13
 - upgrades:record: 9 upgraded; optical-flow-tracer recorded as hygiene
-- NOT run: verify:clean-tree (needs a committed tree) -> run `npm run build && npm run verify:clean-tree` after committing, before push
+- On the committed tree e33a138a: verify:shaders (no --fix) 11/11, build ok, verify:clean-tree clean; origin/main still 2cc2164c
 - Final renders (t=4, t=17, 10 files): NaN 0, no validation errors
