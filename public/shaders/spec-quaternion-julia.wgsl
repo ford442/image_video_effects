@@ -1,13 +1,19 @@
 // ═══════════════════════════════════════════════════════════════════
 //  spec-quaternion-julia
 //  Category: generative
-//  Features: quaternion, 4D, raymarching, fractal, audio-reactive
+//  Features: quaternion, 4D, raymarching, fractal, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
 //  Chunks From: chunk-library (hash22)
 //  Created: 2026-04-18
 //  By: Agent 3C — Spectral Computation Pioneer
-//  Upgraded: 2026-07-26 (Batch 16 — Optimizer pass), 2026-11-01
-//  Ideas (2026-11): hyperplane slice drift (the 3-D cut slides through the 4-D set via w0); DE cone soft shadow
+//  Upgraded: 2026-07-26 (Batch 16 — Optimizer pass), 2026-11-01, 2026-11-29
+//  Ideas: hyperplane slice drift (the 3-D cut slides through the 4-D set via w0); DE cone soft shadow;
+//         equipotential shells (§12.2E smooth iteration count); five-tap DE ambient occlusion (§12.2E step-count AO)
+//  Rescue (2026-11-29): the first march step overshot INTO the set (about half the default hit pixels were
+//    accepted at negative distance; the body vanished at Zoom 1) — steps are now bounded outside the
+//    bounding sphere; integer step-count hue gave rainbow salt-and-pepper — now the smooth escape count;
+//    a vertical drag pitched the view ray but not the camera (body left the frame); background alpha
+//    rose away from the body.
 //  A packing: raw HDR colour in A (no reader), ACES on writeTexture
 // ═══════════════════════════════════════════════════════════════════
 //  4D Quaternion Julia Set Raymarched
@@ -24,6 +30,9 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// |q| bound of the filled set for every c this shader can build: (1 + sqrt(1 + 4|c|)) / 2 <= 1.6.
+const JULIA_BOUND: f32 = 1.65;
 
 fn hash22(p: vec2<f32>) -> vec2<f32> {
     var p3 = fract(vec3<f32>(p.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -64,6 +73,20 @@ fn quaternionJuliaDE(p: vec3<f32>, c: vec4<f32>, iters: i32, w0: f32) -> vec2<f3
     let dr = length(dq);
     let dist = 0.5 * r * log(r) / max(dr, 0.001);
     return vec2<f32>(dist, trap);
+}
+
+// Continuous escape count (Green's-function potential) of the degree-2 map: the integer part is the
+// iteration the orbit leaves |q| = 16, the fraction removes the step between iterations.
+fn quaternionJuliaCount(p: vec3<f32>, c: vec4<f32>, iters: i32, w0: f32) -> f32 {
+    var q = vec4<f32>(p, w0);
+    for (var i: i32 = 0; i < iters; i = i + 1) {
+        q = quaternionMul(q, q) + c;
+        let r2 = dot(q, q);
+        if (r2 > 256.0) {
+            return f32(i) + 1.0 - log2(max(0.5 * log(r2) / log(16.0), 1.0));
+        }
+    }
+    return f32(iters);
 }
 
 // Classic IQ cosine palette: a + b*cos(2*pi*(c*t+d)).
@@ -127,6 +150,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             ro.y,
             -ro.x * sy + ro.z * cy
         );
+        // Rescue: HEAD pitched rd only, so a vertical drag aimed the camera off the body.
+        ro = vec3<f32>(ro.x, ro.y * cx - ro.z * sx, ro.y * sx + ro.z * cx);
         rd = vec3<f32>(
             rd.x * cy + rd.z * sy,
             rd.y,
@@ -178,7 +203,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             break;
         }
         if (t_dist > 10.0) { break; }
-        t_dist = t_dist + d;
+        // Rescue: far from the set the DE over-estimates, and HEAD's first step landed inside it.
+        // Outside the bounding sphere a step may not pass the sphere itself.
+        let outside = length(p) - JULIA_BOUND / zoom;
+        t_dist = t_dist + select(d, min(d, outside + 0.02), outside > 0.0);
     }
 
     var col = vec3<f32>(0.0);
@@ -214,9 +242,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         shadow = clamp(shadow, 0.0, 1.0);
         let fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
 
+        // ── Idea 4: five-tap DE ambient occlusion (§12.2E step-count AO) ─
+        // Where the estimator reports less clearance than the probe distance along the normal,
+        // another lobe is close: the creases between lobes lose ambient light.
+        var occ = 0.0;
+        var weight = 1.0;
+        var weightSum = 0.0;
+        for (var ai: i32 = 1; ai <= 5; ai = ai + 1) {
+            let h = 0.016 * f32(ai);
+            let clearance = quaternionJuliaDE((p + n * h) * zoom, c, iters, w0).x / zoom;
+            // An open surface reads clearance of about h / 2 from this estimator.
+            occ = occ + clamp(1.0 - 2.0 * clearance / h, 0.0, 1.0) * weight;
+            weightSum = weightSum + weight;
+            weight = weight * 0.75;
+        }
+        let crease = 1.0 - 0.55 * occ / weightSum;
+
         // IQ cosine palette keyed on the minimum orbit-trap distance
         // over the whole march — classic Julia glow bands.
-        let hue = f32(steps) / detailHue + time * 0.05 * colorCycles;
+        // Rescue: iteration colouring uses the continuous escape count just off the surface
+        // (HEAD used the integer march step count, which is noise from pixel to pixel).
+        let surfCount = quaternionJuliaCount((p + n * 0.04) * zoom, c, iters, w0);
+        // 5 is the typical count there, so the body keeps its HEAD base hue and only tips and creases drift.
+        let hue = (surfCount - 5.0) / detailHue + time * 0.05 * colorCycles;
         let trapKey = clamp(trapMin * 0.35, 0.0, 1.0);
         let baseColor = iqCosinePalette(trapKey * colorCycles + hue);
 
@@ -224,10 +272,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let glow = exp(-trapMin * 3.0);
         let glowColor = iqCosinePalette(trapKey * colorCycles + hue + 0.15);
 
-        col = baseColor * (diff * mix(0.35, 1.0, shadow) * 0.7 + 0.3) * ao
-            + glowColor * glow * 0.6
+        col = baseColor * (diff * mix(0.35, 1.0, shadow) * 0.7 + 0.3) * ao * crease
+            + glowColor * glow * 0.6 * crease
             + vec3<f32>(spec * 0.5 * shadow)
-            + baseColor * fresnel * 0.25;
+            + baseColor * fresnel * 0.25 * crease;
         alpha = 1.0;
     } else {
         // Background: sample input image distorted, plus a faint halo of
@@ -236,8 +284,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         col = textureSampleLevel(readTexture, u_sampler, bgUV, 0.0).rgb * 0.3;
         let halo = exp(-orbitTrap * 6.0);
         col = col + iqCosinePalette(clamp(trapMin * 0.35, 0.0, 1.0) * colorCycles) * halo * 0.25;
-        // Contract fix: alpha must stay within [0,1] in rgba32float.
-        alpha = clamp(orbitTrap / 10.0, 0.0, 1.0);
+
+        // ── Idea 3: equipotential shells (§12.2E smooth iteration count) ─
+        // The escape potential at the ray's closest point to the origin: thin shells at each
+        // integer level are the level sets that wrap every Julia set, and they follow the
+        // slice, pinching and swelling with the body. Levels crowd toward the surface, so the
+        // line contrast fades out before it aliases.
+        let perigee = ro + rd * max(-dot(ro, rd), 0.0);
+        let level = quaternionJuliaCount(perigee * zoom, c, iters, w0);
+        let tri = abs(fract(level) - 0.5) * 2.0;           // 1 on a level, 0 between two
+        let shell = pow(tri, 5.0) * smoothstep(0.9, 1.5, level) * (1.0 - smoothstep(4.0, 6.0, level));
+        let shellTint = iqCosinePalette(level * 0.19 * colorCycles + time * 0.05 * colorCycles);
+        col = col + shellTint * shell * exp(-orbitTrap * 1.6) * 0.3;
+
+        // Rescue: HEAD's orbitTrap / 10 grew away from the body. Alpha is now the
+        // brightness the background pixel actually contributes.
+        alpha = clamp(max(col.r, max(col.g, col.b)) * 2.5, 0.0, 1.0);
     }
 
     // Blue-noise-ish dither to hide banding in the tonemapped gradients.
