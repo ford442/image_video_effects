@@ -50,15 +50,15 @@ exponent warp 1.17 · 1.15, mycelium 1.29 · 1.22, neural web 1.15 · 1.31, edge
    resonance spacing slider is double-scaled; cosmic pointer pinwheel; neuro lattice very bright at Audio Reactivity 3
    with loud audio.
 
-## Gates (tree merged with main 676bb857)
+## Gates (tree merged with main 547abed1)
 - `npm run verify:shaders`: 11/11 · `npm run build`: ok · `npm run verify:clean-tree`: ok ·
   `npm run verify:toolchain-foundation`: 13/13
-- `npm run test:ci`: 2123 passed, 1 skipped, 2 failed — both `RendererManager` device-loss recovery cases; 56/56 when that
-  file runs alone (known load flake); the batch changes nothing under `src/`.
+- `npm run test:ci`: 233/233 files, 2125 passed, 1 skipped. An earlier run on the 676bb857 merge had two
+  `RendererManager` device-loss failures (known load flake; 56/56 alone); the batch changes nothing under `src/`.
 - Before the merge: coordinator extreme-input sweep, 40 renders (min/max sliders, held pointer, ripples, loud audio,
   t=0 / t=300, square size): 0 NaN, 0 validation errors. The ten WGSL files did not change in the merge.
-- Merge conflict only in `public/shader-search-index.json`: took main's copy, overlaid this batch's entries, regenerated
-  (1419 entries, all embeddings reused).
+- First merge (676bb857) conflicted only in `public/shader-search-index.json`: took main's copy, overlaid this batch's entries, regenerated
+  (1419 entries, all embeddings reused). The second merge (547abed1) was clean.
 - Saved `params` identical on all ten. No new writes to extraBuffer or dataTextureB. No new §12.2 row appears on more
   than one file.
 - `upgrades:record --ids=…`: ten recorded. Thumbnails are stale until refreshed on a GPU machine.
