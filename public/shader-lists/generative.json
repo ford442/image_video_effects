@@ -2281,7 +2281,7 @@
       "bioluminescent",
       "liquid"
     ],
-    "description": "A hyper-magnetic temporal liquid entity that pulses and spikes to an unseen quantum beat, blending dark metallic spikes with internal bioluminescent ethereal light. Needle tips end in droplets, and a current sheet glows between the equatorial clock ticks.",
+    "description": "A hyper-magnetic temporal liquid entity that pulses and spikes to an unseen quantum beat, blending dark metallic spikes with internal bioluminescent ethereal light. Needle tips end in droplets, and a current sheet glows between the equatorial clock ticks. The needles root on the core and stand tallest under the lit hour, each strike pinches off a glowing droplet, and studio softboxes mirror in the black fluid.",
     "workgroup_size": [
       16,
       16,
@@ -3800,7 +3800,7 @@
       "audio-reactive",
       "collapse"
     ],
-    "description": "A colossal liquid-metal monolith whose surface forms readable magnetic glyphs under strong bass, then collapses into chaotic auroral breakup on treble. Mouse drag rotates an external magnetic field that sculpts the ferrofluid in real time. The aurora clings to the spiked surface as a sheath, co-winds with the Magnetic Twist and gathers at the mouse pole, and spike crests throw an aurora-tinted corona. A stable red arc sits at one latitude, and black-aurora lanes cut through the curtains.",
+    "description": "A colossal liquid-metal monolith whose surface forms readable magnetic glyphs under strong bass, then collapses into chaotic auroral breakup on treble. Mouse drag rotates an external magnetic field that sculpts the ferrofluid in real time. The aurora clings to the spiked surface as a sheath, co-winds with the Magnetic Twist and gathers at the mouse pole, and spike crests throw an aurora-tinted corona. A stable red arc sits at one latitude, and black-aurora lanes cut through the curtains. The liquid metal mirrors the curtains, and dipole field lines comb glyph loops across its face, cut deeper by bass.",
     "workgroup_size": [
       16,
       16,
@@ -5375,7 +5375,7 @@
       "audio",
       "music"
     ],
-    "description": "Massive concrete architecture in an atmospheric void.",
+    "description": "Massive concrete architecture in an atmospheric void. Seen from among the pillars: haze burns brightest toward the Sun Angle, distant masses cool to blue-grey, and scattered bays deep in the floor reveals are lit from inside.",
     "workgroup_size": [
       16,
       16,
@@ -16912,7 +16912,7 @@
     "supportsDepth": true,
     "supportsDof": false,
     "updated": true,
-    "description": "Basal cleavage sheen now catches the broad crystal faces while treble micro-serrations sharpen the later hopper-fold generations. Upper ledges cast step shadows down the stairs, and fresh-cleave fronts sweep past, stripping the oxide to bare silver before the film regrows."
+    "description": "Basal cleavage sheen now catches the broad crystal faces while treble micro-serrations sharpen the later hopper-fold generations. Upper ledges cast step shadows down the stairs, and fresh-cleave fronts sweep past, stripping the oxide to bare silver before the film regrows. Square growth spirals step the oxide film across each face, and the incandescent melt lights the downward faces from below."
   },
   {
     "name": "Hyperdimensional Plasma Loom",
@@ -19197,7 +19197,7 @@
       "mouse-driven",
       "chromatic"
     ],
-    "description": "A broadcast control-room overlay: video preview, VU meters, waveform and vector scopes, scanlines and a blinking LIVE tally. A running HH:MM:SS:FF timecode, a lower-third strap that wipes in, and tape-dropout tears on bass hits.",
+    "description": "A broadcast control-room overlay: video preview, VU meters, waveform and vector scopes, scanlines and a blinking LIVE tally. A running HH:MM:SS:FF timecode, a lower-third strap that wipes in, and tape-dropout tears on bass hits. The waveform monitor traces the programme's real luma on a 0-100 IRE graticule and the vectorscope plots its chroma against 75% colour-bar targets and the skin-tone line. Instruments sit on dark bezels; only their emitted light is ACES tone-mapped, so the video is not re-graded.",
     "workgroup_size": [
       16,
       16,
@@ -19208,7 +19208,12 @@
     "updated": true,
     "id": "gen-live-studio-tab",
     "url": "shaders/gen-live-studio-tab.wgsl",
-    "features": [],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "temporal-feedback",
+      "upgraded-rgba"
+    ],
     "params": [
       {
         "id": "scanline_intensity",
@@ -24627,7 +24632,7 @@
       "hex-grid",
       "depth-aware"
     ],
-    "description": "A colossal biomechanical cosmic tortoise raymarched from smooth-union SDF anatomy — ellipsoid body, six capsule limbs with a swimming gait, head and tail — fused to a chrono-glass shell intersected with a distance-LOD KIFS pocket dimension. The shell carries a hex-scute tessellation whose seams burn with treble-fed prismatic emissive, growth annuli and hawksbill amber mottling, while the abyssal quantum sea below drifts with mote fields and engine ripple rings. Time slider sets the chrono phase, Evolution Speed scales the march budget and time, Audio Reactivity drives breath/gait/emissive from live plasma bands, Brightness is the ACES exposure. Real depth, soft shadows, semantic alpha.",
+    "description": "A colossal biomechanical cosmic tortoise raymarched from smooth-union SDF anatomy — ellipsoid body, six capsule limbs with a swimming gait, head and tail — fused to a chrono-glass shell intersected with a distance-LOD KIFS pocket dimension. The shell carries a hex-scute tessellation whose seams burn with treble-fed prismatic emissive, growth annuli and hawksbill amber mottling, while the abyssal quantum sea below drifts with mote fields and engine ripple rings. Time slider sets the chrono phase, Evolution Speed scales the march budget and time, Audio Reactivity drives breath/gait/emissive from live plasma bands, Brightness is the ACES exposure. Real depth, soft shadows, semantic alpha. Amber eyes blink with a sweeping third eyelid, and each flipper stroke sheds a sparkling blue bioluminescent wake.",
     "workgroup_size": [
       16,
       16,
@@ -30323,7 +30328,7 @@
   },
   {
     "name": "Symbiotic Bismuth-Crystal Dragon-Core",
-    "description": "A hyper-intricate, continuously folding bismuth fractal labyrinth that breathes and pulses like a colossal, ancient techno-organic heart core. Each crystal terrace now carries its own oxide-film colour (by how many folds it took) with silver metal glinting on grazing step walls; the four sliders drive Zoom / Complexity / Breathing / Iridescence again.",
+    "description": "A hyper-intricate, continuously folding bismuth fractal labyrinth that breathes and pulses like a colossal, ancient techno-organic heart core. Each crystal terrace now carries its own oxide-film colour (by how many folds it took) with silver metal glinting on grazing step walls; the four sliders drive Zoom / Complexity / Breathing / Iridescence again. The artery mouth is now a three-cusp heart valve that parts on each lub-dub to show the next pulses rising up the throat, and polished faces mirror the beating vessel.",
     "id": "gen-symbiotic-bismuth-crystal-dragon-core",
     "type": "generative",
     "category": "generative",
@@ -31805,7 +31810,7 @@
       "thin-film",
       "iridescent"
     ],
-    "description": "A hyper-dimensional, translucent crystalline lotus flower continuously blooming and fracturing around a gravitational singularity. Upgraded with thin-film iridescence on the vitreous petals, per-petal cell color variation, symmetry-folded radial vein inlays pulsing with the music, an event-horizon core with photon ring, 3-point lighting with ambient occlusion, chromatic dispersion, ACES filmic tonemapping and real depth output.",
+    "description": "A hyper-dimensional, translucent crystalline lotus flower continuously blooming and fracturing around a gravitational singularity. Upgraded with thin-film iridescence on the vitreous petals, per-petal cell color variation, symmetry-folded radial vein inlays pulsing with the music, an event-horizon core with photon ring, 3-point lighting with ambient occlusion, chromatic dispersion, ACES filmic tonemapping and real depth output. The core carries lotus receptacle carpel pits on a golden-angle spiral inside a crown of stamens, and its light pipes through the glass petals to their rims and dew beads (Refraction Index sets how much stays trapped).",
     "workgroup_size": [
       16,
       16,
@@ -33173,7 +33178,7 @@
     "id": "interactive_neural_swarm",
     "name": "Neural Swarm",
     "url": "shaders/interactive_neural_swarm.wgsl",
-    "description": "Agent-based neural network visualization with signal propagation, connection weights, and emergent activation patterns. Axons are myelinated with saltatory node hops, synaptic boutons flare on arrival, and somas grow dendritic spines.",
+    "description": "Agent-based neural network visualization with signal propagation, connection weights, and emergent activation patterns. Axons are myelinated with saltatory node hops, synaptic boutons flare on arrival, and somas grow dendritic spines. Receiving somas sum the incoming spikes, one neuron in five is inhibitory (cyan terminals), and a cool refractory wake trails each hop.",
     "tags": [
       "neural",
       "network",

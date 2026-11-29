@@ -4,12 +4,16 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-10-17
-//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes
+//  Upgraded: 2026-10-17, 2026-11-28
+//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface
 //  A packing: ACES display RGBA
+//  Fix (2026-11-28): the pointer's magnetic pole was mirrored vertically in
+//       Generative mode.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: x=Spike Length, y=Aurora Intensity, z=Magnetic Twist, w=Fluid Metallic
+
+const MARCH_STEPS: i32 = 150;
 
 // Utils
 fn rot(a: f32) -> mat2x2<f32> {
@@ -76,14 +80,15 @@ fn fieldFrame(p_in: vec3<f32>) -> vec3<f32> {
 // Fix: HEAD added zoom_config.w * 8.0 to the angle, which teleported the pole 8 rad on press/release.
 fn magPole() -> vec3<f32> {
     let mx = (u.zoom_config.y - 0.5) * 12.0;
-    let my = (u.zoom_config.z - 0.5) * 12.0;
+    let my = (0.5 - u.zoom_config.z) * 12.0; // pointer y is 0 at the screen top, world y is up
     let mouseAngle = u.config.x * 1.2;
     let mousePole = vec3<f32>(mx, my, 0.0);
     return vec3<f32>(mousePole.x * cos(mouseAngle) - mousePole.z * sin(mouseAngle), mousePole.y, mousePole.x * sin(mouseAngle) + mousePole.z * cos(mouseAngle));
 }
 
-// Map function for the monolith. .x = SDF, .y = spike crest factor 0..1 (Idea 3)
-fn map(p_in: vec3<f32>) -> vec2<f32> {
+// Map function for the monolith. .x = SDF, .y = spike crest factor 0..1 (Idea 3),
+// .z = distance to the un-spiked box (lower-bounds the march outside the spikes)
+fn map(p_in: vec3<f32>) -> vec3<f32> {
     // Magnetic twist
     let p = fieldFrame(p_in);
 
@@ -113,14 +118,24 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     let crest = pow(max(1.0 - n, 0.0), 8.0);
     let spikes = crest * spikeLength;
 
+    let boxD = d1;
     d1 -= spikes;
 
     // Idea 3: hand the crest factor to the shading pass (HEAD returned a constant material ID)
-    return vec2<f32>(d1, crest);
+    return vec3<f32>(d1, crest, boxD);
 }
 
-fn calcNormal(p: vec3<f32>) -> vec3<f32> {
-    let e = vec2<f32>(0.005, 0.0);
+// Longest spike anywhere this frame (map()'s spikeLength with the pole term at its peak)
+fn spikeReach() -> f32 {
+    let bass = plasmaBuffer[0].x;
+    let treble = plasmaBuffer[0].z;
+    let glyphForm = smoothstep(0.4, 0.85, bass) * (1.0 - treble * 0.8);
+    let chaos = treble * 1.8 + plasmaBuffer[0].y * 0.3;
+    return max(u.zoom_params.x * (0.7 + bass * 2.2 * glyphForm) + 0.6 + u.zoom_config.w * 0.8 - chaos * 0.4, 0.0);
+}
+
+fn calcNormal(p: vec3<f32>, eps: f32) -> vec3<f32> {
+    let e = vec2<f32>(eps, 0.0);
     return normalize(vec3<f32>(
         map(p + e.xyy).x - map(p - e.xyy).x,
         map(p + e.yxy).x - map(p - e.yxy).x,
@@ -199,16 +214,32 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var hit = false;
     var crest = 0.0;
 
-    for(var i=0; i<100; i++) {
-        let p = ro + rd * t;
-        let d = map(p);
+    // Rescue: HEAD stepped 0.5 * d on a field far steeper than a unit SDF and
+    // accepted any d < 0.002, so rays jumped through the thin crests and shaded
+    // points inside the body: the surface read as static. Jump safely to the
+    // spike shell, creep inside it, and bisect back to the surface on overshoot.
+    let reach = spikeReach();
+    var tPrev = 0.0;
+    for(var i=0; i<MARCH_STEPS; i++) {
+        let d = map(ro + rd * t);
         if(d.x < 0.002) {
             hit = true;
             crest = d.y;
+            if (d.x < 0.0) {
+                var lo = tPrev;
+                var hi = t;
+                for (var k = 0; k < 5; k++) {
+                    let mid = 0.5 * (lo + hi);
+                    let m = map(ro + rd * mid);
+                    if (m.x < 0.0) { hi = mid; crest = m.y; } else { lo = mid; }
+                }
+                t = hi;
+            }
             break;
         }
         if(t > tMax) { break; }
-        t += d.x * 0.5; // slow down for spikes
+        tPrev = t;
+        t += max(d.z - reach, clamp(d.x * 0.3, 0.008, 0.07));
     }
 
     var col = vec3<f32>(0.0);
@@ -216,7 +247,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Monolith shading
     if(hit) {
         let p = ro + rd * t;
-        let n = calcNormal(p);
+        // Rescue: sample the normal no finer than a pixel (HEAD's fixed 0.005
+        // sparkled wherever the crests are narrower than the pixel footprint)
+        let n = calcNormal(p, max(0.005, t / (1.2 * res.y)));
         let v = -rd;
 
         // Lighting
@@ -235,9 +268,34 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let baseCol = vec3<f32>(0.05, 0.05, 0.08); // Dark chrome
         let metal = u.zoom_params.w;
 
+        // ── Idea 1 (2026-11-28): aurora mirrored in the liquid metal ────
+        // The reflected ray meets the same sky the volume pass draws: the
+        // height-graded tint, folded into curtains, and the red arc's latitude.
+        let refl = reflect(rd, n);
+        let skyY = p.y + refl.y * 2.5;
+        let azim = atan2(refl.z, refl.x);
+        let curtain = pow(0.5 + 0.5 * sin(azim * 5.0 + skyY * 0.4 + 2.0 * sin(skyY * 1.7 - u.config.x * 1.3)), 3.0);
+        let arc = exp(-abs(abs(skyY) - 2.35) * 3.0);
+        let sky = (auroraTint(vec3<f32>(p.x, skyY, p.z)) * curtain + vec3<f32>(0.85, 0.12, 0.08) * arc)
+            * u.zoom_params.y;
+
         col = baseCol * (dif1 + dif2 * 0.5);
         col += vec3<f32>(1.0) * spe1 * metal;
-        col = mix(col, vec3<f32>(0.5, 0.8, 1.0), fresnel * metal);
+        col = mix(col, vec3<f32>(0.5, 0.8, 1.0) * 0.4 + sky, fresnel * metal);
+        col += sky * metal * 0.22;
+
+        // ── Idea 2 (2026-11-28): dipole flux-line glyphs ────────────────
+        // Magnetised ferrofluid combs along the field: grooves and polished
+        // ridges follow the field lines rho^2 / r^3 of a dipole lying across the
+        // mouse pole (axis x, in the twisted field frame, so the loops wind with
+        // the pillar). Readable at rest, cut deepest when bass forms the glyphs.
+        let fq = fieldFrame(p) - magPole();
+        let r2 = max(dot(fq, fq), 0.05);
+        let flux = dot(fq.yz, fq.yz) / (r2 * sqrt(r2));
+        let band = abs(fract(log(flux + 0.02) * 3.2 - u.config.x * 0.15) - 0.5) * 2.0;
+        let carve = 0.65 + 0.35 * smoothstep(0.35, 0.8, bass) * (1.0 - treble * 0.7);
+        col *= 1.0 - (1.0 - smoothstep(0.15, 0.55, band)) * 0.8 * carve;
+        col += auroraTint(p) * smoothstep(0.7, 0.95, band) * carve * metal * 0.42;
 
         // Idea 3: spike-tip corona — crests discharge in the local aurora colour, brighter at grazing angles.
         // Replaces HEAD's tip glow, which read u.config.y (click count) as audio and grew with every click.

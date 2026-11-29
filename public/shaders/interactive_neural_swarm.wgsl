@@ -2,31 +2,30 @@
 //  interactive_neural_swarm.wgsl - Neural Network Swarm Visualization (Batch 18)
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-11-28
 //  Ideas: myelinated axons with saltatory node hops; synaptic bouton arrival flare;
-//         dendritic spines breathing with activation
+//         dendritic spines breathing with activation; synaptic summation on the
+//         receiving soma with Dale's-principle inhibitory neurons; refractory wake
+//         behind the saltatory spike
 //  A packing: ACES display RGB + max activation in A.a (C unused)
 //
 //  Role: Interactivist
 //  Techniques:
 //    - Agent-based neural swarm (particles = neurons, hash-placed topology)
-//    - Curl-noise drift field (divergence-free organic motion, per neuron)
+//    - Curl of smooth value noise (bounded divergence-free drift, per neuron)
 //    - O(N^2) proximity connection weights with dynamic modulation
 //    - Signal propagation: traveling pulses along axons + click wavefronts
-//    - Spring-dampered mouse attractor (persistent state in extraBuffer)
+//    - Pointer attractor (stateless: the engine clears extraBuffer[133..] per frame)
 //    - Honest audio: bass = global energy, per-neuron FFT bins = activation
 //    - Honest depth from neuron proximity / signal strength (never constant)
 //
-//  State layout (extraBuffer safe zone [133..255] only):
-//    [133..134] attractor position    [135..136] attractor velocity
-//    [137]      attractor init flag
-//
-//  Audio map (plasmaBuffer, read-only):
-//    [0].x           = bass -> global activation energy
-//    [1 + (i%8)].x   = per-neuron FFT bin -> per-neuron activation
+//  Audio map (read-only):
+//    plasmaBuffer[0].x            = bass -> global activation energy
+//    extraBuffer[7 + (i%8)*12]    = per-neuron FFT bin -> per-neuron activation
 //
 //  Engine uniform truth: config = [time, rippleCount, resW, resH]
 //    zoom_config = [time, mouseX, mouseY, mouseDown] (w is a BUTTON, not audio)
+//    mouseY / ripple y are 0 at the screen top = the HIGHEST storage row here
 //
 //  Target: 4.8★ rating
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -40,12 +39,12 @@ const TAU: f32 = 6.28318530718;
 const MYELIN_NODES: f32 = 6.0;     // [idea 1] nodes of Ranvier per axon
 const SPINE_COUNT: i32 = 5;        // [idea 3] dendritic spines per soma
 
-// extraBuffer safe zone [133..255]: spring-dampered mouse attractor state
-const ATTRACT_X: i32 = 133;
-const ATTRACT_Y: i32 = 134;
-const ATTRACT_VX: i32 = 135;
-const ATTRACT_VY: i32 = 136;
-const ATTRACT_INIT: i32 = 137;
+const INHIBITORY_SHARE: f32 = 0.2; // [idea 4] Dale's principle: ~1 neuron in 5
+
+// Per-invocation cache: positions are reused by every pair, and each soma
+// collects the spikes arriving from lower-indexed afferents before it is drawn.
+var<private> nPos: array<vec2<f32>, 40>;
+var<private> nPsp: array<f32, 40>;
 
 fn hash2(p: vec2<f32>) -> f32 {
     return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453);
@@ -56,12 +55,21 @@ fn smoothFalloff(d: f32, radius: f32) -> f32 {
     return pow(max(1.0 - x * x, 0.0), 2.0);
 }
 
-// Divergence-free curl of the hash field: organic flow without sinks/sources
+// Divergence-free curl of smooth value noise (analytic gradient): organic flow
+// without sinks/sources. HEAD differenced the raw white-noise hash, so every
+// frame threw each neuron to an unrelated place, mostly off screen.
 fn curlNoise2(p: vec2<f32>) -> vec2<f32> {
-    let e = 0.01;
-    let n1 = hash2(p + vec2<f32>(e, 0.0)) - hash2(p - vec2<f32>(e, 0.0));
-    let n2 = hash2(p + vec2<f32>(0.0, e)) - hash2(p - vec2<f32>(0.0, e));
-    return vec2<f32>(n2, -n1) / (2.0 * e);
+    let i = floor(p);
+    let f = fract(p);
+    let s = f * f * (3.0 - 2.0 * f);
+    let ds = 6.0 * f * (1.0 - f);
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    let k = a - b - c + d;
+    let grad = ds * vec2<f32>((b - a) + k * s.y, (c - a) + k * s.x);
+    return vec2<f32>(grad.y, -grad.x);
 }
 
 // Generate neuron positions — hash placement preserved VERBATIM (topology
@@ -79,7 +87,7 @@ fn getNeuronPos(i: i32, time: f32, mousePos: vec2<f32>) -> vec2<f32> {
     let flowP = vec2<f32>(baseX, baseY) * 3.0 + vec2<f32>(time * 0.07, -time * 0.05);
     let drift = curlNoise2(flowP) * 0.03;
 
-    // Mouse attraction (neurons cluster near the spring-dampered attractor)
+    // Mouse attraction (neurons cluster near the pointer)
     let toMouse = mousePos - vec2<f32>(baseX, baseY);
     let attraction = toMouse * 0.2 * smoothstep(0.5, 0.0, length(toMouse));
 
@@ -117,15 +125,18 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// Half-maximum at radius/3, zero past ~2.3 radii (HEAD's half-maximum sat at
+// radius/10, which drew each soma about one pixel wide).
 fn glow(uv: vec2<f32>, center: vec2<f32>, intensity: f32, radius: f32) -> f32 {
-    let dist = length(uv - center);
-    return intensity / (1.0 + dist * dist * 100.0 / (radius * radius));
+    let d = uv - center;
+    let g = 1.0 / (1.0 + dot(d, d) * 9.0 / (radius * radius));
+    return intensity * max(g - 0.02, 0.0) / 0.98;
 }
 
 // Neon HSV ramp driven by activation level
 fn activationColor(activation: f32, baseHue: f32) -> vec3<f32> {
     let hue = baseHue + activation * 0.2;
-    let sat = 0.8 + activation * 0.2;
+    let sat = min(0.8 + activation * 0.2, 1.0); // > 1 made channels negative
     let val = 0.5 + activation * 0.5;
     let c = val * sat;
     let x = c * (1.0 - abs(fract(hue * 6.0) * 2.0 - 1.0));
@@ -158,6 +169,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let uv = vec2<f32>(global_id.xy) / resolution;
     let time = u.config.x;
+    // Pixel distances are measured in height units so somas and rings are round.
+    // Topology (positions, connection radius) stays in uv, as before.
+    let asp = vec2<f32>(resolution.x / resolution.y, 1.0);
+    let q = uv * asp;
 
     // ── Sliders (saved-preset contract: zoom_params.x/y/z/w) ──────────────
     let connectionThreshold = u.zoom_params.x;        // param1: visibility gate
@@ -168,36 +183,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Honest audio (plasmaBuffer FFT, not the mouse button) ─────────────
     let bass = clamp(plasmaBuffer[0].x, 0.0, 2.0);
     let clickPulse = u.zoom_config.w;                 // mouse-DOWN: stimulus only
-    let rawMouse = u.zoom_config.yz;
-
-    // ── Spring-dampered mouse attractor (extraBuffer safe zone) ───────────
-    // Thread (0,0) integrates a critically-damped spring toward the raw mouse
-    // so the stimulus source glides instead of teleporting between clicks.
-    if (global_id.x == 0u && global_id.y == 0u) {
-        var pos = vec2<f32>(extraBuffer[ATTRACT_X], extraBuffer[ATTRACT_Y]);
-        var vel = vec2<f32>(extraBuffer[ATTRACT_VX], extraBuffer[ATTRACT_VY]);
-        if (extraBuffer[ATTRACT_INIT] < 0.5) {
-            pos = rawMouse;
-            vel = vec2<f32>(0.0);
-        }
-        let omega = 8.0;
-        let dt = 0.016;
-        let accel = omega * omega * (rawMouse - pos) - 2.0 * omega * vel;
-        vel += accel * dt;
-        pos += vel * dt;
-        extraBuffer[ATTRACT_X] = pos.x;
-        extraBuffer[ATTRACT_Y] = pos.y;
-        extraBuffer[ATTRACT_VX] = vel.x;
-        extraBuffer[ATTRACT_VY] = vel.y;
-        extraBuffer[ATTRACT_INIT] = 1.0;
-    }
-    let mousePos = vec2<f32>(extraBuffer[ATTRACT_X], extraBuffer[ATTRACT_Y]);
+    // Generative output is presented bottom-up (storage row 0 is the bottom of
+    // the screen) while pointer and click y are 0 at the top: flip them.
+    let mousePos = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
 
     // Network Density is honest now: it gates the ACTIVE neuron count (20..40),
     // not just downstream brightness.
     let activeNeurons = i32(mix(20.0, f32(MAX_NEURONS), networkDensity));
 
+    for (var i: i32 = 0; i < activeNeurons; i = i + 1) {
+        nPos[i] = getNeuronPos(i, time, mousePos);
+    }
+
     var color = vec3<f32>(0.02, 0.02, 0.04);
+    // Widest on-axon feature: node halos, or the bouton flare's whole support
+    let axonReach = max(0.012, glowRadius * 1.42);
 
     // Ambient neural mist: faint hash dither so the void never reads flat
     let mist = hash2(floor(uv * 24.0) + vec2<f32>(floor(time * 0.5)));
@@ -212,15 +212,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[ri];
         let age = time - rp.z;
         if (age > 0.0 && age < 4.0) {
-            let dist = length(uv - rp.xy);
+            let dist = length(q - vec2<f32>(rp.x, 1.0 - rp.y) * asp);
             let front = age * 0.65;
-            rippleWave += exp(-pow((dist - front) * 18.0, 2.0)) * exp(-age * 1.6);
+            let off = (dist - front) * 18.0;
+            rippleWave += exp(-off * off) * exp(-age * 1.6);
         }
     }
 
     // Attractor stimulus ring: louder with bass, sharper while the button is held
-    let mouseSignal = signalWave(uv, mousePos, time, signalSpeed);
-    color += vec3<f32>(0.3, 0.6, 1.0) * abs(mouseSignal) * (0.4 + bass * 0.6 + clickPulse * 0.5);
+    let mouseSignal = signalWave(q, mousePos * asp, time, signalSpeed);
+    color += vec3<f32>(0.3, 0.6, 1.0) * abs(mouseSignal) * (0.25 + bass * 0.4 + clickPulse * 0.5);
     color += vec3<f32>(0.5, 0.9, 1.0) * rippleWave * 0.8;
 
     // proximityField accumulates neuron proximity + signal strength per pixel;
@@ -229,11 +230,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var maxActivation = 0.0;
 
     for (var i: i32 = 0; i < activeNeurons; i = i + 1) {
-        let pos = getNeuronPos(i, time, mousePos);
-        let neuronGlow = glow(uv, pos, 1.0, glowRadius);
+        let pos = nPos[i];
+        let qp = pos * asp;
+        let neuronGlow = glow(q, qp, 1.0, glowRadius);
 
         // Per-neuron activation: attractor proximity + bass energy + own FFT bin
-        let bin = plasmaBuffer[1u + u32(i) % 8u].x;
+        let bin = clamp(extraBuffer[7u + (u32(i) % 8u) * 12u], 0.0, 1.0);
         let toMouse = length(pos - mousePos);
         let baseActivation = smoothstep(0.3, 0.0, toMouse);
         let activation = baseActivation + bass * 0.5 + bin * 0.4 + rippleWave * 0.3;
@@ -241,7 +243,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
         // Soma glow + activation halo ring (radius breathes with activation)
         let neuronColor = activationColor(activation, f32(i) / f32(MAX_NEURONS));
-        let somaDist = length(uv - pos);
+        let somaDist = length(q - qp);
         let halo = smoothFalloff(somaDist, glowRadius * 4.0 * (1.0 + activation)) * 0.15 * activation;
         color += neuronColor * neuronGlow * (0.5 + activation);
         color += neuronColor * halo;
@@ -250,42 +252,74 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // [idea 3] Dendritic spines: short tapered spokes at hashed angles that
         // reach further as the neuron activates (dendrites "listening").
         let spineLen = glowRadius * (2.2 + activation * 1.6);
-        let spineSeed = hash2(vec2<f32>(f32(i) * 7.31, 2.9)) * TAU;
-        for (var k: i32 = 0; k < SPINE_COUNT; k = k + 1) {
-            let a = spineSeed + f32(k) * TAU / f32(SPINE_COUNT) + sin(time * 0.7 + f32(k) * 1.9 + f32(i)) * 0.25;
-            let tip = pos + vec2<f32>(cos(a), sin(a)) * spineLen;
-            let sd = segDist(uv, pos, tip);
-            let width = mix(0.0026, 0.0006, sd.y);
-            let spine = smoothstep(width, 0.0, sd.x) * smoothstep(0.25, 0.45, sd.y);
-            color += neuronColor * spine * (0.25 + activation * 0.35);
-            proximityField += spine * 0.2;
+        if (somaDist < spineLen + 0.004) {
+            let spineSeed = hash2(vec2<f32>(f32(i) * 7.31, 2.9)) * TAU;
+            for (var k: i32 = 0; k < SPINE_COUNT; k = k + 1) {
+                let a = spineSeed + f32(k) * TAU / f32(SPINE_COUNT) + sin(time * 0.7 + f32(k) * 1.9 + f32(i)) * 0.25;
+                let tip = qp + vec2<f32>(cos(a), sin(a)) * spineLen;
+                let sd = segDist(q, qp, tip);
+                let width = mix(0.0026, 0.0006, sd.y);
+                let spine = smoothstep(width, 0.0, sd.x) * smoothstep(0.25, 0.45, sd.y);
+                color += neuronColor * spine * (0.25 + activation * 0.35);
+                proximityField += spine * 0.2;
+            }
         }
+
+        // ── Idea 4: synaptic summation. Spikes landing now from this soma's
+        // afferents add up (inhibitory ones subtract). Net excitation throws a
+        // membrane ring that widens as it decays; net inhibition hyperpolarises
+        // the soma: it dims inside a cool halo.
+        let psp = nPsp[i];
+        if (abs(psp) > 0.001 && somaDist < glowRadius * 2.4) {
+            let amp = clamp(abs(psp) * 1.8, 0.0, 1.5);
+            let ringR = glowRadius * (0.45 + 0.7 * (1.0 - clamp(abs(psp), 0.0, 1.0)));
+            let ring = smoothstep(0.005, 0.0, abs(somaDist - ringR));
+            if (psp > 0.0) {
+                color += mix(neuronColor, vec3<f32>(1.0, 0.97, 0.85), 0.7) * (ring + neuronGlow) * amp;
+                proximityField += ring * amp * 0.5;
+            } else {
+                color *= 1.0 - clamp(amp, 0.0, 0.75) * smoothstep(ringR, ringR * 0.4, somaDist);
+                color += vec3<f32>(0.15, 0.3, 1.0) * ring * amp;
+            }
+        }
+
+        let inhibitory = hash2(vec2<f32>(f32(i) * 5.17, 9.3)) < INHIBITORY_SHARE;
+        let synapseSign = select(1.0, -1.0, inhibitory);
 
         // Draw connections to nearby neurons (O(N^2) pairing preserved)
         for (var j: i32 = i + 1; j < activeNeurons; j = j + 1) {
-            let pos2 = getNeuronPos(j, time, mousePos);
+            let pos2 = nPos[j];
             let strength = connectionStrength(pos, pos2, time);
 
             if (strength > connectionThreshold * 0.5) {
+                // Spike timing is a property of the pair, not of the pixel.
+                let hopPhase = fract(time * signalSpeed * 0.45 + hash2(vec2<f32>(f32(i), f32(j))));
+                let hopIdx = floor(hopPhase * (MYELIN_NODES + 1.0));
+                let arrival = select(0.0, 1.0, hopIdx >= MYELIN_NODES) * (1.0 - fract(hopPhase * (MYELIN_NODES + 1.0)));
+                nPsp[j] += synapseSign * arrival * strength;
+
                 // Distance to the axon segment
-                let pa = uv - pos;
-                let ba = pos2 - pos;
-                let h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-                let dist = length(pa - ba * h);
+                let qp2 = pos2 * asp;
+                let seg = segDist(q, qp, qp2);
+                let h = seg.y;
+                let dist = seg.x;
+                if (dist > axonReach) { continue; }
+                let ba = qp2 - qp;
 
                 let connectionGlow = smoothstep(0.005, 0.0, dist) * strength;
 
                 // Action potential traveling along the axon; click wavefronts
                 // passing through the web amplify it (signal propagation).
+                // Gated to the axon: without it every pulse striped the screen.
                 let alongLine = h;
                 let signal = sin(alongLine * 10.0 - time * signalSpeed * 3.0 + f32(i));
                 let webBoost = 1.0 + rippleWave * 1.5;
-                let signalGlow = smoothstep(0.1, 0.0, abs(signal - alongLine)) * strength * webBoost;
+                let signalGlow = smoothstep(0.1, 0.0, abs(signal - alongLine)) * smoothstep(0.007, 0.0, dist) * strength * webBoost;
 
                 let connectionColor = mix(
                     vec3<f32>(0.3, 0.5, 0.8),
                     vec3<f32>(0.8, 0.3, 0.6),
-                    activation
+                    clamp(activation, 0.0, 1.0)
                 );
 
                 color += connectionColor * connectionGlow * 0.3;
@@ -296,23 +330,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 // spike hops node to node (saltatory conduction) rather than
                 // gliding: hopPhase advances continuously, the lit node steps.
                 let nodeIdx = round(h * MYELIN_NODES);
-                let nodePos = pos + ba * (nodeIdx / MYELIN_NODES);
-                let nodeD = length(uv - nodePos);
+                let nodePos = qp + ba * (nodeIdx / MYELIN_NODES);
+                let nodeD = length(q - nodePos);
                 let nodeBead = smoothstep(0.0045, 0.0, nodeD) * strength;
-                let hopPhase = fract(time * signalSpeed * 0.45 + hash2(vec2<f32>(f32(i), f32(j))));
-                let hopIdx = floor(hopPhase * (MYELIN_NODES + 1.0));
                 let hopLit = select(0.0, 1.0, nodeIdx == hopIdx) * webBoost;
                 color += connectionColor * nodeBead * 0.35;
                 color += vec3<f32>(1.0, 0.95, 0.8) * smoothstep(0.009, 0.0, nodeD) * hopLit * strength * (0.6 + bass * 0.5);
 
+                // ── Idea 5: refractory wake. The two nodes the spike has just
+                // left are still recovering (cool, fading), which is why a
+                // saltatory impulse can only run one way.
+                let behind = (hopIdx - nodeIdx + MYELIN_NODES + 1.0) % (MYELIN_NODES + 1.0);
+                let refractory = select(0.0, 1.0, behind == 1.0) + select(0.0, 0.45, behind == 2.0);
+                color += vec3<f32>(0.22, 0.12, 1.0) * smoothstep(0.011, 0.002, nodeD) * refractory * strength * 0.9;
+
                 // [idea 2] Synaptic bouton: terminal knob just short of the
                 // receiving soma that flares as the spike reaches the last node.
-                let boutonPos = pos + ba * 0.9;
-                let boutonD = length(uv - boutonPos);
-                let arrival = select(0.0, 1.0, hopIdx >= MYELIN_NODES) * (1.0 - fract(hopPhase * (MYELIN_NODES + 1.0)));
+                // Inhibitory terminals (idea 4) are cyan.
+                let boutonPos = qp + ba * 0.9;
+                let boutonD = length(q - boutonPos);
                 let bouton = smoothstep(0.006, 0.0, boutonD) * strength;
-                let flare = glow(uv, boutonPos, arrival * strength, glowRadius * 0.6);
-                color += mix(connectionColor, vec3<f32>(1.0, 0.85, 0.95), 0.5) * (bouton * 0.4 + flare * 0.9);
+                let flare = glow(q, boutonPos, arrival * strength, glowRadius * 0.6);
+                let terminalCol = select(mix(connectionColor, vec3<f32>(1.0, 0.85, 0.95), 0.5),
+                                         vec3<f32>(0.1, 0.95, 0.85), inhibitory);
+                color += terminalCol * (bouton * 0.4 + flare * 0.9);
                 proximityField += nodeBead * 0.3 + hopLit * nodeBead + flare * 0.5;
             }
         }
@@ -323,7 +364,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color *= 1.0 + networkPulse * networkDensity * 0.3;
 
     // Tone mapping (ACES on display) + vignette
-    color = acesToneMap(color * 0.9);
+    color = acesToneMap(max(color, vec3<f32>(0.0)) * 0.9);
     color *= 1.0 - length(uv - 0.5) * 0.3;
 
     // ── Honest depth: derived from neuron proximity / signal strength ─────
