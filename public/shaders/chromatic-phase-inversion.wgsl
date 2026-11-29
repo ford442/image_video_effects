@@ -3,9 +3,9 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: Mackie lines (Sabattier); pointer phase-lock; depth parallax ghosts; solarization fold; depth-sweep inversion front; phase-front isolines
-//  A packing: (phR, phG, phB, pointer lock weight) phase state — no reader (diagnostic only)
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: Mackie lines (Sabattier); pointer phase-lock; depth parallax ghosts; solarization fold; depth-sweep inversion front; phase-front isolines; latent image (exact C of last frame's phase); print-out silver warmth
+//  A packing: (phR, phG, phB, pointer lock weight) phase state, read back as the latent image. writeTexture is ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: x=PhaseSpeed, y=GhostOff, z=InvDepth, w=Coherence
@@ -215,9 +215,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let frontPos  = fract(t * 0.12 * (1.0 + audioBass * 0.6));
     let frontDist = (1.0 - depth) - frontPos;
     let frontW    = exp(-frontDist * frontDist / 0.0025) * (1.0 - lockW);
-    let phR = mix(mix(phR0, 1.0 - phR0, frontW), lockPh, lockW);
-    let phG = mix(mix(phG0, 1.0 - phG0, frontW), lockPh, lockW);
-    let phB = mix(mix(phB0, 1.0 - phB0, frontW), lockPh, lockW);
+    let phRsnap = mix(mix(phR0, 1.0 - phR0, frontW), lockPh, lockW);
+    let phGsnap = mix(mix(phG0, 1.0 - phG0, frontW), lockPh, lockW);
+    let phBsnap = mix(mix(phB0, 1.0 - phB0, frontW), lockPh, lockW);
+    // ── Idea: latent image. A stores (phR, phG, phB, lock) and the next frame
+    // reads it as C. The oscillators chase last frame's phase the way an
+    // emulsion develops. A held lock stays a contact print: no lag.
+    let latent = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let lag = 0.34 * (1.0 - lockW);
+    let phR = mix(phRsnap, latent.x, lag);
+    let phG = mix(phGsnap, latent.y, lag);
+    let phB = mix(phBsnap, latent.z, lag);
     let ghostAmt = ghostOff * parallax * (1.0 - lockW);
 
     // ── Per-channel spatial offsets (ghost displacement) ─────────────────
@@ -332,6 +340,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     outR += iso.r * 0.35 * scanline;
     outG += iso.g * 0.35 * scanline;
     outB += iso.b * 0.35 * scanline;
+
+    // ── Idea: print-out silver. Fully reversed emulsion prints warm.
+    // Amount is the mean channel phase (0 positive, 1 negative).
+    let reversal = clamp((phR + phG + phB) / 3.0, 0.0, 1.0);
+    let warmLuma = dot(vec3<f32>(outR, outG, outB), vec3<f32>(0.299, 0.587, 0.114));
+    let warm = vec3<f32>(0.95, 0.62, 0.28);
+    outR = mix(outR, outR * 0.55 + warm.r * warmLuma, reversal * 0.32);
+    outG = mix(outG, outG * 0.55 + warm.g * warmLuma, reversal * 0.32);
+    outB = mix(outB, outB * 0.55 + warm.b * warmLuma, reversal * 0.32);
 
     // Beat flash on strong beats
     let isBeat = step(0.7, audioBass);

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-21
-//  Ideas: Stromgren-sphere ionization stratification around the mouse O-star (R_s ~ (Q/n^2)^(1/3); [OIII] core, H-alpha shell, [SII] front, n^2 recombination glow); interstellar dust lanes with 1/lambda extinction that redden background stars plus photoevaporated bright rims on globule faces toward the star; PDR skin (UV/PAH layer just outside R_s); EGGs / cometary globules with tails pointing away from the star; blackbody star colour (§12.2F Rayleigh/blackbody) reddened by the same dust; Airy-disc star PSF with diffraction spikes on the brightest stars (§12.2F Airy disc)
+//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28
+//  Ideas: Stromgren-sphere ionization stratification around the mouse O-star (R_s ~ (Q/n^2)^(1/3); [OIII] core, H-alpha shell, [SII] front, n^2 recombination glow); interstellar dust lanes with 1/lambda extinction that redden background stars plus photoevaporated bright rims on globule faces toward the star; PDR skin (UV/PAH layer just outside R_s); EGGs / cometary globules with tails pointing away from the star; blackbody star colour (§12.2F Rayleigh/blackbody) reddened by the same dust; Airy-disc star PSF with diffraction spikes on the brightest stars (§12.2F Airy disc); dust-scattered blue continuum on star-facing dust outside the H II region; stellar-wind bow shock stood off the Stromgren radius
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -293,6 +293,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 * smoothstep(0.48, 0.62, dustRaw) * smoothstep(Rs * 1.3, Rs * 0.6, dist);
     emission += vec3<f32>(1.0, 0.55, 0.45) * rimFace * 0.8 * (1.0 + bass * 0.3);
     emission += (oiii * 0.6 + hAlpha * 0.4) * shellGlow * 0.9;
+
+    // ── Idea: dust-scattered continuum. The dust that reddens by extinction
+    // also scatters blue on the star-facing face, outside the ionized volume.
+    let facing = clamp((dustRaw - dustTowardStar) * 14.0, 0.0, 1.0) * smoothstep(0.48, 0.62, dustRaw);
+    let reflected = facing * (1.0 - ionized);
+    emission += vec3<f32>(0.42, 0.62, 1.0) * reflected * 0.5 * (0.55 + mids * 0.25);
+
+    // ── Idea: bow shock. The O-star's wind stands a thin arc off the
+    // Stromgren radius already computed for this pixel's density.
+    let drift = vec2<f32>(cos(time * 0.17), sin(time * 0.13));
+    let shockR = length(p - (mousePos + drift * 0.22)) - Rs * 1.45;
+    let bow = exp(-shockR * shockR * 90.0) * smoothstep(0.15, 0.4, nLocal);
+    emission += vec3<f32>(0.62, 0.82, 1.0) * bow * 0.55 * (0.55 + bass * 0.35);
 
     // Idea 1 — PDR skin: thin UV/PAH layer just outside the Stromgren radius.
     let pdrX = (dist - Rs) / max(Rs * 0.055, 0.001);

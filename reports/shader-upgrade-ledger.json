@@ -2742,7 +2742,7 @@
       ]
     },
     "chromatic-phase-inversion": {
-      "hash": "dfc7ef53df8c7cf7",
+      "hash": "78b5dbe7b7d857c1",
       "history": [
         {
           "event": "upgraded",
@@ -2759,6 +2759,14 @@
           "prev_hash": "e54413627d196886",
           "commit": "121dc739",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "78b5dbe7b7d857c1",
+          "prev_hash": "dfc7ef53df8c7cf7",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -5451,7 +5459,7 @@
       ]
     },
     "gen-alien-flora-ecosystem": {
-      "hash": "ef54c1a020431562",
+      "hash": "6fd5c952a51890fc",
       "history": [
         {
           "event": "upgraded",
@@ -5460,6 +5468,14 @@
           "prev_hash": "2bb391498a064da2",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "6fd5c952a51890fc",
+          "prev_hash": "ef54c1a020431562",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -6989,7 +7005,7 @@
       ]
     },
     "gen-cybernetic-plasma-orchid-nexus": {
-      "hash": "7be9491a8649c1c3",
+      "hash": "be358971c63ff2d5",
       "history": [
         {
           "event": "upgraded",
@@ -7006,6 +7022,14 @@
           "prev_hash": "43bba7c406298470",
           "commit": "96263e0a",
           "note": "2026-10-17 opus/batch-02 (claude opus): 2 native ideas each, cards in agents/swarm-outputs/claude-2026-10-17-opus-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "be358971c63ff2d5",
+          "prev_hash": "7be9491a8649c1c3",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -10459,7 +10483,7 @@
       ]
     },
     "gen-photonic-crystal-brain": {
-      "hash": "11c57fdbb814370e",
+      "hash": "c39678266ffa9e19",
       "history": [
         {
           "event": "upgraded",
@@ -10476,6 +10500,14 @@
           "prev_hash": "b1584dff44374310",
           "commit": "586d036b",
           "note": "2026-11-08 opus/batch-18 living-organism nine (second/third pass + rescues)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "c39678266ffa9e19",
+          "prev_hash": "11c57fdbb814370e",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -10727,7 +10759,7 @@
       ]
     },
     "gen-prismatic-cyber-auroral-manta-swarm": {
-      "hash": "415e7c6fceb51689",
+      "hash": "606495eea5788d07",
       "history": [
         {
           "event": "upgraded",
@@ -10744,6 +10776,14 @@
           "prev_hash": "104353fa848f5df9",
           "commit": "96263e0a",
           "note": "2026-10-17 opus/batch-02 (claude opus): 2 native ideas each, cards in agents/swarm-outputs/claude-2026-10-17-opus-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "606495eea5788d07",
+          "prev_hash": "415e7c6fceb51689",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -11399,7 +11439,7 @@
       ]
     },
     "gen-sentient-aether-plasma-nebula-moth": {
-      "hash": "f40e76eb28c8abc0",
+      "hash": "ada5f4bbcc471e64",
       "history": [
         {
           "event": "upgraded",
@@ -11408,6 +11448,14 @@
           "prev_hash": "5701f8fbb9c2e520",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "ada5f4bbcc471e64",
+          "prev_hash": "f40e76eb28c8abc0",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -11514,7 +11562,7 @@
       ]
     },
     "gen-sentient-quantum-chrono-leviathan-moth": {
-      "hash": "ed8aabbc8a9d4c47",
+      "hash": "5532e97bbaa54220",
       "history": [
         {
           "event": "upgraded",
@@ -11531,6 +11579,14 @@
           "prev_hash": "47e9db30d3610b4b",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "5532e97bbaa54220",
+          "prev_hash": "ed8aabbc8a9d4c47",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -11764,7 +11820,7 @@
       ]
     },
     "gen-stellar-plasma-ouroboros": {
-      "hash": "ed0fa3acc149c3ee",
+      "hash": "b23bced0d6031ca3",
       "history": [
         {
           "event": "upgraded",
@@ -11781,6 +11837,14 @@
           "prev_hash": "25af580b41795831",
           "commit": "78a300b3",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "b23bced0d6031ca3",
+          "prev_hash": "ed0fa3acc149c3ee",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -12618,7 +12682,7 @@
       ]
     },
     "gen-kimi-nebula": {
-      "hash": "502eab3e82736d82",
+      "hash": "1012b244f95f3b50",
       "history": [
         {
           "event": "upgraded",
@@ -12627,6 +12691,14 @@
           "prev_hash": "c2fdf01543c02d9d",
           "commit": "49395199",
           "note": "2026-11-21 sonnet/batch-50 generative ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-21-sonnet-batch-50/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "1012b244f95f3b50",
+          "prev_hash": "502eab3e82736d82",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },
@@ -24241,7 +24313,7 @@
       ]
     },
     "gen-ethereal-cyber-aurora-mantis-shrine": {
-      "hash": "f7d1ecdb0e458f7e",
+      "hash": "8c260aa7c6c7e795",
       "history": [
         {
           "event": "added",
@@ -24249,6 +24321,14 @@
           "hash": "f7d1ecdb0e458f7e",
           "commit": "753dc86c",
           "note": "2026-11-15 sonnet/batch-37 cloud/glass/ribbon/jelly/kaleido ten (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-15-sonnet-batch-37"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-28T21:58:48.913Z",
+          "hash": "8c260aa7c6c7e795",
+          "prev_hash": "f7d1ecdb0e458f7e",
+          "commit": "0f4990c8",
+          "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
         }
       ]
     },

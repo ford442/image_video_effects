@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: mobuliform chordwise travelling-wave undulation of the pectoral wing disc; manta countershading with dorsal shoulder chevrons and unique ventral spot constellations; ventral gill-arch bioluminescence; ram-ventilation wake ribbons; school barrel-roll wave (a full roll about the swim axis passes manta to manta through the formation); aurora-lit dorsal dapple (the aurora volume's own density lights the disc in its palette)
+//  Upgraded: 2026-10-17, 2026-11-28
+//  Ideas: mobuliform chordwise travelling-wave undulation of the pectoral wing disc; manta countershading with dorsal shoulder chevrons and unique ventral spot constellations; ventral gill-arch bioluminescence; ram-ventilation wake ribbons; school barrel-roll wave (a full roll about the swim axis passes manta to manta through the formation); aurora-lit dorsal dapple (the aurora volume's own density lights the disc in its palette); cephalic lobes that unfurl to feed; gill rakers across the arches
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -173,6 +173,16 @@ fn sdf_manta(p_in: vec3<f32>, time: f32, audio_react: f32, id: f32) -> f32 {
     // Smooth union of parts
     d = smin(d, wing_dist, 0.2);
     d = smin(d, tail_dist, 0.1);
+
+    // ── Idea: cephalic lobes. Two curls sit ahead of the mouth (local +z is
+    // aft) and unfurl as the school feeds. audio_react is the flap's own kick.
+    let feed = smoothstep(0.05, 0.85, audio_react);
+    var cp = p;
+    cp.x = abs(cp.x) - mix(0.22, 0.55, feed);
+    cp.z += mix(1.15, 1.35, feed);
+    cp.y += mix(0.18, 0.0, feed);
+    let ceph = length(cp * vec3<f32>(2.2, 3.4, 1.1)) - 0.16;
+    d = smin(d, ceph, 0.06);
 
     return d;
 }
@@ -491,6 +501,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Chevrons glow faintly with mids
         let chevron_glow = vec3<f32>(0.4, 0.9, 1.0) * skin.a * (0.15 + mids * 0.5);
         let gill_glow = vec3<f32>(0.25, 1.0, 0.75) * gills * (0.25 + mids * 0.55);
+        // ── Idea: gill rakers. A fine transverse comb across the arches already
+        // drawn. Detail, which already sets the arch frequency, tightens the teeth.
+        let raker = pow(max(0.5 + 0.5 * sin(local.z * (40.0 + detail * 16.0) + local.x * 5.0), 0.0), 6.0);
+        let raker_glow = vec3<f32>(0.85, 1.0, 0.7) * gills * raker * (0.35 + treble * 0.4);
+        // Cephalic-lobe skin. Centres match the curls in sdf_manta.
+        let feed = smoothstep(0.05, 0.85, audio_react);
+        let lobeX = abs(abs(local.x) - mix(0.22, 0.55, feed));
+        let lobeZ = local.z + mix(1.15, 1.35, feed);
+        let lobe = exp(-lobeX * lobeX * 18.0) * exp(-lobeZ * lobeZ * 10.0) * smoothstep(0.35, 0.05, abs(local.y));
         let wake_glow = vec3<f32>(0.3, 0.8, 1.0) * wake * (0.25 + bass * 0.45);
 
         // Idea 6: aurora-lit dorsal dapple - the same drifting aurora density
@@ -500,7 +519,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let sky_col = mix(vec3<f32>(0.1, 0.0, 0.8), vec3<f32>(0.0, 0.8, 0.6), smoothstep(-2.0, 2.0, p.y + sky_d));
         let dapple = sky_col * sky_d * smoothstep(-0.1, 0.6, n_local.y) * (0.2 + diff * 0.5) * aurora_intensity * 2.0;
 
-        manta_col += edge_glow + bloom + chevron_glow + gill_glow + wake_glow + dapple;
+        manta_col = mix(manta_col, vec3<f32>(0.72, 0.88, 0.95), lobe * 0.65);
+        manta_col += edge_glow + bloom + chevron_glow + gill_glow + raker_glow + wake_glow + dapple;
 
         // Blend solid object with volumetric background based on transmittance
         // The solid object occludes what's behind it, but is dimmed by what's in front

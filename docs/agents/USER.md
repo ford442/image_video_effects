@@ -39,6 +39,7 @@ _Learn about the person you're helping. Update this as you go._
   - 2026-11-02: sent cursor/batch-35 (Cursor(1)), twelve neon edge and contour shaders (neon-contour-drag through posterize-neon-edges). Notes in `docs/agents/swarm-outputs/cursor-2026-11-02-batch-35/`.
   - 2026-11-19: sent an attractor / field ten by line count (gen-lorenz-attractor through gen-wasm-hls-physarum-swarm, 263–254 lines). `dla-crystals.wgsl` is the single-pass file; the catalog id still runs the multipass graph. Notes in `docs/agents/swarm-outputs/grok-2026-11-19-attractor-field-ten/`.
   - 2026-11-28: sent cursor/batch-59 (cursor/grok), ten dense cosmic and generative fields (stella-orbit through tensor-flow-morphological, 413–282 lines). Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-59/`.
+  - 2026-11-28: sent cursor/batch-60, ten generative plasma, flora, and ouroboros fields (gen-prismatic-cyber-auroral-manta-swarm through gen-photonic-crystal-brain). `gen-kimi-nebula` is `gen_kimi_nebula.wgsl`. Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-60/`.
 
 ## 2026-11-02 — cursor/batch-35 neon edge and contour (12 shaders)
 
@@ -355,6 +356,24 @@ _Learn about the person you're helping. Update this as you go._
   - gamma-ray-burst: synchrotron cooling through the cycle; jet break past 6/jetSpread. The non-compiling IQ clock-ring was removed. Spring kept.
   - gamma-ray-burst-blackbody: blast-wave shell; red cooling afterglow. Bipolar lobes kept.
 - Floor: prelude include on the eleven pasted headers; 16×16; exact C where C is read; A packing as documented; saved params exact. gamma-ray-burst left the naga known-failure list (ratchet 21).
+
+## 2026-11-28 — cursor/batch-60 plasma, flora, and ouroboros fields (10 shaders)
+
+- IDs: gen-prismatic-cyber-auroral-manta-swarm, gen-cybernetic-plasma-orchid-nexus, gen-ethereal-cyber-aurora-mantis-shrine, gen-sentient-quantum-chrono-leviathan-moth, gen-sentient-aether-plasma-nebula-moth, gen-alien-flora-ecosystem, gen-kimi-nebula, gen-stellar-plasma-ouroboros, chromatic-phase-inversion, gen-photonic-crystal-brain.
+- Per shader, the ideas actually added:
+  - gen-prismatic-cyber-auroral-manta-swarm: cephalic lobes that unfurl with the feeding kick; gill rakers across the existing arches. Disc, wake, roll, and aurora dapple kept.
+  - gen-cybernetic-plasma-orchid-nexus: callus keels on the labellum; nectar meniscus at the throat. Petals, pollinia pull, and freckles kept.
+  - gen-ethereal-cyber-aurora-mantis-shrine: dew beads on the lotus; ground mist lit by the curtain hem. Chrome, heartbeat, and curtains kept.
+  - gen-sentient-quantum-chrono-leviathan-moth: imbricated wing scales; ribbed proboscis ahead of the snout. Lamellae, membrane, and Marey ghosts kept.
+  - gen-sentient-aether-plasma-nebula-moth: pectinate rami on the antenna shaft; hemolymph bead along the veins. Eyespots, cilia, and the flap wake kept.
+  - gen-alien-flora-ecosystem: guttation on the wet cap margin; mycorrhizal spokes in the soil. Drying front, toxin ring, and species tint kept.
+  - gen-kimi-nebula: dust-scattered blue continuum outside the H II region; bow shock stood off the Stromgren radius. Ionization strata, dust lanes, and Airy stars kept.
+  - gen-stellar-plasma-ouroboros: scale circuli in the hex frame; counter-propagating Alfvén ripple on the magnetotail. Bolus, glass, and corona kept.
+  - chromatic-phase-inversion: latent image from exact C of last frame's phase; print-out silver warmth. Solar fold, Mackie lines, and the depth front kept.
+  - gen-photonic-crystal-brain: refractory wake behind each packet; slow light at the stop-band edge. Bragg colour, myelin, and opal grains kept. Packet gaussian is a true square.
+- Floor: prelude already in place; 16×16; exact C only on chromatic-phase-inversion (phase state); A packing as documented; saved params exact. No new §12.2 row.
+- Gates: Naga 10/10 and full-catalog naga 0 new failures. `verify:shaders:fix` 11/11. extraBuffer 0 new, dead sliders 0 new. Vitest 2033 passed (1 skipped); six 5s timeouts passed on re-run. `physicsLabSet2` still expects the pre-satiation physarum store; that shader was not in this batch. `npm run build` succeeded.
+- Real-GPU visual QA: external.
 
 ## 2026-11-28 — cursor/batch-59 cosmic and generative fields (10 shaders)
 
