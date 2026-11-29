@@ -3,12 +3,15 @@
 //  Category: generative
 //  Features: raymarching, bioluminescent, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
 //  Ideas: rhizomorphic root-fan branches sprouting from each node; electroplaque ring discharges around pulsing spores;
-//         Fresnel-Schlick obsidian sheen (§12.2F); Rayleigh-weighted subspace fog (§12.2F)
+//         Fresnel-Schlick obsidian sheen (§12.2F); Rayleigh-weighted subspace fog (§12.2F);
+//         pulsar dipole beams sweeping from every junction node; action-potential wavefront firing the lattice cell by cell
 //  HEAD fixes: y-down uv (upside-down camera), held-mouse rd rotation read updated components and
 //         dropped the lookAt basis; obsidian ambient so the lattice is visible; camera was on a
 //         domain-repetition seam (1px glitch line along the centre row)
+//  HEAD fixes (2026-11-29): node bioluminescence and spore bloom never ran (the material test was
+//         false on every pixel); rays that ran out of march steps were lit with full AO
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -51,9 +54,10 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 // Idea 2 — a bead running out from the node along each axis tube.
 fn sporePulse(q: vec3<f32>, time: f32, mids: f32) -> f32 {
     let reach = fract(time * (0.35 + mids * 1.35)) * 1.7;
-    let beadX = exp(-abs(abs(q.x) - reach) * 16.0) * exp(-length(q.yz) * 12.0);
-    let beadY = exp(-abs(abs(q.y) - reach) * 16.0) * exp(-length(q.xz) * 12.0);
-    let beadZ = exp(-abs(abs(q.z) - reach) * 16.0) * exp(-length(q.xy) * 12.0);
+    // (one exp per bead: exp(a)·exp(b) = exp(a+b), same value, pays for the beam loop)
+    let beadX = exp(-abs(abs(q.x) - reach) * 16.0 - length(q.yz) * 12.0);
+    let beadY = exp(-abs(abs(q.y) - reach) * 16.0 - length(q.xz) * 12.0);
+    let beadZ = exp(-abs(abs(q.z) - reach) * 16.0 - length(q.xy) * 12.0);
     return beadX + beadY + beadZ;
 }
 
@@ -103,11 +107,26 @@ fn map(p: vec3<f32>, time: f32, bass: f32, mids: f32, density: f32, twist_str: f
     let disp = sin(10.0*p.x)*sin(10.0*p.y)*sin(10.0*p.z) * 0.05;
     d += disp;
 
-    // Distinguish materials: 1.0 for branch, 2.0 for node
-    let mat = select(1.0, 2.0, node_dist < d + 0.1);
+    // y = distance to the node sphere (drives node bioluminescence and its halo)
     let pulse = sporePulse(q, time, mids);
 
-    return vec3<f32>(d, mat, pulse);
+    return vec3<f32>(d, node_dist, pulse);
+}
+
+// ── Idea 6: action potential. A plane wave of electrical spikes crosses the lattice one cell at
+// a time: each junction snaps on as the front reaches it, then repolarises exponentially.
+// `delay` is the cell's lag along the wave, dot(cell, WAVE).
+const WAVE: vec3<f32> = vec3<f32>(0.19, 0.11, 0.23);
+
+fn actionPotential(delay: f32, time: f32) -> f32 {
+    let ph = fract(time * 0.45 - delay);
+    return smoothstep(0.0, 0.05, ph) * exp(-ph * 5.0);
+}
+
+// ── Idea 5: pulsar dipole. Each junction spins a tilted magnetic axis; the parity of the cell
+// mirrors it, so neighbours sweep against one another.
+fn dipoleAxis(cell: vec3<f32>, spin: vec3<f32>) -> vec3<f32> {
+    return spin * (1.0 - 4.0 * fract(cell.yzx * 0.5));
 }
 
 fn getNormal(p: vec3<f32>, time: f32, bass: f32, mids: f32, density: f32, twist_str: f32) -> vec3<f32> {
@@ -163,22 +182,58 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var dO: f32 = 0.0;
     var dS: f32 = 0.0;
     var p: vec3<f32>;
-    var mat: f32 = 0.0;
-    var steps: i32 = 0;
+    var nodeDist: f32 = 1000.0;
+    // Rescue: HEAD left this at 0 when the march ran out of steps, so unconverged rays got AO = 1.
+    var steps: i32 = MAX_STEPS;
     var min_dist_to_spore: f32 = 1000.0;
+    var minDelay = 0.0;
     var pulseAccum = 0.0;
+
+    // ── Idea 5: one spinning, tilted dipole per node; the beams live inside their own cell
+    let cellSize = 4.0 / max(density, 0.1);
+    let spinA = time * 1.3;
+    let spinAxis = normalize(vec3<f32>(cos(spinA), 0.55, sin(spinA)));
+    let beamLen = 0.47 * cellSize;
+    let invCell = 1.0 / cellSize;
+    let invLen = 1.0 / beamLen;
+    var beamBest = 0.0;
+    var beamT = 0.0;
+    var beamDelay = 0.0;
 
     for (var i = 0; i < MAX_STEPS; i++) {
         p = ro + rd * dO;
         let map_res = map(p, time, bass, mids, density, twist_str);
         dS = map_res.x;
-        mat = map_res.y;
+        nodeDist = map_res.y;
         pulseAccum = max(pulseAccum, map_res.z * exp(-dS * 6.0));
 
         // Track closest distance to nodes (spores) for glow
-        if (mat == 2.0) {
-            min_dist_to_spore = min(min_dist_to_spore, dS);
-        }
+        let cell = floor(p * invCell);
+        let delay = dot(cell, WAVE);
+        let closer = nodeDist < min_dist_to_spore;
+        min_dist_to_spore = select(min_dist_to_spore, nodeDist, closer);
+        minDelay = select(minDelay, delay, closer);
+
+        // Idea 5: analytic closest approach between the view ray and this cell's beam segment
+        let ax = dipoleAxis(cell, spinAxis);
+        let w0 = ro - (cell + 0.5) * cellSize;
+        let b = dot(rd, ax);
+        let dRay = dot(rd, w0);
+        let along = clamp((dot(ax, w0) - b * dRay) / max(1.0 - b * b, 0.001), -beamLen, beamLen);
+        let tRay = along * b - dRay;
+        let off = w0 + rd * tRay - ax * along;
+        let reach = abs(along) * invLen;
+        let width = 0.025 + 0.11 * reach;                       // the cone opens outward
+        let x2 = dot(off, off) / (width * width);
+        // only count light the march has already reached, so a beam behind a hypha cannot
+        // out-compete (and punch a hole in) one in front of it; faded at both ends and near the eye
+        let gate = saturate((dO + max(dS, 0.0) - tRay) * 2.86 + 0.71)
+                 * saturate(reach * 4.5 - 0.36) * saturate(tRay * 0.9 - 0.09);
+        let shaft = (1.0 - reach) * gate / (1.0 + x2 * x2);
+        let stronger = shaft > beamBest;
+        beamBest = select(beamBest, shaft, stronger);
+        beamT = select(beamT, tRay, stronger);
+        beamDelay = select(beamDelay, delay, stronger);
 
         if (abs(dS) < SURF_DIST || dO > MAX_DIST) {
             steps = i;
@@ -189,6 +244,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     var col = vec3<f32>(0.0);
     let depth = dO;
+    // eases node light off when the camera is skimming a junction, so it cannot wash the frame
+    let nearFade = smoothstep(0.1, 2.0, dO);
 
     if (dO < MAX_DIST) {
         let n = getNormal(p, time, bass, mids, density, twist_str);
@@ -214,23 +271,40 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let schlick = 0.04 + 0.96 * omc * omc * omc * omc * omc;
         col += vec3<f32>(0.34, 0.20, 0.62) * schlick * (0.6 + 0.4 * diff) * ao;
 
+        let hitCell = floor(p / cellSize);
+        let spike = actionPotential(dot(hitCell, WAVE), time);
+
         // Node Bioluminescence (Cyan, Magenta, Green)
-        if (mat == 2.0) {
-             let emit_color = vec3<f32>(
-                 0.5 + 0.5 * sin(p.x * 2.0 + time),
-                 0.5 + 0.5 * sin(p.y * 2.0 + time + 2.0),
-                 0.5 + 0.5 * sin(p.z * 2.0 + time + 4.0)
-             );
-             // Boost emission on bass
-             col += emit_color * (1.0 + bass * 2.0) * spore_glow;
-        }
+        // Rescue: HEAD's material test was never true, so this never showed. Weighted by closeness
+        // to the node sphere, at a gain that keeps the obsidian dark between spikes.
+        let nodeW = 1.0 - smoothstep(0.12, 0.27, nodeDist);
+        let emit_color = vec3<f32>(
+            0.5 + 0.5 * sin(p.x * 2.0 + time),
+            0.5 + 0.5 * sin(p.y * 2.0 + time + 2.0),
+            0.5 + 0.5 * sin(p.z * 2.0 + time + 4.0)
+        );
+        // mycelial veining so the glow has structure instead of a flat disc
+        let vein = 0.5 + 0.5 * sin(p.x * 17.0 + sin(p.y * 13.0)) * sin(p.z * 15.0 - time * 1.5);
+        // Boost emission on bass; Idea 6 fires the node as the wavefront arrives
+        // (Spore Glow is compressed here, and very close hits are eased off, so nodes never flat-clip)
+        let nodeGain = spore_glow / (1.0 + 0.3 * spore_glow) * nearFade;
+        col += emit_color * (1.0 + bass * 2.0) * nodeGain * nodeW * (0.036 + 0.43 * spike) * (0.25 + vein * vein * 1.5);
 
         // Idea 4 — electroplaque discharge rings around pulsing nodes.
-        let cell_size = 4.0 / max(density, 0.1);
-        var qn = p;
-        qn = (fract(qn / cell_size) - 0.5) * cell_size;
+        var qn = (fract(p / cellSize) - 0.5) * cellSize;
         let ring = exp(-abs(length(qn) - 0.45) * 22.0) * pow(max(sin(time * 6.0 + qn.y * 9.0), 0.0), 7.0);
-        col += vec3<f32>(0.16, 0.85, 1.0) * ring * (0.22 + bass * 0.25);
+        col += vec3<f32>(0.16, 0.85, 1.0) * ring * (0.22 + bass * 0.25) * (0.7 + 2.5 * spike);
+
+        // Idea 6: the front also travels over the hyphae of the firing cell as an electric sheen
+        col += vec3<f32>(0.22, 0.5, 1.0) * spike * (0.03 + 0.22 * schlick) * ao * (0.5 + bass) * nearFade;
+
+        // Idea 5: where a beam sweeps across a hypha it leaves a bright band
+        let ax = dipoleAxis(hitCell, spinAxis);
+        let along = clamp(dot(qn, ax), -beamLen, beamLen);
+        let off = qn - ax * along;
+        let reach = abs(along) / beamLen;
+        let band = (1.0 - reach) * smoothstep(0.08, 0.3, reach) * exp(-dot(off, off) * 18.0);
+        col += vec3<f32>(0.4, 0.85, 1.0) * band * spore_glow * (0.35 + 0.5 * spike + bass * 0.3) * (0.35 + diff);
     }
 
     // Subspace fog (dark abyssal purple/blue)
@@ -243,14 +317,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     col = col * trans + fogColor * (1.0 - trans) + vec3<f32>(0.05, 0.09, 0.30) * (1.0 - trans.b) * 0.35;
 
     // Volumetric Spore Bloom
+    let minSpike = actionPotential(minDelay, time);
     let bloomCol = vec3<f32>(0.0, 1.0, 0.5); // Toxic green
-    let bloom = exp(-min_dist_to_spore * 2.0) * spore_glow * (0.35 + bass);
-    col += bloomCol * bloom;
-    col += vec3<f32>(0.45, 1.0, 0.72) * pulseAccum * spore_glow;
+    let bloom = exp(-max(min_dist_to_spore, 0.0) * 9.0) * spore_glow * (0.1 + bass * 0.35)
+              * (0.15 + 1.2 * minSpike) * nearFade;
+    col += bloomCol * bloom * 0.35;
+    col += vec3<f32>(0.45, 1.0, 0.72) * pulseAccum * spore_glow * (0.8 + 1.2 * minSpike);
+
+    // ── Idea 5: beam shafts in the void, hidden behind whatever the ray hit, dimmed by the fog
+    let beamFog = exp(-beamT * 0.05 * fog_dens);
+    let beam = beamBest * beamFog * spore_glow
+             * (0.22 + bass * 0.3 + 0.55 * actionPotential(beamDelay, time));
+    col += vec3<f32>(0.34, 0.74, 1.0) * beam;
 
     let hit = dO < MAX_DIST;
     col = acesToneMap(col * 1.15);
-    let alpha = clamp(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15, 0.0, 1.0);
+    let alpha = clamp(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15 + beam * 0.5, 0.0, 1.0);
     let depthOut = select(0.0, clamp(1.0 - depth / MAX_DIST, 0.0, 1.0), hit);
     let outColor = vec4<f32>(col, alpha);
     textureStore(writeTexture, coords, outColor);

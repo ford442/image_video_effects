@@ -121,7 +121,7 @@
     "name": "Crystal Mosaic",
     "category": "geometric",
     "url": "shaders/crystal-mosaic.wgsl",
-    "description": "Image broken into triangular mosaic tiles that rotate based on mouse proximity. Enhanced with crystal Fresnel refraction lighting, caustics projection, rim lighting on tile edges, subsurface scattering glow, light attenuation, and chromatic aberration at tile boundaries.",
+    "description": "Image broken into triangular mosaic tiles that rotate based on mouse proximity. Enhanced with crystal Fresnel refraction lighting, caustics projection, rim lighting on tile edges, subsurface scattering glow, light attenuation, and chromatic aberration at tile boundaries. Each tessera sits at its own slope, so whole pieces (some warming to gold leaf) catch the cursor lamp as it passes, and tesserae that straddle a sharp edge of the picture are split along it by a thin grout joint.",
     "features": [
       "mouse-driven",
       "audio-reactive",
