@@ -5,3 +5,5 @@ export { ModulationRuntime, getModulationRuntime, resetModulationRuntime } from 
 export { isResolvedRoute, isRoute, routeErrors, sourceErrors, toRoute } from './validate';
 export { modulationStore } from './store';
 export type { ModulationSnapshot, ParamRange } from './store';
+export * from './beatGrid';
+export type { BeatSnapshot } from './store';

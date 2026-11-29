@@ -10,6 +10,7 @@ import { WebGPURenderer } from './WebGPURenderer';
 import { DEFAULT_CONFIG } from './Renderer';
 import type { WebGPUFrameState } from './webgpu/frameState';
 import { getModulationRuntime, resetModulationRuntime } from '../modulation/runtime';
+import { getBeatPosition } from '../modulation/beatGrid';
 
 class FakeVideoFrame {
   readonly timestamp: number;
@@ -108,6 +109,31 @@ describe('WebGPURenderer offline render (#1401)', () => {
     expect(reset).toHaveBeenCalled();
     expect(info).toMatchObject({ width: 3840, height: 2160, fps: 60, maxTextureDimension2D: 8192 });
     expect(r.isOfflineRenderActive()).toBe(true);
+  });
+
+  it('beat grid (#1513): offline frames read the grid at their own time; shader time is unchanged', async () => {
+    const plain = setup();
+    await plain.r.beginOfflineRender({ width: 640, height: 360, fps: 60 });
+    for (let n = 0; n < 5; n++) await plain.r.renderFrameAt(n / 60, {});
+    await plain.r.endOfflineRender();
+
+    const bus = getModulationRuntime();
+    const grid = { version: 1 as const, bpm: 128, firstBeatSec: 0.1, beatsSec: [0.1, 0.57, 1.04, 1.51], barStride: 4, phaseOffsetBeats: 0.125, confidence: 1, source: 'auto' as const };
+    bus.setBeatGrid(grid, false); // Auto mode, no live element: offline still uses the grid
+    bus.syncBeatClock({ mediaTimeSec: 50, wallMs: 0, playbackRate: 1, playing: true });
+    const { r, i, render, seen } = setup();
+    const beats: Array<number | null> = [];
+    render.mockImplementation(() => {
+      seen.push({ time: i.currentTime, mouse: [0, 0], down: false, ripples: 0 });
+      beats.push(bus.beatAt(i.currentTime));
+      i.afterFrameSubmit();
+    });
+    await r.beginOfflineRender({ width: 640, height: 360, fps: 60 });
+    for (let n = 0; n < 5; n++) await r.renderFrameAt(n / 60, {});
+    expect(seen.map((f) => f.time)).toEqual(plain.seen.map((f) => f.time));
+    expect(beats).toEqual([0, 1, 2, 3, 4].map((n) => getBeatPosition(n / 60, grid).continuousBeat + 0.125));
+    await r.endOfflineRender();
+    expect(bus.beatAt(0)).toBeNull(); // back to the live clock, which this grid does not drive
   });
 
   it('rejects sizes beyond the device limit and bad fps', async () => {

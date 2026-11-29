@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pixelocity.app/contracts/project_file.v3.schema.json",
+  "$id": "https://pixelocity.app/contracts/project_file.v4.schema.json",
   "title": "Pixelocity project file",
-  "description": "A user-owned, local project file for the recoverable parts of a Pixelocity VJ session. v3 (#1513) adds `modulation` (parameter modulation bus routes); v2 (#1512) added the per-slot compositor fields b/o/m/k and render.hdr. Older files migrate one step at a time (src/services/project/migrate.ts migrateV1ToV2, migrateV2ToV3).",
+  "description": "A user-owned, local project file for the recoverable parts of a Pixelocity VJ session. v4 (#1513) adds `tempo` (manual BPM, beat-clock source, the audio-file beat grid without audio bytes); v3 (#1513) added `modulation` (parameter modulation bus routes); v2 (#1512) added the per-slot compositor fields b/o/m/k and render.hdr. Older files migrate one step at a time (src/services/project/migrate.ts migrateV1ToV2, migrateV2ToV3, migrateV3ToV4).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,11 +13,12 @@
     "activeSlot",
     "source",
     "render",
-    "modulation"
+    "modulation",
+    "tempo"
   ],
   "properties": {
     "schemaVersion": {
-      "const": 3
+      "const": 4
     },
     "app": {
       "type": "object",
@@ -67,6 +68,9 @@
       "items": {
         "$ref": "#/$defs/modRoute"
       }
+    },
+    "tempo": {
+      "$ref": "#/$defs/tempo"
     }
   },
   "$defs": {
@@ -930,6 +934,107 @@
             "easeOut",
             "easeInOut"
           ]
+        }
+      }
+    },
+    "tempo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bpm",
+        "clockSource"
+      ],
+      "properties": {
+        "bpm": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 300
+        },
+        "clockSource": {
+          "enum": [
+            "auto",
+            "file",
+            "manual"
+          ]
+        },
+        "beatGrid": {
+          "$ref": "#/$defs/beatGrid"
+        }
+      }
+    },
+    "beatGrid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "bpm",
+        "firstBeatSec",
+        "barStride",
+        "phaseOffsetBeats",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "bpm": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 400
+        },
+        "firstBeatSec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "beatsSec": {
+          "type": "array",
+          "maxItems": 20000,
+          "items": {
+            "type": "number"
+          }
+        },
+        "barStride": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "phaseOffsetBeats": {
+          "type": "number",
+          "minimum": -0.5,
+          "maximum": 0.5
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "auto",
+            "manual"
+          ]
+        },
+        "fileIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "size",
+            "durationSec"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "size": {
+              "type": "number"
+            },
+            "durationSec": {
+              "type": "number"
+            }
+          }
         }
       }
     }

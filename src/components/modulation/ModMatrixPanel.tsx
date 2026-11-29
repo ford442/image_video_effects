@@ -12,6 +12,7 @@ import type { ModCurve, ModSource, ModTarget, ModTargetParam, Route } from '../.
 import { LFO_SHAPES, MOD_CURVES, SEQUENCER_STEPS } from '../../modulation/types';
 import { hash01 } from '../../modulation/sources';
 import type { ShaderEntry } from '../../renderer/types';
+import { BeatClockBar } from './BeatClockBar';
 
 export interface ModMatrixPanelProps {
     modes: string[];
@@ -92,7 +93,6 @@ function SourceEditor({ source, onChange }: { source: ModSource; onChange: (s: M
 
 export function ModMatrixPanel({ modes, availableModes, initialTarget, onClose }: ModMatrixPanelProps) {
     const routes = useRoutes();
-    const bpm = useSyncExternalStore((cb) => modulationStore.subscribe(cb), () => modulationStore.getBpm());
     const [extraRows, setExtraRows] = useState<ModSource[]>([]);
     const [preset, setPreset] = useState(0);
 
@@ -166,10 +166,9 @@ export function ModMatrixPanel({ modes, availableModes, initialTarget, onClose }
     return (
         <div role="dialog" aria-label="Modulation matrix" className="glass-card"
             style={{ position: 'fixed', left: '50%', top: '8%', transform: 'translateX(-50%)', zIndex: 2000, maxWidth: 'min(96vw, 1100px)', maxHeight: '84vh', overflow: 'auto', padding: '12px', background: 'rgba(12,12,20,0.96)', color: '#ddd', fontSize: '11px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
                 <strong className="gold-section-header" style={{ margin: 0 }}>Modulation</strong>
-                <label>BPM <input aria-label="BPM" type="number" min={20} max={300} value={bpm} style={{ width: '56px' }}
-                    onChange={(e) => modulationStore.setBpm(parseFloat(e.target.value))} /></label>
+                <BeatClockBar />
                 <select aria-label="Source preset" value={preset} onChange={(e) => setPreset(parseInt(e.target.value, 10))}>
                     {SOURCE_PRESETS.map((p, i) => <option key={p.label} value={i}>{p.label}</option>)}
                 </select>
