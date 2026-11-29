@@ -1522,7 +1522,7 @@
   {
     "id": "conv-structure-tensor-flow",
     "name": "Structure Tensor Flow",
-    "description": "Computes structure tensor, extracts eigenvectors for dominant texture orientation, and visualizes flow via Line Integral Convolution. RGBA32FLOAT packs eigenvector components, coherency, and LIC intensity. Mouse creates vortices in the flow field. Streak length follows coherency and re-orients at the midpoint so lines bend along curved contours; orientation hue is pi-periodic (no seam on horizontal structure).",
+    "description": "Computes structure tensor, extracts eigenvectors for dominant texture orientation, and visualizes flow via Line Integral Convolution. RGBA32FLOAT packs eigenvector components, coherency, and LIC intensity. Mouse creates vortices in the flow field. Streak length follows coherency and re-orients at the midpoint so lines bend along curved contours; orientation hue is pi-periodic (no seam on horizontal structure). Noise-seeded brush fibres run along each streamline, and a flow-aligned difference of Gaussians inks coherent contours.",
     "url": "shaders/conv-structure-tensor-flow.wgsl",
     "features": [
       "advanced-convolution",
@@ -4370,7 +4370,7 @@
     "id": "spec-cooperative-edge-linking",
     "name": "Cooperative Edge Linking",
     "url": "shaders/spec-cooperative-edge-linking.wgsl",
-    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects.",
+    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects. Canny-style hysteresis keeps faint continuations of strong contours (Link Radius lowers the weak threshold), each edge is shaded lighter on its bright side and deeper on its dark side, and Edge Glow also scales chain colour.",
     "tags": [
       "edge-detection",
       "edge-linking",

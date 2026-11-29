@@ -167,7 +167,7 @@
     "category": "distortion",
     "type": "compute",
     "url": "shaders/complex-exponent-warp.wgsl",
-    "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping.",
+    "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping. Both Riemann sheets crossfade together so the branch cut stays hidden; the conformal grid shades each tile as a phase portrait and the mirrored repeat shows bevelled joints.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -3520,6 +3520,7 @@
     "id": "vortex",
     "name": "Clean Vortex",
     "url": "shaders/vortex.wgsl",
+    "description": "Four drifting Lamb-Oseen whirlpools over the picture: streamline streaks, a refracting bathtub dimple with a cool caustic shoulder, shear billows, differential-rotation winding into spiral arms and light on each funnel wall.",
     "features": [
       "audio-reactive",
       "audio-driven",
