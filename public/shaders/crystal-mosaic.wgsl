@@ -5,10 +5,12 @@
 //            crystal-refraction, caustics, rim-lighting, subsurface-scattering,
 //            upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-09
+//  Upgraded: 2026-09-09, 2026-11-09, 2026-11-29
 //  Ideas: facet crease along u=v; lead came at triangle borders;
 //         chamfered tessera refraction with edge dispersion; chamfer faces lit by the cursor lamp;
-//         hand-set tesserae (per-tile rotation + tint jitter)
+//         hand-set tesserae (per-tile rotation + tint jitter);
+//         tilted setting bed with gold-leaf smalti (whole pieces flash under the cursor lamp);
+//         andamento cuts (a tessera that straddles a drawn edge is split along it by a thin grout joint)
 //  A packing: ACES display RGBA
 //  Rescue: rotation pivot / mouse-influence centre drifted off the tile (triCenter y, odd-row shift);
 //          "edge" mask was the tile core (chromatic split moved to the real chamfer); dead radial chromaticAberration() branch removed;
@@ -173,7 +175,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let gUV = clamp(rotatedUV + chamfer, vec2<f32>(0.0), vec2<f32>(1.0));
     let bUV = clamp(rotatedUV + chamfer - disp * (1.0 + treble), vec2<f32>(0.0), vec2<f32>(1.0));
     let r = textureSampleLevel(readTexture, u_sampler, rUV, 0.0).r;
-    let g = textureSampleLevel(readTexture, u_sampler, gUV, 0.0).g;
+    let gSample = textureSampleLevel(readTexture, u_sampler, gUV, 0.0);   // .a reused for the output alpha
+    let g = gSample.g;
     let b = textureSampleLevel(readTexture, u_sampler, bUV, 0.0).b;
 
     var color = vec3<f32>(r, g, b) * tileTint;
@@ -217,6 +220,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = color * max(1.0 + bevel * (lamb - lampDir.z) * 1.3 * lampAmt, 0.35);
     color = color + vec3<f32>(1.0, 0.96, 0.88) * bevel * glint * (0.3 + treble * 0.5) * lampAmt;
 
+    // ── Idea 6: tilted setting bed + gold-leaf smalti ───────────────────
+    // No tessera sits level in its mortar. Each has a fixed slope (up to ~19° per axis); the
+    // same cursor lamp shades the whole face by that slope and flashes the few pieces whose
+    // slope meets the half-vector, so they light one after another as the lamp moves. Evaluated
+    // at the tile centre: a flat face reflects as one piece. About one piece in six is glass
+    // with metal leaf fused behind it: it only shows warm, and flashes gold, while the lamp
+    // reaches it.
+    let tilt = (fract(vec2<f32>(tileH, tileT) * vec2<f32>(17.31, 29.77)) - vec2<f32>(0.5)) * 0.7;
+    let faceN = normalize(vec3<f32>(tilt, 1.0));
+    let tileLampVec = vec3<f32>((mousePos - triCenter) * vec2<f32>(aspect, 1.0), 0.25);
+    let tileLamp = tileLampVec / max(length(tileLampVec), 1e-4);
+    let tileAmt = mouseInfluence * (2.0 - mouseInfluence) * smoothstep(0.55, 0.10, length(tileLampVec.xy));
+    let gold = step(0.84, fract(tileT * 41.7 + tileH * 13.1)) * min(tileAmt * 1.2, 1.0);
+    color = color * clamp(1.0 + (dot(faceN, tileLamp) - tileLamp.z) * 0.75 * tileAmt, 0.7, 1.18)
+          * mix(vec3<f32>(1.0), vec3<f32>(1.12, 1.0, 0.76), gold);
+    let tileHalf = normalize(tileLamp + vec3<f32>(0.0, 0.0, 1.0));
+    let f1 = max(dot(faceN, tileHalf), 0.0);
+    let f4 = f1 * f1 * f1 * f1;
+    let f16 = f4 * f4 * f4 * f4;
+    let flash = f16 * f16 * f16 * f16;                                  // f1^64
+    // crinkled leaf: the gold flash breaks into facets inside the piece (two crossed creases)
+    let wr = abs(fract(vec2<f32>(u_frac * 2.3 + v_frac * 1.4 + tileH * 7.0,
+                                 v_frac * 2.9 - u_frac * 1.1 + tileT * 5.0)) - vec2<f32>(0.5));
+    let leaf = mix(1.0, 0.45 + 1.1 * (wr.x + wr.y), gold);
+    let flashCol = mix(vec3<f32>(1.0, 0.97, 0.92), vec3<f32>(1.0, 0.72, 0.28), gold);
+    // screen-like: an already bright piece gains little, so highlights do not block up to white
+    let headroom = 1.0 - 0.7 * clamp(dot(color, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
+    color = color + flashCol * flash * leaf * (1.0 - bevel * 0.5)
+          * (0.20 + 0.22 * gold) * (1.0 + treble * 0.6) * tileAmt * headroom;
+
     // ═══ SUBSURFACE SCATTERING GLOW ═══
     // Light penetrates thin crystal edges
     let thickness = 1.0 - core; // Thinner at edges
@@ -242,9 +275,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Idea 2 (2026-09): lead came — dark grout at triangle borders.
     let came = 1.0 - smoothstep(0.0, 0.07, borderDist);
-    color = mix(color, color * vec3<f32>(0.12, 0.10, 0.14), came * 0.72);
+    // ── Idea 7: andamento cuts ──────────────────────────────────────────
+    // A mosaicist cuts each tessera to the drawing: where a sharp edge of the picture crosses a
+    // piece, the piece is split along it and the joint is grouted like every other came. The
+    // joint is found per pixel on the picture the tile actually shows (two forward colour steps
+    // from the sample the tile already took), so it lies exactly on the contour; soft gradients
+    // never open one.
+    let srcDim = vec2<f32>(textureDimensions(readTexture));
+    let srcMax = vec2<i32>(srcDim) - vec2<i32>(1);
+    let cutPx = gUV * srcDim;
+    let cutR = max(srcDim.y / (density * 0.8660254) * 0.065, 1.0);      // joint narrower than the came
+    let alongX = textureLoad(readTexture, clamp(vec2<i32>(cutPx + vec2<f32>(cutR, 0.0)), vec2<i32>(0), srcMax), 0).rgb - gSample.rgb;
+    let alongY = textureLoad(readTexture, clamp(vec2<i32>(cutPx + vec2<f32>(0.0, cutR)), vec2<i32>(0), srcMax), 0).rgb - gSample.rgb;
+    let joint = smoothstep(0.18, 0.32, sqrt(max(dot(alongX, alongX), dot(alongY, alongY))));   // colour step, so hue edges count
 
-    let srcA = textureSampleLevel(readTexture, u_sampler, clamp(rotatedUV, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).a;
+    color = mix(color, color * vec3<f32>(0.12, 0.10, 0.14), max(came, joint * 0.92) * 0.72);
+
+    let srcA = gSample.a;
     let luma = dot(color, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(0.85 + border * 0.15 + luma * 0.2 + bass * 0.05 + core * 0.1 + srcA * 0.05, 0.0, 1.0);
     let mapped = acesToneMap(clamp(color, vec3<f32>(0.0), vec3<f32>(4.0)));

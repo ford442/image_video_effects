@@ -2,7 +2,7 @@
   "id": "crystal-illuminator",
   "name": "Crystal Illuminator",
   "url": "shaders/crystal-illuminator.wgsl",
-  "description": "Faceted glass/gemstone surface with physical light transmission. Features Voronoi-based facets with mouse-controlled lighting, Fresnel reflection, and purity-based scattering for realistic crystal appearance.",
+  "description": "Faceted glass/gemstone surface with physical light transmission. Features Voronoi-based facets with mouse-controlled lighting, Fresnel reflection, and purity-based scattering for realistic crystal appearance. A faint star of flat pavilion facets shows inside each crown facet, shifting which light is trapped from triangle to triangle, and colour dispersion (stronger toward diamond) separates the image and throws coloured fire.",
   "features": [
     "mouse-driven",
     "audio-reactive",

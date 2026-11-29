@@ -2,7 +2,7 @@
   "id": "spec-quaternion-julia",
   "name": "Quaternion Julia",
   "url": "shaders/spec-quaternion-julia.wgsl",
-  "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms.",
+  "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms. Nested equipotential shells ring the body and its creases are ambient-occluded.",
   "tags": [
     "quaternion",
     "julia",
@@ -16,7 +16,9 @@
     "4D",
     "raymarched",
     "mouse-driven",
-    "HDR"
+    "HDR",
+    "audio-reactive",
+    "upgraded-rgba"
   ],
   "params": [
     {

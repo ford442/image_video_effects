@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, alpha-transmission, physical-refraction
 //  Complexity: High
-//  Upgraded: 2026-11-09
-//  Ideas: Snell vector refraction through the facet (§12.2F); total internal reflection past the critical angle (ior sets the TIR share); arris bevel glints along facet seams; click glint front per whole facet
+//  Upgraded: 2026-11-09, 2026-11-29
+//  Ideas: Snell vector refraction through the facet (§12.2F); total internal reflection past the critical angle (ior sets the TIR share); arris bevel glints along facet seams; click glint front per whole facet; pavilion star seen through the crown (soft per-triangle share of TIR); Cauchy dispersion fire (§12.2F)
 //  A packing: ACES display RGBA (C not read)
 //  Simulates faceted glass/gemstone with physical transmission
 //  Rescue: HEAD did not compile (duplicate `aspect`, `__finalRGB`); full-screen rainbow clock rings cut (not a crystal artifact)
@@ -167,23 +167,74 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // both bend it the way glass does (HEAD used one small-angle tap).
     let in_ray = refract(vec3<f32>(0.0, 0.0, -1.0), facet_normal, 1.0 / ior);
     let slab = 0.16;
-    let refract_offset = in_ray.xy / max(-in_ray.z, 0.3) * slab;
+    let bent = in_ray.xy / max(-in_ray.z, 0.3);
+    let refract_offset = bent * slab;
+
+    // ── Idea 6: Cauchy dispersion (§12.2F) ───────────────────────────
+    // n(lambda) = A + B/lambda^2 at 650/550/450 nm, green pinned to the slider's
+    // ior and B set so nB - nR = spread (low for quartz, high for diamond).
+    // The vector is (1/lambda^2 - 1/lambda_g^2) * B; blue - red = 2.571 um^-2.
+    let spread = mix(0.03, 0.10, iorMix);
+    let cauchy = vec3<f32>(-0.939, 0.0, 1.632) * (spread / 2.571);
+    // shorter wavelengths bend further, so the three images separate along the offset
+    let disp = vec3<f32>(1.0) + cauchy * 1.5;
     let read_uv = clamp(uv + refract_offset, vec2<f32>(0.0), vec2<f32>(1.0));
-    let tex_rgb = textureSampleLevel(readTexture, u_sampler, read_uv, 0.0).rgb;
+    let tex_g = textureSampleLevel(readTexture, u_sampler, read_uv, 0.0).g;
+    let tex_r = textureSampleLevel(readTexture, u_sampler, clamp(uv + refract_offset * disp.r, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let tex_b = textureSampleLevel(readTexture, u_sampler, clamp(uv + refract_offset * disp.b, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+    let tex_rgb = vec3<f32>(tex_r, tex_g, tex_b);
+
+    // ── Idea 5: pavilion star seen through the crown ─────────────────
+    // Under every crown facet sit 5-7 flat pavilion mains meeting at a culet.
+    // The refracted ray is carried down to them, so the star shifts with the
+    // slope of the face you look through and breaks at every crown seam.
+    let pav_h = hash22(cell_id + vec2<f32>(91.7, 13.3));
+    let local_q = (uv_st - cell_center) * vec2<f32>(aspect, 1.0);
+    let pav_p = local_q + bent * 0.4 - (pav_h - 0.5) * 0.25;
+    let mains = 5.0 + floor(hash21(cell_id + vec2<f32>(5.3, 19.1)) * 3.0);
+    let turn = pav_h.x * 6.2831853;
+    let sector_f = (atan2(pav_p.y, pav_p.x) + turn) * mains / 6.2831853;
+    let sector_raw = floor(sector_f);
+    // wrapped so the triangle across the atan2 seam keeps one identity
+    let sector_id = sector_raw - mains * floor(sector_raw / mains);
+    let main_angle = (sector_id + 0.5) * 6.2831853 / mains - turn;
+    let main_h = hash21(cell_id + vec2<f32>(sector_id * 7.13 + 1.7, sector_id * 3.71 + 4.2));
+    // the stone's own pavilion tilt (one per cell), and this main leaning out from the culet
+    let cell_n = normalize(vec3<f32>(pav_h.x - 0.5, pav_h.y - 0.5, 0.5));
+    let main_lean = vec2<f32>(cos(main_angle), sin(main_angle)) * (0.08 + 0.42 * main_h);
+    let main_n = normalize(cell_n + vec3<f32>(main_lean, 0.0));
+    // junction between two mains, one-pixel-aware width (cell units)
+    let pav_r = length(pav_p);
+    let across_f = fract(sector_f);
+    let junction_d = min(across_f, 1.0 - across_f) * 6.2831853 / mains * pav_r;
+    let footprint = cell_density / resolution.y;
+    // the star shows inside the facet, mostly on the lamp side, and fades out at the crown seams
+    let interior = smoothstep(0.03, 0.28, edge_dist) * mix(0.45, 1.0, clamp(attenuation * 1.8, 0.0, 1.0));
+    let junction = (1.0 - smoothstep(0.0, footprint * 1.1 + 0.012, junction_d))
+                 * smoothstep(0.03, 0.12, pav_r) * interior;
+    // a main's own optics ramp in over about 2 px from each junction (soft triangle edges)
+    // and stay well under half of the way from the whole-cell value, so the picture stays readable
+    let star_w = 0.4 * interior * smoothstep(0.0, footprint * 2.2 + 0.004, junction_d);
+    let pav_n = normalize(mix(cell_n, main_n, star_w));
 
     // ── Idea 2: total internal reflection at the critical angle ──────
-    // The refracted ray inside meets a pavilion facet (second hash of the same
-    // cell). Past sin(theta_c) = 1/ior it is mirrored back out instead of
-    // leaving: quartz theta_c = 40.5 deg, diamond 24.4 deg, so the ior slider sets
-    // how many facets go bright-and-dark (brilliance) rather than clear.
-    let pav_h = hash22(cell_id + vec2<f32>(91.7, 13.3));
-    let pav_n = normalize(vec3<f32>(pav_h.x - 0.5, pav_h.y - 0.5, 0.5));
-    let cos_inc = clamp(-dot(in_ray, pav_n), 0.0, 1.0);
-    let cos_crit = sqrt(max(1.0 - 1.0 / (ior * ior), 0.0));
-    let tir = 1.0 - smoothstep(cos_crit - 0.05, cos_crit + 0.05, cos_inc);
+    // The refracted ray inside meets the pavilion. Past sin(theta_c) = 1/n it
+    // is mirrored back out instead of leaving: quartz theta_c = 40.5 deg,
+    // diamond 24.4 deg, so the ior slider sets how many facets go
+    // bright-and-dark (brilliance) rather than clear; each pavilion main shifts
+    // that share inside the facet. Each colour has its own theta_c (Idea 6),
+    // exaggerated 2.5x so the straddling ones show.
+    let cos_cell = clamp(-dot(in_ray, cell_n), 0.0, 1.0);
+    let cos_main = clamp(-dot(in_ray, main_n), 0.0, 1.0);
+    let n_rgb = vec3<f32>(ior) + cauchy * 2.5;
+    let cos_crit = sqrt(max(vec3<f32>(1.0) - 1.0 / (n_rgb * n_rgb), vec3<f32>(0.0)));
+    let tir_cell = vec3<f32>(1.0) - smoothstep(cos_crit - 0.05, cos_crit + 0.05, vec3<f32>(cos_cell));
+    let tir_main = vec3<f32>(1.0) - smoothstep(cos_crit - 0.05, cos_crit + 0.05, vec3<f32>(cos_main));
+    let tir = mix(tir_cell, tir_main, star_w);
+    let tir_w = dot(tir, vec3<f32>(0.33333));
     // the mirrored ray leaves through another part of the crystal: a second,
     // energy-reduced sample, plus a second lamp glint off the pavilion facet
-    let bounce = reflect(in_ray, pav_n);
+    let bounce = reflect(in_ray, normalize(mix(cell_n, pav_n, 0.5)));   // per-main image shift kept small
     let bounce_uv = clamp(read_uv + bounce.xy / max(bounce.z, 0.5) * 0.06, vec2<f32>(0.0), vec2<f32>(1.0));
     let bounce_rgb = textureSampleLevel(readTexture, u_sampler, bounce_uv, 0.0).rgb * 0.55;
     let pav_spec = pow(max(0.0, dot(reflect(-light_dir, pav_n), view_dir)), 24.0);
@@ -206,10 +257,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Transmission coefficient (alpha)
     // Face-on: mostly transmitted (high alpha)
     // Edge-on/grazing and TIR facets: mostly reflected (low alpha)
-    let transmission = absorption * (1.0 - fresnel) * cell_purity * (1.0 - 0.3 * tir);
+    let transmission = absorption * (1.0 - fresnel) * cell_purity * (1.0 - 0.3 * tir_w);
 
     // Combine lighting with transmission
-    var rgb = mix(tex_rgb, bounce_rgb, tir) * (ambient + lighting);
+    var rgb = mix(tex_rgb, bounce_rgb, tir_w) * (ambient + lighting);
+    // each pavilion main returns its own share of the lamp; junctions read as fine cuts
+    rgb = rgb * (1.0 + 0.9 * dot(pav_n - cell_n, light_dir)) * (1.0 - 0.14 * junction);
 
     // Add specular highlight
     rgb = rgb + vec3<f32>(specular * attenuation * light_power);
@@ -218,7 +271,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     rgb = rgb + vec3<f32>(fresnel * 0.3);
 
     // second glint of the TIR facets
-    rgb = rgb + vec3<f32>(tir_glint);
+    rgb = rgb + tir_glint;
+    rgb = rgb + vec3<f32>(junction * (0.022 + 0.25 * pav_spec * attenuation * light_power));
+    // fire: where only some wavelengths are trapped, the triangle flashes that colour,
+    // strongest on the mains that catch the lamp
+    let fire = tir - vec3<f32>(min(tir.r, min(tir.g, tir.b)));
+    let fire_gain = (0.03 + (0.12 + 0.5 * pav_spec) * attenuation * light_power) * (0.7 + treble * 0.8);
+    rgb = rgb + fire * fire_gain;
 
     // arris glint: the seam slope that faces the lamp (treble sharpens it)
     let arris_spec = pow(max(0.0, dot(mirror_dir, view_dir)), 12.0);

@@ -3,8 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19
-//  Ideas: Alfvén kinks; auroral oval; whistler-chorus rising tones; plasmapause density step; reconnection X-point flares; radiation-belt drift band
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29
+//  Ideas: Alfvén kinks; auroral oval; whistler-chorus rising tones; plasmapause density step; reconnection X-point flares; radiation-belt drift band;
+//         Shue magnetopause with Kelvin–Helmholtz billows, magnetosheath and bow shock; substorm breakup surge on the oval
+//  Rescue (2026-11-29): pointer/click y was mirrored; atan2 seam across the oval (periodic theta noise);
+//         treble "sparkle" was a diagonal hatch (now a per-pixel twinkle)
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -36,6 +39,20 @@ fn vnoise(p: vec2<f32>) -> f32 {
   );
 }
 
+// Value noise with an integer lattice period along x (for angular coordinates)
+fn vnoiseWrap(p: vec2<f32>, per: f32) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let w = f * f * (3.0 - 2.0 * f);
+  let x0 = i.x - per * floor(i.x / per);
+  let x1 = (i.x + 1.0) - per * floor((i.x + 1.0) / per);
+  return mix(
+    mix(hash12(vec2<f32>(x0, i.y)),       hash12(vec2<f32>(x1, i.y)),       w.x),
+    mix(hash12(vec2<f32>(x0, i.y + 1.0)), hash12(vec2<f32>(x1, i.y + 1.0)), w.x),
+    w.y
+  );
+}
+
 // Curl noise — approximates a divergence-free vector field for smooth flow lines
 fn curl(p: vec2<f32>, eps: f32) -> vec2<f32> {
   let dx = vec2<f32>(eps, 0.0);
@@ -57,6 +74,20 @@ fn fbm(p: vec2<f32>) -> f32 {
     amp *= 0.5;
   }
   return v;
+}
+
+fn fbmWrap(p: vec2<f32>, per: f32) -> f32 {
+  var v = 0.0;
+  var amp = 0.5;
+  var pp = p;
+  var pr = per;
+  for (var i = 0u; i < 3u; i++) {                     // finer octaves moved the oval under a pixel
+    v += amp * vnoiseWrap(pp, pr);
+    pp *= 2.0;
+    pr *= 2.0;
+    amp *= 0.5;
+  }
+  return v + 0.047;                                    // mean of the two dropped octaves
 }
 
 // ACES tonemap
@@ -106,8 +137,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let aspect = u.config.z / max(u.config.w, 1.0);
   var p = (uv * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
 
-  // Mouse = magnetic pole position; holding the mouse strengthens the pole
-  let pole = (u.zoom_config.yz * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+  // Mouse = magnetic pole position; holding the mouse strengthens the pole.
+  // Generative present shows storage row 0 at the screen bottom, so mouse y is flipped.
+  let pole = (vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
   let to_pole = pole - p;
   let pole_dist = max(length(to_pole), 0.001);
   let pole_strength = 1.0 + held * 1.2;
@@ -132,7 +164,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[i];
     let age = t - rp.z;
     if (age >= 0.0 && age < 2.0) {
-      let rpos = (rp.xy * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+      let rpos = (vec2<f32>(rp.x, 1.0 - rp.y) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
       let front = length(p - rpos) - age * 0.9;
       let env = exp(-age * 1.6);
       shock = max(shock, exp(-abs(front) * 30.0) * env);
@@ -178,6 +210,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ring = sin(pole_dist * 12.0 - t * flow_speed * 2.0) * 0.5 + 0.5;
   let ring_band = smoothstep(0.4, 0.0, abs(ring - 0.5)) * exp(-pole_dist * 1.5);
 
+  // Angle round the pole; theta = 0 is the night side (+x), the sun lies toward -x.
+  let rel = -to_pole;
+  let theta = atan2(rel.y + 1e-5, rel.x);            // never exactly on the axis row
+
+  // ── Idea 7: magnetopause, magnetosheath and bow shock ──
+  // The solar wind squeezes the dipole into a Shue-shaped boundary r0·(2/(1+cosθ))^α facing the sun.
+  // Storm Power and bass push the stand-off inward (Chapman–Ferraro pressure balance). Shear along
+  // the flanks rolls up Kelvin–Helmholtz billows that grow downstream; outside, shocked plasma
+  // streams antisunward through the sheath and a faint bow shock stands ahead of the nose.
+  let cosSun = clamp(-rel.x / pole_dist, -1.0, 1.0);
+  let psi = acos(cosSun);
+  let standoff = mix(1.16, 0.86, u.zoom_params.w) - bass * 0.07;
+  let windRate = 1.2 + u.zoom_params.y * 4.0;
+  let khPhase = psi * 15.0 - t * windRate * 1.6;
+  let kh = (sin(khPhase) + 0.4 * sin(2.0 * khPhase)) * 0.055 * smoothstep(0.35, 1.3, psi);
+  let mpShape = standoff * pow(2.0 / max(1.0 + cosSun, 0.12), 0.58);
+  let mpD = pole_dist - mpShape - kh;                  // > 0 outside the magnetosphere
+  let magIn = smoothstep(0.035, -0.035, mpD);
+  let dayside = smoothstep(-0.7, 0.25, cosSun);
+
   // Color: cyan/blue magnetic lines, orange/red near the pole
   let hue_lines = 0.55 + mids * 0.1;               // blue-cyan
   let hue_corona = 0.05 + bass * 0.05;             // red-orange
@@ -187,11 +239,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let corona_col = hsv2rgb(hue_corona, 0.9, corona);
   let ring_col   = hsv2rgb(hue_ring,   0.7, ring_band);
 
-  // Treble sparkle at field-line intersections
-  let spark = hash12(uv + fract(vec2<f32>(t * 0.003))) * treble * 0.2 * field_line;
+  // Treble sparkle at field-line intersections: sparse pixels, each twinkling on its own phase
+  let sh = hash22(vec2<f32>(global_id.xy));
+  let tw = max(1.0 - abs(fract(t * (0.5 + sh.y * 0.8) + sh.y * 7.0) - 0.5) * 3.0, 0.0);
+  let spark = step(0.965, sh.x) * tw * tw * treble * 1.2 * field_line;
 
-  var col = line_col + corona_col * 0.6 + ring_col * 0.5 + spark;
-  col += vec3<f32>(0.55, 0.82, 1.15) * chorus;
+  // Closed field lines belong to the magnetosphere: they fade in the sheath (Idea 7)
+  var col = line_col * mix(0.28, 1.0, magIn) + corona_col * 0.6 + ring_col * 0.5 + spark;
+  col += vec3<f32>(0.55, 0.82, 1.15) * chorus * magIn;
   col += vec3<f32>(0.45, 0.55, 0.95) * pauseLedge * field_line * (0.35 + mids * 0.4);
 
   // ── IDEA 2: storm-expanded auroral oval ──
@@ -199,17 +254,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // pushes it equatorward (larger radius). The sharp inner edge glows oxygen
   // 557.7 nm green, the diffuse outer crown 630 nm red; curtains fold with the
   // curl flow and carry field-aligned ray striations.
-  let rel = -to_pole;
-  let theta = atan2(rel.y, rel.x);
   let oval_r = 0.28 + storm_power * 0.06 + bass * 0.05 + held * 0.05;
-  let fold = (fbm(vec2<f32>(theta * 2.0, t * flow_speed * 0.15)) - 0.5) * 0.18 + dot(curl_v, rel / pole_dist) * 0.01;
-  let radial = pole_dist - (oval_r + fold);
+  // Angular noise uses an integer lattice period (13 round the circle) so there is no seam at ±π.
+  let fold = (fbmWrap(vec2<f32>(theta * (13.0 / 6.2831853), t * flow_speed * 0.15), 13.0) - 0.5) * 0.18 + dot(curl_v, rel / pole_dist) * 0.01;
+
+  // ── Idea 8: substorm breakup ──
+  // Akasofu cycle: an onset on the night side, then a bright surge travelling round the oval, bulging
+  // poleward and curling into folds, with a violet nitrogen fringe under the hardest precipitation.
+  let subCycle = fract(t * (0.085 + u.zoom_params.y * 0.09));
+  let onset = smoothstep(0.0, 0.08, subCycle) * (1.0 - smoothstep(0.62, 0.98, subCycle));
+  let surgeTheta = subCycle * 3.2 - 0.2;
+  let dTh = atan2(sin(theta - surgeTheta), cos(theta - surgeTheta));
+  let surge = exp(-dTh * dTh * select(9.0, 1.1, dTh < 0.0)) * onset;
+  let radial0 = pole_dist - (oval_r + fold - surge * 0.11);
+  let radial = radial0 + sin(dTh * 22.0 + radial0 * 38.0 - t * 3.0) * 0.038 * surge;
   let green_edge = exp(-max(-radial, 0.0) * 60.0) * smoothstep(0.12, 0.0, radial) * step(-0.06, radial);
   let red_crown = exp(-abs(radial - 0.09) * 14.0);
-  let rays = 0.45 + 0.55 * pow(vnoise(vec2<f32>(theta * 38.0, t * (0.6 + treble * 3.0))), 2.0);
-  let aurora_gain = (0.35 + u.zoom_params.w * 0.5) * (1.0 + bass * 0.4) * (1.0 + held * 0.8);
+  let rayN = vnoiseWrap(vec2<f32>(theta * (239.0 / 6.2831853), t * (0.6 + treble * 3.0)), 239.0);
+  let rays = 0.45 + 0.55 * rayN * rayN;
+  let aurora_gain = (0.35 + u.zoom_params.w * 0.5) * (1.0 + bass * 0.4) * (1.0 + held * 0.8) * (1.0 + surge * 2.4);
   let aurora = (green_edge + red_crown * 0.35) * rays * aurora_gain;
   col += (vec3<f32>(0.25, 1.0, 0.45) * green_edge + vec3<f32>(0.9, 0.12, 0.2) * red_crown * 0.35) * rays * aurora_gain;
+  // Idea 8: the surge head fills its bulge with breakup light and carries a violet N2 border
+  let bulgeFill = smoothstep(0.1, -0.02, radial) * smoothstep(-0.13, -0.03, radial) * surge;
+  let fringe = exp(-abs(radial + 0.085) * 34.0) * surge;
+  col += (vec3<f32>(0.35, 1.0, 0.55) * bulgeFill * 0.45 + vec3<f32>(0.8, 0.28, 1.0) * fringe * 0.75) * rays * aurora_gain;
 
   // ── IDEA 5: reconnection X-point flares ──
   // Where the curl field and the pole's dipole cancel, |B| collapses to a null point (the pinched
@@ -219,7 +288,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let jetAxis = abs(dot(rel, field_dir)) / pole_dist;
   let flick = 0.6 + 0.4 * sin(t * (2.0 + flow_speed * 3.0) + energy * 12.0);
   let flare = nullness * (0.5 + 0.5 * jetAxis) * flick * (0.8 + u.zoom_params.w * 1.2) * (1.0 + bass * 0.6);
-  col += vec3<f32>(1.0, 0.85, 0.55) * flare * (0.35 + field_line * 0.65);
+  col += vec3<f32>(1.0, 0.85, 0.55) * flare * (0.35 + field_line * 0.65) * mix(0.4, 1.0, magIn);
 
   // ── IDEA 6: radiation-belt drift band ──
   // Trapped electrons between the plasmapause and the auroral oval drift azimuthally round the pole;
@@ -230,6 +299,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mirror = exp(-beltX * beltX * 1.2) * (0.35 + 0.65 * beltX * beltX);
   let drift = pow(0.5 + 0.5 * sin(theta * 9.0 - t * flow_speed * 1.6 + pole_dist * 14.0), 4.0);
   col += vec3<f32>(0.75, 0.55, 1.0) * mirror * (0.3 + drift * 0.9) * (0.5 + treble * 0.6);
+
+  // Idea 7: boundary current sheet, streaming sheath turbulence and bow shock
+  let windGain = (0.55 + u.zoom_params.w * 0.6) * (1.0 + bass * 0.4);
+  let sheet = exp(-abs(mpD) * 42.0) * dayside;
+  let sheathBand = (1.0 - magIn) * smoothstep(0.34, 0.02, mpD) * dayside;
+  let bowShock = exp(-abs(pole_dist - mpShape * 1.34) * 48.0) * smoothstep(0.0, 0.8, cosSun);
+  var turb = 0.0;
+  if (sheathBand > 0.0 || bowShock > 0.004) {
+    turb = vnoise(vec2<f32>(psi * 9.0 - t * windRate, mpD * 26.0 + rel.y * 3.0));
+  }
+  col += vec3<f32>(0.5, 0.92, 1.1) * sheet * windGain * 0.85;
+  col += vec3<f32>(1.15, 0.45, 0.3) * sheathBand * turb * turb * windGain * 1.1;
+  col += vec3<f32>(0.85, 0.7, 1.0) * bowShock * (0.4 + 0.6 * turb) * windGain * 0.55;
 
   // Shock fronts
   col += vec3<f32>(0.6, 0.7, 1.3) * shock * (0.7 + bass * 0.5);
