@@ -6,8 +6,8 @@
 //  Chunks From: gen-alien-flora.wgsl, alpha-multi-state-ecosystem.wgsl
 //  Created: 2026-04-18
 //  Updated: 2026-05-31
-//  Upgraded: 2026-10-18
-//  Ideas: species-1 cap vs species-2 stem; toxin allelopathy ring in the soil; hygrophanous cap drying front (bass dries, mids re-wets); caespitose primordia flush around each stem base (resource + mids)
+//  Upgraded: 2026-10-18, 2026-11-28
+//  Ideas: species-1 cap vs species-2 stem; toxin allelopathy ring in the soil; hygrophanous cap drying front (bass dries, mids re-wets); caespitose primordia flush around each stem base (resource + mids); guttation at the wet cap margin; mycorrhizal spokes in the soil
 //  A packing: pre-ACES display RGBA; ACES on writeTexture
 //  By: Grok (audio-driven symbiosis + mouse as pollinator/disturber)
 // ═══════════════════════════════════════════════════════════════════
@@ -321,6 +321,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 // Water-soaked line right at the front.
                 let fx = (capRel - front) * 22.0;
                 baseColor *= 1.0 - 0.45 * exp(-fx * fx);
+                // ── Idea: guttation. Droplets bead on the wet side of the
+                // drying front, at the cap margin. Bass/mids already move that front.
+                let beadAng = atan2(frame.z, frame.x);
+                let marginD = (capRel - 0.92) * 14.0;
+                let margin = exp(-marginD * marginD);
+                let bead = margin * pow(0.5 + 0.5 * sin(beadAng * 11.0 + frame.w * 20.0), 16.0);
+                baseColor += vec3<f32>(0.72, 0.95, 1.0) * bead * capWet * (0.55 + mids * 0.35);
             } else {
                 baseColor = mix(baseColor, vec3<f32>(1.0, 0.2, 0.6), s2 * 0.7);
             }
@@ -337,6 +344,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let edge = min(min(cellFract.x, 1.0 - cellFract.x), min(cellFract.y, 1.0 - cellFract.y));
             let ring = smoothstep(0.18, 0.02, edge) * clamp(eco.a * 8.0, 0.0, 1.0);
             baseColor = mix(baseColor, vec3<f32>(0.10, 0.02, 0.06), ring);
+            // ── Idea: mycorrhizal spokes. Threads run from the stem base across
+            // the cell. resourceLevel, already the soil's fertility, feeds them.
+            let fromStem = cellFract - 0.5;
+            let spokeAng = atan2(fromStem.y, fromStem.x);
+            let spoke = pow(0.5 + 0.5 * sin(spokeAng * 7.0 + hash(cellId) * 6.2831853), 18.0);
+            let reach = smoothstep(0.48, 0.05, length(fromStem));
+            baseColor += vec3<f32>(0.25, 0.55, 0.32) * spoke * reach * resourceLevel * 0.55;
         }
 
         if (mat > 1.5) {

@@ -3,11 +3,12 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
+//  Upgraded: 2026-10-18, 2026-11-28
 //  Ideas: peristaltic leviathan armor segments; frozen-time wing lamellae; electroreceptor antenna arcs; trailing feather-wake vortices;
 //         Beer–Lambert membrane transmission (§12.2F: nebula seen through the crystalline wing, slant-path
 //         attenuated, tinted by the refraction offset HEAD computed and dropped);
-//         Marey chronophotograph wing ghosts (earlier flap phases traced as fading plates, Chrono Distortion sets exposure)
+//         Marey chronophotograph wing ghosts (earlier flap phases traced as fading plates, Chrono Distortion sets exposure);
+//         imbricated wing scales; coiled proboscis ahead of the snout
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -142,6 +143,11 @@ fn map(pos: vec3<f32>) -> vec2<f32> {
     let segPhase = pBody.z * 3.2 + time * 1.1 + mids;
     let armorGroove = 0.018 * (0.5 + 0.5 * sin(segPhase));
     dBody -= armorGroove;
+
+    // ── Idea: proboscis. A thin tube ahead of the snout in moth frame,
+    // ribbed so the coil reads. Unioned into the body, not a second creature.
+    let prob = max(length(pBody.xy) - 0.04, max(1.08 - pBody.z, pBody.z - 1.85));
+    dBody = min(dBody, prob);
 
     // Wings
     let wingSpan = u.zoom_params.x;
@@ -300,6 +306,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let snout = smoothstep(0.2, 1.2, p.z) * exp(-abs(p.x) * 7.0) * exp(-abs(p.y - 0.15) * 10.0);
             let arc = pow(0.5 + 0.5 * sin(atan2(p.y, p.x + 1e-4) * 12.0 + time * (7.0 + treble * 4.0)), 6.0);
             col += vec3<f32>(0.55, 0.95, 1.0) * snout * arc * (0.18 + treble * 0.2);
+            // ── Idea: proboscis colour. Gold on the tube unioned ahead of the
+            // snout, with annular ribs of the coil.
+            let pm = mothFrame(p);
+            let onProb = smoothstep(0.07, 0.0, length(pm.xy)) * smoothstep(1.05, 1.25, pm.z) * smoothstep(1.9, 1.55, pm.z);
+            let rib = pow(0.5 + 0.5 * sin(pm.z * 36.0), 6.0);
+            col = mix(col, vec3<f32>(0.95, 0.72, 0.28), onProb * 0.85);
+            col += vec3<f32>(1.0, 0.9, 0.55) * onProb * rib * (0.35 + bass * 0.35);
         } else {
             // Wings: Crystalline and refractive
             let l = normalize(vec3<f32>(0.0, -1.0, 0.0));
@@ -324,6 +337,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col += vec3<f32>(lamA, 0.2, lamB) * chronoDistortion * fresnel * 0.45;
             // Lamella crests catch light at any angle so the strata edges read.
             col += vec3<f32>(0.45, 0.85, 1.0) * pow(lamA, 12.0) * (0.15 + chronoDistortion * 0.6);
+            // ── Idea: imbricated scales. Chordwise shingle rows over the lamellae.
+            // Each row's trailing edge is a dark line; the crest of the row catches light.
+            let wl = wingLocal(mothFrame(p), flapAt(time, audio));
+            let row = fract(wl.x * 16.0 + wl.z * 2.5);
+            let trailing = smoothstep(0.62, 0.92, row);
+            col = mix(col, col * vec3<f32>(0.62, 0.7, 0.78), trailing * 0.7);
+            let crestD = (row - 0.62) * 18.0;
+            col += vec3<f32>(0.75, 0.9, 1.0) * exp(-crestD * crestD) * 0.22;
 
             // ── Idea: Beer–Lambert membrane transmission ──
             // The membrane is thin crystal: the nebula behind it shows through,

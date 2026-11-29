@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
+//  Upgraded: 2026-10-18, 2026-11-28
 //  Ideas: thorax-rooted plasma venation; flap-reversal ion-scale wake;
-//         saturniid hindwing eyespots with deimatic flash as the wings pass open; chequered marginal cilia fringe
+//         saturniid hindwing eyespots with deimatic flash as the wings pass open; chequered marginal cilia fringe;
+//         pectinate rami on the antenna shaft; hemolymph bead along the veins
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -107,6 +108,7 @@ var<private> g_body_dist: f32 = 0.0;
 var<private> g_vein_dist: f32 = 1.0;
 var<private> g_wing_p: vec3<f32> = vec3<f32>(0.0);
 var<private> g_fringe: f32 = 0.0;
+var<private> g_rami: f32 = 0.0;
 
 // Wing-plane coordinates: x = elliptical radius (1 at the margin), y = angle around the wing centre
 fn wingPlane(wp: vec3<f32>) -> vec2<f32> {
@@ -173,6 +175,17 @@ fn map(p_in: vec3<f32>) -> f32 {
     ap.z = tmp2.y;
     let antenna = sdCappedCone(ap, vec3<f32>(0.2, 0.1, 0.8), vec3<f32>(0.5, 0.5, 1.8), 0.05, 0.01);
     body = smin(body, antenna, 0.1);
+
+    // ── Idea: pectinate rami. The shaft above is a bare cone. Saturniid
+    // antennae carry a comb: teeth along the shaft, in this same frame.
+    let a0 = vec3<f32>(0.2, 0.1, 0.8);
+    let a1 = vec3<f32>(0.5, 0.5, 1.8);
+    let ab = a1 - a0;
+    let ah = clamp(dot(ap - a0, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+    let arad = length(ap - (a0 + ab * ah));
+    let coneR = mix(0.05, 0.01, ah);
+    let tooth = pow(0.5 + 0.5 * sin(ah * 46.0), 12.0);
+    g_rami = tooth * exp(-abs(arad - coneR) * 36.0) * smoothstep(0.12, 0.35, ah) * (1.0 - smoothstep(0.82, 1.0, ah));
 
     // Wings
     var wp = p;
@@ -335,6 +348,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             matCol = vec3<f32>(0.1, 0.8, 0.9); // Bioluminescent cyan
             let sub = max(0.0, map(p + l * 0.2)) * 2.0; // fake subsurface
             matCol = matCol * (diff + 0.2 + sub * bass);
+            // ── Idea: pectinate rami, painted on the shaft frame map() just wrote.
+            matCol += vec3<f32>(0.8, 0.95, 1.0) * g_rami * (0.9 + treble * 0.6);
         } else {
             // Wings
             matCol = vec3<f32>(0.6, 0.2, 0.9); // Quantum purple
@@ -342,6 +357,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let veinMask = exp(-g_vein_dist * 22.0);
             matCol += vec3<f32>(0.25, 0.95, 0.85) * veinMask * u.zoom_params.z;
             matCol += vec3<f32>(0.55, 0.2, 0.95) * veinMask * mids * 0.4;
+            // ── Idea: hemolymph pulse. One bead runs thorax-to-margin on the
+            // veins. Span is the coordinate wingVeinDistance already uses.
+            let span = clamp((g_wing_p.x + 0.3) / 3.0, 0.0, 1.0);
+            let pulseU = fract(time * flutter_freq * 0.35 + bass * 0.15);
+            let dSpan = (span - pulseU) * 7.0;
+            matCol += vec3<f32>(1.0, 0.86, 0.45) * veinMask * exp(-dSpan * dSpan) * (0.45 + bass * 0.55);
 
             // Saturniid eyespot with deimatic flash: the iris flares as the wings pass fully open
             let spread = pow(abs(cos(time * flutter_freq * 15.0)), 4.0);
