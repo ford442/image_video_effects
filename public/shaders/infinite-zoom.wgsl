@@ -2,8 +2,8 @@
 //  Infinite Zoom with Möbius Transformations
 //  Category: distortion
 //  Features: mathematical, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-08
-//  Ideas: mouse as Möbius pole; log-polar seam wrap; conformal lattice etching (hex lattice lines carried through the Möbius map); pole-proximity chromatic stretch; zoom-level aerial recession
+//  Upgraded: 2026-11-08, 2026-11-29
+//  Ideas: mouse as Möbius pole; log-polar seam wrap; conformal lattice etching (hex lattice lines carried through the Möbius map); pole-proximity chromatic stretch; zoom-level aerial recession; Möbius orbit trap (§12.2E); log branch cut
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════
 
@@ -179,6 +179,7 @@ fn apply_mobius_zoom_alpha(uv: vec2<f32>, zoom_time: f32) -> vec4<f32> {
     var accumulated_scale = 1.0;
     var totalDistortion = 0.0;
     var minDenom = 1e3;
+    var trap = 1e9;
     
     for (var i: i32 = 0; i < max_iterations; i = i + 1) {
         minDenom = min(minDenom, complex_abs(complex_mul(c, z) + d));
@@ -186,6 +187,8 @@ fn apply_mobius_zoom_alpha(uv: vec2<f32>, zoom_time: f32) -> vec4<f32> {
         
         let hyper_t = 0.3 * sin(t + f32(i));
         z = hyperbolic_mobius(z, hyper_t);
+        // ── Idea: Möbius orbit trap (§12.2E). Closest approach to 0 along this orbit.
+        trap = min(trap, complex_abs(z));
         
         accumulated_scale = accumulated_scale * (1.0 + 0.1 * sin(t * 2.0 + f32(i)));
         totalDistortion = totalDistortion + 0.05;
@@ -242,6 +245,13 @@ fn apply_mobius_zoom_alpha(uv: vec2<f32>, zoom_time: f32) -> vec4<f32> {
     let haze = clamp(depthLv * 0.12 * (1.0 - bass_g * 0.5), 0.0, 0.6);
     let lum = dot(rgb, vec3<f32>(0.299, 0.587, 0.114));
     rgb = mix(rgb, mix(vec3<f32>(lum), vec3<f32>(0.55, 0.62, 0.75), 0.5), haze);
+    // Dark filament where the orbit passed near 0. Max Iterations lengthens that orbit.
+    let vein = exp(-trap * 1.7) * clamp(f32(max_iterations) / 12.0, 0.35, 1.0);
+    rgb = mix(rgb, rgb * vec3<f32>(0.12, 0.16, 0.28), clamp(vein, 0.0, 0.8));
+    // ── Idea: log branch cut. The wrap's negative-real axis is a photographic tear.
+    let cut = exp(-min(abs(za - 3.14159265), abs(za + 3.14159265)) * 48.0);
+    rgb = mix(rgb, rgb * vec3<f32>(0.62, 0.66, 0.74), cut * 0.7);
+    rgb = rgb + vec3<f32>(0.08, 0.04, 0.0) * cut * step(0.0, za);
     tex_color = vec4<f32>(rgb, tex_color.a);
 
     // Calculate alpha with physics
