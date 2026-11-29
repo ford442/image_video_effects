@@ -11,7 +11,7 @@
     "mouse-driven",
     "chromatic"
   ],
-  "description": "A broadcast control-room overlay: video preview, VU meters, waveform and vector scopes, scanlines and a blinking LIVE tally. A running HH:MM:SS:FF timecode, a lower-third strap that wipes in, and tape-dropout tears on bass hits.",
+  "description": "A broadcast control-room overlay: video preview, VU meters, waveform and vector scopes, scanlines and a blinking LIVE tally. A running HH:MM:SS:FF timecode, a lower-third strap that wipes in, and tape-dropout tears on bass hits. The waveform monitor traces the programme's real luma on a 0-100 IRE graticule and the vectorscope plots its chroma against 75% colour-bar targets and the skin-tone line. Instruments sit on dark bezels; only their emitted light is ACES tone-mapped, so the video is not re-graded.",
   "workgroup_size": [
     16,
     16,
@@ -22,7 +22,12 @@
   "updated": true,
   "id": "gen-live-studio-tab",
   "url": "shaders/gen-live-studio-tab.wgsl",
-  "features": [],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "temporal-feedback",
+    "upgraded-rgba"
+  ],
   "x-meta": {
     "upgrade": {
       "params": [

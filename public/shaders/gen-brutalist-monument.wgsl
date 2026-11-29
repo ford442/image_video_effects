@@ -2,9 +2,14 @@
 //  Brutalist Monument - Generative Shader
 //  Category: Generative
 //  Description: Massive concrete architecture in an atmospheric void.
-//  Upgraded: 2026-11-08
-//  Ideas: board-form lines and tie holes on concrete; ledge drip stains; pour joints; aggregate pop-out; recessed floor-reveal slots carved into the pillars; step AO pooling at the massive bases
+//  Upgraded: 2026-11-08, 2026-11-28
+//  Ideas: board-form lines and tie holes on concrete; ledge drip stains; pour joints; aggregate pop-out; recessed floor-reveal slots carved into the pillars; step AO pooling at the massive bases; Henyey-Greenstein sun haze around the Sun Angle (§12.2F); Rayleigh aerial perspective cooling the far masses (§12.2F); occupied bays glowing deep in the floor reveals
 //  A packing: pre-ACES display RGBA; ACES on writeTexture
+//  Fix (2026-11-28): stands upright in the app again (an extra uv.y negation
+//       inverted it); eye-level framing, lit sky + sky fill (the frame was near
+//       black), direction-aware march bound with an exact floor step, no phantom
+//       roof sheet, audio no longer multiplies orbit time, footprint fade on
+//       fine concrete detail.
 // ═══════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -56,7 +61,8 @@ fn noise(p: vec2<f32>) -> f32 {
 
 // --- Scene Map ---
 
-fn map(p: vec3<f32>) -> vec2<f32> {
+// returns (distance, material, distance ignoring the floor plane)
+fn map(p: vec3<f32>) -> vec3<f32> {
     // Parameters
     let complexity = u.zoom_params.w; // 0..1
     let artifactScale = u.zoom_params.z; // 0..1
@@ -72,16 +78,21 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     var q = p;
     var local_xz = (fract((p.xz + cellSize * 0.5) / cellSize) - 0.5) * cellSize;
 
-    // Height variation based on noise
-    let h_noise = noise(cellId * 0.1 + vec2<f32>(complexity * 5.0));
-    let pillar_height = 2.0 + h_noise * 15.0 + complexity * 10.0;
-
     // Don't spawn pillar in the center (where the artifact is)
     // Let's clear a clearing of 3x3 cells
     let center_dist = length(cellId);
     var pillar_d = 1000.0;
 
     if (center_dist > 3.5) { // Rescue: was 2.0 — the r=20 orbit ran through pillars (camera inside SDF)
+        // Height variation based on noise
+        let h_noise = noise(cellId * 0.1 + vec2<f32>(complexity * 5.0));
+        var pillar_height = 2.0 + h_noise * 15.0 + complexity * 10.0;
+        // Rescue: a roof ending just inside a reveal slot left a phantom sheet in
+        // the carved distance field; drop such roofs (max 0.3 units) clear of it
+        let roofPhase = fract((1.5 * pillar_height - 5.0) / 3.0);
+        if (roofPhase > 0.55 && roofPhase < 0.65) {
+            pillar_height -= (roofPhase - 0.55) * 2.0;
+        }
         let pillar_pos = vec3<f32>(local_xz.x, p.y - pillar_height * 0.5 + 5.0, local_xz.y); // Shift down so top is at varied heights
         // Make pillars blocky
         let width = 1.0 + noise(cellId * 0.5) * 2.0;
@@ -103,13 +114,16 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let artifact_pos = vec3<f32>(0.0, 2.0 + sin(time * 0.5) * 1.0, 0.0);
     var p_art = p - artifact_pos;
 
-    // Rotate artifact
-    p_art = rotateY(p_art, time * 0.5);
-    p_art = rotateX(p_art, time * 0.3);
-
     let scale = 1.0 + artifactScale * 2.0;
-    // An octahedron or a box
-    let d_artifact = sdOctahedron(p_art, scale);
+    // An octahedron or a box. The estimate is never below the scaled bounding
+    // sphere, so the rotation is only paid when the artifact can be nearest.
+    var d_artifact = (length(p_art) - scale) * 0.57735;
+    if (d_artifact < d_arch) {
+        // Rotate artifact
+        p_art = rotateY(p_art, time * 0.5);
+        p_art = rotateX(p_art, time * 0.3);
+        d_artifact = sdOctahedron(p_art, scale);
+    }
 
     // Subtract a sphere from artifact for visual interest?
     // let d_sub = sdSphere(p_art, scale * 1.2);
@@ -126,7 +140,7 @@ fn map(p: vec3<f32>) -> vec2<f32> {
         mat = 2.0;
     }
 
-    return vec2<f32>(d, mat);
+    return vec3<f32>(d, mat, min(pillar_d, d_artifact));
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -136,6 +150,71 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let d = 0.59;
     let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// 0 = sun well under the horizon, 1 = full overcast daylight
+fn dayFactor(sunY: f32) -> f32 {
+    return smoothstep(-0.2, 0.45, sunY);
+}
+
+fn lowSunFactor(sunY: f32) -> f32 {
+    return (1.0 - smoothstep(0.15, 0.7, sunY)) * dayFactor(sunY);
+}
+
+// Colour of the void along a view direction (also the fog's in-scatter colour)
+fn atmosphere(rd: vec3<f32>, sunDir: vec3<f32>) -> vec3<f32> {
+    let day = dayFactor(sunDir.y);
+    let lowSun = lowSunFactor(sunDir.y);
+    var horizon = mix(vec3<f32>(0.06, 0.066, 0.1), vec3<f32>(0.27, 0.27, 0.28), day);
+    horizon = mix(horizon, vec3<f32>(0.36, 0.23, 0.15), lowSun);
+    let zenith = mix(vec3<f32>(0.012, 0.016, 0.034), vec3<f32>(0.07, 0.095, 0.155), day);
+    let sky = mix(horizon, zenith, smoothstep(-0.02, 0.45, rd.y));
+
+    // ── Idea 7: Henyey-Greenstein sun haze (§12.2F) — the dusty air scatters
+    //    forward, so the void burns brighter toward the sun and the near
+    //    pillars cut hard silhouettes against it; follows the Sun Angle slider
+    let g = 0.62;
+    let cosT = dot(rd, sunDir);
+    let hg = (1.0 - g * g) / (12.5663706 * pow(max(1.0 + g * g - 2.0 * g * cosT, 1e-4), 1.5));
+    let sunTint = mix(vec3<f32>(1.0, 0.93, 0.82), vec3<f32>(1.0, 0.55, 0.24), lowSun);
+    return sky + sunTint * hg * day * 1.3;
+}
+
+// ── Idea 9: occupied bays — a hashed few windows deep inside the floor-reveal
+//    slots are lit from within, spilling onto the soffit above; the only warm
+//    light on the concrete, and the scale cue for how big these masses are
+fn bayLight(p: vec3<f32>, n: vec3<f32>, footprint: f32, day: f32) -> vec3<f32> {
+    let inward = p.xz - n.xz * 0.2;
+    let cellId = floor((inward + 4.0) / 8.0);
+    if (length(cellId) <= 3.5 || p.y < -4.8) {
+        return vec3<f32>(0.0);
+    }
+    let local = p.xz - cellId * 8.0;
+    let width = 1.0 + noise(cellId * 0.5) * 2.0;
+    let fromMid = (fract(p.y / 3.0) - 0.5) * 3.0;          // height within the slot
+    let a = abs(local);
+    let xFace = a.x > a.y;
+    let along = select(local.x, local.y, xFace);
+    let depthOut = max(a.x, a.y) - (width - 0.45);         // 0 at the core wall
+    if (abs(fromMid) > 0.34 || depthOut < -0.1 || depthOut > 0.47 || abs(along) > width - 0.45) {
+        return vec3<f32>(0.0);
+    }
+    let bayW = 0.8;
+    let bayId = floor(along / bayW);
+    let faceId = select(select(0.0, 1.0, local.y > 0.0), select(2.0, 3.0, local.x > 0.0), xFace);
+    let floorId = floor(p.y / 3.0);
+    let seed = hash(vec2<f32>(cellId.x * 1.7 + floorId * 0.31 + faceId * 2.3 + bayId * 0.77,
+                              cellId.y * 2.9 + floorId * 1.13 + bayId * 0.19));
+    let lit = step(0.72, seed);
+    let mullion = smoothstep(0.46, 0.38, abs(fract(along / bayW) - 0.5));
+    let backWall = (1.0 - step(0.07, depthOut)) * (1.0 - step(0.5, abs(n.y)));
+    let lamp = 0.6 + 0.4 * smoothstep(-0.28, 0.28, fromMid);
+    let soffit = step(0.5, -n.y) * exp(-max(depthOut, 0.0) * 5.0) * 0.3;
+    // far away the individual panes average out instead of sparkling
+    let blur = smoothstep(0.3, 0.8, footprint / bayW);
+    let pane = mix(lit * mullion, 0.22, blur);
+    let warm = select(vec3<f32>(1.0, 0.56, 0.22), vec3<f32>(0.72, 0.84, 1.0), fract(seed * 17.3) > 0.82);
+    return warm * pane * (backWall * lamp + soffit) * mix(2.6, 1.3, day);
 }
 
 fn calcNormal(p: vec3<f32>) -> vec3<f32> {
@@ -148,7 +227,18 @@ fn calcNormal(p: vec3<f32>) -> vec3<f32> {
     ));
 }
 
-fn raymarch(ro: vec3<f32>, rd: vec3<f32>) -> vec2<f32> {
+// Rescue: map() only knows this cell's pillar, so a march must never advance
+// far enough to enter a neighbour's (HEAD tunnelled through them). A neighbour
+// ahead starts at least 5 units past this cell's centre on that axis; no pillar
+// stands within radius 24, so the clearing allows more.
+fn cellStep(p: vec3<f32>, rd: vec3<f32>, d: f32) -> f32 {
+    let l = p.xz - floor((p.xz + 4.0) / 8.0) * 8.0;
+    let ahead = (5.0 - l * sign(rd.xz)) / max(abs(rd.xz), vec2<f32>(1e-4));
+    return min(d, max(24.0 - length(p.xz), min(ahead.x, ahead.y)));
+}
+
+// pixel = world units one pixel covers per unit of distance
+fn raymarch(ro: vec3<f32>, rd: vec3<f32>, pixel: f32) -> vec2<f32> {
     var t = 0.0;
     var mat = 0.0;
     for(var i=0; i<150; i++) {
@@ -156,8 +246,14 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>) -> vec2<f32> {
         var res = map(p);
         var d = res.x;
         mat = res.y;
-        if(d < 0.002 || t > 150.0) { break; }
-        t += d;
+        // a hit finer than a third of a pixel is invisible: stop there
+        if(d < max(0.002, 0.35 * pixel * t) || t > 150.0) { break; }
+        // above the tallest possible pillar and still climbing: open sky
+        if (p.y > 36.0 && rd.y > 0.0) { t = 160.0; break; }
+        // Rescue: the flat floor is met exactly along the ray, so a grazing view
+        // no longer creeps toward it (res.z is the distance to everything else)
+        let floorAhead = select(1e4, (p.y + 5.0) / max(-rd.y, 1e-5), rd.y < 0.0);
+        t += min(cellStep(p, rd, res.z), floorAhead);
     }
     return vec2<f32>(t, mat);
 }
@@ -166,10 +262,11 @@ fn softShadow(ro: vec3<f32>, rd: vec3<f32>, mint: f32, maxt: f32, k: f32) -> f32
     var res = 1.0;
     var t = mint;
     for(var i=0; i<32; i++) {
-        let h = map(ro + rd * t).x;
+        let p = ro + rd * t;
+        let h = map(p).x;
         if(h < 0.001) { return 0.0; }
         res = min(res, k * h / t);
-        t += h;
+        t += cellStep(p, rd, h);
         if(t > maxt) { break; }
     }
     return res;
@@ -181,11 +278,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) {
         return;
     }
-    var uv = (vec2<f32>(global_id.xy) - 0.5 * resolution) / resolution.y;
-    uv.y = -uv.y; // Rescue: compute rows run top-down; the monument rendered upside-down
+    // Generative output is presented y-up (storage row 0 is the screen bottom),
+    // so rows already increase toward the sky.
+    let uv = (vec2<f32>(global_id.xy) - 0.5 * resolution) / resolution.y;
 
     // Parameters
     let sunAngle = u.zoom_params.x * 3.14159; // 0 to PI
+    let sun_dir = normalize(vec3<f32>(sin(sunAngle), cos(sunAngle), 0.5));
+    let day = dayFactor(sun_dir.y);
     let fogDensity = u.zoom_params.y; // 0..1
     var time = u.config.x;
 
@@ -199,11 +299,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Orbit camera logic
     let radius = 20.0;
-    let cam_h = 25.0 - mouse.y * 20.0; // Y-flip: screen top = up
-    let cam_angle = mouse.x * 6.28 + time * (0.1 + mids * 0.5);
+    // Rescue: eye level among the masses (HEAD sat at 15 looking down at bare floor)
+    let cam_h = 11.0 - mouse.y * 14.0; // Y-flip: screen top = up
+    // Rescue: mids nudge the orbit instead of multiplying elapsed time
+    let cam_angle = mouse.x * 6.28 + time * 0.1 + mids * 0.12;
 
     let ro = vec3<f32>(sin(cam_angle) * radius, cam_h, cos(cam_angle) * radius);
-    let ta = vec3<f32>(0.0, 2.0, 0.0); // Look at artifact
+    let ta = vec3<f32>(0.0, 4.0, 0.0); // Look at artifact
 
     // Camera Basis
     let ww = normalize(ta - ro);
@@ -213,14 +315,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rd = normalize(uv.x * uu + uv.y * vv + 1.5 * ww);
 
     // Raymarch
-    var res = raymarch(ro, rd);
+    var res = raymarch(ro, rd, 1.0 / (1.5 * resolution.y));
     var t = res.x;
     var mat = res.y;
 
     // Background / Fog Color
-    let bg_color = vec3<f32>(0.05, 0.05, 0.06); // Dark Grey/Blue
+    let haze = atmosphere(rd, sun_dir);
 
-    var color = bg_color;
+    var color = haze;
     var alpha = 0.18;
 
     if (t < 150.0) {
@@ -228,7 +330,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let n = calcNormal(p);
 
         // Lighting
-        let sun_dir = normalize(vec3<f32>(sin(sunAngle), cos(sunAngle), 0.5));
+        // world units covered by one pixel here: fades detail finer than that
+        let footprint = t / (1.5 * resolution.y);
         let diff = max(dot(n, sun_dir), 0.0);
 
         // Shadows
@@ -238,8 +341,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             shadow = softShadow(p + n * 0.01, sun_dir, 0.1, 20.0, 16.0);
         }
 
-        // Ambient
-        let ambient = vec3<f32>(0.02, 0.02, 0.03);
+        // Ambient: overcast sky from above, warm bounce off the plaza from below
+        let skyFill = mix(vec3<f32>(0.03, 0.036, 0.06), vec3<f32>(0.26, 0.3, 0.38), day);
+        let bounce = mix(vec3<f32>(0.012), vec3<f32>(0.13, 0.11, 0.09), day);
+        let ambient = mix(bounce, skyFill, 0.5 + 0.5 * n.y);
 
         // Material Coloring
         var albedo = vec3<f32>(0.2); // Concrete Grey
@@ -257,15 +362,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
              // Concrete. Board-form lines and tie holes stay off the brass artifact.
              let n_tex = noise(p.xz * 0.5);
              albedo = vec3<f32>(0.2 + n_tex * 0.1);
-             let board = sin(p.y * 36.0);
+             let board = sin(p.y * 36.0) * (1.0 - smoothstep(0.2, 0.5, footprint / 0.175));
              albedo = albedo * (0.86 + 0.14 * board);
              let tieCell = fract(vec2<f32>(p.x * 2.2 + p.z * 1.7, p.y * 1.4));
-             let tie = exp(-dot(tieCell - 0.5, tieCell - 0.5) * 80.0);
+             let tie = exp(-dot(tieCell - 0.5, tieCell - 0.5) * 80.0) * (1.0 - smoothstep(0.25, 0.7, footprint / 0.3));
              let verticalFace = 1.0 - abs(n.y);
              albedo = albedo * (1.0 - tie * verticalFace * 0.55);
              // Ledge stains: vertical streaks on upright concrete, stronger in high sun.
              let streak = noise(vec2<f32>(p.x * 7.0 + p.z * 7.0, p.y * 0.25));
-             let underLedge = verticalFace * smoothstep(0.58, 0.86, streak) * (0.3 + 0.5 * max(sun_dir.y, 0.0));
+             let underLedge = verticalFace * smoothstep(0.58, 0.86, streak) * (0.3 + 0.5 * max(sun_dir.y, 0.0))
+                 * (1.0 - smoothstep(0.35, 0.9, footprint / 0.28));
              albedo = albedo * (1.0 - underLedge * 0.5);
              // Idea: pour joints — cold seams between lifts of this board-formed pour.
              let lift = abs(fract(p.y * 0.35) - 0.5);
@@ -273,8 +379,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
              albedo = albedo * (1.0 - pourJoint * 0.45);
              // Idea: aggregate pop-out — pale stones and dark pits in the mix.
              let agg = noise(p.xz * 9.0 + vec2<f32>(p.y * 3.0, p.y * 5.0));
-             let pit = smoothstep(0.82, 0.92, agg) * verticalFace;
-             let fleck = (1.0 - smoothstep(0.08, 0.18, agg)) * verticalFace;
+             let grit = verticalFace * (1.0 - smoothstep(0.35, 0.9, footprint / 0.12));
+             let pit = smoothstep(0.82, 0.92, agg) * grit;
+             let fleck = (1.0 - smoothstep(0.08, 0.18, agg)) * grit;
              albedo = albedo * (1.0 - pit * 0.55) + vec3<f32>(0.45, 0.43, 0.4) * fleck * 0.35;
         }
 
@@ -284,7 +391,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let spec = pow(max(dot(n, half_vec), 0.0), 32.0 * (1.0 - rough)) * (1.0 + treble * 2.0);
 
         // Combine Light
-        let light_color = vec3<f32>(1.0, 0.95, 0.9); // Warm Sun
+        let light_color = mix(vec3<f32>(1.0, 0.95, 0.9), vec3<f32>(1.0, 0.6, 0.32), lowSunFactor(sun_dir.y))
+            * 2.1 * smoothstep(-0.05, 0.12, sun_dir.y); // Warm Sun
 
         // ── Idea 6: step AO — five taps along the normal; the slots, pillar feet and
         //    the ground under the monolith go dark the way heavy poured mass does
@@ -299,15 +407,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let diffuse_light = albedo * diff * light_color * shadow * (0.55 + 0.45 * ao);
         let specular_light = vec3<f32>(1.0) * spec * shadow * (1.0 - rough); // More spec for smooth
 
-        color = ambient * ao + diffuse_light + specular_light;
+        color = albedo * ambient * ao * 1.7 + diffuse_light + specular_light;
+        if (mat != 2.0) {
+            color += bayLight(p, n, footprint, day);
+        }
 
         // Fog
-        // Exponential fog
-        let fog_amount = 1.0 - exp(-t * (0.02 + fogDensity * 0.05));
-        // Height fog?
-        // let height_fog = exp(-p.y * 0.1);
+        // ── Idea 8: Rayleigh aerial perspective (§12.2F) — blue is scattered
+        //    out (and haze scattered in) fastest, so distance cools the masses
+        //    to blue-grey while the near concrete keeps its warm stone colour
+        let beta = (0.003 + fogDensity * 0.026) * vec3<f32>(0.76, 1.0, 1.4);
+        let transmit = exp(-beta * t);
+        let fog_amount = 1.0 - transmit.g;
 
-        color = mix(color, bg_color, fog_amount);
+        color = color * transmit + haze * (1.0 - transmit);
         alpha = mix(0.92, 0.22, fog_amount);
 
     }
@@ -322,5 +435,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let coord = vec2<i32>(global_id.xy);
     textureStore(dataTextureA, coord, vec4<f32>(color, alpha));
     textureStore(writeTexture, coord, vec4<f32>(acesToneMap(max(color, vec3<f32>(0.0))), alpha));
-    textureStore(writeDepthTexture, global_id.xy, vec4<f32>(t / 150.0, 0.0, 0.0, 0.0));
+    textureStore(writeDepthTexture, global_id.xy, vec4<f32>(min(t / 150.0, 1.0), 0.0, 0.0, 0.0));
 }
