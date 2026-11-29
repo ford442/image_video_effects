@@ -23,6 +23,9 @@ export function hash01(seed: number, n: number): number {
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : Number.isFinite(x) ? x : 0);
 
 export function beatsAt(clock: ModClock): number {
+  // An active beat grid: continuousBeat + phaseOffsetBeats on the media clock.
+  const grid = clock.beats?.();
+  if (grid !== null && grid !== undefined && Number.isFinite(grid)) return grid;
   const bpm = clock.bpm();
   return (clock.now() * (Number.isFinite(bpm) && bpm > 0 ? bpm : 120)) / 60;
 }

@@ -322,6 +322,8 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
       bus.setBpm(bpm);
     },
     setModulationExternal: ({ values }) => getModulationRuntime().setExternal(values),
+    setBeatGrid: ({ grid, live }) => getModulationRuntime().setBeatGrid(grid, live),
+    syncBeatClock: ({ anchor }) => getModulationRuntime().syncBeatClock(anchor),
     detachOutput: ({ id }) => withRenderer((r) => r.detachOutput(id)),
     setOutputConfig: ({ id, config }) => withRenderer((r) => r.setOutputConfig(id, config)),
     setOutputSize: ({ id, width, height }) => withRenderer((r) => r.setOutputSize(id, width, height)),

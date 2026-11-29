@@ -72,6 +72,19 @@ if (main) {
   }
 }
 
+// Beat-grid DSP (#1513) never ships in main: the estimator lives in the beat-analysis worker
+// and its lazy client chunk. Each marker is a string literal only that code contains.
+const MAIN_FORBIDDEN_MARKERS = [
+  ['flux-dp', 'src/services/beatGrid/estimate.ts (beat estimator)'],
+  ['beat analysis worker failed', 'src/services/beatGrid/analyzeAudio.ts (decimation + worker client)'],
+];
+if (main) {
+  const text = fs.readFileSync(path.resolve(buildDir, main.relativePath), 'utf8');
+  for (const [marker, source] of MAIN_FORBIDDEN_MARKERS) {
+    if (text.includes(marker)) fail(`${main.relativePath} contains ${source}; it must stay lazy-loaded.`);
+  }
+}
+
 for (const asset of lazyAssets) {
   if (entrypoints.has(asset.relativePath)) {
     fail(`${asset.relativePath} is an entrypoint; AI, encoder/muxer, render-worker and OSC code must remain lazy-loaded.`);

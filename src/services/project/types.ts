@@ -3,12 +3,14 @@ import type { ControlBinding } from '../controlBindings';
 import type { SharedChain } from '../layerChainShare';
 import type { VjSetExportPayload } from '../vjSetExport';
 import type { Route } from '../../modulation/types';
+import type { BeatClockSource, BeatGrid } from '../../modulation/beatGrid';
 
 /**
+ * v4 (#1513): `tempo` (manual BPM, clock source, audio-file beat grid).
  * v3 (#1513): `modulation` routes. v2 (#1512): chain slots carry compositor fields
  * b/o/m/k; render.hdr. Older files migrate one step at a time (migrate.ts).
  */
-export const PROJECT_FILE_SCHEMA_VERSION = 3 as const;
+export const PROJECT_FILE_SCHEMA_VERSION = 4 as const;
 export const PROJECT_APP_NAME = 'pixelocity' as const;
 
 export type ProjectSourceKind = 'image' | 'video' | 'webcam' | 'generative' | 'stream' | 'none';
@@ -62,13 +64,31 @@ export interface ProjectFileV2 extends Omit<ProjectFileV1, 'schemaVersion'> {
   schemaVersion: 2;
 }
 
-/** Schema v3 (#1513): adds the modulation bus routes (empty when nothing is modulated). */
+/** Schema v3 (#1513): adds the modulation bus routes (empty when nothing is modulated). Migrated to v4. */
 export interface ProjectFileV3 extends Omit<ProjectFileV2, 'schemaVersion'> {
-  schemaVersion: typeof PROJECT_FILE_SCHEMA_VERSION;
+  schemaVersion: 3;
   modulation: Route[];
 }
 
-export type ProjectFile = ProjectFileV3;
+/**
+ * The bus tempo. `beatGrid` is the analysed grid of the soundtrack the project was made
+ * with (no audio bytes: `fileIdentity` names the file); it is reused, with its nudge /
+ * ×2 / ÷2 edits, when that same file is loaded again.
+ */
+export interface ProjectTempo {
+  /** The manual (typed / tapped) BPM. */
+  bpm: number;
+  clockSource: BeatClockSource;
+  beatGrid?: BeatGrid;
+}
+
+/** Schema v4 (#1513): adds `tempo`. */
+export interface ProjectFileV4 extends Omit<ProjectFileV3, 'schemaVersion'> {
+  schemaVersion: typeof PROJECT_FILE_SCHEMA_VERSION;
+  tempo: ProjectTempo;
+}
+
+export type ProjectFile = ProjectFileV4;
 
 export interface ProjectBuildState {
   chain: SharedChain;
@@ -80,6 +100,8 @@ export interface ProjectBuildState {
   timeline?: VjSetExportPayload;
   /** Modulation routes (v3); absent → none. */
   modulation?: Route[];
+  /** Tempo (v4); absent → 120 BPM, Auto, no grid. */
+  tempo?: ProjectTempo;
   appVersion?: string;
   createdAt?: string;
 }
@@ -93,6 +115,7 @@ export interface ProjectApplyPlan {
   timeline?: VjSetExportPayload;
   /** Routes whose target slot exists in the imported chain. */
   modulation: Route[];
+  tempo: ProjectTempo;
   warnings: string[];
 }
 

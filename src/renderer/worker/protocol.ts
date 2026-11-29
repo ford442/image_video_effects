@@ -32,6 +32,7 @@ import type { HdrToneMapSettings } from '../../services/hdrOutput';
 import type { DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
 import type { CanvasColorState, DisplayP3Result, WebGpuProbeSerializable } from '../webgpuBootProbe';
 import type { ResolvedRoute } from '../../modulation/types';
+import type { BeatClockAnchor, BeatGrid } from '../../modulation/beatGrid';
 import type { AttachOutputResult, OutputStatus } from '../webgpu/outputs';
 import type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
 
@@ -125,6 +126,14 @@ export type RenderCommand =
   | { type: 'setModulation'; routes: ResolvedRoute[]; bpm: number }
   /** Modulation bus: latest external controller values (0..1) by `${source}:${id}`. */
   | { type: 'setModulationExternal'; values: Record<string, number> }
+  /**
+   * Modulation bus: the audio-file beat grid (null: none) and whether the live media clock
+   * drives it. Sent when the grid or the clock source changes, never per frame; it precedes
+   * any beginOfflineRender on the same port, so offline frames see it.
+   */
+  | { type: 'setBeatGrid'; grid: BeatGrid | null; live: boolean }
+  /** Modulation bus: re-anchor the media clock (transport events + a 1–2 Hz heartbeat). */
+  | { type: 'syncBeatClock'; anchor: BeatClockAnchor | null }
   /** Stage outputs (webgpu/outputs.ts): stop presenting to an output and unconfigure its canvas. */
   | { type: 'detachOutput'; id: string }
   /** Stage outputs: corner pin, test pattern, colour (an OutputConfig; sanitized in the worker). */
@@ -312,6 +321,8 @@ export const RENDER_COMMAND_TYPES = [
   'setRuntimeGraph',
   'setModulation',
   'setModulationExternal',
+  'setBeatGrid',
+  'syncBeatClock',
   'detachOutput',
   'setOutputConfig',
   'setOutputSize',

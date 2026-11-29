@@ -11,6 +11,7 @@
  * UI set) are never written.
  */
 
+import { crossRealmNowMs, getBeatPosition, mediaTimeAt, type BeatClockAnchor, type BeatGrid, type BeatPosition } from './beatGrid';
 import { ModRouter } from './router';
 import type { ModClock, ResolvedRoute } from './types';
 import { isResolvedRoute } from './validate';
@@ -32,10 +33,22 @@ export class ModulationRuntime {
   private readonly external = new Map<string, number>();
   private injectedClock: ModClock | null = null;
   private frameTime = 0;
+  /** Audio-file beat grid (null: beats follow the hand-set BPM on the frame clock). */
+  private beatGrid: BeatGrid | null = null;
+  /** Whether the live media clock may drive the grid (clock-source arbitration, beatGrid.ts). */
+  private beatGridLive = false;
+  private beatAnchor: BeatClockAnchor | null = null;
+  /** Offline renders (#1401): media time is the frame's simulation time. */
+  private offlineBeats = false;
+  /** This frame's beat (grid + offset), or null. Computed once per frame in applyOverlay. */
+  private frameBeat: number | null = null;
   private readonly frameClock: ModClock = {
     now: () => this.frameTime,
     bpm: () => this.bpmValue,
+    beats: () => this.frameBeat,
   };
+
+  constructor(private readonly wallMs: () => number = crossRealmNowMs) {}
 
   setRoutes(routes: readonly ResolvedRoute[]): void {
     this.router.setRoutes(routes.filter(isResolvedRoute));
@@ -65,6 +78,46 @@ export class ModulationRuntime {
     this.router.reset();
   }
 
+  /** The audio-file grid and whether the live media clock drives it (null clears it). */
+  setBeatGrid(grid: BeatGrid | null, live: boolean): void {
+    this.beatGrid = grid;
+    this.beatGridLive = !!grid && live;
+  }
+
+  getBeatGrid(): BeatGrid | null {
+    return this.beatGrid;
+  }
+
+  /** Re-anchor the media clock (play / pause / seek / rate / loop wrap / heartbeat). null forgets it. */
+  syncBeatClock(anchor: BeatClockAnchor | null): void {
+    this.beatAnchor = anchor;
+  }
+
+  /** Offline renders: beats follow each frame's simulation time instead of the live media clock. */
+  setOfflineBeatClock(offline: boolean): void {
+    this.offlineBeats = offline;
+  }
+
+  /** Media time the grid is read at for a frame at `frameTimeSeconds`, or null when no grid applies. */
+  beatMediaTime(frameTimeSeconds: number): number | null {
+    if (!this.beatGrid) return null;
+    if (this.offlineBeats) return frameTimeSeconds;
+    if (!this.beatGridLive || !this.beatAnchor) return null;
+    return mediaTimeAt(this.beatAnchor, this.wallMs());
+  }
+
+  /** The grid position for a frame at `frameTimeSeconds` (offset not applied), or null. */
+  beatPosition(frameTimeSeconds: number): BeatPosition | null {
+    const t = this.beatMediaTime(frameTimeSeconds);
+    return t === null || !this.beatGrid ? null : getBeatPosition(t, this.beatGrid);
+  }
+
+  /** The beat the bus uses for a frame at `frameTimeSeconds`: continuousBeat + phaseOffsetBeats, or null. */
+  beatAt(frameTimeSeconds: number): number | null {
+    const p = this.beatPosition(frameTimeSeconds);
+    return p === null || !this.beatGrid ? null : p.continuousBeat + (this.beatGrid.phaseOffsetBeats || 0);
+  }
+
   /** Seam for #1401: a RenderClock replaces the frame-time clock. null restores it. */
   setClock(clock: ModClock | null): void {
     this.injectedClock = clock;
@@ -81,6 +134,7 @@ export class ModulationRuntime {
   ): () => void {
     if (this.router.routeCount === 0) return noop;
     this.frameTime = frameTimeSeconds;
+    this.frameBeat = this.beatAt(frameTimeSeconds);
     this.router.step(this.injectedClock ?? this.frameClock, {
       bass: audio.bass,
       mid: audio.mid,
