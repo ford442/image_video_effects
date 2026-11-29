@@ -3,8 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-27, 2026-10-25
-//  Ideas: Nelumbo seed-pod receptacle with carpel pits on a Vogel golden-angle spiral ringed by stamen filaments; lotus-effect water beads rolling along petal midlines and shed at the tips, shaken loose by click pond-ripples; nyctinasty (petals fold on a slow circadian of Speed, bass and held ease them open); peltate lily pad with radiating veins under the blossom; Cauchy-dispersed bead rims (§12.2F); coalescing mercury drops on the pad, smooth-min merged (§12.2D surface tension)
+//  Upgraded: 2026-09-27, 2026-10-25, 2026-11-28
+//  Ideas: Nelumbo seed-pod receptacle with carpel pits on a Vogel golden-angle spiral ringed by stamen filaments; lotus-effect water beads rolling along petal midlines and shed at the tips, shaken loose by click pond-ripples; nyctinasty (petals fold on a slow circadian of Speed, bass and held ease them open); peltate lily pad with radiating veins under the blossom; Cauchy-dispersed bead rims (§12.2F); coalescing mercury drops on the pad, smooth-min merged (§12.2D surface tension); apex-converging parallel venation along each petal; cupped petals with side shading and Fresnel-Schlick grazing margins (§12.2F); imbricate whorls — upper petals occlude and contact-shadow the whorl and pad beneath
+//  Rescue (2026-11-28): petals rendered as circular arcs (flat disc) — outline now spans the petal's own sector with a pointed apex; pointer lean and click rings were vertically mirrored in the presented view
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -37,11 +38,12 @@ fn noise2d(p: vec2<f32>) -> f32 {
   );
 }
 
-// Lotus petal SDF: teardrop shape in polar coords
-fn petalSdf(r: f32, theta: f32, phase: f32, bloom: f32) -> f32 {
-  // petal: r ~ cos(theta/2) * bloom
-  let petalR = bloom * 0.5 * max(0.0, cos(theta * 0.5 + phase));
-  return r - petalR;
+// Lotus petal outline in polar coords. `lat` runs -1..1 across the petal's own
+// angular sector; the edge falls from a pointed apex (tipR) to the notch it
+// shares with its neighbours (baseR).
+// `shape` = sqrt(1 - |lat|); the caller reuses it for the edge slope.
+fn petalRadius(shape: f32, tipR: f32, baseR: f32) -> f32 {
+  return baseR + (tipR - baseR) * shape;
 }
 
 fn hash1(n: f32) -> f32 {
@@ -133,8 +135,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let speed     = mix(0.1, 0.8, u.zoom_params.z);
   let glowScale = mix(0.5, 2.5, u.zoom_params.w) * (1.0 + mids * 0.25);
 
-  // Mouse: shift center
-  let mouse = u.zoom_config.yz * 2.0 - 1.0;
+  // Mouse: shift center. Generative present shows storage row 0 at the screen
+  // bottom while pointer/click y is top-down, so y is mirrored here.
+  let mouse = vec2<f32>(u.zoom_config.y * 2.0 - 1.0, 1.0 - u.zoom_config.z * 2.0);
   let aspect = u.config.z / max(u.config.w, 1.0);
   var p = (uv * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
   p -= mouse * 0.4 * u.zoom_config.w;
@@ -148,7 +151,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let rp = u.ripples[i];
     let age = t - rp.z;
     if (age >= 0.0 && age < 3.0) {
-      let rpos = (rp.xy * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+      let rpos = vec2<f32>(rp.x * 2.0 - 1.0, 1.0 - rp.y * 2.0) * vec2<f32>(aspect, 1.0);
       let dv = p - rpos;
       let dl = max(length(dv), 1e-4);
       let front = dl - age * 0.7;
@@ -217,9 +220,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Periodic in sector (period nP) so the petal shape closes across the atan2 cut.
     let phase = 0.05 * nP * sin(TAU * sector / nP);
     let bloom = bloomAmt * layerScale * (0.8 + 0.2 * sin(t * 0.5 + lf)) * openAmt;
-    let sdf = petalSdf(layerR, localTheta, phase, bloom);
-    let petalMask = smoothstep(0.02, -0.02, sdf);
-    let hue = fract(lf * 0.33 + t * 0.05 + bass * 0.15 + sector / nP);
+    let halfAngle = petalAngle * 0.5;
+    let lat = clamp(localTheta / halfAngle, -1.0, 1.0);
+    let baseR = bloom * 0.25;   // shared by all sectors, so the outline is continuous
+    let petalLen = max(bloom * 0.5 * cos(phase), bloom * 0.31);
+    let shape = sqrt(max(1.0 - abs(lat), 0.002));
+    let slope = (petalLen - baseR) * 0.5 / (max(shape, 0.22) * halfAngle * max(layerR, 0.05));
+    let sdf = (layerR - petalRadius(shape, petalLen, baseR)) / sqrt(1.0 + min(slope * slope, 4.0));
+    let petalMask = smoothstep(0.012, -0.012, sdf);
+    // Hue blends across each notch so the outer glow has no wedge step.
+    let hueSector = sector + 0.5 * sign(localTheta) * smoothstep(0.7, 1.0, abs(lat));
+    let hue = fract(lf * 0.33 + t * 0.05 + bass * 0.15 + hueSector / nP);
     let petalColor = vec3<f32>(
       0.5 + 0.5 * cos(6.2832 * hue),
       0.5 + 0.5 * cos(6.2832 * (hue + 0.33)),
@@ -227,18 +238,54 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
     let edgeGlow = exp(-abs(sdf) * 30.0) * glowScale * (1.0 + treble * 0.4);
     let vein = exp(-abs(localTheta) * 26.0) * petalMask;
-    col += petalColor * (petalMask * 0.7 + edgeGlow * 0.8 + vein * 0.55);
+
+    // ── Idea 3: imbricate whorls — this petal sits ON TOP of what is drawn so far:
+    // it hides most of it and drops a soft contact shadow just outside its edge.
+    let contact = exp(-max(sdf * layerScale, 0.0) * 24.0) * (1.0 - petalMask);
+    col *= (1.0 - contact * 0.6) * (1.0 - petalMask * 0.62);
+
+    // Width-normalised petal coordinates: `along` 0..1 claw-to-apex, `across`
+    // -1..1 between the margins at this radius.
+    let along = clamp((layerR - baseR) / max(petalLen - baseR, 1e-3), 0.0, 1.0);
+    let halfWidth = 1.0 - along * along;   // inverse of the sqrt outline
+    let across = clamp(lat / max(halfWidth, 0.04), -1.0, 1.0);
+
+    // ── Idea 2: cupped petal + Fresnel-Schlick margins (§12.2F). The blade is a
+    // spoon: its normal tips outward toward both margins and up toward the apex.
+    let cl = cos(localTheta);
+    let sl = sin(localTheta);
+    let unitP = p / max(r, 1e-4);
+    let radialDir = vec2<f32>(unitP.x * cl + unitP.y * sl, unitP.y * cl - unitP.x * sl);
+    let sideDir = vec2<f32>(-radialDir.y, radialDir.x);
+    let tilt = sideDir * across * 0.97 - radialDir * along * along * 0.35;
+    let cosView = sqrt(max(1.0 - dot(tilt, tilt), 0.015));
+    let lit = max(dot(tilt, vec2<f32>(-0.55, -0.62)) + cosView * 0.56, 0.0);
+    let shade = 0.2 + 1.1 * lit;
+    let om = 1.0 - cosView;
+    let fresnel = (0.03 + 0.97 * om * om * om * om * om) * petalMask;
+
+    col += petalColor * (petalMask * 0.7 * shade + edgeGlow * 0.8 + vein * 0.55);
+    col += mix(petalColor, vec3<f32>(1.0), 0.55) * fresnel * (0.7 + 0.45 * glowScale);
+
+    // ── Idea 1: apex-converging venation — veins hold a constant fraction of the
+    // local half-width, so they fan out from the claw and meet at the tip.
+    let veinSpacingPx = max(halfWidth, 0.04) * halfAngle * r * u.config.w * 0.5 * 0.5;
+    let veinWave = abs(cos(across * TAU));
+    let w2 = veinWave * veinWave;
+    let w4 = w2 * w2;
+    let venation = w4 * w4 * smoothstep(0.9, 2.2, veinSpacingPx) * petalMask;
+    col = mix(col, col * 0.45 + mix(petalColor, vec3<f32>(1.0), 0.6), venation * 0.5);
     totalGlow += edgeGlow;
     coverage = max(coverage, petalMask);
 
     // Lotus effect: the superhydrophobic papillae keep water beaded, so drops
     // roll down the midline groove toward the petal tip and fly off there.
     // Petal tilt (Speed) sets roll rate; pond swell jolts them forward.
-    let seed = sector * 7.13 + lf * 31.7;
-    let petalLen = max(bloom * 0.5 * cos(phase), 1e-3);
+    // Seed from the wrapped sector so a bead is not split at the atan2 cut.
+    let seed = (sector - nP * floor(sector / nP)) * 7.13 + lf * 31.7;
     let roll = fract(hash1(seed) + t * speed * (0.25 + 0.3 * hash1(seed + 3.0)) + shake * 0.15);
     let beadPos = vec2<f32>(mix(0.15, 1.0, roll) * petalLen, sin(t * 23.0 + seed) * shake * 0.004);
-    let beadLocal = vec2<f32>(layerR * cos(localTheta), layerR * sin(localTheta));
+    let beadLocal = vec2<f32>(layerR * cl, layerR * sl);
     let beadR = (0.010 + 0.008 * hash1(seed + 9.0)) * (1.0 - smoothstep(0.8, 1.0, roll) * 0.7);
     let bd = length(beadLocal - beadPos) * layerScale / beadR;
     let beadBody = smoothstep(1.0, 0.8, bd) * petalMask;

@@ -2,11 +2,12 @@
 //  Parallax Layers RGBA
 //  Category: artistic
 //  Features: rgba, parallax, depth-layers, alpha-occlusion, dof, atmospheric, audio-reactive, mouse-driven
-//  Upgraded: 2026-06-28, 2026-11-08, 2026-11-22
+//  Upgraded: 2026-06-28, 2026-11-08, 2026-11-22, 2026-11-28
 //  By: Codex
-//  Ideas: slab occlusion with disocclusion fill (front-to-back over); seamless dolly crossfade (two zoom phases); rack-focus slice defocus (focus plane under the cursor); Beer-Lambert aerial perspective (§12.2F); multiplane head-parallax shear (pointer-driven, pivoted on the focus plane); head-lamp contact shadow (nearer slabs shade the farther slice radially away from the cursor)
+//  Ideas: slab occlusion with disocclusion fill (front-to-back over); seamless dolly crossfade (two zoom phases); rack-focus slice defocus (focus plane under the cursor); Beer-Lambert aerial perspective (§12.2F); multiplane head-parallax shear (pointer-driven, pivoted on the focus plane); head-lamp contact shadow (nearer slabs shade the farther slice radially away from the cursor); multiplane mist cels (three drifting fog panes between the slices, hidden behind nearer slabs, density = Fog); head-lamp rim catch (the lamp-facing edges of nearer slabs light up warm, opposite their contact shadows)
 //  A packing: display RGBA (A = the presented, ACES-mapped writeTexture colour + volumetric alpha; C is not read, so A is only a mirror)
 //  Rescue: the layer stack never reached the output at HEAD (baseColor unused); chroma was bass-as-uv-offset; edge glow polarity was inverted.
+//  Rescue 2026-11-28: edge glow / contact shadow jumped between zoom phases at the crossfade midpoint (now blended); magnified depth was point-sampled and stair-stepped (now bilinear via textureGather).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -147,6 +148,50 @@ fn sliceColor(uv: vec2<f32>, coc: f32, off: vec2<f32>, rot: f32) -> vec3<f32> {
     return mix(split, blur, k);
 }
 
+// Bilinear depth in one gather: x = value, yz = change per source texel. The depth map is magnified
+// 1-5x by the dolly, and point-sampled reads stair-stepped every silhouette in zoom-sized blocks.
+// A bilinear derivative steps at each cell border, so yz is windowed by 6f(1-f), which is zero at
+// the borders and integrates to 1 (continuous in space and time, same edge-line energy).
+fn depthBilinear(uv: vec2<f32>, dim: vec2<f32>) -> vec3<f32> {
+    let q = uv * dim - vec2<f32>(0.5);
+    let f = fract(q);
+    // gather at the shared corner of the 2x2 the weights assume
+    let g = textureGather(0, readDepthTexture, non_filtering_sampler, (floor(q) + vec2<f32>(1.0)) / dim);
+    let top = mix(g.w, g.z, f.x);
+    let bottom = mix(g.x, g.y, f.x);
+    let diff = vec2<f32>(mix(g.z - g.w, g.y - g.x, f.y), bottom - top);
+    return vec3<f32>(mix(top, bottom, f.y), diff * f * (vec2<f32>(1.0) - f) * 6.0);
+}
+
+struct EdgeTerms {
+    grad: f32,
+    shadow: f32,
+    rim: f32,
+}
+
+// Every silhouette term of ONE dolly phase: edge gradient, head-lamp contact shadow and rim catch.
+// centre is depthBilinear(uvD), already sampled for this slice.
+fn edgeTerms(uvD: vec2<f32>, centre: vec3<f32>, zf: f32, lampDir: vec2<f32>, dim: vec2<f32>) -> EdgeTerms {
+    // (HEAD) depth-gradient edge, measured on the slice's OWN zoomed sample (HEAD read it at the
+    // unzoomed uv, which would draw rings at the original silhouettes on top of the zoomed
+    // picture). One screen pixel in zoomed space = 1 / zoom source texels.
+    let gC = centre.x;
+
+    // ── Idea 6: head-lamp contact shadow ───────────────────────────
+    // The cursor is the viewer's head (Idea 5) and carries the lamp: a pixel whose sampled depth is
+    // farther than the map one step TOWARD the cursor sits in the shadow of that nearer slab. The offset
+    // is divided by the slice zoom so the shadow stays ~4.6 px wide (at 256) at every dolly phase. One extra probe.
+    let lampStep = lampDir * (0.018 / zf);
+    let gO = depthBilinear(uvD + lampStep, dim).x;
+
+    // ── Idea 8: head-lamp rim catch ────────────────────────────────
+    // The other end of the same light: if the map one step TOWARD the lamp is clearly farther, this
+    // pixel is the lamp-facing rim of a nearer slab, so the lamp catches it. Reuses the shadow probe.
+    let rim = smoothstep(0.05, 0.22, gO - gC);
+
+    return EdgeTerms(length(centre.yz) / zf, smoothstep(0.05, 0.22, gC - gO), rim);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let resolution = vec2<f32>(u.config.z, u.config.w);
@@ -186,7 +231,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var accumulatedDepth = 0.0;
     var accumulatedGrad = 0.0;
     var transmittance = 1.0; // Idea 1: light not yet blocked by nearer slices
-    let ps = 1.0 / resolution;
+    var mist = 0.0;          // Idea 7: opacity gathered from the mist panes
+    // Idea 7: one drifting bank field (stretched horizontally, riding the mid-plane head shear),
+    // sampled once and reused by every pane.
+    let midShear = -(zoom_center - vec2<f32>(0.5)) * 0.12 * (0.5 - focusDepth);
+    let bankField = noise((uv + midShear) * vec2<f32>(2.4, 6.5) + vec2<f32>(time * 0.12, 3.1));
+
+    let depthDim = vec2<f32>(textureDimensions(readDepthTexture));
+    // The head lamp sits at the pointer; its reach falls off across the frame.
+    let toHead = zoom_center - uv;
+    let headDist = length(toHead);
+    let lampDir = toHead / max(headDist, 0.001);
+    let reach = 1.0 - 0.6 * smoothstep(0.15, 0.9, headDist);
 
     for (var i: i32 = 0; i < 5; i = i + 1) {
         let layerDepth_1 = f32(i) / 4.0;
@@ -199,8 +255,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let spinAngle = vortexStrength * layerDepth_1 * (1.0 - layerDepth_1);
         let rotatedUV = vec2<f32>(cos(spinAngle) * toCenter.x - sin(spinAngle) * toCenter.y,
                                   sin(spinAngle) * toCenter.x + cos(spinAngle) * toCenter.y) + zoom_center;
-        let n1 = noise(rotatedUV * 6.0 + vec2<f32>(time * 0.15, 0.0));
-        let n2 = noise(rotatedUV * 6.0 + vec2<f32>(0.0, time * 0.15));
+        var jitter = vec2<f32>(0.0); // the nearest slice takes none (its weight, the layer depth, is 0)
+        if (i > 0) {
+            jitter = vec2<f32>(noise(rotatedUV * 6.0 + vec2<f32>(time * 0.15, 0.0)),
+                               noise(rotatedUV * 6.0 + vec2<f32>(0.0, time * 0.15)));
+        }
         // ── Idea 5: multiplane head-parallax shear ─────────────────────
         // The pointer is the viewer's head: slices slide against the cursor when nearer than the focus
         // plane and with it when farther, so the slice under the cursor stays registered and the gaps the
@@ -208,7 +267,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // the screen-space shift is the same at every dolly phase. Pointer at rest (0.5, 0.5) = no shear.
         let head = zoom_center - vec2<f32>(0.5);
         let shear = -head * 0.12 * (layerDepth_1 - focusDepth);
-        let flowUV = rotatedUV + vec2<f32>(n1, n2) * 0.015 * layerDepth_1 + shear;
+        let flowUV = rotatedUV + jitter * 0.015 * layerDepth_1 + shear;
 
         // ── Idea 2: seamless dolly crossfade ───────────────────────────
         // HEAD zoomed each slice 1x -> 5x with fract() and snapped back to 1x (a visible pop per
@@ -234,39 +293,60 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         var sliceCol = vec3<f32>(0.0);
         var sampleDepth = 0.0;
         var wSum = 0.0;
+        var depthA = vec3<f32>(0.0); // value + per-texel change, reused by the edge terms
+        var depthB = vec3<f32>(0.0);
         if (w0 > 0.02) {
             sliceCol += sliceColor(uvA, coc, off, rot) * w0;
-            sampleDepth += textureSampleLevel(readDepthTexture, non_filtering_sampler, uvA, 0.0).x * w0;
+            depthA = depthBilinear(uvA, depthDim);
+            sampleDepth += depthA.x * w0;
             wSum += w0;
         }
         if (w1 > 0.02) {
             sliceCol += sliceColor(uvB, coc, off, rot + 1.0) * w1;
-            sampleDepth += textureSampleLevel(readDepthTexture, non_filtering_sampler, uvB, 0.0).x * w1;
+            depthB = depthBilinear(uvB, depthDim);
+            sampleDepth += depthB.x * w1;
             wSum += w1;
         }
         sliceCol = sliceCol / max(wSum, 0.0001);
         sampleDepth = sampleDepth / max(wSum, 0.0001);
 
-        // (HEAD) depth-gradient edge, now measured on the slice's OWN zoomed sample (HEAD read
-        // it at the unzoomed uv, which would draw rings at the original silhouettes on top of
-        // the zoomed picture). One screen pixel in zoomed space = ps / zoom in source space.
-        let useA = w0 >= 0.5;
-        let uvD = select(uvB, uvA, useA);
-        let zf = select(1.0 + f1 * 4.0, 1.0 + f0 * 4.0, useA);
-        let gC = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvD, 0.0).x;
-        let gX = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvD + vec2<f32>(ps.x / zf, 0.0), 0.0).x;
-        let gY = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvD + vec2<f32>(0.0, ps.y / zf), 0.0).x;
-        let sliceGrad = length(vec2<f32>(gX - gC, gY - gC));
-
-        // ── Idea 6: head-lamp contact shadow ───────────────────────────
-        // The cursor is the viewer's head (Idea 5) and carries the lamp: a pixel whose sampled depth is
-        // farther than the map one step TOWARD the cursor sits in the shadow of that nearer slab. The offset
-        // is divided by the slice zoom so the shadow stays ~4.6 px wide (at 256) at every dolly phase. One extra tap.
-        let toHead = zoom_center - uv;
-        let lampDir = toHead / max(length(toHead), 0.001);
-        let gO = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvD + lampDir * (0.018 / zf), 0.0).x;
-        let contactShadow = smoothstep(0.05, 0.22, gC - gO);
+        // Edge glow, lamp shadow and rim follow the dominant phase. HEAD switched phase with a
+        // hard select at w0 = 0.5, so the lines and shadows jumped; now both are blended through a
+        // short window (the second evaluation only runs inside it; w0 is uniform across the dispatch).
+        let blendA = smoothstep(0.42, 0.58, w0);
+        var sliceGrad = 0.0;
+        var contactShadow = 0.0;
+        var rim = 0.0;
+        if (blendA > 0.0) {
+            let e = edgeTerms(uvA, depthA, 1.0 + f0 * 4.0, lampDir, depthDim);
+            sliceGrad += e.grad * blendA;
+            contactShadow += e.shadow * blendA;
+            rim += e.rim * blendA;
+        }
+        if (blendA < 1.0) {
+            let e = edgeTerms(uvB, depthB, 1.0 + f1 * 4.0, lampDir, depthDim);
+            sliceGrad += e.grad * (1.0 - blendA);
+            contactShadow += e.shadow * (1.0 - blendA);
+            rim += e.rim * (1.0 - blendA);
+        }
         sliceCol = sliceCol * (1.0 - 0.55 * contactShadow);
+        // ── Idea 8 (apply): warm lamp light, lifting the slab's own colour, weaker far from the lamp ──
+        sliceCol += (sliceCol * 0.5 + vec3<f32>(0.36, 0.21, 0.07)) * (rim * reach);
+
+        // ── Idea 7: multiplane mist cels ───────────────────────────────
+        // Fog painted on its own glass between the art planes (the multiplane forest-mist cel): panes
+        // at depths 0.30 / 0.55 / 0.80. A pane shows only where the slice's own sample lies behind it,
+        // so nearer slabs stand in front of the mist, and it pools just behind its pane (thinning
+        // toward the far plane, which keeps the sky's colour). The middle pane takes the complement of
+        // the bank field, so its banks fill the others' gaps. Density is the Fog slider.
+        if (i >= 1 && i <= 3) {
+            let paneDepth = layerDepth_1 + 0.05;
+            let bank = smoothstep(0.30, 0.78, select(bankField, 1.0 - bankField, i == 2));
+            let behind = smoothstep(paneDepth - 0.06, paneDepth + 0.10, sampleDepth)
+                       * (1.0 - 0.75 * smoothstep(paneDepth + 0.14, paneDepth + 0.40, sampleDepth));
+            let paneA = clamp(fogDensity * 1.5 * bank * behind, 0.0, 0.75);
+            mist += (1.0 - mist) * paneA;
+        }
 
         // ── Idea 1: slab occlusion with disocclusion fill ──────────────
         // A slice covers a pixel strongly where the sampled scene depth belongs to its plane and
@@ -290,7 +370,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // depth; the glow belongs on the discontinuity (gradient gathered per slice above).
     let depthGrad = accumulatedGrad / max(coverage, 0.0001);
     let edgeGlow = (1.0 - exp(-depthGrad * 30.0)) * (0.15 + 0.35 * baseDepth);
-    let finalColor = baseColor + vec3<f32>(edgeGlow, edgeGlow * 0.8, edgeGlow * 0.6);
+    let litColor = baseColor + vec3<f32>(edgeGlow, edgeGlow * 0.8, edgeGlow * 0.6);
+    // Idea 7 (composite): pale mist over the stack, then the aerial perspective below acts on both.
+    let finalColor = mix(litColor, vec3<f32>(0.44, 0.52, 0.68), mist);
 
     // ── Idea 4: Beer-Lambert aerial perspective (§12.2F) ────────────────
     // T_c = exp(-sigma_c * d). The green channel keeps HEAD's scalar exactly (sigma = fog*3);
@@ -304,7 +386,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let viewDotNormal_1 = dot(vec3<f32>(0.0, 0.0, 1.0), reconstruct_normal(uv, baseDepth));
     // Alpha is semantic: slice coverage + atmosphere (HEAD passed a constant 0.5 as the depth).
-    let alpha = calculateVolumetricAlpha(baseDepth, fogDensity, viewDotNormal_1, coverage);
+    let slabAlpha = calculateVolumetricAlpha(baseDepth, fogDensity, viewDotNormal_1, coverage);
+    let alpha = slabAlpha + (1.0 - slabAlpha) * mist * 0.5; // mist adds its own coverage
 
     let px = vec2<i32>(gid.xy);
     textureStore(writeTexture, px, vec4<f32>(outColor, alpha));

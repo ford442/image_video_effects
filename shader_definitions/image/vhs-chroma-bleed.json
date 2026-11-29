@@ -3,7 +3,7 @@
   "name": "VHS Chroma Bleed",
   "category": "image",
   "url": "shaders/vhs-chroma-bleed.wgsl",
-  "description": "VHS tape aesthetic with authentic tape degradation: colour-under bandwidth (luma stays sharp while a 7-tap low-passed, delayed chroma plane spills colour past edges), cross-colour rainbow crawl on fine horizontal detail, and chroma loss in tracking-dropout rows with a ragged left edge. Keeps the time-varying chromatic aberration, tape tracking wobble and jitter, audio-reactive line dropouts, compression artifacts, analog warmth, saturation roll-off, noise bands, film grain (scaled by Noise Intensity), scanlines, CRT barrel distortion and vignette. Bass drives line dropouts, treble adds micro-glitch, the pointer nudges the jitter.",
+  "description": "VHS tape aesthetic with authentic tape degradation: colour-under bandwidth (luma stays sharp while a 7-tap low-passed, delayed chroma plane spills colour past edges), cross-colour rainbow crawl on fine horizontal detail, and chroma loss in tracking-dropout rows with a ragged left edge. Keeps the time-varying chromatic aberration, tape tracking wobble and jitter, audio-reactive line dropouts, compression artifacts, analog warmth, saturation roll-off, noise bands, film grain (scaled by Noise Intensity), scanlines, CRT barrel distortion and vignette. Bass drives line dropouts, treble adds micro-glitch, the pointer nudges the jitter. Adds top-of-field flagging, a mistracking bar (sync tear, FM snow, colour loss) that rolls at the Jitter Amount rate, and oxide dropout comets patched by a line-delay dropout compensator.",
   "tags": [
     "vhs",
     "retro",

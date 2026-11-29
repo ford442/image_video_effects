@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-01
-//  Ideas: real crystal refraction (refract() + short interior march tinted by absorption, driven by Crystal Refraction); pulsing forge core (emissive core in the 1.5 hollow lighting the facets with 1/d² falloff, paced by Core Pulse Speed + bass); woven light threads (filaments along the fold axes, accumulated as a trap in the fold loop); Cauchy dispersion on the exit refraction (§12.2F, per-channel ior, fringes scale with Crystal Refraction); fold-count growth-sector tint (§12.2E, mirror reflections counted in the KIFS loop); step-count ambient occlusion in contact crevices (§12.2E, 5 taps)
+//  Upgraded: 2026-10-10, 2026-11-01, 2026-11-28
+//  Ideas: real crystal refraction (refract() + short interior march tinted by absorption, driven by Crystal Refraction); pulsing forge core (emissive core in the 1.5 hollow lighting the facets with 1/d² falloff, paced by Core Pulse Speed + bass); woven light threads (filaments along the fold axes, accumulated as a trap in the fold loop); Cauchy dispersion on the exit refraction (§12.2F, per-channel ior, fringes scale with Crystal Refraction); fold-count growth-sector tint (§12.2E, mirror reflections counted in the KIFS loop); step-count ambient occlusion in contact crevices (§12.2E, 5 taps); Strömgren ionisation zoning (forge core ionises an [O III] teal bubble with an H-alpha rose front inside the blue nebula, radius ∝ cbrt(core output) / density^(2/3)); piezoluminescent pressure front (one spherical front per core beat flashes the crystals it strains and compresses the gas)
 //  A packing: ACES display RGBA, a = coverage minus transmission (hit) / glow (background); C unread
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -75,15 +75,17 @@ fn mapScene(p_in: vec3<f32>) -> Scene {
 
     // Complexity mapped to zoom_params.x
     let iters = i32(floor(mix(3.0, 7.0, u.zoom_params.x)));
+    // fold rotations are the same for every iteration
+    let rFold = rot2D(PI / 4.0 + t * 0.1);
+    let rTilt = rot2D(-PI / 6.0);
 
     for(var i = 0; i < iters; i++) {
         // Idea 5: each negative coordinate is one mirror reflection (growth-sector count)
         folds += f32(p.x < 0.0) + f32(p.y < 0.0) + f32(p.z < 0.0);
         p = abs(p) - vec3<f32>(0.5, 0.4, 0.5) * scale;
-        let r = rot2D(PI / 4.0 + t * 0.1);
-        let pxy = p.xy * r;
+        let pxy = p.xy * rFold;
         p = vec3<f32>(pxy.x, pxy.y, p.z);
-        let pxz2 = p.xz * rot2D(-PI / 6.0);
+        let pxz2 = p.xz * rTilt;
         p = vec3<f32>(pxz2.x, p.y, pxz2.y);
 
         // Idea 3: woven light threads — warp (z-running) on even folds, weft
@@ -159,6 +161,41 @@ fn coreGlowAlong(ro: vec3<f32>, rd: vec3<f32>, coreR: f32, coreI: f32) -> vec3<f
     return vec3<f32>(1.0, 0.5, 0.18) * coreI * g;
 }
 
+// ── Idea 7: Strömgren sphere. The forge core ionises the gas around it out to
+// R ∝ Q^(1/3) / n^(2/3): a brighter beat inflates the bubble, denser nebula squeezes it.
+fn stromgrenR(coreI: f32, density: f32) -> f32 {
+    return clamp(1.9 * pow(coreI, 0.3333) / pow(0.5 + density, 0.6667), 1.5, 2.9);
+}
+
+// Zone weights at radius r: x = ionised interior ([O III]), y = ionisation front (H-alpha).
+fn ionZones(r: f32, rs: f32) -> vec2<f32> {
+    let front = 1.0 - smoothstep(0.0, 0.28, abs(r - rs));
+    let inner = 1.0 - smoothstep(rs - 0.35, rs, r);
+    return vec2<f32>(inner, front);
+}
+
+// Gas colour for those weights; `base` is the neutral blue nebula outside the bubble.
+fn zoneColor(base: vec3<f32>, z: vec2<f32>, gain: f32) -> vec3<f32> {
+    let oiii = vec3<f32>(0.08, 0.82, 0.66) * gain;
+    let halpha = vec3<f32>(1.05, 0.14, 0.34) * gain;
+    return mix(mix(base, oiii, clamp(z.x, 0.0, 1.0)), halpha, clamp(z.y, 0.0, 1.0));
+}
+
+// ── Idea 8: one pressure front per core beat (same rate as coreState, launched at the
+// beat peak). x = radius, y = strength.
+fn pressureFront(coreR: f32) -> vec2<f32> {
+    let rate = 0.8 + u.zoom_params.w * 4.0;
+    let phase = fract((u.config.x * rate - 0.5 * PI) / (2.0 * PI));
+    let radius = coreR + phase * (BOUND_R + 0.2 - coreR);
+    let envelope = smoothstep(0.0, 0.1, phase) * (1.0 - smoothstep(0.75, 1.0, phase));
+    return vec2<f32>(radius, envelope * (0.7 + 0.8 * clamp(plasmaBuffer[0].x, 0.0, 1.0)));
+}
+
+fn frontBand(r: f32, radius: f32) -> f32 {
+    let x = max(1.0 - abs(r - radius) / 0.16, 0.0);
+    return x * x;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let res = u.config.zw;
@@ -187,16 +224,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var hitCore = false;
     var hit = false;
     var hitFolds = 0.0;
+    var zoneAcc = vec2<f32>(0.0);
+    var shockAcc = 0.0;
     let threadRate = 1.0 + u.zoom_params.w * 3.0;
+    let strom = stromgrenR(cs.y, clamp(u.zoom_params.y, 0.0, 1.0));
+    let front = pressureFront(cs.x);
     for(i = 0; i < MAX_STEPS; i++) {
         let p = ro + rd * t;
         let s = mapScene(p);
         let d = s.d;
-        let inside = length(p) < BOUND_R;
+        let radius = length(p);
+        let inside = radius < BOUND_R;
         let stepLen = select(d * 0.8, min(d * 0.8, 0.2), inside);
 
-        nebulaAcc += exp(-max(s.crystal, 0.0) * 4.0);
+        let gas = exp(-max(s.crystal, 0.0) * 4.0);
+        nebulaAcc += gas;
+        // Idea 7: remember which ionisation zone the glowing gas sits in
+        zoneAcc += gas * ionZones(radius, strom);
         if (inside) {
+            // Idea 8: gas compressed inside the travelling front brightens
+            shockAcc += frontBand(radius, front.x) * (0.25 + gas) * max(stepLen, 0.0);
             // Idea 3: threads shimmer with light running along them
             let weave = 0.55 + 0.45 * sin(s.along * 6.0 - time * threadRate);
             threadAcc += 0.0008 / (s.thread * s.thread + 0.0008) * weave * stepLen;
@@ -244,7 +291,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let spec = pow(max(dot(reflect(-lightDir, n), viewDir), 0.0), 32.0) * (1.0 + treble);
 
         color = diff * vec3<f32>(0.8, 0.9, 1.0) * 0.1 + spec * vec3<f32>(1.0) + fresnel * iridescence;
-        color = mix(color, glow_color, 0.3); // Mix with internal glow
+        // Mix with internal glow — Idea 7: the glow is that of the gas the facet sits in
+        let facetR = length(p);
+        let glowGain = mix(0.1, 1.0, u.zoom_params.w);
+        let zoneTint = zoneColor(glow_color, ionZones(facetR, strom), glowGain);
+        color = mix(color, mix(glow_color, zoneTint, 0.7), 0.3);
 
         // ── Idea 5: fold-count growth sectors (§12.2E). Facets that were mirrored a different
         // number of times take a different hue, like sector zoning in a real crystal.
@@ -256,6 +307,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
         // ── Idea 6: crevice occlusion on the lit surface (not on the transmitted light below).
         color *= mix(0.4, 1.0, crystalAO(p, n));
+
+        // ── Idea 8: piezoluminescence — a crystal strained by the passing front emits cold
+        // violet-white light, strongest on its grazing facets.
+        color += vec3<f32>(0.72, 0.62, 1.0) * frontBand(facetR, front.x) * front.y * (0.22 + 0.9 * fresnel);
 
         // Idea 1: real crystal refraction — bend into the crystal, march to the
         // far face, absorb by thickness, bend out and see what lies behind.
@@ -295,8 +350,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         color = background;
     }
 
-    // Add volumetric nebula glow
-    color += glow_color * nebula_glow;
+    // Add volumetric nebula glow, coloured by the Strömgren zones it passed through
+    let zoneMix = zoneAcc / max(nebulaAcc, 1e-3);
+    color += zoneColor(glow_color, zoneMix * vec2<f32>(1.0, 1.2), mix(0.1, 1.0, u.zoom_params.w) * 1.15) * nebula_glow;
+    // Idea 8: the front itself, lit in the compressed gas
+    color += vec3<f32>(0.62, 0.5, 1.0) * shockAcc * front.y * (0.05 + 0.2 * nebula_density);
     // Idea 2: haze around the core
     color += vec3<f32>(1.0, 0.5, 0.2) * coreHaze * cs.y * 0.12;
     // Idea 3: woven threads — gold light, mids brighten the weave

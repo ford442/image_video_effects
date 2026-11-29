@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-19
-//  Ideas: action-potential packets (hash-gated pulses run along each fiber into the glow); hyphal jitter (per-strand wandering offsets turn the grid into an organic web); cursor synapse firing (nodes near the pointer swell and fire); anastomosis bridges (hash-gated diagonal fusion hyphae join neighbouring nodes); septal cross-walls (chitin septa ring each strand, packets light them)
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-28
+//  Ideas: action-potential packets (hash-gated pulses run along each fiber into the glow); hyphal jitter (per-strand wandering offsets turn the grid into an organic web); cursor synapse firing (nodes near the pointer swell and fire); anastomosis bridges (hash-gated diagonal fusion hyphae join neighbouring nodes); septal cross-walls (chitin septa ring each strand, packets light them); apical tip growth (each bridge regrows tip-to-tip: glowing swollen Spitzenkorper apices leave both nodes, meet at the midpoint as a fusion bulb, then dissolve back); cytoplasmic streaming (organelles and vesicles flow inside the hyphal walls, direction hashed per strand, packets brighten them)
 //  A packing: ACES display RGBA, a = coverage (fogged hit) + glow; C unread
+//  Rescue 2026-11-28: the pointer pull and synapse point were mirrored vertically in the app (generative present shows storage row 0 at the bottom)
 // ═══════════════════════════════════════════════════════════════════
 //  A flight down a twisting lattice of bio-metallic nodes and fibers.
 //  Network Density packs the lattice tighter, Pulse Speed drives the
@@ -19,6 +20,8 @@ const FAR: f32 = 20.0;
 const MAX_STEPS: i32 = 110;
 const IDEA_4: f32 = 1.0;
 const IDEA_5: f32 = 1.0;
+const IDEA_6: f32 = 1.0;
+const IDEA_7: f32 = 1.0;
 
 fn rot2D(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -94,7 +97,10 @@ struct Scene {
     d: f32,
     packetE: f32,
     fireE: f32,
-    along: f32,   // Idea 5: coordinate along the nearest strand
+    along: f32,    // Idea 5: coordinate along the nearest strand
+    apexE: f32,    // Idea 6: Spitzenkorper weight (march glow + hit colour)
+    column: vec2<f32>, // Idea 7: lattice column of the nearest strand
+    axisId: f32,   // Idea 7: lattice axis of that strand (0 = z, 1 = y, 2 = x)
 };
 
 fn mapScene(p: vec3<f32>, mouseQ: vec3<f32>, synapseGain: f32) -> Scene {
@@ -106,7 +112,8 @@ fn mapScene(p: vec3<f32>, mouseQ: vec3<f32>, synapseGain: f32) -> Scene {
 
     // Held pointer pulls the lattice toward it (HEAD behaviour, re-centred).
     if (u.zoom_config.w > 0.5) {
-        let mouse_pos = vec2<f32>(u.zoom_config.y - 0.5, (1.0 - u.zoom_config.z) - 0.5) * 5.0 + cameraAxis();
+        // Rescue: storage row 0 is the screen bottom, so top-down mouse y maps to +world y directly.
+        let mouse_pos = vec2<f32>(u.zoom_config.y - 0.5, u.zoom_config.z - 0.5) * 5.0 + cameraAxis();
         let dist = length(pp.xy - mouse_pos);
         let pull = exp(-dist * 3.0);
         let qxy = pp.xy - (mouse_pos - cameraAxis()) * pull;
@@ -127,7 +134,8 @@ fn mapScene(p: vec3<f32>, mouseQ: vec3<f32>, synapseGain: f32) -> Scene {
     let fire = prox * (0.55 + 0.45 * sin(u.config.x * (7.0 + nodeHash * 5.0) + nodeHash * TAU));
 
     let nodeR = 0.1 + bass * 0.05 + prox * 0.14;
-    let dNode = length(qRep) - nodeR; // Spheres at nodes
+    let qq = dot(qRep, qRep);
+    let dNode = sqrt(qq) - nodeR; // Spheres at nodes
 
     // Fibers with hyphal jitter (Idea 2). Columns are keyed on the two
     // cross-axis cells so each strand stays continuous along its own axis.
@@ -150,11 +158,29 @@ fn mapScene(p: vec3<f32>, mouseQ: vec3<f32>, synapseGain: f32) -> Scene {
     let dg = normalize(vec3<f32>(1.0, -1.0, 0.0)); // anti-diagonal: the camera rides the (+,+) cell corner line, keep bridges off it
     let sAl = dot(qRep, dg);
     let spanD = scale * 1.41421356;
-    let sp = clamp(sAl, 0.0, spanD * 0.5);
-    let sm = clamp(sAl, -spanD * 0.5, 0.0);
-    let bp = length(qRep - dg * sp) - 0.03 + select(1e3, 0.0, hp > 0.7);
-    let bm = length(qRep - dg * sm) - 0.03 + select(1e3, 0.0, hm > 0.7);
-    dFiber = min(dFiber, mix(1e3, min(bp, bm), IDEA_4));
+    // ── Idea 6: apical tip growth ──
+    // Anastomosis happens tip-to-tip: each gated pair runs its own cycle (phase
+    // from the pair hash, so both cells agree). A hypha leaves each node, the two
+    // swollen apices meet at the midpoint near ph = 0.28, linger as a fusion bulb,
+    // then the bridge holds and autolyses back. `.x` = the pair leaving this node,
+    // `.y` = the pair arriving.
+    // Straight-line windows only — this runs on every map() call.
+    let ph = fract(vec2<f32>(u.config.x * 0.12) + vec2<f32>(hp, hm) * 113.17);
+    let grown = min((vec2<f32>(0.5) - abs(ph - vec2<f32>(0.5))) * 3.6, vec2<f32>(1.0));
+    let reach = max(grown, vec2<f32>(1.0 - IDEA_6)) * (spanD * 0.5); // apex distance from the node
+    // apex window: alive while extending and just after fusion, gone by ph 0.36
+    let apex = clamp((vec2<f32>(0.36) - ph) * 14.0, vec2<f32>(0.0), vec2<f32>(1.0));
+    let sp = clamp(sAl, 0.0, reach.x);
+    let sm = clamp(sAl, -reach.y, 0.0);
+    // proximity to the apex along the bridge swells it (Spitzenkorper)
+    let nearTip = max(vec2<f32>(1.0) - vec2<f32>(reach.x - sp, reach.y + sm) * 4.0, vec2<f32>(0.0));
+    // apices that crowd the lens swell less, so a near tip stays a bead, not a blob
+    let lensSize = clamp((p.z + 3.0 - u.config.x * 0.5) * 0.3, 0.3, 1.0);
+    let swell = apex * nearTip * IDEA_6;
+    let bp = length(qRep - dg * sp) - 0.03 - 0.05 * lensSize * swell.x + select(1e3, 0.0, hp > 0.7);
+    let bm = length(qRep - dg * sm) - 0.03 - 0.05 * lensSize * swell.y + select(1e3, 0.0, hm > 0.7);
+    let dBridge = min(bp, bm);
+    dFiber = min(dFiber, mix(1e3, dBridge, IDEA_4));
 
     var d = smin(dNode, dFiber, 0.2);
 
@@ -167,18 +193,24 @@ fn mapScene(p: vec3<f32>, mouseQ: vec3<f32>, synapseGain: f32) -> Scene {
     var col2 = cell.xy;
     var fd = fz;
     var al = q.z;
-    if (fy < fd) { col2 = cell.xz + 41.0; fd = fy; al = q.y; }
-    if (fx < fd) { col2 = cell.yz + 83.0; fd = fx; al = q.x; }
+    var axisId = 0.0;
+    if (fy < fd) { col2 = cell.xz + 41.0; fd = fy; al = q.y; axisId = 1.0; }
+    if (fx < fd) { col2 = cell.yz + 83.0; fd = fx; al = q.x; axisId = 2.0; }
     let pk = packet(col2, al, scale, ptime);
     let packetE = pk * exp(-max(fd, 0.0) * 10.0) * (1.0 + mids * 1.5);
 
-    let fireE = fire * exp(-max(dNode, 0.0) * 5.0);
+    let nodeFall = exp(-max(dNode, 0.0) * 5.0);
+    let fireE = fire * nodeFall;
 
     var s: Scene;
     s.d = d;
     s.packetE = packetE;
     s.fireE = fireE;
     s.along = al / scale;
+    let onBridge = clamp(1.0 - dBridge * 5.0, 0.0, 1.0);
+    s.apexE = max(swell.x, swell.y) * onBridge;
+    s.column = col2;
+    s.axisId = axisId;
     return s;
 }
 
@@ -211,7 +243,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Idea 3: the pointer as a point in the lattice ~3 units ahead of the camera.
     let mUv = vec2<f32>(u.zoom_config.y, u.zoom_config.z) * 2.0 - 1.0;
     let mAsp = vec2<f32>(dims.x / min(dims.x, dims.y), dims.y / min(dims.x, dims.y));
-    let mDir = normalize(vec3<f32>(mUv.x * mAsp.x, -mUv.y * mAsp.y, 1.0));
+    // Rescue: +mUv.y — the ray fan's -y is the screen top in the generative present.
+    let mDir = normalize(vec3<f32>(mUv.x * mAsp.x, mUv.y * mAsp.y, 1.0));
     let mouseQ = twist(ro + mDir * 3.0);
     let synapseGain = select(0.35, 1.0, u.zoom_config.w > 0.5);
 
@@ -222,8 +255,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var fireGlow: f32 = 0.0;
     var steps: i32 = MAX_STEPS;
     var hit: bool = false;
-    var hitAlong: f32 = 0.0;
-    var hitPacket: f32 = 0.0;
+    var apexGlow: f32 = 0.0; // Idea 6: growing tips and fusion flashes
 
     let glowIntens = u.zoom_params.z;
     let pulseSpeed = u.zoom_params.y;
@@ -241,10 +273,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         glow += near * glowPulse * glowIntens;
         packetGlow += s.packetE * near * 0.6;
         fireGlow += s.fireE * near * 0.5;
+        apexGlow += s.apexE * near;
 
         if (d < 0.001) {
-            hitAlong = s.along;
-            hitPacket = s.packetE;
             steps = i;
             hit = true;
             break;
@@ -266,6 +297,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if (hit) {
         let p = ro + rd * t;
         let n = getNormal(p, mouseQ, synapseGain);
+        // surface attributes: one more map() at the hit instead of carrying them through the march
+        let hs = mapScene(p, mouseQ, synapseGain);
         let l = normalize(vec3<f32>(1.0, 1.0, -1.0)); // Light dir
         let v = normalize(ro - p); // View dir
         let refl = reflect(-l, n);
@@ -281,11 +314,38 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // ── Idea 5: septal cross-walls (native) ──
         // Chitin septa partition each hypha every quarter cell: a dark wall
         // with a bright pore rim; a passing packet floods the septum white.
-        let sw = abs(fract(hitAlong * 4.0) - 0.5);
+        let sw = abs(fract(hs.along * 4.0) - 0.5);
         let wall = 1.0 - smoothstep(0.03, 0.08, sw);
         let rim = smoothstep(0.03, 0.06, sw) * (1.0 - smoothstep(0.06, 0.12, sw));
-        let septum = col * (1.0 - wall * 0.75) + c1 * rim * (0.6 + hitPacket * 2.0) * ao;
+        let septum = col * (1.0 - wall * 0.75) + c1 * rim * (0.6 + hs.packetE * 2.0) * ao;
         col = mix(col, septum, IDEA_5);
+
+        // ── Idea 7: cytoplasmic streaming (native) ──
+        // Vesicles (bright) and organelles (dark) drift inside the translucent
+        // wall along the strand's own axis, each strand with its own direction
+        // and speed; a passing packet lights them. Fades before going sub-pixel.
+        let strandH = fract(sin(dot(hs.column, vec2<f32>(41.7, 289.3))) * 43758.5453);
+        let flowDir = select(-1.0, 1.0, strandH > 0.5);
+        let drift = flowDir * time * (0.25 + 0.4 * fract(strandH * 7.7));
+        let hitAxis = vec3<f32>(step(1.5, hs.axisId), step(0.5, hs.axisId) * step(hs.axisId, 1.5), step(hs.axisId, 0.5));
+        let gp = (twist(p) - hitAxis * drift) * 11.0;
+        let gc = floor(gp);
+        let gh = hash31(gc);
+        let jitter = (fract(vec3<f32>(gh * 13.1, gh * 31.7, gh * 57.3)) - 0.5) * 0.35;
+        // grains are stretched along the flow
+        let gl = (gp - gc - 0.5 - jitter) * (vec3<f32>(1.0) - hitAxis * 0.45);
+        let grain = 1.0 - smoothstep(0.22, 0.42, length(gl));
+        let vesicle = grain * step(0.62, gh);
+        let organelle = grain * step(gh, 0.3);
+        let streamFade = exp(-t * 0.22) * IDEA_7;
+        col = col * (1.0 - organelle * 0.65 * streamFade)
+            + (c1 * 0.45 + vec3<f32>(0.3, 0.26, 0.06)) * vesicle * streamFade * (0.7 + hs.packetE * 1.5) * (0.35 + ao) * smoothstep(0.0, 2.5, t);
+
+        // ── Idea 6: the Spitzenkorper itself is an amber vesicle cluster (shaded, so a
+        // near apex keeps its form)
+        let tipCore = clamp(hs.apexE, 0.0, 1.0);
+        let amberBody = vec3<f32>(1.15, 0.58, 0.06) * (0.55 + 0.45 * diff) * (0.65 + 0.35 * ao);
+        col = mix(col, amberBody, tipCore * 0.92 * mix(0.55, 1.0, smoothstep(0.5, 3.5, t)) * IDEA_6);
     }
 
     // Add emissive glow
@@ -296,6 +356,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Idea 3: synapse discharge — complementary magenta-white flare on fired nodes
     let fireCol = vec3<f32>(1.0, 0.45 + colorShift * 0.3, 0.9);
     col += fireCol * fireGlow * 0.03 * (0.5 + glowIntens) * (1.0 + bass);
+    // Idea 6: growing apices and fresh fusion points glow amber. A saturating blend toward
+    // amber (never additive), eased off near the lens, so it cannot clip to white.
+    let apexHalo = (1.0 - exp(-apexGlow * 0.4 * (0.5 + glowIntens) * (1.0 + bass * 0.5)))
+                 * mix(0.35, 0.9, smoothstep(0.8, 4.5, t));
+    col = mix(col, vec3<f32>(1.25, 0.66, 0.08), apexHalo);
 
     // Fog for intense scale
     let fog = exp(-t * 0.1);
