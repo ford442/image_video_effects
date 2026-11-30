@@ -10,7 +10,7 @@
     "refraction",
     "chromatic"
   ],
-  "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence.",
+  "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus.",
   "params": [
     {
       "id": "refraction-index",

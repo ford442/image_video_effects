@@ -42,6 +42,25 @@ _Learn about the person you're helping. Update this as you go._
   - 2026-11-28: sent cursor/batch-60, ten generative plasma, flora, and ouroboros fields (gen-prismatic-cyber-auroral-manta-swarm through gen-photonic-crystal-brain). `gen-kimi-nebula` is `gen_kimi_nebula.wgsl`. Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-60/`.
   - 2026-11-29: sent cursor/batch-61, ten nanite, zoom, fractal-compositor, and voronoi shaders (gen-celestial-nanite-swarm-nebula through audio-voronoi-gabor). Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-61/`.
   - 2026-11-29: sent cursor/batch-62, ten molten-core, temporal-tracer, chrono-flora, and hypercube shaders (gen-molten-planetary-core through emergent-calligraphic-weave). Three history-ring shaders needed ACES. Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-62/`.
+  - 2026-11-30: sent cursor/batch-65, the last eight redos plus galaxy-sim and alucinate-hdr. `galaxy-sim` is `galaxy.wgsl`. Notes in `docs/agents/swarm-outputs/cursor-2026-11-30-batch-65/`.
+
+## 2026-11-30 — cursor/batch-65 second pass plus galaxy and alucinate (10 shaders)
+
+- IDs: gen-quantum-mycelium, tesseract-fold, hybrid-spectral-decomposed, neural-raymarcher, temporal-frequency-decomposition, audio-voronoi-gabor, gen-prismatic-quantum-glass-chrysalis-engine, voronoi-dynamics, galaxy-sim, alucinate-hdr.
+- Per shader, the ideas actually added:
+  - gen-quantum-mycelium: subapical branch; Woronin body. Septa, hooks, vesicles, and the carve kept.
+  - tesseract-fold: seed bubbles; silver stain on odd fold-count faces. Cames, far cell, and solder kept.
+  - hybrid-spectral-decomposed: group-delay trail; Nyquist foldback. DoG packing and the sort runs kept. A stays signed bands.
+  - neural-raymarcher: front-to-back shell occlusion; myelin sheen. Spike, portal, and the hop kept.
+  - temporal-frequency-decomposition: second-harmonic coefficient; zero-crossing tick. Hann DFT, purity gate, and the drive ceiling kept.
+  - audio-voronoi-gabor: nucleation pit; Gabor sidelobe. Rigid plates and grain-lit membranes kept.
+  - gen-prismatic-quantum-glass-chrysalis-engine: cremaster hook; exuvial fluid meniscus. Ribs, caustics, and the fissure kept.
+  - voronoi-dynamics: gravity drainage; second Newton order. Black film and Plateau junctions kept. A stays raw sim.
+  - galaxy-sim: de Vaucouleurs bulge; outer spur. Dust lanes and arm-born stars kept. A stays raw density fields.
+  - alucinate-hdr: energy-conserving bloom; overload lamp. LED ladders and the beat-locked warp kept. A stays raw HDR.
+- Floor: bindings via prelude / 16×16 / A packing as documented / saved params exact. No new extraBuffer writer. One new §12.2 row, energy-conserving bloom, on alucinate-hdr only.
+- Gates: Naga 10/10. `verify:shaders:fix` 11/11. Dead sliders 0 new. extraBuffer 0 new. Vitest 2125 passed, 1 skipped. `npm run build` succeeded.
+- Real-GPU visual QA: external.
 
 ## 2026-11-02 — cursor/batch-35 neon edge and contour (12 shaders)
 

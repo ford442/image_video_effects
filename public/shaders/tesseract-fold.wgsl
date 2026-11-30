@@ -4,9 +4,10 @@
 //  Features: mouse-driven, upgraded-rgba, audio-reactive, depth-aware
 //  Upgrade: distance-based LOD, precomputed 4D/fold constants,
 //           branchless safe divisors
-//  Upgraded: 2026-11-08, 2026-11-29
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
 //  Ideas: true 4D XW/YW double rotation with perspective divide; crease-trap lead came (orbit trap, §12.2E); fold-count as glass thickness (§12.2E);
-//         far cell seen through the near glass (opposite-w projection through the same folds); soldered joints where the cames cross
+//         far cell seen through the near glass (opposite-w projection through the same folds); soldered joints where the cames cross;
+//         seed bubbles in the pane hash; silver stain on odd fold-count faces
 //  Rescue: noise octaves stepped with distance from the pointer and drew hard stair-stepped seams (now faded
 //          continuously, unchanged where distance/scale <= 1); the early-exit showed the raw photo outside a hard
 //          circle at low Edge Glow + Face Opacity (removed)
@@ -225,6 +226,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += glass * (innerWave * 0.14 + clickShell * 0.32);
   color *= 1.0 - lead * 0.42;
 
+  // ── Idea (2026-11-30): seed bubbles. Antique glass keeps a round inclusion
+  // in panes the iridescence hash already names. The lead still covers them.
+  let bubblePane = floor(p * 3.0);
+  let bubbleOn = step(0.78, hash21(bubblePane + vec2<f32>(4.2, 9.1)));
+  let bubbleQ = p * 3.0 - (bubblePane + vec2<f32>(0.38, 0.62));
+  let bubbleR = length(bubbleQ);
+  let bubbleCore = (1.0 - smoothstep(0.0, 0.075, bubbleR)) * bubbleOn * (1.0 - lead);
+  let bubbleRim = (1.0 - smoothstep(0.045, 0.09, abs(bubbleR - 0.08))) * bubbleOn * (1.0 - lead);
+  color = mix(color, color * vec3<f32>(0.52, 0.60, 0.70), bubbleCore * 0.8);
+  color += vec3<f32>(0.88, 0.94, 1.0) * bubbleRim * 0.32;
+
+  // ── Idea (2026-11-30): silver stain. An odd fold count is the reverse face,
+  // and that face carries the yellow stain in the open pane.
+  let reverseFace = step(0.25, fract(foldCount * 0.5));
+  color = mix(color, color * vec3<f32>(1.22, 0.92, 0.38) + vec3<f32>(0.04, 0.025, 0.0), reverseFace * (1.0 - lead) * 0.4);
+
   // ── Idea 2: crease-trap lead came (orbit trap to the fold axis, §12.2E) ─
   // The kaleidoscope's own mirror seams get a lead came with a bevel glint on the lit side, so
   // the cames follow where the glass was really folded, not only the fixed square grid.
@@ -289,7 +306,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Semantic alpha: bloom weight modulated by opacity, edge, and depth
   let lum = luma(color);
   let bloom = pow(max(0.0, lum - 0.5), 2.0) * 3.0 * (1.0 + treble);
-  let alpha = clamp(mix(p4 * (0.4 + bloom) * (0.8 + 0.4 * thickness), 1.0, max(max(edgeGlow, came), max(bead, farSeen * 0.6)) * 0.45), 0.0, 1.0);
+  let alpha = clamp(mix(p4 * (0.4 + bloom) * (0.8 + 0.4 * thickness), 1.0, max(max(edgeGlow, came), max(bead, max(farSeen * 0.6, bubbleRim))) * 0.45), 0.0, 1.0);
   textureStore(writeTexture, pixel, vec4<f32>(color, alpha));
   textureStore(dataTextureA, pixel, vec4<f32>(color, alpha));
 

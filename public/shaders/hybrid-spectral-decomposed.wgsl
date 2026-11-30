@@ -9,10 +9,11 @@
 //               frequency decomposition, multi-scale Gaussian)
 //  Created: 2026-04-18
 //  By: Agent CB-7 — Flow & Multi-Pass Enhancer
-//  Upgraded: 2026-11-08, 2026-11-29
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
 //  Ideas: audio-spectrum band EQ (bass→low … treble→high); band-rotated
 //         sort axes; threshold-gated streak runs; crossover mud where
-//         adjacent DoG bands match; sort comet past the run
+//         adjacent DoG bands match; sort comet past the run;
+//         group-delay trail on the high-band axis; Nyquist foldback into the base
 //  A packing: rgba = signed DoG band lumas (low, midLow, midHigh, high)
 // ═══════════════════════════════════════════════════════════════════
 //  4-band spectral decomposition meets audio-reactive pixel sorting.
@@ -240,6 +241,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Sorted streaks of the detail bands show through as their own layer.
   let sortedDetail = (sortedMidLow + sortedMidHigh + sortedHigh) / 3.0 - sourceColor;
   recomposed += sortedDetail * 0.8;
+  // ── Idea (2026-11-30): group-delay trail. The high band lags one step along
+  // the axis it is already sorted on.
+  let delayUV = clamp(uv - dHigh * ps * 4.0, vec2<f32>(0.0), vec2<f32>(1.0));
+  let delayLuma = rgb2luma(textureSampleLevel(readTexture, u_sampler, delayUV, 0.0).rgb);
+  let trail = delayLuma - srcLuma;
+  recomposed += vec3<f32>(0.72, 0.84, 1.0) * trail * gainHigh * 0.35;
+  // ── Idea (2026-11-30): Nyquist foldback. High-band energy past the sort
+  // threshold returns into the base as a darker, flatter patch.
+  let nyquist = clamp((abs(bandA) - 0.05 - sortThresholdBase * 0.22) * 7.0, 0.0, 1.0);
+  let folded = vec3<f32>(srcLuma * (1.0 - 0.28 * nyquist));
+  recomposed = mix(recomposed, folded, nyquist * 0.42);
   recomposed = max(recomposed, vec3<f32>(0.0));
   // ── Idea: crossover mud. Where the two middle DoG bands carry similar
   // energy, an analog filter overlap desaturates the join.

@@ -2,8 +2,8 @@
 //  Voronoi Dynamics - Interactive Bubble Physics
 //  Category: artistic
 //  Features: interactive, depth-aware, physics, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-19 (prev 2026-09-11), 2026-11-29
-//  Ideas: pointer bubble inflation; pointer-ward merge; Plateau junctions; border-oriented iridescence; Young-Laplace specular; Newton black film
+//  Upgraded: 2026-11-19 (prev 2026-09-11), 2026-11-29, 2026-11-30
+//  Ideas: pointer bubble inflation; pointer-ward merge; Plateau junctions; border-oriented iridescence; Young-Laplace specular; Newton black film; gravity drainage; second Newton order
 //  A packing: raw sim state (centroidPos, nearestDist, nearestIdx) — unchanged
 // ═══════════════════════════════════════════════════════════════════
 // Dynamic Voronoi cells with physics-based centroid movement
@@ -259,6 +259,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // band. Edge Width still sets how wide that border is (it shapes `edge`).
   let blackFilm = smoothstep(0.02, 0.28, edge) * (1.0 - smoothstep(0.28, 0.72, edge));
   finalColor = finalColor * (1.0 - blackFilm * 0.62);
+  // ── Idea (2026-11-30): gravity drainage. Within the cell the film thins upward
+  // (uv y = 0 is the top of the frame).
+  let rise = smoothstep(-0.01, 0.05, centroidPos.y - uv.y);
+  finalColor = finalColor * (1.0 - blackFilm * rise * 0.4);
+  // ── Idea (2026-11-30): second Newton order. The next thicker ring, just inward
+  // of the black band, takes the border hue.
+  let order2 = smoothstep(0.48, 0.68, edge) * (1.0 - smoothstep(0.68, 0.88, edge));
+  finalColor = mix(finalColor, edgeColor, order2 * 0.5);
 
   // ── Idea: Plateau junctions — the third site collapses onto the border ──
   let junction = exp(-abs(voronoiThird - secondDist) / max(edgeWidth * 3.0, 1e-4));
@@ -281,7 +289,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(dataTextureA, vec2<i32>(coord), vec4<f32>(centroidPos, nearestDist, f32(nearestIdx)));
 
   // Semantic alpha: edge/highlight/bubble coverage instead of a hardcoded 1.0
-  let alpha = clamp(0.55 + (1.0 - edge) * 0.2 + highlight * 0.4 + bubbleHighlight * 0.3, 0.0, 1.0);
+  let alpha = clamp(0.55 + (1.0 - edge) * 0.2 + highlight * 0.4 + bubbleHighlight * 0.3 + order2 * 0.2, 0.0, 1.0);
 
   textureStore(writeTexture, vec2<i32>(coord), vec4<f32>(acesToneMap(finalColor), alpha));
   textureStore(writeDepthTexture, vec2<i32>(coord), vec4<f32>(depth, 0.0, 0.0, 0.0));
