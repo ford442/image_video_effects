@@ -2,12 +2,16 @@
 //  interactive_neural_swarm.wgsl - Neural Network Swarm Visualization (Batch 18)
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-19, 2026-11-28
+//  Upgraded: 2026-10-19, 2026-11-28, 2026-11-30
 //  Ideas: myelinated axons with saltatory node hops; synaptic bouton arrival flare;
 //         dendritic spines breathing with activation; synaptic summation on the
 //         receiving soma with Dale's-principle inhibitory neurons; refractory wake
-//         behind the saltatory spike
+//         behind the saltatory spike; axon growth cones with filopodia reaching
+//         across gaps just too wide to wire; back-propagating action potential
+//         running out the dendritic spines after an excitatory arrival
 //  A packing: ACES display RGB + max activation in A.a (C unused)
+//  Rescue 2026-11-30: alpha and depth took the frame-wide peak activation, so
+//       empty background was about half opaque and its depth was pulled forward.
 //
 //  Role: Interactivist
 //  Techniques:
@@ -40,11 +44,14 @@ const MYELIN_NODES: f32 = 6.0;     // [idea 1] nodes of Ranvier per axon
 const SPINE_COUNT: i32 = 5;        // [idea 3] dendritic spines per soma
 
 const INHIBITORY_SHARE: f32 = 0.2; // [idea 4] Dale's principle: ~1 neuron in 5
+const GROW_RADIUS: f32 = 0.22;     // [idea 6] farthest partner a growth cone senses
+const BAP_SPAN: f32 = 0.45;        // [idea 7] spike-cycle share the back-spike lasts
 
 // Per-invocation cache: positions are reused by every pair, and each soma
 // collects the spikes arriving from lower-indexed afferents before it is drawn.
 var<private> nPos: array<vec2<f32>, 40>;
 var<private> nPsp: array<f32, 40>;
+var<private> nBap: array<f32, 40>; // [idea 7] freshest excitatory arrival, 1 -> 0
 
 fn hash2(p: vec2<f32>) -> f32 {
     return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453);
@@ -52,7 +59,8 @@ fn hash2(p: vec2<f32>) -> f32 {
 
 fn smoothFalloff(d: f32, radius: f32) -> f32 {
     let x = d / radius;
-    return pow(max(1.0 - x * x, 0.0), 2.0);
+    let k = max(1.0 - x * x, 0.0);
+    return k * k; // same curve as pow(k, 2.0), much cheaper
 }
 
 // Divergence-free curl of smooth value noise (analytic gradient): organic flow
@@ -227,7 +235,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // proximityField accumulates neuron proximity + signal strength per pixel;
     // it is the honest input for the depth write below.
     var proximityField = 0.0;
-    var maxActivation = 0.0;
+    var maxActivation = 0.0;   // frame-wide peak, stored in A.a
+    var localActivation = 0.0; // activation of the somas that cover THIS pixel
 
     for (var i: i32 = 0; i < activeNeurons; i = i + 1) {
         let pos = nPos[i];
@@ -244,6 +253,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Soma glow + activation halo ring (radius breathes with activation)
         let neuronColor = activationColor(activation, f32(i) / f32(MAX_NEURONS));
         let somaDist = length(q - qp);
+        localActivation = max(localActivation, activation * neuronGlow);
         let halo = smoothFalloff(somaDist, glowRadius * 4.0 * (1.0 + activation)) * 0.15 * activation;
         color += neuronColor * neuronGlow * (0.5 + activation);
         color += neuronColor * halo;
@@ -252,7 +262,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // [idea 3] Dendritic spines: short tapered spokes at hashed angles that
         // reach further as the neuron activates (dendrites "listening").
         let spineLen = glowRadius * (2.2 + activation * 1.6);
-        if (somaDist < spineLen + 0.004) {
+        let bap = nBap[i];
+        if (somaDist < spineLen + 0.006) {
             let spineSeed = hash2(vec2<f32>(f32(i) * 7.31, 2.9)) * TAU;
             for (var k: i32 = 0; k < SPINE_COUNT; k = k + 1) {
                 let a = spineSeed + f32(k) * TAU / f32(SPINE_COUNT) + sin(time * 0.7 + f32(k) * 1.9 + f32(i)) * 0.25;
@@ -262,6 +273,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 let spine = smoothstep(width, 0.0, sd.x) * smoothstep(0.25, 0.45, sd.y);
                 color += neuronColor * spine * (0.25 + activation * 0.35);
                 proximityField += spine * 0.2;
+
+                // ── Idea 7: back-propagating action potential. Once an
+                // excitatory spike has landed, the soma fires back into its
+                // own dendrites: a streak in the cell's own hue runs out along
+                // each spine, shrinking and fading with distance (real bAPs
+                // decay). Branches conduct at slightly different delays.
+                if (bap > 0.0) {
+                    let lag = fract(f32(k) * 0.618 + f32(i) * 0.37);
+                    let prog = (1.0 - bap) * 1.35 - lag * 0.35;
+                    if (prog > 0.0 && prog < 1.0) {
+                        let s = mix(0.28, 1.02, prog);
+                        let d = sd.y - s;                       // + ahead of the front
+                        let tail = max(1.0 + d * 2.7, 0.0);
+                        let shape = select(tail * tail, smoothstep(0.07, 0.0, d), d > 0.0);
+                        let decay = 1.2 - s;                    // ~0.9 near soma, ~0.2 at tip
+                        let girth = 0.0024 + 0.0056 * decay;
+                        let hot = smoothstep(girth, 0.0, sd.x) * shape * decay
+                                * smoothstep(0.16, 0.34, sd.y)
+                                * smoothstep(0.0, 0.12, prog);
+                        color += mix(neuronColor, vec3<f32>(1.0), 0.18) * hot * 2.2;
+                        proximityField += hot * 0.3;
+                    }
+                }
             }
         }
 
@@ -286,10 +320,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let inhibitory = hash2(vec2<f32>(f32(i) * 5.17, 9.3)) < INHIBITORY_SHARE;
         let synapseSign = select(1.0, -1.0, inhibitory);
 
+        var growJ = -1;
+        var growBest = GROW_RADIUS * GROW_RADIUS;
+        var growNext = GROW_RADIUS * GROW_RADIUS;
+        var growWired = false;
+
         // Draw connections to nearby neurons (O(N^2) pairing preserved)
         for (var j: i32 = i + 1; j < activeNeurons; j = j + 1) {
             let pos2 = nPos[j];
             let strength = connectionStrength(pos, pos2, time);
+
+            // [idea 6] remember the nearest partner (and the runner-up, so a
+            // change of partner can fade) and whether it is already wired.
+            let sep = pos2 - pos;
+            let gap2 = dot(sep, sep);
+            if (gap2 < growBest) {
+                growNext = growBest;
+                growBest = gap2;
+                growJ = j;
+                growWired = strength > connectionThreshold * 0.5;
+            } else {
+                growNext = min(growNext, gap2);
+            }
 
             if (strength > connectionThreshold * 0.5) {
                 // Spike timing is a property of the pair, not of the pixel.
@@ -297,6 +349,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 let hopIdx = floor(hopPhase * (MYELIN_NODES + 1.0));
                 let arrival = select(0.0, 1.0, hopIdx >= MYELIN_NODES) * (1.0 - fract(hopPhase * (MYELIN_NODES + 1.0)));
                 nPsp[j] += synapseSign * arrival * strength;
+                // [idea 7] time since that arrival, for excitatory synapses only
+                let since = fract(hopPhase - MYELIN_NODES / (MYELIN_NODES + 1.0));
+                if (!inhibitory && since < BAP_SPAN) {
+                    nBap[j] = max(nBap[j], 1.0 - since / BAP_SPAN);
+                }
 
                 // Distance to the axon segment
                 let qp2 = pos2 * asp;
@@ -357,6 +414,65 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 proximityField += nodeBead * 0.3 + hopLit * nodeBead + flare * 0.5;
             }
         }
+
+        // ── Idea 6: growth cones. A soma whose nearest partner is still just
+        // out of wiring reach sends a wavy neurite toward it and gets one back,
+        // each tipped with a fan of filopodia. The reach grows as the gap
+        // closes and the two tips meet about where the axon above takes over.
+        if (growJ >= 0 && !growWired) {
+            let gap = sqrt(growBest);
+            let meet = CONNECTION_RADIUS * (1.0 - connectionThreshold * 0.5 / 0.7);
+            let swap = smoothstep(0.0, 0.015, sqrt(min(growNext, GROW_RADIUS * GROW_RADIUS)) - gap);
+            let grow = smoothstep(GROW_RADIUS, meet, gap) * swap;
+            if (grow > 0.12) {
+                let qp2 = nPos[growJ] * asp;
+                let seg = segDist(q, qp, qp2);
+                if (seg.x < 0.034) {
+                    let ba = qp2 - qp;
+                    let len = max(length(ba), 1e-4);
+                    let axis = ba / len;
+                    let nrm = vec2<f32>(axis.y, -axis.x);
+                    let seed = f32(i) * 1.7 + f32(growJ) * 2.3;
+                    let reach = 0.5 * grow;
+                    let fromJ = seg.y > 0.5;
+                    // Distance along the neurite from its own soma, 0..0.5
+                    let own = select(seg.y, 1.0 - seg.y, fromJ);
+                    let wig = sin(seg.y * len * 95.0 + seed + time * 1.3) * 0.006 * sin(seg.y * PI);
+                    let across = abs(dot(q - qp, nrm) - wig);
+                    // Unclamped position: nothing sticks out behind either soma.
+                    let along = dot(q - qp, ba) / (len * len);
+                    let onSpan = select(0.0, 1.0, along >= 0.0 && along <= 1.0);
+                    let shaft = smoothstep(mix(0.0055, 0.0027, own * 2.0), 0.0, across)
+                              * smoothstep(reach, reach - 0.04, own) * onSpan;
+                    let tipH = select(reach, 1.0 - reach, fromJ);
+                    let tipWig = sin(tipH * len * 95.0 + seed + time * 1.3) * 0.006 * sin(tipH * PI);
+                    let tipPos = qp + ba * tipH + nrm * tipWig;
+                    let tipD = length(q - tipPos);
+                    var cone = 0.0;
+                    if (tipD < 0.03) {
+                        // Each side draws its own tip, so the halo fades out at
+                        // the midline instead of being cut there.
+                        let halo = smoothFalloff(tipD, 0.029) * smoothstep(0.0, 0.02, abs(seg.y - 0.5) * len);
+                        cone = smoothstep(0.0075, 0.0, tipD) + 0.28 * halo;
+                        let heading = axis * select(1.0, -1.0, fromJ);
+                        for (var k: i32 = -1; k <= 1; k = k + 1) {
+                            let fa = f32(k) * 0.8 + sin(time * 2.6 + seed + f32(k) * 2.1 + select(0.0, 3.0, fromJ)) * 0.35;
+                            let c = cos(fa);
+                            let sn = sin(fa);
+                            let fdir = vec2<f32>(heading.x * c - heading.y * sn, heading.x * sn + heading.y * c);
+                            let fd = segDist(q, tipPos, tipPos + fdir * 0.021);
+                            cone = max(cone, smoothstep(mix(0.0032, 0.0012, fd.y), 0.0, fd.x) * 0.8);
+                        }
+                    }
+                    let ownCol = select(neuronColor, activationColor(0.5, f32(growJ) / f32(MAX_NEURONS)), fromJ);
+                    // Newly sprouted cones fade in so none sits bright on a soma.
+                    let vigor = (0.45 + 0.55 * grow) * swap * smoothstep(0.12, 0.45, grow);
+                    color += mix(ownCol, vec3<f32>(0.45, 0.75, 0.7), 0.35) * shaft * vigor * 0.6;
+                    color += mix(ownCol, vec3<f32>(0.75, 1.0, 0.8), 0.65) * cone * vigor * 0.9;
+                    proximityField += (shaft * 0.3 + cone * 0.45) * vigor;
+                }
+            }
+        }
     }
 
     // Global network pulse (breathing), scaled by density so sparse nets rest
@@ -371,11 +487,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Active somas, axons and wavefronts push TOWARD the camera (lower depth)
     // instead of the old constant 0.0 write that clobbered the layer chain.
     let inDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-    let signalField = clamp(proximityField * 0.6 + maxActivation * 0.4 + rippleWave * 0.3, 0.0, 1.0);
+    // Rescue (2026-11-30): the frame-wide maxActivation was added here, giving
+    // empty background about half opacity and pulling its depth forward.
+    let signalField = clamp(proximityField * 0.6 + localActivation * 0.4 + rippleWave * 0.3, 0.0, 1.0);
     let depth = mix(inDepth, 0.15 + (1.0 - signalField) * 0.55, clamp(signalField * 2.0, 0.0, 1.0));
 
     // Semantic alpha: network coverage (somas, axons, spines, wavefronts)
-    let alpha = clamp(0.15 + signalField * 0.85, 0.0, 1.0);
+    // Visible light is coverage too (the stimulus ring owns no proximity field);
+    // the dark field and its mist stay below the 0.05 floor.
+    let seen = clamp((max(color.r, max(color.g, color.b)) - 0.05) * 1.3, 0.0, 1.0);
+    let alpha = clamp(0.15 + max(signalField, seen) * 0.85, 0.0, 1.0);
     textureStore(writeTexture, coord, vec4<f32>(color, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 

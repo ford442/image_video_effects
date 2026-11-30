@@ -3,11 +3,13 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-19, 2026-11-28
-//  Ideas: fold-generation hopper terraces; alternating-parity twin-boundary seams; basal cleavage sheen from fold faces; treble micro-serration on later folds; ledge-cast step shadows down the hopper stairs; fresh-cleave silver fronts that strip and regrow the oxide film; recess-thickened oxide that shifts sheltered hopper steps to a higher interference order; molten bismuth bath the crystal is pulled from; square screw-dislocation growth spirals stepping the oxide film across each face; incandescent melt-light on the downward faces, flickering with the bath's convection
+//  Upgraded: 2026-10-17, 2026-11-19, 2026-11-28, 2026-11-30
+//  Ideas: fold-generation hopper terraces; alternating-parity twin-boundary seams; basal cleavage sheen from fold faces; treble micro-serration on later folds; ledge-cast step shadows down the hopper stairs; fresh-cleave silver fronts that strip and regrow the oxide film; recess-thickened oxide that shifts sheltered hopper steps to a higher interference order; molten bismuth bath the crystal is pulled from; square screw-dislocation growth spirals stepping the oxide film across each face; incandescent melt-light on the downward faces, flickering with the bath's convection; decant drops that gather under the rim on a thinning neck, part, fall as liquid-metal beads and ring the bath; oxide dross rafts torn open over the hot foot and carried outward, glowing melt in the seams
 //  A packing: ACES display RGBA
 //  Fix (2026-11-28): the scene was upside down in Generative mode (the molten bath
 //       hung above the crystal); camera up and pointer y now match the present.
+//  Rescue (2026-11-30): Iridescence 0 and 1 rendered identically (phase period 1);
+//       remapped, unchanged at the 0.5 default.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Complexity, .y = Iridescence, .z = Twist, .w = Speed
@@ -179,7 +181,9 @@ fn palette(t: f32, iridescence: f32) -> vec3<f32> {
     let a = vec3<f32>(0.5, 0.5, 0.5);
     let b = vec3<f32>(0.5, 0.5, 0.5);
     let c = vec3<f32>(1.0, 1.0, 1.0);
-    let d = vec3<f32>(0.263, 0.416, 0.557) + vec3<f32>(iridescence);
+    // Rescue 2026-11-30: the phase period is 1, so Iridescence 0 and 1 matched. The
+    // remap is the identity at the 0.5 default and keeps the two ends apart.
+    let d = vec3<f32>(0.263, 0.416, 0.557) + vec3<f32>(0.5 + (iridescence - 0.5) * 0.8);
     return a + b * cos(2.0 * PI * (c * t + d));
 }
 
@@ -194,6 +198,113 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
         vec3<f32>(0.0),
         vec3<f32>(1.0)
     );
+}
+
+// ── Idea 11: decant drops — the crystal has been pulled out of its melt, so liquid left
+// on the underside gathers into beads, lets go and rings the bath. Three fixed drip sites,
+// one third of a cycle apart. Phase 0–0.45 gathers, 0.45–0.65 falls, then the ring runs.
+const IDEA_11: f32 = 1.0;
+const DRIP_PERIOD: f32 = 2.6;
+const DRIP_LAND: f32 = 0.65;
+fn dripSite(k: i32) -> vec2<f32> {
+    // Under the low points of the crystal's rim, so each shows from part of the orbit.
+    if (k == 0) { return vec2<f32>(1.23, 0.09); }
+    if (k == 1) { return vec2<f32>(-0.54, -1.24); }
+    return vec2<f32>(-0.96, 0.85);
+}
+
+fn dripPhase(k: i32, t: f32) -> f32 {
+    return fract(t / DRIP_PERIOD + f32(k) * 0.3333 + 0.07 * f32(k * k));
+}
+
+// Height of the lowest crystal surface above a drip site (upward march from the bath);
+// a value above 0 means there is nothing overhead to hang from.
+fn undersideY(site: vec2<f32>, meltY: f32) -> f32 {
+    var y = meltY;
+    for (var i = 0; i < 20; i++) {
+        let d = map(vec3<f32>(site.x, y, site.y)).d;
+        if (d < 0.004) { return y; }
+        y += min(d, 0.2);
+        if (y > -0.5) { break; }
+    }
+    return 1.0;
+}
+
+// Molten bead plus the neck that joins it to the rim, as one smooth body. `bead` is
+// (centre y, radius, vertical stretch); `neck` is (bottom y, top y, bottom r, top r);
+// `waist` pinches the middle of the neck until it parts. Parts thinner than a pixel (fp)
+// are pushed away so a closed waist leaves no hairline.
+fn dripSdf(q: vec3<f32>, bead: vec3<f32>, neck: vec4<f32>, waist: f32, fp: f32) -> f32 {
+    let radii = vec3<f32>(bead.y, bead.y * bead.z, bead.y);
+    let b = vec3<f32>(q.x, q.y - bead.x, q.z);
+    let k0 = length(b / radii);
+    let k1 = length(b / (radii * radii));
+    let drop = k0 * (k0 - 1.0) / max(k1, 1e-4);
+    let h = clamp((q.y - neck.x) / max(neck.y - neck.x, 1e-4), 0.0, 1.0);
+    let rad = mix(neck.z, neck.w, h) * (1.0 - waist * 4.0 * h * (1.0 - h));
+    let stem = length(vec3<f32>(q.x, q.y - clamp(q.y, neck.x, neck.y), q.z))
+        - rad + max(fp - rad, 0.0);
+    let k = 0.035;
+    let m = clamp(0.5 + 0.5 * (stem - drop) / k, 0.0, 1.0);
+    return mix(stem, drop, m) - k * m * (1.0 - m);
+}
+
+// Damped capillary rings from the three landing points: returns signed slope shading.
+fn dripRings(xz: vec2<f32>, t: f32, footprint: f32) -> f32 {
+    var ring = 0.0;
+    for (var k = 0; k < 3; k++) {
+        let age = fract(dripPhase(k, t) - DRIP_LAND) * DRIP_PERIOD;
+        let r = length(xz - dripSite(k));
+        let front = 0.12 + 0.75 * age;
+        let behind = front - r;                       // > 0 inside the leading edge
+        if (behind < -0.08) { continue; }
+        let window = smoothstep(-0.08, 0.04, behind) * exp(-max(behind, 0.0) * 2.2);
+        // Faded in at the splash and out before the next drop of this site lands.
+        let life = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.7, 0.98, age / DRIP_PERIOD));
+        ring += cos(behind * 30.0) * window * exp(-age * 0.8) * life;
+    }
+    return ring * (1.0 - smoothstep(0.04, 0.09, footprint));
+}
+
+// ── Idea 12: dross rafts — bismuth melt skins over with its own oxide. The hot upwelling
+// under the crystal tears the skin open and carries it outward, cracking it into rafts that
+// show the film's interference colours, with bare glowing melt in the seams. Log-polar
+// cells move outward for ever without a cross-fade.
+// Returns (raft cover, seam, tint hash, distance from the raft's nucleus).
+const IDEA_12: f32 = 1.0;
+fn drossRafts(xz: vec2<f32>, t: f32, footprint: f32) -> vec4<f32> {
+    let r = max(length(xz), 0.05);
+    let around = 19.0;
+    // Nothing to draw once cells near pixel size, or deep inside the torn-open middle.
+    let cellWorld = r * 2.0 * PI / around;
+    let aa = footprint / cellWorld;                   // pixel size in cell units
+    let resolved = 1.0 - smoothstep(0.18, 0.42, aa);
+    if (resolved <= 0.0 || r < 0.2) { return vec4<f32>(0.0); }
+    let wob = vec2<f32>(sin(xz.y * 3.3 + t * 0.5) + 0.5 * sin(xz.x * 8.7 + xz.y * 5.1),
+                        sin(xz.x * 2.9 - t * 0.4) + 0.5 * sin(xz.y * 9.3 - xz.x * 4.3)) * 0.2;
+    let q = vec2<f32>(log(r) * around / (2.0 * PI) - t * 0.11,
+                      atan2(xz.y, xz.x + 1e-6) * around / (2.0 * PI)) + wob;
+    let base = floor(q);
+    var f1 = 8.0;
+    var f2 = 8.0;
+    var tint = 0.0;
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            let cell = base + vec2<f32>(f32(i), f32(j));
+            let wrapped = vec2<f32>(cell.x, cell.y - around * floor(cell.y / around));
+            var p3 = fract(vec3<f32>(wrapped.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
+            p3 += dot(p3, p3.yzx + 33.33);
+            let h = fract((p3.xx + p3.yz) * p3.zy);
+            let d = length(cell + 0.15 + 0.7 * h - q);
+            if (d < f1) { f2 = f1; f1 = d; tint = h.x; } else if (d < f2) { f2 = d; }
+        }
+    }
+    let gap = f2 - f1;
+    let seam = 1.0 - smoothstep(0.0, 0.17 + aa, gap);
+    // Open over the hot foot. The ragged edge uses a smooth field: a per-cell value would
+    // cut hard polygons where the nearest raft changes.
+    let torn = smoothstep(0.55, 1.15, r + wob.x * 0.5 - wob.y * 0.3);
+    return vec4<f32>(torn * resolved * (1.0 - seam), torn * resolved * seam * seam, tint, f1);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -369,13 +480,112 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let crucible = vec3<f32>(1.0, 0.38, 0.1) * exp(-rFoot * 0.9) * (0.55 + 0.6 * plasmaBuffer[0].x);
         let footShadow = mix(0.45, 1.0, smoothstep(0.4, 1.6, rFoot));
         col = (melt * footShadow + crucible) * IDEA_8;
+        // Pixel footprint on the bath, stretched by the grazing angle.
+        let footprint = tMelt / (1.3 * res.y * max(sqrt(max(-rd.y, 0.0)), 0.25));
+        // Idea 12 applied: oxide rafts cover the metal; seams stay bare and hot.
+        let dross = drossRafts(mp.xz, t, footprint);
+        // The film is oldest (thickest) at each raft's nucleus, so its order rings outward.
+        let raftFilm = palette(0.15 + dross.z * 0.55 + dross.w * 0.75 + shimmer * 0.08,
+                               clamp(u.zoom_params.y, 0.0, 1.0));
+        let wrinkle = 0.85 + 0.15 * sin(dross.w * 19.0 + dross.z * 30.0)
+            * (1.0 - smoothstep(0.02, 0.05, footprint));
+        let raftCol = melt * 0.35 + raftFilm * (0.07 + 0.15 * footShadow) * wrinkle + crucible * 0.5;
+        col = mix(col, raftCol, dross.x * 0.8 * IDEA_12);
+        col += (vec3<f32>(0.035, 0.032, 0.045) + crucible * 1.25) * dross.y * IDEA_12;
+        // Idea 11 applied: capillary rings from the drops that have landed.
+        let rings = dripRings(mp.xz, t, footprint) * IDEA_11;
+        col *= 1.0 + 0.85 * clamp(rings, -1.0, 1.0);
+        col += vec3<f32>(0.70, 0.56, 0.52) * max(rings, 0.0) * 0.65;
         col = mix(col, vec3<f32>(0.05, 0.05, 0.1), 1.0 - exp(-0.02 * tMelt * tMelt));
         depth = clamp(1.0 - tMelt / MAX_DIST, 0.0, 1.0);
         alpha = clamp(0.4 + depth * 0.3, 0.0, 1.0);
     }
 
+    // Idea 11 applied: the hanging / falling beads themselves. Only rays that pass close to a
+    // drip column pay for the upward march that finds where the bead hangs.
+    var tScene = MAX_DIST;
+    if (meltHit) { tScene = tMelt; } else if (d0 < MAX_DIST) { tScene = d0; }
+    if (IDEA_11 > 0.5) {
+        for (var k = 0; k < 3; k++) {
+            let phase = dripPhase(k, t);
+            if (phase >= DRIP_LAND) { continue; }
+            let site = dripSite(k);
+            let gather = clamp(phase / 0.45, 0.0, 1.0);
+            let fall = clamp((phase - 0.45) / (DRIP_LAND - 0.45), 0.0, 1.0);
+            let radius = (0.025 + 0.085 * smoothstep(0.0, 1.0, gather))
+                * (1.0 + 0.2 * plasmaBuffer[0].x);
+            let tc = -dot(ro.xz - site, rd.xz) / max(dot(rd.xz, rd.xz), 1e-4);
+            let near = ro + rd * tc;
+            let reach = radius * 1.2;
+            let offAxis = length(near.xz - site);
+            if (offAxis > reach || near.y < meltY - 0.25 || near.y > -0.6
+                || tc - 0.3 > tScene) { continue; }
+            let under = undersideY(site, meltY);
+            if (under > 0.0) { continue; }
+            // Gathering: the bead sinks away from the rim on a neck that thins, then parts.
+            // Falling: the bead drops and the stub left on the rim draws back.
+            let stretch = 1.0 + 0.35 * smoothstep(0.45, 0.85, gather)
+                - 0.22 * smoothstep(0.85, 1.0, gather) - 0.13 * smoothstep(0.0, 0.5, fall);
+            let neckLen = 0.2 * smoothstep(0.25, 1.0, gather);
+            let top = under + 0.03;
+            let hangY = under - radius * stretch * 0.7 - neckLen;
+            let bead = vec3<f32>(mix(hangY, meltY, fall * fall), radius, stretch);
+            var neck = vec4<f32>(hangY, top, radius * 0.55, radius * 0.7);
+            var waist = smoothstep(0.55, 1.0, gather);
+            if (fall > 0.0) {
+                let draw = smoothstep(0.0, 0.6, fall);
+                neck = vec4<f32>(top - 0.6 * (neckLen + 0.06) * (1.0 - draw), top,
+                                 0.0, radius * 0.7 * (1.0 - draw));
+                waist = 0.0;
+            }
+            // Short march through the drip's column, keeping the closest approach for the
+            // one-pixel anti-aliased edge.
+            let fp = 1.2 * tc / (1.3 * res.y);
+            let half = sqrt(max(reach * reach - offAxis * offAxis, 0.0))
+                / max(length(rd.xz), 0.05);
+            let axis = vec3<f32>(site.x, 0.0, site.y);
+            var tm = tc - half;
+            var closest = 1.0;
+            var th = tm;
+            for (var j = 0; j < 24; j++) {
+                let dd = dripSdf(ro + rd * tm - axis, bead, neck, waist, fp);
+                if (dd < closest) { closest = dd; th = tm; }
+                if (dd < 0.1 * fp) { break; }
+                tm += max(dd * 0.8, 0.35 * fp);
+                if (tm > tc + half) { break; }
+            }
+            let cover = clamp(1.0 - closest / fp, 0.0, 1.0);
+            if (cover <= 0.0 || th <= 0.0 || th >= tScene) { continue; }
+            let q = ro + rd * th - axis;
+            let e = vec2<f32>(0.004, -0.004);
+            let dn = normalize(
+                e.xyy * dripSdf(q + e.xyy, bead, neck, waist, fp)
+                + e.yyx * dripSdf(q + e.yyx, bead, neck, waist, fp)
+                + e.yxy * dripSdf(q + e.yxy, bead, neck, waist, fp)
+                + e.xxx * dripSdf(q + e.xxx, bead, neck, waist, fp));
+            let key = normalize(vec3<f32>(1.0, 1.0, -1.0));
+            // Liquid metal is a mirror: one soft gradient from the glowing crucible below to
+            // the dim blue room above, with a lamp glint on the view side.
+            let refl = reflect(rd, dn);
+            let lower = vec3<f32>(0.78, 0.43, 0.25) * (0.75 + 0.5 * plasmaBuffer[0].x);
+            let upper = vec3<f32>(0.52, 0.56, 0.70);
+            let glint = pow(max(dot(dn, normalize(upv * 0.15 - right * 0.55 - rd)), 0.0), 36.0);
+            let dSpec = pow(max(dot(refl, key), 0.0), 24.0);
+            var metal = mix(lower, upper, smoothstep(-0.9, 0.7, refl.y))
+                + vec3<f32>(0.18, 0.17, 0.18) * max(dot(dn, key), 0.0)
+                + vec3<f32>(0.85, 0.80, 0.82) * (glint * 1.15 + dSpec * 0.6);
+            metal = mix(metal, vec3<f32>(0.05, 0.05, 0.1), 1.0 - exp(-0.02 * th * th));
+            col = mix(col, metal, cover);
+            alpha = mix(alpha, 0.92, cover);
+            if (cover > 0.5) {
+                depth = clamp(1.0 - th / MAX_DIST, 0.0, 1.0);
+                tScene = th;
+            }
+        }
+    }
+
     let coord = vec2<i32>(id.xy);
-    let display = acesToneMap(col);
+    let display = acesToneMap(max(col, vec3<f32>(0.0)));
     textureStore(writeTexture, coord, vec4<f32>(display, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 1.0));
     textureStore(dataTextureA, coord, vec4<f32>(display, alpha));

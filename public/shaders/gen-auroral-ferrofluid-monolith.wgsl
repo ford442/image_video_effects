@@ -4,11 +4,13 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-10-17, 2026-11-28
-//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
+//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface; flux-chain droplets (pinched-off prolate beads and satellites riding the pole's dipole loops); capillary ripples where each droplet tears off and splashes back
 //  A packing: ACES display RGBA
 //  Fix (2026-11-28): the pointer's magnetic pole was mirrored vertically in
 //       Generative mode.
+//  Rescue (2026-11-30): the substorm breakup bands jumped on every bass change (time * audio rate);
+//       the sweep rate is now fixed and bass brightens the bands.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: x=Spike Length, y=Aurora Intensity, z=Magnetic Twist, w=Fluid Metallic
@@ -185,6 +187,159 @@ fn mapAurora(p_in: vec3<f32>) -> f32 {
     return (density + cusp * 0.35) * falloff * sheath * poleGlow * u.zoom_params.y;
 }
 
+// Sky mirrored by the liquid metal (2026-11-28 idea): the reflected
+// ray meets the height-graded tint, folded into curtains, plus the red arc's latitude.
+fn mirrorSky(p: vec3<f32>, refl: vec3<f32>) -> vec3<f32> {
+    let skyY = p.y + refl.y * 2.5;
+    let azim = atan2(refl.z, refl.x);
+    let curtain = pow(0.5 + 0.5 * sin(azim * 5.0 + skyY * 0.4 + 2.0 * sin(skyY * 1.7 - u.config.x * 1.3)), 3.0);
+    let arc = exp(-abs(abs(skyY) - 2.35) * 3.0);
+    return (auroraTint(vec3<f32>(p.x, skyY, p.z)) * curtain + vec3<f32>(0.85, 0.12, 0.08) * arc)
+        * u.zoom_params.y;
+}
+
+// ── Idea 10: flux-chain droplets ────────────────────────────────────
+// Droplets pinched off the crests ride closed dipole loops r = L sin^2(theta) about the mouse pole
+// (held within reach of the pillar), on the same axis (x, twisted field frame) as the flux-line
+// glyphs. Each is stretched along the local field tangent and trailed by a small satellite.
+// Analytic ellipsoids: nothing is added to the march.
+struct Drop {
+    t: f32,
+    n: vec3<f32>,
+    c: vec3<f32>,
+    cov: f32, // anti-aliased silhouette coverage (0 = no droplet)
+};
+
+const DROP_COUNT: i32 = 7;
+
+// One droplet's loop: size L, azimuth about the dipole axis (kept off the y plane, whose loops stay
+// inside the pillar), and how far along it the droplet is (0..1 = theta 0..pi).
+struct Loop {
+    L: f32,
+    radial: vec2<f32>,
+    travel: f32,
+    speed: f32,
+    thOut: f32, // theta at which the loop clears the pillar's half-width
+};
+
+var<private> loops: array<Loop, DROP_COUNT>; // filled once per pixel in main
+
+fn dropLoop(i: i32) -> Loop {
+    let h = hash33(vec3<f32>(f32(i) * 1.7 + 0.3, f32(i) * 3.1 + 5.0, 11.0));
+    let side = select(-1.0, 1.0, (i & 1) == 0);
+    let phi = side * (1.5707963 + (h.y - 0.5) * 1.5);
+    var o: Loop;
+    o.L = 2.3 + 1.5 * h.x;
+    o.radial = vec2<f32>(cos(phi), sin(phi));
+    o.speed = 0.06 + 0.035 * h.z;
+    o.travel = fract(u.config.x * o.speed + f32(i) / f32(DROP_COUNT) + h.y);
+    o.thOut = asin(min(pow(1.25 / (o.L * max(abs(o.radial.y), 0.5)), 0.3333), 0.98));
+    return o;
+}
+
+// The droplets' dipole sits on the pole, but is held within reach of the pillar they came from.
+fn dropAnchor() -> vec3<f32> {
+    let pole = magPole();
+    return pole * min(1.0, 1.4 / max(length(pole), 1e-3));
+}
+
+fn loopPoint(o: Loop, theta: f32) -> vec3<f32> {
+    let st = sin(theta);
+    return vec3<f32>(o.L * st * st * cos(theta), o.L * st * st * st * o.radial);
+}
+
+// ── Idea 11: capillary ripples from the droplets ────────────────────
+// Each loop leaves the liquid at theta_out (pinch-off) and re-enters at pi - theta_out (splash).
+// Both events launch a short wave packet. .wave = signed height-ish, .tilt = field-frame slope.
+struct Rings {
+    wave: f32,
+    tilt: vec3<f32>,
+};
+
+fn capillaryRings(q: vec3<f32>) -> Rings {
+    var r: Rings;
+    let pole = dropAnchor();
+    for (var i = 0; i < DROP_COUNT; i++) {
+        let o = loops[i];
+        for (var k = 0; k < 2; k++) {
+            let theta = select(o.thOut, 3.14159265 - o.thOut, k == 1);
+            let age = fract(o.travel - theta / 3.14159265) / o.speed; // seconds since the event
+            if (age > 5.0) { continue; }
+            let off = q - (pole + loopPoint(o, theta));
+            let dist = length(off);
+            let x = dist - 0.12 - 0.45 * age;
+            if (abs(x) > 0.65) { continue; }
+            let env = exp(-x * x * 9.0) * (1.0 - age * 0.2) * smoothstep(0.0, 1.1, age)
+                * select(0.75, 1.0, k == 1);
+            // capillary dispersion: the short waves lead, so the spacing tightens toward the front
+            let phase = x * (15.0 + 7.0 * x);
+            r.wave += cos(phase) * env;
+            r.tilt += off / max(dist, 1e-3) * (sin(phase) * env);
+        }
+    }
+    return r;
+}
+
+fn dropletField(ro: vec3<f32>, rd: vec3<f32>, tLimit: f32, focalPx: f32) -> Drop {
+    var best: Drop;
+    best.t = tLimit;
+    let pole = dropAnchor();
+    let time = u.config.x;
+    let twistRate = u.zoom_params.z * 0.5;
+    let sizeGain = 0.7 + 0.6 * u.zoom_params.x; // Spike Length = field strength = bigger pinch-off
+    for (var i = 0; i < DROP_COUNT; i++) {
+        let o = loops[i];
+        var back: mat2x2<f32>; // inverse of fieldFrame, taken at the bead and shared by its satellite
+        for (var k = 0; k < 2; k++) {
+            let theta = 3.14159265 * fract(o.travel - f32(k) * 0.045);
+            let st = sin(theta);
+            let ct = cos(theta);
+            let q = pole + vec3<f32>(o.L * st * st * ct, o.L * st * st * st * o.radial); // loopPoint
+            if (k == 0) { back = rot(-(q.y * twistRate + time * 0.2)); }
+            let cxz = back * q.xz;
+            let centre = vec3<f32>(cxz.x, q.y, cxz.y);
+            // pinches off small, swells at the loop apex, drains back in
+            // (shrinks if a loop ever swings up to the lens)
+            let radius = (0.1 + 0.15 * st) * sizeGain * select(1.0, 0.45, k == 1)
+                * smoothstep(1.0, 3.5, distance(centre, ro));
+            // cheap bounding sphere before building the ellipsoid
+            let toC = centre - ro;
+            let along = dot(toC, rd);
+            let bound = 2.0 * radius + 0.06;
+            if (dot(toC, toC) - along * along > bound * bound) { continue; }
+            // dipole field direction = loop tangent
+            let tq = vec3<f32>(2.0 * ct * ct - st * st, 3.0 * st * ct * o.radial);
+            let axz = back * tq.xz;
+            let axis = normalize(vec3<f32>(axz.x, tq.y, axz.y));
+            let squash = 1.0 / (1.35 + 0.65 * (1.0 - st)) - 1.0; // prolate, longest where the field is strongest
+            let oc = ro - centre;
+            let ocs = oc + axis * (dot(oc, axis) * squash);
+            let rds = rd + axis * (dot(rd, axis) * squash);
+            let qa = dot(rds, rds);
+            let qb = dot(ocs, rds);
+            // signed distance from the silhouette against the pixel footprint
+            let gap = length(ocs - rds * (qb / qa)) - radius;
+            let disc = qb * qb - qa * (dot(ocs, ocs) - radius * radius);
+            let tHit = (-qb - sqrt(max(disc, 0.0))) / qa;
+            if (tHit <= 0.0 || tHit >= tLimit) { continue; }
+            let cov = clamp(0.5 - gap * focalPx / tHit, 0.0, 1.0);
+            if (cov <= 0.0) { continue; }
+            // nearest solid hit wins; a fringe pixel never punches through a solid bead behind it
+            let solid = cov >= 0.5;
+            let bestSolid = best.cov >= 0.5;
+            let covMax = max(best.cov, cov);
+            if ((solid && !bestSolid) || (solid == bestSolid && tHit < best.t)) {
+                let ns = ocs + rds * tHit;
+                best.t = tHit;
+                best.n = normalize(ns + axis * (dot(ns, axis) * squash));
+                best.c = centre;
+            }
+            best.cov = covMax;
+        }
+    }
+    return best;
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -199,6 +354,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let uv = (fragCoord - 0.5 * res) / res.y;
     let bass = plasmaBuffer[0].x;
     let treble = plasmaBuffer[0].z;
+
+    for (var i = 0; i < DROP_COUNT; i++) { loops[i] = dropLoop(i); } // Ideas 10 and 11
 
     // Camera
     let ro = vec3<f32>(0.0, 0.0, 8.0);
@@ -243,14 +400,26 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     var col = vec3<f32>(0.0);
+    var ringShade = 1.0; // Idea 11: the ripple's relief, carried through the aurora veil
 
     // Monolith shading
     if(hit) {
         let p = ro + rd * t;
         // Rescue: sample the normal no finer than a pixel (HEAD's fixed 0.005
         // sparkled wherever the crests are narrower than the pixel footprint)
-        let n = calcNormal(p, max(0.005, t / (1.2 * res.y)));
+        var n = calcNormal(p, max(0.005, t / (1.2 * res.y)));
         let v = -rd;
+
+        // ── Idea 11: capillary ripples from the droplets ────────────────
+        // Where a droplet tears off and where it splashes back, a short wave packet runs out over
+        // the liquid and tilts the surface (so the mirrored aurora bends with it).
+        let hq = fieldFrame(p);
+        let ring = capillaryRings(hq);
+        let backXZ = rot(-(p.y * u.zoom_params.z * 0.5 + u.config.x * 0.2));
+        let tiltXZ = backXZ * ring.tilt.xz;
+        let tiltW = vec3<f32>(tiltXZ.x, ring.tilt.y, tiltXZ.y);
+        let slope = tiltW - n * dot(tiltW, n);
+        n = normalize(n + slope * 0.45);
 
         // Lighting
         let l1 = normalize(vec3<f32>(1.0, 1.0, 1.0));
@@ -271,13 +440,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // ── Idea 1 (2026-11-28): aurora mirrored in the liquid metal ────
         // The reflected ray meets the same sky the volume pass draws: the
         // height-graded tint, folded into curtains, and the red arc's latitude.
-        let refl = reflect(rd, n);
-        let skyY = p.y + refl.y * 2.5;
-        let azim = atan2(refl.z, refl.x);
-        let curtain = pow(0.5 + 0.5 * sin(azim * 5.0 + skyY * 0.4 + 2.0 * sin(skyY * 1.7 - u.config.x * 1.3)), 3.0);
-        let arc = exp(-abs(abs(skyY) - 2.35) * 3.0);
-        let sky = (auroraTint(vec3<f32>(p.x, skyY, p.z)) * curtain + vec3<f32>(0.85, 0.12, 0.08) * arc)
-            * u.zoom_params.y;
+        let sky = mirrorSky(p, reflect(rd, n));
 
         col = baseCol * (dif1 + dif2 * 0.5);
         col += vec3<f32>(1.0) * spe1 * metal;
@@ -303,8 +466,42 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let rim = 1.0 - max(dot(n, v), 0.0);
         let corona = tip * (0.35 + 0.65 * rim) * (0.9 + treble * 1.5) * u.zoom_params.y;
         col += auroraTint(p) * corona;
+
+        // Idea 11 (cont.): the ripple reads as relief — crests catch a little more of the surface's
+        // own light, troughs fall into shadow, and that shading carries faintly through the veil.
+        col *= clamp(1.0 + 0.9 * ring.wave, 0.35, 1.5);
+        // weighted toward the trough: a dark furrow with a modest lip, never a white arc
+        ringShade = 1.0 + clamp(0.75 * ring.wave, -0.45, 0.22);
     } else {
         t = tMax; // for volumetric pass limit
+    }
+
+    // Idea 10: flux-chain droplets in front of whatever the march found. Same dark liquid metal and
+    // the same two lights as the pillar; composited by coverage after the aurora volume.
+    let drop = dropletField(ro, rd, t, 1.2 * res.y);
+    var dropCol = vec3<f32>(0.0);
+    if (drop.cov > 0.0) {
+        let p = ro + rd * drop.t;
+        // the skin trembles like the pillar's: fine noise on the normal, carried with the bead
+        let w = (p - drop.c) * 13.0 + vec3<f32>(0.0, -u.config.x * 1.4, 0.0);
+        let wobble = vec3<f32>(noise(w), noise(w + 19.1), noise(w + 37.7));
+        let v = -rd;
+        // (leaned toward the lens so the silhouette never lights up as an outline)
+        let n = normalize(drop.n + v * 0.3 + wobble * 1.8);
+        let l1 = normalize(vec3<f32>(1.0, 1.0, 1.0));
+        let l2 = normalize(vec3<f32>(-1.0, -0.5, 0.5));
+        let spe1 = pow(max(dot(n, normalize(l1 + v)), 0.0), 32.0);
+        let fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        let metal = u.zoom_params.w;
+        // mirrored sky: the curtains stand left and right of the pillar, the front is dark
+        let r = reflect(rd, n);
+        let skyY = p.y + r.y * 2.5;
+        let env = (auroraTint(vec3<f32>(p.x, skyY, p.z)) * (0.03 + 0.34 * r.x * r.x * smoothstep(-0.9, 0.3, r.y))
+            + vec3<f32>(0.85, 0.12, 0.08) * (0.3 * exp(-abs(abs(skyY) - 2.35) * 3.0))) * u.zoom_params.y;
+        dropCol = vec3<f32>(0.05, 0.05, 0.08) * (max(dot(n, l1), 0.0) + max(dot(n, l2), 0.0) * 0.5)
+            + vec3<f32>(spe1 * metal * 0.8);
+        dropCol = mix(dropCol, env, min(fresnel, 0.5) * metal);
+        dropCol += env * metal * 0.6;
     }
 
     // Volumetric Aurora Pass
@@ -340,8 +537,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             // Color gradient based on height and density
             aurCol += auroraTint(p) * den * stepSize * 2.0 * laneCut;
             // Idea 5: substorm breakup arc curtains (rapidly brightening bands).
-            let breakup = pow(0.5 + 0.5 * sin(p.y * 7.0 - u.config.x * (6.0 + bass * 5.0)), 7.0);
-            aurCol += vec3<f32>(0.95, 0.45, 1.0) * breakup * den * stepSize * 0.35 * laneCut;
+            // Rescue 2026-11-30: HEAD scaled the sweep RATE by bass (time * (6 + 5*bass)), so the
+            // bands jumped by many radians on every audio change. Rate fixed; bass brightens.
+            let breakup = pow(0.5 + 0.5 * sin(p.y * 7.0 - u.config.x * 6.0), 7.0);
+            aurCol += vec3<f32>(0.95, 0.45, 1.0) * breakup * den * stepSize * 0.35 * (1.0 + bass * 1.2) * laneCut;
             aurDepth += den * stepSize * 2.0 * laneCut;
         }
         // Idea: stable auroral red arc. One monochromatic band at a fixed latitude.
@@ -351,7 +550,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         tVol += stepSize;
     }
 
-    col += aurCol;
+    col = (col + aurCol) * ringShade;
+    // the share of the aurora lying in front of an Idea 10 droplet veils it (squared, because
+    // the sheath piles the emission up against the pillar behind)
+    let front = clamp((drop.t - volStart) / max(volEnd - volStart, 1e-3), 0.0, 1.0);
+    col = mix(col, dropCol + aurCol * (front * front), drop.cov);
 
     // Background glow
     let bgGlow = max(0.0, 1.0 - length(uv)) * 0.1;
@@ -366,13 +569,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col = acesToneMap(max(col, vec3<f32>(0.0)));
     col = pow(col, vec3<f32>(1.0 / 2.2));
 
-    // Semantic alpha: pillar coverage, else aurora optical depth, else the faint background glow
-    let coverage = select(0.0, 1.0, hit);
+    // Semantic alpha: pillar / droplet coverage, else aurora optical depth, else the background glow
+    let coverage = max(select(0.0, 1.0, hit), drop.cov);
     let aurOpacity = 1.0 - exp(-aurDepth * 1.5);
     let alpha = clamp(max(coverage, max(aurOpacity, bgGlow * 4.0)), 0.0, 1.0);
 
     // Depth: near = 1, miss = 0
-    let depth = select(0.0, clamp(1.0 - t / tMax, 0.0, 1.0), hit);
+    let tSolid = select(t, drop.t, drop.cov >= 0.5);
+    let depth = select(0.0, clamp(1.0 - tSolid / tMax, 0.0, 1.0), hit || drop.cov >= 0.5);
 
     let coord = vec2<i32>(id.xy);
     textureStore(writeTexture, coord, vec4<f32>(col, alpha));

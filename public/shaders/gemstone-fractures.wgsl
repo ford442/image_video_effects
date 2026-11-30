@@ -3,8 +3,8 @@
 //  Category: distortion
 //  Features: voronoi shards, rotation, internal fractures, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-08, 2026-11-28
-//  Ideas: rutile silk needles; pointer-lit star asterism; rotation pleochroism; conchoidal shell ridges; total-internal-reflection rim; dispersive fire flashes; hexagonal growth colour zoning (Beer-Lambert, §12.2F); birefringent facet doubling
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
+//  Ideas: rutile silk needles; pointer-lit star asterism; rotation pleochroism; conchoidal shell ridges; total-internal-reflection rim; dispersive fire flashes; hexagonal growth colour zoning (Beer-Lambert, §12.2F); birefringent facet doubling; pavilion facets round an octagonal table that refract wedge by wedge and scintillate with the light (Snell vector refraction, §12.2F); feather flash (barbed internal cracks that reflect silver when the light is square to them)
 //  A packing: ACES display RGBA (rgb = shaded shard colour, a = transmission alpha)
 // ═══════════════════════════════════════════════════════════════
 // Simulates fractured gemstone with variable purity/transmission. Each
@@ -14,7 +14,8 @@
 // time*angle spin grew without limit).
 // Audio (plasmaBuffer[0].xyz only): bass -> asterism star intensity,
 // treble -> silk needle sparkle. Mouse (zoom_config.yz) is the light
-// position: needle glint and star offset follow it; held brightens stars.
+// position: needle glint, star offset, facet flashes and feather flash follow
+// it; held brightens stars. Bass also lifts the feather flash.
 
 #include "_prelude.wgsl"
 
@@ -197,10 +198,42 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         fromCenter.x * c - fromCenter.y * s,
         fromCenter.x * s + fromCenter.y * c
     );
-    let sampleUV = centerUV + rotFromCenter / aspectVec;
+    var sampleUV = centerUV + rotFromCenter / aspectVec;
+
+    // Per-cell fracture amount (also drives purity below).
+    let cellFracture = hash21(cell_id);
+
+    // Pointer-as-light: direction from this shard's centre to the mouse,
+    // expressed in the shard's crystal frame (rotates with the shard).
+    let mouseSt = mouse * aspectVec * scale;
+    let md = mouseSt - centerSt;
+    let L = md / max(length(md), 1e-3);
+    let crystal = rot2(rotAngle);
+    let Lc = crystal * L;
+    let pc = crystal * m_rel;
+
+    // ── Idea 9: pavilion facets (§12.2F Snell vector refraction) ─────────
+    // A cut stone does not refract as one flat window: eight pavilion facets
+    // sit round a central table. Each wedge has its own tilted normal, so the
+    // view ray bends by Snell's law with the slider's IOR and the picture
+    // breaks wedge by wedge. The wedges flash or fall dark as the light angle
+    // sweeps across them (scintillation), with a thin arris between them.
+    let turn = atan2(pc.y, pc.x + 1e-6) * (8.0 / (2.0 * PI)) + 8.0;
+    let wedge = floor(turn);
+    let wedgeAng = (wedge + 0.5) * (2.0 * PI / 8.0);
+    let wedgeDir = vec2<f32>(cos(wedgeAng), sin(wedgeAng));
+    let pr = length(pc);
+    // Distance measured square to the wedge's own table edge (an octagon).
+    let tableR = pr * cos((turn - wedge - 0.5) * (2.0 * PI / 8.0));
+    let girdle = smoothstep(0.16 - px, 0.16 + px, tableR);      // 0 on the table
+    let facetN = normalize(vec3<f32>(wedgeDir * 0.75, 1.0));
+    let bent = refract(vec3<f32>(0.0, 0.0, -1.0), facetN, 1.0 / ior);
+    let facetShiftSt = (bent.xy / max(-bent.z, 0.2)) * 0.30 * girdle * crystal; // back to screen frame
+    let facetShift = facetShiftSt / (scale * aspectVec);
 
     // Chromatic aberration with dispersion
     let dispersion = (ior - 1.0) * 0.3;
+    sampleUV += facetShift;          // Idea 9: the facet's refracted offset
     let uvR = clamp(sampleUV + vec2<f32>(refraction * (1.0 + dispersion), 0.0), vec2<f32>(0.0), vec2<f32>(1.0));
     let uvG = clamp(sampleUV, vec2<f32>(0.0), vec2<f32>(1.0));
     let uvB = clamp(sampleUV - vec2<f32>(refraction * (1.0 - dispersion), 0.0), vec2<f32>(0.0), vec2<f32>(1.0));
@@ -212,7 +245,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Per-cell fracture amount, purity (inverse of fracture) and optical path
     // length through the shard (longer near edges).
-    let cellFracture = hash21(cell_id);
     let effectiveFracture = fractureDensity * (0.5 + 0.5 * cellFracture);
     let purity = 1.0 - effectiveFracture;
     let pathLength = mix(0.05, 0.4, m_dist) / max(purity, 0.1);
@@ -266,15 +298,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Add fracture lines (reduce transmission at cell boundaries)
     let fractureLine = smoothstep(0.01, 0.0, edgeDist) * effectiveFracture;
 
-    // Pointer-as-light: direction from this shard's centre to the mouse,
-    // expressed in the shard's crystal frame (rotates with the shard).
-    let mouseSt = mouse * aspectVec * scale;
-    let md = mouseSt - centerSt;
-    let L = md / max(length(md), 1e-3);
-    let crystal = rot2(rotAngle);
-    let Lc = crystal * L;
-    let pc = crystal * m_rel;
-
     // ── Idea 7: hexagonal growth colour zoning (Beer-Lambert, §12.2F) ────
     // Corundum and quartz grow in hexagonal shells, richer or poorer in the
     // colouring ion, and only some stones show it. The shells sit on the same
@@ -295,6 +318,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let zonePath = 0.55 + 1.2 * min(pathLength, 0.8);
     color *= exp(-zoneK * (zone * zonePath * (0.35 + 0.85 * pleoStrength)));
 
+    // Idea 9 applied: facet scintillation. The flash pattern turns three times
+    // as fast as the light and alternates between neighbouring wedges; the
+    // arris is a ~1 px bevel line from the table to the wall.
+    let odd = wedge - 2.0 * floor(wedge * 0.5);
+    let lightAng = atan2(Lc.y, Lc.x + 1e-6);
+    let flash = sin(3.0 * (wedgeAng - lightAng) + odd * PI + cellHash.x * 6.2831853);
+    let blaze = clamp(flash * 1.7, -1.0, 1.0);                  // flat bright / dark wedges
+    let facetGain = 0.98 + (0.17 + 0.12 * iorMix) * blaze + 0.09 * max(blaze, 0.0);
+    let tableGain = 1.04;
+    color *= mix(tableGain, facetGain, girdle);
+    let arrisAng = min(fract(turn), 1.0 - fract(turn)) * (2.0 * PI / 8.0);
+    let arrisD = min(arrisAng * pr + (1.0 - girdle) * 8.0, abs(tableR - 0.16));
+    let arris = (1.0 - smoothstep(0.3 * px, 1.1 * px, arrisD)) * smoothstep(0.02, 0.12, edgeDist);
+    color += vec3<f32>(0.75, 0.85, 1.0) * arris * (0.012 + 0.075 * max(blaze, 0.0));
+
     // Idea 1 — rutile silk needles (density rises with fractureDensity).
     let needleDensity = 0.25 + 0.6 * fractureDensity;
     let silk = rutileSilk(pc, cell_id, Lc, px, needleDensity, time, treble);
@@ -311,6 +349,43 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let star = asterism(qc, px) * starGain * smoothstep(0.0, 0.08, edgeDist);
     color += vec3<f32>(1.0, 0.95, 0.85) * star;
     
+    // ── Idea 10: feather flash ───────────────────────────────────────────
+    // A "feather" is a flat internal crack. Some shards hold one (more as
+    // Fracture Density rises): a lens-shaped, finely stepped veil that is only
+    // faintly milky until the light is square to it, when the whole plane
+    // reflects like silver. It also blocks transmission (alpha).
+    let featherSeed = hash22(cell_id + vec2<f32>(53.1, 17.7));
+    var feather = 0.0;
+    var featherGlow = 0.0;
+    if (hash21(cell_id + vec2<f32>(6.4, 61.2)) < 0.08 + 0.62 * fractureDensity) {
+        let fAng = featherSeed.x * PI;
+        let fAxis = vec2<f32>(cos(fAng), sin(fAng));
+        let fNorm = vec2<f32>(-fAxis.y, fAxis.x);
+        let rel = pc - (featherSeed - 0.5) * 0.36;
+        let fa = dot(rel, fAxis);
+        let fb = dot(rel, fNorm) + 0.9 * fa * fa * (featherSeed.y - 0.5);   // gently curved
+        let halfLen = 0.30 + 0.16 * featherSeed.y;
+        let lens = 1.0 - (fa * fa) / (halfLen * halfLen);
+        let halfW = max(lens, 0.0) * (0.11 + 0.07 * featherSeed.x);
+        // Chevron barbs run off the midrib (the crack's cleavage steps); faded out
+        // when their period nears the pixel size.
+        let barbFreq = 58.0;
+        let barbAA = smoothstep(2.5, 4.5, 6.2831853 / max(px * barbFreq * 1.7, 1e-4));
+        let barbPhase = (fa - abs(fb) * 1.35) * barbFreq + featherSeed.y * 20.0;
+        let barbs = 0.5 + 0.5 * cos(barbPhase) * barbAA;
+        // Ragged edge: barbs poke past the lens by different lengths.
+        let ragged = (barbs - 0.5) * 0.05 + 0.014 * sin(fa * 33.0 + featherSeed.x * 30.0);
+        feather = (1.0 - smoothstep(0.25, 1.15, abs(fb) / max(halfW + ragged, 1e-3)))
+            * smoothstep(0.0, 0.35, lens);
+        let rib = (1.0 - smoothstep(0.4 * px, 1.6 * px, abs(fb))) * smoothstep(0.0, 0.35, lens);
+        let square = abs(dot(Lc, fNorm));
+        featherGlow = pow(square, 8.0);
+        let veil = (0.13 + 0.50 * featherGlow * (0.85 + 0.3 * bass)) * (0.25 + 1.15 * barbs * barbs);
+        let silver = mix(vec3<f32>(0.78, 0.86, 0.92), vec3<f32>(1.30, 1.24, 1.10), featherGlow);
+        color = mix(color, silver, clamp(feather * veil, 0.0, 0.85));
+        color += silver * rib * (0.05 + 0.18 * featherGlow);
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // Idea 4 — total-internal-reflection rim. Light hitting the shard wall
     // past the critical angle (asin(1/ior)) reflects back inside, so a band
@@ -364,7 +439,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = acesToneMap(max(color, vec3<f32>(0.0)));
 
     // Alpha based on transmission
-    let alpha = clamp(transmission * (1.0 - fractureLine), 0.3, 1.0);
+    let alpha = clamp(transmission * (1.0 - fractureLine) * (1.0 - feather * (0.2 + 0.25 * featherGlow)),
+                      0.3, 1.0);
 
     textureStore(writeTexture, coord, vec4<f32>(color, alpha));
     // A: display RGBA (nothing reads it back; this effect has no feedback)

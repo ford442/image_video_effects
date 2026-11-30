@@ -2,7 +2,7 @@
   "id": "interactive_neural_swarm",
   "name": "Neural Swarm",
   "url": "shaders/interactive_neural_swarm.wgsl",
-  "description": "Agent-based neural network visualization with signal propagation, connection weights, and emergent activation patterns. Axons are myelinated with saltatory node hops, synaptic boutons flare on arrival, and somas grow dendritic spines. Receiving somas sum the incoming spikes, one neuron in five is inhibitory (cyan terminals), and a cool refractory wake trails each hop.",
+  "description": "Agent-based neural network visualization with signal propagation, connection weights, and emergent activation patterns. Axons are myelinated with saltatory node hops, synaptic boutons flare on arrival, and somas grow dendritic spines. Receiving somas sum the incoming spikes, one neuron in five is inhibitory (cyan terminals), and a cool refractory wake trails each hop. Neurons whose nearest neighbour is just out of reach grow wavy axons tipped with filopodia toward it, an excitatory arrival sends a fading pulse back out along the receiving dendrites, and the empty background stays mostly transparent.",
   "tags": [
     "neural",
     "network",

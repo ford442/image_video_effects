@@ -3480,7 +3480,7 @@
       ]
     },
     "parallax_depth_layers": {
-      "hash": "0dcd0f01e7b96a52",
+      "hash": "6fb1945bc4779cc8",
       "history": [
         {
           "event": "upgraded",
@@ -3505,6 +3505,14 @@
           "prev_hash": "bbdb7d3f7f71d086",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "6fb1945bc4779cc8",
+          "prev_hash": "0dcd0f01e7b96a52",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -4353,7 +4361,7 @@
       ]
     },
     "gemstone-fractures": {
-      "hash": "a09bba7afaf7aaf6",
+      "hash": "28e5f61128fc5dda",
       "history": [
         {
           "event": "upgraded",
@@ -4370,6 +4378,14 @@
           "prev_hash": "8fdb2414dd1a3840",
           "commit": "82770e57",
           "note": "2026-11-28 sonnet/batch-57 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-57/COORDINATOR_REVIEW.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "28e5f61128fc5dda",
+          "prev_hash": "a09bba7afaf7aaf6",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -5667,7 +5683,7 @@
       ]
     },
     "gen-alien-flora-ecosystem": {
-      "hash": "6fd5c952a51890fc",
+      "hash": "56c88f417c45fe15",
       "history": [
         {
           "event": "upgraded",
@@ -5684,6 +5700,14 @@
           "prev_hash": "ef54c1a020431562",
           "commit": "0f4990c8",
           "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "56c88f417c45fe15",
+          "prev_hash": "6fd5c952a51890fc",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -5913,7 +5937,7 @@
       ]
     },
     "gen-auroral-ferrofluid-monolith": {
-      "hash": "11f912091f67266c",
+      "hash": "65dc86d47c23d2c2",
       "history": [
         {
           "event": "upgraded",
@@ -5938,6 +5962,14 @@
           "prev_hash": "de4aaeeeeabdb1e3",
           "commit": "82770e57",
           "note": "2026-11-28 sonnet/batch-57 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-57/COORDINATOR_REVIEW.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "65dc86d47c23d2c2",
+          "prev_hash": "11f912091f67266c",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -9084,7 +9116,7 @@
       ]
     },
     "gen-hyperdimensional-bismuth-lattice": {
-      "hash": "119a460ac1e54ef3",
+      "hash": "f4fccb36b9bf4ccc",
       "history": [
         {
           "event": "upgraded",
@@ -9117,6 +9149,14 @@
           "prev_hash": "768e6f3941cdb9b5",
           "commit": "82770e57",
           "note": "2026-11-28 sonnet/batch-57 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-57/COORDINATOR_REVIEW.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "f4fccb36b9bf4ccc",
+          "prev_hash": "119a460ac1e54ef3",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -11849,7 +11889,7 @@
       ]
     },
     "gen-sentient-aether-plasma-nebula-moth": {
-      "hash": "ada5f4bbcc471e64",
+      "hash": "b3a606d0dca5ec9b",
       "history": [
         {
           "event": "upgraded",
@@ -11866,6 +11906,14 @@
           "prev_hash": "f40e76eb28c8abc0",
           "commit": "0f4990c8",
           "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "b3a606d0dca5ec9b",
+          "prev_hash": "ada5f4bbcc471e64",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -13149,7 +13197,7 @@
       ]
     },
     "gen-kimi-nebula": {
-      "hash": "1012b244f95f3b50",
+      "hash": "efd195f1f6e2fdd3",
       "history": [
         {
           "event": "upgraded",
@@ -13166,6 +13214,14 @@
           "prev_hash": "502eab3e82736d82",
           "commit": "0f4990c8",
           "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "efd195f1f6e2fdd3",
+          "prev_hash": "1012b244f95f3b50",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -13356,7 +13412,7 @@
       "history": []
     },
     "interactive_neural_swarm": {
-      "hash": "6c81787febb4b04a",
+      "hash": "d9415919a47a748b",
       "history": [
         {
           "event": "upgraded",
@@ -13373,6 +13429,14 @@
           "prev_hash": "8ad437717ca9a375",
           "commit": "82770e57",
           "note": "2026-11-28 sonnet/batch-57 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-57/COORDINATOR_REVIEW.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "d9415919a47a748b",
+          "prev_hash": "6c81787febb4b04a",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -13832,7 +13896,7 @@
       ]
     },
     "supernova-core": {
-      "hash": "6c345590d2554ff2",
+      "hash": "3f3f37c1e9c68f9b",
       "history": [
         {
           "event": "upgraded",
@@ -13849,6 +13913,14 @@
           "prev_hash": "3bce0799205d24a9",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "3f3f37c1e9c68f9b",
+          "prev_hash": "6c345590d2554ff2",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
@@ -24797,7 +24869,7 @@
       ]
     },
     "gen-biomechanical-neural-mycelium": {
-      "hash": "6e877b93bb8e38d8",
+      "hash": "ae70bfaccf338d1f",
       "history": [
         {
           "event": "added",
@@ -24821,6 +24893,14 @@
           "prev_hash": "d5343d1d1c08d357",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T04:10:16.915Z",
+          "hash": "ae70bfaccf338d1f",
+          "prev_hash": "6e877b93bb8e38d8",
+          "commit": "c062124f",
+          "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
         }
       ]
     },
