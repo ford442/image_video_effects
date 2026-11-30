@@ -3,11 +3,12 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
 //  Ideas: anther-filament whiskers tethering pollinia to the column; serrated petal-edge corona around the bloom ring;
 //         3rd pass: pollinarium pull (held pointer = pollinator; pollinia stretch toward it on glowing
 //         caudicle threads); nectar-guide freckles on the labellum lit by a mids wave flowing into the throat;
-//         callus keels on the labellum; nectar meniscus at the throat
+//         callus keels on the labellum; nectar meniscus at the throat;
+//         lateral sepals flanking the lip; nectar spur hanging behind the throat
 //  A packing: ACES display RGBA (rgb = tone-mapped colour, a = surface/glow coverage); C is not read
 // ═══════════════════════════════════════════════════════════════════
 //  A raymarched plasma core (sphere smin spinning torus) inside a polar
@@ -265,6 +266,32 @@ fn map(p: vec3<f32>, sc: Scene) -> vec4<f32> {
     );
     let dorsalSepal = sdBoxQ(qs);
 
+    // ── Idea (2026-11-30): lateral sepals. The dorsal hood is one of three;
+    // these two flank the lip, narrower, and sit behind the ring.
+    var latSepal = 1000.0;
+    for (var si = 0; si < 2; si = si + 1) {
+        let sgn = select(-1.0, 1.0, si == 1);
+        let ca = cos(sgn * 1.15);
+        let sa = sin(sgn * 1.15);
+        let dir = vec2<f32>(ca * sc.lab.x - sa * sc.lab.y, sa * sc.lab.x + ca * sc.lab.y);
+        let across = vec2<f32>(-dir.y, dir.x);
+        let ucs = vec2<f32>(dot(p_mod.xy, dir), dot(p_mod.xy, across));
+        let slen = PETAL_LEN * 1.05;
+        let st = clamp(ucs.x / slen, 0.0, 1.0);
+        let half = mix(0.05, 0.2, smoothstep(0.0, 0.55, st)) * (1.0 - 0.4 * smoothstep(0.72, 1.0, st));
+        let qlat = vec3<f32>(
+            abs(ucs.x - 0.52 * slen) - 0.46 * slen,
+            abs(ucs.y) - half,
+            abs(p_mod.z - 0.42) - 0.016
+        );
+        latSepal = min(latSepal, sdBoxQ(qlat));
+    }
+    // ── Idea (2026-11-30): nectar spur. The meniscus is the well's surface;
+    // the spur is the tube behind the lip that holds the nectar.
+    let spurA = vec3<f32>(sc.lab.xy * (THROAT_R + 0.12), 0.22);
+    let spurB = vec3<f32>(sc.lab.xy * (THROAT_R + 0.95), 0.85);
+    let spur = sdCapsule(p_mod, spurA, spurB, 0.05);
+
     // Material resolve (min with ids)
     var res = vec2<f32>(core_dist, 1.0);
     if (petal_dist < res.x) { res = vec2<f32>(petal_dist, 2.0); }
@@ -272,6 +299,8 @@ fn map(p: vec3<f32>, sc: Scene) -> vec4<f32> {
     if (column < res.x) { res = vec2<f32>(column, 4.0); }
     if (pollen_d < res.x) { res = vec2<f32>(pollen_d, 5.0); }
     if (dorsalSepal < res.x) { res = vec2<f32>(dorsalSepal, 6.0); }
+    if (latSepal < res.x) { res = vec2<f32>(latSepal, 7.0); }
+    if (spur < res.x) { res = vec2<f32>(spur, 8.0); }
     return vec4<f32>(res, throat_d, pollen_d);
 }
 
@@ -462,8 +491,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             col = vec3<f32>(0.62, 0.8, 0.7) * (diff + amb) * 0.6 + paletteCA(time + 0.2, pk) * sss * 0.25;
         } else if (m < 5.5) { // Pollinia: emissive beads
             col = pollen_col * (0.6 + 0.4 * ndv) * pollen_pulse * plasma_intensity;
-        } else { // Dorsal sepal: cool hood behind the ring
+        } else if (m < 6.5) { // Dorsal sepal: cool hood behind the ring
             col = vec3<f32>(0.42, 0.68, 0.95) * (diff + amb) * 0.6 + fresnel * vec3<f32>(0.55, 0.85, 1.0) * 0.45;
+        } else if (m < 7.5) { // Lateral sepals: paler and greener than the hood
+            col = vec3<f32>(0.55, 0.78, 0.62) * (diff + amb) * 0.55 + fresnel * vec3<f32>(0.7, 0.9, 0.75) * 0.4;
+        } else { // Nectar spur: the tube glows with the nectar it holds
+            col = nectar_col * (0.35 + 0.65 * ndv) * plasma_intensity * (0.45 + mids * 0.4);
+            col += vec3<f32>(1.0, 0.95, 0.8) * pow(max(ndv, 0.0), 6.0) * 0.35;
         }
 
         // Idea 5: anther-filament whiskers from the column to each pollinium bead.
