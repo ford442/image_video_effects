@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-28
-//  Ideas: action-potential packets (hash-gated pulses run along each fiber into the glow); hyphal jitter (per-strand wandering offsets turn the grid into an organic web); cursor synapse firing (nodes near the pointer swell and fire); anastomosis bridges (hash-gated diagonal fusion hyphae join neighbouring nodes); septal cross-walls (chitin septa ring each strand, packets light them); apical tip growth (each bridge regrows tip-to-tip: glowing swollen Spitzenkorper apices leave both nodes, meet at the midpoint as a fusion bulb, then dissolve back); cytoplasmic streaming (organelles and vesicles flow inside the hyphal walls, direction hashed per strand, packets brighten them)
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-28, 2026-11-30
+//  Ideas: action-potential packets (hash-gated pulses run along each fiber into the glow); hyphal jitter (per-strand wandering offsets turn the grid into an organic web); cursor synapse firing (nodes near the pointer swell and fire); anastomosis bridges (hash-gated diagonal fusion hyphae join neighbouring nodes); septal cross-walls (chitin septa ring each strand, packets light them); apical tip growth (each bridge regrows tip-to-tip: glowing swollen Spitzenkorper apices leave both nodes, meet at the midpoint as a fusion bulb, then dissolve back); cytoplasmic streaming (organelles and vesicles flow inside the hyphal walls, direction hashed per strand, packets brighten them); calcium relay wave (a colony-wide Ca2+ front fires the lattice node by node, cyan-white cooling to violet); bio-metal ferrule collars (ridged steel couplings with copper seats where each hypha plugs into a node)
 //  A packing: ACES display RGBA, a = coverage (fogged hit) + glow; C unread
 //  Rescue 2026-11-28: the pointer pull and synapse point were mirrored vertically in the app (generative present shows storage row 0 at the bottom)
 // ═══════════════════════════════════════════════════════════════════
@@ -22,6 +22,8 @@ const IDEA_4: f32 = 1.0;
 const IDEA_5: f32 = 1.0;
 const IDEA_6: f32 = 1.0;
 const IDEA_7: f32 = 1.0;
+const IDEA_8: f32 = 1.0;
+const IDEA_9: f32 = 1.0;
 
 fn rot2D(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -93,6 +95,49 @@ fn packet(column: vec2<f32>, along: f32, scale: f32, ptime: f32) -> f32 {
     return gate * max(head, tail);
 }
 
+// Held pointer pulls the lattice toward it (HEAD behaviour, re-centred). Shared by the march and
+// the hit shading so both address the same cell.
+fn pulled(p: vec3<f32>) -> vec3<f32> {
+    if (u.zoom_config.w <= 0.5) { return p; }
+    // Rescue: storage row 0 is the screen bottom, so top-down mouse y maps to +world y directly.
+    let mouse_pos = vec2<f32>(u.zoom_config.y - 0.5, u.zoom_config.z - 0.5) * 5.0 + cameraAxis();
+    let pull = exp(-length(p.xy - mouse_pos) * 3.0);
+    return vec3<f32>(p.xy - (mouse_pos - cameraAxis()) * pull, p.z);
+}
+
+// ── Idea 8: calcium relay wave ──
+// A colony-wide Ca2+ front: a soma ahead of the camera ignites, then every node fires its neighbours,
+// one lattice hop at a time (arrival = Manhattan hop distance + a per-cell synaptic delay). Each cell
+// flashes and decays; the signal creeps from the soma out along its own strand stubs.
+// Returns (brightness, youth), both 0..1. Runs once per hit pixel. The wave clock follows Pulse Speed (0 freezes it).
+fn calciumWave(cell: vec3<f32>, rNode: f32, scale: f32) -> vec2<f32> {
+    let rate = max(u.zoom_params.y * 2.0, 0.05);
+    let clock = u.config.x * rate + 1.3;
+    let period = 4.0;
+    var lit = 0.0;
+    var youth = 0.0;
+    // this wave and the tail of the one before it
+    for (var k = 0; k < 2; k++) {
+        let wave = floor(clock / period) - f32(k);
+        let born = wave * period;
+        let h = hash22(vec2<f32>(wave * 7.13, 2.9));
+        // born where the camera will be looking: a few units ahead at the moment of birth
+        let camZ = -3.0 + 0.5 * (born - 1.3) / rate; // fixed for the life of the wave
+        let origin = vec3<f32>(floor(h.x * 4.0) - 1.0, floor(h.y * 4.0) - 1.0, floor((camZ + 5.0) / scale));
+        let dc = abs(cell - origin);
+        let hops = dc.x + dc.y + dc.z + hash31(cell + wave * 3.7) * 0.7 + rNode * 0.9;
+        let age = clock - born - hops / 3.2;
+        if (age > 0.0) {
+            let v = smoothstep(0.0, 0.1, age) * exp(-age * 1.7) * exp(-hops * 0.07);
+            if (v > lit) {
+                lit = v;
+                youth = exp(-age * 4.0);
+            }
+        }
+    }
+    return vec2<f32>(lit * (1.0 - smoothstep(0.22, 0.49, rNode)) * smoothstep(0.0, 0.15, u.zoom_params.y), youth);
+}
+
 struct Scene {
     d: f32,
     packetE: f32,
@@ -104,21 +149,11 @@ struct Scene {
 };
 
 fn mapScene(p: vec3<f32>, mouseQ: vec3<f32>, synapseGain: f32) -> Scene {
-    var pp = p;
+    let pp = pulled(p);
     let gt = geoTime();
     let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
     let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
     let scale = cellScale();
-
-    // Held pointer pulls the lattice toward it (HEAD behaviour, re-centred).
-    if (u.zoom_config.w > 0.5) {
-        // Rescue: storage row 0 is the screen bottom, so top-down mouse y maps to +world y directly.
-        let mouse_pos = vec2<f32>(u.zoom_config.y - 0.5, u.zoom_config.z - 0.5) * 5.0 + cameraAxis();
-        let dist = length(pp.xy - mouse_pos);
-        let pull = exp(-dist * 3.0);
-        let qxy = pp.xy - (mouse_pos - cameraAxis()) * pull;
-        pp = vec3<f32>(qxy, pp.z);
-    }
 
     let q = twist(pp);
 
@@ -340,6 +375,42 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let streamFade = exp(-t * 0.22) * IDEA_7;
         col = col * (1.0 - organelle * 0.65 * streamFade)
             + (c1 * 0.45 + vec3<f32>(0.3, 0.26, 0.06)) * vesicle * streamFade * (0.7 + hs.packetE * 1.5) * (0.35 + ao) * smoothstep(0.0, 2.5, t);
+
+        // lattice address of the shaded point (Ideas 8 and 9)
+        let scale = cellScale();
+        let hq = twist(pulled(p));
+        let hCell = floor(hq / scale + 0.5);
+        let hRep = hq - hCell * scale;
+
+        // ── Idea 9: bio-metal ferrule collars (native) ──
+        // Where a hypha plugs into a node it passes through a machined coupling: two ridged steel
+        // rings with copper seats and a dark gap, so the fibres read as wired hardware.
+        var along = hRep.z;
+        var cross2 = hRep.xy;
+        if (hs.axisId > 1.5) { along = hRep.x; cross2 = hRep.yz; }
+        else if (hs.axisId > 0.5) { along = hRep.y; cross2 = hRep.xz; }
+        let offStrand = length(cross2 - hyphaOffset(hs.column, hs.along * scale, scale));
+        let cu = (abs(along) - (0.1 + 0.105 * scale)) / (0.075 * scale); // -1..1 across the coupling
+        let onCollar = (1.0 - smoothstep(0.85, 1.0, abs(cu))) * (1.0 - smoothstep(0.09, 0.15, offStrand))
+            * (1.0 - clamp(hs.apexE * 2.0, 0.0, 1.0));
+        let ringBody = smoothstep(0.12, 0.28, abs(cu));          // dark gap in the middle
+        // three machined ridges per ring, flattened once they would go sub-pixel
+        let ridge = mix(0.5, 0.5 + 0.38 * cos(cu * 15.708), clamp((6.0 - t) * 0.33, 0.0, 1.0));
+        let seat = smoothstep(0.62, 0.78, abs(cu));               // copper seat at each outer edge
+        let glint = pow(max(dot(v, refl), 0.0), 10.0);
+        let steel = vec3<f32>(0.62, 0.70, 0.84) * (0.16 + 0.55 * diff + 0.45 * ridge * ridge)
+            + vec3<f32>(0.9, 0.95, 1.0) * glint * (0.5 + ridge);
+        let copper = vec3<f32>(1.05, 0.5, 0.22) * (0.3 + 0.7 * diff + 0.6 * glint);
+        let metalCol = mix(steel, copper, seat) * mix(0.3, 1.0, ringBody) * (0.45 + 0.55 * ao);
+        col = mix(col, metalCol, onCollar * IDEA_9);
+
+        // ── Idea 8 (cont.): the flash fills soma and stubs; a saturating blend, never additive ──
+        // White-cyan at the firing front, cooling to violet as the cell recovers.
+        let ca = calciumWave(hCell, length(hRep) / scale, scale);
+        let caCol = mix(vec3<f32>(0.5 + colorShift * 0.2, 0.1, 1.15), vec3<f32>(0.35, 1.35, 1.55), ca.y)
+            * (0.25 + 0.75 * diff + 0.3 * ca.y) * (0.9 + bass * 0.5)
+            + vec3<f32>(spec * 0.6);
+        col = mix(col, caCol, clamp(ca.x * 1.5, 0.0, 0.86) * IDEA_8);
 
         // ── Idea 6: the Spitzenkorper itself is an amber vesicle cluster (shaded, so a
         // near apex keeps its form)
