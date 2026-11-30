@@ -8680,6 +8680,7 @@
   {
     "id": "pixel-explode",
     "url": "shaders/pixel-explode.wgsl",
+    "description": "The picture breaks into square tiles that blast out from the pointer and from clicks, tumbling in three dimensions to show slate backs and broken side walls, casting shadows on the navy gap, while the torn sockets they left glow like embers that cool away from the blast.",
     "features": [
       "mouse-driven",
       "audio-reactive",

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25
-//  Ideas: Sersic bulge and disk; dust lanes and HII knots; flat-curve shear; parastichy sheen; seed-scale bracts; meristem rim
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
+//  Ideas: Sersic bulge and disk; dust lanes and HII knots; flat-curve shear; parastichy sheen; seed-scale bracts; meristem rim; golden-angle globular-cluster halo (§12.2E); supernova light echo on the dust lanes with Airy disc and spider spikes (§12.2F)
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -40,6 +40,30 @@ fn diffuseStarlight(p: vec2<f32>, armCrest: f32, waveGain: f32) -> vec3<f32> {
   return vec3<f32>(1.0, 0.8, 0.55) * bulge + vec3<f32>(0.75, 0.8, 1.0) * disk;
 }
 
+// The floret layout, shared by the star loop and the supernova sites. Returns (position, radius).
+fn floretPos(n: f32, c: f32, time: f32, spin: f32, waveAmp: f32) -> vec3<f32> {
+  let r = c * sqrt(n);
+  // Idea: flat rotation curve — inner florets lap the outer ones. Disk rotation still scales the spin.
+  let theta = n * PHI + time * (0.012 + 0.028 / (0.18 + r)) * spin * (1.0 + hash11(n) * 0.5);
+  // Lin-Shu density wave perturbation
+  let wave = sin(theta * 2.0 + r * 40.0) * waveAmp;
+  let rWave = r + wave * r;
+  return vec3<f32>(cos(theta) * rWave, sin(theta) * rWave, r);
+}
+
+// Airy pattern (2·J1(x)/x)^2 of a circular aperture; series J1, valid to x = 8
+fn airy(x: f32) -> f32 {
+  if (x >= 8.0) { return 0.0; }
+  let q = x * x * 0.25;
+  var term = 1.0;
+  var sum = 1.0;                       // 2·J1(x)/x as a series in q
+  for (var m = 1; m <= 12; m = m + 1) {
+    term *= -q / (f32(m) * f32(m + 1));
+    sum += term;
+  }
+  return sum * sum;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let res = vec2<f32>(u.config.zw);
@@ -56,10 +80,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let diskRotation = u.zoom_params.z;               // Disk Rotation (0.3 = original rate)
   let waveGain = clamp(u.zoom_params.w, 0.0, 1.0) * 2.0; // Wave Density (0.5 = original amplitude)
 
-  // 3D viewpoint offset from mouse
+  // 3D viewpoint offset from mouse. Applied in SCREEN space (before the disk rotation) so the pan
+  // direction no longer turns with time; Generative present shows row 0 at the bottom, so y flips.
   var viewOffset = vec2<f32>(0.0, 0.0);
   if (u.zoom_config.w > 0.5) {
-    viewOffset = (mouse - 0.5) * 1.5;
+    viewOffset = vec2<f32>(mouse.x - 0.5, 0.5 - mouse.y) * 1.5;
   }
 
   // Galaxy center with rotation from mids
@@ -67,9 +92,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let cosR = cos(rotAngle);
   let sinR = sin(rotAngle);
   let centered = (uv - 0.5) * 2.0;
-  let rotUV = vec2<f32>(centered.x * cosR - centered.y * sinR,
-                        centered.x * sinR + centered.y * cosR);
-  let sampleUV = rotUV + viewOffset;
+  let panned = centered + viewOffset;
+  let sampleUV = vec2<f32>(panned.x * cosR - panned.y * sinR,
+                           panned.x * sinR + panned.y * cosR);
 
   // Click ripples = star-formation shock fronts: a compression ring expands
   // from the click and ignites young blue stars wherever it passes.
@@ -79,7 +104,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[ri];
     let age = time - rp.z;
     if (age >= 0.0 && age < 3.0) {
-      let rpos = (rp.xy - 0.5) * 2.0;
+      let rpos = (vec2<f32>(rp.x, 1.0 - rp.y) - 0.5) * 2.0; // Generative present: row 0 is the bottom
       let front = length(centered - rpos) - age * 0.55;
       shock += exp(-front * front * 140.0) * exp(-age * 1.1);
     }
@@ -93,18 +118,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let starCount = 350;
   let c = 0.012 + p1 * 0.015;
   let densityWaveAmp = (0.15 + bass * 0.25) * waveGain;
+  let spinRate = diskRotation / 0.3;
+  let diskR = c * sqrt(f32(starCount));
 
   for (var i: i32 = 1; i <= starCount; i = i + 1) {
     let n = f32(i);
-    let r = c * sqrt(n);
-    // Idea: flat rotation curve — inner florets lap the outer ones. Disk rotation still scales the spin.
-    let theta = n * PHI + time * (0.012 + 0.028 / (0.18 + r)) * (diskRotation / 0.3) * (1.0 + hash11(n) * 0.5);
-
-    // Lin-Shu density wave perturbation
-    let wave = sin(theta * 2.0 + r * 40.0) * densityWaveAmp;
-    let rWave = r + wave * r;
-
-    let pos = vec2<f32>(cos(theta) * rWave, sin(theta) * rWave);
+    let floret = floretPos(n, c, time, spinRate, densityWaveAmp);
+    let pos = floret.xy;
+    let r = floret.z;
     let delta = sampleUV - pos;
     let dist = length(delta);
 
@@ -165,8 +186,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Idea 1: bulge + disk starlight.
   let diffuse = diffuseStarlight(sampleUV, armCrest, waveGain);
   // Idea: parastichy sheen — the two spiral families of the same golden angle, in the unresolved disk.
-  let parA = abs(fract(pAng / PHI - pr * 7.0) - 0.5);
-  let parB = abs(fract(pAng / PHI * 1.618034 - pr * 11.0) - 0.5);
+  // Whole Fibonacci arm counts (3 and 5): HEAD's pAng/PHI was 2.618 turns per turn and broke at the atan2 cut.
+  let turn = pAng / TAU;
+  let parA = abs(fract(turn * 3.0 - pr * 7.0) - 0.5);
+  let parB = abs(fract(turn * 5.0 - pr * 11.0) - 0.5);
   let parastichy = (exp(-parA * 26.0) + exp(-parB * 34.0) * 0.65) * exp(-pr * 1.15) * smoothstep(0.02, 0.08, pr);
   accum += diffuse * (1.0 + mids * 0.3);
   accum += vec3<f32>(0.55, 0.68, 0.95) * parastichy * (0.035 + p1 * 0.04);
@@ -176,12 +199,98 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lane = smoothstep(0.55, 1.0, sin(armPhase + 0.9)) * smoothstep(0.03, 0.2, pr) * exp(-pr * 1.4);
   let absorb = clamp(lane * 0.6 * min(waveGain, 1.5), 0.0, 0.85);
   accum *= 1.0 - absorb;
-  let knotCell = vec2<f32>(floor(pr * 34.0), floor((pAng + TAU) * 9.0));
-  let knotLocal = vec2<f32>(fract(pr * 34.0), fract((pAng + TAU) * 9.0)) - 0.5;
+  let knotAng = (turn + 0.5) * 56.0;                 // whole cells per turn, so no cut at ±π
+  let knotCell = vec2<f32>(floor(pr * 34.0), floor(knotAng) % 56.0);
+  let knotLocal = vec2<f32>(fract(pr * 34.0), fract(knotAng)) - 0.5;
   let knotOn = step(0.72, hash21(knotCell));
-  let knot = exp(-dot(knotLocal, knotLocal) * 22.0) * knotOn * armCrest * smoothstep(0.08, 0.25, pr) * exp(-pr * 1.2);
+  // Rescue: HII regions live in the disk; unbounded cells drew dashed red rings out to the frame corners.
+  let inDisk = 1.0 - smoothstep(diskR * 1.15, diskR * 1.8, pr);
+  let knot = exp(-dot(knotLocal, knotLocal) * 22.0) * knotOn * armCrest * smoothstep(0.08, 0.25, pr) * exp(-pr * 1.2) * inDisk;
   let hii = vec3<f32>(1.0, 0.32, 0.5) * knot * 0.35 * min(waveGain, 1.5) * (1.0 + mids * 0.4 + shock * 1.5);
   accum += hii;
+
+  // ── Idea 8: supernova light echo (§12.2F Airy disc) ──────────────
+  // Stateless epochs: two staggered 7 s cycles each pick a floret to explode. The telescope sees a
+  // flash (Airy rings plus four spider-vane spikes, fixed to the CAMERA while the disk turns); the
+  // light then sweeps outward through the disk and only returns where there is gas and dust to
+  // scatter it — the lanes and arm crests computed above — reddening as the shell grows.
+  let aspect = res.x / max(res.y, 1.0);
+  var echoLight = vec3<f32>(0.0);
+  var echoCover = 0.0;
+  let albedo = (0.10 + 1.25 * lane + 0.55 * armCrest * exp(-pr * 1.5)) * (1.0 - smoothstep(diskR * 1.1, diskR * 1.7, pr));
+  let footprint = 2.0 / max(res.y, 1.0);              // one pixel, in half-height units
+  for (var k = 0; k < 2; k = k + 1) {
+    let clock = time / 7.0 + f32(k) * 0.5 + 0.31;
+    let epoch = floor(clock);
+    let age = fract(clock) * 7.0;
+    let site = floretPos(floor(30.0 + 200.0 * hash11(epoch * 3.17 + f32(k) * 11.3)), c, time, spinRate, densityWaveAmp);
+    let fade = (1.0 - smoothstep(5.2, 7.0, age)) * smoothstep(0.05, 0.5, age);
+    let shell = (length(sampleUV - site.xy) - (0.012 + age * 0.040)) / (0.006 + age * 0.0022);
+    let ring = exp(-shell * shell) * fade / (1.0 + age * 0.45);
+    let tint = mix(vec3<f32>(0.55, 0.78, 1.0), vec3<f32>(1.0, 0.62, 0.36), clamp(age / 5.0, 0.0, 1.0));
+    echoLight += tint * ring * albedo * 1.15;
+    echoCover += ring * albedo * 0.5;
+
+    // Flash on screen: undo the pan and rotation to find where the floret sits
+    let home = vec2<f32>(site.x * cosR + site.y * sinR, site.y * cosR - site.x * sinR) - viewOffset;
+    let d = (centered - home) * vec2<f32>(aspect, 1.0);
+    let flash = exp(-age * 1.1) * smoothstep(0.0, 0.15, age) * (1.0 + treble * 0.6);
+    if (flash > 0.004 && dot(d, d) < 0.16) {
+      let arm = vec2<f32>(d.x + d.y, d.x - d.y) * 0.70710678;
+      let width = max(0.0035, footprint * 0.75);
+      let spikes = exp(-arm.y * arm.y / (width * width)) * exp(-abs(arm.x) / 0.085)
+                 + exp(-arm.x * arm.x / (width * width)) * exp(-abs(arm.y) / 0.085);
+      let disc = airy(length(d) / max(0.010, footprint * 1.3));
+      let star = flash * (disc * 4.5 + spikes * 1.2);
+      echoLight += vec3<f32>(0.80, 0.90, 1.0) * star;
+      echoCover += star * 0.5;
+    }
+  }
+  accum += echoLight;
+
+  // ── Idea 7: golden-angle globular-cluster halo (§12.2E golden-angle layout) ─
+  // 34 old clusters on a Fibonacci sphere (the 3D sibling of the floret layout) around the disk,
+  // seen at the disk's own inclination (its x-stretch). Far-side clusters dim and are swallowed by
+  // the disk; a held pointer shifts near and far clusters by different amounts.
+  var halo = vec3<f32>(0.0);
+  var haloCover = 0.0;
+  let haloR = diskR * aspect;
+  let screenP = centered * vec2<f32>(aspect, 1.0);
+  let reach = haloR * 1.35 + length(viewOffset * vec2<f32>(aspect, 1.0)) * 1.4 + 0.12;
+  if (dot(screenP, screenP) < reach * reach) {
+    let cosI = clamp(1.0 / max(aspect, 1.0), 0.35, 1.0);
+    let sinI = sqrt(1.0 - cosI * cosI);
+    let haloSpin = time * 0.035 * spinRate;
+    var dir = vec2<f32>(cos(haloSpin), sin(haloSpin));
+    let golden = vec2<f32>(cos(PHI), sin(PHI));
+    let clusterSize = max(0.017 * (0.6 + p2 * 0.8), footprint * 1.4);
+    let dim = 1.0 - 0.8 * (1.0 - smoothstep(diskR * 0.2, diskR * 1.1, pr));
+    for (var j = 0; j < 34; j = j + 1) {
+      dir = vec2<f32>(dir.x * golden.x - dir.y * golden.y, dir.x * golden.y + dir.y * golden.x);
+      let fj = f32(j);
+      let h = 1.0 - (2.0 * fj + 1.0) / 34.0;
+      let h1 = hash11(fj * 5.37 + 1.0);
+      let radius = haloR * (0.50 + 0.85 * h1);
+      let ringR = sqrt(max(1.0 - h * h, 0.0)) * radius;
+      let w = vec3<f32>(dir.x * ringR, dir.y * ringR, h * radius);
+      let near = clamp((w.z * cosI - w.y * sinI) / haloR, -1.0, 1.0);   // + toward the viewer
+      let scr = vec2<f32>(w.x, w.y * cosI + w.z * sinI)
+              - viewOffset * vec2<f32>(aspect, 1.0) * (1.0 + 0.4 * near);
+      let dd = screenP - scr;
+      let size = clusterSize * (0.8 + 0.5 * fract(h1 * 7.13)) * (1.0 + 0.2 * near);
+      let q = dot(dd, dd) / (size * size);
+      if (q < 36.0) {
+        // dense core inside a soft envelope of resolved giants; it reaches zero at the cut (no disc edge)
+        let grain = hash21(floor(dd / (size * 0.50)) + vec2<f32>(fj * 17.0, fj * 5.0));
+        let envelope = max(0.42 / ((1.0 + 0.32 * q) * (1.0 + 0.32 * q)) - 0.0027, 0.0);
+        let king = 0.75 * exp(-q * 2.2) + envelope * (0.70 + 0.60 * grain * grain);
+        let lum = king * (0.50 + 0.30 * near) * select(dim, 1.0, near > 0.0);
+        halo += mix(vec3<f32>(1.0, 0.92, 0.72), vec3<f32>(1.0, 0.74, 0.50), fract(h1 * 3.71)) * lum;
+        haloCover += lum;
+      }
+    }
+  }
+  accum += halo * (1.0 + mids * 0.25);
 
   // Chromatic aberration on bright giants
   let caStrength = 0.008 * treble;
@@ -198,7 +307,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let display = acesToneMap(accum * 1.1 * speedPulse * mouseInfluence * (1.0 + bass * 0.15));
 
   // Alpha: star coverage x depth fade x extinction, plus unresolved-light density
-  let alpha = clamp(alphaAcc * 0.5 * (1.0 + maxDepth) + length(diffuse) * 0.4 + knot * 0.2 - absorb * 0.2, 0.0, 1.0);
+  let alpha = clamp(alphaAcc * 0.5 * (1.0 + maxDepth) + length(diffuse) * 0.4 + knot * 0.2 - absorb * 0.2
+                    + clamp(echoCover + haloCover, 0.0, 0.8), 0.0, 1.0);
   let out = vec4<f32>(display, alpha);
 
   // Depth: brightest/nearest stars occlude the background field
