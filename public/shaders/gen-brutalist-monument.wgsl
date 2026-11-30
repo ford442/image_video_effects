@@ -2,8 +2,8 @@
 //  Brutalist Monument - Generative Shader
 //  Category: Generative
 //  Description: Massive concrete architecture in an atmospheric void.
-//  Upgraded: 2026-11-08, 2026-11-28
-//  Ideas: board-form lines and tie holes on concrete; ledge drip stains; pour joints; aggregate pop-out; recessed floor-reveal slots carved into the pillars; step AO pooling at the massive bases; Henyey-Greenstein sun haze around the Sun Angle (§12.2F); Rayleigh aerial perspective cooling the far masses (§12.2F); occupied bays glowing deep in the floor reveals
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
+//  Ideas: board-form lines and tie holes on concrete; ledge drip stains; pour joints; aggregate pop-out; recessed floor-reveal slots carved into the pillars; step AO pooling at the massive bases; Henyey-Greenstein sun haze around the Sun Angle (§12.2F); Rayleigh aerial perspective cooling the far masses (§12.2F); occupied bays glowing deep in the floor reveals; rust halos around the tie holes; rising damp at the base of the pour
 //  A packing: pre-ACES display RGBA; ACES on writeTexture
 //  Fix (2026-11-28): stands upright in the app again (an extra uv.y negation
 //       inverted it); eye-level framing, lit sky + sky fill (the frame was near
@@ -368,6 +368,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
              let tie = exp(-dot(tieCell - 0.5, tieCell - 0.5) * 80.0) * (1.0 - smoothstep(0.25, 0.7, footprint / 0.3));
              let verticalFace = 1.0 - abs(n.y);
              albedo = albedo * (1.0 - tie * verticalFace * 0.55);
+             // ── Idea (2026-11-30): rust halos. The form tie that left the hole
+             // also left a rust ring in the concrete around it.
+             let tieR = length(tieCell - 0.5);
+             let rust = exp(-abs(tieR - 0.16) * 26.0) * verticalFace * (1.0 - smoothstep(0.3, 0.8, footprint / 0.3));
+             albedo = mix(albedo, vec3<f32>(0.46, 0.22, 0.08), rust * 0.9);
              // Ledge stains: vertical streaks on upright concrete, stronger in high sun.
              let streak = noise(vec2<f32>(p.x * 7.0 + p.z * 7.0, p.y * 0.25));
              let underLedge = verticalFace * smoothstep(0.58, 0.86, streak) * (0.3 + 0.5 * max(sun_dir.y, 0.0))
@@ -383,6 +388,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
              let pit = smoothstep(0.82, 0.92, agg) * grit;
              let fleck = (1.0 - smoothstep(0.08, 0.18, agg)) * grit;
              albedo = albedo * (1.0 - pit * 0.55) + vec3<f32>(0.45, 0.43, 0.4) * fleck * 0.35;
+             // ── Idea (2026-11-30): rising damp. Moisture (Fog Density) wicks
+             // up the base of the pour, with a tide mark. Ledge stains stay
+             // the streaks from above.
+             let damp = smoothstep(-3.1, -4.75, p.y) * (0.3 + fogDensity * 0.7) * verticalFace;
+             let tide = exp(-abs(p.y + 4.05) * 5.5) * (0.35 + fogDensity) * verticalFace;
+             albedo = mix(albedo, albedo * vec3<f32>(0.52, 0.6, 0.56), damp * 0.8);
+             albedo = albedo * (1.0 - tide * 0.4);
         }
 
         // Specular

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-28
-//  Ideas: scute growth annuli (chrono-drifting concentric keratin rings per hex scute); hawksbill tortoiseshell mottling with backlit amber keratin translucency gating the pocket glow; triradiate osteoderm sutures; magnetotactic plankton lanes; breath-bubble column rising from the nostrils; carapace clock-hand sweep with hour pips on the marginal rim; amber eyes with a nictitating-membrane blink; shear-lit dinoflagellate wake shed by each flipper stroke
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
+//  Ideas: scute growth annuli (chrono-drifting concentric keratin rings per hex scute); hawksbill tortoiseshell mottling with backlit amber keratin translucency gating the pocket glow; triradiate osteoderm sutures; magnetotactic plankton lanes; breath-bubble column rising from the nostrils; carapace clock-hand sweep with hour pips on the marginal rim; amber eyes with a nictitating-membrane blink; shear-lit dinoflagellate wake shed by each flipper stroke; keratin beak on the snout; hinged plastron on the belly
 //  A packing: ACES display RGBA in A
 //  Fix (2026-11-28): swims upright in the app again (a negated uv.y inverted
 //       it) and click rings land under the pointer; whole animal framed (flippers
@@ -381,8 +381,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let bubbleCol = vec3<f32>(0.5, 0.95, 1.0) * (0.08 + fre * 1.4) + vec3<f32>(1.0) * spec * 1.2;
 
         col = select(fleshCol, shellLit, mat > 1.5);
-        let eye = turtleEye(p * dragTwist(p), time, 0.75 + bass * audioReact * 0.45);
+        let pd = p * dragTwist(p);
+        let eye = turtleEye(pd, time, 0.75 + bass * audioReact * 0.45);
         col = mix(col, eye.rgb + vec3<f32>(1.0) * spec * 0.4, eye.a * f32(mat < 1.5));
+        // ── Idea (2026-11-30): keratin beak. A hooked plate on the snout,
+        // ahead of the eyes the head capsule already carries.
+        let beakP = pd - vec3<f32>(0.0, 0.1, 2.02);
+        let beak = exp(-dot(beakP * vec3<f32>(7.0, 5.5, 4.0), beakP * vec3<f32>(7.0, 5.5, 4.0)));
+        let hook = smoothstep(0.12, -0.08, beakP.y);
+        let onFlesh = f32(mat < 1.5);
+        col = mix(col, vec3<f32>(0.28, 0.16, 0.07) * (0.35 + dif * 0.55), beak * hook * onFlesh * 0.92);
+        // ── Idea (2026-11-30): plastron. The belly the dome does not cover
+        // is a pale plate, split by one transverse hinge and two seams.
+        let belly = smoothstep(0.0, -0.4, pd.y) * smoothstep(1.35, 0.45, length(pd.xz)) * onFlesh;
+        let hinge = exp(-abs(pd.z) * 16.0);
+        let seamX = exp(-abs(abs(pd.x) - 0.38) * 20.0);
+        let seamZ = exp(-abs(abs(pd.z) - 0.45) * 20.0);
+        col = mix(col, vec3<f32>(0.78, 0.66, 0.4) * (0.3 + dif * 0.45), belly * 0.82);
+        col *= 1.0 - belly * (hinge * 0.5 + seamX * 0.28 + seamZ * 0.28);
         col = select(col, bubbleCol, mat > 2.5);
     }
 

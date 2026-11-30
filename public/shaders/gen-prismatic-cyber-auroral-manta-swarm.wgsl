@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28
-//  Ideas: mobuliform chordwise travelling-wave undulation of the pectoral wing disc; manta countershading with dorsal shoulder chevrons and unique ventral spot constellations; ventral gill-arch bioluminescence; ram-ventilation wake ribbons; school barrel-roll wave (a full roll about the swim axis passes manta to manta through the formation); aurora-lit dorsal dapple (the aurora volume's own density lights the disc in its palette); cephalic lobes that unfurl to feed; gill rakers across the arches
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
+//  Ideas: mobuliform chordwise travelling-wave undulation of the pectoral wing disc; manta countershading with dorsal shoulder chevrons and unique ventral spot constellations; ventral gill-arch bioluminescence; ram-ventilation wake ribbons; school barrel-roll wave (a full roll about the swim axis passes manta to manta through the formation); aurora-lit dorsal dapple (the aurora volume's own density lights the disc in its palette); cephalic lobes that unfurl to feed; gill rakers across the arches; dorsal fin on the midline ahead of the tail; wingtip vortices rolled up at the swept tips
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -183,6 +183,15 @@ fn sdf_manta(p_in: vec3<f32>, time: f32, audio_react: f32, id: f32) -> f32 {
     cp.y += mix(0.18, 0.0, feed);
     let ceph = length(cp * vec3<f32>(2.2, 3.4, 1.1)) - 0.16;
     d = smin(d, ceph, 0.06);
+
+    // ── Idea (2026-11-30): dorsal fin. A short fin on the midline, just
+    // forward of the tail this SDF already whips.
+    let finA = vec3<f32>(0.0, 0.08, 0.72);
+    let finB = vec3<f32>(0.0, 0.34, 1.08);
+    let finBa = finB - finA;
+    let finH = clamp(dot(p - finA, finBa) / max(dot(finBa, finBa), 1e-4), 0.0, 1.0);
+    let dorsalFin = length(p - finA - finBa * finH) - 0.04;
+    d = smin(d, dorsalFin, 0.06);
 
     return d;
 }
@@ -511,6 +520,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let lobeZ = local.z + mix(1.15, 1.35, feed);
         let lobe = exp(-lobeX * lobeX * 18.0) * exp(-lobeZ * lobeZ * 10.0) * smoothstep(0.35, 0.05, abs(local.y));
         let wake_glow = vec3<f32>(0.3, 0.8, 1.0) * wake * (0.25 + bass * 0.45);
+        // ── Idea (2026-11-30): wingtip vortices. The centreline ribbon is the
+        // ram jet; each travelling wave also rolls a helix up at the swept tip.
+        let tipX = abs(local.x) - 2.15;
+        let tipTrail = smoothstep(0.15, 1.6, local.z);
+        let helix = pow(max(0.5 + 0.5 * sin(local.z * 9.0 - time * 4.0 + local.y * 6.0), 0.0), 2.0);
+        let vortex = exp(-tipX * tipX * 5.5) * exp(-local.y * local.y * 9.0) * tipTrail * helix;
+        let vortex_glow = vec3<f32>(0.45, 0.85, 1.0) * vortex * (0.28 + bass * 0.4);
 
         // Idea 6: aurora-lit dorsal dapple - the same drifting aurora density
         // field, sampled at the hit, lights the upper disc in the aurora's own
@@ -520,7 +536,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let dapple = sky_col * sky_d * smoothstep(-0.1, 0.6, n_local.y) * (0.2 + diff * 0.5) * aurora_intensity * 2.0;
 
         manta_col = mix(manta_col, vec3<f32>(0.72, 0.88, 0.95), lobe * 0.65);
-        manta_col += edge_glow + bloom + chevron_glow + gill_glow + raker_glow + wake_glow + dapple;
+        manta_col += edge_glow + bloom + chevron_glow + gill_glow + raker_glow + wake_glow + vortex_glow + dapple;
 
         // Blend solid object with volumetric background based on transmittance
         // The solid object occludes what's behind it, but is dimmed by what's in front
