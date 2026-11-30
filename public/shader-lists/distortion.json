@@ -167,7 +167,7 @@
     "category": "distortion",
     "type": "compute",
     "url": "shaders/complex-exponent-warp.wgsl",
-    "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping.",
+    "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping. Both Riemann sheets crossfade together so the branch cut stays hidden; the conformal grid shades each tile as a phase portrait and the mirrored repeat shows bevelled joints.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -779,7 +779,7 @@
     "name": "Fractal Image Surf",
     "category": "distortion",
     "url": "shaders/fractal-image-surf.wgsl",
-    "description": "The photo surfs a morph of Julia, Mandelbrot, and Burning Ship. Orbit-trap veins light the closest approach, and the interior lake holds the picture still.",
+    "description": "The photo surfs a morph of Julia, Mandelbrot, and Burning Ship. Orbit-trap veins light the closest approach, and the interior lake holds the picture still. Swell crests roll in toward the set, refracting the photo into a spray prism where they break, and faint ripple rings spread across the lake.",
     "params": [
       {
         "name": "Iterations",
@@ -2296,7 +2296,7 @@
       "audio-reactive",
       "upgraded-rgba"
     ],
-    "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence.",
+    "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence. In Horizontal and Vertical modes a few hashed line bands sort over four times the span; some lines let bright run ends drip on into the protected darks with a fading tail (horizontally in Angular mode).",
     "params": [
       {
         "id": "threshold",
@@ -2650,7 +2650,7 @@
     "id": "radial-rgb",
     "name": "Radial RGB",
     "url": "shaders/radial-rgb.wgsl",
-    "description": "Brown-model lens with radial chromatic aberration, Cauchy lateral colour (R/B magnify differently even with no distortion), tangential astigmatism smear, radial coma tails on highlights and a cat's-eye vignette; hold to decentre the optical axis onto the pointer.",
+    "description": "Brown-model lens with radial chromatic aberration, Cauchy lateral colour (R/B magnify differently even with no distortion), tangential astigmatism smear, radial coma tails on highlights and a cat's-eye vignette; hold to decentre the optical axis onto the pointer. Red and blue focus on slightly different planes, fringing bright edges magenta and green, and bright sources near the axis throw a soft inverted back-element ghost.",
     "params": [
       {
         "id": "k1",
@@ -3520,6 +3520,7 @@
     "id": "vortex",
     "name": "Clean Vortex",
     "url": "shaders/vortex.wgsl",
+    "description": "Four drifting Lamb-Oseen whirlpools over the picture: streamline streaks, a refracting bathtub dimple with a cool caustic shoulder, shear billows, differential-rotation winding into spiral arms and light on each funnel wall.",
     "features": [
       "audio-reactive",
       "audio-driven",

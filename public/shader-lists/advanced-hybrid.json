@@ -2556,7 +2556,7 @@
     "id": "cosmic-web-structure",
     "name": "Cosmic Web Structure",
     "url": "shaders/cosmic-web-structure.wgsl",
-    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density.",
+    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them.",
     "tags": [
       "voronoi-filaments",
       "structure-tensor",
@@ -5799,7 +5799,7 @@
     "id": "gen-raptor-mini-flow",
     "name": "Raptor Mini Flow",
     "url": "shaders/gen-raptor-mini-flow.wgsl",
-    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm.",
+    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm. Each animal takes the sense of its flow lane that closes on the cursor, creeps and then pounces, and its eyes flare when it looks at its prey.",
     "tags": [
       "predator",
       "flow-field",
@@ -5854,7 +5854,7 @@
     "id": "gen-singularity-forge-blackbody",
     "name": "Gen Singularity Forge Blackbody",
     "url": "shaders/gen-singularity-forge-blackbody.wgsl",
-    "description": "Gen Singularity Forge Blackbody",
+    "description": "Gen Singularity Forge Blackbody. A black hole with a dark shadow, a thin photon ring, a blackbody accretion disk and cooling jet knots. The far side of the disk is lensed into an arc over and under the shadow, and turbulence lanes shear around the disk at orbital speed. The disk cools from a white-hot inner edge through gold and orange to a deep red rim.",
     "tags": [
       "generative",
       "raymarched",
@@ -7147,7 +7147,7 @@
     "id": "hyperbolic-dreamweaver-julia",
     "name": "Hyperbolic Dreamweaver Julia",
     "url": "shaders/hyperbolic-dreamweaver-julia.wgsl",
-    "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge.",
+    "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog.",
     "tags": [
       "hyperbolic-geometry",
       "quaternion-julia",

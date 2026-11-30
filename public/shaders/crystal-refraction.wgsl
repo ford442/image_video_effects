@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-04, 2026-11-09
-//  Ideas: brilliant-cut flat table window inside the facet ring; per-facet spectral fire flashes (bass sparkle); energy-conserving fire with facet spill (§12.2F energy-conserving bloom: a flashing facet gives up its transmitted light and its glow bleeds into the neighbouring wedges); frosted girdle (granular rim band that outlines the stone, treble sparkle); click strike ignites facets in sequence (replaces the screen-wide rainbow rings). Rescued: full-screen clock-ring overlay cut; stone is round on wide frames (aspect-corrected); facet seed no longer jumps across the atan2 seam.
+//  Upgraded: 2026-10-04, 2026-11-09, 2026-11-29
+//  Ideas: brilliant-cut flat table window inside the facet ring; per-facet spectral fire flashes (bass sparkle); energy-conserving fire with facet spill (§12.2F energy-conserving bloom: a flashing facet gives up its transmitted light and its glow bleeds into the neighbouring wedges); frosted girdle (granular rim band that outlines the stone, treble sparkle); click strike ignites facets in sequence (replaces the screen-wide rainbow rings); brilliant crown cut (each wedge is a kite facet with star facets inboard at the joins and upper-girdle halves outboard, each with its own slope, shade and meet edge); pavilion arrows (one dark arrow per main facet under the table and kite, filled in by a click strike). Rescued: full-screen clock-ring overlay cut; stone is round on wide frames (aspect-corrected); facet seed no longer jumps across the atan2 seam; Crystal Thickness now absorbs on screen (it only reached alpha, which the present pass discards).
 //  A packing: ACES display RGBA (HEAD never wrote A)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -104,9 +104,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let facetIdx = floor(angle / sector + 0.5);
     let steppedAngle = facetIdx * sector;
 
-    // Calculate displacement vector
-    let displacementDir = vec2<f32>(cos(steppedAngle), sin(steppedAngle));
-
     // ── Idea 1: brilliant-cut table. The centre of a cut stone is a flat octagonal
     // window: it shows the scene almost undistorted (slightly magnified),
     // ringed by the angled facets.
@@ -115,8 +112,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let inTable = 1.0 - smoothstep(tableR, tableR + 0.004, oct);
     let tableEdge = (1.0 - smoothstep(0.0, 0.003, abs(oct - tableR))) * falloff;
 
+    // ── Idea 6: brilliant crown cut. Each wedge is a kite (bezel) facet pointing from the table to the
+    // girdle. A star facet sits inboard at every wedge join (one triangle shared by both neighbours) and a
+    // pair of upper-girdle half facets sits outboard. Each facet has its own slope, so the image steps at
+    // every meet edge; star facets are shallow, upper-girdle facets steep.
+    let rr = dist / lensRadius;
+    let across = clamp((angle - steppedAngle) / (0.5 * sector), -1.0, 1.0);   // -1 left join .. +1 right join
+    let joinT = abs(across);                                  // 0 = facet axis, 1 = wedge join
+    let side = select(-1.0, 1.0, across > 0.0);
+    let aa = 1.2 / (lensRadius * resolution.y);               // about one pixel, in radius units
+    // facet-local frame: x along the wedge axis, y away from it (mirrored), in radius units
+    let along = rr * cos(angle - steppedAngle);
+    let perp = rr * abs(sin(angle - steppedAngle));
+    // straight meet edges: both start on the axis and share the vertex at the wedge join (radius 0.60)
+    let halfCos = cos(0.5 * sector);
+    let halfSin = sin(0.5 * sector);
+    let apex = 0.60 * vec2<f32>(halfCos, halfSin);
+    let starDir = apex - vec2<f32>(0.22, 0.0);
+    let upperDir = apex - vec2<f32>(0.90, 0.0);
+    let starSd = dot(vec2<f32>(along - 0.22, perp), vec2<f32>(-starDir.y, starDir.x)) / length(starDir);        // > 0 inside a star facet
+    let upperSd = -dot(vec2<f32>(along - 0.90, perp), vec2<f32>(-upperDir.y, upperDir.x)) / length(upperDir);   // > 0 inside an upper-girdle facet
+    let star = smoothstep(-aa, aa, starSd) * (1.0 - inTable);
+    let upper = smoothstep(-aa, aa, upperSd);
+    let facetDirAngle = steppedAngle + side * sector * (0.5 * star + 0.28 * upper);
+    // Calculate displacement vector
+    let displacementDir = vec2<f32>(cos(facetDirAngle), sin(facetDirAngle));
+    let facetSlope = 1.0 - 0.45 * star + 0.40 * upper;
+
     // Refraction strength falls off with distance from center (isotropic units -> uv)
-    let displaceAmount = mix(displacementDir * dist * strength * falloff, toCenter * 0.08 * strength, inTable) / aspectVec;
+    let displaceAmount = mix(displacementDir * dist * strength * falloff * facetSlope, toCenter * 0.08 * strength, inTable) / aspectVec;
 
     // Chromatic Aberration (Dispersion) based on IOR
     // Higher IOR = more dispersion
@@ -151,7 +175,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let edgeHighlight = (1.0 - smoothstep(0.0, 0.1, angleDiff)) * falloff * fresnel * 0.5;
 
     var color = vec3<f32>(r, g, b);
+    // Rescue: HEAD's thickness only reached alpha, which the present pass discards. The same absorption
+    // coefficients now tint the transmitted image along the path through the stone (none at slider 0).
+    let bodyDepth = 0.8 * (crystalThickness - 0.1) * (1.0 + min(rr, 1.0));
+    let body = exp(-vec3<f32>(0.15, 0.08, 0.22) * (1.0 + dispersion) * bodyDepth);
+    color *= mix(vec3<f32>(1.0), body, 1.0 - smoothstep(0.93, 1.0, rr));
+
+    // Idea 6 (cont.): a slowly turning key light shades every crown facet by the way it faces,
+    // and the meet edges between facets catch it as fine bright lines.
+    let crown = (1.0 - inTable) * (1.0 - smoothstep(0.86, 0.93, rr));
+    let keyDir = vec2<f32>(cos(time * 0.25 - 2.2), sin(time * 0.25 - 2.2));
+    let keyLit = dot(displacementDir, keyDir);
+    color *= 1.0 + crown * (0.13 * keyLit + 0.12 * star - 0.05 * upper);
+    let joinDist = along * halfSin - perp * halfCos;           // distance to the wedge join ray
+    let edgeSd = min(min(abs(starSd), abs(upperSd)), joinDist + (1.0 - upper));
+    let meetEdge = (1.0 - smoothstep(0.0, aa * 1.4, edgeSd)) * crown;
+    color += vec3<f32>(0.85, 0.92, 1.0) * meetEdge * (0.07 + 0.16 * max(keyLit, 0.0));
+
     color += vec3<f32>(edgeHighlight) * (1.0 - inTable) + vec3<f32>(tableEdge * fresnel * 0.6 + tableEdge * 0.15);
+    var struck = 0.0;   // how hard a click strike is lighting this pixel
 
     // ── Idea 2: fire. Each facet is a tiny prism that throws one spectral colour
     // when its normal sweeps past the light; facets flash at their own phase,
@@ -163,7 +205,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (outsideTable > 0.0) {
         let facetSeed = facetSeedOf(facetIdx, numFacets);
         let flash = fireFlash(steppedAngle, facetSeed, time) * outsideTable;
-        let across = clamp((angle - steppedAngle) / (0.5 * sector), -1.0, 1.0);   // -1 left edge .. +1 right edge
         let hueShift = time * 0.05 + mids * 0.12 + dispersion * 0.3;
         let fireColor = spectralHue(fract(facetSeed + hueShift));
         let fireGain = (0.25 + dispersion * 0.9) * (1.0 + bass * 1.5);
@@ -171,7 +212,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         var spill = 0.0;
         var spillCol = vec3<f32>(0.0);
         if (abs(across) > 0.3) {
-            let side = select(-1.0, 1.0, across > 0.0);
             let seedN = facetSeedOf(facetIdx + side, numFacets);
             spill = 0.30 * fireFlash(steppedAngle + side * sector, seedN, time) * outsideTable * smoothstep(0.3, 1.0, abs(across));
             spillCol = spectralHue(fract(seedN + hueShift));
@@ -192,9 +232,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             strike += select(0.0, exp(-tt * 4.0) * exp(-age * 0.6) * near, age > 0.0 && age < 2.5 && tt >= 0.0);
         }
         let strikeAmt = min(strike, 1.5) * outsideTable;
+        struck = min(strikeAmt, 1.0);
         color = color * (1.0 - 0.5 * min(strikeAmt, 1.0));
         color += mix(fireColor, vec3<f32>(1.0), 0.45) * strikeAmt * (0.9 + dispersion * 0.8);
     }
+
+    // ── Idea 7: pavilion arrows. In a well-cut stone the pavilion mains mirror the viewer's own head
+    // back, so face-up it shows dark arrows: a thin shaft under the table swelling into a spear head
+    // under the kite. One per main facet; a click strike floods the pavilion with light and fills them in.
+    let headRise = clamp((along - 0.30) / 0.20, 0.0, 1.0);
+    let headFall = clamp((0.74 - along) / 0.24, 0.0, 1.0);
+    let halfW = 0.006 + 0.016 * along + min(0.065, 0.22 * halfSin) * min(headRise, headFall);
+    let arrowSd = max(perp - halfW, max(0.05 - along, along - 0.74));
+    let arrow = 1.0 - smoothstep(-2.0 * aa, 2.0 * aa, arrowSd);
+    color *= 1.0 - arrow * (0.30 - 0.10 * smoothstep(0.35, 0.70, along)) * (1.0 - struck);
 
     // ── Idea 4: frosted girdle. A cut stone is outlined by its girdle: a thin rough band where the
     // crown meets the pavilion, grainy rather than faceted. Where HEAD's refraction simply faded to

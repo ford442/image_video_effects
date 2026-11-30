@@ -3,8 +3,9 @@
 //  Category: distortion
 //  Features: mouse-driven, chromatic-aberration, upgraded-rgba, audio-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-11-09, 2026-11-22
-//  Ideas: radial chromatic (R/B at different k1); mustache k3 r^6 Brown term; held-pointer decentred optical axis; tangential astigmatism smear; cat's-eye mechanical vignette; Cauchy lateral colour (§12.2F); radial coma tails
+//  Upgraded: 2026-09-08, 2026-11-09, 2026-11-22, 2026-11-29
+//  Ideas: radial chromatic (R/B at different k1); mustache k3 r^6 Brown term; held-pointer decentred optical axis; tangential astigmatism smear; cat's-eye mechanical vignette; Cauchy lateral colour (§12.2F); radial coma tails; longitudinal (axial) colour fringing; back-element ghost (§12.2F lens-flare ghosts)
+//  Rescue (2026-11-29): sample at pixel centres (gid/res softened the frame even at lens identity)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -101,8 +102,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) {
     return;
   }
-  let uv = vec2<f32>(global_id.xy) / resolution;
-  let time = u.config.x;
+  // Rescue: sample at pixel centres. HEAD's gid/res landed on texel corners, so the linear
+  // sampler averaged 2x2 texels even with the lens at identity.
+  let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
 
   let audio0 = plasmaBuffer[0];
   // Idea: held-pointer decentred optical axis — dragging slides the lens centre (a shifted /
@@ -145,17 +147,40 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let fieldR2 = dot(fieldVec, fieldVec);
   let tangentDir = vec2<f32>(-fieldVec.y, fieldVec.x) / max(sqrt(fieldR2), 1e-4);
   let astig = tangentDir * fieldR2 * dispersion * 0.6 * (1.0 + audio0.x * 0.5);
-  var splitColor = vec3<f32>(0.0);
-  for (var k = -1; k <= 1; k = k + 1) {
+  let centreG = textureSampleLevel(readTexture, u_sampler, uvG, 0.0).rgb;
+  var splitColor = vec3<f32>(
+    textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r,
+    centreG.g,
+    textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b
+  ) * 0.5;
+  for (var k = -1; k <= 1; k = k + 2) {
     let o = astig * f32(k);
     splitColor += vec3<f32>(
       textureSampleLevel(readTexture, u_sampler, clamp(uvR + o, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r,
       textureSampleLevel(readTexture, u_sampler, clamp(uvG + o, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).g,
       textureSampleLevel(readTexture, u_sampler, clamp(uvB + o, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b
-    ) * select(0.25, 0.5, k == 0);
+    ) * 0.25;
   }
-  let baseColor = textureSampleLevel(readTexture, u_sampler, clamp(uvG, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
-  let sampled = mix(baseColor, splitColor, clamp(dispersion * 14.0, 0.0, 1.0));
+  let baseColor = centreG;
+  let lensImage = mix(baseColor, splitColor, clamp(dispersion * 14.0, 0.0, 1.0));
+
+  // ── Idea 3: longitudinal (axial) colour fringing ────────────────────
+  // The same glass that magnifies each wavelength differently (Idea 1) also FOCUSES them on
+  // different planes: with G sharp on the sensor, R and B land as small discs. Unlike lateral
+  // colour this does not depend on field position — it fringes bright edges at the dead centre
+  // too: magenta spills outside a highlight, green is left just inside. Only R and B receive the
+  // (disc mean - sharp) difference; radius and amount ride Dispersion, the radius capped so
+  // four taps never separate into copies.
+  let aspectInv = resolution.y / resolution.x;
+  let axialR = min(dispersion * 0.3, 0.006);
+  let axialStep = vec2<f32>(aspectInv, 1.0) * axialR;
+  var disc = vec2<f32>(0.0);
+  for (var k = 0; k < 4; k = k + 1) {
+    let corner = vec2<f32>(f32(k & 1), f32(k >> 1)) * 2.0 - 1.0;
+    disc += textureSampleLevel(readTexture, u_sampler, clamp(uvG + corner * axialStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rb;
+  }
+  let axial = (disc * 0.25 - baseColor.rb) * clamp(dispersion * 40.0, 0.0, 1.0);
+  let sampled = max(lensImage + vec3<f32>(axial.x, 0.0, axial.y), vec3<f32>(0.0));
 
   // Spectral tint derived from displacement magnitude via wavelength mapping
   let wavelength = mix(520.0, 680.0, clamp(displacementMag * 20.0, 0.0, 1.0));
@@ -215,6 +240,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let edgeY = smoothstep(0.0, 0.08, uv.y) * (1.0 - smoothstep(0.92, 1.0, uv.y));
   let edgeMask = edgeX * edgeY;
   color = mix(color * 0.85, color, edgeMask);
+
+  // ── Idea 4: back-element ghost (§12.2F lens-flare ghosts) ───────────
+  // A reflection between rear surfaces throws a second, inverted, out-of-focus image of the
+  // bright parts of the frame, point-mirrored through the SAME optical axis (so holding the
+  // pointer to decentre the lens swings the ghost the opposite way). uv_g = c + (c - uv)*s;
+  // only highlights are bright enough to survive two coated reflections. Added after the
+  // vignettes: it is stray light, not part of the image circle. Strength rides Dispersion.
+  let ghostUV = center + (center - uv) * 1.35;
+  let ghostIn = smoothstep(vec2<f32>(0.0), vec2<f32>(0.06), ghostUV) * (vec2<f32>(1.0) - smoothstep(vec2<f32>(0.94), vec2<f32>(1.0), ghostUV));
+  // Only sources near the axis reflect cleanly; steep off-axis paths are cut by the barrel.
+  let ghostGate = ghostIn.x * ghostIn.y * (1.0 - smoothstep(0.2, 0.42, length(ghostUV - center)))
+                * clamp(dispersion * 40.0, 0.0, 1.0);
+  var ghostGlow = vec3<f32>(0.0);
+  if (ghostGate > 0.0) { // outside the reflection cone there is nothing to fetch
+    let ghostPx = vec2<f32>(aspectInv, 1.0) * 0.012;
+    var tapDir = vec2<f32>(1.0, 0.4);
+    var ghost = vec3<f32>(0.0);
+    for (var k = 0; k < 4; k = k + 1) {
+      let tap = textureSampleLevel(readTexture, u_sampler, clamp(ghostUV + tapDir * ghostPx, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+      ghost += tap * smoothstep(0.78, 1.0, dot(tap, lumW));
+      tapDir = vec2<f32>(-tapDir.y, tapDir.x); // quarter turn: a rotated 4-tap disc
+    }
+    ghostGlow = ghost * 0.25 * ghostGate * vec3<f32>(0.2, 0.38, 0.3);
+  }
+  color = color + ghostGlow;
 
   // Fresnel-style transmission for glass translucency
   let viewDot = max(1.0 - length(uv - 0.5) * 2.0, 0.0);

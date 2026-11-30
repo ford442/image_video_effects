@@ -3,15 +3,19 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-26
-//  Ideas: clear eye; breakdown bulb
+//  Upgraded: 2026-10-26, 2026-11-29
+//  Ideas: clear eye; breakdown bulb; hollow-shell optics (limb-brightened wall, near-wall helical streaks
+//         counter-drifting against soft far-wall billows); multiple suction vortices
+//  Rescue (2026-11-29): Rankine core/outer branches were swapped; funnel was a screen-centred ring (now a side
+//         view: radius = distance from the axis, height = row); debris moved per pixel; ground dust and the FFT
+//         voices were dead; pointer/click y mirrored; spin phases wound up with absolute time; alpha ~0
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 // tornado-vortex.wgsl — Interactivist upgrade (Batch 16)
 // Rankine vortex with OkLab mixing, blackbody lightning, volumetric fog.
-// Radial inflow / vertical updraft now actually advect debris (dead physics
-// activated). Clicks spawn decaying satellite vortices via ripples[].
-// Per-bin treble FFT drives lightning branch count so strikes follow hi-hats.
+// Radial inflow / vertical updraft advect the debris. Clicks spawn decaying
+// satellite vortices via ripples[]. Upper FFT bins drive lightning branch count
+// so strikes follow hi-hats.
 
 #include "_prelude.wgsl"
 
@@ -77,11 +81,23 @@ fn ign(p: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
 }
 
-// Interactivist: engine treble FFT bins 1..8 live in plasmaBuffer[1].xyzw
-// and plasmaBuffer[2].xyzw (plasmaBuffer[0] = bass/mids/treble bands).
-fn plasmaBin(idx: u32) -> f32 {
-    let v = plasmaBuffer[1u + idx / 4u];
-    return v[idx % 4u];
+// Eight upper FFT bins, read-only (the engine owns extraBuffer[5..132]).
+fn trebleBin(idx: u32) -> f32 {
+    return clamp(extraBuffer[69u + idx * 8u], 0.0, 1.0);
+}
+
+// Rankine vortex: solid-body rotation inside the core, 1/r outside it.
+fn rankine(r: f32, core: f32, circ: f32) -> f32 {
+    let outer = circ / (6.28318530718 * max(r, 1e-4));
+    let inner = circ * r / (6.28318530718 * core * core);
+    return select(outer, inner, r < core);
+}
+
+fn vnoise(p: vec2<f32>) -> f32 {
+    let i = floor(p); let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2<f32>(1.0, 0.0)), w.x),
+               mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), w.x), w.y);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -108,16 +124,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let dist = length(p);
   let angle = atan2(p.y, p.x);
 
+  // Side view: generative present puts row 0 at the screen bottom, so uv.y is height above ground
+  // and the Rankine radius is the horizontal distance from the funnel axis.
+  let h = uv.y;
+  let axisR = abs(p.x);
+
   // Rankine vortex
   // ── Idea 2: breakdown bulb ─────────────────────────────────────────
   // A strong funnel swells at mid-height. Intensity still owns the circulation.
-  let midH = uv.y - 0.42;
+  let midH = h - 0.42;
   let bulb = exp(-(midH * midH) / 0.028) * intensity;
-  let coreRadius = 0.04 * (1.0 + mids * 0.5) * (1.0 + 0.9 * bulb);
+  let coreBase = 0.04 * (1.0 + mids * 0.5);
+  let coreRadius = coreBase * (1.0 + 0.9 * bulb);
   let circulation = 0.15 * intensity * (1.0 + bass * 0.4);
-  let vTheta = select(circulation / (6.28318530718 * dist), circulation * dist / (6.28318530718 * coreRadius * coreRadius), dist > coreRadius);
-  let vRadial = -0.02 * intensity * smoothstep(0.3, 0.0, dist);
-  let vVertical = 0.1 * intensity * smoothstep(-0.3, 0.4, uv.y) * smoothstep(0.0, 0.1, dist) * (1.0 - 0.85 * bulb);
+  let flare = 0.22 * (1.0 + mids * 0.4);   // funnel widens toward the cloud base
 
   // Interactivist: clicks spawn satellite vortices with decaying circulation.
   // Each ripple lives ~2s, spinning its own mini-funnel and tugging the main
@@ -129,15 +149,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[ri];
     let age = time - rp.z;
     let alive = step(0.0, age) * (1.0 - step(2.0, age));
-    let sPos = (rp.xy - 0.5) * vec2<f32>(aspect, 1.0);
+    let sPos = (vec2<f32>(rp.x, 1.0 - rp.y) - 0.5) * vec2<f32>(aspect, 1.0);
     let rel = p - sPos;
     let sDist = max(length(rel), 1e-3);
     let decay = clamp(1.0 - age * 0.5, 0.0, 1.0) * alive;
-    let sCore = 0.025 + age * 0.015;
+    let sCore = 0.025 + max(age, 0.0) * 0.015;
     let sCirc = 0.12 * decay * decay;
-    let sVTheta = select(sCirc / (6.28318530718 * sDist), sCirc * sDist / (6.28318530718 * sCore * sCore), sDist > sCore);
+    let sVTheta = rankine(sDist, sCore, sCirc);
     let sAngle = atan2(rel.y, rel.x);
-    let sBands = sin(sAngle * 3.0 + sVTheta * time * 50.0 - age * 6.0) * 0.5 + 0.5;
+    let sBands = sin(sAngle * 3.0 + sVTheta * age * 50.0 - age * 6.0) * 0.5 + 0.5;
     let sMask = smoothstep(0.16, 0.02, sDist) * decay;
     satellite = satellite + sMask * sBands;
     satellitePull = satellitePull - (rel / sDist) * sVTheta * 0.35 * sMask;
@@ -146,55 +166,100 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Volumetric fog density (Beer-Lambert)
   // ── Idea 1: clear eye ──────────────────────────────────────────────
   // Fog used to be densest on axis. Suppress it inside the Rankine core.
-  let eye = 1.0 - smoothstep(coreRadius * 0.3, coreRadius, dist);
-  let fogDensity = exp(-dist * 3.0) * 0.15 * intensity * (1.0 - 0.88 * eye);
+  let eye = 1.0 - smoothstep(coreRadius * 0.3, coreRadius, axisR);
+  let fogDensity = exp(-axisR * 3.0) * 0.15 * intensity * (1.0 - 0.88 * eye);
 
   var color = vec3<f32>(0.02, 0.03, 0.06);
   var debrisDensity = 0.0;
   var condensation = 0.0;
 
   // Funnel condensation (satellite vortices dent the funnel wall while alive)
-  let funnelWidth = coreRadius + (uv.y + 0.5) * 0.22 * (1.0 + mids * 0.4);
-  let funnelDist = abs(dist - funnelWidth * (0.55 + sin(uv.y * 12.0 + time * 0.8) * 0.08 * intensity) + satellite * 0.018);
-  condensation = smoothstep(0.045 * intensity, 0.0, funnelDist) * smoothstep(-0.5, 0.5, uv.y);
+  let funnelWidth = coreRadius + h * flare;
+  let wallR = max(funnelWidth * (0.55 + sin(h * 12.0 + time * 0.8) * 0.08 * intensity) - satellite * 0.018, 0.006);
+  let funnelDist = abs(axisR - wallR);
+  let funnelGain = mix(0.35, 1.0, smoothstep(0.0, 0.3, intensity));
+  condensation = smoothstep(max(0.045 * intensity, 0.006), 0.0, funnelDist) * smoothstep(-0.5, 0.5, h) * funnelGain;
+
+  // ── Idea 3: hollow-shell optics ────────────────────────────────────
+  // The condensation funnel is a thin rotating shell. A sight line crosses it twice, and its path
+  // through the wall grows as 1/cos toward the silhouette (limb brightening). Turbulent helical
+  // streaks on the near wall slide one way across the screen; the soft, dim billows seen on the far
+  // wall drift back, so the spin reads.
+  let xr = p.x / wallR;
+  let inShell = 1.0 - smoothstep(0.84, 1.08, abs(xr));
+  let chord = max(sqrt(max(1.0 - xr * xr, 0.0)), 0.3);
+  let tau = 0.17 / chord * (0.4 + intensity) * (1.0 - 0.45 * eye);
+  let phi = asin(clamp(xr, -0.94, 0.94));           // eased at the limb so streaks never alias
+  // Twist from the wall's own Rankine speed is a fixed offset; only the slider-rate term grows with time.
+  let twist = rankine(wallR, coreRadius, circulation) * 14.0;
+  let spin = time * spinSpeed * 1.3;
+  var nearBand = 0.0;
+  var farBand = 0.0;
+  if (inShell > 0.0 || condensation > 0.0) {
+    // Near wall: noise stretched along the helix (one slant), warped so spacing and width wander
+    let along = phi - spin * 0.33;
+    let warp = vnoise(vec2<f32>(along * 1.6, h * 6.5));
+    let across = h * 21.0 + along * 3.2 + twist + warp * 1.8;
+    let streak = vnoise(vec2<f32>(along * 0.8 + warp * 0.6, across * 0.66)) * 0.64
+               + vnoise(vec2<f32>(along * 2.7, across * 1.5)) * 0.36;
+    nearBand = smoothstep(0.27, 0.74, streak);
+    // Far wall: broad soft billows only, drifting the opposite way
+    let farAlong = (3.14159265 - phi) - spin * 0.33;
+    farBand = vnoise(vec2<f32>(farAlong * 1.3, h * 7.0 + 7.0 + warp * 0.8));
+    condensation = condensation * (0.55 + 0.4 * warp + 0.35 * nearBand);   // ragged wall
+  }
   let sss = condensation * condensation * vec3<f32>(0.35, 0.42, 0.48) * 0.6;
+  let shellCov = (1.0 - exp(-tau * (1.7 + 1.3 * nearBand))) * inShell * funnelGain;
 
-  // Spiral streaks
-  let spiralPhase = angle + vTheta * time * spinSpeed * 40.0 + uv.y * 18.0;
-  let spiral = sin(spiralPhase) * 0.5 + 0.5;
-  let spiralMask = condensation * spiral * (0.4 + mids * 0.4);
+  // Spiral streaks (on the funnel wall)
+  let spiralMask = condensation * nearBand * (0.4 + mids * 0.4);
 
-  // Debris advection — Interactivist: the previously dead vRadial / vVertical
-  // terms now visibly drive the particles: debris spirals inward along the
-  // radial inflow, climbs with the updraft, and brightens as it rises.
+  // Debris advection — each particle is placed from its own height and radius: it spirals on the
+  // radial inflow, climbs with the updraft and passes in front of and behind the axis.
   let debrisCount = 8 + i32(debrisAmt * 24.0);
-  for (var di = 0; di < debrisCount; di = di + 1) {
+  let dSize = 0.0025 * (1.0 + debrisAmt * 2.2) * (1.0 + depth * 0.5);
+  let invSize2 = 1.0 / (dSize * dSize);
+  let pRel = p - satellitePull * 0.25;
+  // No particle ever leaves this box round the foot of the funnel
+  let debrisLoop = select(0, debrisCount, abs(pRel.x) < 0.42 && pRel.y < 0.42);
+  let dTime = time * 0.08 + bass * 0.12;
+  let dSpin = time * spinSpeed;
+  let twistK = circulation * (10.0 / 6.28318530718);
+  for (var di = 0; di < debrisLoop; di = di + 1) {
     let df = f32(di);
     let seed = hash21(vec2<f32>(df, 0.0));
-    let dh = fract(df / f32(debrisCount) + time * 0.08 * (1.0 + bass) + seed * 0.3);
-    let dAngle = df * 2.39996 + dh * 8.0 + time * spinSpeed * 0.25 + vTheta * 10.0 + vRadial * dh * 20.0;
-    let dRadius = max(0.015 + dh * funnelWidth * 1.1 + vRadial * dh * 9.0, 0.004);
-    let dLift = vVertical * dh * 3.0;
-    let dPos = vec2<f32>(cos(dAngle), sin(dAngle)) * dRadius + vec2<f32>(0.0, dLift) + satellitePull * 0.25;
-    let dd = length(p - dPos);
-    let dSize = 0.0025 * (1.0 + debrisAmt) * (1.0 + depth * 0.5);
-    let particle = smoothstep(dSize, 0.0, dd);
-    let sizeFade = 1.0 - smoothstep(0.0, 0.35, dh);
-    let liftGlow = 1.0 + vVertical * 6.0 * dh;
+    let dh = fract(df / f32(debrisCount) + dTime + seed * 0.3);
+    if (dh >= 0.6) { continue; }                          // faded out (same for every pixel)
+    let partY = -0.47 + dh * 0.85;
+    let partW = coreBase + (partY + 0.5) * flare;
+    let inflow = -0.02 * intensity * dh;                 // radial inflow
+    let dRadius = max(0.015 + dh * partW * 1.1 + inflow * 9.0 + seed * 0.05 * (1.0 - dh), 0.004);
+    let lift = 0.2 * intensity * dh;                      // vertical updraft
+    let dAngle = df * 2.39996 + dh * 8.0 + dSpin * (0.25 + seed * 0.5) + twistK / max(dRadius, coreBase) + inflow * 20.0;
+    let sa = sin(dAngle);
+    let off = (pRel - vec2<f32>(cos(dAngle) * dRadius, partY + sa * dRadius * 0.25 + lift)) * vec2<f32>(0.4, 1.0);   // streaked along the orbit
+    let fall = max(1.0 - dot(off, off) * invSize2, 0.0);
+    let particle = fall * fall * (0.7 - 0.3 * sa);
+    let u6 = dh / 0.6;
+    let sizeFade = 1.0 - u6 * u6 * (3.0 - 2.0 * u6);
     debrisDensity = debrisDensity + particle * sizeFade;
-    color = color + vec3<f32>(0.55, 0.50, 0.45) * particle * debrisAmt * sizeFade * liftGlow;
+    color = color + vec3<f32>(0.75, 0.66, 0.55) * particle * (0.4 + debrisAmt) * sizeFade * (1.0 + lift * 4.0) * 1.6;
   }
 
   // Mouse probe
-  let mouseWorld = (mouse - 0.5) * vec2<f32>(aspect, 1.0);
+  let mouseWorld = (vec2<f32>(mouse.x, 1.0 - mouse.y) - 0.5) * vec2<f32>(aspect, 1.0);
   let mouseDist = length(p - mouseWorld);
-  let fling = smoothstep(0.12, 0.0, mouseDist) * vTheta * 3.0 * intensity;
+  // Brightness follows the wind speed where the probe sits: calm in the eye, hottest at the core edge
+  let probeSpeed = rankine(abs(mouseWorld.x), coreBase, circulation);
+  let fling = smoothstep(0.12, 0.0, mouseDist) * min(probeSpeed * 12.0 * intensity, 0.8);
   color = color + vec3<f32>(0.7, 0.65, 0.55) * fling;
 
   // Satellite vortex glow (small OkLab-mixed condensation funnel per click)
   let satBody = clamp(satellite, 0.0, 1.0);
-  let satBase = mixOkLab(vec3<f32>(0.10, 0.12, 0.15), vec3<f32>(0.38, 0.42, 0.48), satellite * 0.5);
-  color = mixOkLab(color, satBase, satBody * 0.45);
+  if (satBody > 0.0) {
+    let satBase = mixOkLab(vec3<f32>(0.10, 0.12, 0.15), vec3<f32>(0.38, 0.42, 0.48), satellite * 0.5);
+    color = mixOkLab(color, satBase, satBody * 0.45);
+  }
 
   // Lightning with blackbody temperature — Interactivist: branch count and
   // strike probability follow the high treble FFT bins (hi-hats), not only
@@ -202,14 +267,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var binSum = 0.0;
   var hiSum = 0.0;
   for (var bi = 0u; bi < 8u; bi = bi + 1u) {
-    let bv = plasmaBin(bi);
+    let bv = trebleBin(bi);
     binSum = binSum + bv;
     hiSum = hiSum + select(0.0, bv, bi >= 5u);
   }
   binSum = binSum * 0.125;
   hiSum = hiSum * 0.3333;
   let branchCount = 5.0 + floor(clamp(hiSum, 0.0, 1.0) * 7.0);
-  let flashTime = floor(time * (6.0 + treble * 8.0 + binSum * 6.0));
+  let flashTime = floor(time * (6.0 + treble * 8.0));
   let flash = hash31(vec3<f32>(flashTime, 0.0, 0.0));
   var lightning = step(1.0 - lightningAmt * 0.12 - treble * 0.08 - hiSum * 0.10, flash) * smoothstep(0.35, 0.0, dist);
   let lightningBranch = sin(angle * branchCount + flashTime * 3.7) * 0.5 + 0.5;
@@ -217,14 +282,46 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lightningTemp = blackbodyRGB(6500.0 + treble * 8000.0 + hiSum * 4000.0);
   color += lightningTemp * lightning * (1.5 + treble * 2.0 + binSum * 1.5);
 
-  // Ground dust
-  let dust = hash21(uv * 55.0 + time * 0.4) * smoothstep(0.0, -0.25, uv.y) * 0.25 * intensity;
-  color += vec3<f32>(0.38, 0.33, 0.28) * dust;
+  // Ground dust: a skirt of dust wrapped round the foot of the funnel and carried by the spin
+  var dust = 0.0;
+  if (h < 0.3 && axisR < 0.6) {
+    let skirtPhi = atan(p.x / 0.16);
+    let skirtN = vnoise(vec2<f32>(skirtPhi * 5.0 - spin * 0.45, h * 18.0 - time * 0.7)) * 0.65
+               + vnoise(vec2<f32>(skirtPhi * 11.0 - spin * 0.8, h * 39.0 - time * 1.1)) * 0.35;
+    let skirtTop = 0.05 + 0.15 * skirtN * exp(-axisR * axisR * 24.0);
+    dust = smoothstep(skirtTop + 0.08, skirtTop - 0.07, h) * exp(-axisR * axisR * 18.0) * (0.35 + 0.65 * skirtN) * intensity * (0.4 + 1.5 * debrisAmt);
+    color = mix(color, vec3<f32>(0.27, 0.22, 0.17) * (0.7 + 0.6 * skirtN), clamp(dust * 1.35, 0.0, 0.85));
+  }
 
   // Build final color with OkLab mixing for funnel
-  let funnelBase = mixOkLab(vec3<f32>(0.12, 0.14, 0.16), vec3<f32>(0.35, 0.40, 0.45), spiralMask);
-  color = mixOkLab(color, funnelBase, condensation * 0.6);
+  if (condensation > 0.0) {
+    let funnelBase = mixOkLab(vec3<f32>(0.12, 0.14, 0.16), vec3<f32>(0.35, 0.40, 0.45), spiralMask);
+    color = mixOkLab(color, funnelBase, condensation * 0.6);
+  }
   color += sss;
+
+  // Idea 3: composite the shell — dark far-wall bands show through, bright near-wall bands on top
+  let shellLit = 0.82 + 0.22 * clamp(xr, -1.0, 1.0);
+  let shellCol = (vec3<f32>(0.18, 0.21, 0.26) + vec3<f32>(0.10, 0.12, 0.15) * farBand
+                + vec3<f32>(0.37, 0.40, 0.44) * nearBand * (0.8 + mids * 0.4)) * shellLit;
+  color = mix(color, shellCol, shellCov);
+
+  // ── Idea 4: suction vortices ───────────────────────────────────────
+  // A high-swirl tornado breaks into several thin sub-vortices orbiting inside the core near the
+  // ground. Seen side-on they are helical ropes crossing in front of and behind the axis.
+  var suction = 0.0;
+  let orbitR = 0.052 + wallR * 0.6;
+  let ropeW = 0.0085 + h * 0.008;
+  let ropeFade = smoothstep(0.55, 0.12, h) * smoothstep(0.0, 0.05, h);
+  let ropeCount = select(0, 3, ropeFade > 0.0 && axisR < orbitR * 1.2 + ropeW * 5.0);
+  for (var k = 0; k < ropeCount; k = k + 1) {
+    let sPhi = f32(k) * 2.0943951 + h * 5.0 + spin * 1.15;
+    let dx = (p.x - sin(sPhi) * orbitR * (0.85 + 0.15 * f32(k))) / (ropeW * (1.0 + 0.45 * sin(h * 23.0 - spin + f32(k) * 1.7)));
+    let front = cos(sPhi) * 0.5 + 0.5;
+    suction = suction + exp(-dx * dx) * (0.06 + 0.94 * front * front);   // the far side all but hides
+  }
+  suction = clamp(suction * ropeFade * intensity * (1.0 + mids * 0.8), 0.0, 1.0);
+  color = mix(color, vec3<f32>(0.62, 0.66, 0.72), suction * 0.85);
 
   // HDR bloom on lightning
   color += lightningTemp * lightning * lightning * 0.6;
@@ -233,21 +330,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color = mix(color, vec3<f32>(0.04, 0.05, 0.08) * blackbodyRGB(3500.0), fogDensity);
 
   // Tonemap & Dither Stack
-  color = hue_preserve_clamp(color, 8.0);
+  color = hue_preserve_clamp(max(color, vec3<f32>(0.0)), 8.0);
   color = aces(color * 1.5);
   let dither = (ign(vec2<f32>(global_id.xy)) - 0.5) / 255.0;
   color += vec3<f32>(dither);
 
   // Depth fade
   let depthFade = 1.0 - depth * 0.2;
-  color *= depthFade;
+  color = max(color * depthFade, vec3<f32>(0.0));
 
-  // Bloom-weight alpha
+  // Coverage alpha (funnel wall and shell, ropes, debris, dust) plus bloom weight
   let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
-  let bloomWeight = pow(max(0.0, luma - 0.45), 2.0) * 2.5 + lightning * 0.3 + condensation * 0.15 + satBody * 0.1;
-  let a = clamp(bloomWeight, 0.0, 1.0);
+  let hot = max(0.0, luma - 0.45);
+  let bloomWeight = hot * hot * 2.5 + lightning * 0.3 + satBody * 0.45;
+  let coverage = condensation * 0.6 + shellCov * 0.85 + suction * 0.7 + debrisDensity * 0.8 + dust + fling;
+  let a = clamp(bloomWeight + coverage, 0.0, 1.0);
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(color, a));
   textureStore(dataTextureA, global_id.xy, vec4<f32>(color, a));
-  textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(condensation * 0.5 + debrisDensity * 0.2 + satBody * 0.1, 0.0, 0.0, 0.0));
+  textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(clamp(condensation * 0.4 + shellCov * 0.4 + debrisDensity * 0.2 + satBody * 0.1, 0.0, 1.0), 0.0, 0.0, 0.0));
 }

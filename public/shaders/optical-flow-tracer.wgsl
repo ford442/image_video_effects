@@ -2,11 +2,13 @@
 //  Optical Flow Tracer
 //  Category: post-processing
 //  Features: temporal, history-ring, audio-reactive,
-//             optical-flow, motion-vectors
+//             optical-flow, motion-vectors, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-09-21, 2026-11-20, 2026-11-22
 //  Ideas: Shi-Tomasi confidence; pyramidal (coarse-to-fine) Lucas-Kanade; Gaussian-weighted LK window (§12.1 tactic 1); temporal flow carry through C (§12.1 tactic 6); comet-tail taper with a continuous Trail Age (§12.1 tactic 4)
-//  Rescue (2026-11-22): `upgraded-rgba` dropped (output is a passthrough photo composite and A is raw flow — no ACES by design)
+//  Display: ACES on writeTexture only (2026-11-29, hygiene). The ring holds this shader's own
+//             output, so every history read is decoded with acesInverse: flow and trail stay in the
+//             same linear space as readTexture and the tone curve is applied exactly once per frame.
 //  A packing: raw flow field — A.xy = flow*flowScale (px), A.z = |flow|*flowScale*20, A.w = 1; read back raw via exact textureLoad(C) (Idea 4). Not ACES'd.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a hardcoded 8
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -48,6 +50,35 @@ fn luma(c: vec3<f32>) -> f32 {
   return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
+// ACES filmic fit (Narkowicz 2015), input clamped to >= 0. Body copied from _std/_std_tonemap.
+fn aces(x_in: vec3<f32>) -> vec3<f32> {
+  let x = max(x_in, vec3<f32>(0.0));
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Inverse of the fit above (positive root). Clamped below the 1.033 asymptote.
+fn acesInverse(y_in: vec3<f32>) -> vec3<f32> {
+  let y = clamp(y_in, vec3<f32>(0.0), vec3<f32>(0.995));
+  let qa = 2.51 - 2.43 * y;
+  let qb = 0.03 - 0.59 * y;
+  let disc = max(qb * qb + 4.0 * qa * 0.14 * y, vec3<f32>(0.0));
+  return (sqrt(disc) - qb) / (2.0 * qa);
+}
+
+// A ring layer is a past OUTPUT of this shader (display-referred). Decode it to the linear
+// space readTexture is in, so brightness constancy holds and ACES never compounds. The decode
+// follows the hardware filter: exact on texel centres, slightly dark on sub-pixel reads across
+// hard edges. Decoding four texels before filtering is exact but cost 2.35x on SwiftShader.
+fn historyLinear(uv: vec2<f32>, layer: i32) -> vec4<f32> {
+  let h = textureSampleLevel(historyTexture, u_sampler, uv, layer, 0.0);
+  return vec4<f32>(acesInverse(h.rgb), h.a);
+}
+
 // ── Lucas-Kanade optical flow ─────────────────────────────────────
 //  Estimates 2D velocity at `uv` comparing readTexture (current) against
 //  the most recent history frame (age=1), over a (2·half+1)² window with
@@ -75,7 +106,7 @@ fn lucasKanade(uv: vec2<f32>, pixSz: vec2<f32>, prevLayer: i32,
       let p   = clamp(uv + off, vec2<f32>(0.0), vec2<f32>(1.0));
 
       let cur  = luma(textureSampleLevel(readTexture, u_sampler, p, 0.0).rgb);
-      let prev = luma(textureSampleLevel(historyTexture, u_sampler, clamp(p - prior * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer, 0.0).rgb);
+      let prev = luma(historyLinear(clamp(p - prior * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer).rgb);
 
       // Spatial gradients from current frame (finite differences)
       let right = luma(textureSampleLevel(readTexture, u_sampler, clamp(p + vec2<f32>(tapStep.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb);
@@ -166,8 +197,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let prevC    = textureLoad(dataTextureC, prevPx, 0);
     let prevFlow = clamp(prevC.xy / max(flowScale, 0.05), vec2<f32>(-16.0), vec2<f32>(16.0));
     let curL     = luma(textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb);
-    let errSpat  = abs(curL - luma(textureSampleLevel(historyTexture, u_sampler, clamp(uv - prior    * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer, 0.0).rgb));
-    let errTemp  = abs(curL - luma(textureSampleLevel(historyTexture, u_sampler, clamp(uv - prevFlow * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer, 0.0).rgb));
+    let errSpat  = abs(curL - luma(historyLinear(clamp(uv - prior    * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer).rgb));
+    let errTemp  = abs(curL - luma(historyLinear(clamp(uv - prevFlow * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer).rgb));
     prior = select(prior, prevFlow, prevC.w > 0.5 && errTemp + 0.01 < errSpat);
 
     let fine     = lucasKanade(uv, pixSz, prevLayer, 1.0, 2, prior);
@@ -175,7 +206,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     flow = fine.xy * smoothstep(0.0005, 0.01, fine.z);
     // ... and a Kalman-style 35% inertia on top: only real motion is carried (leak-level flow is not
     // re-fed into the wake) and only while it still explains the live pixel.
-    let errMeas  = abs(curL - luma(textureSampleLevel(historyTexture, u_sampler, clamp(uv - flow * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer, 0.0).rgb));
+    let errMeas  = abs(curL - luma(historyLinear(clamp(uv - flow * pixSz, vec2<f32>(0.0), vec2<f32>(1.0)), prevLayer).rgb));
     let explains = 1.0 - smoothstep(0.0, 0.04, errTemp - errMeas);
     flow = mix(flow, prevFlow, 0.35 * step(0.5, prevC.w) * smoothstep(0.5, 1.5, length(prevFlow)) * explains);
   }
@@ -193,7 +224,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     warpedUV = clamp(warpedUV, vec2<f32>(0.0), vec2<f32>(1.0));
 
     let layer = ringLayer(historyHead, age, histDepth);
-    let frame = textureSampleLevel(historyTexture, u_sampler, warpedUV, layer, 0.0);
+    let frame = historyLinear(warpedUV, layer);
 
     // ── Idea 5: comet taper + continuous Trail Age (§12.1 tactic 4) ──────────────
     // `t` was computed here and never read: the taper it implied is now real. The streak thins
@@ -214,7 +245,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let output   = mix(trail, current, blendAmt);
   let motionMag = length(flow) * flowScale * 20.0;
   let alpha     = clamp(motionMag * 2.0 + current.a * 0.5 + bass * 0.15, 0.0, 1.0);
-  let finalOut  = vec4<f32>(output.rgb, alpha);
+  let finalOut  = vec4<f32>(aces(output.rgb), alpha);
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, finalOut);

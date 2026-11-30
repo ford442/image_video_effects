@@ -3,7 +3,7 @@
   "name": "Fractal Neuro-Mycelium Lattice",
   "category": "generative",
   "url": "/shaders/gen-fractal-neuro-mycelium-lattice.wgsl",
-  "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space.",
+  "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space. Action potentials leap node to node along beaded fibres between amber-nucleus somas, and fused junction knots swell and flare as they fire.",
   "params": [
     {
       "id": "branchDensity",

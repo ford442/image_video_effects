@@ -2,12 +2,14 @@
 //  Spatio-Temporal 3D Convolution
 //  Category: post-processing
 //  Features: temporal, history-ring, advanced-convolution, audio-reactive,
-//             spatio-temporal
+//             spatio-temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-21, 2026-11-22
-//  Ideas: motion-adaptive temporal weights (NR mode); variance-driven NR strength; linear-light shutter integration (motion-blur mode); noise-gated temporal coring (sharpen mode)
-//  A packing: display RGBA (A = writeTexture); the ring holds this shader's own outputs.
-//  Tag note (2026-11-22): 'upgraded-rgba' removed — passthrough photo filter, no ACES (it would regrade every image).
+//  Upgraded: 2026-09-21, 2026-11-22, 2026-11-29
+//  Ideas: motion-adaptive temporal weights (NR mode); variance-driven NR strength; linear-light shutter integration (motion-blur mode); noise-gated temporal coring (sharpen mode); overdrive limiter, a temporal anti-halo envelope (sharpen mode, §12.2A); light painting — moving highlights keep their streak (motion-blur mode)
+//  A packing: ACES display RGBA (A = writeTexture); the ring holds this shader's own display outputs, decoded with the exact inverse curve on read.
+//  ACES note (2026-11-29): the display output now takes the catalog ACES fit, on request. This reverses the
+//  2026-11-22 passthrough decision and regrades the picture (1.0→0.80, 0.5→0.62, 0.05→0.044). All temporal
+//  maths still runs in the pre-tonemap space, so the curve is applied once and never compounds.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a hardcoded 8
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
 //  Created: 2026-05-23
@@ -46,6 +48,23 @@
 // zoom_params: x=spatialSigma, y=tempDepth, z=mode, w=strength
 @group(0) @binding(13) var historyTexture: texture_2d_array<f32>;
 
+// ── Display transform ────────────────────────────────────────────────────────
+// Catalog ACES fit, applied to the display output only. The history ring holds that
+// display output, so every history tap goes through the exact inverse first: the
+// temporal maths below runs in the space it always did and the curve never compounds.
+fn aces_tonemap(x: vec3<f32>) -> vec3<f32> {
+  let c = max(x, vec3<f32>(0.0));
+  return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Positive root of (2.43y − 2.51)x² + (0.59y − 0.03)x + 0.14y = 0, multiplied out
+// because it runs on every history tap. The clamp is the guard: on [0,1] the square
+// root's argument stays ≥ 0.0009 and the divisor ≥ 0.16.
+fn aces_inverse(y: vec3<f32>) -> vec3<f32> {
+  let v = clamp(y, vec3<f32>(0.0), vec3<f32>(1.0));
+  return (0.59 * v - 0.03 + sqrt(v * (1.3702 - 1.0127 * v) + 0.0009)) / (5.02 - 4.86 * v);
+}
+
 // ── 3×3 Gaussian spatial weights from sigma ──────────────────────────────────
 fn gaussWeight(dx: f32, dy: f32, sigma: f32) -> f32 {
   let sig2 = sigma * sigma * 2.0 + 0.0001;
@@ -53,15 +72,19 @@ fn gaussWeight(dx: f32, dy: f32, sigma: f32) -> f32 {
 }
 
 // ── Apply spatial 3×3 convolution on a single history layer ──────────────────
-fn spatialConv3x3(uv: vec2<f32>, pixSz: vec2<f32>, layer: i32, sigma: f32) -> vec4<f32> {
+// kern holds the weight by |dx|+|dy|: worked out once per pixel, not once per tap.
+fn spatialConv3x3(uv: vec2<f32>, pixSz: vec2<f32>, layer: i32, kern: vec3<f32>) -> vec4<f32> {
   var acc   = vec4<f32>(0.0);
   var totalW = 0.0;
   for (var dy = -1; dy <= 1; dy++) {
     for (var dx = -1; dx <= 1; dx++) {
       let off = vec2<f32>(f32(dx), f32(dy)) * pixSz;
-      let p   = clamp(uv + off, vec2<f32>(0.0), vec2<f32>(1.0));
-      let w   = gaussWeight(f32(dx), f32(dy), sigma);
-      acc    += textureSampleLevel(historyTexture, u_sampler, p, layer, 0.0) * w;
+      // Half-texel clamp: u_sampler repeats, so uv 0 / 1 would blend the opposite edge.
+      let p   = clamp(uv + off, 0.5 * pixSz, 1.0 - 0.5 * pixSz);
+      let w   = kern[abs(dx) + abs(dy)];
+      // The ring stores display values: decode each tap before any averaging.
+      let tap = textureSampleLevel(historyTexture, u_sampler, p, layer, 0.0);
+      acc    += vec4<f32>(aces_inverse(tap.rgb), tap.a) * w;
       totalW += w;
     }
   }
@@ -69,19 +92,48 @@ fn spatialConv3x3(uv: vec2<f32>, pixSz: vec2<f32>, layer: i32, sigma: f32) -> ve
 }
 
 // ── Same for the current frame (readTexture) ─────────────────────────────────
-fn spatialConv3x3Current(uv: vec2<f32>, pixSz: vec2<f32>, sigma: f32) -> vec4<f32> {
+// Also keeps the taps' min/max envelope (idea 5).
+struct LiveTaps {
+  mean: vec4<f32>,
+  lo: vec3<f32>,
+  hi: vec3<f32>,
+}
+
+fn spatialConv3x3Current(uv: vec2<f32>, pixSz: vec2<f32>, kern: vec3<f32>) -> LiveTaps {
   var acc    = vec4<f32>(0.0);
   var totalW = 0.0;
+  var lo     = vec3<f32>(1e4);
+  var hi     = vec3<f32>(-1e4);
   for (var dy = -1; dy <= 1; dy++) {
     for (var dx = -1; dx <= 1; dx++) {
       let off = vec2<f32>(f32(dx), f32(dy)) * pixSz;
-      let p   = clamp(uv + off, vec2<f32>(0.0), vec2<f32>(1.0));
-      let w   = gaussWeight(f32(dx), f32(dy), sigma);
-      acc    += textureSampleLevel(readTexture, u_sampler, p, 0.0) * w;
+      let p   = clamp(uv + off, 0.5 * pixSz, 1.0 - 0.5 * pixSz);
+      let w   = kern[abs(dx) + abs(dy)];
+      let tap = textureSampleLevel(readTexture, u_sampler, p, 0.0);
+      acc    += tap * w;
       totalW += w;
+      lo      = min(lo, tap.rgb);
+      hi      = max(hi, tap.rgb);
     }
   }
-  return acc / max(totalW, 0.001);
+  return LiveTaps(acc / max(totalW, 0.001), lo, hi);
+}
+
+// ── Idea 5: overdrive limiter (sharpen mode, §12.2A anti-halo) ───────────────
+// Temporal sharpening is what an LCD calls overdrive, and its fault is inverse
+// ghosting: boosts that undershoot to black and overshoot into coronas. Inside the
+// live 3×3 envelope the boost passes untouched; beyond it, it rolls off smoothly
+// (slope 1 at the knee) toward half-way to black below and to white above.
+fn overdriveLimit(x: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
+  let lo01 = clamp(lo, vec3<f32>(0.0), vec3<f32>(1.0));
+  let hi01 = clamp(hi, vec3<f32>(0.0), vec3<f32>(1.0));
+  let roomDown = max(lo01 * 0.5, vec3<f32>(1e-4));
+  let roomUp   = max((1.0 - hi01) * 0.5, vec3<f32>(1e-4));
+  let under = max(lo01 - x, vec3<f32>(0.0));
+  let over  = max(x - hi01, vec3<f32>(0.0));
+  return clamp(x, lo01, hi01)
+       + roomUp * (1.0 - exp(-over / roomUp))
+       - roomDown * (1.0 - exp(-under / roomDown));
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
@@ -110,7 +162,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let isMB      = mode >= 0.33 && mode < 0.67;
 
   // ── Current frame spatial ─────────────────────────────────────────────────
-  let current = spatialConv3x3Current(uv, pixSz, spatSigma);
+  let kern    = vec3<f32>(gaussWeight(0.0, 0.0, spatSigma),
+                          gaussWeight(1.0, 0.0, spatSigma),
+                          gaussWeight(1.0, 1.0, spatSigma));
+  let live    = spatialConv3x3Current(uv, pixSz, kern);
+  let current = live.mean;
   let lumaW   = vec3<f32>(0.2126, 0.7152, 0.0722);
   let curLuma = dot(current.rgb, lumaW);
 
@@ -122,6 +178,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var statW  = 1.0;
   var statL  = curLuma;
   var statL2 = curLuma * curLuma;
+  var peakLin = vec3<f32>(0.0); // Idea 6: lighten stack of the window (linear in motion blur)
 
   for (var age: u32 = 1u; age <= depthUsed; age = age + 1u) {
     let layer = i32((historyHead + histDepth - age) % histDepth);
@@ -139,7 +196,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       tw = 1.0;
     }
 
-    let spatialLayer = spatialConv3x3(uv, pixSz, layer, spatSigma);
+    let spatialLayer = spatialConv3x3(uv, pixSz, layer, kern);
 
     // ── Idea 1: motion-adaptive temporal weights (NR mode) ──────────────────
     // The defining failure of temporal noise reduction is ghosting: anything
@@ -161,6 +218,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let accRGB   = select(spatialLayer.rgb, layerRGB * layerRGB, isMB);
     accumColor += vec4<f32>(accRGB, spatialLayer.a) * tw * adaptive;
     accumW     += tw * adaptive;
+    peakLin     = max(peakLin, accRGB * (tw * 0.9)); // 0.9: held light still fades
 
     let l = dot(spatialLayer.rgb, lumaW);
     statW  += similarity;
@@ -186,8 +244,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Apply mode-specific operation ─────────────────────────────────────────
   var result: vec4<f32>;
   if (mode < 0.33) {
-    // Temporal noise reduction: blend current with temporal mean
-    result = mix(current, accumColor, clamp(strength * nrGain, 0.0, 1.0));
+    // Temporal noise reduction: blend current with temporal mean. Rescue: the mean is
+    // normalised, so a total weight of 0.04 used to replace the live frame completely and
+    // latch moving detail (a blinker stuck black). Below half a frame's worth of agreeing
+    // weight the mean is trusted only in proportion.
+    let trust = clamp(accumW * 2.0, 0.0, 1.0);
+    result = mix(current, accumColor, clamp(strength * nrGain, 0.0, 1.0) * trust);
   } else if (mode < 0.67) {
     // Motion blur: blend current with accumulated trail — in linear light (Idea 3).
     // HEAD's mix() extrapolated past 1 when bass pushed strength·0.8 over 1 (negative live
@@ -195,7 +257,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // 0.95, not 1: the ring holds this shader's OUTPUT, so a trail weight of exactly 1 lets no
     // live frame in and an empty ring stays black forever (zero-C start-up deadlock).
     let mbT = clamp(strength * 0.8, 0.0, 0.95);
-    let mbLin = mix(curRGBpos * curRGBpos, accumColor.rgb, mbT);
+    var mbLin = mix(curRGBpos * curRGBpos, accumColor.rgb, mbT);
+    // ── Idea 6: light painting (motion-blur mode) ───────────────────────────
+    // On a long exposure a lamp writes at nearly full brightness wherever it goes, and the
+    // streak survives while dim things average away. Star-trail "lighten" stacking: the
+    // brightest exposure in the window (the live one included, so the ring records it) is
+    // held over the average where it is a highlight. Static areas already equal their own
+    // average, so they barely move.
+    let holdLin = max(peakLin, curRGBpos * curRGBpos);
+    let paint   = smoothstep(0.60, 0.90, sqrt(dot(holdLin, lumaW))); // lamps, not mid-tones
+    mbLin = mix(mbLin, max(mbLin, holdLin), paint * clamp(strength, 0.0, 1.0) * 0.65);
     result = vec4<f32>(sqrt(max(mbLin, vec3<f32>(0.0))), mix(current.a, accumColor.a, mbT));
   } else {
     // Temporal sharpening: enhance residual (current - temporalMean)
@@ -211,11 +282,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let nFloor  = noiseSigma + 0.004;
     let coring  = smoothstep(nFloor, 2.0 * nFloor + 0.002, resRms);
     result = current + residual * coring * strength * 2.0;
+    // Idea 5 (apply)
+    result = vec4<f32>(overdriveLimit(result.rgb, live.lo, live.hi), result.a);
     result = clamp(result, vec4<f32>(0.0), vec4<f32>(1.0));
   }
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-  textureStore(writeTexture, coord, result);
+  let display = vec4<f32>(aces_tonemap(result.rgb), result.a);
+  textureStore(writeTexture, coord, display);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, result);
+  textureStore(dataTextureA, coord, display);
 }

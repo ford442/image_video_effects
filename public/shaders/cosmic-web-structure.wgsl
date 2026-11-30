@@ -4,10 +4,14 @@
 //  Features: voronoi-filaments, structure-tensor, lic-flow,
 //            mouse-driven, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-11-19
+//  Upgraded: 2026-11-19, 2026-11-29
 //  Ideas: cluster knots where three Voronoi cells meet (F3−F1); LIC follows the true filament tangent (perp of ∇border);
-//         void redshift — deep cell interiors cool toward dim red, filaments blue-shift
+//         void redshift — deep cell interiors cool toward dim red, filaments blue-shift;
+//         morphology-density galaxies — blue exponential disks in filaments, redder concentrated ellipticals crowding
+//         the knots (§12.2C blackbody); accretion infall — brightness fronts drain along each filament into its knot
 //  Rescued 2026-11-19: "filament direction" was the mouse direction; ripple age compared speed-scaled time to absolute start
+//  Rescued 2026-11-29: coherency was gated only by an epsilon (quantisation noise read as fully coherent, flat areas as
+//         zero → hard blocks and bands); signed flow angle of an axis flipped the hue; normalize(0) NaN directions
 //  A packing: ACES display RGBA (alpha = web coverage)
 //  Chunks From: cosmic-web.wgsl, conv-structure-tensor-flow.wgsl
 //  Created: 2026-04-18
@@ -88,25 +92,21 @@ fn sampleLuma(uv: vec2<f32>, pixelSize: vec2<f32>, dx: i32, dy: i32) -> f32 {
     return dot(textureSampleLevel(readTexture, u_sampler, uv + offset, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
 }
 
+// 3x3 average of 3x3 Sobel tensors, read from one 5x5 luma window (25 taps; the
+// nested form fetched the same positions 108 times).
 fn smoothTensor(uv: vec2<f32>, pixelSize: vec2<f32>) -> vec4<f32> {
+    var l: array<f32, 25>;
+    for (var j = 0; j < 5; j++) {
+        for (var i = 0; i < 5; i++) {
+            l[j * 5 + i] = sampleLuma(uv, pixelSize, i - 2, j - 2);
+        }
+    }
     var sum = vec4<f32>(0.0);
-    for (var dy = -1; dy <= 1; dy++) {
-        for (var dx = -1; dx <= 1; dx++) {
-            let offset = vec2<f32>(f32(dx), f32(dy)) * pixelSize;
-            let gx = 
-                -1.0 * sampleLuma(uv + offset, pixelSize, -1, -1) +
-                -2.0 * sampleLuma(uv + offset, pixelSize, -1,  0) +
-                -1.0 * sampleLuma(uv + offset, pixelSize, -1,  1) +
-                 1.0 * sampleLuma(uv + offset, pixelSize,  1, -1) +
-                 2.0 * sampleLuma(uv + offset, pixelSize,  1,  0) +
-                 1.0 * sampleLuma(uv + offset, pixelSize,  1,  1);
-            let gy = 
-                -1.0 * sampleLuma(uv + offset, pixelSize, -1, -1) +
-                -2.0 * sampleLuma(uv + offset, pixelSize,  0, -1) +
-                -1.0 * sampleLuma(uv + offset, pixelSize,  1, -1) +
-                 1.0 * sampleLuma(uv + offset, pixelSize, -1,  1) +
-                 2.0 * sampleLuma(uv + offset, pixelSize,  0,  1) +
-                 1.0 * sampleLuma(uv + offset, pixelSize,  1,  1);
+    for (var dy = 1; dy <= 3; dy++) {
+        for (var dx = 1; dx <= 3; dx++) {
+            let c = dy * 5 + dx;
+            let gx = (l[c - 4] + 2.0 * l[c + 1] + l[c + 6]) - (l[c - 6] + 2.0 * l[c - 1] + l[c + 4]);
+            let gy = (l[c + 4] + 2.0 * l[c + 5] + l[c + 6]) - (l[c - 6] + 2.0 * l[c - 5] + l[c - 4]);
             let Ix2 = gx * gx;
             let Iy2 = gy * gy;
             let Ixy = gx * gy;
@@ -136,6 +136,30 @@ fn lic(uv: vec2<f32>, direction: vec2<f32>, pixelSize: vec2<f32>, steps: i32, st
         pos -= direction * stepSize * pixelSize;
     }
     return accum / max(weight, 0.001);
+}
+
+// An orientation is a line, not an arrow: blend axes as double-angle vectors so
+// v and -v are the same thing and nothing can cancel to normalize(0).
+fn doubleAxis(v: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(v.x * v.x - v.y * v.y, 2.0 * v.x * v.y);
+}
+
+// Half-angle of a double-angle vector, returned with x >= 0.
+fn axisFromDouble(d: vec2<f32>) -> vec2<f32> {
+    let m = length(d);
+    if (m < 1e-6) { return vec2<f32>(1.0, 0.0); }
+    let c = clamp(d.x / m, -1.0, 1.0);
+    return vec2<f32>(sqrt(0.5 + 0.5 * c), sqrt(0.5 - 0.5 * c) * select(1.0, -1.0, d.y < 0.0));
+}
+
+// Tanner Helland fit of the Planckian locus (about 1900 K to 12000 K).
+fn blackbody(kelvin: f32) -> vec3<f32> {
+    let t = kelvin / 100.0;
+    let hot = max(t - 60.0, 1.0);
+    let r = select(1.2929 * pow(hot, -0.1332), 1.0, t <= 66.0);
+    let g = select(1.1299 * pow(hot, -0.0755), 0.3901 * log(t) - 0.6318, t <= 66.0);
+    let b = select(0.5432 * log(max(t - 10.0, 1.0)) - 1.1963, 1.0, t >= 66.0);
+    return clamp(vec3<f32>(r, g, b), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -204,22 +228,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lambda1 = (trace + diff) * 0.5;
     let lambda2 = (trace - diff) * 0.5;
 
-    var eigenvec = vec2<f32>(1.0, 0.0);
-    if (abs(Jxy) > 0.0001 || abs(Jxx - lambda1) > 0.0001) {
-        eigenvec = normalize(vec2<f32>(lambda1 - Jyy, Jxy));
-    }
+    // Major eigen-axis of the tensor, in double-angle form.
+    let tensorAxis = select(vec2<f32>(1.0, 0.0), vec2<f32>(Jxx - Jyy, 2.0 * Jxy) / max(diff, 1e-9), diff > 1e-9);
 
     let coherency = select(0.0, (lambda1 - lambda2) / (lambda1 + lambda2 + 0.0001), lambda1 + lambda2 > 0.0001);
-    let boostedCoherency = pow(coherency, 1.0 / coherencyBoost);
+    // Coherency is a ratio: a one-step quantisation gradient scores as high as a
+    // real edge. Fade it in with gradient energy.
+    let energy = smoothstep(0.00022, 0.0016, trace);
+    let boostedCoherency = pow(clamp(coherency, 0.0, 1.0), 1.0 / coherencyBoost) * energy;
 
     // Blend filament direction with tensor eigenvector
     let filamentDir = tangent;
-    eigenvec = normalize(mix(eigenvec, filamentDir, webDensity * 0.5));
+    var flowAxis = mix(tensorAxis, doubleAxis(filamentDir), webDensity * 0.5);
 
     // Ripple turbulence
     var rippleTurb = vec2<f32>(0.0);
     let rippleCount = u32(u.config.y);
-    for (var i: u32 = 0u; i < rippleCount; i = i + 1u) {
+    for (var i: u32 = 0u; i < min(rippleCount, 50u); i = i + 1u) {
         let ripple = u.ripples[i];
         let rPos = ripple.xy;
         let rStart = ripple.z;
@@ -231,7 +256,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             rippleTurb += vec2<f32>(cos(turbAngle), sin(turbAngle)) * wave * (1.0 - rElapsed / 3.0);
         }
     }
-    eigenvec = normalize(eigenvec + rippleTurb * 2.0);
+    let turbMag = length(rippleTurb);
+    if (turbMag > 1e-5) {
+        flowAxis = mix(flowAxis, doubleAxis(rippleTurb / turbMag), 2.0 * turbMag / (1.0 + 2.0 * turbMag));
+    }
+    let eigenvec = axisFromDouble(flowAxis);
 
     // LIC along filament-tensor direction
     let licValue = lic(uv_screen, eigenvec, pixelSize, licSteps, 1.5);
@@ -241,7 +270,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var colFilament = vec3<f32>(0.2, 0.6, 1.0);
     let colCore = vec3<f32>(1.0, 1.0, 1.0);
 
-    let flowAngle = atan2(eigenvec.y, eigenvec.x) * 0.15915 + 0.5;
+    // Same purple / teal / green range as before, continuous across every axis.
+    let flowAngle = 0.5 - 0.25 * flowAxis.x;
     let flowColor = palette(flowAngle, vec3<f32>(0.5), vec3<f32>(0.5), vec3<f32>(1.0), vec3<f32>(0.0, 0.33, 0.67));
 
     // Idea 3: void redshift — far from any wall the void reddens and dims; dense walls blue-shift.
@@ -256,8 +286,39 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Knots glow on top of the LIC-modulated web (not multiplied away in flat image regions).
     color += vec3<f32>(1.0, 0.85, 0.65) * knot * webDensity * (0.6 + treble * 0.3);
 
+    // ── Idea 4: accretion infall ────────────────────────────────
+    // F3−F1 is zero at a cluster knot and grows along each filament away from it,
+    // so a front of constant phase k·(F3−F1) + ω·t slides toward the knot.
+    let toNode = v3.z - v3.x;
+    let onWall = smoothstep(0.15, 0.015, border);
+    let front = pow(0.5 + 0.5 * sin(toNode * 26.0 + time * 4.0), 5.0);
+    let infall = front * onWall * smoothstep(0.03, 0.16, toNode);
+    color += vec3<f32>(0.45, 0.72, 1.0) * infall * (0.48 + bass * 0.4);
+
+    // ── Idea 5: morphology-density galaxies ─────────────────────
+    // One galaxy per cell of a screen-space lattice, seen only where there is
+    // matter. Dense knots hold more of them and they are old: warmer blackbody,
+    // concentrated Sersic n≈2 profile. Filaments hold young blue n=1 disks.
+    let gScale = 10.0;
+    let gp = uv * 3.0 * gScale;
+    let gh = hash3(vec3<f32>(floor(gp), 17.0));
+    let rel = fract(gp) - 0.25 - 0.5 * gh.xy;
+    let cluster = smoothstep(0.42, 0.08, toNode);
+    let pxG = gScale * 3.0 / res.y;
+    // Disks are inclined (squashed along a random axis); ellipticals stay round.
+    let tilt = normalize(hash3(vec3<f32>(floor(gp), 53.0)).xy - 0.5 + vec2<f32>(1e-4, 0.0));
+    let incl = vec2<f32>(dot(rel, tilt), dot(rel, vec2<f32>(-tilt.y, tilt.x)) * mix(2.1, 1.15, cluster));
+    let rr = length(incl);
+    let scaleR = max(0.1, pxG * 0.85);
+    let profile = mix(exp(-rr / scaleR), exp(-2.4 * sqrt(rr / (scaleR * 0.8))), cluster);
+    let present = step(gh.z, 0.38 + 0.5 * cluster);
+    let galaxy = profile * present * smoothstep(0.25, 0.14, length(rel))
+               * smoothstep(0.14, 0.02, border) * (0.55 + 0.9 * fract(gh.z * 17.0));
+    let starTint = blackbody(mix(12000.0, 3600.0, cluster));
+    color += starTint * starTint * galaxy * (2.8 + treble * 1.0);
+
     let outRGB = acesToneMap(color * 0.8);
-    let alpha = clamp(0.25 + 0.75 * max(webDensity, knot), 0.0, 1.0);
+    let alpha = clamp(0.25 + 0.75 * max(max(webDensity, knot), galaxy), 0.0, 1.0);
     let outC = vec4<f32>(outRGB, alpha);
     textureStore(writeTexture, coord, outC);
     textureStore(dataTextureA, coord, outC);

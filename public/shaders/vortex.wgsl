@@ -4,8 +4,9 @@
 //  Features: audio-reactive, audio-driven, upgraded-rgba
 //  Complexity: High
 //  Created: 2025-11-25
-//  Upgraded: 2026-10-05, 2026-10-26
-//  Ideas: Lamb-Oseen profile; streamline streaks; bathtub dimple; shear-layer billows; funnel caustic
+//  Upgraded: 2026-10-05, 2026-10-26, 2026-11-29
+//  Ideas: Lamb-Oseen profile; streamline streaks; bathtub dimple; shear-layer billows; funnel caustic;
+//         differential-rotation winding; funnel-wall light
 //  A packing: ACES display RGBA (alpha = source alpha x funnel transmission)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -112,10 +113,20 @@ fn vorticityConfinement(
 
 // Idea 3: bathtub dimple. Cyclostrophic pressure of each vortex, approximated by a
 // Lorentzian funnel rc^2/(r^2+rc^2): it matches the Bernoulli far field (p ~ -|v|^2/2,
-// v ~ 1/r) and stays finite in the core. Returns (depth 0..~1, gradient.xy in aspect space).
-fn dimpleField(p: vec2<f32>, vortices: array<Vortex, 4>, refStrength: f32) -> vec3<f32> {
+// v ~ 1/r) and stays finite in the core.
+struct Dimple {
+    depth: f32,          // 0..~1
+    grad: vec2<f32>,     // gradient in aspect space
+    slope: f32,          // slope that feeds the caustic ring
+    outside: f32,        // 0 inside any core (r < 0.7 rc), 1 beyond every shoulder
+    glint: f32,          // thin highlight arc on the wall that faces the key light
+};
+fn dimpleField(p: vec2<f32>, vortices: array<Vortex, 4>, refStrength: f32) -> Dimple {
     var depth = 0.0;
     var grad = vec2<f32>(0.0);
+    var outside = 1.0;
+    var glint = 0.0;
+    var steepest = 0.0;
     for (var i: i32 = 0; i < 4; i = i + 1) {
         let v = vortices[i];
         let d = p - v.center;
@@ -124,9 +135,21 @@ fn dimpleField(p: vec2<f32>, vortices: array<Vortex, 4>, refStrength: f32) -> ve
         let s = v.strength / max(refStrength, 1e-4);
         let w = s * s;                       // pressure drop ~ |v|^2
         depth = depth + w * rc2 / den;
-        grad = grad - w * 2.0 * rc2 * d / (den * den);
+        let g = w * 2.0 * rc2 * d / (den * den);
+        grad = grad - g;
+        steepest = max(steepest, length(g));
+        let r = length(d);
+        let x = r / v.coreRadius;
+        outside = outside * smoothstep(0.7, 1.4, x);
+        // Idea 7: narrow across the wall (around 0.62 rc), long along it. The
+        // key light is upper left, so the lower-right wall faces it.
+        let facing = smoothstep(-0.1, 1.0, dot(d / max(r, 1e-5), vec2<f32>(0.648, 0.762)));
+        let across = (x - 0.62) / 0.12;
+        glint = max(glint, min(w, 1.0) * facing * exp(-across * across));
     }
-    return vec3<f32>(depth, grad);
+    // Between two funnels the slopes cancel and punched a dark hole in the ring,
+    // so a fraction of the steepest single slope keeps the shoulder continuous.
+    return Dimple(depth, grad, max(length(grad), 0.7 * steepest), outside, glint);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -181,6 +204,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         fbm(turbUV + vec2<f32>(0.0, time * 0.05), 3),
         fbm(turbUV + vec2<f32>(100.0, time * 0.05), 3)
     ) - 0.5;
+    // Eddies live in moving water only; the calm far field stays clean.
+    let flowMask = smoothstep(0.03, 0.4, length(velocity) / strengthScale);
     velocity = velocity + turbulenceNoise * turbAmount;
 
     let vorticity = calculateVorticity(p, vortices, time, bass);
@@ -193,7 +218,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let v = vortices[i];
         let d = p - v.center;
         let core = exp(-dot(d, d) / (v.coreRadius * v.coreRadius));
-        let ang = v.rotationDir * v.strength * core * 0.6 * vortexStrength;
+        // ── Idea 6: differential-rotation winding ──────────────────────
+        // An axisymmetric vortex carries each ring around by its own angular
+        // velocity (Lamb-Oseen: (1 - e^{-x^2}) / x^2, fastest at the axis), so
+        // straight edges are wound into spiral arms. Windowed to stay local.
+        let x2 = max(dot(d, d) / (v.coreRadius * v.coreRadius), 1e-4);
+        let omega = (1.0 - exp(-x2)) / x2 * exp(-x2 / 16.0);
+        let pulse = 1.0 + 0.1 * sin(time * 2.0 + f32(i)) + 0.1 * bass;
+        let wind = (v.strength / strengthScale) * omega * 2.2 * vortexStrength * pulse;
+        let ang = v.rotationDir * (v.strength * core * 0.6 * vortexStrength + wind);
         let cs = cos(ang);
         let sn = sin(ang);
         displaced = displaced + (vec2<f32>(cs * d.x - sn * d.y, sn * d.x + cs * d.y) - d);
@@ -209,8 +242,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Idea 3: the funnel surface refracts the image toward each drain.
     let dimple = dimpleField(p, vortices, strengthScale);
-    let dimpleDepth = dimple.x;
-    displaced = displaced + dimple.yz * coreScale * coreScale * 0.35 * vortexStrength;
+    let dimpleDepth = dimple.depth;
+    displaced = displaced + dimple.grad * coreScale * coreScale * 0.35 * vortexStrength;
+    // Turbulence slider: broken water in the sampled picture, not only in the
+    // velocity (alone that moved the image by a fraction of a pixel).
+    displaced = displaced + turbulenceNoise * turbulence * turbulence * 0.07 * (1.0 + treble * 0.2) * flowMask;
 
     let finalUV = displaced * toUV;
     let safeUV = clamp(finalUV, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -250,9 +286,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ── Idea 2: funnel caustic ─────────────────────────────────────────
     // The dimple slope focuses a cool ring on the shoulder, off the throat.
-    let slopeMag = length(dimple.yz);
-    let ring = smoothstep(0.15, 0.9, slopeMag) * exp(-max(slopeMag - 1.4, 0.0) * 0.8);
+    // The slope passes through the same band again inside a core, which drew a
+    // pinprick ring on every axis: only the outer shoulder carries the ring.
+    let slopeMag = dimple.slope;
+    let ring = smoothstep(0.15, 0.9, slopeMag) * exp(-max(slopeMag - 1.4, 0.0) * 0.8) * dimple.outside;
     col = col + vec3<f32>(0.72, 0.84, 1.0) * ring * 0.28 * vortexStrength * (1.0 - 0.45 * smoothstep(0.2, 1.2, throat));
+
+    // ── Idea 7: funnel-wall light ──────────────────────────────────────
+    // The dimple is a surface: its slope gives a normal. One key light from the
+    // upper left shades the near wall and draws a thin glint along the far one.
+    let normal = normalize(vec3<f32>(dimple.grad * coreScale * vortexStrength * 1.2, 1.0));
+    let keyDir = normalize(vec3<f32>(-0.40, -0.47, 0.79));
+    col = col * (1.0 + 0.55 * (dot(normal, keyDir) - keyDir.z));
+    col = col + vec3<f32>(0.80, 0.90, 1.0) * dimple.glint * 0.065
+        * smoothstep(0.0, 0.35, vortexStrength);
 
     // ACES on display RGB only (negatives clamped inside acesToneMap).
     let display = acesToneMap(col * 1.1);

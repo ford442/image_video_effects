@@ -13,7 +13,7 @@
     "cosmic",
     "hubble"
   ],
-  "description": "Golden-angle phyllotaxis spiral where each floret is a star in a galaxy. Vogel's formula arranges hundreds of stars with Hubble palette colors, Lin-Shu density waves, 3D perspective projection, and depth-of-field Gaussian rendering.",
+  "description": "Golden-angle phyllotaxis spiral where each floret is a star in a galaxy. Vogel's formula arranges hundreds of stars with Hubble palette colors, Lin-Shu density waves, 3D perspective projection, and depth-of-field Gaussian rendering. A golden-angle halo of globular clusters turns around the disk, and supernovae flash with Airy disc and diffraction spikes before their light echo sweeps through the dust lanes.",
   "workgroup_size": [
     16,
     16,

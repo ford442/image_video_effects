@@ -2,7 +2,7 @@
   "id": "tesseract-fold",
   "name": "Tesseract Fold",
   "url": "shaders/tesseract-fold.wgsl",
-  "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha.",
+  "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha. The far cell of the hypercube shows as a dim lattice through the near panes, and soldered beads sit where the cames cross.",
   "updated": true,
   "params": [
     {

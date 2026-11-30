@@ -587,7 +587,7 @@
       "history": []
     },
     "cosmic-web-structure": {
-      "hash": "6bb325b2c2183716",
+      "hash": "8f5662a25b507c06",
       "history": [
         {
           "event": "upgraded",
@@ -596,6 +596,14 @@
           "prev_hash": "93a964d93bfd1986",
           "commit": "98352d8f",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "8f5662a25b507c06",
+          "prev_hash": "6bb325b2c2183716",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -1334,7 +1342,7 @@
       ]
     },
     "gen-raptor-mini-flow": {
-      "hash": "d56d59094a39601d",
+      "hash": "0c91addc369568ba",
       "history": [
         {
           "event": "upgraded",
@@ -1343,11 +1351,19 @@
           "prev_hash": "00a299f444259ff0",
           "commit": "673d780a",
           "note": "2026-11-20 sonnet/batch-46 gravitational/flow/dispersion ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-20-sonnet-batch-46/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "0c91addc369568ba",
+          "prev_hash": "d56d59094a39601d",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
     "gen-singularity-forge-blackbody": {
-      "hash": "4526175fd253d0af",
+      "hash": "4403fceb516de0ce",
       "history": [
         {
           "event": "upgraded",
@@ -1356,6 +1372,14 @@
           "prev_hash": "00df0de1b8cdda8f",
           "commit": "d2c5400",
           "note": "2026-10-27 thermal and cosmic shader upgrades; ideas and feedback packing documented in shader headers"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "4403fceb516de0ce",
+          "prev_hash": "4526175fd253d0af",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
@@ -1639,7 +1663,7 @@
       ]
     },
     "hyperbolic-dreamweaver-julia": {
-      "hash": "beac411761c25c99",
+      "hash": "9d059038ccf67bf3",
       "history": [
         {
           "event": "upgraded",
@@ -1648,6 +1672,14 @@
           "prev_hash": "7de5eaac65b4932d",
           "commit": "00db5f72",
           "note": "2026-11-01 sonnet batch 15 fractal-set ten (claude) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-15/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "9d059038ccf67bf3",
+          "prev_hash": "beac411761c25c99",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
@@ -4093,7 +4125,7 @@
       ]
     },
     "complex-exponent-warp": {
-      "hash": "82f4db94c3d72ea4",
+      "hash": "18438879a96d8eaa",
       "history": [
         {
           "event": "upgraded",
@@ -4102,6 +4134,14 @@
           "prev_hash": "307643c3ee3ed1db",
           "commit": "b03fc53e",
           "note": "2026-10-19 retro-math-eight (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-retro-math-eight/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "18438879a96d8eaa",
+          "prev_hash": "82f4db94c3d72ea4",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -4239,7 +4279,7 @@
       ]
     },
     "fractal-image-surf": {
-      "hash": "00ccdfb1ddd9ddab",
+      "hash": "6457678ba524adfb",
       "history": [
         {
           "event": "upgraded",
@@ -4248,6 +4288,14 @@
           "prev_hash": "ba48f288d31ce90e",
           "commit": "561dd256",
           "note": "2026-10-27 cursor/batch-15 polar, fractal, and perspective (grok) — docs/agents/swarm-outputs/grok-2026-10-27-batch-15/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "6457678ba524adfb",
+          "prev_hash": "00ccdfb1ddd9ddab",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -4656,7 +4704,7 @@
       ]
     },
     "pixel-sort-glitch": {
-      "hash": "4c80bcbc199c6037",
+      "hash": "9ca2762a909088bf",
       "history": [
         {
           "event": "upgraded",
@@ -4665,6 +4713,14 @@
           "prev_hash": "4e40f7120b550f42",
           "commit": "3b52830b",
           "note": "2026-11-09 opus/batch-25 scan/CRT/glitch ten (Claude Opus) — agents/swarm-outputs/claude-2026-11-09-opus-batch-25"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "9ca2762a909088bf",
+          "prev_hash": "4c80bcbc199c6037",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -4782,7 +4838,7 @@
       ]
     },
     "radial-rgb": {
-      "hash": "d17efb4828551c02",
+      "hash": "95cd4daa02913f98",
       "history": [
         {
           "event": "upgraded",
@@ -4799,6 +4855,14 @@
           "prev_hash": "ce985fd7a38b25f7",
           "commit": "9b2eeba8",
           "note": "2026-11-22 sonnet/batch-55 ink/fabric/lattice/optical-distortion ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-55"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "95cd4daa02913f98",
+          "prev_hash": "d17efb4828551c02",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
@@ -5038,7 +5102,7 @@
       ]
     },
     "vortex": {
-      "hash": "fd028228044e9438",
+      "hash": "fce98d40d2035cda",
       "history": [
         {
           "event": "upgraded",
@@ -5047,6 +5111,14 @@
           "prev_hash": "8e25618533d7c567",
           "commit": "c88e6085",
           "note": "2026-10-26 liquid ten (grok) — docs/agents/swarm-outputs/grok-2026-10-26-liquid-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "fce98d40d2035cda",
+          "prev_hash": "fd028228044e9438",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -6994,7 +7066,7 @@
       ]
     },
     "gen-cyber-organic-void-mycelium-pulsar": {
-      "hash": "a64450434e8ea870",
+      "hash": "25d76212558d92ad",
       "history": [
         {
           "event": "upgraded",
@@ -7003,6 +7075,14 @@
           "prev_hash": "62535b270d140810",
           "commit": "7090e0e2",
           "note": "2026-10-12 union of uncommitted October shader upgrade passes onto origin/main"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "25d76212558d92ad",
+          "prev_hash": "a64450434e8ea870",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -8395,7 +8475,7 @@
       ]
     },
     "gen-fractal-neuro-mycelium-lattice": {
-      "hash": "440459aea0cf419e",
+      "hash": "692d378f10dbb830",
       "history": [
         {
           "event": "upgraded",
@@ -8404,6 +8484,14 @@
           "prev_hash": "47edf63c619a1efd",
           "commit": "f17da9d0",
           "note": "2026-10-10 fractal/flame/glass ten, second pass (claude) - agents/swarm-outputs/claude-2026-10-10-fractal-flame-glass-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "692d378f10dbb830",
+          "prev_hash": "440459aea0cf419e",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -9318,8 +9406,17 @@
       ]
     },
     "gen-koch-snowflake-storm": {
-      "hash": "19eedeadc073dfd5",
-      "history": []
+      "hash": "b895c93997fe5267",
+      "history": [
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "b895c93997fe5267",
+          "prev_hash": "19eedeadc073dfd5",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
+        }
+      ]
     },
     "gen-kryonic-quantum-aether-fractal-core": {
       "hash": "677a35a8d8d804dd",
@@ -9971,7 +10068,7 @@
       ]
     },
     "gen-magnetic-storm": {
-      "hash": "4026ccd0589ac979",
+      "hash": "8e33f006eace345e",
       "history": [
         {
           "event": "upgraded",
@@ -9988,6 +10085,14 @@
           "prev_hash": "4fe401a816a674d0",
           "commit": "98352d8f",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "8e33f006eace345e",
+          "prev_hash": "4026ccd0589ac979",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -10492,7 +10597,7 @@
       ]
     },
     "gen-neuro-kinetic-bloom": {
-      "hash": "d8f0602de4c33c43",
+      "hash": "560b6d91c513ab14",
       "history": [
         {
           "event": "upgraded",
@@ -10509,6 +10614,14 @@
           "prev_hash": "eba2ba1455d09c02",
           "commit": "8b35ba3b",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "560b6d91c513ab14",
+          "prev_hash": "d8f0602de4c33c43",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -10665,7 +10778,7 @@
       ]
     },
     "gen-phyllotaxis-galaxy-spiral": {
-      "hash": "b8475d9f093e6ab3",
+      "hash": "82eaf21873bfaba9",
       "history": [
         {
           "event": "upgraded",
@@ -10682,6 +10795,14 @@
           "prev_hash": "754366ed2509b87f",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "82eaf21873bfaba9",
+          "prev_hash": "b8475d9f093e6ab3",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -11298,7 +11419,7 @@
       ]
     },
     "gen-quantum-mycelial-neural-web": {
-      "hash": "0c8916571672292d",
+      "hash": "e5b9b3adae5c8381",
       "history": [
         {
           "event": "upgraded",
@@ -11307,6 +11428,14 @@
           "prev_hash": "46bdfc1f46f2f4c0",
           "commit": "dae6a8f4",
           "note": "2026-10-31 sonnet/batch-04 neural/synapse/mycelial/dendrite ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-10-31-sonnet-batch-04"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "e5b9b3adae5c8381",
+          "prev_hash": "0c8916571672292d",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -11456,7 +11585,7 @@
       ]
     },
     "gen-radiant-quantum-crystalline-forge": {
-      "hash": "8a31e2050a1a3310",
+      "hash": "c12d81457d37beb3",
       "history": [
         {
           "event": "upgraded",
@@ -11465,6 +11594,14 @@
           "prev_hash": "2a20d4cb317ac03c",
           "commit": "01eef824",
           "note": "2026-11-08 sonnet/batch-22 glass creature & relic ten (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-08-sonnet-batch-22"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "c12d81457d37beb3",
+          "prev_hash": "8a31e2050a1a3310",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -11713,7 +11850,7 @@
       ]
     },
     "gen-sentient-holographic-neuro-lace-matrix": {
-      "hash": "caf2dfc3a1a8d3f4",
+      "hash": "de1123e08d2b5e70",
       "history": [
         {
           "event": "upgraded",
@@ -11730,6 +11867,14 @@
           "prev_hash": "36fa4dbb9c364d26",
           "commit": "01eef824",
           "note": "2026-11-08 sonnet/batch-22 glass creature & relic ten (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-08-sonnet-batch-22"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "de1123e08d2b5e70",
+          "prev_hash": "caf2dfc3a1a8d3f4",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -11805,7 +11950,7 @@
       ]
     },
     "gen-showcase-crystalline-pulse": {
-      "hash": "54eef20352114237",
+      "hash": "89eb15c09178e945",
       "history": [
         {
           "event": "upgraded",
@@ -11814,6 +11959,14 @@
           "prev_hash": "2591730920d729c5",
           "commit": "a73847ae",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "89eb15c09178e945",
+          "prev_hash": "54eef20352114237",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -13287,7 +13440,7 @@
       ]
     },
     "mycelium-network": {
-      "hash": "1c26452977e1153d",
+      "hash": "a0c1f5049165562e",
       "history": [
         {
           "event": "upgraded",
@@ -13296,6 +13449,14 @@
           "prev_hash": "5d80dbecc3d9a859",
           "commit": "98352d8f",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "a0c1f5049165562e",
+          "prev_hash": "1c26452977e1153d",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -13528,7 +13689,7 @@
       ]
     },
     "spec-quaternion-julia": {
-      "hash": "a6d030ea5ab30796",
+      "hash": "e1405ce012157e1f",
       "history": [
         {
           "event": "upgraded",
@@ -13537,6 +13698,14 @@
           "prev_hash": "ff8db6958f2bb08e",
           "commit": "00db5f72",
           "note": "2026-11-01 sonnet batch 15 fractal-set ten (claude) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-15/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "e1405ce012157e1f",
+          "prev_hash": "a6d030ea5ab30796",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -13627,7 +13796,7 @@
       ]
     },
     "tornado-vortex": {
-      "hash": "4457875168311d3f",
+      "hash": "f00dfc3974839114",
       "history": [
         {
           "event": "upgraded",
@@ -13636,6 +13805,14 @@
           "prev_hash": "fd6940d2881ec2ac",
           "commit": "c88e6085",
           "note": "2026-10-26 liquid ten (grok) — docs/agents/swarm-outputs/grok-2026-10-26-liquid-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "f00dfc3974839114",
+          "prev_hash": "4457875168311d3f",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -13737,7 +13914,7 @@
       ]
     },
     "crystal-mosaic": {
-      "hash": "71279fae2c3c621d",
+      "hash": "b5e29531b6653dec",
       "history": [
         {
           "event": "upgraded",
@@ -13754,6 +13931,14 @@
           "prev_hash": "0d9b9c9f9f0a5147",
           "commit": "67bc2312",
           "note": "2026-11-09 sonnet/batch-25 optical crystal/glass/bead/lens/frost ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-25"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "b5e29531b6653dec",
+          "prev_hash": "71279fae2c3c621d",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -14071,7 +14256,7 @@
       ]
     },
     "hyb-chromatic-circuit": {
-      "hash": "8396964b8e0a5dd8",
+      "hash": "08641239e3b62287",
       "history": [
         {
           "event": "upgraded",
@@ -14088,6 +14273,14 @@
           "prev_hash": "aac630f8e0115439",
           "commit": "62680da7",
           "note": "2026-11-20 sonnet/batch-47 chromatic/temporal/field/brush ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-20-sonnet-batch-47/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "08641239e3b62287",
+          "prev_hash": "8396964b8e0a5dd8",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -14995,7 +15188,7 @@
       ]
     },
     "conv-structure-tensor-flow": {
-      "hash": "1aef09071401076b",
+      "hash": "61d806851d917f3e",
       "history": [
         {
           "event": "upgraded",
@@ -15012,6 +15205,14 @@
           "prev_hash": "5e8deb1181d9a340",
           "commit": "673d780a",
           "note": "2026-11-20 sonnet/batch-46 gravitational/flow/dispersion ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-20-sonnet-batch-46/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "61d806851d917f3e",
+          "prev_hash": "1aef09071401076b",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -15087,7 +15288,7 @@
       ]
     },
     "crystalline-shatter": {
-      "hash": "13ff76e52a98f534",
+      "hash": "ac2cafebc400eab3",
       "history": [
         {
           "event": "upgraded",
@@ -15104,6 +15305,14 @@
           "prev_hash": "f62e04844a68cc83",
           "commit": "67bc2312",
           "note": "2026-11-09 sonnet/batch-25 optical crystal/glass/bead/lens/frost ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-25"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "ac2cafebc400eab3",
+          "prev_hash": "13ff76e52a98f534",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
@@ -15631,7 +15840,7 @@
       ]
     },
     "magnetic-chroma": {
-      "hash": "6a611af1b3f1f657",
+      "hash": "2a56d973e07972e2",
       "history": [
         {
           "event": "upgraded",
@@ -15648,6 +15857,14 @@
           "prev_hash": "adceef6d0b0416fb",
           "commit": "7d29bf79",
           "note": "2026-11-09 sonnet/batch-24 spectral colour fields, fabric textures and cyber ripples (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-24"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "2a56d973e07972e2",
+          "prev_hash": "6a611af1b3f1f657",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
@@ -16143,7 +16360,7 @@
       ]
     },
     "spec-cooperative-edge-linking": {
-      "hash": "77fee80473858858",
+      "hash": "c1ce5430618d2ad6",
       "history": [
         {
           "event": "upgraded",
@@ -16160,6 +16377,14 @@
           "prev_hash": "599091d96f2fd316",
           "commit": "e85af502",
           "note": "2026-11-09 opus/batch-24 (Claude Opus) — agents/swarm-outputs/claude-2026-11-09-opus-batch-24"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "c1ce5430618d2ad6",
+          "prev_hash": "77fee80473858858",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -16232,7 +16457,7 @@
       ]
     },
     "tesseract-fold": {
-      "hash": "c1049df41ee1eb35",
+      "hash": "0961b728e658c387",
       "history": [
         {
           "event": "upgraded",
@@ -16249,6 +16474,14 @@
           "prev_hash": "5dd4aec79faa02f6",
           "commit": "06f35ebe",
           "note": "2026-11-08 sonnet/batch-21 depth/parallax/tunnels/labyrinths ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-08-sonnet-batch-21"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "0961b728e658c387",
+          "prev_hash": "c1049df41ee1eb35",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -16434,8 +16667,17 @@
       ]
     },
     "anamorphic-flare": {
-      "hash": "93a2712f22dd73b8",
-      "history": []
+      "hash": "bcf47876fb824c19",
+      "history": [
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "bcf47876fb824c19",
+          "prev_hash": "93a2712f22dd73b8",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
+        }
+      ]
     },
     "ascii-decode": {
       "hash": "8a03aa47fd8c0e7b",
@@ -16786,7 +17028,7 @@
       ]
     },
     "crystal-illuminator": {
-      "hash": "94e6483d6b1bc7a5",
+      "hash": "16d5111c66d50096",
       "history": [
         {
           "event": "upgraded",
@@ -16803,11 +17045,19 @@
           "prev_hash": "8ddeba0df63dca39",
           "commit": "67bc2312",
           "note": "2026-11-09 sonnet/batch-25 optical crystal/glass/bead/lens/frost ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-25"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "16d5111c66d50096",
+          "prev_hash": "94e6483d6b1bc7a5",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
     "crystal-refraction": {
-      "hash": "46a3edce7b69d654",
+      "hash": "55f2d3e96ec2c46f",
       "history": [
         {
           "event": "upgraded",
@@ -16824,6 +17074,14 @@
           "prev_hash": "8cae4364bfa59948",
           "commit": "fe815095",
           "note": "2026-11-09 sonnet/batch-26 (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-26"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "55f2d3e96ec2c46f",
+          "prev_hash": "46a3edce7b69d654",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -18864,7 +19122,7 @@
       ]
     },
     "pixel-explode": {
-      "hash": "70f1b8d044ff80dc",
+      "hash": "625559c14f6dcd6e",
       "history": [
         {
           "event": "upgraded",
@@ -18881,6 +19139,14 @@
           "prev_hash": "ee737d3dc81843b7",
           "commit": "561dd256",
           "note": "2026-10-26 cursor/batch-12 ripple, ink, gravity, particle (grok) — docs/agents/swarm-outputs/grok-2026-10-26-batch-12/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "625559c14f6dcd6e",
+          "prev_hash": "70f1b8d044ff80dc",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -19955,7 +20221,7 @@
       ]
     },
     "volumetric-depth-zoom": {
-      "hash": "73e0470affa68d77",
+      "hash": "a3e562a91d12e06a",
       "history": [
         {
           "event": "upgraded",
@@ -19972,6 +20238,14 @@
           "prev_hash": "a066ff970e7ef5d7",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "a3e562a91d12e06a",
+          "prev_hash": "73e0470affa68d77",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
@@ -21024,7 +21298,7 @@
       ]
     },
     "optical-flow-tracer": {
-      "hash": "cdae91ff760f0531",
+      "hash": "c9e9f57a012149b8",
       "history": [
         {
           "event": "upgraded",
@@ -21041,6 +21315,14 @@
           "prev_hash": "54000e921d00dcac",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "hygiene",
+          "date": "2026-11-29T21:18:28.108Z",
+          "hash": "c9e9f57a012149b8",
+          "prev_hash": "cdae91ff760f0531",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/ (ACES on display + inverse history decode)"
         }
       ]
     },
@@ -21194,7 +21476,7 @@
       ]
     },
     "spatio-temporal-3d-conv": {
-      "hash": "e40b4243de257b59",
+      "hash": "e73a0c715e1a1f9b",
       "history": [
         {
           "event": "upgraded",
@@ -21203,6 +21485,14 @@
           "prev_hash": "7fb0bf5c5acdeb77",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "e73a0c715e1a1f9b",
+          "prev_hash": "e40b4243de257b59",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },
@@ -21265,7 +21555,7 @@
       ]
     },
     "temporal-frequency-decomposition": {
-      "hash": "440ed6f160e2a9d5",
+      "hash": "ddb0474596bdda05",
       "history": [
         {
           "event": "upgraded",
@@ -21274,6 +21564,14 @@
           "prev_hash": "547aaa9b4e04233c",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:50:28.984Z",
+          "hash": "ddb0474596bdda05",
+          "prev_hash": "440ed6f160e2a9d5",
+          "commit": "676bb857",
+          "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
         }
       ]
     },
@@ -24115,7 +24413,7 @@
       ]
     },
     "gen-luminescent-singularity-loom": {
-      "hash": "ce5a739cc65a57d1",
+      "hash": "dd429e23d62e18f9",
       "history": [
         {
           "event": "added",
@@ -24131,11 +24429,19 @@
           "prev_hash": "5f53ed2a4b1586b7",
           "commit": "98352d8f",
           "note": "2026-11-19 zoom/weave ten (grok) — docs/agents/swarm-outputs/grok-2026-11-19-zoom-weave-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:18:27.467Z",
+          "hash": "dd429e23d62e18f9",
+          "prev_hash": "ce5a739cc65a57d1",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
         }
       ]
     },
     "gen-quantum-resonance-lattice": {
-      "hash": "ec3c72538e3b9613",
+      "hash": "31b313c4ffe84cce",
       "history": [
         {
           "event": "added",
@@ -24151,6 +24457,14 @@
           "prev_hash": "980942bea701ebbe",
           "commit": "99d40279",
           "note": "2026-11-08 sonnet/batch-20 (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-08-sonnet-batch-20"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T18:35:32.879Z",
+          "hash": "31b313c4ffe84cce",
+          "prev_hash": "ec3c72538e3b9613",
+          "commit": "ab23d78c",
+          "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
         }
       ]
     },
@@ -24211,7 +24525,7 @@
       ]
     },
     "gen-acoustic-obsidian-resonator": {
-      "hash": "7c67cfba7756f8b4",
+      "hash": "9844e32aad5558d6",
       "history": [
         {
           "event": "added",
@@ -24235,6 +24549,14 @@
           "prev_hash": "abc10cc5b3cccf7c",
           "commit": "a754f23b",
           "note": "2026-11-15 sonnet/batch-39 obsidian trim round (claude sonnet) — agents/swarm-outputs/claude-2026-11-15-sonnet-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T22:32:54.751Z",
+          "hash": "9844e32aad5558d6",
+          "prev_hash": "7c67cfba7756f8b4",
+          "commit": "2cc2164c",
+          "note": "2026-11-29 sonnet/batch-62 pixel explode and sort, neuro-lace, fractal surf, phyllotaxis; ACES on spatio-temporal-3d-conv (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-62/"
         }
       ]
     },

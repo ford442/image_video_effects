@@ -1522,7 +1522,7 @@
   {
     "id": "conv-structure-tensor-flow",
     "name": "Structure Tensor Flow",
-    "description": "Computes structure tensor, extracts eigenvectors for dominant texture orientation, and visualizes flow via Line Integral Convolution. RGBA32FLOAT packs eigenvector components, coherency, and LIC intensity. Mouse creates vortices in the flow field. Streak length follows coherency and re-orients at the midpoint so lines bend along curved contours; orientation hue is pi-periodic (no seam on horizontal structure).",
+    "description": "Computes structure tensor, extracts eigenvectors for dominant texture orientation, and visualizes flow via Line Integral Convolution. RGBA32FLOAT packs eigenvector components, coherency, and LIC intensity. Mouse creates vortices in the flow field. Streak length follows coherency and re-orients at the midpoint so lines bend along curved contours; orientation hue is pi-periodic (no seam on horizontal structure). Noise-seeded brush fibres run along each streamline, and a flow-aligned difference of Gaussians inks coherent contours.",
     "url": "shaders/conv-structure-tensor-flow.wgsl",
     "features": [
       "advanced-convolution",
@@ -1750,7 +1750,7 @@
     "name": "Crystalline Shatter",
     "url": "shaders/crystalline-shatter.wgsl",
     "category": "image",
-    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter.",
+    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer.",
     "tags": [
       "crystal",
       "shatter",
@@ -3132,7 +3132,7 @@
       "depth-aware",
       "upgraded-rgba"
     ],
-    "description": "Per-channel RK2 field-line advection around an N/S pole pair at the cursor, with compass hue that maps field angle to the hue wheel. Chromatic dispersion and neon glow.",
+    "description": "Per-channel RK2 field-line advection around an N/S pole pair at the cursor, with compass hue that maps field angle to the hue wheel. Chromatic dispersion and neon glow. Dipole flux lines trace the field from north to south pole with travelling pulses, and a colour-purity error swaps channels in bands where the field is strong.",
     "params": [
       {
         "id": "field_strength",
@@ -4370,7 +4370,7 @@
     "id": "spec-cooperative-edge-linking",
     "name": "Cooperative Edge Linking",
     "url": "shaders/spec-cooperative-edge-linking.wgsl",
-    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects.",
+    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects. Canny-style hysteresis keeps faint continuations of strong contours (Link Radius lowers the weak threshold), each edge is shaded lighter on its bright side and deeper on its dark side, and Edge Glow also scales chain colour.",
     "tags": [
       "edge-detection",
       "edge-linking",
@@ -4662,7 +4662,7 @@
     "id": "tesseract-fold",
     "name": "Tesseract Fold",
     "url": "shaders/tesseract-fold.wgsl",
-    "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha.",
+    "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha. The far cell of the hypercube shows as a dim lattice through the near panes, and soldered beads sit where the cames cross.",
     "updated": true,
     "params": [
       {

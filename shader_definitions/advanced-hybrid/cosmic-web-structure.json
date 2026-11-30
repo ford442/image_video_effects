@@ -2,7 +2,7 @@
   "id": "cosmic-web-structure",
   "name": "Cosmic Web Structure",
   "url": "shaders/cosmic-web-structure.wgsl",
-  "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density.",
+  "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them.",
   "tags": [
     "voronoi-filaments",
     "structure-tensor",
