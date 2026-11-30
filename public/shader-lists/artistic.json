@@ -3469,7 +3469,7 @@
       1
     ],
     "supportsDepth": true,
-    "description": "5 depth layers with parallax displacement. Each layer has independent alpha for occlusion. Atmospheric perspective and depth of field. The cursor is the viewer's head: slices shear against it around the focus plane, and nearer slabs cast a contact shadow on farther ones. Mist drifts on glass panes between the slices, hidden behind nearer slabs (density follows Fog), and the head lamp at the pointer lights the facing rims of nearer slabs.",
+    "description": "5 depth layers with parallax displacement. Each layer has independent alpha for occlusion. Atmospheric perspective and depth of field. The cursor is the viewer's head: slices shear against it around the focus plane, and nearer slabs cast a contact shadow on farther ones. Mist drifts on glass panes between the slices, hidden behind nearer slabs (density follows Fog), and the head lamp at the pointer lights the facing rims of nearer slabs. A sheet of ripple glass under the nearest slice makes everything behind it waver, and nearer slabs show a cut-card edge face toward the zoom centre.",
     "tags": [
       "parallax",
       "depth",

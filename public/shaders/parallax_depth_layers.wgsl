@@ -2,9 +2,9 @@
 //  Parallax Layers RGBA
 //  Category: artistic
 //  Features: rgba, parallax, depth-layers, alpha-occlusion, dof, atmospheric, audio-reactive, mouse-driven
-//  Upgraded: 2026-06-28, 2026-11-08, 2026-11-22, 2026-11-28
+//  Upgraded: 2026-06-28, 2026-11-08, 2026-11-22, 2026-11-28, 2026-11-30
 //  By: Codex
-//  Ideas: slab occlusion with disocclusion fill (front-to-back over); seamless dolly crossfade (two zoom phases); rack-focus slice defocus (focus plane under the cursor); Beer-Lambert aerial perspective (§12.2F); multiplane head-parallax shear (pointer-driven, pivoted on the focus plane); head-lamp contact shadow (nearer slabs shade the farther slice radially away from the cursor); multiplane mist cels (three drifting fog panes between the slices, hidden behind nearer slabs, density = Fog); head-lamp rim catch (the lamp-facing edges of nearer slabs light up warm, opposite their contact shadows)
+//  Ideas: slab occlusion with disocclusion fill (front-to-back over); seamless dolly crossfade (two zoom phases); rack-focus slice defocus (focus plane under the cursor); Beer-Lambert aerial perspective (§12.2F); multiplane head-parallax shear (pointer-driven, pivoted on the focus plane); head-lamp contact shadow (nearer slabs shade the farther slice radially away from the cursor); multiplane mist cels (three drifting fog panes between the slices, hidden behind nearer slabs, density = Fog); head-lamp rim catch (the lamp-facing edges of nearer slabs light up warm, opposite their contact shadows); ripple glass under the top level (a creeping sheet of ridged glass bends every cel photographed through it, while the nearest cel stays steady); cut-card side walls (the two front cels show its cut edge face toward the dolly's vanishing point, lamp-lit paper core over a shaded backing)
 //  A packing: display RGBA (A = the presented, ACES-mapped writeTexture colour + volumetric alpha; C is not read, so A is only a mirror)
 //  Rescue: the layer stack never reached the output at HEAD (baseColor unused); chroma was bass-as-uv-offset; edge glow polarity was inverted.
 //  Rescue 2026-11-28: edge glow / contact shadow jumped between zoom phases at the crossfade midpoint (now blended); magnified depth was point-sampled and stair-stepped (now bilinear via textureGather).
@@ -167,11 +167,14 @@ struct EdgeTerms {
     grad: f32,
     shadow: f32,
     rim: f32,
+    wallLit: f32,
+    wallDark: f32,
 }
 
-// Every silhouette term of ONE dolly phase: edge gradient, head-lamp contact shadow and rim catch.
-// centre is depthBilinear(uvD), already sampled for this slice.
-fn edgeTerms(uvD: vec2<f32>, centre: vec3<f32>, zf: f32, lampDir: vec2<f32>, dim: vec2<f32>) -> EdgeTerms {
+// Every silhouette term of ONE dolly phase: edge gradient, head-lamp contact shadow, rim catch and card
+// side wall. centre is depthBilinear(uvD), already sampled for this slice; vp is the dolly's centre.
+fn edgeTerms(uvD: vec2<f32>, centre: vec3<f32>, zf: f32, lampDir: vec2<f32>, vp: vec2<f32>, dim: vec2<f32>,
+             cut: bool) -> EdgeTerms {
     // (HEAD) depth-gradient edge, measured on the slice's OWN zoomed sample (HEAD read it at the
     // unzoomed uv, which would draw rings at the original silhouettes on top of the zoomed
     // picture). One screen pixel in zoomed space = 1 / zoom source texels.
@@ -189,7 +192,23 @@ fn edgeTerms(uvD: vec2<f32>, centre: vec3<f32>, zf: f32, lampDir: vec2<f32>, dim
     // pixel is the lamp-facing rim of a nearer slab, so the lamp catches it. Reuses the shadow probe.
     let rim = smoothstep(0.05, 0.22, gO - gC);
 
-    return EdgeTerms(length(centre.yz) / zf, smoothstep(0.05, 0.22, gC - gO), rim);
+    // ── Idea 10: cut-card side walls ───────────────────────────────
+    // Each front cel is a cut card with thickness. Seen in perspective from the dolly's vanishing point, its
+    // edge face reaches from the silhouette toward that point, longer the farther the edge is from it.
+    // A pixel is on the face if the map a fraction farther from the point is clearly nearer. The step is
+    // proportional to (uvD - vp), so the screen thickness holds at every dolly phase. Two probes split
+    // the face into the lit paper core next to the card and the shaded backing behind it.
+    var lit = 0.0;
+    var dark = 0.0;
+    if (cut) { // the two front cels carry it; they cover most of what the farther three would show
+        let out1 = uvD - vp;
+        let g1 = depthBilinear(uvD + out1 * 0.06, dim).x;
+        let g2 = depthBilinear(uvD + out1 * 0.14, dim).x;
+        lit = smoothstep(0.06, 0.13, gC - g1);
+        dark = smoothstep(0.06, 0.13, gC - g2) * (1.0 - lit);
+    }
+
+    return EdgeTerms(length(centre.yz) / zf, smoothstep(0.05, 0.22, gC - gO), rim, lit, dark);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -244,6 +263,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lampDir = toHead / max(headDist, 0.001);
     let reach = 1.0 - 0.6 * smoothstep(0.15, 0.9, headDist);
 
+    // ── Idea 9: ripple glass under the top level ───────────────────
+    // Multiplane stands slid a sheet of rippled glass between two levels to make water and air shimmer.
+    // Here it lies under the nearest cel, which stays rock steady while every cel photographed through
+    // it bends. The ridges run roughly level, wander and creep; the bend is added in screen space before
+    // the dolly divide, so it keeps one size at every zoom. Three sines per pixel, no extra taps.
+    let ridge = uv.y * 30.0 + 1.4 * sin(uv.x * 5.0 + time * 0.23) - time * 1.0;
+    let glassBend = vec2<f32>(sin(ridge), 0.3 * sin(ridge * 0.57 + uv.x * 8.0)) * 0.0065;
+
     for (var i: i32 = 0; i < 5; i = i + 1) {
         let layerDepth_1 = f32(i) / 4.0;
         let layerSpeed = mix(u.zoom_params.x, u.zoom_params.y, layerDepth_1);
@@ -267,7 +294,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // the screen-space shift is the same at every dolly phase. Pointer at rest (0.5, 0.5) = no shear.
         let head = zoom_center - vec2<f32>(0.5);
         let shear = -head * 0.12 * (layerDepth_1 - focusDepth);
-        let flowUV = rotatedUV + jitter * 0.015 * layerDepth_1 + shear;
+        let underGlass = f32(min(i, 1)); // Idea 9 (apply): all but the top cel are seen through the glass
+        let flowUV = rotatedUV + jitter * 0.015 * layerDepth_1 + shear + glassBend * underGlass;
 
         // ── Idea 2: seamless dolly crossfade ───────────────────────────
         // HEAD zoomed each slice 1x -> 5x with fract() and snapped back to 1x (a visible pop per
@@ -317,19 +345,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         var sliceGrad = 0.0;
         var contactShadow = 0.0;
         var rim = 0.0;
+        var wallLit = 0.0;
+        var wallDark = 0.0;
         if (blendA > 0.0) {
-            let e = edgeTerms(uvA, depthA, 1.0 + f0 * 4.0, lampDir, depthDim);
+            let e = edgeTerms(uvA, depthA, 1.0 + f0 * 4.0, lampDir, zoom_center, depthDim, i < 2);
             sliceGrad += e.grad * blendA;
             contactShadow += e.shadow * blendA;
             rim += e.rim * blendA;
+            wallLit += e.wallLit * blendA;
+            wallDark += e.wallDark * blendA;
         }
         if (blendA < 1.0) {
-            let e = edgeTerms(uvB, depthB, 1.0 + f1 * 4.0, lampDir, depthDim);
+            let e = edgeTerms(uvB, depthB, 1.0 + f1 * 4.0, lampDir, zoom_center, depthDim, i < 2);
             sliceGrad += e.grad * (1.0 - blendA);
             contactShadow += e.shadow * (1.0 - blendA);
             rim += e.rim * (1.0 - blendA);
+            wallLit += e.wallLit * (1.0 - blendA);
+            wallDark += e.wallDark * (1.0 - blendA);
         }
         sliceCol = sliceCol * (1.0 - 0.55 * contactShadow);
+        // ── Idea 10 (apply): pale cut core facing the lamp, shaded backing behind it ──
+        sliceCol = mix(sliceCol, sliceCol * 0.35 + vec3<f32>(0.62, 0.5, 0.36) * (0.45 + 0.55 * reach), wallLit * 0.85);
+        sliceCol = mix(sliceCol, sliceCol * 0.28 + vec3<f32>(0.035, 0.022, 0.016), wallDark * 0.85);
         // ── Idea 8 (apply): warm lamp light, lifting the slab's own colour, weaker far from the lamp ──
         sliceCol += (sliceCol * 0.5 + vec3<f32>(0.36, 0.21, 0.07)) * (rim * reach);
 

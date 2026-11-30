@@ -6,8 +6,12 @@
 //  Chunks From: gen-alien-flora.wgsl, alpha-multi-state-ecosystem.wgsl
 //  Created: 2026-04-18
 //  Updated: 2026-05-31
-//  Upgraded: 2026-10-18, 2026-11-28
-//  Ideas: species-1 cap vs species-2 stem; toxin allelopathy ring in the soil; hygrophanous cap drying front (bass dries, mids re-wets); caespitose primordia flush around each stem base (resource + mids); guttation at the wet cap margin; mycorrhizal spokes in the soil
+//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30
+//  Ideas: species-1 cap vs species-2 stem; toxin allelopathy ring in the soil; hygrophanous cap drying front (bass dries, mids re-wets); caespitose primordia flush around each stem base (resource + mids); guttation at the wet cap margin; mycorrhizal spokes in the soil; foxfire gill light (luminous lamellae pooling on the soil and stem below each cap); pellucid-striate margin (gills show through the water-soaked rim)
+//  Fix (2026-11-30): the scene was upside down in Generative mode (HEAD flipped uv.y;
+//       the generative present already shows storage row 0 at the bottom); rays ended
+//       inside the caps and shaded a bright underside half-moon on every cap; caps were
+//       sliced / skipped across cell borders at high Vegetation Density.
 //  A packing: pre-ACES display RGBA; ACES on writeTexture
 //  By: Grok (audio-driven symbiosis + mouse as pollinator/disturber)
 // ═══════════════════════════════════════════════════════════════════
@@ -85,6 +89,33 @@ fn calculateThickness(d: f32, normal: vec3<f32>, p: vec3<f32>) -> f32 {
     return max(0.05, min(1.0, abs(inner_d - d) * 5.0));
 }
 
+// Cap radius, held inside its cell: only bites above ~0.8 Vegetation Density,
+// where the unclamped cap crossed the cell border and was sliced.
+fn capRadiusOf(rand: f32) -> f32 {
+    return min(1.0 + rand * 1.5, 0.4 * mix(16.0, 4.0, u.zoom_params.x));
+}
+
+// Lamellae of one cap in cap-local xz: 1 on a gill, 0 between. Alternate short
+// gills (lamellulae) fill the outer half. Integer count, so no atan2 seam; fades
+// to its mean once a gill period shrinks under a few pixels (`footprint`).
+fn lamellae(q: vec2<f32>, capR: f32, rand: f32, footprint: f32) -> f32 {
+    let count = floor(18.0 + rand * 10.0);
+    let r = length(q);
+    let phase = atan2(q.y, q.x) / 6.2831853 * count;
+    let main_g = 1.0 - smoothstep(0.12, 0.34, abs(fract(phase + 0.5) - 0.5));
+    let short_g = (1.0 - smoothstep(0.08, 0.26, abs(fract(phase) - 0.5))) * smoothstep(0.55, 0.72, r / capR);
+    let pxPerGill = 6.2831853 * r / count / max(footprint, 1e-4);
+    return mix(0.45, max(main_g, short_g * 0.8), smoothstep(2.0, 4.5, pxPerGill));
+}
+
+// View factor from a surface element to a parallel disc of radius R, a distance h
+// above it and d off its axis: how much of the glowing gill disc the point sees.
+fn discViewFactor(d: f32, h: f32, R: f32) -> f32 {
+    let s = h * h + d * d + R * R;
+    let root = sqrt(max(s * s - 4.0 * R * R * d * d, 1e-4));
+    return clamp(0.5 * (1.0 - (s - 2.0 * R * R) / root), 0.0, 1.0);
+}
+
 // Plant-local frame: swayed cell coordinates (xyz) and the cell's hash (w).
 fn plantFrame(p: vec3<f32>) -> vec4<f32> {
     let density = mix(16.0, 4.0, u.zoom_params.x);
@@ -122,9 +153,14 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let p_stem = q - vec3<f32>(0.0, stemHeight * 0.5, 0.0);
     let stem = sdCappedCylinder(p_stem, stemHeight * 0.5, stemRadius);
 
-    let capRadius = 1.0 + rand * 1.5;
+    let capRadius = capRadiusOf(rand);
     let p_cap = q - vec3<f32>(0.0, stemHeight, 0.0);
-    let d_cap_sphere = length(p_cap * vec3<f32>(1.0, 2.0, 1.0)) - capRadius;
+    // Ellipsoid distance (radii R, R/2, R). The former length(p * (1,2,1)) - R
+    // overestimated up to 2x, so rays ended inside the cap.
+    let capRadii = vec3<f32>(capRadius, capRadius * 0.5, capRadius);
+    let k0 = length(p_cap / capRadii);
+    let k1 = length(p_cap / (capRadii * capRadii));
+    let d_cap_sphere = k0 * (k0 - 1.0) / max(k1, 1e-5);
     let d_cap_cut = max(d_cap_sphere, -p_cap.y);
     let cap = d_cap_cut;
 
@@ -160,6 +196,11 @@ fn map(p: vec3<f32>) -> vec2<f32> {
         d = d_pin;
         mat = 4.0; // primordia: young species-1 buttons
     }
+    // Only this cell's plant is evaluated. `clear` is how far a neighbour's widest
+    // swayed cap stays outside this cell: cap the step so a ray cannot land in it.
+    let off = abs(fract(p.xz / density) - 0.5) * density;
+    let clear = max(0.5 * density - min(2.5, 0.4 * density) - 0.15, 0.08 * density);
+    d = min(d, 0.5 * density - max(off.x, off.y) + clear);
 
     return vec2<f32>(d, mat);
 }
@@ -182,7 +223,8 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>) -> vec2<f32> {
         var res = map(p);
         var d = res.x;
         mat = res.y;
-        if(d < 0.001 || t > 100.0) { break; }
+        // Hit radius grows with distance (still far below one pixel).
+        if(d < 0.001 + t * 0.0003 || t > 100.0) { break; }
         t += d;
     }
     return vec2<f32>(t, mat);
@@ -214,8 +256,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    var uv = (vec2<f32>(global_id.xy) - 0.5 * resolution) / resolution.y;
-    uv.y = -uv.y; // texel rows run downward; world up is +y (HEAD rendered the canopy upside-down)
+    // Generative present shows storage row 0 at the screen bottom, so +row is world up.
+    let uv = (vec2<f32>(global_id.xy) - 0.5 * resolution) / resolution.y;
     var mouse = u.zoom_config.yz;
     var time = u.config.x * 0.1;
     let yaw = (mouse.x - 0.5) * 10.0 + time;
@@ -244,6 +286,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var lifeForceOut = 0.0;
     var capWet = 1.0;
     var isPlant = false;
+    var foxEmit = vec3<f32>(0.0); // light from the luminous gills (ideas below)
     let fogColor = vec3<f32>(0.02, 0.05, 0.1);
     let lightDir = normalize(vec3<f32>(0.5, 0.8, -0.5));
 
@@ -290,6 +333,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         s1 = clamp(s1, 0.0, 1.0);
         s2 = clamp(s2, 0.0, 1.0);
 
+        // Foxfire: blue-green hymenium light, scaled by Glow, lifted by the mids bloom.
+        let foxfire = vec3<f32>(0.12, 0.95, 0.72) * u.zoom_params.z * (1.7 + mids * 1.8);
+        // World size of one pixel on this surface (for the gill anti-alias).
+        let footprint = t / resolution.y / max(dot(n, -rd), 0.25);
+
         if (mat > 1.5) {
             // Plant bioluminescent colors modulated by ecosystem species
             let shift = u.zoom_params.w;
@@ -311,7 +359,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 // (dark, saturated, translucent). Bass dries, mids re-wets.
                 let frame = plantFrame(p);
                 let stemH = 2.0 + frame.w * 3.0;
-                let capR = 1.0 + frame.w * 1.5;
+                let capR = capRadiusOf(frame.w);
                 let capRel = length((frame.xyz - vec3<f32>(0.0, stemH, 0.0)).xz) / capR;
                 let front = clamp(0.45 + bass * 0.45 - mids * 0.35 + 0.25 * sin(u.config.x * 0.15 + frame.w * 6.2831853), 0.08, 0.95);
                 capWet = smoothstep(front - 0.07, front + 0.07, capRel);
@@ -328,12 +376,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 let margin = exp(-marginD * marginD);
                 let bead = margin * pow(0.5 + 0.5 * sin(beadAng * 11.0 + frame.w * 20.0), 16.0);
                 baseColor += vec3<f32>(0.72, 0.95, 1.0) * bead * capWet * (0.55 + mids * 0.35);
+                let gill = lamellae(frame.xz, capR, frame.w, footprint);
+                if (n.y < -0.4) {
+                    // ── Idea: foxfire gill light (the luminous underside itself).
+                    baseColor = mix(baseColor, vec3<f32>(0.03, 0.09, 0.08), 0.75);
+                    foxEmit = foxfire * (0.03 + 0.55 * gill) * smoothstep(1.0, 0.85, capRel);
+                } else {
+                    // ── Idea: pellucid-striate margin. Water-soaked flesh turns
+                    // translucent: the gills read through the thin rim as dark lines
+                    // with foxfire seeping between them. They go as the cap dries.
+                    let striate = capWet * smoothstep(0.55, 0.85, capRel);
+                    baseColor *= 1.0 - 0.6 * striate * gill;
+                    foxEmit = foxfire * striate * (1.0 - gill) * 0.18;
+                }
             } else {
                 baseColor = mix(baseColor, vec3<f32>(1.0, 0.2, 0.6), s2 * 0.7);
             }
 
             let glow = u.zoom_params.z;
             baseColor = baseColor * glow;
+            if (mat < 2.5 || mat > 3.5) {
+                // ── Idea: foxfire gill light on the stem (brightest just under the
+                // cap) and on the primordia at its foot.
+                let frame = plantFrame(p);
+                let below = max(2.0 + frame.w * 3.0 - frame.y, 0.15);
+                let seen = discViewFactor(length(frame.xz), below, capRadiusOf(frame.w));
+                foxEmit = foxfire * seen * select(0.3, 0.55, mat < 2.5);
+            }
         } else if (mat == 1.0) {
             // Terrain tinted by resourceLevel level
             baseColor = mix(vec3<f32>(0.08, 0.15, 0.08), vec3<f32>(0.15, 0.35, 0.15), resourceLevel);
@@ -351,6 +420,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let spoke = pow(0.5 + 0.5 * sin(spokeAng * 7.0 + hash(cellId) * 6.2831853), 18.0);
             let reach = smoothstep(0.48, 0.05, length(fromStem));
             baseColor += vec3<f32>(0.25, 0.55, 0.32) * spoke * reach * resourceLevel * 0.55;
+            // ── Idea: foxfire gill light pooling on the soil under the cap,
+            // faded out before the cell edge (each cell is lit by its own cap).
+            let frame = plantFrame(p);
+            let above = max(2.0 + frame.w * 3.0 - frame.y, 0.2);
+            let seen = discViewFactor(length(frame.xz), above, capRadiusOf(frame.w));
+            let own = smoothstep(0.5, 0.28, max(abs(cellFract.x - 0.5), abs(cellFract.y - 0.5)));
+            foxEmit = foxfire * seen * own * (0.35 + baseColor.g * 2.0);
         }
 
         if (mat > 1.5) {
@@ -366,6 +442,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
         // Bioluminescent rim belongs to the flora; on the grazing soil it washed the frame pale.
         color += vec3<f32>(0.5, 0.8, 1.0) * rim * select(0.12, 0.5, isPlant);
+        color += foxEmit;
         let fogAmount = 1.0 - exp(-t * 0.05);
         color = mix(color, fogColor, fogAmount);
         alpha = calculateOrganicAlpha(mat, thickness, n, lightDir) * (1.0 - 0.12 * capWet * f32(mat > 2.5 && mat < 3.5));

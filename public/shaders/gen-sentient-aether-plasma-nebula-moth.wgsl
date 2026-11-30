@@ -3,11 +3,16 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18, 2026-11-28
+//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30
 //  Ideas: thorax-rooted plasma venation; flap-reversal ion-scale wake;
 //         saturniid hindwing eyespots with deimatic flash as the wings pass open; chequered marginal cilia fringe;
-//         pectinate rami on the antenna shaft; hemolymph bead along the veins
+//         pectinate rami on the antenna shaft; hemolymph bead along the veins;
+//         hyaline forewing windows that show the storm through the wing; clustered cloud-chamber tracks in the storm
+//         (Storm Intensity); tergite-banded abdomen with a streaked thoracic pile
 //  A packing: ACES display RGBA
+//  Rescue 2026-11-30: the moth was upside down in Generative mode (storage row 0 presents at the screen bottom);
+//         the antennae hung hidden under the thorax (so the rami never showed), and the rami mask was read after
+//         the subsurface probe had overwritten it.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -101,6 +106,118 @@ fn fbm(p: vec3<f32>) -> f32 {
     return f;
 }
 
+// Rounded triangle (wing-local xz) used by the hyaline window
+fn sdTriangle2(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> f32 {
+    let e0 = b - a; let e1 = c - b; let e2 = a - c;
+    let v0 = p - a; let v1 = p - b; let v2 = p - c;
+    let q0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+    let q1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+    let q2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+    let s = sign(e0.x * e2.y - e0.y * e2.x);
+    let d = min(min(vec2<f32>(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)),
+                    vec2<f32>(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))),
+                    vec2<f32>(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+    return -sqrt(max(d.x, 0.0)) * sign(d.y);
+}
+
+fn segDist(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
+    let ab = b - a;
+    let h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    return vec2<f32>(length(p - a - ab * h), h);
+}
+
+// ── Idea 8: storm decay vertices ──
+// A cloud chamber in the particle storm: events crowd into two drifting showers. Each is a short heavy
+// alpha stub, a long thin curling beta, or a decay (an incoming track that breaks into two or three
+// unequal daughters). Vapour trails are crisp when new, then widen and fade, and taper at their ends.
+// One event per grid cell on two turned layers; `density` sets how many cells fire.
+fn decayTracks(uv: vec2<f32>, time: f32, density: f32, resY: f32) -> vec3<f32> {
+    var acc = vec3<f32>(0.0);
+    for (var k = 0; k < 2; k++) {
+        let cell = select(0.34, 0.22, k == 1);
+        let tilt = select(0.31, -0.57, k == 1);
+        let turn = vec2<f32>(cos(tilt), sin(tilt));
+        let q = vec2<f32>(uv.x * turn.x - uv.y * turn.y, uv.x * turn.y + uv.y * turn.x) / cell
+              + vec2<f32>(7.31, 3.17) * f32(k);
+        let id = floor(q);
+        let f = q - id;
+        let h = hash33(vec3<f32>(id, f32(k) + 0.37));
+        let rate = 0.2 + 0.45 * h.y;
+        let clock = time * rate + h.z * 7.0;
+        let age = fract(clock);
+        let gen = floor(clock) % 61.0;
+        let g = hash33(vec3<f32>(id + vec2<f32>(17.0, 31.0) * gen, gen + f32(k) * 5.0));
+        // Shower centres are read at the event's birth, so an event never pops on or off mid-life
+        let born = time - age / rate;
+        let local0 = (id + vec2<f32>(0.5) - vec2<f32>(7.31, 3.17) * f32(k)) * cell;
+        let centre = vec2<f32>(local0.x * turn.x + local0.y * turn.y, -local0.x * turn.y + local0.y * turn.x);
+        let s1 = centre - vec2<f32>(0.62 * sin(born * 0.13 + 1.0), 0.34 * cos(born * 0.17));
+        let s2 = centre - vec2<f32>(0.7 * cos(born * 0.09 + 4.0), 0.36 * sin(born * 0.23 + 2.0));
+        let shower = max(exp(-dot(s1, s1) * 11.0), exp(-dot(s2, s2) * 11.0));
+        if (g.x > density * (0.12 + 2.6 * shower)) { continue; }
+        let kind = fract(g.y * 13.7 + g.z * 7.3);
+        let isDecay = kind > 0.5;
+        let isAlpha = kind < 0.22;
+        var arms = 1;
+        if (isDecay) { arms = select(3, 4, fract(g.z * 23.0) > 0.7); }
+        let ang = g.z * 6.2831853;
+        let vtx = vec2<f32>(0.5) + (fract(g.yz * 5.7) - vec2<f32>(0.5)) * 0.2;
+        let w = 1.1 / (resY * cell); // ~1 px core in cell units
+        let gain = (0.35 + 0.8 * fract(g.y * 29.0)) * select(1.0, 0.6, k == 1) * (1.0 - smoothstep(0.7, 1.0, age))
+                 * smoothstep(0.0, 0.08, min(min(f.x, f.y), min(1.0 - f.x, 1.0 - f.y)));
+        for (var j = 0; j < arms; j++) {
+            let r = hash33(vec3<f32>(g.xy * 19.0 + vec2<f32>(3.1, 1.7) * f32(j), g.z + f32(j)));
+            let parent = isDecay && j == 0;
+            let child = isDecay && j > 0;
+            var heading = ang;
+            var len = 0.2 + 0.14 * r.y;             // beta
+            var bend = sign(r.z - 0.5) * (0.6 + 0.9 * r.x);
+            var wide = 0.75;
+            var t0 = 0.0;
+            var dur = 0.45;
+            if (isAlpha) { len = 0.11 + 0.12 * r.y; bend = (r.z - 0.5) * 0.5; wide = 1.7; dur = 0.1; }
+            if (parent) { heading = ang + 3.1415927; len = 0.14 + 0.18 * r.y; bend = (r.z - 0.5) * 0.7; wide = 1.2; dur = 0.34; }
+            if (child) {
+                let side = select(-1.0, 1.0, j % 2 == 1);
+                heading = ang + side * (0.12 + 1.35 * r.x * r.x) + (r.y - 0.5) * 0.3 * f32(j - 1);
+                len = 0.07 + 0.28 * r.y * r.y + 0.04;
+                bend = (r.z - 0.5) * 3.0;
+                wide = 0.6 + 0.9 * r.x;
+                t0 = 0.34;
+                dur = 0.06 + 0.3 * r.z;
+            }
+            let dir = vec2<f32>(cos(heading), sin(heading));
+            let origin = vtx - dir * len * 0.5 * select(1.0, 0.0, isDecay);
+            let grown = clamp((age - t0) / dur, 0.0, 1.0);
+            if (grown <= 0.0) { continue; }
+            // the parent is laid down from its far end toward the vertex, everything else outward
+            let xLo = select(0.0, len * (1.0 - grown), parent);
+            let xHi = select(len * grown, len, parent);
+            let rel = vec2<f32>(dot(f - origin, dir), dot(f - origin, vec2<f32>(-dir.y, dir.x)));
+            let x = clamp(rel.x, xLo, xHi);
+            let off = (rel.y - bend * x * x) / sqrt(1.0 + 4.0 * bend * bend * x * x);
+            let dd = length(vec2<f32>(rel.x - x, off));
+            let along = x / len;
+            var taper = smoothstep(0.0, 0.3, along) * (1.0 - smoothstep(0.6, 1.0, along));
+            if (isAlpha) { taper = smoothstep(0.0, 0.35, along) * (1.0 - smoothstep(0.55, 1.0, along)); }
+            if (parent) { taper = 1.0 - smoothstep(0.35, 1.0, along); }
+            if (child) { taper = 1.0 - along * along; }
+            let since = max(age - t0 - dur * select(along, 1.0 - along, parent), 0.0);
+            let width = w * wide * (1.0 - 0.5 * along * select(0.0, 1.0, child)) * (1.0 + 1.1 * since);
+            let line = (exp(-dd * dd / (width * width)) + 0.16 * exp(-dd / (width * 3.0))) * taper * exp(-since * 1.9);
+            var tint = vec3<f32>(0.72, 0.88, 1.0); // white-blue vapour
+            if (child) { tint = mix(tint, select(vec3<f32>(0.8, 0.45, 1.0), vec3<f32>(1.0, 0.72, 0.35), j % 2 == 1), 0.45); }
+            acc += tint * line * gain;
+        }
+        if (isDecay) {
+            let flashT = (age - 0.36) * 14.0;
+            let rv = length(f - vtx) / (w * 2.6);
+            acc += vec3<f32>(1.0, 0.95, 0.88) * exp(-rv * rv - flashT * flashT) * gain * 1.3;
+        }
+    }
+    return acc;
+}
+
 // Global variables for material tracking
 var<private> g_glow: f32 = 0.0;
 var<private> g_wing_dist: f32 = 0.0;
@@ -109,6 +226,7 @@ var<private> g_vein_dist: f32 = 1.0;
 var<private> g_wing_p: vec3<f32> = vec3<f32>(0.0);
 var<private> g_fringe: f32 = 0.0;
 var<private> g_rami: f32 = 0.0;
+var<private> g_body_p: vec3<f32> = vec3<f32>(0.0);
 
 // Wing-plane coordinates: x = elliptical radius (1 at the margin), y = angle around the wing centre
 fn wingPlane(wp: vec3<f32>) -> vec2<f32> {
@@ -162,24 +280,21 @@ fn map(p_in: vec3<f32>) -> f32 {
     var body = sdEllipsoid(p, vec3<f32>(0.3, 0.2 + bass * 0.1, 1.0));
 
     // Antennae
+    // Rescue: HEAD rotated the sample point, which swung both shafts the opposite way to HEAD's intent so
+    // they met under the thorax, out of sight. They now leave the head forward, up and apart; same radii,
+    // same sway about the base.
     var ap = p;
     ap.x = abs(ap.x);
-    let rot = rot2d(0.5 + sin(t) * 0.1);
-    var ap_yz = vec2<f32>(ap.y, ap.z);
-    let tmp1 = rot * ap_yz;
-    ap.y = tmp1.x;
-    ap.z = tmp1.y;
-    var ap_xz = vec2<f32>(ap.x, ap.z);
-    let tmp2 = rot2d(0.3) * ap_xz;
-    ap.x = tmp2.x;
-    ap.z = tmp2.y;
-    let antenna = sdCappedCone(ap, vec3<f32>(0.2, 0.1, 0.8), vec3<f32>(0.5, 0.5, 1.8), 0.05, 0.01);
+    let a0 = vec3<f32>(0.09, 0.1, 0.86);
+    let a1 = vec3<f32>(0.78, 0.5, 1.72);
+    let sway = rot2d(sin(t) * 0.1) * vec2<f32>(ap.y - a0.y, ap.z - a0.z);
+    ap = vec3<f32>(ap.x, a0.y + sway.x, a0.z + sway.y);
+    let antenna = sdCappedCone(ap, a0, a1, 0.05, 0.01);
     body = smin(body, antenna, 0.1);
+    g_body_p = p;
 
     // ── Idea: pectinate rami. The shaft above is a bare cone. Saturniid
     // antennae carry a comb: teeth along the shaft, in this same frame.
-    let a0 = vec3<f32>(0.2, 0.1, 0.8);
-    let a1 = vec3<f32>(0.5, 0.5, 1.8);
     let ab = a1 - a0;
     let ah = clamp(dot(ap - a0, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
     let arad = length(ap - (a0 + ab * ah));
@@ -251,8 +366,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let resolution = vec2<f32>(f32(dims.x), f32(dims.y));
-    var uv = (vec2<f32>(coord) - 0.5 * resolution) / resolution.y;
-    uv.y = -uv.y; // texture rows run down; HEAD rendered the moth upside-down
+    // Rescue: no y negation. Generative mode presents storage row 0 at the screen BOTTOM, so uv.y grows
+    // upward on screen as the camera's up vector expects.
+    let uv = (vec2<f32>(coord) - 0.5 * resolution) / resolution.y;
     let time = u.config.x;
 
     // Camera setup
@@ -334,11 +450,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     col = col + vec3<f32>(0.1, 0.2, 0.3) * storm * (1.0 + bass);
     col = col + vec3<f32>(0.35, 0.85, 1.0) * wake * (0.7 + treble);
+    // ── Idea 8: decay vertices; Storm Intensity sets how many cells are live and how bright they burn
+    var tracks = vec3<f32>(0.0);
+    if (storm_intensity > 0.001) {
+        let density = clamp(0.1 + storm_intensity * 0.3, 0.0, 0.75);
+        tracks = decayTracks(uv, time, density, resolution.y)
+               * min(storm_intensity * 1.9, 1.7) * (0.75 + treble * 0.9);
+        col = col + tracks;
+    }
+    let skyCol = col; // what a ray sees past the moth (shown through the hyaline windows)
+    var windowMask = 0.0;
 
     if (hit) {
         let n = calcNormal(p);
         let ao = clamp(map(p + n * 0.1) * 10.0, 0.0, 1.0);
         let hitD = map(p);
+        // Read the material masks now: the probes below call map() again and overwrite them.
+        let rami = g_rami;
+        let bodyP = g_body_p;
+        let wingP = g_wing_p;
         let l = normalize(vec3<f32>(1.0, 2.0, -1.0));
         let diff = max(dot(n, l), 0.0);
 
@@ -348,8 +478,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             matCol = vec3<f32>(0.1, 0.8, 0.9); // Bioluminescent cyan
             let sub = max(0.0, map(p + l * 0.2)) * 2.0; // fake subsurface
             matCol = matCol * (diff + 0.2 + sub * bass);
-            // ── Idea: pectinate rami, painted on the shaft frame map() just wrote.
-            matCol += vec3<f32>(0.8, 0.95, 1.0) * g_rami * (0.9 + treble * 0.6);
+            // ── Idea 9: tergite abdomen and thoracic pile (body only, the antennae stay smooth)
+            let onBody = 1.0 - smoothstep(0.03, 0.08, sdEllipsoid(bodyP, vec3<f32>(0.3, 0.2 + bass * 0.1, 1.0)));
+            let abdomen = (1.0 - smoothstep(0.02, 0.2, bodyP.z)) * onBody;
+            let thorax = smoothstep(0.12, 0.3, bodyP.z) * onBody;
+            // Abdomen: overlapping plates, each lighter toward its rear edge, with a lit membrane between
+            let seg = fract(-bodyP.z * 4.6 + 0.12 * bodyP.x * bodyP.x * 11.0);
+            let groove = 1.0 - smoothstep(0.07, 0.17, min(seg, 1.0 - seg));
+            var plate = matCol * (0.45 + 0.75 * seg);
+            plate = mix(plate, vec3<f32>(0.01, 0.07, 0.1), groove * 0.85);
+            plate += vec3<f32>(0.75, 1.0, 0.55) * (1.0 - smoothstep(0.0, 0.05, min(seg, 1.0 - seg))) * (0.35 + bass * 0.8);
+            matCol = mix(matCol, plate, abdomen);
+            // Thorax: pile streaked along the body axis, with the pale saturniid collar behind the head
+            let fur = clamp(0.5 + noise31(vec3<f32>(bodyP.x * 34.0, bodyP.y * 34.0, bodyP.z * 7.0)) * 1.9, 0.0, 1.0);
+            let collar = exp(-pow((bodyP.z - 0.6) * 11.0, 2.0));
+            let pile = mix(vec3<f32>(0.02, 0.2, 0.3), vec3<f32>(0.55, 0.85, 0.9), fur * fur) * (diff + 0.4)
+                     + vec3<f32>(0.85, 0.72, 0.5) * collar * (0.4 + 0.6 * fur);
+            matCol = mix(matCol, pile, thorax);
+
+            // ── Idea: pectinate rami, painted on the shaft frame map() wrote at the hit point.
+            matCol += vec3<f32>(0.8, 0.95, 1.0) * rami * (0.9 + treble * 0.6);
         } else {
             // Wings
             matCol = vec3<f32>(0.6, 0.2, 0.9); // Quantum purple
@@ -379,6 +527,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
 
         col = matCol * ao * (1.0 + clamp(-hitD, 0.0, 0.05) * 0.2);
+
+        // ── Idea 7: hyaline forewing windows ──
+        // A scale-less triangular pane per forewing, as on Attacus / Rothschildia: the storm behind shows
+        // through the membrane, framed by a dark ring and a pale one, with a glassy sheen on top.
+        if (g_body_dist >= g_wing_dist) {
+            let wd = sdTriangle2(wingP.xz, vec2<f32>(0.66, 0.30), vec2<f32>(1.38, 0.70), vec2<f32>(1.50, 0.23)) - 0.035;
+            let pane = 1.0 - smoothstep(-0.008, 0.008, wd);
+            let darkRing = smoothstep(-0.008, 0.008, wd) * (1.0 - smoothstep(0.036, 0.05, wd));
+            let paleRing = smoothstep(0.036, 0.05, wd) * (1.0 - smoothstep(0.072, 0.09, wd));
+            let graze = pow(1.0 - clamp(abs(dot(n, rd)), 0.0, 1.0), 2.0);
+            let streakX = (wingP.x - wingP.z * 1.3 - 0.45 - 0.12 * sin(time * 0.7)) * 11.0;
+            let sheen = exp(-streakX * streakX);
+            let glass = skyCol * 1.6 + vec3<f32>(0.02, 0.035, 0.08)
+                      + vec3<f32>(0.2, 0.34, 0.55) * graze * 0.55
+                      + vec3<f32>(0.45, 0.6, 0.8) * sheen * (0.16 + treble * 0.2)
+                      + vec3<f32>(0.5, 0.9, 1.0) * exp(wd * 28.0) * 0.12 * pane;
+            col = mix(col, glass, pane);
+            col = mix(col, vec3<f32>(0.03, 0.008, 0.05), darkRing * 0.9);
+            col = mix(col, vec3<f32>(0.95, 0.86, 0.72) * (diff * 0.5 + 0.6), paleRing * 0.85);
+            windowMask = pane;
+        }
     }
 
     // Add volumetric glow
@@ -390,7 +559,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Semantic alpha: open space is the storm-filled void (floor 0.8, denser storm/glow/wake -> opaque),
     // wing/body hits are solid (HEAD's 0.12 miss floor washed the void out on light pages)
     let hitAlpha = select(0.8, 0.97, hit);
-    let alpha = clamp(hitAlpha + g_glow * 0.01 + storm * 0.1 + wake * 0.2 + g_fringe * 0.2, 0.8, 1.0);
+    let openAlpha = clamp(hitAlpha + g_glow * 0.01 + storm * 0.1 + wake * 0.2 + g_fringe * 0.2
+        + dot(tracks, vec3<f32>(0.1)) * select(1.0, 0.0, hit), 0.8, 1.0);
+    // A hyaline pane transmits: its alpha falls back toward the open-storm floor
+    let alpha = mix(openAlpha, 0.84, windowMask);
     let depth = select(0.0, clamp(1.0 - t_dist / MAX_DIST, 0.0, 1.0), hit);
     let outCol = vec4<f32>(col, alpha);
     textureStore(writeTexture, coord, outCol);

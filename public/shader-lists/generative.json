@@ -2532,7 +2532,7 @@
     "id": "gen-alien-flora-ecosystem",
     "name": "Gen Alien Flora Ecosystem",
     "url": "shaders/gen-alien-flora-ecosystem.wgsl",
-    "description": "Gen Alien Flora Ecosystem: glowing alien mushrooms whose caps dry pale from the centre, with pinhead buds flushing around each stem.",
+    "description": "Gen Alien Flora Ecosystem: glowing alien mushrooms whose caps dry pale from the centre, with pinhead buds flushing around each stem. Luminous gills pool foxfire light on the soil and stems and show through the wet cap margins.",
     "tags": [
       "multi-species-flora",
       "audio-seasons",
@@ -3800,7 +3800,7 @@
       "audio-reactive",
       "collapse"
     ],
-    "description": "A colossal liquid-metal monolith whose surface forms readable magnetic glyphs under strong bass, then collapses into chaotic auroral breakup on treble. Mouse drag rotates an external magnetic field that sculpts the ferrofluid in real time. The aurora clings to the spiked surface as a sheath, co-winds with the Magnetic Twist and gathers at the mouse pole, and spike crests throw an aurora-tinted corona. A stable red arc sits at one latitude, and black-aurora lanes cut through the curtains. The liquid metal mirrors the curtains, and dipole field lines comb glyph loops across its face, cut deeper by bass.",
+    "description": "A colossal liquid-metal monolith whose surface forms readable magnetic glyphs under strong bass, then collapses into chaotic auroral breakup on treble. Mouse drag rotates an external magnetic field that sculpts the ferrofluid in real time. The aurora clings to the spiked surface as a sheath, co-winds with the Magnetic Twist and gathers at the mouse pole, and spike crests throw an aurora-tinted corona. A stable red arc sits at one latitude, and black-aurora lanes cut through the curtains. The liquid metal mirrors the curtains, and dipole field lines comb glyph loops across its face, cut deeper by bass. Droplets pinched off the metal ride the pole's dipole loops with trailing satellites, and capillary ripples spread across the surface where each one tears off and splashes back.",
     "workgroup_size": [
       16,
       16,
@@ -4945,7 +4945,7 @@
     "url": "shaders/gen-biomechanical-neural-mycelium.wgsl",
     "category": "generative",
     "type": "generative",
-    "description": "A pulsing, subterranean network of glowing bio-metallic fibers that autonomously reconnect and twitch with synthetic intelligence. Bridging hyphae grow from both nodes behind glowing amber tips, fuse in the middle and dissolve back, while vesicles and organelles stream inside the near hyphal walls.",
+    "description": "A pulsing, subterranean network of glowing bio-metallic fibers that autonomously reconnect and twitch with synthetic intelligence. Bridging hyphae grow from both nodes behind glowing amber tips, fuse in the middle and dissolve back, while vesicles and organelles stream inside the near hyphal walls. A calcium wave periodically fires the lattice node by node, and ridged metal ferrules couple the hyphae into their nodes.",
     "features": [
       "organic",
       "mechanical",
@@ -16914,7 +16914,7 @@
     "supportsDepth": true,
     "supportsDof": false,
     "updated": true,
-    "description": "Basal cleavage sheen now catches the broad crystal faces while treble micro-serrations sharpen the later hopper-fold generations. Upper ledges cast step shadows down the stairs, and fresh-cleave fronts sweep past, stripping the oxide to bare silver before the film regrows. Square growth spirals step the oxide film across each face, and the incandescent melt lights the downward faces from below."
+    "description": "Basal cleavage sheen now catches the broad crystal faces while treble micro-serrations sharpen the later hopper-fold generations. Upper ledges cast step shadows down the stairs, and fresh-cleave fronts sweep past, stripping the oxide to bare silver before the film regrows. Square growth spirals step the oxide film across each face, and the incandescent melt lights the downward faces from below. Liquid beads gather under the rim, drop into the bath and send rings across it, while an iridescent oxide skin cracks into rafts that drift out from the hot centre."
   },
   {
     "name": "Hyperdimensional Plasma Loom",
@@ -18046,7 +18046,7 @@
     "id": "gen-kimi-nebula",
     "name": "Kimi Nebula",
     "url": "shaders/gen_kimi_nebula.wgsl",
-    "description": "Cosmic nebula cloud swirls with ethereal gas formations, twinkling stars, and mouse-driven stellar winds. Stars are blackbody-coloured (reddened by dust) Airy discs, with diffraction spikes on the brightest.",
+    "description": "Cosmic nebula cloud swirls with ethereal gas formations, twinkling stars, and mouse-driven stellar winds. Stars are blackbody-coloured (reddened by dust) Airy discs, with diffraction spikes on the brightest. Two embedded protostars drive knotted Herbig-Haro jets, and photoevaporation streamers flow back toward the ionizing star.",
     "features": [
       "aces-tone-map",
       "audio-reactive",
@@ -28204,7 +28204,7 @@
       "volumetric",
       "fractal"
     ],
-    "description": "A hyper-organic, bioluminescent space-moth woven from liquid auroral plasma and shattered chrono-glass, fluttering endlessly through a chaotic, violently decaying quantum-particle storm. Startle eyespots flash on the open wings.",
+    "description": "A hyper-organic, bioluminescent space-moth woven from liquid auroral plasma and shattered chrono-glass, fluttering endlessly through a chaotic, violently decaying quantum-particle storm. Startle eyespots flash on the open wings. Glassy windows in the forewings show the storm through the wing, the storm leaves clustered cloud-chamber tracks, short stubs, curls and forked decays (Quantum Storm Intensity sets how many), and the segmented abdomen and furred thorax carry comb antennae.",
     "workgroup_size": [
       16,
       16,
@@ -33185,7 +33185,7 @@
     "id": "interactive_neural_swarm",
     "name": "Neural Swarm",
     "url": "shaders/interactive_neural_swarm.wgsl",
-    "description": "Agent-based neural network visualization with signal propagation, connection weights, and emergent activation patterns. Axons are myelinated with saltatory node hops, synaptic boutons flare on arrival, and somas grow dendritic spines. Receiving somas sum the incoming spikes, one neuron in five is inhibitory (cyan terminals), and a cool refractory wake trails each hop.",
+    "description": "Agent-based neural network visualization with signal propagation, connection weights, and emergent activation patterns. Axons are myelinated with saltatory node hops, synaptic boutons flare on arrival, and somas grow dendritic spines. Receiving somas sum the incoming spikes, one neuron in five is inhibitory (cyan terminals), and a cool refractory wake trails each hop. Neurons whose nearest neighbour is just out of reach grow wavy axons tipped with filopodia toward it, an excitatory arrival sends a fading pulse back out along the receiving dendrites, and the empty background stays mostly transparent.",
     "tags": [
       "neural",
       "network",
@@ -35378,7 +35378,7 @@
     "name": "Supernova Core",
     "category": "generative",
     "url": "shaders/supernova-core.wgsl",
-    "description": "Sedov-Taylor blast wave with radioactive decay luminosity (56Ni->56Co->56Fe). Rayleigh-Taylor instability fingers and neutrino-driven convection cells. Blackbody cooling sequence with iron emission lines and chromatic aberration. Audio drives shock expansion. Mouse creates asymmetric ejecta. Depth controls light echo perspective. Advanced alpha composition blends luminance keying, depth layering, and physical transmittance for cleaner 3-slot compositing. Dust light echoes race ahead of the shock, the companion carves a shadow cone in the ejecta, and a reverse shock reignites the RT fingers. A thin limb-brightened remnant shell carries teal O III filaments on its near face and red S II filaments on its far face; a central pulsar sweeps two blue synchrotron beams across the ejecta; the blast re-detonates every 25 seconds. The pointer places the companion star and clicks launch rings.",
+    "description": "Sedov-Taylor blast wave with radioactive decay luminosity (56Ni->56Co->56Fe). Rayleigh-Taylor instability fingers and neutrino-driven convection cells. Blackbody cooling sequence with iron emission lines and chromatic aberration. Audio drives shock expansion. Mouse creates asymmetric ejecta. Depth controls light echo perspective. Advanced alpha composition blends luminance keying, depth layering, and physical transmittance for cleaner 3-slot compositing. Dust light echoes race ahead of the shock, the companion carves a shadow cone in the ejecta, and a reverse shock reignites the RT fingers. A thin limb-brightened remnant shell carries teal O III filaments on its near face and red S II filaments on its far face; a central pulsar sweeps two blue synchrotron beams across the ejecta; the blast re-detonates every 25 seconds. The pointer places the companion star and clicks launch rings. A tilted ring of pre-explosion gas lights up knot by knot, like a string of pearls, as the forward shock reaches it, and early in each cycle dense ejecta bullets race ahead of the shock behind their own bow shocks.",
     "features": [
       "audio-reactive",
       "generative",
