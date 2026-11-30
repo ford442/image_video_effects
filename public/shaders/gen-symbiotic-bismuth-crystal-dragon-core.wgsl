@@ -3,14 +3,16 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, raymarched, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28
+//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28, 2026-11-30
 //  Ideas: ichor seep along the symbiotic crystal/sinew seam; peristaltic
 //         lub-dub heart-bolus travelling down the sinew artery; furnace
 //         underlight + heat haze from the artery through the labyrinth;
 //         fold-count oxide terraces (fold count as material, 12.2E);
 //         Schlick conductor Fresnel silver rim on grazing terrace walls (12.2F);
 //         semilunar heart valve on the artery mouth that parts on each lub-dub;
-//         the beating artery mirrored in the polished bismuth faces
+//         the beating artery mirrored in the polished bismuth faces;
+//         hanging ichor beads on the underside of the seam;
+//         overlapping scale keels around the sinew
 //  A packing: ACES display RGBA (alpha = surface coverage x fog
 //             transmission + core haze); stateless, no C read
 //  Fix: camera sat inside the infinite sinew cylinder (every ray hit at
@@ -353,6 +355,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let gold = vec3<f32>(1.0, 0.7, 0.2);
             col = mix(col, gold * (0.35 + 0.65 * dif) + spec * 0.6, stain * 0.75);
             col += vec3<f32>(1.0, 0.38, 0.06) * g_seam * (0.5 + 1.1 * g_bolus);
+            // ── Idea (2026-11-30): hanging ichor beads. On faces that look
+            // down, the seep pinches into beads. They brighten as the bolus passes.
+            let hang = smoothstep(0.15, -0.45, n.y) * exp(-g_gap * 2.2) * smoothstep(0.25, 0.7, g_seam);
+            let bead = pow(max(0.5 + 0.5 * sin(p.x * 5.0 + p.z * 4.0), 0.0), 8.0);
+            col += vec3<f32>(1.0, 0.62, 0.12) * hang * bead * (0.35 + g_bolus * 0.8);
 
             // [IDEA 3] Furnace underlight: facets facing the artery axis catch its heat, swelling
             // as each bolus passes this depth.
@@ -400,6 +407,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                                            u.config.x, 0.05 + u.zoom_params.z * 0.6, bass);
                 col = mix(col, valve, on_cap);
             }
+            // ── Idea (2026-11-30): scale keels. Overlapping rows around the
+            // artery, dark in the overlap, a bright keel on the trailing edge.
+            let ang = atan2(g_axis.y, g_axis.x);
+            let row = fract(p.z * 1.6 + ang * 0.12);
+            let scaleDark = smoothstep(0.5, 0.92, row);
+            col = mix(col, col * vec3<f32>(0.62, 0.4, 0.12), scaleDark * 0.7);
+            let keelD = (row - 0.5) * 10.0;
+            col += vec3<f32>(1.15, 0.82, 0.35) * exp(-keelD * keelD) * (0.22 + dif);
         }
 
         // Ambient Occlusion

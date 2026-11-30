@@ -5,8 +5,8 @@
 //  Upgrade: canonical uniforms fix, slider mapping fix, thin-film
 //           iridescent glass petals, per-petal cell variation, radial
 //           vein inlay, 3-point lighting + Fresnel, ACES, real depth.
-//  Upgraded: 2026-11-08, 2026-11-28
-//  Ideas: petal torsion chirality bands; photon-sphere shear arcs; quantum fluctuation core; pistil stamen filaments; lotus-effect dew beads (refracting bead lenses with key-light caustic); gravitational redshift of petal light near the singularity; lotus receptacle carpel pits on a golden-angle spiral (12.2E Golden-angle layout); singularity light piped through the glass petals by total internal reflection (12.2F Snell)
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
+//  Ideas: petal torsion chirality bands; photon-sphere shear arcs; quantum fluctuation core; pistil stamen filaments; lotus-effect dew beads (refracting bead lenses with key-light caustic); gravitational redshift of petal light near the singularity; lotus receptacle carpel pits on a golden-angle spiral (12.2E Golden-angle layout); singularity light piped through the glass petals by total internal reflection (12.2F Snell); carpel seeds in the pit centres; wine-red anthocyanin on the piping-leak rim
 //  A packing: raw normal/material fields in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -369,6 +369,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let wet = bead * (0.35 + packet * (3.2 + mids * 2.0));
             col += vec3<f32>(0.35, 0.55, 1.5) * trapped * trapped * guided * (escape + wet);
 
+            // ── Idea (2026-11-30): margin anthocyanin. Pigment concentrates
+            // where the glass bends — the same rim that leaks the piped light.
+            // Flat faces stay clear.
+            let margin = smoothstep(0.55, 0.95, leak);
+            col = mix(col, col * vec3<f32>(0.42, 0.1, 0.24) + vec3<f32>(0.16, 0.02, 0.07), margin * 0.72);
+
             // Idea 6 — gravitational redshift: light leaving the petals deep in
             // the singularity's well shifts toward red (z = 1/sqrt(1 - rs/r) - 1).
             let rs = singularityMass * 0.5;
@@ -409,6 +415,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col *= 1.0 - pit * 0.92;
             // A swollen core spreads the lips over its bumps: dim them with size.
             col += vec3<f32>(1.0, 0.72, 0.3) * lip * (0.22 + fire * 1.2) * min(1.0, 0.8 / coreR);
+            // ── Idea (2026-11-30): carpel seeds. A pale kernel sits in the
+            // centre of each pit the receptacle already cuts.
+            let seed = smoothstep(0.032, 0.01, pitD);
+            col += vec3<f32>(0.96, 0.9, 0.7) * seed * (0.4 + fire * 0.25) * min(1.0, 0.8 / coreR);
             // Idea 2: photon-sphere shear arcs around the core. (Evaluated in
             // the core's warped space: HEAD's world-space band lay wholly
             // outside the core, so the arcs never appeared.)

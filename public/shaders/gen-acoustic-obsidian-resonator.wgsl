@@ -2,11 +2,13 @@
 // Acoustic Obsidian Resonator
 // Category: generative
 // Features: raymarched, audio-reactive, mouse-driven, upgraded-rgba
-// Upgraded: 2026-11-15
-// Ideas: conchoidal fracture scars (native); gold schiller sheen + convex-edge wear (§12.2E SDF curvature)
+// Upgraded: 2026-11-15, 2026-11-29
+// Ideas: conchoidal fracture scars (native); gold schiller sheen + convex-edge wear (§12.2E SDF curvature); molten
+//        golden cores as Planckian emitters inside every cavity (§12.2F blackbody); Chladni resonance figures in gold dust
 // A packing: display RGBA — ACES display RGB + semantic coverage alpha (A = same display RGBA; nothing reads C)
 // Identity: tall obsidian monoliths with an octahedral cavity, domain-repeated and rotating; bass swells the
 //           cavity and lights gold emissive, mids crack the surface, a held pointer pulls the lattice.
+// Orientation: Generative present shows storage row 0 at the screen bottom, so the pointer maps with 1 - mouse.y.
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
@@ -39,6 +41,19 @@ fn hash33(p3: vec3<f32>) -> vec3<f32> {
     return fract((q.xxy + q.yxx) * q.zyx);
 }
 
+// Black-body colour (Planck ratios at 610/550/465 nm, Wien tail; red held at 1)
+fn planck(T: f32) -> vec3<f32> {
+    return vec3<f32>(1.0, 1.678, 3.884) * exp(vec3<f32>(0.0, -2573.0, -7355.0) / T);
+}
+
+// Square-plate resonance modes (m, m + 2) and (m + 1, m + 3); each is zero on its nodal lines
+fn chladniPair(a: vec2<f32>, m: f32) -> vec2<f32> {
+    let k = vec4<f32>(m, m + 1.0, m + 2.0, m + 3.0);
+    let cx4 = cos(k * a.x);
+    let cy4 = cos(k * a.y);
+    return cx4.zw * cy4.xy - cx4.xy * cy4.zw;
+}
+
 // --- PER-PIXEL CONTEXT -------------------------------------------------------------------
 // Everything below is constant over the 30-100 march steps of one pixel. HEAD re-derived it inside
 // every map() call (two plasmaBuffer loads, a sin/cos pair for the rotation, the spacing maths);
@@ -67,7 +82,8 @@ fn makeCtx() -> Ctx {
         clamp(plasmaBuffer[0].y, 0.0, 1.0),
         0.022 * clamp(u.zoom_params.z, 0.0, 2.0),
         select(0.0, 1.0, u.zoom_config.w > 0.5),
-        (u.zoom_config.yz * 2.0 - 1.0) * 10.0,
+        // Rescue: the vertical pull was mirrored in Generative present (row 0 = screen bottom)
+        (vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * 2.0 - 1.0) * 10.0,
         u.zoom_params.y
     );
 }
@@ -147,6 +163,45 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = vec3<f32>(0.0);
     var depth = 1.0;
     var alpha = 0.0;
+    let time = u.config.x;
+
+    // ── Idea 3: molten golden core (§12.2F blackbody) ────────────────
+    // Every cavity holds a bead of melt at its cell centre (centres sit on integer multiples of
+    // the spacing). One closest-approach test per z slab, no extra map() calls; the march's hit
+    // distance is the occluder, so a core only shows through an opening. Bass swells and heats
+    // it. Faded within a few units of the camera, which flies through the on-axis cavities.
+    let coreBass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let coreR = 0.30 + 0.16 * coreBass;
+    let invR2 = 1.0 / (coreR * coreR);
+    let tOcc = min(t, 50.0);
+    // two Planck temperatures per pixel (halo and heart); the loop only blends them
+    let glowCool = planck(1750.0 + 700.0 * coreBass);
+    let glowHot = planck(2800.0 + 800.0 * coreBass) * (2.0 + 0.9 * coreBass);
+    let cool = glowCool * (0.15 + 0.07 * coreBass);
+    var core = vec3<f32>(0.0);
+    var slab = ceil(ro.z * cx.invSpacing);         // first slab ahead of the camera
+    let perZ = cx.spacing / rd.z;                  // ray length between neighbouring z slabs
+    var tz = (slab * cx.spacing - ro.z) / rd.z;
+    for (var k = 0; k < 4 && tz < tOcc + 1.0; k++) {
+        let onSlab = ro + rd * tz;
+        let cc = vec3<f32>(floor(onSlab.xy * cx.invSpacing + vec2<f32>(0.5)), slab) * cx.spacing;
+        slab += 1.0;
+        tz += perZ;
+        let tc = dot(cc - ro, rd);
+        var near = ro + rd * tc;
+        if (cx.held > 0.5) { near = pullP(near, cx); }
+        let rel = near - cc;
+        let r2 = dot(rel, rel);
+        if (r2 < 4.0) {
+            let vis = clamp((tOcc - tc) * 2.0 + 0.5, 0.0, 1.0) * smoothstep(1.5, 4.5, tc)
+                    * clamp(4.0 - (cc.z - ro.z) * cx.invSpacing, 0.0, 1.0);   // 4th slab fades in
+            let x = r2 * invR2;
+            let heart = 1.0 / (1.0 + x * (1.0 + x * (0.5 + x * 0.35)));     // ~exp(-x)
+            let halo = 1.0 / (1.0 + 7.0 * r2);
+            let breathe = 0.85 + 0.30 * abs(fract(time * 0.27 + dot(cc, vec3<f32>(0.083, 0.131, 0.057))) - 0.5);
+            core += (glowHot * heart * heart + cool * (heart + halo * halo)) * (vis * breathe);
+        }
+    }
 
     if (t < 50.0) {
         let p = ro + rd * t;
@@ -193,7 +248,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // the SDF Laplacian κ = 1.5·(Σ₄ d(p+e·uᵢ) − 4·d(p)) / e², with d(p) = the march's final
         // residual (NOT 0: the march stops at d < 0.001, and 4·0.001/e² would swamp κ); convex
         // edges (κ·e large) are chipped bright — more so where the mids crack the glass.
-        let lp = localOf(pullP(p, cx) * cx.invSpacing + vec3<f32>(0.5), cx);
+        let q = pullP(p, cx) * cx.invSpacing + vec3<f32>(0.5);
+        let lp = localOf(q, cx);
         let layer = 0.5 + 0.5 * sin(lp.y * 6.0 + lp.x * 1.3 + 1.7 * sin(lp.z * 2.0));
         let graze = (1.0 - ndv) * (1.0 - ndv) * sqrt(1.0 - ndv);
         let schiller = vec3<f32>(1.0, 0.72, 0.26) * graze * (0.20 + 0.80 * layer) * 0.55;
@@ -202,9 +258,48 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let chip = vec3<f32>(1.0, 0.86, 0.62) * wear * (0.30 + 0.5 * mids);
 
         col = col + gloss + schiller + chip;
+
+        // Idea 3 (spill): inner cavity walls face the melt and take its light; outer faces do not.
+        let rel = fract(q) * cx.spacing - vec3<f32>(0.5 * cx.spacing);   // world-oriented, from the cell centre
+        let rl = max(length(rel), 1e-3);
+        let facing = clamp(dot(n, -rel) / rl, 0.0, 1.0);
+        col += glowCool * facing * (0.40 + 0.7 * coreBass) / (1.0 + 1.8 * rl * rl)
+             * (0.25 + 0.75 * smoothstep(1.5, 5.0, t));   // walls the camera skims stay HEAD-lit
+
+        // ── Idea 4: Chladni resonance figures (native, acoustic) ──────
+        // The monoliths are resonators: each flat face is a driven plate, and gold dust walks to
+        // the nodal lines of its standing wave. The mode pair climbs continuously (slow drift,
+        // mids raise the pitch) and crossfades; lines widen with distance instead of aliasing.
+        let ax = abs(lp.x);
+        let az = abs(lp.z);
+        let onFace = (1.0 - smoothstep(0.05, 0.16, abs(max(ax, az) - 1.0)))
+                   * smoothstep(0.04, 0.16, sdOctahedron(lp, cx.octR))
+                   * (1.0 - smoothstep(3.8, 4.0, abs(lp.y)));
+        if (onFace > 0.0) {
+            let across = select(lp.x, lp.z, ax > az);
+            let plate = (vec2<f32>(across, lp.y) * 0.5 + vec2<f32>(0.5)) * 3.14159265;
+            let cellPhase = fract(dot(floor(q), vec3<f32>(0.3183, 0.7071, 0.1618)));
+            let pitch = 1.0 + 2.5 * cellPhase + time * 0.07 + 2.5 * mids;
+            let mode = floor(pitch);
+            let xfade = smoothstep(0.38, 0.62, pitch - mode);
+            // pixel footprint in F units (grazing faces foreshorten, so divide by ndv)
+            let foot = t * 2.0 / min(res.x, res.y) / max(ndv, 0.25) * (mode + 2.0) * 1.8;
+            let width = max(0.16, foot);
+            let f = chladniPair(plate, mode) / width;
+            let bump = exp(-f * f);
+            let line = mix(bump.x, bump.y, xfade) * min(0.28 / width, 1.0);
+            // matte grains are lit by what lights the face: quiet on black glass, bright on lit gold
+            let dust = vec3<f32>(1.0, 0.76, 0.38) * (0.12 + 1.85 * min(dot(col, vec3<f32>(0.299, 0.587, 0.114)), 0.48)
+                       + 0.22 * clamp(plasmaBuffer[0].z, 0.0, 1.0));
+            col = mix(col, dust, clamp(line * onFace * 0.85, 0.0, 0.85));
+        }
+
         depth = t / 50.0;
         alpha = mix(0.4, 1.0, clamp(ao, 0.0, 1.0));
     }
+
+    col += core;
+    alpha = max(alpha, clamp(dot(core, vec3<f32>(0.299, 0.587, 0.114)) * 1.5, 0.0, 1.0));
 
     let mapped = acesToneMap(col);
     let out_color = vec4<f32>(mapped, alpha);

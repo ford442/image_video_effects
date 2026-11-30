@@ -5799,7 +5799,7 @@
     "id": "gen-raptor-mini-flow",
     "name": "Raptor Mini Flow",
     "url": "shaders/gen-raptor-mini-flow.wgsl",
-    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm.",
+    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm. Each animal takes the sense of its flow lane that closes on the cursor, creeps and then pounces, and its eyes flare when it looks at its prey.",
     "tags": [
       "predator",
       "flow-field",

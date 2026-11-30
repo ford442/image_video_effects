@@ -3,7 +3,7 @@
   "name": "Spatio-Temporal 3D Convolution",
   "url": "shaders/spatio-temporal-3d-conv.wgsl",
   "category": "post-processing",
-  "description": "3\u00d73\u00d7T spatio-temporal convolution using the history ring buffer. A Gaussian spatial kernel is applied at each of T past frames and blended with temporal weights. Param 3 selects the operation mode: Temporal Noise Reduction (averages frames to kill flicker), Motion Blur (exponential frame accumulation), or Temporal Sharpening (subtracts the temporal mean to amplify transient changes). Motion Blur integrates in linear light (bright streaks keep their brightness, like a shutter); Temporal Sharpening cores residuals below the estimated noise floor so sensor noise is not amplified.",
+  "description": "3\u00d73\u00d7T spatio-temporal convolution using the history ring buffer. A Gaussian spatial kernel is applied at each of T past frames and blended with temporal weights. Param 3 selects the operation mode: Temporal Noise Reduction (averages frames to kill flicker), Motion Blur (exponential frame accumulation), or Temporal Sharpening (subtracts the temporal mean to amplify transient changes). Motion Blur integrates in linear light (bright streaks keep their brightness, like a shutter); Temporal Sharpening cores residuals below the estimated noise floor so sensor noise is not amplified. Sharpening also rolls its overshoot off inside a soft envelope around the live pixels, Motion Blur lets moving highlights keep their streak like a long exposure, and the output takes an ACES filmic curve (brighter midtones, softer highlights).",
   "tags": [
     "temporal",
     "convolution",
@@ -18,7 +18,8 @@
     "history-ring",
     "advanced-convolution",
     "audio-reactive",
-    "spatio-temporal"
+    "spatio-temporal",
+    "upgraded-rgba"
   ],
   "requiresHistoryRing": true,
   "params": [
@@ -59,5 +60,15 @@
       "max": 1,
       "step": 0.01
     }
-  ]
+  ],
+  "x-meta": {
+    "upgrade": {
+      "params": [
+        {"index": 0, "name": "Spatial Sigma", "default": 0.4, "min": 0, "max": 1, "step": 0.01},
+        {"index": 1, "name": "Temperature Depth", "default": 0.5, "min": 0, "max": 1, "step": 0.01},
+        {"index": 2, "name": "Mode", "default": 0.0, "min": 0, "max": 1, "step": 0.01},
+        {"index": 3, "name": "Strength", "default": 0.7, "min": 0, "max": 1, "step": 0.01}
+      ]
+    }
+  }
 }

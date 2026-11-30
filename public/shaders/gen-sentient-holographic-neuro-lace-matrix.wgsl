@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: raymarching, audio-reactive, mouse-driven, held-drag, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-08
-//  Ideas: breathing lace wave (bass-driven thickness swell travelling down the flight axis); bioluminescent depth fog (step-count-lit haze); held-mouse neuron bloom (camera-borne pull node with glow); re-entrant synaptic vortex loops; myelin-like conduction bead trains; cybernetic grid scanning line; data corruption block glitches; scan-lit lace with trailing wake (the grid scan line lights the strands it sweeps); saltatory conduction with refractory tail (beads hop between myelin internodes)
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29
+//  Ideas: breathing lace wave (bass-driven thickness swell travelling down the flight axis); bioluminescent depth fog (step-count-lit haze); held-mouse neuron bloom (camera-borne pull node with glow); re-entrant synaptic vortex loops; myelin-like conduction bead trains; cybernetic grid scanning line; data corruption block glitches; scan-lit lace with trailing wake (the grid scan line lights the strands it sweeps); saltatory conduction with refractory tail (beads hop between myelin internodes); neurite filigree (a finer gyroid traces a thread network on the membrane, lit by the bead trains); fenestrated membrane (Beer-Lambert see-through windows between threads show the next lace layer, §12.2F)
 //  A packing: ACES display RGBA (alpha = fogged lace coverage raised by node glow); C is not read
 // ═══════════════════════════════════════════════════════════════════
 
@@ -30,13 +30,11 @@ fn acesFilm(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-// Distance estimator for the neuro-lace.
+// Lattice coordinate of a world point: xyz = warped, offset gyroid coordinate, w = Lipschitz
+// bound of the pointer warp. Shared by the distance field, the surface and the second layer.
 // pull.xyz = camera-relative pull node, pull.w = pull strength (0.5 hover as HEAD, 1.0 held)
-fn map(p_in: vec3<f32>, pull: vec4<f32>) -> f32 {
+fn laceQ(p_in: vec3<f32>, pull: vec4<f32>) -> vec4<f32> {
     var p = p_in;
-
-    // Audio reactivity (plasmaBuffer[0].x = bass)
-    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
 
     // Mouse distortion: pull strands towards the node. Smooth radial gather so the
     // warp stays Lipschitz (<= 1 + w) and the distance is divided by that bound.
@@ -54,28 +52,83 @@ fn map(p_in: vec3<f32>, pull: vec4<f32>) -> f32 {
     // puts the flight axis (x=0, y=0) on the channel line where g == 1 exactly.
     let scale = u.zoom_params.x * 2.0 + 1.0;
     let q = p + vec3<f32>(0.0, 1.5707963 / scale, 0.0);
-    let g = dot(sin(q * scale), cos(q.zxy * scale));
-
-    // Idea 1 — breathing lace wave: HEAD's pulse term, now a thickness swell whose
-    // crests roll away down the flight axis (-z, faster than the camera); bass fattens them.
-    let wave = 0.5 + 0.5 * sin(q.z * 0.9 + u.config.x * u.zoom_params.z * 2.0);
-    let thick = 0.3 + (0.06 + 0.3 * bass) * wave;
-
-    // Thin lace sheet |g| < thick, scaled by the gyroid + wave gradient bound
-    let d = (abs(g) - thick) / (scale * GYROID_LIP + 0.17);
-    return d / lip;
+    return vec4<f32>(q, lip);
 }
 
-// Normal calculation
-fn getNormal(p: vec3<f32>, pull: vec4<f32>) -> vec3<f32> {
-    let d = map(p, pull);
-    let e = vec2<f32>(0.001, 0.0);
-    let n = d - vec3<f32>(
-        map(p - e.xyy, pull),
-        map(p - e.yxy, pull),
-        map(p - e.yyx, pull)
-    );
-    return normalize(n);
+// Idea 1 — breathing lace wave: HEAD's pulse term, now a thickness swell whose
+// crests roll away down the flight axis (-z, faster than the camera); bass fattens them.
+fn laceThick(qz: f32) -> f32 {
+    // Audio reactivity (plasmaBuffer[0].x = bass)
+    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let wave = 0.5 + 0.5 * sin(qz * 0.9 + u.config.x * u.zoom_params.z * 2.0);
+    return 0.3 + (0.06 + 0.3 * bass) * wave;
+}
+
+// Distance estimator for the neuro-lace.
+fn map(p: vec3<f32>, pull: vec4<f32>) -> f32 {
+    let lq = laceQ(p, pull);
+    let q = lq.xyz;
+    let scale = u.zoom_params.x * 2.0 + 1.0;
+    let g = dot(sin(q * scale), cos(q.zxy * scale));
+
+    // Thin lace sheet |g| < thick, scaled by the gyroid + wave gradient bound
+    let d = (abs(g) - laceThick(q.z)) / (scale * GYROID_LIP + 0.17);
+    return d / lq.w;
+}
+
+// ── Idea 10: neurite filigree ──────────────────────────────────────────────
+// Neural lace is a net, not a skin. A second gyroid at three times the lattice
+// frequency cuts the membrane along thread-like curves. Returns the world-space
+// distance (approx.) to the nearest thread. s, c = sine / cosine of the 1x lattice:
+// the triple-angle identities give the 3x gyroid without further trigonometry.
+fn filigreeDist(s: vec3<f32>, c: vec3<f32>, scale: f32) -> f32 {
+    let s3 = s * (3.0 - 4.0 * s * s);
+    let c3 = c * (4.0 * c * c - 3.0);
+    return abs(s3.x * c3.z + s3.y * c3.x + s3.z * c3.y) / (scale * 4.2);
+}
+
+struct Surface {
+    n: vec3<f32>,     // unit normal
+    fd: f32,          // distance to the nearest neurite thread
+    qz: f32,          // lattice z, for the sheet thickness
+}
+
+// Surface normal from the analytic gradient of the sheet function |g| - thick: one sine /
+// cosine pair instead of three more map() calls. The pointer warp's Jacobian is
+// J = (1 + w * fall) I + b * m m^T (symmetric). The 1 / lip factor does not turn the
+// normal on the surface, where the distance is zero.
+// RESCUE 2026-11-29: HEAD's finite differences straddled the jump of that factor at the
+// pull sphere's edge and drew a dotted ring there; the analytic gradient has no jump.
+fn getSurface(p: vec3<f32>, pull: vec4<f32>) -> Surface {
+    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let q = laceQ(p, pull).xyz;
+    let scale = u.zoom_params.x * 2.0 + 1.0;
+    let sq = sin(q * scale);
+    let cq = cos(q * scale);
+    let g = sq.x * cq.z + sq.y * cq.x + sq.z * cq.y;
+    let gradG = vec3<f32>(cq.x * cq.z - sq.y * sq.x, cq.y * cq.x - sq.z * sq.y, cq.z * cq.y - sq.x * sq.z);
+    var v = gradG * (scale * select(-1.0, 1.0, g >= 0.0));
+    v.z -= (0.06 + 0.3 * bass) * 0.45 * cos(q.z * 0.9 + u.config.x * u.zoom_params.z * 2.0);   // d thick / dz
+    let m = p - pull.xyz;
+    let r2 = dot(m, m) / (PULL_R * PULL_R);
+    if (r2 < 1.0) {
+        let k = 1.0 - r2;
+        v = v * (1.0 + pull.w * k * k) - m * (4.0 * pull.w * k / (PULL_R * PULL_R) * dot(m, v));
+    }
+    return Surface(normalize(v), filigreeDist(sq, cq, scale), q.z);
+}
+
+// One sample of the lace behind: x = sheet function, y = shading, z = thread coverage.
+fn backTap(q: vec3<f32>, scale: f32, thick: f32) -> vec3<f32> {
+    let sq = sin(q * scale);
+    let cq = cos(q * scale);
+    let g = sq.x * cq.z + sq.y * cq.x + sq.z * cq.y;
+    let grad = vec3<f32>(cq.x * cq.z - sq.y * sq.x, cq.y * cq.x - sq.z * sq.y, cq.z * cq.y - sq.x * sq.z);
+    // soft sign: the sheet normal flips across g = 0, and a hard sign() would print that
+    // mid-surface as an edge on samples that land inside the sheet
+    let facing = dot(grad, normalize(vec3<f32>(1.0, 1.0, -1.0))) * inverseSqrt(max(dot(grad, grad), 1e-4)) * clamp(g * 5.0, -1.0, 1.0);
+    let thread = 1.0 - smoothstep(0.02, 0.09, filigreeDist(sq, cq, scale));
+    return vec3<f32>(abs(g) - thick, 0.12 + 0.75 * max(facing, 0.0), thread);
 }
 
 // Main compute shader
@@ -99,7 +152,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // ahead of the camera, so it travels with the flight instead of receding.
     // Idea 2: data corruption block glitches (shift UV periodically)
     let glitch = step(0.98, fract(u.config.x * 5.0 + uv.y * 10.0)) * 0.1 * step(0.9, fract(u.config.x * 12.0));
-    let mUv = vec2<f32>((u.zoom_config.y - 0.5) * res.x / res.y, 0.5 - u.zoom_config.z) + vec2<f32>(glitch, 0.0);
+    // RESCUE 2026-11-29: Generative present puts storage row 0 at the screen bottom, so the
+    // pointer's rd.y is (mouse.y - 0.5); HEAD's (0.5 - mouse.y) mirrored the node vertically.
+    let mUv = vec2<f32>((u.zoom_config.y - 0.5) * res.x / res.y, u.zoom_config.z - 0.5) + vec2<f32>(glitch, 0.0);
     
     let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
     let pullC = ro + normalize(vec3<f32>(mUv, 1.0)) * PULL_DEPTH;
@@ -109,6 +164,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var t = 0.0;
     var steps: i32 = 0;
     var hit = false;
+    var dHit = 0.0;      // map() at the hit point, reused by the bead strand mask
 
     for (var i = 0; i < MAX_STEPS; i++) {
         p = ro + rd * t;
@@ -116,6 +172,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         steps = i;
         if (d < SURF_DIST * (1.0 + t)) {
             hit = true;
+            dHit = d;
             break;
         }
         if (t > MAX_DIST) {
@@ -130,9 +187,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var col = vec3<f32>(0.0);
     var laceLit = 0.0;   // lit-lace term (diffuse * step-AO + spec) reused by the scan-lit lace
+    var windowT = 0.0;   // Idea 11: fraction of the lace behind that shows through this pixel
 
     if (hit) {
-        let n = getNormal(p, pull);
+        let surf = getSurface(p, pull);
+        let n = surf.n;
         let lightDir = normalize(vec3<f32>(1.0, 1.0, -1.0));
         let diff = max(dot(n, lightDir), 0.0);
         let spec = pow(max(dot(reflect(-lightDir, n), -rd), 0.0), 32.0) * u.zoom_params.w;
@@ -166,9 +225,29 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let beadLag = fract(beadHop - p.z * 2.5464791);       // cycles behind the front (16 / 2pi)
         let beads = 1.4 * smoothstep(0.0, 0.05, beadLag) * exp(-beadLag * 7.0);
         let refractory = smoothstep(0.25, 0.5, beadLag) * (1.0 - smoothstep(0.7, 0.95, beadLag));
-        let strand = exp(-abs(map(p, pull)) * 60.0);
+        let strand = exp(-abs(dHit) * 60.0);
         col *= 1.0 - 0.15 * refractory * strand;
         col += vec3<f32>(1.0, 0.9, 0.55) * beads * strand * (0.1 + mids * 0.2);
+
+        // ── Idea 10 (cont.): draw the threads, fading them out before they alias ──
+        let ndv = clamp(abs(dot(n, rd)), 0.0, 1.0);
+        let scale = u.zoom_params.x * 2.0 + 1.0;
+        let pixel = t / res.y;                                   // world size of one pixel at t
+        let cellPx = (1.0472 / scale) / pixel * (0.35 + 0.65 * ndv); // thread spacing in pixels
+        let detail = smoothstep(4.0, 9.0, cellPx);
+        let fd = surf.fd;
+        let aa = max(pixel * 1.5 / max(ndv, 0.35), 0.014);
+        let thread = (1.0 - smoothstep(0.018, 0.018 + aa, fd)) * detail;
+        let threadCol = mix(baseColor, nodeCol, 0.65);
+        col += threadCol * thread * (0.07 + 0.3 * laceLit);
+        col += vec3<f32>(1.0, 0.9, 0.55) * thread * beads * (0.22 + 0.3 * mids);
+
+        // ── Idea 11: fenestrated membrane (Beer-Lambert) ───────────────────────
+        // Between the threads the membrane is thinned. Transmission falls with the
+        // path length through it (thickness / |n.v|): face-on cells open onto the
+        // next lace layer, grazing views stay solid.
+        let cell = smoothstep(0.1 / scale, 0.22 / scale, fd);
+        windowT = cell * detail * exp(-0.8 * laceThick(surf.qz) / max(ndv, 0.1));
     } else {
         // Background glow
         col = vec3<f32>(0.01, 0.02, 0.05);
@@ -180,6 +259,38 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let haze = vec3<f32>(0.01, 0.02, 0.05) + baseColor * (0.04 + 0.55 * stepGlow * stepGlow);
     let fog = select(1.0, 1.0 - exp(-t * FOG_DENSITY), hit);
     col = mix(col, haze, fog);
+
+    // ── Idea 11 (cont.): what the window opens onto ──────────────────────────
+    // Three fixed samples of the sheet function behind the front membrane, composited
+    // front to back with soft coverage (no hits to miss, so no cut-out edges). The first
+    // only tests that the ray has left the front sheet; the other two can cover. Their
+    // sines give the lighting normal and the threads for free, so the back layer costs far
+    // less than a second march. Written out flat: as a loop it was much slower.
+    let seeThrough = windowT * (1.0 - fog) * smoothstep(0.1, 0.24, windowT * (1.0 - fog));
+    if (seeThrough > 0.0) {
+        let scale = u.zoom_params.x * 2.0 + 1.0;
+        let ds = 1.1 / scale;
+        let backThick = laceThick(laceQ(ro + rd * (t + 2.0 * ds), pull).z);
+        let s1 = t + ds * 1.6;
+        let s2 = t + ds * 2.6;
+        let q0 = laceQ(ro + rd * (t + ds * 0.6), pull).xyz;
+        let out0 = smoothstep(0.0, 0.55, abs(dot(sin(q0 * scale), cos(q0.zxy * scale))) - backThick);
+        let b1 = backTap(laceQ(ro + rd * s1, pull).xyz, scale, backThick);
+        let b2 = backTap(laceQ(ro + rd * s2, pull).xyz, scale, backThick);
+        let w1 = smoothstep(0.65, -0.2, b1.x) * out0;
+        let w2 = (1.0 - w1) * smoothstep(0.65, -0.2, b2.x) * max(out0, smoothstep(0.0, 0.55, b1.x));
+        let cover = w1 + w2;
+        let acc = w1 * b1.y + w2 * b2.y;
+        let sAcc = w1 * s1 + w2 * s2;
+        let tAcc = w1 * b1.z + w2 * b2.z;
+        var behind = haze;
+        if (cover > 0.001) {
+            let sMean = sAcc / cover;
+            let lit2 = baseColor * (acc / cover) + mix(baseColor, nodeCol, 0.65) * (tAcc / cover) * 0.22;
+            behind = mix(haze, mix(lit2, haze, 1.0 - exp(-sMean * FOG_DENSITY)), cover);
+        }
+        col = mix(col, behind * vec3<f32>(0.8, 0.95, 1.0), seeThrough);
+    }
 
     // Idea 3 — the neuron node itself: a glow point in the air, hidden behind nearer lace
     let tc = max(dot(pullC - ro, rd), 0.0);

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28
-//  Ideas: Rosensweig needle sharpening; chrono clock ring; seam-routed bioluminescence; tip bulbs on the needles; equatorial current sheet between the ticks; escapement field hand (needles stand tallest under the lit hour); strike droplet pinch-off from the lit tick; studio softbox reflections in the black fluid
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
+//  Ideas: Rosensweig needle sharpening; chrono clock ring; seam-routed bioluminescence; tip bulbs on the needles; equatorial current sheet between the ticks; escapement field hand (needles stand tallest under the lit hour); strike droplet pinch-off from the lit tick; studio softbox reflections in the black fluid; labyrinth ridges along the Voronoi seams; a wetting meniscus where each tick meets the fluid
 //  A packing: ACES display RGBA, a = coverage (hit) / seam halo (background); C unread
 //  Fix (2026-11-28): the picture was upside down and the pointer mirrored in
 //       Generative mode.
@@ -206,6 +206,12 @@ fn map(p: vec3<f32>, time: f32, au: Audio, ck: Clock) -> MapHit {
     let bulb = smoothstep(0.78, 0.98, spike_shape) * 0.065 * (0.65 + magnetic_strength);
     d = d - bulb;
 
+    // ── Idea (2026-11-30): labyrinth ridges. The Voronoi edges the seams
+    // already glow along stand up between the needles — the pattern the
+    // fluid makes before the field is strong enough to spike.
+    let maze = exp(-max(v.y - v.x, 0.0) * 9.0) * (1.0 - spike_shape);
+    d = d - maze * 0.12 * (0.35 + magnetic_strength) * (1.0 - lobe * 0.85);
+
     // Idea 2: chrono clock ring — 12 tapered tick spikes on the equator.
     // Fold the azimuth into the nearest tick sector and measure a tapered
     // round cone along the sector axis.
@@ -395,6 +401,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let panel = smoothstep(0.70, 0.86, refl.y) * smoothstep(0.6, 0.3, abs(refl.x + 0.25));
         let boxes = strip * vec3<f32>(0.75, 0.88, 1.0) + panel * vec3<f32>(1.0, 0.9, 0.76);
         col += boxes * (0.08 + 0.92 * fresnel) * 3.0 * ao * (1.0 - hitInfo.tick);
+
+        // ── Idea (2026-11-30): tick meniscus. The fluid wets each metal tick.
+        // The contact line is where the tick mask is half on: a dark fillet
+        // and a thin bright climb.
+        let contact = smoothstep(0.18, 0.42, hitInfo.tick) * (1.0 - smoothstep(0.55, 0.82, hitInfo.tick));
+        col *= 1.0 - contact * 0.45;
+        col += vec3<f32>(0.65, 0.82, 1.0) * contact * fresnel * 1.1;
 
         // Depth: near = 1
         depth = clamp(1.0 - (t - 0.1) / (FAR - 0.1), 0.0, 1.0);
