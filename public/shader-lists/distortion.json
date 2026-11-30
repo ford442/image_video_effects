@@ -3397,7 +3397,7 @@
     "id": "vortex-pass1",
     "name": "Clean Vortex (Pass 1)",
     "url": "shaders/vortex-pass1.wgsl",
-    "description": "Vortex dynamics pass: four animated vortex centers, Biot-Savart velocity field, a pairing jet between the counter-rotating cores, vorticity confinement, viscous memory, and turbulent FBM noise. Outputs velocity and vorticity field to dataTextureA.",
+    "description": "Vortex dynamics pass: four animated vortex centers, Biot-Savart velocity field, a pairing jet between the counter-rotating cores, vorticity confinement, self-advected viscous memory, and turbulent FBM noise. Holding the pointer spins up a fifth core at the cursor, counter-rotating to the field around it, which pairs with its nearest opposite core and swims. Outputs velocity and vorticity field to dataTextureA.",
     "tags": [
       "vortex",
       "fluid-dynamics",
