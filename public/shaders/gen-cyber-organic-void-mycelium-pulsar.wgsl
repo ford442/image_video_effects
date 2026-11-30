@@ -3,10 +3,11 @@
 //  Category: generative
 //  Features: raymarching, bioluminescent, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29, 2026-11-30
 //  Ideas: rhizomorphic root-fan branches sprouting from each node; electroplaque ring discharges around pulsing spores;
 //         Fresnel-Schlick obsidian sheen (§12.2F); Rayleigh-weighted subspace fog (§12.2F);
-//         pulsar dipole beams sweeping from every junction node; action-potential wavefront firing the lattice cell by cell
+//         pulsar dipole beams sweeping from every junction node; action-potential wavefront firing the lattice cell by cell;
+//         septal plates with an open pore; spore-fall columns under each node
 //  HEAD fixes: y-down uv (upside-down camera), held-mouse rd rotation read updated components and
 //         dropped the lookAt basis; obsidian ambient so the lattice is visible; camera was on a
 //         domain-repetition seam (1px glitch line along the centre row)
@@ -188,6 +189,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var min_dist_to_spore: f32 = 1000.0;
     var minDelay = 0.0;
     var pulseAccum = 0.0;
+    var fallAccum = 0.0;
 
     // ── Idea 5: one spinning, tilted dipole per node; the beams live inside their own cell
     let cellSize = 4.0 / max(density, 0.1);
@@ -213,6 +215,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let closer = nodeDist < min_dist_to_spore;
         min_dist_to_spore = select(min_dist_to_spore, nodeDist, closer);
         minDelay = select(minDelay, delay, closer);
+
+        // Spore-fall column: dust leaves the node downward (shaded after the march).
+        let cellMid = (cell + 0.5) * cellSize;
+        let drop = p - cellMid;
+        let fall = exp(-dot(drop.xz, drop.xz) * (2.4 / cellSize))
+                 * smoothstep(0.02, -0.25, drop.y)
+                 * exp(clamp(drop.y, -8.0, 0.0) * 0.5);
+        fallAccum = max(fallAccum, fall);
 
         // Idea 5: analytic closest approach between the view ray and this cell's beam segment
         let ax = dipoleAxis(cell, spinAxis);
@@ -305,6 +315,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let reach = abs(along) / beamLen;
         let band = (1.0 - reach) * smoothstep(0.08, 0.3, reach) * exp(-dot(off, off) * 18.0);
         col += vec3<f32>(0.4, 0.85, 1.0) * band * spore_glow * (0.35 + 0.5 * spike + bass * 0.3) * (0.35 + diff);
+
+        // ── Idea (2026-11-30): septal plates. A hypha is divided by cross-walls
+        // with an open pore. Same twist map() uses, so the plates sit on the tubes.
+        let sepAngle = length(p.xy) * twist_str * 0.1 + time * 0.2;
+        let sepCs = cos(sepAngle);
+        let sepSn = sin(sepAngle);
+        let qt = vec3<f32>(qn.x * sepCs - qn.y * sepSn, qn.x * sepSn + qn.y * sepCs, qn.z);
+        let wallX = exp(-abs(fract(abs(qt.x) * 2.15) - 0.5) * 24.0);
+        let wallY = exp(-abs(fract(abs(qt.y) * 2.15) - 0.5) * 24.0);
+        let wallZ = exp(-abs(fract(abs(qt.z) * 2.15) - 0.5) * 24.0);
+        let radX = length(qt.yz);
+        let radY = length(qt.xz);
+        let radZ = length(qt.xy);
+        let plate = max(
+            wallX * exp(-radX * 7.5) * (1.0 - exp(-radX * radX * 420.0)),
+            max(wallY * exp(-radY * 7.5) * (1.0 - exp(-radY * radY * 420.0)),
+                wallZ * exp(-radZ * 7.5) * (1.0 - exp(-radZ * radZ * 420.0))));
+        let pore = max(wallX * exp(-radX * radX * 420.0),
+                       max(wallY * exp(-radY * radY * 420.0), wallZ * exp(-radZ * radZ * 420.0)));
+        col = col * (1.0 - plate * 0.62);
+        col = col + vec3<f32>(0.35, 0.85, 0.55) * pore * (0.12 + 0.45 * spike) * nearFade;
     }
 
     // Subspace fog (dark abyssal purple/blue)
@@ -323,6 +354,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
               * (0.15 + 1.2 * minSpike) * nearFade;
     col += bloomCol * bloom * 0.35;
     col += vec3<f32>(0.45, 1.0, 0.72) * pulseAccum * spore_glow * (0.8 + 1.2 * minSpike);
+    // ── Idea (2026-11-30): spore-fall columns under each node. Spore Glow scales them.
+    col += vec3<f32>(0.42, 0.62, 0.32) * fallAccum * spore_glow * 0.28 * (0.45 + bass * 0.35);
 
     // ── Idea 5: beam shafts in the void, hidden behind whatever the ray hit, dimmed by the fog
     let beamFog = exp(-beamT * 0.05 * fog_dens);
@@ -332,7 +365,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let hit = dO < MAX_DIST;
     col = acesToneMap(col * 1.15);
-    let alpha = clamp(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15 + beam * 0.5, 0.0, 1.0);
+    let alpha = clamp(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15 + beam * 0.5 + fallAccum * spore_glow * 0.08, 0.0, 1.0);
     let depthOut = select(0.0, clamp(1.0 - depth / MAX_DIST, 0.0, 1.0), hit);
     let outColor = vec4<f32>(col, alpha);
     textureStore(writeTexture, coords, outColor);

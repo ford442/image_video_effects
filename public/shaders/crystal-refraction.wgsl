@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-04, 2026-11-09, 2026-11-29
-//  Ideas: brilliant-cut flat table window inside the facet ring; per-facet spectral fire flashes (bass sparkle); energy-conserving fire with facet spill (§12.2F energy-conserving bloom: a flashing facet gives up its transmitted light and its glow bleeds into the neighbouring wedges); frosted girdle (granular rim band that outlines the stone, treble sparkle); click strike ignites facets in sequence (replaces the screen-wide rainbow rings); brilliant crown cut (each wedge is a kite facet with star facets inboard at the joins and upper-girdle halves outboard, each with its own slope, shade and meet edge); pavilion arrows (one dark arrow per main facet under the table and kite, filled in by a click strike). Rescued: full-screen clock-ring overlay cut; stone is round on wide frames (aspect-corrected); facet seed no longer jumps across the atan2 seam; Crystal Thickness now absorbs on screen (it only reached alpha, which the present pass discards).
+//  Upgraded: 2026-10-04, 2026-11-09, 2026-11-29, 2026-11-30
+//  Ideas: brilliant-cut flat table window inside the facet ring; per-facet spectral fire flashes (bass sparkle); energy-conserving fire with facet spill (§12.2F energy-conserving bloom: a flashing facet gives up its transmitted light and its glow bleeds into the neighbouring wedges); frosted girdle (granular rim band that outlines the stone, treble sparkle); click strike ignites facets in sequence (replaces the screen-wide rainbow rings); brilliant crown cut (each wedge is a kite facet with star facets inboard at the joins and upper-girdle halves outboard, each with its own slope, shade and meet edge); pavilion arrows (one dark arrow per main facet under the table and kite, filled in by a click strike); hearts beside the arrows; culet seen through the table. Rescued: full-screen clock-ring overlay cut; stone is round on wide frames (aspect-corrected); facet seed no longer jumps across the atan2 seam; Crystal Thickness now absorbs on screen (it only reached alpha, which the present pass discards).
 //  A packing: ACES display RGBA (HEAD never wrote A)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -246,6 +246,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let arrowSd = max(perp - halfW, max(0.05 - along, along - 0.74));
     let arrow = 1.0 - smoothstep(-2.0 * aa, 2.0 * aa, arrowSd);
     color *= 1.0 - arrow * (0.30 - 0.10 * smoothstep(0.35, 0.70, along)) * (1.0 - struck);
+
+    // ── Idea (2026-11-30): hearts. The face-up companion of the arrows: one dark heart
+    // per main, lobes beside the arrow shaft. The same click strike fills them in.
+    let hx = perp / 0.055;
+    let hy = (along - 0.50) / 0.055;
+    let hA = hx * hx + hy * hy - 1.0;
+    let heartIn = hA * hA * hA - hx * hx * hy * hy * hy;
+    let heart = (1.0 - smoothstep(-0.04, 0.14, heartIn))
+              * smoothstep(0.30, 0.40, along) * (1.0 - smoothstep(0.70, 0.82, along))
+              * (1.0 - inTable) * falloff;
+    color *= 1.0 - heart * 0.36 * (1.0 - struck);
+
+    // ── Idea (2026-11-30): culet. A small dark octagon in the table, the pavilion tip.
+    // Crystal Thickness deepens it. The edge of that facet catches a thin light.
+    let culetOct = max(max(abs(toCenter.x), abs(toCenter.y)), (abs(toCenter.x) + abs(toCenter.y)) * 0.70710678);
+    let culet = (1.0 - smoothstep(0.012, 0.018, culetOct)) * inTable;
+    let culetEdge = exp(-abs(culetOct - 0.015) * 280.0) * inTable;
+    let culetDepth = 0.45 + 0.55 * clamp((crystalThickness - 0.1) / 1.4, 0.0, 1.0);
+    color = mix(color, color * vec3<f32>(0.14, 0.15, 0.18), culet * culetDepth * (1.0 - struck));
+    color = color + vec3<f32>(0.82, 0.86, 0.95) * culetEdge * 0.35;
 
     // ── Idea 4: frosted girdle. A cut stone is outlined by its girdle: a thin rough band where the
     // crown meets the pavilion, grainy rather than faceted. Where HEAD's refraction simply faded to

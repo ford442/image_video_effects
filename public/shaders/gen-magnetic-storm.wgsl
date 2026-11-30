@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29, 2026-11-30
 //  Ideas: Alfvén kinks; auroral oval; whistler-chorus rising tones; plasmapause density step; reconnection X-point flares; radiation-belt drift band;
-//         Shue magnetopause with Kelvin–Helmholtz billows, magnetosheath and bow shock; substorm breakup surge on the oval
+//         Shue magnetopause with Kelvin–Helmholtz billows, magnetosheath and bow shock; substorm breakup surge on the oval;
+//         Birkeland current curtains on the oval edges; subauroral red (SAR) arc
 //  Rescue (2026-11-29): pointer/click y was mirrored; atan2 seam across the oval (periodic theta noise);
 //         treble "sparkle" was a diagonal hatch (now a per-pixel twinkle)
 //  A packing: ACES display RGBA in A
@@ -279,6 +280,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bulgeFill = smoothstep(0.1, -0.02, radial) * smoothstep(-0.13, -0.03, radial) * surge;
   let fringe = exp(-abs(radial + 0.085) * 34.0) * surge;
   col += (vec3<f32>(0.35, 1.0, 0.55) * bulgeFill * 0.45 + vec3<f32>(0.8, 0.28, 1.0) * fringe * 0.75) * rays * aurora_gain;
+
+  // ── Idea (2026-11-30): Birkeland curtains. Field-aligned current sheets on the
+  // poleward and equatorward edges of the oval, rayed like the aurora, brighter at night.
+  let nightSide = smoothstep(0.15, -0.55, cosSun);
+  let birkPole = exp(-abs(radial + 0.045) * 70.0);
+  let birkEq = exp(-abs(radial - 0.175) * 52.0);
+  let birkGain = (0.4 + u.zoom_params.w * 0.7) * (0.35 + nightSide);
+  col += vec3<f32>(0.72, 0.9, 1.05) * (birkPole * 0.7 + birkEq * 0.45) * rays * birkGain;
+
+  // ── Idea (2026-11-30): SAR arc. A thin, unrayed 630 nm arc between the oval and the
+  // plasmapause. It does not follow the oval's fold. Storm Power scales it.
+  let sarR = mix(oval_r + 0.14, pauseR, 0.42);
+  let sar = exp(-abs(pole_dist - sarR) * 62.0);
+  let sarMod = 0.7 + 0.3 * max(cos(theta), 0.0);
+  col += vec3<f32>(0.72, 0.04, 0.08) * sar * sarMod * (0.32 + u.zoom_params.w * 0.5);
 
   // ── IDEA 5: reconnection X-point flares ──
   // Where the curl field and the pole's dipole cancel, |B| collapses to a null point (the pinched

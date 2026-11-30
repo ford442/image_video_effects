@@ -6,9 +6,10 @@
 //  Chunks From: chunk-library (hash22)
 //  Created: 2026-04-18
 //  By: Agent 3C — Spectral Computation Pioneer
-//  Upgraded: 2026-07-26 (Batch 16 — Optimizer pass), 2026-11-01, 2026-11-29
+//  Upgraded: 2026-07-26 (Batch 16 — Optimizer pass), 2026-11-01, 2026-11-29, 2026-11-30
 //  Ideas: hyperplane slice drift (the 3-D cut slides through the 4-D set via w0); DE cone soft shadow;
-//         equipotential shells (§12.2E smooth iteration count); five-tap DE ambient occlusion (§12.2E step-count AO)
+//         equipotential shells (§12.2E smooth iteration count); five-tap DE ambient occlusion (§12.2E step-count AO);
+//         real-axis orbit trap (§12.2E); neighbouring-slice ghost
 //  Rescue (2026-11-29): the first march step overshot INTO the set (about half the default hit pixels were
 //    accepted at negative distance; the body vanished at Zoom 1) — steps are now bounded outside the
 //    bounding sphere; integer step-count hue gave rainbow salt-and-pepper — now the smooth escape count;
@@ -33,6 +34,9 @@
 
 // |q| bound of the filled set for every c this shader can build: (1 + sqrt(1 + 4|c|)) / 2 <= 1.6.
 const JULIA_BOUND: f32 = 1.65;
+
+// Min distance of the orbit to the real axis, from the most recent DE call.
+var<private> g_axisTrap: f32 = 1000.0;
 
 fn hash22(p: vec2<f32>) -> vec2<f32> {
     var p3 = fract(vec3<f32>(p.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -61,11 +65,14 @@ fn quaternionJuliaDE(p: vec3<f32>, c: vec4<f32>, iters: i32, w0: f32) -> vec2<f3
     var q = vec4<f32>(p, w0);
     var dq = vec4<f32>(1.0, 0.0, 0.0, 0.0);
     var trap = 1000.0;
+    g_axisTrap = 1000.0;
 
     for (var i: i32 = 0; i < iters; i = i + 1) {
         dq = 2.0 * quaternionMul(q, dq);
         q = quaternionMul(q, q) + c;
         trap = min(trap, length(q));
+        // ── Idea (2026-11-30): orbit trap to the real axis (§12.2E).
+        g_axisTrap = min(g_axisTrap, length(q.yzw));
         if (dot(q, q) > 256.0) { break; }
     }
 
@@ -276,6 +283,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             + glowColor * glow * 0.6 * crease
             + vec3<f32>(spec * 0.5 * shadow)
             + baseColor * fresnel * 0.25 * crease;
+        // The trap is whatever the last DE call stored. One more call at the surface.
+        let axisSample = quaternionJuliaDE((p + n * 0.02) * zoom, c, iters, w0);
+        let axisVein = exp(-g_axisTrap * 1.6) * (0.35 + 0.65 * colorCycles) * step(axisSample.x, 2.0);
+        col = col + baseColor * axisVein * 0.28 * crease;
         alpha = 1.0;
     } else {
         // Background: sample input image distorted, plus a faint halo of
@@ -296,6 +307,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let shell = pow(tri, 5.0) * smoothstep(0.9, 1.5, level) * (1.0 - smoothstep(4.0, 6.0, level));
         let shellTint = iqCosinePalette(level * 0.19 * colorCycles + time * 0.05 * colorCycles);
         col = col + shellTint * shell * exp(-orbitTrap * 1.6) * 0.3;
+
+        // ── Idea (2026-11-30): neighbouring-slice ghost. The 4-D set has thickness;
+        // one DE at the perigee, w0 shifted, shows the slice this cut just missed.
+        let ghostDe = quaternionJuliaDE(perigee * zoom, c, iters, w0 + 0.08).x / zoom;
+        let ghost = exp(-max(ghostDe, 0.0) * 9.0);
+        col = col + shellTint * ghost * 0.16;
 
         // Rescue: HEAD's orbitTrap / 10 grew away from the body. Alpha is now the
         // brightness the background pixel actually contributes.

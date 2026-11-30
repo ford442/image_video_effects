@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, alpha-transmission, physical-refraction
 //  Complexity: High
-//  Upgraded: 2026-11-09, 2026-11-29
-//  Ideas: Snell vector refraction through the facet (§12.2F); total internal reflection past the critical angle (ior sets the TIR share); arris bevel glints along facet seams; click glint front per whole facet; pavilion star seen through the crown (soft per-triangle share of TIR); Cauchy dispersion fire (§12.2F)
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-11-30
+//  Ideas: Snell vector refraction through the facet (§12.2F); total internal reflection past the critical angle (ior sets the TIR share); arris bevel glints along facet seams; click glint front per whole facet; pavilion star seen through the crown (soft per-triangle share of TIR); Cauchy dispersion fire (§12.2F); culet pin; rutile silk
 //  A packing: ACES display RGBA (C not read)
 //  Simulates faceted glass/gemstone with physical transmission
 //  Rescue: HEAD did not compile (duplicate `aspect`, `__finalRGB`); full-screen rainbow clock rings cut (not a crystal artifact)
@@ -278,6 +278,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let fire = tir - vec3<f32>(min(tir.r, min(tir.g, tir.b)));
     let fire_gain = (0.03 + (0.12 + 0.5 * pav_spec) * attenuation * light_power) * (0.7 + treble * 0.8);
     rgb = rgb + fire * fire_gain;
+
+    // ── Idea (2026-11-30): culet. The pavilion mains meet in a small unpolished pin.
+    let culetDisc = (1.0 - smoothstep(0.02, 0.048, pav_r)) * interior;
+    let culetRing = exp(-abs(pav_r - 0.04) * 90.0) * interior;
+    rgb = mix(rgb, rgb * vec3<f32>(0.16, 0.17, 0.2), culetDisc);
+    rgb = rgb + vec3<f32>(0.8, 0.84, 0.92) * culetRing * attenuation * 0.4;
+
+    // ── Idea (2026-11-30): rutile silk. Needles catch the lamp as Crystal Purity falls.
+    let silkAng = hash21(cell_id + vec2<f32>(2.2, 8.8)) * 6.2831853;
+    let silkN = vec2<f32>(cos(silkAng), sin(silkAng));
+    let silkS = max(0.5 + 0.5 * sin(dot(local_q, silkN) * (68.0 + cell_density * 0.35)), 0.0);
+    let silkS2 = silkS * silkS;
+    let silk = silkS2 * silkS2 * silkS2;
+    let silkAmt = (1.0 - purity) * (0.45 + 0.55 * hash21(cell_id + vec2<f32>(4.4, 1.2))) * interior;
+    rgb = mix(rgb, rgb * 0.78, silk * silkAmt * 0.4);
+    rgb = rgb + vec3<f32>(1.0, 0.96, 0.88) * silk * silkAmt * attenuation * light_power * 0.5;
 
     // arris glint: the seam slope that faces the lamp (treble sharpens it)
     let arris_spec = pow(max(0.0, dot(mirror_dir, view_dir)), 12.0);
