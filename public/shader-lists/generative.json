@@ -8528,13 +8528,15 @@
       16,
       1
     ],
-    "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha.",
+    "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell.",
     "features": [
       "raymarching",
       "bioluminescent",
       "mouse-interactive",
       "audio-reactive",
-      "volumetric-glow"
+      "volumetric-glow",
+      "mouse-driven",
+      "upgraded-rgba"
     ],
     "tags": [
       "organic",
@@ -14109,7 +14111,7 @@
     "name": "Fractal Neuro-Mycelium Lattice",
     "category": "generative",
     "url": "/shaders/gen-fractal-neuro-mycelium-lattice.wgsl",
-    "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space.",
+    "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space. Action potentials leap node to node along beaded fibres between amber-nucleus somas, and fused junction knots swell and flare as they fire.",
     "params": [
       {
         "id": "branchDensity",
@@ -20938,7 +20940,7 @@
       "particles",
       "warp"
     ],
-    "description": "A dynamic magnetic field storm using divergence-free curl noise to render flowing field lines. The mouse sets the magnetic pole; bass drives flow speed and storm intensity; mids shift field-line color; treble adds sparkle.",
+    "description": "A dynamic magnetic field storm using divergence-free curl noise to render flowing field lines. The mouse sets the magnetic pole; bass drives flow speed and storm intensity; mids shift field-line color; treble adds sparkle. A solar-wind magnetopause with Kelvin-Helmholtz billows, streaming sheath and bow shock faces the pole, and periodic substorm surges break up the auroral oval.",
     "workgroup_size": [
       16,
       16,
@@ -26309,7 +26311,7 @@
     "name": "Quantum Mycelial Neural Web",
     "url": "shaders/gen-quantum-mycelial-neural-web.wgsl",
     "category": "generative",
-    "description": "An emergent, bioluminescent network of mycelial structures that pulses and evolves like a cosmic brain, bridging organic growth patterns with quantum probabilistic entanglement.",
+    "description": "An emergent, bioluminescent network of mycelial structures that pulses and evolves like a cosmic brain, bridging organic growth patterns with quantum probabilistic entanglement. A rounded colony of meandering hyphae surrounds the central axons; calcium waves creep out from fired crossings and the hyphae end in glowing growth tips.",
     "features": [
       "volumetric-network",
       "bioluminescent-pulse",
@@ -26597,7 +26599,7 @@
     "url": "shaders/gen-quantum-resonance-lattice.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves.",
+    "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron.",
     "tags": [
       "quantum",
       "lattice",
@@ -26647,6 +26649,11 @@
         "step": 0.05,
         "mapping": "zoom_params.w"
       }
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "upgraded-rgba"
     ]
   },
   {
@@ -27150,7 +27157,7 @@
       "reactive",
       "volumetric"
     ],
-    "description": "A majestic, zero-gravity forge where infinite quantum crystals self-assemble into intricate fractal geometries, pulsating with radiant chromatic energy and refracting light in a dazzling abyssal void.",
+    "description": "A majestic, zero-gravity forge where infinite quantum crystals self-assemble into intricate fractal geometries, pulsating with radiant chromatic energy and refracting light in a dazzling abyssal void. Each hammer blow throws a golden-angle fan of cooling sparks, and the pits between the crystals glow with trapped forge heat while their exposed edges quench to a cold rim.",
     "workgroup_size": [
       16,
       16,
@@ -28874,7 +28881,7 @@
       "phonon",
       "bravais"
     ],
-    "description": "Geometric crystal formations based on diamond cubic Bravais lattice structure with phonon pulse propagation. FCC lattice positions, acoustic phonon frequency ω = 2√(k/m)|sin(ka/2)|, bass-driven vibration, temporal feedback trails, chromatic aberration, and mouse lattice defect injection create a scientifically-grounded crystallographic visualization. Each crystal is shaded as a lit pyramidal gem, a phonon compression front sweeps the lattice, and crystals it crosses flash Laue diffraction-spot stars.",
+    "description": "Geometric crystal formations based on diamond cubic Bravais lattice structure with phonon pulse propagation. FCC lattice positions, acoustic phonon frequency ω = 2√(k/m)|sin(ka/2)|, bass-driven vibration, temporal feedback trails, chromatic aberration, and mouse lattice defect injection create a scientifically-grounded crystallographic visualization. Each crystal is shaded as a lit pyramidal gem, a phonon compression front sweeps the lattice, and crystals it crosses flash Laue diffraction-spot stars. Crystals grow as straight-faced polygons banded with growth zones, and the passing phonon front squeezes the lattice together.",
     "workgroup_size": [
       16,
       16,
@@ -33960,7 +33967,7 @@
     "name": "Mycelium Network",
     "category": "generative",
     "url": "shaders/mycelium-network.wgsl",
-    "description": "Underground fungal hyphae network with pulsing nutrient flows traveling along branches. Neighbouring tips fuse into anastomosis bridges that shuttle nutrients, fruiting primordia knots swell on bass, and clicks launch a nutrient packet through the net.",
+    "description": "Underground fungal hyphae network with pulsing nutrient flows traveling along branches. Neighbouring tips fuse into anastomosis bridges that shuttle nutrients, fruiting primordia knots swell on bass, and clicks launch a nutrient packet through the net. Side hyphae elongate from their nodes behind glowing tip bodies, and colony patches give off breathing green foxfire.",
     "features": [
       "audio-reactive",
       "generative",
@@ -33970,7 +33977,9 @@
       "mouse-driven",
       "anastomosis-bridges",
       "fruiting-primordia",
-      "click-pulse-packets"
+      "click-pulse-packets",
+      "apical-growth",
+      "foxfire"
     ],
     "params": [
       {
@@ -35165,7 +35174,7 @@
     "id": "spec-quaternion-julia",
     "name": "Quaternion Julia",
     "url": "shaders/spec-quaternion-julia.wgsl",
-    "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms.",
+    "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms. Nested equipotential shells ring the body and its creases are ambient-occluded.",
     "tags": [
       "quaternion",
       "julia",
@@ -35179,7 +35188,9 @@
       "4D",
       "raymarched",
       "mouse-driven",
-      "HDR"
+      "HDR",
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -35645,8 +35656,9 @@
     "name": "Tornado Vortex",
     "category": "generative",
     "url": "shaders/tornado-vortex.wgsl",
-    "description": "Rankine vortex model with viscous core, radial inflow, and vertical updraft. Lagrangian debris advection with condensation funnel and subsurface scattering. Lightning flash illumination. Audio drives Fujita-scale intensity. Mouse acts as a probe flung by vorticity. Depth controls debris perspective.",
+    "description": "Rankine vortex model with viscous core, radial inflow, and vertical updraft. Lagrangian debris advection with condensation funnel and subsurface scattering. Lightning flash illumination. Audio drives Fujita-scale intensity. Mouse acts as a probe flung by vorticity. Depth controls debris perspective. Seen side-on: a rotating condensation shell with turbulent helical streaks over softer far-wall billows, orbiting suction vortices and a dust skirt at its foot.",
     "features": [
+      "mouse-driven",
       "audio-reactive",
       "generative",
       "rankine-vortex",

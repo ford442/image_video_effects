@@ -3,8 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-08
-//  Ideas: crystallographic twin facets; accretion weld seams; blackbody seam cooling; cleavage-plane glints; hammer-strike heat front with cooling tail; albite twin flash (§12.2E fold-count parity revives the twin facets)
+//  Upgraded: 2026-09-27, 2026-11-08, 2026-11-29
+//  Ideas: crystallographic twin facets; accretion weld seams; blackbody seam cooling; cleavage-plane glints; hammer-strike heat front with cooling tail; albite twin flash (§12.2E fold-count parity revives the twin facets); hammer spall sparks in a golden-angle fan (§12.2E golden-angle layout); cavity incandescence with quenched arrises (§12.2E SDF curvature)
+//  HEAD fixes (2026-11-29): weld seams covered ~80% of the body (min over six fold levels is ~0 everywhere) and painted it
+//         cream — only the three coarse fold levels make seams now; pointer well was mirrored vertically (generative
+//         present is y-up); Chromatic Aberration above ~2.2 sent negative colour into ACES
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -43,7 +46,9 @@ fn mapSDF(p_in: vec3<f32>) -> vec2<f32> {
         refl += f32(p.x < 0.0) + f32(p.y < 0.0) + f32(p.z < 0.0);
         let plane = min(abs(p.x), min(abs(p.y), abs(p.z)));
         let edge = min(min(abs(abs(p.x) - abs(p.y)), abs(abs(p.y) - abs(p.z))), abs(abs(p.z) - abs(p.x)));
-        seam = min(seam, (plane + edge) / max(scale, 0.001));
+        // Rescue R3: HEAD took the minimum over all six levels, which is ~0 everywhere on the
+        // surface, so the "seams" flooded the body. Only the three coarse fold levels weld.
+        seam = min(seam, select(10.0, (plane + edge) / max(scale, 0.001), i < 3));
         p = abs(p) - vec3<f32>(1.2, 0.8, 1.5) * density * (1.0 + audio * 0.2);
         let rot = rotate(t * 0.2 + f32(i) * 0.5);
         p = vec3<f32>(rot * p.xy, p.z);
@@ -61,13 +66,20 @@ fn mapSDF(p_in: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(d, twin);
 }
 
-fn calcNormal(p: vec3<f32>) -> vec3<f32> {
-    let e = vec2<f32>(0.001, 0.0);
-    return normalize(vec3<f32>(
-        mapSDF(p + e.xyy).x - mapSDF(p - e.xyy).x,
-        mapSDF(p + e.yxy).x - mapSDF(p - e.yxy).x,
-        mapSDF(p + e.yyx).x - mapSDF(p - e.yyx).x
-    ));
+// Tap spacing for the normal. Wide enough that the same six taps also measure the SDF
+// curvature across the pits between crystals (Idea 8).
+const NORMAL_E: f32 = 0.008;
+
+// xyz = normal, w = sum of the six taps (for the Laplacian).
+fn calcNormal(p: vec3<f32>) -> vec4<f32> {
+    let e = vec2<f32>(NORMAL_E, 0.0);
+    let xa = mapSDF(p + e.xyy).x;
+    let xb = mapSDF(p - e.xyy).x;
+    let ya = mapSDF(p + e.yxy).x;
+    let yb = mapSDF(p - e.yxy).x;
+    let za = mapSDF(p + e.yyx).x;
+    let zb = mapSDF(p - e.yyx).x;
+    return vec4<f32>(normalize(vec3<f32>(xa - xb, ya - yb, za - zb)), xa + xb + ya + yb + za + zb);
 }
 
 // Idea 3 helper: blackbody-ish ramp, 0 = cold dull red, 1 = white-hot.
@@ -91,6 +103,9 @@ struct Strike {
     w: f32,
     tailW: f32,
     env: f32,
+    sid: f32,
+    ph: f32,
+    massR: f32,
 }
 
 fn strikeSetup(time: f32, density: f32) -> Strike {
@@ -105,6 +120,9 @@ fn strikeSetup(time: f32, density: f32) -> Strike {
     st.w = 0.10 * massR + 0.08;
     st.tailW = 0.16 * massR + 0.05;
     st.env = 1.0 - smoothstep(0.8, 1.0, ph);   // fade out before the next blow: no pop
+    st.sid = sid;
+    st.ph = ph;
+    st.massR = massR;
     return st;
 }
 
@@ -114,6 +132,63 @@ fn strikeHeat(pw: vec3<f32>, st: Strike) -> f32 {
     let shell = exp(-dx * dx);
     let tail = step(r, st.front) * exp(-max(st.front - r, 0.0) / st.tailW);
     return (shell + 0.3 * tail) * st.env;
+}
+
+// ── Idea 7 (§12.2E golden-angle layout): hammer spall. Each blow throws a fan of hot scale off
+// the strike point, spread by the golden angle over the camera-facing hemisphere. Zero gravity:
+// every flake flies straight, streaks along its own velocity, cools down the blackbody ramp and
+// disappears behind the crystal mass. Analytic ray-to-segment distance, outside the march.
+const SPARKS: i32 = 20;
+const GOLDEN_ANGLE: f32 = 2.39996323;
+// cos / sin of the golden angle: the fan is walked by rotating one vector, no trig per flake
+const GOLDEN_ROT: vec2<f32> = vec2<f32>(-0.73736888, 0.67549029);
+
+fn spall(ro: vec3<f32>, rd: vec3<f32>, tMax: f32, st: Strike, pxSize: f32) -> vec4<f32> {
+    var acc = vec3<f32>(0.0);
+    var cover = 0.0;
+    // the fan starts on the camera-facing side so it is not born buried in the mass
+    let origin = st.at + vec3<f32>(0.0, 0.0, -0.25 * st.massR);
+    // rays that miss the sphere holding every flake (plus its glow width) skip the loop
+    let toO = origin - ro;
+    let along = dot(toO, rd);
+    let reach = 1.55 * st.massR + 4.0 * max(0.0058 * st.massR, pxSize * (along + 1.55 * st.massR));
+    if (dot(toO, toO) - along * along > reach * reach || st.ph >= 0.98) { return vec4<f32>(0.0); }
+    var spoke = vec2<f32>(cos(st.sid * 1.7), sin(st.sid * 1.7));
+    for (var k = 0; k < SPARKS; k++) {
+        let fk = f32(k);
+        let arm = spoke;
+        spoke = vec2<f32>(arm.x * GOLDEN_ROT.x - arm.y * GOLDEN_ROT.y, arm.x * GOLDEN_ROT.y + arm.y * GOLDEN_ROT.x);
+        let hv = fract(sin(fk * 91.7 + st.sid * 13.1) * 43758.5453);
+        let life = 0.55 + 0.43 * hv;                 // all dead before the next blow lands
+        let age = st.ph / life;
+        if (age >= 1.0) { continue; }
+        let rr = sqrt((fk + 0.5) / f32(SPARKS));
+        // mostly sideways, so flakes cross the frame instead of flying past the camera
+        let dir = normalize(vec3<f32>(arm * rr, -(0.55 - 0.45 * rr * rr)));
+        // decelerating flight: fast off the anvil, then drifting
+        let travel = (0.45 + 1.1 * hv) * st.massR * (1.0 - (1.0 - age) * (1.0 - age));
+        let head = origin + dir * travel;
+        let seg = dir * min(travel, (0.07 + 0.20 * (1.0 - age) * hv) * st.massR);
+        let tail = head - seg;
+        let w0 = ro - tail;
+        let b = dot(rd, seg);
+        let c = dot(seg, seg);
+        let d = dot(rd, w0);
+        let e = dot(seg, w0);
+        let s = clamp((e - b * d) / max(c - b * b, 1e-5), 0.0, 1.0);
+        let q = tail + seg * s;
+        let t = dot(q - ro, rd);
+        if (t <= 0.0 || t >= tMax) { continue; }
+        let off = ro + rd * t - q;
+        // needle-thin: a bright head tapering into a cooling tail
+        let width = max(0.0058 * st.massR, 1.0 * pxSize * t) * (0.4 + 0.6 * s);
+        let x2 = dot(off, off) / (width * width);
+        if (x2 > 10.0) { continue; }                 // beyond ~3 widths the flake adds nothing
+        let body = exp(-x2) * smoothstep(0.0, 0.7, s) * (1.0 - smoothstep(0.65, 1.0, age));
+        acc += blackbody((0.98 - 0.55 * age) * (0.5 + 0.5 * s)) * body * 1.8;
+        cover = max(cover, body);
+    }
+    return vec4<f32>(acc, cover);
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -137,7 +212,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let treble = plasmaBuffer[0].z;
 
     // Mouse Interaction: Gravity well distortion (normalized UV)
-    var m = (u.zoom_config.yz - vec2<f32>(0.5)) * vec2<f32>(res.x / max(res.y, 1.0), 1.0);
+    // Rescue R4: generative frames are presented y-up while the pointer is top-down, so the
+    // well sat mirrored vertically. Flip mouse y only.
+    var m = vec2<f32>((u.zoom_config.y - 0.5) * res.x / max(res.y, 1.0), 0.5 - u.zoom_config.z);
     let mDist = length(uv - m);
     if (mDist < 0.5) {
         let force = (0.5 - mDist) * 2.0 * u.zoom_params.w;
@@ -189,7 +266,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var surfFresnel = 0.0;
 
     if(hit) {
-        let n = calcNormal(p);
+        let nTaps = calcNormal(p);
+        let n = nTaps.xyz;
         let hitMap = mapSDF(p);
         let l = normalize(vec3<f32>(1.0, 2.0, -3.0));
         let view = normalize(ro - p);
@@ -208,7 +286,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col = mix(baseCol, twinTint, 0.45 * chroma) * diff + spec * vec3<f32>(1.0) + fresnel * twinTint * chroma;
         // ── Idea 5: weld seams flare at the hammer-strike front and cool behind it
         let strikeHit = strikeHeat(p, strikeBlow);
-        let weld = exp(-g_seam * 18.0) * (1.0 + 0.7 * strikeHit);
+        let weld = exp(-g_seam * 24.0) * (1.0 + 0.7 * strikeHit);
         let weldPal = mix(vec3<f32>(1.0, 0.95, 0.75), vec3<f32>(0.55, 0.2, 1.0), fract(u.config.x * 0.15 + g_seam * 4.0));
         let weldHeat = blackbody(exp(-dO * 0.07) * (0.85 + treble * 0.3) + 0.3 * strikeHit);
         col += mix(weldPal, weldHeat * 1.3, 0.55) * weld * (0.8 + treble);
@@ -225,6 +303,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let twinFlash = pow(max(dot(n, hTwin), 0.0), 64.0) * (0.6 + treble * 1.2);
         col += twinTint * twinFlash * 0.9;
 
+        // ── Idea 8 (§12.2E SDF curvature): Laplacian of the forge SDF from the six normal taps.
+        // κ·e is ~ +0.45 on a crystal bead and negative in the pits between them. Pits hold the
+        // forge heat and radiate like a blackbody cavity (hotter as a blow's front passes, bass
+        // stokes them); the exposed arrises are quenched dark-edged and catch a cold rim.
+        let curv = (nTaps.w - 6.0 * hitMap.x) / NORMAL_E;
+        let cavity = smoothstep(0.05, 0.9, -curv);
+        let arris = smoothstep(0.55, 1.1, curv);
+        let pitHeat = 0.36 + 0.22 * plasmaBuffer[0].x + 0.5 * strikeHit
+                    + 0.08 * sin(u.config.x * 1.7 + p.x * 2.3 + p.y * 1.9 + p.z * 2.9);
+        col = col * (1.0 - 0.65 * cavity) + blackbody(pitHeat) * cavity * 1.5;
+        let grazing = 1.0 - max(dot(n, view), 0.0);
+        col += vec3<f32>(0.55, 0.8, 1.0) * arris * grazing * grazing * 0.8;
+
         // Idea 4: cleavage-plane glints — facets lying on the axis-aligned fold
         // planes flash a razor specular when they catch the light.
         let axisAlign = max(abs(n.x), max(abs(n.y), abs(n.z)));
@@ -240,9 +331,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let bgFade = smoothstep(0.0, MAX_DIST, dO);
     col = mix(col, vec3<f32>(0.05, 0.0, 0.1), bgFade);
 
-    // Alpha: crystal surface coverage + volumetric fog density, never flat 1.0
-    let alpha = clamp(select(0.0, 0.4, hit) + surfFresnel * 0.4 + clamp(glow, 0.0, 1.0) * 0.4, 0.0, 1.0);
-    let out = vec4<f32>(acesToneMap(col * 1.1), alpha);
+    // ── Idea 7: sparks fly in front of the background fade, hidden by the mass
+    // (a flake covers what is behind it, so it stays readable over the bright facets)
+    let sparks = spall(ro, rd, select(MAX_DIST, dO, hit), strikeBlow, 1.0 / res.y);
+    col = col * (1.0 - 0.75 * sparks.w) + sparks.xyz;
+
+    // Alpha: crystal surface coverage + volumetric fog density + spark coverage, never flat 1.0
+    let alpha = clamp(select(0.0, 0.4, hit) + surfFresnel * 0.4 + clamp(glow, 0.0, 1.0) * 0.4 + sparks.w * 0.8, 0.0, 1.0);
+    // Rescue R5: clamp before ACES (the chroma tint mix extrapolates below zero at high settings)
+    let out = vec4<f32>(acesToneMap(max(col * 1.1, vec3<f32>(0.0))), alpha);
     let depth = select(0.0, clamp(1.0 - dO / MAX_DIST, 0.0, 1.0), hit);
     let coord = vec2<i32>(global_id.xy);
     textureStore(writeTexture, coord, out);

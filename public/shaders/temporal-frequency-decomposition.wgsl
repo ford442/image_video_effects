@@ -3,13 +3,16 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-08-02 (Algorithmist — swarm b26), 2026-09-21, 2026-11-22
-//  Ideas: Hann-windowed DFT; DFT phase -> glow hue; DC-detrended DFT
+//  Upgraded: 2026-08-02 (Algorithmist — swarm b26), 2026-09-21, 2026-11-22, 2026-11-29
+//  Ideas: Hann-windowed DFT; DFT phase -> glow hue; DC-detrended DFT; Parseval spectral-purity gate;
+//         per-channel spectrum tint
 //  A packing: display RGBA (A = writeTexture). The ring holds this shader's OUTPUTS, so the analysis sees its own glow.
 //  Rescue (2026-11-22): static pixels leaked into the response (DC is inside the Hann mainlobe at the default frequency, so a still
 //    bright background glowed and the lens lit it into a blob) — fixed by Idea 3; per-region FFT voices read plasmaBuffer[1..8], which the
 //    engine never writes — now read from the real FFT bins extraBuffer[5..132]; the lens's pow(e, 1 − 0.25·lens) made a self-sustaining
 //    glow ghost through the output-ring feedback — now a dead-zone sharpen; glow tone-mapped (ACES on the emitted term only).
+//  Rescue (2026-11-29): loud audio at high Glow still self-lit the frame after the scene froze — glow drive now has a ceiling
+//    (3.0, falling to 1.8 near Nyquist).
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a hardcoded 8
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
 //  Created: 2026-05-23
@@ -62,6 +65,10 @@ const MAX_FRAMES: u32 = 8u;  // current + up to 7 history layers
 const SPRING_DT: f32 = 0.0166667;  // fixed 60 Hz integration step
 const LENS_RADIUS: f32 = 0.35;     // aspect-corrected lens radius
 const PING_RADIUS: f32 = 0.2;      // aspect-corrected click ping radius
+const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
+const SPECTRUM_TINT: f32 = 0.85;   // how strongly a clean tone takes on its oscillating channels
+const DRIVE_MAX: f32 = 3.0;        // ceiling on glow brightness x audio voice (output-ring loop gain)
+const DRIVE_MAX_NYQUIST: f32 = 1.8;
 
 // ACES filmic fit — applied to the EMITTED glow only (never the photo path); input is clamped ≥ 0 by the caller.
 fn aces(x: vec3<f32>) -> vec3<f32> {
@@ -151,6 +158,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var meanAcc = current.rgb * w0;
   var cosAcc  = w0;
   var sinAcc  = 0.0;
+  let curL    = dot(current.rgb, LUMA);
+  var powAcc  = w0 * curL * curL;   // Σw·L² for the windowed variance (Idea 4)
 
   for (var age: u32 = 1u; age < frames; age = age + 1u) {
     let layer = (historyHead + histDepth - age) % histDepth;
@@ -162,6 +171,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     realAcc += hist.rgb * cw;
     imagAcc += hist.rgb * sw;
     meanAcc += hist.rgb * w;
+    let histL = dot(hist.rgb, LUMA);
+    powAcc  += w * histL * histL;
     cosAcc  += cw;
     sinAcc  += sw;
     sumW += w;
@@ -178,6 +189,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let meanC = meanAcc / max(sumW, 1e-4);
   realAcc = realAcc - meanC * cosAcc;
   imagAcc = imagAcc - meanC * sinAcc;
+
+  // ── Idea 4: Parseval spectral-purity gate ─────────────────────────
+  // One bin says how much energy sits at f, not how much of this pixel's change IS f.
+  // The windowed variance is the total AC power, so 2|X|²/variance is ~1 for a clean
+  // tone at the target and falls toward ~0.3 for broadband change (a passing edge, noise).
+  let invW    = 1.0 / max(sumW, 1e-4);
+  let toneRe  = dot(realAcc, LUMA) * invW;
+  let toneIm  = dot(imagAcc, LUMA) * invW;
+  let meanLum = dot(meanC, LUMA);
+  let acPower = max(powAcc * invW - meanLum * meanLum, 0.0);
+  let purity  = clamp(2.0 * (toneRe * toneRe + toneIm * toneIm) / max(acPower, 1e-5), 0.0, 1.0);
+  let tone    = smoothstep(0.35, 0.85, purity);
+  var glowTone = tone;
+
   // Pings were tuned against a /8 normalisation; keep their brightness.
   let pingScale = sumW / fN;
 
@@ -194,6 +219,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let pingMask  = 1.0 - smoothstep(0.0, PING_RADIUS, length(pingVec));
     let decay     = exp(-rippleAge * 1.5);
     let ageFrames = rippleAge * 60.0;          // seconds → frames
+    glowTone = max(glowTone, smoothstep(0.0, 0.05, pingMask * decay));   // a tuning fork is a pure tone
     realAcc += vec3<f32>(cos(TAU * freq * ageFrames)) * pingMask * decay * pingScale;
     imagAcc += vec3<f32>(sin(TAU * freq * ageFrames)) * pingMask * decay * pingScale;
   }
@@ -225,18 +251,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let voice      = voiceBins * 0.4;
   let voiceBoost = 1.0 + bass * 0.6 + voice;   // band voice + global bass
 
+  // Idea 4 (apply): broadband change glows paler and dimmer. Gain never exceeds 1,
+  // so the output-ring loop is no hotter than before.
+  energyFocused = energyFocused * mix(0.4, 1.0, glowTone);
+
   // ── Idea 2: DFT phase -> glow hue ─────────────────────────────────
   // HEAD computed the phase and threw it away. Rotating the glow hue by it
   // (up to a quarter turn either side of the user's hue) makes regions that
   // oscillate in sync share a colour, and a travelling wave shows up as a
   // hue sweep across the frame. Where the magnitude is tiny the phase is
   // noise, so the rotation fades out with energy.
-  let lumaW   = vec3<f32>(0.2126, 0.7152, 0.0722);
-  let phase   = atan2(dot(imagAcc, lumaW), dot(realAcc, lumaW)) / TAU;   // -0.5..0.5
+  let phase   = atan2(dot(imagAcc, LUMA), dot(realAcc, LUMA)) / TAU;   // -0.5..0.5
   let phaseHue = fract(glowHue + phase * 0.5 * smoothstep(0.01, 0.06, energy));
 
+  // ── Idea 5: per-channel spectrum tint ─────────────────────────────
+  // |X| is computed for R, G and B and HEAD only averaged it. A clean tone now also takes
+  // the colour that is actually oscillating: channels carrying less of the rhythm are
+  // dimmed. Every factor is <= 1, so nothing new is fed into the output ring.
+  let chanPeak = max(magnitude.r, max(magnitude.g, magnitude.b));
+  let chanShare = magnitude / max(chanPeak, 1e-4);          // 1 on the strongest channel
+  let spectrumTint = mix(vec3<f32>(1.0), chanShare, SPECTRUM_TINT * glowTone);
+
+  // Rescue: the glow is stored in the ring and analysed again. Loud audio at high Glow
+  // pushed the drive past 6 and the frame kept lighting itself after the scene froze.
+  // The ceiling drops toward Nyquist, where a short ring loops most easily.
+  let driveMax = mix(DRIVE_MAX, DRIVE_MAX_NYQUIST, smoothstep(0.3, 0.46, freq));
+  let drive = min(glowBright * voiceBoost, driveMax);
+
   // Emitted-light tone map (P-ACES b): only the glow is compressed, the photo path is untouched.
-  let glowColor = aces(max(hue2rgb(phaseHue) * energyFocused * glowBright * voiceBoost, vec3<f32>(0.0)));
+  let glowHueRgb = mix(vec3<f32>(0.55), hue2rgb(phaseHue), mix(0.25, 1.0, glowTone));   // Idea 4: saturation = purity
+  let glowColor = aces(max(glowHueRgb * spectrumTint * energyFocused * drive, vec3<f32>(0.0)));
 
   // Composite: base + glow
   let base   = current.rgb * baseBlend;
