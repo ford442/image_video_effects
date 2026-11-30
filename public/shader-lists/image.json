@@ -1750,7 +1750,7 @@
     "name": "Crystalline Shatter",
     "url": "shaders/crystalline-shatter.wgsl",
     "category": "image",
-    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter.",
+    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer.",
     "tags": [
       "crystal",
       "shatter",
@@ -3132,7 +3132,7 @@
       "depth-aware",
       "upgraded-rgba"
     ],
-    "description": "Per-channel RK2 field-line advection around an N/S pole pair at the cursor, with compass hue that maps field angle to the hue wheel. Chromatic dispersion and neon glow.",
+    "description": "Per-channel RK2 field-line advection around an N/S pole pair at the cursor, with compass hue that maps field angle to the hue wheel. Chromatic dispersion and neon glow. Dipole flux lines trace the field from north to south pole with travelling pulses, and a colour-purity error swaps channels in bands where the field is strong.",
     "params": [
       {
         "id": "field_strength",

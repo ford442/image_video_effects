@@ -366,7 +366,8 @@
       "temporal",
       "history-ring",
       "audio-reactive",
-      "optical-flow"
+      "optical-flow",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [

@@ -18332,7 +18332,7 @@
       "audio-reactive",
       "storm"
     ],
-    "description": "Recursive Koch snowflake fractals animated with domain-warped fBm turbulence. Ice crystal aesthetic with subsurface scattering, HDR corner bloom, and chromatic dispersion on refracted edges.",
+    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo.",
     "workgroup_size": [
       16,
       16,
@@ -20160,7 +20160,7 @@
     "url": "shaders/gen-luminescent-singularity-loom.wgsl",
     "category": "generative",
     "type": "generative",
-    "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints.",
+    "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void.",
     "features": [
       "gravitational-lens",
       "fractal-threads",
