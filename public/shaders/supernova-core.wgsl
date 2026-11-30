@@ -5,17 +5,29 @@
 //   blackbody-cooling, volumetric-fog, ign-dither, alpha-layered,
 //   physical-transmittance, luminance-key, depth-layered,
 //   spectrum-rays, click-sedov-rings, pointer-companion
-// Upgraded: 2026-10-19, 2026-11-28
+// Upgraded: 2026-10-19, 2026-11-28, 2026-11-30
 // Ideas: dust light echoes beyond the shock; companion shadow cone carved in the
 //   ejecta; inward reverse shock that ignites the RT fingers it crosses;
 //   limb-brightened O III / S II filament shell (front and back faces of the
 //   blast sphere, Doppler-split and counter-drifting); pulsar lighthouse whose
-//   tilted beams sweep the ejecta
+//   tilted beams sweep the ejecta; circumstellar string of pearls (a tilted,
+//   non-expanding pre-explosion ring whose knots ignite one by one as the forward
+//   shock arrives); ejecta bullets outrunning the shock with bow shocks and wakes
 // A packing: premultiplied ACES display RGBA (C unused)
 
 #include "_prelude.wgsl"
 
 const TAU: f32 = 6.28318530718;
+
+// Idea 7 clump table: flight direction (x, y), reach / shock radius, size.
+const BULLETS = array<vec4<f32>, 7>(
+  vec4<f32>(0.9781, 0.2079, 1.22, 1.05),
+  vec4<f32>(0.4540, 0.8910, 1.14, 0.65),
+  vec4<f32>(-0.8572, 0.5150, 1.19, 1.40),
+  vec4<f32>(-0.9925, -0.1219, 1.31, 0.70),
+  vec4<f32>(-0.7431, -0.6691, 1.13, 1.00),
+  vec4<f32>(0.5736, -0.8192, 1.30, 0.85),
+  vec4<f32>(0.9613, -0.2756, 1.12, 1.15));
 
 fn hash21(p: vec2<f32>) -> f32 {
   return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453123);
@@ -303,6 +315,92 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
           * smoothstep(0.02, 0.1, compLen) * (1.0 + treble);
   hdr += blackbodyRGB(6500.0) * rim * 0.9 * epoch;
 
+  // ── Idea 6: circumstellar string of pearls ─────────────────────
+  // An equatorial ring of slow wind shed before the explosion, tilted in space
+  // (SN 1987A). It does not expand. It glows faintly until the forward shock
+  // reaches it; each inward-pointing knot then ignites on its own delay.
+  let ringCs = vec2<f32>(0.9211, -0.3894);                 // position angle -0.4 rad
+  let ringTilt = 0.52;                                     // minor / major axis
+  let rq = vec2<f32>(p.x * ringCs.x + p.y * ringCs.y, p.y * ringCs.x - p.x * ringCs.y);
+  let ringPlane = vec2<f32>(rq.x, rq.y / ringTilt);
+  let ringR0 = 0.43;
+  let ringRho = length(ringPlane);
+  // Screen-space distance to the ellipse (implicit value over its gradient).
+  let ringGrad = length(vec2<f32>(ringPlane.x, ringPlane.y / ringTilt)) / max(ringRho, 1e-4);
+  let ringDist = (ringRho - ringR0) / max(ringGrad, 1e-3);
+  let ringLine = exp(-ringDist * ringDist * 9000.0);
+  let ringHit = smoothstep(ringR0 - 0.05, ringR0 + 0.05, blastRadius);
+  hdr += mix(vec3<f32>(0.10, 0.22, 0.30), vec3<f32>(0.55, 0.16, 0.22), ringHit) * ringLine * (0.45 + ringHit * 0.4) * shellPass;
+  ejectaDensity += ringLine * 0.12 * shellPass;
+  let pearlN = 19.0;
+  let pearlF = atan2(ringPlane.y, ringPlane.x + 1e-6) / TAU * pearlN;
+  let pearlBand = smoothstep(0.12, 0.08, abs(ringDist));
+  for (var pk = -1; pk <= 1 && pearlBand > 0.0; pk++) {
+    let cell = floor(pearlF) + f32(pk);
+    let id = cell - pearlN * floor(cell / pearlN);
+    let h1 = hash21(vec2<f32>(id, 41.0));
+    let h2 = hash21(vec2<f32>(id, 53.0));
+    let a = (cell + 0.25 + 0.5 * h1) / pearlN * TAU;
+    let knotQ = vec2<f32>(cos(a), sin(a) * ringTilt) * ringR0 * (0.985 + 0.03 * h2);
+    let d = rq - knotQ;
+    // The shock meets the deepest protrusions first.
+    let lit = smoothstep(0.0, 0.07, blastRadius - ringR0 * (0.86 + 0.55 * h2));
+    if (lit > 0.0) {
+      let d2 = dot(d, d);
+      let size = 0.008 + 0.007 * h1;
+      let knot = exp(-d2 / (size * size));
+      let halo = exp(-d2 / (size * size * 6.0));
+      let flicker = 0.85 + 0.15 * sin(time * (2.0 + 3.0 * h1) + id);
+      hdr += (vec3<f32>(3.2, 2.1, 1.5) * knot + vec3<f32>(0.65, 0.09, 0.30) * halo)
+           * lit * flicker * (0.65 + 0.6 * h1) * (1.0 + treble * 0.4) * shellPass * pearlBand;
+      ejectaDensity += (knot * 0.9 + halo * 0.18) * lit * shellPass * pearlBand;
+    }
+  }
+
+  // ── Idea 7: ejecta bullets ──────────────────────────────────────
+  // Dense clumps are slowed less than the gas around them and run ahead of the
+  // forward shock (Vela shrapnel), each pushing a parabolic bow shock that opens
+  // backward, with a thin wake down to the shell.
+  var bulletLight = vec3<f32>(0.0);                       // outside the ejecta: not fogged
+  var bulletCover = 0.0;
+  for (var bi = 0; bi < 7; bi++) {
+    let bf = f32(bi);
+    let clump = BULLETS[bi];
+    let dir = clump.xy;
+    let reachR = blastRadius * clump.z;
+    let sz = clump.w;                                      // clump size
+    let rel = p - dir * reachR;
+    let back = -dot(rel, dir);                             // positive behind the head
+    let side = abs(rel.y * dir.x - rel.x * dir.y);
+    let wakeLen = max(reachR - blastRadius, 0.02);
+    if (back > -0.045 && back < wakeLen + 0.09 && side < 0.095) {
+      // Soft window so the cull box never cuts through a beam or another glow.
+      let window = smoothstep(0.095, 0.05, side) * smoothstep(wakeLen + 0.09, wakeLen + 0.04, back)
+                 * smoothstep(-0.045, -0.018, back);
+      // Clumpy gas: both the bow and the wake break up along the flight path.
+      let grain = clamp(0.5 + 0.3 * sin(back * 131.0 - time * 6.0 + side * 60.0 + bf * 5.3)
+                      + 0.22 * sin(back * 57.0 - side * 173.0 - time * 2.0 + bf * 2.1), 0.0, 1.0);
+      let s = max(back + 0.014 * sz, 0.0);                 // standoff ahead of the head
+      let bowHalf = sqrt(s * 0.030 * sz) + s * 0.10;
+      let bowW = 0.005 + s * 0.16;
+      let bowX = (side - bowHalf) / bowW;
+      let bow = exp(-bowX * bowX) * exp(-s * 30.0 / sz) * smoothstep(-0.022, -0.006, back) * (0.45 + 0.9 * grain);
+      let headD2 = dot(rel, rel) / (sz * sz);
+      let head = exp(-headD2 / (0.0085 * 0.0085)) + 0.22 * exp(-headD2 / (0.022 * 0.022));
+      let wakeW = 0.004 + back * 0.11;
+      let wake = exp(-side * side / (wakeW * wakeW)) * smoothstep(0.0, 0.025, back)
+               * smoothstep(wakeLen + 0.01, wakeLen * 0.25, back) * (0.5 + 0.5 * grain)
+               * exp(-back * 9.0);
+      // Nothing to see until the clumps have cleared the young, bright core.
+      let launched = smoothstep(0.14, 0.34, blastRadius);
+      let gain = shellPass * window * launched * (0.33 + 0.6 * sz) * (1.0 + bass * 0.3);
+      bulletLight += (vec3<f32>(0.32, 0.58, 1.1) * bow * 1.9 + vec3<f32>(1.6, 1.2, 0.8) * head * 1.6
+                    + vec3<f32>(1.0, 0.46, 0.18) * wake * 1.5) * gain;
+      bulletCover += (bow * 1.2 + head + wake * 1.0) * shellPass * window * launched;
+      shockTemp += head * coreTemp * 0.4 * epoch;
+    }
+  }
+
   // ── Spectrum-driven rays ────────────────────────────────────────
   // Ray i reads one of 8 bands of the engine FFT (extraBuffer[5..132], read
   // only) so the light echo decomposes into the audio spectrum; the per-ray hash
@@ -358,6 +456,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   hdr = hdr * fogAtten + fogColor * (1.0 - fogAtten) * 0.4;
   hdr += vec3<f32>(0.25, 0.20, 0.35) * smoothstep(0.0, 0.5, depth) * 0.2 * (1.0 + bass * 0.2);
 
+  hdr += bulletLight;                                      // idea 7, in clear space
   hdr = hue_preserve_clamp(hdr, 8.0);
   let mapped = acesToneMap(hdr * 1.5); let dither = (ign(vec2<f32>(global_id.xy)) - 0.5) / 255.0;
   let color = pow(mapped, vec3<f32>(1.0 / 2.2)) + vec3<f32>(dither);
@@ -376,11 +475,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var alpha = mix(lumaAlpha, depthAlpha, 0.3);
   alpha = mix(alpha, physicalAlpha, 0.45);
   alpha = alpha * edgeAlpha;
-  alpha = clamp(alpha, 0.0, 1.0);
+  alpha = clamp(max(alpha, min(bulletCover, 1.0) * 0.9), 0.0, 1.0);
   // Pre-multiplied RGB for correct compositing in the 3-slot chain.
   let finalColor = color * alpha;
 
   textureStore(writeTexture, pixel, vec4<f32>(finalColor, alpha));
   textureStore(dataTextureA, pixel, vec4<f32>(finalColor, alpha));
-  textureStore(writeDepthTexture, pixel, vec4<f32>(ejectaDensity * 0.5 + tempNorm * 0.3, 0.0, 0.0, 0.0));
+  textureStore(writeDepthTexture, pixel, vec4<f32>((ejectaDensity + min(bulletCover, 1.0) * 0.4) * 0.5 + tempNorm * 0.3, 0.0, 0.0, 0.0));
 }

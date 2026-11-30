@@ -3,8 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28
-//  Ideas: Stromgren-sphere ionization stratification around the mouse O-star (R_s ~ (Q/n^2)^(1/3); [OIII] core, H-alpha shell, [SII] front, n^2 recombination glow); interstellar dust lanes with 1/lambda extinction that redden background stars plus photoevaporated bright rims on globule faces toward the star; PDR skin (UV/PAH layer just outside R_s); EGGs / cometary globules with tails pointing away from the star; blackbody star colour (§12.2F Rayleigh/blackbody) reddened by the same dust; Airy-disc star PSF with diffraction spikes on the brightest stars (§12.2F Airy disc); dust-scattered blue continuum on star-facing dust outside the H II region; stellar-wind bow shock stood off the Stromgren radius
+//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28, 2026-11-30
+//  Ideas: Stromgren-sphere ionization stratification around the mouse O-star (R_s ~ (Q/n^2)^(1/3); [OIII] core, H-alpha shell, [SII] front, n^2 recombination glow); interstellar dust lanes with 1/lambda extinction that redden background stars plus photoevaporated bright rims on globule faces toward the star; PDR skin (UV/PAH layer just outside R_s); EGGs / cometary globules with tails pointing away from the star; blackbody star colour (§12.2F Rayleigh/blackbody) reddened by the same dust; Airy-disc star PSF with diffraction spikes on the brightest stars (§12.2F Airy disc); dust-scattered blue continuum on star-facing dust outside the H II region; stellar-wind bow shock stood off the Stromgren radius; Herbig-Haro bipolar jets (precessing beams, outward-moving knots, bow-shaped working surfaces, edge-on disc silhouette) from two embedded protostars; photoevaporation streamers flowing back from the ionization front toward the star
+//  Fix (2026-11-30): pointer and click shells were mirrored vertically in Generative
+//       mode; faint stars re-rolled position, colour and presence every frame.
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -125,8 +127,9 @@ fn airy(x: f32) -> f32 {
 // blackbody() colour, so the Planck evaluation is paid once per pixel, not once per star.
 
 // Faint field stars: round compact dot, jittered inside its cell (HEAD drew a flat square).
+// The cell hash is time-free: the former time*0.01 term re-rolled every star each frame.
 fn faintStar(pc: vec2<f32>, cell: vec2<f32>, time: f32, cutoff: f32, treble: f32) -> vec2<f32> {
-    let h = hash3(vec3<f32>(cell, time * 0.01));
+    let h = hash3(vec3<f32>(cell, 0.04));
     let on = select(0.0, 1.0, h > cutoff);
     let mag = clamp((h - cutoff) / max(1.0 - cutoff, 1e-4), 0.0, 1.0);
     let d = pc - (cell + vec2<f32>(0.4 + 0.2 * fract(h * 7919.0), 0.4 + 0.2 * fract(h * 3571.0)));
@@ -135,6 +138,44 @@ fn faintStar(pc: vec2<f32>, cell: vec2<f32>, time: f32, cutoff: f32, treble: f32
     let q = clamp(1.0 - dot(d, d) / 0.16, 0.0, 1.0);
     let light = on * (2.2 + 1.2 * mag) * twinkle * q * q;
     return vec2<f32>(light, light * fract(h * 1013.0));
+}
+
+// ── Idea: Herbig-Haro jet. An embedded protostar fires a narrow bipolar beam:
+// precession and ambient turbulence make it wander, shock knots ride outward, each
+// lobe ends in a ragged bow-shaped working surface (the two lobes differ in reach,
+// brightness and opening) and the edge-on accretion disc cuts a dark bar across
+// the source. `q` is relative to the protostar; `grain` = (coarse, fine) noise;
+// `lobe` = (counter-lobe reach ratio, counter-lobe brightness, bow curvature +, -).
+// Returns (shocked [SII]/H-alpha light, [OIII] bow apex, outflow cavity, disc).
+fn hhJet(q: vec2<f32>, axis: vec2<f32>, reach: f32, phase: f32, t: f32, px: f32,
+         grain: vec2<f32>, lobe: vec4<f32>) -> vec4<f32> {
+    let s = dot(q, axis);
+    let a = abs(s);
+    let fore = s >= 0.0;
+    let lobeReach = reach * select(lobe.x, 1.0, fore);
+    let lobeLight = select(lobe.y, 1.0, fore);
+    let bend = sign(s) * 0.045 * (a / reach) * sin(a * 9.0 - t * 0.7 + phase)
+             + (grain.x - 0.5) * 0.075 * smoothstep(0.03, 0.22, a);
+    let c = q.y * axis.x - q.x * axis.y - bend;
+    let clump = smoothstep(0.28, 0.74, grain.y);
+    let width = max(0.007 + 0.018 * a, 0.8 * px) * (0.7 + 0.75 * clump);
+    let along = smoothstep(lobeReach, lobeReach * 0.72, a) * smoothstep(0.015, 0.05, a);
+    let c2 = c * c;
+    let beam = exp(-c2 / (width * width)) * along;
+    let wave = 0.5 + 0.5 * cos(a * 30.0 + (grain.x - 0.5) * 5.0 - t * 4.5 + phase * sign(s));
+    let w2 = wave * wave;
+    let blob = exp(-c2 / (width * width * 3.0)) * along;
+    let knots = (beam * (0.06 + 0.55 * clump) + blob * (0.5 + 1.7 * clump) * w2 * w2 * w2)
+              * (1.0 - 0.4 * a / reach) * (0.4 + 0.6 * lobeLight);
+    // Working surface: a torn parabola, apex leading, one wing trailing further.
+    let curve = select(lobe.w, lobe.z, fore);
+    let bx = (a - lobeReach + c2 * curve + (grain.y - 0.5) * 0.07) / (0.03 - 0.012 * clump);
+    let longWing = (c > 0.0) == (s * (1.0 - phase) > 0.0);
+    let shock = exp(-bx * bx) * exp(-c2 / select(0.0022, 0.0095, longWing))
+              * (0.25 + 1.2 * clump) * lobeLight;
+    let cavity = exp(-c2 / (width * width * 14.0)) * along;
+    let disc = exp(-s * s / 0.00018 - c2 / 0.0028);
+    return vec4<f32>(knots + shock * 0.85, shock * exp(-c2 / 0.0011), cavity, disc);
 }
 
 // Bright stars: Airy core + glare wing + thin 4-point diffraction cross (spider vanes).
@@ -181,7 +222,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
 
     // Mouse interaction
-    var mouse = u.zoom_config.yz;
+    // Generative present shows storage row 0 at the screen bottom; pointer y is top-down.
+    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
     let mouseDown = u.zoom_config.w;
     let aspect = resolution.x / resolution.y;
 
@@ -204,7 +246,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = u.config.x - rp.z;
         if (age >= 0.0 && age < 5.0) {
-            var rpos = rp.xy * 2.0 - 1.0;
+            var rpos = vec2<f32>(rp.x, 1.0 - rp.y) * 2.0 - 1.0;
             rpos.x *= aspect;
             // Sedov-Taylor-like deceleration: R ~ t^(2/5)
             let shellR = 0.55 * pow(max(age, 1e-3), 0.4);
@@ -319,10 +361,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let tailDust = dustField(noisePos - vec3<f32>(away * 0.09 * ctl.spatialScale, 0.0), time);
     let eggTail = knot * smoothstep(0.52, 0.78, tailDust) * (1.0 - ionized);
 
+    // ── Idea: photoevaporation streamers. Gas boiled off the ionization front
+    // flows back toward the star in fine radial strands (noise sampled on the
+    // direction vector, so no angle seam; the phase carries strands inward).
+    let flow = noise3(vec3<f32>(away * 14.0 + warpVec.xy * 5.0, dist * 8.0 + time * 12.0));
+    let strand = smoothstep(0.45, 0.95, flow) * ionized * smoothstep(Rs * 0.25, Rs * 0.85, dist)
+               * smoothstep(0.3, 0.6, density2);
+    emission += vec3<f32>(1.0, 0.6, 0.38) * strand * (0.55 + 1.3 * nLocal) * (0.85 + bass * 0.3);
+
+    // ── Idea: Herbig-Haro jets from two protostars buried in the cold gas outside
+    // the bubble, bent a little by the same domain warp as the clouds.
+    let jetT = u.config.x * ctl.timeScale * 10.0;
+    let px1 = 2.0 / resolution.y;
+    let jetP = p + warpVec.xy * 0.05;
+    let grain = vec2<f32>(noise3(vec3<f32>(jetP * 8.0, 7.1 + jetT * 0.12)),
+                          noise3(vec3<f32>(jetP * 24.0, 2.3 + jetT * 0.25)));
+    let jetA = hhJet(jetP - vec2<f32>(-0.66 * aspect, -0.40), vec2<f32>(0.848, 0.530), 0.52, 0.0, jetT, px1,
+                     grain, vec4<f32>(0.7, 0.55, 6.5, 2.6));
+    let jetB = hhJet(jetP - vec2<f32>(0.62 * aspect, 0.42), vec2<f32>(0.454, -0.891), 0.42, 2.4, jetT, px1,
+                     grain, vec4<f32>(1.2, 0.32, 11.0, 4.0));
+    let jet = jetA + jetB;
+    // Foreground dust (the lane field and the fine gas layer) hides and reddens
+    // stretches of both outflows.
+    let jetTau = 1.6 * smoothstep(0.44, 0.68, dustRaw) + 1.7 * smoothstep(0.44, 0.68, density3);
+    let jetSeen = exp(-jetTau * vec3<f32>(0.55, 0.8, 1.25));
+    let jetLight = vec3<f32>(1.0, 0.16, 0.10) * jet.x * 1.75 + vec3<f32>(0.2, 1.0, 0.8) * jet.y * 1.3;
+    color *= 1.0 - clamp(jet.z, 0.0, 1.0) * jetSeen.g * 0.38;
+    emission += jetLight * jetSeen * (0.5 + density2 * 1.3) * (0.85 + treble * 0.35);
+
     // Gas and emission behind the lane are extinguished (partially: lanes
     // are mixed in depth with the gas).
     color = color * mix(vec3<f32>(1.0), extinction, 0.7) + emission * mix(vec3<f32>(1.0), extinction, 0.5);
     color = color * (1.0 - eggTail * 0.28) + vec3<f32>(0.32, 0.16, 0.10) * eggTail * 0.4;
+    color *= 1.0 - clamp(jet.w, 0.0, 1.0) * 0.8;                 // protostellar disc silhouette
 
     // Add stars — Detail slider sets the hash cutoff: higher Detail means
     // a higher threshold, i.e. fewer but crisper star points. Faint stars keep HEAD's hash
@@ -377,7 +448,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let emissionLum = dot(emission, vec3<f32>(0.333));
     let dustOpacity = 1.0 - dot(extinction, vec3<f32>(0.333));
     let alpha = clamp(nebulaDensity * 0.6 + emissionLum * 0.5 + dustOpacity * 0.35
-                      + starCov * 0.6 + shellGlow * 0.3 + pdr * 0.2 + eggTail * 0.25, 0.02, 1.0);
+                      + starCov * 0.6 + shellGlow * 0.3 + pdr * 0.2 + eggTail * 0.25 + jet.w * 0.5, 0.02, 1.0);
 
     let outRGBA = vec4<f32>(display, alpha);
     textureStore(writeTexture, px, outRGBA);
