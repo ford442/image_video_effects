@@ -41,6 +41,7 @@ _Learn about the person you're helping. Update this as you go._
   - 2026-11-28: sent cursor/batch-59 (cursor/grok), ten dense cosmic and generative fields (stella-orbit through tensor-flow-morphological, 413–282 lines). Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-59/`.
   - 2026-11-28: sent cursor/batch-60, ten generative plasma, flora, and ouroboros fields (gen-prismatic-cyber-auroral-manta-swarm through gen-photonic-crystal-brain). `gen-kimi-nebula` is `gen_kimi_nebula.wgsl`. Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-60/`.
   - 2026-11-29: sent cursor/batch-61, ten nanite, zoom, fractal-compositor, and voronoi shaders (gen-celestial-nanite-swarm-nebula through audio-voronoi-gabor). Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-61/`.
+  - 2026-11-29: sent cursor/batch-62, ten molten-core, temporal-tracer, chrono-flora, and hypercube shaders (gen-molten-planetary-core through emergent-calligraphic-weave). Three history-ring shaders needed ACES. Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-62/`.
 
 ## 2026-11-02 — cursor/batch-35 neon edge and contour (12 shaders)
 
@@ -357,6 +358,24 @@ _Learn about the person you're helping. Update this as you go._
   - gamma-ray-burst: synchrotron cooling through the cycle; jet break past 6/jetSpread. The non-compiling IQ clock-ring was removed. Spring kept.
   - gamma-ray-burst-blackbody: blast-wave shell; red cooling afterglow. Bipolar lobes kept.
 - Floor: prelude include on the eleven pasted headers; 16×16; exact C where C is read; A packing as documented; saved params exact. gamma-ray-burst left the naga known-failure list (ratchet 21).
+
+## 2026-11-29 — cursor/batch-62 molten core, temporal tracers, chrono flora, hypercube (10 shaders)
+
+- IDs: gen-molten-planetary-core, temporal-rgb-ghost, temporal-feedback-zoom-tracer, gen-radiant-chrono-glass-nautilus, temporal-decay-multiresolution, gen-ethereal-chrono-flora-loom, scan-distort-gpt52, gen-symbiotic-cyber-mycelium, spec-hypercube-projection, emergent-calligraphic-weave.
+- Per shader, the ideas actually added:
+  - gen-molten-planetary-core: tangent-cylinder stagnation belt; seismic afterslip inside the click front. Columns, coronae, and the blackbody ramp kept.
+  - temporal-rgb-ghost: charge smear along the green displacement; comet-head spark on the oldest blue tap. Motion gate, leak, and the held lens kept. ACES on the live photo only.
+  - temporal-feedback-zoom-tracer: rolling shutter along the rotation; interlace gap on the older field. Keystone, bezels, and auto-exposure kept. ACES on the live photo only.
+  - gen-radiant-chrono-glass-nautilus: septal neck where the siphuncle pierces the wall; open body chamber on the outer whorl. Septa, tide, and the cameral meniscus kept.
+  - temporal-decay-multiresolution: temporal loupe under the pointer; Laplacian residual back onto the fast channel. Windows, leak, and the click swap kept. A.a stays ultra-slow luminance. ACES on the live photo only.
+  - gen-ethereal-chrono-flora-loom: warp shed around the shuttle; brass heddle at the fell. Helices, pluck, and the shuttle lamp kept.
+  - scan-distort-gpt52: horizontal blanking at line restart; aperture grille on the lit crest. Pitch, seam ghost, and the phosphor wake kept.
+  - gen-symbiotic-cyber-mycelium: anastomosis scar where two axes meet; septa along the packet axis. Lattice, rim, and the refractory flash kept.
+  - spec-hypercube-projection: far-cell dash; pane crease on the face diagonal. Edges, glass faces, and W refraction kept.
+  - emergent-calligraphic-weave: nib slit down the ribbon; ink meniscus on the display only. Ribbons, pool, and wick kept. A stays raw ink.
+- Floor: 16×16; exact C where C is read; A packing as documented; saved params exact. The three history-ring shaders grade the live photo once and do not grade the composite, because the ring copies presented color.
+- Gates: Naga 10/10, extraBuffer 0 new, dead sliders 0 new. `npm run verify:shaders:fix` 11/11. Full-catalog naga 1476 valid, 2 known invalid, 0 new. Vitest 2124 passed, 1 skipped; one ModMatrix dialog timeout passed on re-run. `npm run build` succeeded.
+- Real-GPU visual QA: external.
 
 ## 2026-11-29 — cursor/batch-61 nanite, zoom, fractal compositor, voronoi (10 shaders)
 

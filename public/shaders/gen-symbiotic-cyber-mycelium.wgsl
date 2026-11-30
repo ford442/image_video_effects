@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-13, 2026-10-25
-//  Ideas: axis-aligned data packets along nearest cylinder; infection quarantine rim; refractory node firing (tactic 3: promoted cell id + material); in-scatter fibre halo (tactic 2: bioluminescent medium)
+//  Upgraded: 2026-09-13, 2026-10-25, 2026-11-29
+//  Ideas: axis-aligned data packets along nearest cylinder; infection quarantine rim; refractory node firing (tactic 3: promoted cell id + material); in-scatter fibre halo (tactic 2: bioluminescent medium); anastomosis scar; hyphal septa
 //  A packing: ACES display RGBA (C unused)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -217,6 +217,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let fire = exp(-cyc * 7.0) - 0.15 * smoothstep(0.15, 0.4, cyc) * (1.0 - smoothstep(0.4, 0.8, cyc));
         let isNode = select(0.0, 1.0, hitMap.y > 1.5);
         col += vec3<f32>(0.55, 1.0, 0.8) * max(fire, -0.15) * 2.5 * isNode;
+
+        // ── Idea 1: anastomosis scar ────────────────────────────────
+        // A warm joint where two hyphal axes are the same distance and
+        // both are near the fibre. Network Density brightens the joint.
+        let qPos = vec3<f32>(pxy.x, pxy.y, p.z);
+        let q = qPos - vec3<f32>(cellSz) * round(qPos / max(cellSz, 0.001));
+        let ax = length(q.yz);
+        let ay = length(q.xz);
+        let az = length(q.xy);
+        let scar = max(max(
+            exp(-abs(ax - ay) * 26.0) * exp(-min(ax, ay) * 5.0),
+            exp(-abs(ax - az) * 26.0) * exp(-min(ax, az) * 5.0)),
+            exp(-abs(ay - az) * 26.0) * exp(-min(ay, az) * 5.0));
+        col += vec3<f32>(0.95, 0.78, 0.35) * scar * (0.35 + 0.65 * clamp(u.zoom_params.y / 3.0, 0.0, 1.0));
+
+        // ── Idea 2: hyphal septa ────────────────────────────────────
+        // Cross-walls along the axis the packets already travel. Nodes
+        // are junctions, not barred tubes.
+        let septum = exp(-abs(fract(hitMap.z * 2.5) - 0.5) * 40.0) * (1.0 - isNode);
+        col = col * (1.0 - septum * 0.5) + vec3<f32>(0.55, 0.95, 0.7) * septum * 0.25;
 
         col = mix(col, vec3<f32>(0.0, 0.02, 0.05), 1.0 - exp(-0.05 * t));
     }

@@ -6,8 +6,8 @@
 //  Complexity: High
 //  Upgrades: canonical math, branchless band mixing, textureLoad depth,
 //            domain-warped FBM displacement, audio-reactive color palette
-//  Upgraded: 2026-11-09
-//  Ideas: band-seam ghost echo; warp-stretched scanline pitch; scan-head trailing phosphor wake
+//  Upgraded: 2026-11-09, 2026-11-29
+//  Ideas: band-seam ghost echo; warp-stretched scanline pitch; scan-head trailing phosphor wake; horizontal blanking; aperture grille on the lit crest
 //  A packing: ACES display RGBA (C not read)
 
 #include "_prelude.wgsl"
@@ -221,6 +221,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color = color + vec3<f32>(1.0, 0.85, 0.5) * rim * 0.6 * (1.0 - bandSplit * 0.3);
   let vignette = 1.0 - smoothstep(0.4, 1.2, radius);
   color = color * (0.55 + 0.45 * vignette);
+
+  // ── Idea 1: horizontal blanking ────────────────────────────────
+  // The retrace sits where the line phase restarts. Scan Intensity
+  // scales the gap. It is a few percent of each line, not a vignette.
+  let retrace = 1.0 - smoothstep(0.0, 0.045, fract(linePhase));
+  color = color * (1.0 - retrace * 0.5 * scanIntensity);
+
+  // ── Idea 2: aperture grille ─────────────────────────────────────
+  // Vertical slots, and only on the lit crest of the beam. Chromatic Mix
+  // is the beam-separation control, so it owns the grille.
+  let slot = 0.72 + 0.28 * sin(uv01.x * res.x * 1.5707963);
+  let crest = smoothstep(0.45, 0.9, scan);
+  color = color * mix(vec3<f32>(1.0), vec3<f32>(slot), chromaticMix * crest);
 
   // ACES tone map
   color = acesToneMap(max(color, vec3<f32>(0.0)));

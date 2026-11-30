@@ -17,7 +17,8 @@
     "history-ring",
     "mouse-driven",
     "audio-reactive",
-    "click-reactive"
+    "click-reactive",
+    "upgraded-rgba"
   ],
   "requiresHistoryRing": true,
   "params": [
