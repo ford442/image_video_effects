@@ -2,7 +2,7 @@
   "id": "volumetric-cloud-nebula",
   "name": "Volumetric Cloud Nebula",
   "url": "shaders/volumetric-cloud-nebula.wgsl",
-  "description": "Raymarched volumetric clouds with nebula coloring. Warp-flight orbital camera, fast cloud advection, treble ionization flashes, advected colour trails, a periodic central flash whose light echo sweeps outward through the gas as a white-blue shell, dark absorbing cores inside bright envelopes, and background stars that streak along the orbit. Bass/mids/treble drive orbit speed, flash brightness, height and sparkle. Extinction slider controls optical depth per march step. Medium-density gas takes a silver lining, and dense knots shed virga.",
+  "description": "Raymarched volumetric clouds with nebula coloring. Warp-flight orbital camera, fast cloud advection, treble ionization flashes, advected colour trails, a periodic central flash whose light echo sweeps outward through the gas as a white-blue shell, dark absorbing cores inside bright envelopes, and background stars that streak along the orbit. Bass/mids/treble drive an orbit nudge and streak length, flash and star brightness, height and sparkle. Extinction slider controls optical depth per march step. Medium-density gas takes a silver lining, and dense knots shed virga. Dust reddens the deep gas and the stars behind it, and the central star lights a blue reflection nebula.",
   "tags": [
     "generative",
     "nebula",

@@ -10,14 +10,19 @@
 //    - Schlieren texture visualization
 //    - Honest audio: bass -> Frederiks cell compression, mids -> twist
 //      oscillation, treble -> Schlieren sparkle grain
-//    - 8-bin spectral retardation bands (per-bin Newton-ring fringes)
-//    - Spring-damper smoothed mouse defect core (extraBuffer[133..134])
+//    - 8-band spectral retardation fringes from the engine FFT bins
+//    - Pointer-owned defect core (nematic, doubled-angle blend)
 //    - Crossed-polarizer analyzer obeying Malus's law, steered by the pointer
 //    - Frederiks relaxation lag read back from dataTextureC
 //  Target: 4.7★ rating
-//  Upgraded: 2026-10-17
-//  Ideas: crossed-polarizer Malus analyzer; asymmetric Frederiks relaxation lag in C; conoscopic Maltese-cross isogyres & melatope rings around defect core; extraordinary-ray birefringent double-refraction walk-off
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-10-17, 2026-11-30
+//  Ideas: crossed-polarizer Malus analyzer; asymmetric Frederiks relaxation lag in C; conoscopic Maltese-cross isogyres & melatope rings around defect core; extraordinary-ray birefringent double-refraction walk-off; Williams electroconvection domains (roll pitch follows the cell gap, focal lines above a voltage onset, break-up far above it); Grandjean-Cano disclinations (twist terraces toward half-turns, thin line where the zone jumps)
+//  A packing: ACES display RGBA in A (x vignette; decoded back to linear on read)
+//
+//  Rescue (2026-11-30): history was ACES output fed back as linear light (grey wash with posterised
+//  magenta/yellow blobs after a few seconds); the extraBuffer pointer spring was zeroed every frame and
+//  raced across workgroups (16x16 tiles); fringes read unwritten plasmaBuffer slots; atan2 seams left of
+//  the pointer; negative linear colour and pow(negative, 2) reached the tone map.
 //
 //  BUG FIXED IN THIS PASS — depth clobber. The shader wrote its polarization
 //  alpha into writeDepthTexture:
@@ -63,28 +68,34 @@ fn schlierenTexture(uv: vec2<f32>, time: f32) -> vec2<f32> {
     return vec2<f32>(cos(angle), sin(angle));
 }
 
-// Director field with defects
-fn directorField(uv: vec2<f32>, time: f32, mouse: vec2<f32>) -> vec2<f32> {
-    var dir = vec2<f32>(0.0);
-
+// Director field with defects. x = director angle, yz = extraordinary-ray walk direction.
+// A director has no head or tail, so the +1/2 defect is blended in doubled-angle space (its
+// doubled director is simply the unit vector from the core) — blending the half-angle vector
+// tore a seam along the atan2 cut. Outside the defect both outputs equal the twisted host.
+fn directorField(uv: vec2<f32>, time: f32, mouse: vec2<f32>) -> vec3<f32> {
     // Base twist
     let baseAngle = uv.x * PI * 2.0 + time * 0.2;
-    dir = vec2<f32>(cos(baseAngle), sin(baseAngle));
+    let base = vec2<f32>(cos(baseAngle), sin(baseAngle));
+
+    // Add turbulence
+    let turb = schlierenTexture(uv * 2.0, time);
+    let host = normalize(base + turb * 0.3);
 
     // Mouse creates defect
     let toMouse = uv - mouse;
     let dist = length(toMouse);
     let defectStrength = smoothstep(0.3, 0.0, dist);
-    let defectAngle = atan2(toMouse.y, toMouse.x) * 0.5;
-    let defectDir = vec2<f32>(cos(defectAngle), sin(defectAngle));
+    let defectQ = toMouse / max(dist, 1e-5);
 
-    dir = mix(dir, defectDir, defectStrength);
+    let hostQ = vec2<f32>(host.x * host.x - host.y * host.y, 2.0 * host.x * host.y);
+    let q = mix(hostQ, defectQ, defectStrength);
+    let qn = q / max(length(q), 1e-4);
+    let psi = 0.5 * atan2(qn.y, qn.x);
 
-    // Add turbulence
-    let turb = schlierenTexture(uv * 2.0, time);
-    dir = normalize(dir + turb * 0.3);
+    // Walk-off n(n.x) inside the defect: sign-free, so the double image cannot jump.
+    let walk = mix(host, vec2<f32>(0.5 + 0.5 * qn.x, 0.5 * qn.y), defectStrength);
 
-    return dir;
+    return vec3<f32>(psi, walk);
 }
 
 // Birefringent phase retardation (physical constants preserved verbatim)
@@ -119,13 +130,14 @@ fn birefringenceColor(phase: f32) -> vec3<f32> {
 }
 
 // ── Spectrum retardation bands ────────────────────────────────────────────────
-// Each FFT bin (plasmaBuffer[1..8]) adds a radial Newton-ring fringe to the
-// phase retardation: the rainbow decomposes into 8 spectral bands.
+// Each of 8 bands of the engine FFT (extraBuffer[5..132], read-only) adds a radial
+// Newton-ring fringe to the phase retardation: the rainbow decomposes into 8 bands.
 fn spectralFringe(uv: vec2<f32>, center: vec2<f32>, time: f32) -> f32 {
     let dist = length(uv - center);
     var fringe = 0.0;
     for (var i: u32 = 1u; i <= 8u; i = i + 1u) {
-        let energy = plasmaBuffer[i].x;
+        let bin = 5u + (i * i * 5u) / 4u;        // slots 6..85, quadratic band spacing
+        let energy = clamp(extraBuffer[bin], 0.0, 1.0);
         let binFreq = 4.0 + f32(i) * 3.0; // higher bins -> tighter rings
         let ring = cos(dist * binFreq * 2.0 * PI - time * (1.0 + f32(i) * 0.35));
         fringe += energy * ring;
@@ -162,6 +174,19 @@ fn sparkleGrain(uv: vec2<f32>, time: f32) -> f32 {
     return fract(h);
 }
 
+// Value noise drifting in time: the irregular flow of the broken-up roll state.
+fn turbulence(p: vec2<f32>, t: f32) -> f32 {
+    let q = p + vec2<f32>(sin(p.y * 0.37 + t), cos(p.x * 0.31 - t)) * 1.5;
+    let i = floor(q);
+    let f = fract(q);
+    let w = f * f * (3.0 - 2.0 * f);
+    let h = fract(sin(vec4<f32>(dot(i, vec2<f32>(127.1, 311.7)),
+                                dot(i + vec2<f32>(1.0, 0.0), vec2<f32>(127.1, 311.7)),
+                                dot(i + vec2<f32>(0.0, 1.0), vec2<f32>(127.1, 311.7)),
+                                dot(i + vec2<f32>(1.0, 1.0), vec2<f32>(127.1, 311.7)))) * 43758.5453);
+    return mix(mix(h.x, h.y, w.x), mix(h.z, h.w, w.x), w.y);
+}
+
 // ── ACES filmic tone map (Narkowicz fit) ─────────────────────────────────────
 fn acesFilm(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
@@ -170,6 +195,17 @@ fn acesFilm(x: vec3<f32>) -> vec3<f32> {
     let d = 0.59;
     let e = 0.14;
     return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
+}
+
+// Exact inverse of acesFilm on [0,1]: the history texture holds display colour, the
+// Frederiks lag below works in linear light.
+fn acesInverse(y: vec3<f32>) -> vec3<f32> {
+    let yc = clamp(y, vec3<f32>(0.0), vec3<f32>(1.0));
+    let qa = yc * 2.43 - 2.51;                 // always < 0
+    let qb = yc * 0.59 - 0.03;
+    let qc = yc * 0.14;
+    let disc = sqrt(max(qb * qb - 4.0 * qa * qc, vec3<f32>(0.0)));
+    return max((-qb - disc) / (2.0 * qa), vec3<f32>(0.0));
 }
 
 // ── Crossed-polarizer analyzer (Malus's law) ─────────────────────────────────
@@ -205,25 +241,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let birefringence = 0.1 + u.zoom_params.z * 0.2;  // Birefringence Δn: 0.1-0.3
     let voltage = u.zoom_params.w;                    // Voltage: Frederiks drive
 
-    // ── Spring-damper mouse defect core ─────────────────────────────────────
-    // State: extraBuffer[133..134] = smoothed mouse xy (2 slots, [0..4] and
-    // [5..132] engine FFT bins are untouched). Position-only damped spring:
-    // critically-damped exponential tracking with frame-rate-correct factor.
-    let rawMouse = u.zoom_config.yz;
-    if (global_id.x == 0u && global_id.y == 0u) {
-        var sm = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-        // Cold start: a zeroed buffer snaps to the live cursor immediately.
-        if (sm.x == 0.0 && sm.y == 0.0) {
-            sm = rawMouse;
-        }
-        let dt = 0.016;
-        let springRate = 7.0;                          // defect core stiffness
-        let k = 1.0 - exp(-springRate * dt);           // damping-corrected step
-        sm = sm + (rawMouse - sm) * k;
-        extraBuffer[133] = sm.x;
-        extraBuffer[134] = sm.y;
-    }
-    let mousePos = vec2<f32>(extraBuffer[133], extraBuffer[134]);
+    // ── Pointer defect core ─────────────────────────────────────────────────
+    // Read directly: extraBuffer[133..] is zeroed by the engine every frame.
+    let mousePos = u.zoom_config.yz;
 
     let isMouseDown = u.zoom_config.w > 0.5;
     let distToMouse = length(uv - mousePos);
@@ -235,8 +255,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mids = plasmaBuffer[0].y;    // mids    -> twist oscillation
     let treble = plasmaBuffer[0].z;  // treble  -> Schlieren sparkle grain
 
-    // Director field (defect core follows the spring-damped mouse)
-    let director = directorField(uv, time, mousePos);
+    // Director field (defect core follows the pointer)
+    let field = directorField(uv, time, mousePos);
 
     // Click voltage fronts: propagating pulses that flip the director locally
     let voltageFront = clickVoltagePulse(uv, time);
@@ -268,18 +288,63 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Twist angle varies across cell ──────────────────────────────────────
     // Mids drive the twist oscillation (was fake mouse-down "audio").
     let midsWobble = mids * sin(time * 5.0 + uv.y * 10.0) * 1.6;
-    let localTwist = twistAngle * uv.x + midsWobble
-                   + mouseGravity * 2.0 + clickPulse * 3.0
-                   + voltageFront * PI * 0.5; // director flip behind the front
+    let freeTwist = twistAngle * uv.x + midsWobble
+                  + mouseGravity * 2.0 + clickPulse * 3.0
+                  + voltageFront * PI * 0.5; // director flip behind the front
+
+    // ── Idea 6: Grandjean–Cano disclinations ────────────────────────────────
+    // The cell cannot hold an arbitrary twist: it relaxes toward whole half-turns
+    // (flat Grandjean zones) and the jump between zones collapses into a thin line.
+    // They are viscous defects: they sit where the slow twist (geometry, pointer, a gentle
+    // mids sway) crosses a half-turn, not on the audio-rate wobble or the click fronts.
+    let swayPhase = time * 0.6 + uv.y * 10.0;
+    let slowTwist = twistAngle * uv.x + mids * sin(swayPhase) * 0.6
+                  + mouseGravity * 2.0 + clickPulse * 3.0;
+    let zone = slowTwist / PI;
+    let zoneR = zone - round(zone);                              // -0.5..0.5
+    let terrace = 4.0 * zoneR * zoneR * zoneR;
+    // Terrace correction rides on the free twist; it is continuous at +-0.5.
+    let localTwist = freeTwist + PI * (terrace - zoneR) * 0.65;
+    let tm = clamp(distToMouse / 0.3, 0.0, 1.0);
+    let radialSlope = -40.0 * tm * (1.0 - tm) - 15.0 * clickPulse;       // d(slowTwist)/d(dist)
+    let twistGrad = vec2<f32>(twistAngle, mids * cos(swayPhase) * 6.0)
+                  + (uv - mousePos) * (radialSlope / max(distToMouse, 1e-5));
+    let canoPx = (0.5 - abs(zoneR)) * PI / max(length(twistGrad / resolution), 1e-6); // px to jump
+    let canoGate = smoothstep(0.4, 1.4, length(twistGrad));                 // no line in flat twist
+    let canoCore = (1.0 - smoothstep(0.6, 2.2, canoPx)) * canoGate;
+    let canoFlank = smoothstep(1.8, 3.0, canoPx) * (1.0 - smoothstep(3.5, 6.5, canoPx))
+                  * step(0.0, zoneR) * canoGate;
+
+    // ── Idea 5: Williams electroconvection domains ──────────────────────────
+    // Above an onset field the nematic rolls into convection cells across the rubbing
+    // axis; the roll pitch follows the cell gap and each roll is a cylindrical lens.
+    let rollExcess = smoothstep(0.24, 0.5, effectiveVoltage);
+    let rollPitch = 0.018 + 0.024 * cellThickness;               // in screen heights
+    let rollWarp = sin(uv.y * 23.0 + sin(uv.x * 17.0 - time * 0.4) * 2.0);
+    let breakup = smoothstep(0.75, 1.15, effectiveVoltage);      // dynamic-scattering onset
+    var scatter = 0.5;
+    if (breakup > 0.0) {
+        scatter = turbulence(uv * vec2<f32>(resolution.x / resolution.y, 1.0) * 34.0, time * 2.5);
+    }
+    let rollPhase = 2.0 * PI * uv.x * (resolution.x / resolution.y) / rollPitch + 1.3 * rollWarp
+                  + breakup * 9.0 * (scatter - 0.5);
+    let uvRoll = clamp(uv + vec2<f32>(sin(rollPhase) * rollExcess * 0.007, 0.0),
+                       vec2<f32>(0.0), vec2<f32>(1.0));
+    let rollCos = cos(rollPhase);
+    let upper = (0.5 + 0.5 * rollCos) * (0.5 + 0.5 * rollCos);
+    let lower = (0.5 - 0.5 * rollCos) * (0.5 - 0.5 * rollCos);
+    let focal = upper * upper * upper * 0.9                     // bright focal line
+              + lower * lower * lower * 0.4;                    // weaker alternate line
+    let caustic = 1.0 + rollExcess * (focal - 0.29);            // 0.29 = mean of focal
 
     // ── Structure 3: Extraordinary-ray birefringent double-refraction walk-off ──
-    let bgO = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
-    let walkOff = director * localBirefringence * max(effectiveThickness, 0.1) * 0.045;
-    let uvE = clamp(uv + walkOff, vec2<f32>(0.0), vec2<f32>(1.0));
+    let bgO = textureSampleLevel(readTexture, u_sampler, uvRoll, 0.0).rgb;
+    let walkOff = field.yz * localBirefringence * max(effectiveThickness, 0.1) * 0.045;
+    let uvE = clamp(uvRoll + walkOff, vec2<f32>(0.0), vec2<f32>(1.0));
     let bgE = vec3<f32>(
-        textureSampleLevel(readTexture, u_sampler, clamp(uv + walkOff * 1.12, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r,
+        textureSampleLevel(readTexture, u_sampler, clamp(uvRoll + walkOff * 1.12, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r,
         textureSampleLevel(readTexture, u_sampler, uvE, 0.0).g,
-        textureSampleLevel(readTexture, u_sampler, clamp(uv + walkOff * 0.88, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b
+        textureSampleLevel(readTexture, u_sampler, clamp(uvRoll + walkOff * 0.88, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b
     );
     let eWeight = 0.35 + 0.35 * sin(localTwist) * sin(localTwist);
     let bg = mix(bgO, bgE, eWeight);
@@ -301,39 +366,51 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // The emergent plane of polarization is the director orientation carried
     // through the twist; the analyzer axis is fixed until the pointer is held,
     // when it rotates toward the cursor and sweeps the extinction brushes.
-    let directorAngle = atan2(director.y, director.x);
-    let emergentAngle = directorAngle + localTwist * 0.5;
+    let emergentAngle = field.x + localTwist * 0.5;
     let toCursor = uv - mousePos;
     let heldAnalyzer = atan2(toCursor.y, toCursor.x);
-    let analyzerAngle = mix(PI * 0.5, heldAnalyzer,
-                            select(0.0, 1.0, isMouseDown) * (1.0 - smoothstep(0.0, 0.6, distToMouse)));
-    let transmission = malusTransmission(emergentAngle, analyzerAngle, retardation);
+    // Blend the two analyser transmissions (lerping the angle itself tore along the atan2 cut).
+    var transmission = malusTransmission(emergentAngle, PI * 0.5, retardation);
+    var heldWeight = 0.0;
+    if (isMouseDown) {
+        heldWeight = 1.0 - smoothstep(0.0, 0.6, distToMouse);
+        transmission = mix(transmission, malusTransmission(emergentAngle, heldAnalyzer, retardation), heldWeight);
+    }
     color *= 0.35 + transmission * 0.9;
+
+    // Idea 5: focal lines of the roll lenses, milky once the rolls break into turbulence.
+    // Idea 6: dark disclination with a bright flank.
+    let veil = breakup * (0.15 + 0.35 * scatter);
+    color = mix(color, vec3<f32>(dot(max(color, vec3<f32>(0.0)), vec3<f32>(0.33)) * 1.15 + 0.04), veil);
+    color *= caustic * (1.0 - 0.75 * canoCore);
+    color += vec3<f32>(0.55, 0.62, 0.75) * canoFlank * 0.14;
 
     // ── Structure 4: Conoscopic Maltese-cross isogyres & melatope rings ─────
     let conoscopicMask = smoothstep(0.42, 0.02, distToMouse);
-    let isogyreArm = pow(sin(2.0 * (heldAnalyzer - analyzerAngle)), 2.0);
+    let isogyreSin = sin(2.0 * (heldAnalyzer - PI * 0.5));
+    let isogyreArm = isogyreSin * isogyreSin * (1.0 - heldWeight);
     let melatopePhase = distToMouse * 28.0 * localBirefringence * max(effectiveThickness, 0.15);
     let melatopeRing = 0.5 + 0.5 * cos(melatopePhase * vec3<f32>(1.0, 1.22, 1.42) - time * 1.4);
     color = mix(color, color * (0.32 + 0.68 * isogyreArm) + melatopeRing * isogyreArm * 0.28, conoscopicMask * 0.65);
 
-    // Alpha based on polarization rotation amount
-    let rotationAmount = abs(sin(localTwist)) * (1.0 + birefringence);
-    let finalAlpha = rotationAmount * 0.7 + 0.3;
+    // Alpha based on polarization rotation amount (the free twist, as before)
+    let rotationAmount = abs(sin(freeTwist)) * (1.0 + birefringence);
+    let finalAlpha = clamp(rotationAmount * 0.7 + 0.3, 0.0, 1.0);
 
     // ── Structure 2: Frederiks relaxation lag (exact load from C) ───────────
     // Rise time shortens with drive voltage; decay is slow and voltage-blind.
-    let prev = textureLoad(dataTextureC, coord, 0);
-    let rising = step(dot(prev.rgb, vec3<f32>(1.0)), dot(color, vec3<f32>(1.0)));
+    let vignette = 1.0 - length(uv - 0.5) * 0.3;
+    color = max(color, vec3<f32>(0.0));              // retardation cosines can go negative
+    let prev = acesInverse(textureLoad(dataTextureC, coord, 0).rgb / vignette);
+    let rising = step(dot(prev, vec3<f32>(1.0)), dot(color, vec3<f32>(1.0)));
     let riseRate = 0.45 + effectiveVoltage * 0.45;   // volts speed the switch on
     let decayRate = 0.16;                            // relaxation back is slow
     let rate = mix(decayRate, riseRate, rising);
-    color = mix(prev.rgb, color, clamp(rate, 0.05, 1.0));
+    color = mix(prev, color, clamp(rate, 0.05, 1.0));
 
     color = acesFilm(color);
 
     // Vignette
-    let vignette = 1.0 - length(uv - 0.5) * 0.3;
     let outColor = vec4<f32>(color * vignette, finalAlpha * vignette);
 
     textureStore(writeTexture, coord, outColor);

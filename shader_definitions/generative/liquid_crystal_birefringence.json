@@ -2,7 +2,7 @@
   "id": "liquid_crystal_birefringence",
   "name": "Liquid Crystal",
   "url": "shaders/liquid_crystal_birefringence.wgsl",
-  "description": "Twisted-nematic cell between crossed polarizers with Malus's-law analyzer extinction brushes, extraordinary-ray birefringent double-refraction walk-off, conoscopic Maltese-cross isogyres and melatope rings around the defect core, and asymmetric Frederiks relaxation lag in dataTextureC.",
+  "description": "Twisted-nematic cell between crossed polarizers with Malus's-law analyzer extinction brushes, extraordinary-ray birefringent double-refraction walk-off, conoscopic Maltese-cross isogyres and melatope rings around the defect core, and asymmetric Frederiks relaxation lag in dataTextureC. Above the voltage threshold the director rolls into Williams electroconvection stripes that lens the image and break into milky dynamic scattering, and the twist settles into Grandjean zones separated by dark Cano disclination lines.",
   "tags": [
     "interactive",
     "cursor",
@@ -28,7 +28,6 @@
     "upgraded-rgba",
     "semantic-alpha",
     "aces",
-    "spring-damper-pointer",
     "malus-analyzer",
     "frederiks-relaxation"
   ],
