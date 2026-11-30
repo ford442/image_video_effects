@@ -3,8 +3,8 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05, 2026-11-09
-//  Ideas: per-channel RK2 field-line smear; compass hue (field angle → hue wheel); true N/S pole pair around the cursor; Lorentz gyration (R and B streamlines are rotated ±θ per RK2 step, opposite "charges" curl opposite ways, θ ∝ Chromatic); iron filings (jittered needle per cell, oriented by the same magnetic_field() at the needle centre)
+//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29
+//  Ideas: per-channel RK2 field-line smear; compass hue (field angle → hue wheel); true N/S pole pair around the cursor; Lorentz gyration (R and B streamlines are rotated ±θ per RK2 step, opposite "charges" curl opposite ways, θ ∝ Chromatic); iron filings (jittered needle per cell, oriented by the same magnetic_field() at the needle centre); dipole flux lines (exact N→S field lines as iso-contours of the pole pair's stream function, flux pulses, R/B fringe ∝ Chromatic); colour-purity error (|B| of the same field mis-lands the three beams onto neighbouring channels in bands, amount ∝ Chromatic)
 //  A packing: raw field record (fieldStrength, influence, chromaticSep, alpha) — HEAD packing kept; C is not read
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -111,6 +111,22 @@ fn rk2_advect(uv: vec2<f32>, mouse: vec2<f32>, aspect: f32, strength: f32, dt: f
   return uv + k2 * dt;
 }
 
+// Idea 7 helper: periodic hat — share of a beam shifted to phosphor position x (period 3).
+// The three shares always sum to 1, so a mis-landed beam moves light between channels, never adds it.
+fn landing_share(x: vec3<f32>) -> vec3<f32> {
+  let m = x - 3.0 * floor(x / 3.0);
+  return max(vec3<f32>(1.0) - min(m, vec3<f32>(3.0) - m), vec3<f32>(0.0));
+}
+
+fn purity_error(c: vec3<f32>, shift: f32) -> vec3<f32> {
+  let phosphor = vec3<f32>(0.0, 1.0, 2.0);
+  // The three guns sit at different angles, so each is deflected slightly differently
+  // (that spread is why even a white area picks up colour blotches).
+  return c.r * landing_share(phosphor - vec3<f32>(shift * 0.82))
+       + c.g * landing_share(phosphor - vec3<f32>(1.0 + shift))
+       + c.b * landing_share(phosphor - vec3<f32>(2.0 + shift * 1.18));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let resolution = u.config.zw;
@@ -187,6 +203,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let compassW = clamp(influence * fieldStrength * 0.6, 0.0, 1.0);
   baseColor = mix(baseColor, compassRGB, compassW);
 
+  // ── Idea 7: colour-purity error. Hold a magnet to a colour screen and each beam lands partly on
+  // the wrong phosphor; the miss grows with |B|, so the swapped-colour blotches band along the
+  // iso-strength lobes of THIS dipole (the compass above reads the angle of the same field, this
+  // reads its magnitude). Compressed and capped so the bands stay wide near the poles. Chromatic
+  // sets the amount (0 = clean tube), Field Strength pushes the bands outwards.
+  let bMag = length(vec2<f32>(fHere.x * aspect, fHere.y));
+  let bLog = log2(1.0 + bMag * fieldStrength * 0.3);
+  let deflect = bLog / (1.0 + bLog * 0.24);
+  let purityW = clamp(u.zoom_params.z * 2.2, 0.0, 0.85) * smoothstep(0.15, 0.75, deflect);
+  baseColor = mix(baseColor, purity_error(baseColor, deflect), purityW);
+
   // Idea 5: iron filings. One jittered needle per cell (aspect space), oriented along the SAME
   // magnetic_field() evaluated at the needle's centre, so it agrees with the RK2 smear by
   // construction; real filings never align perfectly and never fill every cell, so the angle,
@@ -214,13 +241,55 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let filing = needle * clamp(influence * fieldStrength * 1.5 + highField * 0.6, 0.0, 1.0);
   baseColor = mix(baseColor, baseColor * 0.18 + vec3<f32>(0.02, 0.03, 0.05), filing * 0.75);
 
+  // ── Idea 6: dipole flux lines. The field lines of the same N/S pair, exactly: for two opposite
+  // point poles ψ = cos α_N − cos α_S (α measured from the pole axis) is constant along a line and
+  // runs over [−2, 0], so its iso-contours are the textbook dipole arcs, evenly spaced in flux.
+  // Drawn with an analytic gradient (constant pixel width), faded where the arcs would pack closer
+  // than a few pixels (at the poles), with pulses of flux running N → S. The R and B copies are
+  // offset a few pixels either side by the Chromatic slider.
+  let axis = gPoleOffset / max(length(gPoleOffset), 1e-5);
+  let vN = da - gPoleOffset;
+  let vS = da + gPoleOffset;
+  let rN = max(length(vN), 1e-4);
+  let rS = max(length(vS), 1e-4);
+  let hN = vN / rN;
+  let hS = vS / rS;
+  let cN = dot(hN, axis);
+  let cS = dot(hS, axis);
+  let fluxQ = (cN - cS) * 4.0;
+  let gradQ = max(length((axis - hN * cN) / rN - (axis - hS * cS) / rS) * 4.0, 1e-4);
+  let spacing = 1.0 / gradQ;
+  let fringe = u.zoom_params.z * 5.0 * gradQ / resolution.y;
+  let qRGB = vec3<f32>(fluxQ + fringe, fluxQ, fluxQ - fringe);
+  let lineDist = abs(fract(qRGB) - vec3<f32>(0.5)) / gradQ;
+  let lineW = max(1.2 / resolution.y, 0.0017);
+  let linePx = lineDist / lineW;
+  // bell profile without exp(): (1 − x²/2.6)² clipped at zero
+  let bell = max(vec3<f32>(1.0) - linePx * linePx * 0.38, vec3<f32>(0.0));
+  let lineRGB = bell * bell;
+  // flux pulses: 1 − cos(angle from the axis) rises steadily from the N end of a line to the S end
+  let arc = 1.0 - dot(da, axis) / max(dist, 1e-4);
+  let tri = abs(fract(arc * 3.5 - time * 0.5) - 0.5) * 2.0;
+  let pulse = tri * tri * tri * tri;
+  let reach = radius * 2.8 + 0.06;
+  let fluxEnv = (1.0 - smoothstep(reach * 0.55, reach, dist))
+              * smoothstep(max(3.0 * lineW, 0.011), max(9.0 * lineW, 0.03), spacing)
+              * clamp(fieldStrength * 1.6, 0.0, 1.0);
+  let flux = lineRGB * fluxEnv;
+  // dark casing first so the arcs read over bright sky as well as over dark water
+  let wide = max(1.0 - linePx.g * linePx.g * 0.07, 0.0);
+  let casing = wide * wide * fluxEnv;
+  baseColor = baseColor * (1.0 - 0.28 * casing);
+  let fluxLight = vec3<f32>(0.78, 0.95, 1.15) * (0.42 + 0.75 * pulse * (1.0 + treble * 0.6));
+  baseColor = mix(baseColor, fluxLight, clamp(flux * (0.55 + 0.4 * pulse), vec3<f32>(0.0), vec3<f32>(1.0)));
+
   let neon = vec3<f32>(0.15, 0.85 + treble * 0.15, 1.0) * highField * (0.25 + bass * 0.12);
   let bloom = vec3<f32>(1.0, 0.3 + mids * 0.2, 0.7) * influence * fieldStrength * 0.18;
   let finalColor = aces_tone_map(max(baseColor + neon + bloom, vec3<f32>(0.0)));
 
   let chromaticSep = abs(sepR) + abs(sepB);
   // Semantic coverage: the photo covers the frame; the field region is fully opaque
-  let alpha = mix(0.8, 1.0, clamp(influence + highField + fieldStrength * chromaticSep * depth + filing, 0.0, 1.0));
+  let alpha = mix(0.8, 1.0, clamp(influence + highField + fieldStrength * chromaticSep * depth + filing + flux.g, 0.0, 1.0));
   let outDepth = clamp(depth + influence * 0.04 + highField * 0.03, 0.0, 1.0);
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));

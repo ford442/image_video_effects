@@ -366,7 +366,8 @@
       "temporal",
       "history-ring",
       "audio-reactive",
-      "optical-flow"
+      "optical-flow",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
@@ -1009,7 +1010,8 @@
       "history-ring",
       "mouse-driven",
       "audio-reactive",
-      "click-reactive"
+      "click-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
@@ -1066,7 +1068,8 @@
       "temporal",
       "history-ring",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
@@ -1422,7 +1425,8 @@
       "temporal",
       "history-ring",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [

@@ -1,11 +1,12 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Temporal Decay Multiresolution
 //  Category: post-processing
-//  Features: mouse-driven, audio-reactive, temporal, history-ring
+//  Features: mouse-driven, audio-reactive, temporal, history-ring, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22
-//  Ideas: decay-shaped timescale kernels; time-inversion click rings; cross-scale cascade; stationary mute; scale-coupled timescales (slower bands are spatially coarser); temporal band-pass glint (Eulerian-style onset overshoot)
-//  A packing: display RGB, A = ultra-slow luminance
+//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29
+//  Ideas: decay-shaped timescale kernels; time-inversion click rings; cross-scale cascade; stationary mute; scale-coupled timescales (slower bands are spatially coarser); temporal band-pass glint (Eulerian-style onset overshoot); temporal loupe under the pointer; Laplacian residual on the fast channel
+//  A packing: display RGBA; A.a is ultra-slow luminance
+//  ACES grades the live photo once. History is previous presented output, so the held composite is not graded again.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -36,6 +37,16 @@
 #include "_prelude.wgsl"
 // zoom_params: x=fastDecay, y=medDecay, z=slowDecay, w=origBlend
 @group(0) @binding(13) var historyTexture: texture_2d_array<f32>;
+
+// Live photo only. The ring copies presented color, so the composite is not graded again.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // ── History ring read (#1307) ────────────────────────────────────
 // Every ring read goes through here. Ages clamp to the oldest layer the ring
@@ -122,13 +133,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // now comes from the real FFT bins: region 1..8 → one bin per 16-bin slice.
   let fftBin = 5u + (regionBin - 1u) * 16u + 2u;
   let fftRegion = select(0.0, clamp(extraBuffer[fftBin], 0.0, 1.0), fftBin < arrayLength(&extraBuffer));
-  let decayFast   = clamp(0.82 + u.zoom_params.x * 0.15 + bass * 0.05 + fftRegion * 0.01, 0.0, 0.999);
+  let decayFastBase = clamp(0.82 + u.zoom_params.x * 0.15 + bass * 0.05 + fftRegion * 0.01, 0.0, 0.999);
+  // ── Idea 1: temporal loupe ──────────────────────────────────────
+  // The pointer already owns a lens. Inside it the fast window collapses
+  // onto the newest age. Fast Decay still sets the rate everywhere else.
+  let decayFast = mix(decayFastBase, min(decayFastBase, 0.55), mouseLens);
   let decayMedium = clamp(0.88 + u.zoom_params.y * 0.10 + mids * 0.02 + fftRegion * 0.008, 0.0, 0.999);
   let decaySlow   = clamp(0.93 + u.zoom_params.z * 0.06 + treble * 0.006, 0.0, 0.999);
   let origBlend   = u.zoom_params.w;
 
   let historyHead = u32(extraBuffer[4]);
-  let current = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let currentLin = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let current = vec4<f32>(acesToneMap(max(currentLin.rgb, vec3<f32>(0.0))), currentLin.a);
 
   // ── HISTORY RING DEPTH (floor fix, 2026-09-21) ───────────────────────────
   // The ring is at most 8 layers; after the VRAM probe the runtime may
@@ -183,6 +199,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (fastW > 0.0) { fastK /= fastW; } else { fastK = oldest; }
   if (medW > 0.0) { medK /= medW; } else { medK = oldest; }
   if (slowW > 0.0) { slowK /= slowW; } else { slowK = oldest; }
+  // ── Idea 2: Laplacian residual ──────────────────────────────────
+  // Captured before the cascade leak. Positive detail the medium window
+  // smoothed out of the fast channel. The max-hold below keeps the floor.
+  let fastDetail = max(fastK.r - medK.r, 0.0);
 
   // ── Idea 2: temporal band-pass glint ───────────────────────────
   // fastK − slowK is the file's own band-pass (stationary mute below uses only its
@@ -223,7 +243,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bSrc = mix(slowK.b, fastK.b, swapT);
 
   // ── Per-channel max(current, decayed_history) ─────────────────────────────
-  let r = max(current.r, rSrc    * decayFast);
+  let r = max(current.r, rSrc * decayFast + fastDetail * 0.4 * (0.4 + 0.6 * u.zoom_params.x));
   let g = max(current.g, medK.g  * decayMedium);
   let b = max(current.b, bSrc    * decaySlow);
   // Alpha channel encodes ultra-slow luminance (useful for downstream slots)

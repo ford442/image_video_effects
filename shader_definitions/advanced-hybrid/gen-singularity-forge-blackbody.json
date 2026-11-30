@@ -2,7 +2,7 @@
   "id": "gen-singularity-forge-blackbody",
   "name": "Gen Singularity Forge Blackbody",
   "url": "shaders/gen-singularity-forge-blackbody.wgsl",
-  "description": "Gen Singularity Forge Blackbody",
+  "description": "Gen Singularity Forge Blackbody. A black hole with a dark shadow, a thin photon ring, a blackbody accretion disk and cooling jet knots. The far side of the disk is lensed into an arc over and under the shadow, and turbulence lanes shear around the disk at orbital speed. The disk cools from a white-hot inner edge through gold and orange to a deep red rim.",
   "tags": [
     "generative",
     "raymarched",

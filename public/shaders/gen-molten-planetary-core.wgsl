@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-14, 2026-10-27
-//  Ideas: sinking-column crust shadows; plume-heated fracture seams
+//  Upgraded: 2026-09-14, 2026-10-27, 2026-11-29
+//  Ideas: sinking-column crust shadows; plume-heated fracture seams; tangent-cylinder stagnation belt; seismic afterslip
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -186,6 +186,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Seismic P-waves from clicks: expanding shock rings shake the lid open
   var quake = 0.0;
+  var afterslip = 0.0;
   let rippleCount = min(u32(u.config.y), 50u);
   for (var i = 0u; i < rippleCount; i++) {
     let rp = u.ripples[i];
@@ -195,9 +196,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let d = length(p - rc);
       let front = age * 0.7;
       quake += exp(-pow((d - front) / (0.03 + age * 0.02), 2.0)) * exp(-age * 1.3);
+      // ── Idea 2: seismic afterslip ─────────────────────────────────
+      // The ring is the front. The disk it has already crossed stays warm
+      // and thins the lid, then cools with age.
+      let behind = smoothstep(front, front - 0.16, d);
+      afterslip += behind * exp(-age * 0.85);
     }
   }
   quake = min(quake, 1.5);
+  afterslip = min(afterslip, 1.0);
 
   // Crust cracks on treble (and seismic shaking)
   let crackNoise = noise2(sUV * 20.0 + vec2<f32>(0.0, t * 0.02));
@@ -214,9 +221,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   moltenCol *= 1.0 - 0.28 * sinking;
   let plumeSeams = cor.y * (1.0 - smoothstep(0.04, 0.18, crackNoise));
   moltenCol += vec3<f32>(1.0, 0.42, 0.08) * plumeSeams * plumeAmt * glowPow * 0.9;
+  moltenCol += vec3<f32>(1.0, 0.32, 0.06) * afterslip * 0.55 * glowPow;
+
+  // ── Idea 1: tangent-cylinder stagnation belt ────────────────────
+  // Columns die where the inner-core tangent cylinder meets the surface.
+  // Crust Thickness darkens that latitude; the radius stays the Busse tangent.
+  let cylR = length(normal.xz);
+  let stag = exp(-((cylR - 0.35) * (cylR - 0.35)) / 0.0016);
+  moltenCol = moltenCol * (1.0 - stag * (0.22 + 0.5 * u.zoom_params.z));
 
   // Dark crust where not cracking; annular coronae troughs thicken the lid
-  let crustMask = clamp(smoothstep(0.0, crustThick * 2.0, crackNoise) * (1.0 - plume) + cor.z * 0.6 * (0.5 + u.zoom_params.z), 0.0, 1.0) * (1.0 - quake * 0.4);
+  let crustMask = clamp(smoothstep(0.0, crustThick * 2.0, crackNoise) * (1.0 - plume) + cor.z * 0.6 * (0.5 + u.zoom_params.z), 0.0, 1.0) * (1.0 - quake * 0.4) * (1.0 - afterslip * 0.55);
   let crustCol  = vec3<f32>(0.05, 0.04, 0.03) * crustMask;
   moltenCol = mix(moltenCol, crustCol, crustMask * 0.4);
 

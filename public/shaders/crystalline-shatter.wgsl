@@ -3,10 +3,14 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, semantic-alpha
 //  Complexity: Medium-High
-//  Upgraded: 2026-10-05, 2026-11-09
+//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29
 //  Ideas: facet tilt Fresnel + light flash; conchoidal ribs; stress-line crack branching;
-//         wedge-scaled Cauchy dispersion (§12.2F); light-piping crack halo with energy taken from the facet (§12.2F)
+//         wedge-scaled Cauchy dispersion (§12.2F); light-piping crack halo with energy taken from the facet (§12.2F);
+//         chamfered shard edges (mirrored interior in a ground bevel, key-lit along the true wall normal);
+//         impact star at the pointer (jittered radial cracks + chord rings, each web piece refracting on its own)
 //  Fix: mouse-proximity shatter zone aspect-corrected (round on wide screens)
+//  Fix (2026-11-29): source depth sampled by uv (the depth texture is canvas-sized, textureLoad at working
+//       coords read a crop below render scale 1); crack groove now adds depth (0 = near)
 //  A packing: ACES display RGBA (C not read)
 // ═══════════════════════════════════════════════════════════════════
 //  Voronoi cell decomposition gives each fragment an independent
@@ -38,7 +42,21 @@ struct Vor {
     edge: f32,        // d2 - d1 (closeness to cell boundary)
     cell: f32,        // unique hash per cell
     rel: vec2<f32>,   // pixel position relative to the nearest site (cell units)
+    wall: f32,        // true distance to the nearest cell wall (cell units)
+    wallN: vec2<f32>, // outward unit normal of that wall
 };
+
+// (distance from f to the perpendicular bisector of sites a|b, unit normal pointing a → b)
+fn bisector(a: vec2<f32>, b: vec2<f32>, f: vec2<f32>) -> vec3<f32> {
+    let ab = b - a;
+    let n = ab * inverseSqrt(max(dot(ab, ab), 1e-6));
+    return vec3<f32>(dot(a + 0.5 * ab - f, n), n);
+}
+
+fn closerWall(best: vec3<f32>, a: vec2<f32>, i: vec2<f32>, neighbor: vec2<f32>, f: vec2<f32>) -> vec3<f32> {
+    let cand = bisector(a, hash2f(i + neighbor) * 0.5 + neighbor + 0.5, f);
+    return select(best, cand, cand.x < best.x);
+}
 
 // Voronoi: nearest dist, edge dist, cell-id hash, offset from site
 fn voronoi(uv: vec2<f32>) -> Vor {
@@ -47,8 +65,8 @@ fn voronoi(uv: vec2<f32>) -> Vor {
 
     var minDist1 = 8.0;
     var minDist2 = 8.0;
-    var cellHash  = 0.0;
     var nearestPoint = vec2<f32>(0.0);
+    var second = vec2<f32>(8.0);
 
     for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
@@ -57,16 +75,101 @@ fn voronoi(uv: vec2<f32>) -> Vor {
             let d        = length(point - f);
             if (d < minDist1) {
                 minDist2    = minDist1;
+                second      = nearestPoint;
                 minDist1    = d;
                 nearestPoint = point;
-                cellHash     = fract(sin(dot(i + neighbor, vec2<f32>(127.1, 311.7))) * 43758.5453);
             } else if (d < minDist2) {
                 minDist2 = d;
+                second   = point;
             }
         }
     }
+    // True wall distance + outward normal: the closest perpendicular bisector among the
+    // second-nearest site and the three cells on the pixel's side of the winning site (d2 − d1
+    // below is not a distance and carries no direction).
+    let home = floor(nearestPoint);   // the winning cell (its site lies inside it)
+    let cellHash = fract(sin(dot(i + home, vec2<f32>(127.1, 311.7))) * 43758.5453);
+    let side = select(vec2<f32>(-1.0), vec2<f32>(1.0), f >= nearestPoint);
+    var best = bisector(nearestPoint, second, f);
+    best = closerWall(best, nearestPoint, i, home + vec2<f32>(side.x, 0.0), f);
+    best = closerWall(best, nearestPoint, i, home + vec2<f32>(0.0, side.y), f);
+    best = closerWall(best, nearestPoint, i, home + side, f);
     // edge distance = distance difference between nearest and second nearest
-    return Vor(minDist1, minDist2 - minDist1, cellHash, f - nearestPoint);
+    return Vor(minDist1, minDist2 - minDist1, cellHash, f - nearestPoint, max(best.x, 0.0), best.yz);
+}
+
+// Idea 7: impact star. A point load on glass leaves radial cracks plus straight chords that
+// bridge neighbouring radials, making polygonal web pieces that each sit at their own tilt.
+const IMPACT_ARMS: f32 = 13.0;
+
+struct Impact {
+    line: f32,          // crack coverage
+    shadow: f32,        // thin shadow beside the crack (the open gap)
+    piece: vec2<f32>,   // per-web-piece refraction direction
+    zone: f32,          // 1 inside the web, 0 outside
+    glint: f32,         // how strongly this stretch of fracture catches light
+};
+
+fn armHash(j: f32, salt: f32) -> f32 {
+    let w = j - IMPACT_ARMS * floor(j / IMPACT_ARMS);   // wraps across the atan2 seam
+    var h = fract(w * 0.1031 + salt * 0.2713 + 0.137);
+    h = h * (h + 33.33);
+    return fract(h * (h + h));
+}
+
+// Angle of radial j in sector units, with a small kinked wander along its length
+fn armAngle(j: f32, r: f32) -> f32 {
+    let kink = abs(fract(r * (11.0 + 6.0 * armHash(j, 2.0)) + armHash(j, 3.0)) - 0.5) - 0.25;
+    return j + (armHash(j, 1.0) - 0.5) * 0.6 + kink * min(0.036 / max(r, 0.012), 0.6);
+}
+
+fn impactStar(q: vec2<f32>, px: f32) -> Impact {
+    var out = Impact(0.0, 0.0, vec2<f32>(0.0), 0.0, 1.0);
+    let r = length(q);
+    if (r > 0.31) { return out; }
+    let toSector = IMPACT_ARMS / 6.2831853;
+    let ang = atan2(q.y, q.x + select(0.0, 1e-6, abs(q.x) < 1e-6));
+    let f = ang * toSector;
+    let i = floor(f);
+    let aPrev = armAngle(i - 1.0, r);
+    let aHere = armAngle(i, r);
+    let aNext = armAngle(i + 1.0, r);
+    var s = i - 1.0;
+    var a0 = aPrev;
+    var a1 = aHere;
+    if (f >= aNext) { s = i + 1.0; a0 = aNext; a1 = armAngle(i + 2.0, r); }
+    else if (f >= aHere) { s = i; a0 = aHere; a1 = aNext; }
+    // signed arc distance to the two bounding radials (screen units)
+    let d0 = (f - a0) * r / toSector;
+    let d1 = (a1 - f) * r / toSector;
+    let len0 = 0.19 + 0.11 * armHash(s, 4.0);
+    let len1 = 0.19 + 0.11 * armHash(s + 1.0, 4.0);
+    let w = px * (0.8 + 1.9 * exp(-r * 24.0));
+    let rad0 = (1.0 - smoothstep(w * 0.35, w * 1.25, d0)) * (1.0 - smoothstep(len0 * 0.65, len0, r));
+    let rad1 = (1.0 - smoothstep(w * 0.35, w * 1.25, d1)) * (1.0 - smoothstep(len1 * 0.65, len1, r));
+    var line = max(rad0, rad1);
+    var shadow = (1.0 - smoothstep(w, w * 2.6, d0)) * (1.0 - smoothstep(len0 * 0.65, len0, r));
+    // chord rings: straight segments from radial s to radial s+1
+    let half = 0.5 * (a1 - a0) / toSector;
+    let along = r * cos((f - 0.5 * (a0 + a1)) / toSector);
+    var ringIdx = 0.0;
+    for (var k = 0; k < 3; k++) {
+        let fk = f32(k);
+        let radius = (0.040 + 0.047 * fk + 0.012 * fk * fk) * (0.78 + 0.44 * armHash(s, 5.0 + fk));
+        let cd = along - radius * cos(half);
+        let present = step(0.22 + 0.12 * fk, armHash(s, 9.0 + fk));
+        ringIdx += step(0.0, cd) * present * (fk + 1.0);   // pieces only change where a chord exists
+        line = max(line, (1.0 - smoothstep(px * 0.35, px * 1.2, abs(cd))) * present);
+        shadow = max(shadow, (1.0 - smoothstep(px, px * 2.6, abs(cd - px * 1.4))) * present);
+    }
+    // pieces settle back before the radials fade, so every refraction jump sits under a crack
+    let zone = 1.0 - smoothstep(0.09, 0.19, r);
+    out.line = line;
+    out.shadow = shadow * (1.0 - line);
+    out.piece = hash2f(vec2<f32>(armHash(s, 13.0) * 71.0 + ringIdx * 5.3, ringIdx * 11.7 + 3.1));
+    out.zone = zone;
+    out.glint = 0.72 + 0.34 * sin(r * 53.0 + armHash(s, 17.0) * 6.28 + ringIdx * 2.1);
+    return out;
 }
 
 // Idea 3 helper: cheap 3x3 Voronoi edge distance for the hairline branch layer
@@ -112,6 +215,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mouseDist  = length((uv - mouse) * vec2<f32>(dims.x / max(dims.y, 1.0), 1.0));  // aspect-corrected: round zone on wide screens
     let mouseStr   = 1.0 - smoothstep(0.0, 0.5, mouseDist);
 
+    // Idea 7: the impact star lives inside that proximity zone, centred on the pointer
+    let aspectV = vec2<f32>(dims.x / max(dims.y, 1.0), 1.0);
+    let impact = impactStar((uv - mouse) * aspectV, max(1.0 / dims.y, 0.0011));
+
     let vor = voronoi(uv * cellScale);
     let cell     = vor.cell;     // unique hash per cell
     let edgeDist = vor.edge;     // closeness to cell boundary
@@ -132,7 +239,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // 0.04: keeps the rib displacement slope below ~0.5 at rest (0.12 folded
     // the photo over itself on ~17 px rib periods).
-    let baseUV = uv + refVec * refStr + radial * ribAmt * refStr * 0.04;
+    // ── Idea 6: chamfered shard edges (geometry half). Every wall of a shard carries a narrow ground
+    // bevel; looking into it you see the shard's own interior mirrored about the inner arris
+    // (reflection off the side face). Folding the lookup here lets the facet's own R/G/B taps — and
+    // therefore the Chromatic fringe — carry into the mirrored strip. Tilt rides Refraction.
+    let bevelW = 0.17;
+    let bevelOn = smoothstep(0.0, 0.35, u.zoom_params.y);
+    let bevel = (1.0 - smoothstep(bevelW * 0.7, bevelW, vor.wall)) * bevelOn;
+    let mirrorOff = vor.wallN * (2.0 * max(bevelW - vor.wall, 0.0) * bevelOn / cellScale);
+
+    let baseUV = uv + refVec * refStr + radial * ribAmt * refStr * 0.04
+               + impact.piece * refStr * 0.55 * impact.zone - mirrorOff;
 
     // Chromatic aberration: sample R/G/B at slightly offset UVs
     // Idea 4: wedge-scaled Cauchy dispersion (§12.2F). refVec is the facet's slope, i.e. the
@@ -175,6 +292,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col = col + vec3<f32>(1.0, 0.98, 0.94) * flash * 0.45 * (1.0 + treble * 1.5)
               * smoothstep(0.0, 0.15, u.zoom_params.y);
 
+    // ── Idea 6 (light half): the sloped strip catches the sweeping key light on one side of the
+    // shard and falls into shade on the other, so the pieces read as thick glass.
+    let facing = dot(vor.wallN, normalize(lightL.xy + vec2<f32>(1e-4, 0.0)));
+    let bevelN = normalize(vec3<f32>(vor.wallN * 0.9, 1.0));
+    let bevelSpec = pow(max(dot(bevelN, halfV), 0.0), 24.0);
+    let bevelCol = col * (1.0 + 0.42 * facing)
+                 + vec3<f32>(0.95, 0.98, 1.0) * (bevelSpec * 0.30 + max(facing, 0.0) * 0.06) * (1.0 + treble);
+    col = mix(col, bevelCol, bevel);
+    // the arris: a fine bright line where the flat face breaks into the lit bevel
+    let arrisD = (vor.wall - bevelW) / 0.028;
+    col = col + vec3<f32>(0.9, 0.95, 1.0) * exp(-arrisD * arrisD) * max(facing, 0.0) * 0.28 * bevelOn;
+
     // Edge crack lines: bright and slightly tinted
     let edgeMask  = (1.0 - smoothstep(0.0, 0.04, edgeDist)) * edgeGlow;
     let crackTint = vec3<f32>(0.9, 0.95, 1.0) * (1.0 + treble);
@@ -194,10 +323,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // Idea 3: Stress-line branching — finer hairline cracks that only grow close
     // to the primary cracks, in a hashed subset of cells; bass widens the subset.
-    let branchEdge = voronoiEdge3(uv * cellScale * 3.0);
-    let hair       = 1.0 - smoothstep(0.0, 0.035, branchEdge);
     let nearCrack  = 1.0 - smoothstep(0.02, 0.32, edgeDist);
     let branchSel  = step(fract(cell * 7.31), 0.45 + bass * 0.4);
+    // (the 3x3 branch layer is only evaluated where it can show: same output, less work)
+    var hair = 0.0;
+    if (nearCrack * branchSel * edgeGlow > 0.0) {
+        hair = 1.0 - smoothstep(0.0, 0.035, voronoiEdge3(uv * cellScale * 3.0));
+    }
     let branchMask = hair * nearCrack * branchSel * edgeGlow;
     col = mix(col, crackTint * (0.55 + 0.35 * glintPulse), branchMask * 0.55);
 
@@ -210,8 +342,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
     col = mix(col, col * iri * 1.2, 0.12 * (1.0 + mid));
 
+    // Idea 7 composite: open gaps shade one side, the fracture faces catch light; the crushed
+    // powder at the point of impact stays pale. Visibility rides Edge Glow like the other cracks.
+    col = col * (1.0 - 0.45 * impact.shadow * edgeGlow);
+    let crush = 1.0 - smoothstep(0.004, 0.022, mouseDist);
+    let starMask = clamp(max(impact.line, crush * 0.7 * impact.zone) * edgeGlow * 1.45, 0.0, 1.0);
+    col = mix(col, crackTint * impact.glint, starMask);
+
     // Semantic alpha: source coverage, cracks (incl. branches) raise it
-    let alpha = clamp(a + (edgeMask + branchMask * 0.5) * 0.5 + piped * 0.1, 0.0, 1.0);
+    let alpha = clamp(a + (edgeMask + branchMask * 0.5) * 0.5 + piped * 0.1 + starMask * 0.3, 0.0, 1.0);
 
     let display  = aces(clamp(col, vec3<f32>(0.0), vec3<f32>(1.5)));
     let outColor = vec4<f32>(display, alpha);
@@ -219,8 +358,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     textureStore(dataTextureA, coord, outColor);
 
     // Depth: source depth with a truthful facet relief (tilted plane + crack groove)
-    let srcDepth = textureLoad(readDepthTexture, coord, 0).r;
+    let srcDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     let facetH   = dot(nrm.xy, vor.rel) * 0.04;
-    let groove   = (1.0 - smoothstep(0.0, 0.04, edgeDist)) * 0.06;
-    textureStore(writeDepthTexture, coord, vec4<f32>(clamp(srcDepth + facetH - groove, 0.0, 1.0), 0.0, 0.0, 0.0));
+    let groove   = max((1.0 - smoothstep(0.0, 0.04, edgeDist)) * 0.06, starMask * 0.05) + bevel * 0.02;
+    textureStore(writeDepthTexture, coord, vec4<f32>(clamp(srcDepth + facetH + groove, 0.0, 1.0), 0.0, 0.0, 0.0));
 }

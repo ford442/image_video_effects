@@ -3,11 +3,11 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring,
 //            fbm-trail-jitter, chromatic-trail-separation,
-//            mouse-driven-zoom-focus, noise-warp
+//            mouse-driven-zoom-focus, noise-warp, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22
-//  Ideas: nested monitor bezels; recursion hue drift; field lag; feedback-camera falloff; keystone camera tilt (projective warp); auto-exposure loop gain
-//  Rescue (2026-11-22): clock-ring / spectral phase no longer multiplies session time by audio (bounded phase offset instead); `upgraded-rgba` dropped (no ACES — passthrough photo composite, LDR emissions)
+//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29
+//  Ideas: nested monitor bezels; recursion hue drift; field lag; feedback-camera falloff; keystone camera tilt (projective warp); auto-exposure loop gain; rolling shutter along the rotation; interlace gap on the older field
+//  Rescue (2026-11-22): clock-ring / spectral phase no longer multiplies session time by audio (bounded phase offset instead). ACES grades the live photo once as it enters (including the exposure meter's source taps). The persisted tunnel is not graded again — the ring copies presented color.
 //  A packing: display RGBA
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
@@ -34,6 +34,16 @@
 @group(0) @binding(13) var historyTexture: texture_2d_array<f32>;
 
 const PI: f32 = 3.14159265358979323846;
+
+// Live photo only. The tunnel is previous presented color and must not be graded again.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // ── Hash & FBM noise ─────────────────────────────────────────────
 fn hash21(p: vec2<f32>) -> f32 {
@@ -144,7 +154,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let tiltAmp = 0.012 + zp.x * 0.03;
   let tilt = tiltAmp * vec2<f32>(sin(time * 0.37), sin(time * 0.23 + 1.3)) + (mouse - vec2<f32>(0.5)) * 0.03;
   let keystone = 1.0 + dot(rotated, tilt);
-  let warpedRaw = rotated / (zoomFactor * keystone) + focus + jitter;
+  // ── Idea 1: rolling shutter ─────────────────────────────────────
+  // The rotation arrives later on later rows. The offset is the rotation
+  // tangent times how far Rotation sits from centre, so the centre detent
+  // is square and the slider still owns the twist.
+  let shutter = (uv.y - 0.5) * (zp.y - 0.5) * 0.09;
+  let tangent = vec2<f32>(-sinR, cosR);
+  let warpedRaw = rotated / (zoomFactor * keystone) + focus + jitter + tangent * shutter;
   let warpedUV = clamp(warpedRaw, vec2<f32>(0.0), vec2<f32>(1.0));
   // Reads that leave the frame (rotation pushes corners out) fall to a dark surround
   // instead of HEAD's clamped edge smear.
@@ -160,7 +176,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let histDepth = max(textureNumLayers(historyTexture), 1u);
   let historyHead = u32(extraBuffer[4]);
   // 1-layer ring: frameAt hands back the live frame (the host never writes it).
-  let current = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let currentLin = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let current = vec4<f32>(acesToneMap(max(currentLin.rgb, vec3<f32>(0.0))), currentLin.a);
 
   // Chromatic trail separation scales with zoom power
   let chromaShift = 0.001 + zp.x * 0.008;
@@ -195,12 +212,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var meterSrc = 0.0;
   for (var gi = 0; gi < 2; gi = gi + 1) {
     let g = clamp(focus + (f32(gi) - 0.5) * vec2<f32>(0.3, -0.22), vec2<f32>(0.02), vec2<f32>(0.98));
-    meterHist = meterHist + rgbToLuma(frameAt(g, historyHead, histDepth, 1u, textureSampleLevel(readTexture, u_sampler, g, 0.0)).rgb);
-    meterSrc = meterSrc + rgbToLuma(textureSampleLevel(readTexture, u_sampler, g, 0.0).rgb);
+    let srcTap = textureSampleLevel(readTexture, u_sampler, g, 0.0).rgb;
+    let srcGrade = acesToneMap(max(srcTap, vec3<f32>(0.0)));
+    meterHist = meterHist + rgbToLuma(frameAt(g, historyHead, histDepth, 1u, vec4<f32>(srcGrade, 1.0)).rgb);
+    meterSrc = meterSrc + rgbToLuma(srcGrade);
   }
   let gainCap = clamp(0.93 / (persistence * (1.0 - blendAmt)), 1.0, 1.4);
   let expoGain = clamp(sqrt((meterSrc + 0.04) / (meterHist + 0.04)), 0.9, gainCap);
   histWarp = histWarp * expoGain;
+  // ── Idea 2: interlace gap ───────────────────────────────────────
+  // Even rows are already the older field. A filmed monitor shows that as
+  // a dark gap, not only as a one-age time offset.
+  let olderField = select(0.0, 1.0, (global_id.y & 1u) == 0u);
+  histWarp = histWarp * (1.0 - olderField * 0.14);
 
   // Blend: weighted history + current
   var output = mix(histWarp * persistence, current.rgb, blendAmt);

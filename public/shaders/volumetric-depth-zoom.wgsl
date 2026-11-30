@@ -1,7 +1,8 @@
 #include "_prelude.wgsl"
-//  Upgraded: 2026-10-17, 2026-11-22
-//  Ideas: slice drift at foreground and background speeds; focal sheet on the focus plane; light-facing rim glint (edge specular gated by the silhouette normal against the orbiting light); focal-plane iso-depth contour (the sheet traces where the swept focal plane cuts the scene)
+//  Upgraded: 2026-10-17, 2026-11-22, 2026-11-29
+//  Ideas: slice drift at foreground and background speeds; focal sheet on the focus plane; light-facing rim glint (edge specular gated by the silhouette normal against the orbiting light); focal-plane iso-depth contour (the sheet traces where the swept focal plane cuts the scene); longitudinal chromatic aberration on defocused slices; focus breathing with the focal sweep
 //  A packing: display RGBA on writeTexture only
+//  Rescue (2026-11-29): normal taps used nearest sampling at gid/res (texel boundaries), striping the relief by row and column — now integer loads; treble/mids multiplied absolute time (ring phase re-randomised on any level change) — they now offset the phase
 //  Rescue: HEAD read its light / ambient / normal / DOF / camera tunables from extraBuffer[0..4], which the engine owns
 //          (bass, mid, treble, reserved, historyHead): silence meant ambient = 0 and light = 0, so the photo was black
 //          (only fog and rings), fog falloff 0, DOF 0. The edge specular compared the UNZOOMED map with the ZOOMED blend,
@@ -37,6 +38,8 @@ const LIGHT_BASE: f32 = 1.0;
 const AMBIENT: f32 = 0.2;
 const CAMERA_Z: f32 = 0.0;        // HEAD's effective value (historyHead bits ~ 0): perspective stays 1, framing unchanged
 const PARALLAX_REACH: f32 = 0.2;  // uv shift of the nearest slice at Parallax = 1 and the pointer at the frame edge x 2
+const LOCA: f32 = 0.025;          // radial purple-pair (R+B) shift per unit of signed focus gap (fraction of the distance to the zoom centre)
+const BREATH: f32 = 0.07;         // magnification change over a full focal sweep
 
 fn ping_pong(a: f32) -> f32 {
   return 1.0 - abs(fract(a * 0.5) * 2.0 - 1.0);
@@ -46,20 +49,23 @@ fn ping_pong_v2(v: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(ping_pong(v.x), ping_pong(v.y));
 }
 
-// xyz = relief normal, w = |central depth gradient| per pixel (the same four taps feed both, so the
-// edge specular is measured on the map the normal comes from)
-fn reconstruct_normal(uv: vec2<f32>, depth: f32, resolution: vec2<f32>) -> vec4<f32> {
+// xyz = relief normal, w = |central depth gradient| per texel (the same four taps feed both, so the
+// edge specular is measured on the map the normal comes from). Integer loads: nearest sampling at
+// gid / res sits on texel boundaries, where each row and column rounded differently and striped the relief.
+fn reconstruct_normal(coord: vec2<i32>, resolution: vec2<f32>) -> vec4<f32> {
     let normal_strength = NORMAL_STRENGTH;
-    let offset_x = vec2<f32>(1.0 / resolution.x, 0.0);
-    let offset_y = vec2<f32>(0.0, 1.0 / resolution.y);
+    let dims = vec2<i32>(textureDimensions(readDepthTexture));
+    let texel = vec2<i32>((vec2<f32>(coord) + 0.5) / resolution * vec2<f32>(dims));
+    let last = dims - vec2<i32>(1);
+    let lo = vec2<i32>(0);
 
-    let depth_x1 = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv - offset_x, 0.0).r;
-    let depth_x2 = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv + offset_x, 0.0).r;
-    let depth_y1 = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv - offset_y, 0.0).r;
-    let depth_y2 = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv + offset_y, 0.0).r;
+    let depth_x1 = textureLoad(readDepthTexture, clamp(texel - vec2<i32>(1, 0), lo, last), 0).r;
+    let depth_x2 = textureLoad(readDepthTexture, clamp(texel + vec2<i32>(1, 0), lo, last), 0).r;
+    let depth_y1 = textureLoad(readDepthTexture, clamp(texel - vec2<i32>(0, 1), lo, last), 0).r;
+    let depth_y2 = textureLoad(readDepthTexture, clamp(texel + vec2<i32>(0, 1), lo, last), 0).r;
 
-    let p_dx = vec3<f32>(offset_x.x * 2.0, 0.0, (depth_x2 - depth_x1) * normal_strength);
-    let p_dy = vec3<f32>(0.0, offset_y.y * 2.0, (depth_y2 - depth_y1) * normal_strength);
+    let p_dx = vec3<f32>(2.0 / f32(dims.x), 0.0, (depth_x2 - depth_x1) * normal_strength);
+    let p_dy = vec3<f32>(0.0, 2.0 / f32(dims.y), (depth_y2 - depth_y1) * normal_strength);
     let edge = length(vec2<f32>(depth_x2 - depth_x1, depth_y2 - depth_y1)) * 0.5;
     return vec4<f32>(normalize(cross(p_dy, p_dx)), edge);
 }
@@ -80,13 +86,16 @@ fn calculate_fog(depth: f32, color: vec3<f32>) -> vec3<f32> {
     return mix(color, fog_color, clamp(fog_factor, 0.0, 1.0));
 }
 
-// Sample a layer with perspective projection
-fn sample_layer(uv: vec2<f32>, zoom_center: vec2<f32>, layer_depth: f32) -> vec4<f32> {
+// Magnification of a slice
+fn slice_scale(layer_depth: f32, breath: f32) -> f32 {
     // Perspective scaling and zoom
     let perspective = 1.0 + CAMERA_Z * (1.0 - layer_depth * 0.5);
     let zoom = 1.0 + layer_depth * 4.0;
-    let scale = zoom * perspective;
+    return zoom * perspective * breath;
+}
 
+// Sample a layer with perspective projection
+fn sample_layer(uv: vec2<f32>, zoom_center: vec2<f32>, scale: f32) -> vec4<f32> {
     let transformed_uv = (uv - zoom_center) / scale + zoom_center;
     let wrapped_uv = ping_pong_v2(transformed_uv);
 
@@ -140,6 +149,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Swept focal plane: ping-pong keeps HEAD's sweep speed but no longer snaps from 1 to 0 each period.
     let focal_depth = ping_pong(zoom_time * u.zoom_params.x);
 
+    // ── Idea 6: focus breathing ───────────────────────────────────
+    // Racking a real lens changes its magnification. The swept focal plane now carries the framing
+    // with it: slightly wider at the near end of the rack, tighter at the far end.
+    let breath = 1.0 + (focal_depth - 0.5) * BREATH;
+
     // Raymarch through depth slices
     let num_slices: i32 = 5;
     var accumulated_color = vec3<f32>(0.0);
@@ -151,9 +165,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Idea 1 — foreground and background slices scroll at their saved speeds
         let sliceSpeed = mix(u.zoom_params.x, u.zoom_params.y, slice_depth);
         let sliceDrift = vec2<f32>(time * sliceSpeed * 0.015, time * sliceSpeed * 0.006);
-        let layer = sample_layer(parallax_uv + sliceDrift, zoom_center, slice_depth);
+        let sliceUV = parallax_uv + sliceDrift;
+        let sliceScale = slice_scale(slice_depth, breath);
+        let layer = sample_layer(sliceUV, zoom_center, sliceScale);
         var color = layer.rgb;
         var depth = layer.a;
+
+        // ── Idea 5: longitudinal chromatic aberration ─────────────
+        // A fast lens brings red+blue and green to focus at different distances, so only off the focal
+        // plane do edges pick up purple / green fringes, swapping sides between foreground and
+        // background. The SIGN of the focus gap picks the side: one extra tap shifted radially about
+        // the zoom centre supplies red and blue, green stays put. Zero shift on the focal plane.
+        let defocus = clamp(depth - focal_depth, -1.0, 1.0);
+        let fringe = textureSampleLevel(readTexture, u_sampler,
+            ping_pong_v2((sliceUV - zoom_center) * (1.0 + defocus * LOCA) / sliceScale + zoom_center), 0.0).rgb;
+        let split = smoothstep(0.03, 0.3, abs(defocus));
+        color = mix(color, vec3<f32>(fringe.r, color.g, fringe.b), split);
 
         // Depth-of-field: weight based on focal plane
         let dof_factor = exp(-abs(depth - focal_depth) * DOF_AMOUNT * 10.0);
@@ -180,7 +207,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Relief normal + depth gradient from the same four taps of the unzoomed map. HEAD compared a
     // tap of that map with the zoomed slice blend (final_depth), which is non-zero over whole regions.
-    let nrm = reconstruct_normal(uv, final_depth, resolution);
+    let nrm = reconstruct_normal(vec2<i32>(global_id.xy), resolution);
     let normal = nrm.xyz;
 
     // Lighting
@@ -216,8 +243,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         clickFront += exp(-age * 1.8) * exp(-abs(length((uv - event.xy) * vec2<f32>(u.config.z/u.config.w, 1.0)) - age * 0.38) * 58.0);
     }
     
-    let clockRings = sin(length(uv - vec2<f32>(0.5)) * 95.0 - time * (5.0 + treble * 7.0));
-    let spectral = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.094, 4.188) + clockRings * 3.0 + time * (0.8 + mids));
+    // Treble and mids offset the ring phase and hue. (HEAD multiplied absolute time by them, so after a
+    // minute any change in level re-randomised the whole frame.)
+    let clockRings = sin(length(uv - vec2<f32>(0.5)) * 95.0 - time * 5.0 - treble * 3.5);
+    let spectral = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.094, 4.188) + clockRings * 3.0 + time * 0.8 + mids * 2.0);
 
     let finalRGB = acesToneMap(fogged_color + spectral * (abs(clockRings) * 0.1 + clickFront * 0.25));
     textureStore(writeTexture, vec2<u32>(global_id.xy), vec4<f32>(finalRGB, alpha));

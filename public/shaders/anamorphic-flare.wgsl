@@ -4,9 +4,11 @@
 //  Features: mouse-driven, audio-reactive, lens-flare, upgraded-rgba
 //  Complexity: Medium
 //  Chunks From: anamorphic-flare
-//  Upgraded: 2026-09-11, 2026-11-09
+//  Upgraded: 2026-09-11, 2026-11-09, 2026-11-29
 //  Ideas: threshold-gated highlight streak; blue-line ghost; oval 2:1 anamorphic ghosts;
-//         power-law glare tail (soft inverse-square, §12.2F); per-channel streak extent
+//         power-law glare tail (soft inverse-square, §12.2F); per-channel streak extent;
+//         front-element dirt lit by the flare; cylinder-element striae
+//  Rescue (2026-11-29): sample at pixel centres (gid/res softened the photo passthrough)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -38,6 +40,9 @@ fn calculateFlareAlpha(
 
 const PI: f32 = 3.14159265359;
 const TWO_PI: f32 = 6.28318530718;
+const STRIA_PERIOD: f32 = 0.014; // uv height between streak hairlines
+const STRIA_SPREAD: f32 = 0.034; // uv half-height of the hairline bundle
+const DIRT_CELLS: f32 = 11.0;     // dirt grid cells per frame height
 
 fn hexagonAperture(uv: vec2<f32>, size: f32, soft: f32) -> f32 {
     let r = length(uv);
@@ -54,7 +59,7 @@ fn spectralDispersion(angle: f32, dispersion: f32) -> vec3<f32> {
     return vec3<f32>(redOffset, greenOffset, blueOffset);
 }
 
-fn anamorphicStreak(uv: vec2<f32>, lightPos: vec2<f32>, streakLength: f32, width: f32, dispersion: f32) -> vec3<f32> {
+fn anamorphicStreak(uv: vec2<f32>, lightPos: vec2<f32>, streakLength: f32, width: f32, dispersion: f32, striae: f32) -> vec3<f32> {
     let toLight = uv - lightPos;
     let distX = abs(toLight.x);
     let distY = abs(toLight.y);
@@ -65,11 +70,53 @@ fn anamorphicStreak(uv: vec2<f32>, lightPos: vec2<f32>, streakLength: f32, width
     // here the colour lives in the extent. A small baseline keeps it visible at Color Shift 0.
     let dd = 0.25 + dispersion;
     let ext = clamp(vec3<f32>(1.0 - 0.45 * dd, 1.0, 1.0 + 0.8 * dd), vec3<f32>(0.3), vec3<f32>(3.0));
-    let hStreak = exp(-distX / (streakLength * ext)) * exp(-distY * 50.0 / width);
+    // ── Idea 5: cylinder-element striae ─────────────────────────────────
+    // The ground surface of a cylinder element is never perfect: the streak is a bright core
+    // flanked by fainter parallel hairlines whose strength wanders along its length. `striae`
+    // fades the structure in only when a line period spans enough pixels to be resolved; at
+    // striae = 0 the profile is exactly HEAD's single exponential.
+    let lineCoord = toLight.y / STRIA_PERIOD;
+    let lineIdx = round(lineCoord);
+    let comb = cos(PI * (lineCoord - lineIdx));
+    let comb2 = comb * comb;
+    let comb4 = comb2 * comb2;
+    let drift = 0.65 + 0.35 * sin(distX * 17.0 + lineIdx * 2.4);
+    // The hairline bundle is compact (gaussian in y), so it stays part of the streak and never
+    // reads as scanlines across the frame.
+    let bundle = exp(-distY * distY / (STRIA_SPREAD * STRIA_SPREAD));
+    let profile = mix(exp(-distY * 50.0 / width),
+                      0.6 * exp(-distY * 50.0 / width) + 0.95 * bundle * comb4 * comb4 * select(drift, 1.0, lineIdx == 0.0),
+                      striae);
+    let hStreak = exp(-distX / (streakLength * ext)) * profile;
     let vStreak = exp(-distY / (streakLength * 0.1)) * exp(-distX * 100.0 / width);
     let streak = hStreak * 0.9 + vec3<f32>(vStreak * 0.1);
     let baseTint = vec3<f32>(0.5, 0.7, 1.0);
     return streak * baseTint;
+}
+
+// ── Idea 4: front-element dirt lit by the flare ───────────────────────
+// Dust and smears on the front element are far inside the focus distance, so they only show
+// where flare light rakes across them, as soft defocused discs in the lens's tall anamorphic
+// bokeh shape. A static jittered grid (one speck per cell at most, kept inside its cell so
+// nothing is clipped, no frame term): the dirt never moves, only the light on it does.
+fn lensDirt(uvA: vec2<f32>) -> f32 {
+    let g = uvA * DIRT_CELLS;
+    let cell = floor(g);
+    let h = fract(sin(vec3<f32>(dot(cell, vec2<f32>(127.1, 311.7)),
+                                dot(cell, vec2<f32>(269.5, 183.3)),
+                                dot(cell, vec2<f32>(113.5, 271.9)))) * 43758.5453);
+    let h2 = fract(h.z * 17.31 + h.x * 5.77);
+    // sizes vary widely (mostly small motes, a few large smudges) and positions use all the
+    // room the cell leaves them, so the grid never reads as a grid
+    let radius = 0.07 + 0.27 * h2 * h2;
+    let room = vec2<f32>(radius / 1.35, radius / 0.8) + vec2<f32>(0.02);
+    let centre = mix(room, vec2<f32>(1.0) - room, h.xy);
+    let d = length((g - cell - centre) * vec2<f32>(1.35, 0.8)) / radius;
+    // faint soft body with a barely brighter rim, as a defocused particle images
+    let disc = 1.0 - smoothstep(0.45, 1.0, d);
+    let rim = smoothstep(0.35, 0.75, d);
+    let weight = fract(h2 * 9.7 + h.y * 3.1);
+    return disc * (0.75 + 0.25 * rim) * step(h.z, 0.46) * (0.3 + 0.7 * weight * weight);
 }
 
 // ── Idea 1: anamorphic ghosts are 2:1 ovals ───────────────────────────
@@ -135,7 +182,8 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let resolution = u.config.zw;
     if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
-    let uv = vec2<f32>(global_id.xy) / resolution;
+    // Rescue: sample at pixel centres (HEAD's gid/res softened the photo by a half texel).
+    let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
     let lightPos = u.zoom_config.yz;
     let time = u.config.x;
     // ── Rescue R1: aspect-correct the radial terms ────────────────────────
@@ -161,10 +209,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let highlightGate = smoothstep(threshold, threshold + 0.18, lightLuma);
 
     var flareColor = vec3<f32>(0.0);
-    let streak = anamorphicStreak(uv, lightPos, streakLength, 2.0, dispersion);
+    let striae = smoothstep(2.2, 4.0, STRIA_PERIOD * resolution.y);
+    let streak = anamorphicStreak(uv, lightPos, streakLength, 2.0, dispersion, striae);
     flareColor += streak * flareIntensity * highlightGate;
 
-    let blueLine = anamorphicStreak(uv, lightPos + vec2<f32>(0.0, 0.018), streakLength * 0.85, 1.4, dispersion * 0.4);
+    let blueLine = anamorphicStreak(uv, lightPos + vec2<f32>(0.0, 0.018), streakLength * 0.85, 1.4, dispersion * 0.4, 0.0);
     flareColor += blueLine * vec3<f32>(0.25, 0.55, 1.0) * flareIntensity * 0.55 * highlightGate;
 
     let ghostCount = i32(clamp(1.0 + highlightGate * 4.0, 1.0, 5.0));
@@ -210,6 +259,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         (sin(rainbowPhase + 2.0 * TWO_PI / 3.0) + 1.0) * 0.5
     );
     flareColor += rainbow * haloIntensity * flareIntensity * 0.2 * highlightGate;
+    // ── Idea 4: dirt lit by the light that reaches it: the veil around the source plus the
+    // streak line sweeping across the element. Same intensity and Threshold gate as the rest.
+    // Both falloffs are tight: dirt spread across the whole frame reads as rain on the glass.
+    let dirtLight = exp(-dist * 6.0) + 0.8 * exp(-abs(uv.y - lightPos.y) * 18.0) * exp(-abs(uv.x - lightPos.x) * 1.6 / max(streakLength * 2.0, 0.1));
+    flareColor += lensDirt(uvA) * dirtLight * flareIntensity * 0.36 * highlightGate * vec3<f32>(0.75, 0.88, 1.0);
     flareColor *= 1.0 + bass * 0.2 + treble * 0.1;
 
     let mapped = aces(baseColor.rgb + flareColor);
