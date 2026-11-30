@@ -3,17 +3,18 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring,
 //            per-channel-temporal-offset, noise-displacement,
-//            vignette-falloff, chromatic-ghost
+//            vignette-falloff, chromatic-ghost, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22
-//  Ideas: blue comet-tail integration; motion-gated displacement; fractional G delay; leading red; disagreement fringe; highlight-weighted comet (tube comet-tailing); held-pointer time focus
+//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29
+//  Ideas: blue comet-tail integration; motion-gated displacement; fractional G delay; leading red; disagreement fringe; highlight-weighted comet (tube comet-tailing); held-pointer time focus; charge smear along the green displacement; comet-head spark
 //  A packing: display RGBA
 //  Rescue (2026-11-22): the ring holds this shader's own presented output (BINDING_CONTRACT: "copy
 //         presented color into historyTexture"), so HEAD's G/B gain (blend x luma boost ~ 1.0) and
 //         its whole-picture vignette compounded every frame: a static photo went black with a cyan
 //         blob at the centre. Now: vignette scoped to the ghost deviation, boost = bounded lift on
 //         moving pixels, tube-lag discharge leak so no ghost can latch, disagreement fringe compares
-//         luma (HEAD compared G against B). `upgraded-rgba` dropped: no ACES, bounded passthrough.
+//         luma (HEAD compared G against B). ACES grades the live photo once as it enters; the
+//         composite is not graded again, or the ring would re-tone-map every frame.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -40,6 +41,16 @@
 @group(0) @binding(13) var historyTexture: texture_2d_array<f32>;
 
 const PI: f32 = 3.14159265358979323846;
+
+// Live photo only. History is already the presented frame, so this is not applied to the composite.
+fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // ── Hash & Noise ─────────────────────────────────────────────────
 fn hash21(p: vec2<f32>) -> f32 {
@@ -162,8 +173,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let historyHead = u32(extraBuffer[4]);
 
-  // Current frame for R
-  let current = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  // Current frame for R. Graded once; history layers are previous presented frames.
+  let currentLin = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let current = vec4<f32>(acesToneMap(max(currentLin.rgb, vec3<f32>(0.0))), currentLin.a);
   // Idea 2 — motion-gated displacement: only pixels that changed since the newest ring
   // frame wobble, so static areas stay clean and moving edges shimmer.
   let recent = frameAt(uv, historyHead, histDepth, 1u, current);
@@ -176,11 +188,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Red is sampled opposite the green displacement, and only where the
   // motion gate is already open, so static areas keep the live red.
   let leadUV = clamp(uv - (dispG - uv) * 0.65, vec2<f32>(0.0), vec2<f32>(1.0));
-  let leadFrame = textureSampleLevel(readTexture, u_sampler, leadUV, 0.0);
+  let leadRaw = textureSampleLevel(readTexture, u_sampler, leadUV, 0.0);
+  let leadFrame = vec4<f32>(acesToneMap(max(leadRaw.rgb, vec3<f32>(0.0))), leadRaw.a);
   let histG = mix(
     frameAt(dispG, historyHead, histDepth, ageG, current),
     frameAt(dispG, historyHead, histDepth, ageG2, current),
     ageGFrac);
+  // ── Idea 1: charge smear ────────────────────────────────────────
+  // The green delay already has a displacement. Charge smears one step
+  // further along that same vector. G-delay lengthens it. The motion gate
+  // keeps a settled still single.
+  let smearUV = clamp(dispG + (dispG - uv) * (0.35 + zp.x * 0.9), vec2<f32>(0.0), vec2<f32>(1.0));
+  let histGSmear = mix(
+    frameAt(smearUV, historyHead, histDepth, ageG, current),
+    frameAt(smearUV, historyHead, histDepth, ageG2, current),
+    ageGFrac);
+  let histGUse = mix(histG, histGSmear, motion * (0.25 + 0.55 * zp.x) * (1.0 - lens));
 
   // B channel: older frame with larger noise displacement and opposite drift
   let dispB = displacedUV(uv, time, displace, 94.0);
@@ -203,12 +226,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     tailW += tw;
   }
   let histB = tailSum / tailW;
+  // ── Idea 2: comet-head spark ────────────────────────────────────
+  // The oldest tap is the head of the streak. Where it is brighter than
+  // the live pixel, a little of that excess returns to blue. B-delay
+  // scales it. Motion-gated, and capped so the discharge leak still wins.
+  let headPop = smoothstep(0.05, 0.35, rgbToLuma(oldestTap.rgb) - rgbToLuma(current.rgb)) * zp.y * motion;
   // ── Idea 2 (shipped): disagreement fringe ───────────────────────
   // Where the green delay and the blue comet disagree, a neutral rim
   // marks the edge of the ghost. Rescue: compare LUMA of the two delayed frames — HEAD compared
   // histG.g with histB.b (two different channels), which on a static coloured photo read the
   // photo's own g-b chroma and desaturated the whole frame by up to 45%.
-  let disagree = smoothstep(0.04, 0.28, abs(rgbToLuma(histG.rgb) - rgbToLuma(histB.rgb)));
+  let disagree = smoothstep(0.04, 0.28, abs(rgbToLuma(histGUse.rgb) - rgbToLuma(histB.rgb)));
 
   // Rescue — tube-lag discharge: the ring holds this shader's own output, so the delayed
   // channels leak toward the live pixel each loop. leak = 1 - 0.96/boost keeps the loop gain
@@ -216,8 +244,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // luma boost trades comet vividness for comet length.
   let leak = clamp(1.0 - 0.96 / lumaBoost, 0.12, 0.7);
   let lift = (lumaBoost - 1.0) * motion;
-  let lagG = liftCh(mix(histG.g, current.g, leak), lift);
-  let lagB = liftCh(mix(histB.b, current.b, leak), lift);
+  let lagG = liftCh(mix(histGUse.g, current.g, leak), lift);
+  let lagB = min(liftCh(mix(histB.b, current.b, leak), lift) + headPop * 0.22, 1.0);
 
   // Assemble RGB ghost with per-channel temporal offset (R live + leading red)
   let ghostRGB = vec3<f32>(

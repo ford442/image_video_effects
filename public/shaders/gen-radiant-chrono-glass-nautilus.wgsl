@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-08
-//  Ideas: logarithmic chamber septa; birefringent growth lamellae; siphuncle plasma conduit; chamber-sequential plasma tide; septal suture scallops; nacre growth striae; clockwork escapement ticking; chrono-glass shatter; escapement recoil ring-down; ratchet-toothed septa advancing one tooth per tick; cameral liquid level with meniscus
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29
+//  Ideas: logarithmic chamber septa; birefringent growth lamellae; siphuncle plasma conduit; chamber-sequential plasma tide; septal suture scallops; nacre growth striae; clockwork escapement ticking; chrono-glass shatter; escapement recoil ring-down; ratchet-toothed septa advancing one tooth per tick; cameral liquid level with meniscus; septal neck; body chamber
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -104,6 +104,14 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     // Idea 5: septal suture scallops at chamber joins.
     let scallop = 0.008 * sin(spiral_a * 8.0 + z * 18.0 + t * 0.7);
     let septum = length(vec2<f32>(wallPhase * 1.8, z * 2.2)) - (septumThick + scallop);
+    // ── Idea 1: septal neck ─────────────────────────────────────────
+    // The wall thickens into a collar where the siphuncle pierces it.
+    let neck = exp(-abs(z * 2.0 + 0.19) * 12.0) * exp(-wallPhase * 20.0);
+    let septumNecked = septum - neck * 0.05;
+    // ── Idea 2: body chamber ────────────────────────────────────────
+    // The outermost whorl is the living chamber: the septum opens.
+    let bodyChamber = smoothstep(1.2, 2.2, r);
+    let septumOpen = mix(septumNecked, 0.45, bodyChamber);
 
     // Idea 3: siphuncle — a thin tube running along the ventral side of the
     // plasma interior, threading every chamber.
@@ -112,14 +120,14 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
 
     // Smoothly combine chambers + septa
     var dist = smin(shell, interior, 0.2);
-    dist = smin(dist, septum, 0.06);
+    dist = smin(dist, septumOpen, 0.06);
     dist = smin(dist, siphuncle, 0.03);
 
     // ID mapping
     var id = 1.0;
     if (shell > interior) { id = 2.0; } // 1.0 = shell, 2.0 = interior
-    if (septum < min(shell, interior)) { id = 3.0; } // 3.0 = septum
-    if (siphuncle < min(min(shell, interior), septum)) { id = 4.0; } // 4.0 = siphuncle
+    if (septumOpen < min(shell, interior)) { id = 3.0; } // 3.0 = septum
+    if (siphuncle < min(min(shell, interior), septumOpen)) { id = 4.0; } // 4.0 = siphuncle
     return vec2<f32>(dist * 0.5, id);
 }
 
@@ -170,7 +178,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if (d < 0.001 || t > 10.0) { break; }
         t += d;
         if (id == 2.0) {
-            glow += 0.01 / (0.01 + d * d) * u.zoom_params.y * chamberTide(g_chamber) * (0.25 + 0.75 * cameralWet(g_chamber, p.y)); // Plasma Bloom (liquid-filled part only: Idea 9)
+            let body = smoothstep(1.2, 2.2, length(p.xy));
+            glow += 0.01 / (0.01 + d * d) * u.zoom_params.y * chamberTide(g_chamber) * (0.25 + 0.75 * cameralWet(g_chamber, p.y)) * (1.0 - 0.8 * body); // Plasma Bloom (liquid-filled part only: Idea 9). Body chamber stays dim.
         }
     }
 
@@ -190,11 +199,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col = select(interior, shell, id == 1.0);
         if (id == 3.0) {
             col = vec3<f32>(0.85, 0.92, 1.0) * (0.35 + f);
+            let neckC = exp(-abs(p.z * 2.0 + 0.19) * 12.0);
+            col = mix(col, vec3<f32>(1.0, 0.72, 0.42), neckC * 0.7);
         }
         // Chamber the hit belongs to (map() sets g_chamber).
         let hitMap = map(p);
         if (id == 2.0) {
-            col *= 0.55 + 0.45 * chamberTide(g_chamber);
+            let body = smoothstep(1.2, 2.2, length(p.xy));
+            col *= mix(0.55 + 0.45 * chamberTide(g_chamber), 0.28, body);
             // ── Idea 9 (surface): liquid / gas split + meniscus ─────────────
             let wet = cameralWet(g_chamber, p.y);
             let meniscus = exp(-abs(p.y - cameralLevel(g_chamber)) * 55.0);

@@ -4832,7 +4832,7 @@
       ]
     },
     "scan-distort-gpt52": {
-      "hash": "84699159eeec5641",
+      "hash": "690a1bab72f8912b",
       "history": [
         {
           "event": "upgraded",
@@ -4841,6 +4841,14 @@
           "prev_hash": "e07fd4aa58916419",
           "commit": "3b52830b",
           "note": "2026-11-09 opus/batch-25 scan/CRT/glitch ten (Claude Opus) — agents/swarm-outputs/claude-2026-11-09-opus-batch-25"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "690a1bab72f8912b",
+          "prev_hash": "84699159eeec5641",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -5325,7 +5333,7 @@
       ]
     },
     "emergent-calligraphic-weave": {
-      "hash": "ad0041f600262765",
+      "hash": "b244684686750a52",
       "history": [
         {
           "event": "upgraded",
@@ -5334,6 +5342,14 @@
           "prev_hash": "19d97c70ee42cbad",
           "commit": "8b35ba3b",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "b244684686750a52",
+          "prev_hash": "ad0041f600262765",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -7558,7 +7574,7 @@
       ]
     },
     "gen-ethereal-chrono-flora-loom": {
-      "hash": "54ec52afeabdd2c3",
+      "hash": "cc306fcdf21cdbb2",
       "history": [
         {
           "event": "upgraded",
@@ -7567,6 +7583,14 @@
           "prev_hash": "8d0be3af33990fb2",
           "commit": "7090e0e2",
           "note": "2026-10-12 union of uncommitted October shader upgrade passes onto origin/main"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "cc306fcdf21cdbb2",
+          "prev_hash": "54ec52afeabdd2c3",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -10089,7 +10113,7 @@
       ]
     },
     "gen-molten-planetary-core": {
-      "hash": "bd88c2e21ad06f50",
+      "hash": "dded3bb1311e74f3",
       "history": [
         {
           "event": "upgraded",
@@ -10098,6 +10122,14 @@
           "prev_hash": "dec6656d109d51b7",
           "commit": "d2c5400",
           "note": "2026-10-27 thermal and cosmic shader upgrades; ideas and feedback packing documented in shader headers"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "dded3bb1311e74f3",
+          "prev_hash": "bd88c2e21ad06f50",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -11372,7 +11404,7 @@
       ]
     },
     "gen-radiant-chrono-glass-nautilus": {
-      "hash": "505b269a20611f68",
+      "hash": "2efac96d25e93a58",
       "history": [
         {
           "event": "upgraded",
@@ -11389,6 +11421,14 @@
           "prev_hash": "91720900e88a5be9",
           "commit": "01eef824",
           "note": "2026-11-08 sonnet/batch-22 glass creature & relic ten (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-08-sonnet-batch-22"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "2efac96d25e93a58",
+          "prev_hash": "505b269a20611f68",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -12186,8 +12226,17 @@
       ]
     },
     "gen-symbiotic-cyber-mycelium": {
-      "hash": "65e76f5a9c09943a",
-      "history": []
+      "hash": "ea9bf275c4d00332",
+      "history": [
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "ea9bf275c4d00332",
+          "prev_hash": "65e76f5a9c09943a",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
+        }
+      ]
     },
     "gen-symbiotic-light-networks": {
       "hash": "9285202f4e41e934",
@@ -13991,7 +14040,7 @@
       ]
     },
     "spec-hypercube-projection": {
-      "hash": "351bda47ce8e2a1f",
+      "hash": "ff521fc5e06979ac",
       "history": [
         {
           "event": "upgraded",
@@ -14008,6 +14057,14 @@
           "prev_hash": "9b3704d938220d87",
           "commit": "2d70c853",
           "note": "2026-11-10 opus/batch-31 weave/fold/flow/strata/vaporwave ten (claude opus) — agents/swarm-outputs/claude-2026-11-10-opus-batch-31"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "ff521fc5e06979ac",
+          "prev_hash": "351bda47ce8e2a1f",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -21230,7 +21287,7 @@
       ]
     },
     "temporal-decay-multiresolution": {
-      "hash": "3b1d3ae63abcfbb1",
+      "hash": "b86feba0e1d5c07d",
       "history": [
         {
           "event": "upgraded",
@@ -21247,11 +21304,19 @@
           "prev_hash": "ddd8ea7d4335e6f3",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "b86feba0e1d5c07d",
+          "prev_hash": "3b1d3ae63abcfbb1",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
     "temporal-feedback-zoom-tracer": {
-      "hash": "c06b3300542a8f1f",
+      "hash": "58251f2e171c72e1",
       "history": [
         {
           "event": "upgraded",
@@ -21268,6 +21333,14 @@
           "prev_hash": "0a03a1ad78031895",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "58251f2e171c72e1",
+          "prev_hash": "c06b3300542a8f1f",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },
@@ -21369,7 +21442,7 @@
       ]
     },
     "temporal-rgb-ghost": {
-      "hash": "57dde9730b331077",
+      "hash": "077e011f7cd0df29",
       "history": [
         {
           "event": "upgraded",
@@ -21386,6 +21459,14 @@
           "prev_hash": "7775f5cd6a35000f",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-29T21:03:26.062Z",
+          "hash": "077e011f7cd0df29",
+          "prev_hash": "57dde9730b331077",
+          "commit": "cca4e644",
+          "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
         }
       ]
     },

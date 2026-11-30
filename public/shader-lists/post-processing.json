@@ -1008,7 +1008,8 @@
       "history-ring",
       "mouse-driven",
       "audio-reactive",
-      "click-reactive"
+      "click-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
@@ -1065,7 +1066,8 @@
       "temporal",
       "history-ring",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
@@ -1421,7 +1423,8 @@
       "temporal",
       "history-ring",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
