@@ -3,7 +3,7 @@
   "name": "Ferrofluid Spikes",
   "category": "simulation",
   "url": "shaders/ferrofluid-spikes.wgsl",
-  "description": "A classic Rosensweig ferrofluid lattice with bounded magnet inertia, held polarity strength, click-launched spike fronts, exact-load viscous persistence, three-band response, honest depth, and studio-lit anisotropic GGX metal. Lattice valleys pool darker, and the tallest peaks carry a chrome tip bead.",
+  "description": "A classic Rosensweig ferrofluid lattice with held polarity strength, click-launched spike fronts, exact-load viscous persistence, three-band response, honest depth, and studio-lit anisotropic GGX metal. Lattice valleys pool darker, and the tallest peaks carry a chrome tip bead. Field pressure heaps the pool into a mound under the magnet, and its black flanks mirror a warm and a cool studio softbox.",
   "features": [
     "mouse-driven",
     "audio-reactive",
@@ -22,7 +22,6 @@
     "depth-aware",
     "rosensweig-lattice",
     "held-interaction",
-    "spring-interaction",
     "exact-load-feedback",
     "aces-tone-map",
     "semantic-alpha",
@@ -84,7 +83,7 @@
           "max": 1,
           "step": 0.01,
           "mapping": "zoom_params.x",
-          "description": "Rosensweig spike amplitude; bass adds up to +50% and drives the eruption-packet speed."
+          "description": "Rosensweig spike amplitude and mound height; bass adds up to +50%. The slider alone sets the eruption-packet speed."
         },
         {
           "index": 1,
@@ -106,7 +105,7 @@
           "max": 1,
           "step": 0.01,
           "mapping": "zoom_params.z",
-          "description": "Damping on the magnet spring and the spike relaxation; higher values slow the snap-back."
+          "description": "Higher values lower the spikes, widen the ambient-occlusion radius, and lengthen and strengthen the history trail."
         },
         {
           "index": 3,
