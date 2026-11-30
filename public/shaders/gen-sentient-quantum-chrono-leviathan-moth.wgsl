@@ -3,12 +3,13 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18, 2026-11-28
+//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30
 //  Ideas: peristaltic leviathan armor segments; frozen-time wing lamellae; electroreceptor antenna arcs; trailing feather-wake vortices;
 //         Beer–Lambert membrane transmission (§12.2F: nebula seen through the crystalline wing, slant-path
 //         attenuated, tinted by the refraction offset HEAD computed and dropped);
 //         Marey chronophotograph wing ghosts (earlier flap phases traced as fading plates, Chrono Distortion sets exposure);
-//         imbricated wing scales; coiled proboscis ahead of the snout
+//         imbricated wing scales; coiled proboscis ahead of the snout;
+//         an eyespot set into the scale field; a hair fringe on the wing margin
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -345,6 +346,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col = mix(col, col * vec3<f32>(0.62, 0.7, 0.78), trailing * 0.7);
             let crestD = (row - 0.62) * 18.0;
             col += vec3<f32>(0.75, 0.9, 1.0) * exp(-crestD * crestD) * 0.22;
+            // ── Idea (2026-11-30): eyespot. One target per wing, outboard in
+            // the same wing-local frame the scales already use.
+            let spot = vec2<f32>(wl.x - wingSpan * 0.18, wl.z + wingSpan * 0.06);
+            let sr = length(spot);
+            let ring = exp(-abs(sr - 0.11) * 26.0);
+            col = mix(col, vec3<f32>(0.04, 0.015, 0.06), smoothstep(0.2, 0.08, sr) * 0.8);
+            col += vec3<f32>(0.95, 0.72, 0.28) * ring * 0.65;
+            col = mix(col, vec3<f32>(0.02, 0.01, 0.03), smoothstep(0.055, 0.02, sr));
+            // ── Idea (2026-11-30): marginal fringe. Hair-scales along the
+            // outer edge of the wing box the membrane already is.
+            let margin = max(
+                abs(wl.x) / max(wingSpan * 0.5, 0.15),
+                abs(wl.z) / max(wingSpan * 0.6, 0.15)
+            );
+            let fringe = smoothstep(0.78, 0.98, margin);
+            let hair = pow(max(0.5 + 0.5 * sin(atan2(wl.z, wl.x) * 48.0), 0.0), 4.0);
+            col = mix(col, col * 0.4 + vec3<f32>(0.82, 0.9, 1.0) * hair * 0.45, fringe);
 
             // ── Idea: Beer–Lambert membrane transmission ──
             // The membrane is thin crystal: the nebula behind it shows through,

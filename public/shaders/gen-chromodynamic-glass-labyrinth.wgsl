@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-28
-//  Ideas: real interior march with per-channel Beer-Lambert replacing the fake dot(r_rd,1) colour; checkerboard-parity counter-rotating cells with per-cell ior and hollow radius; audio bands as wavelength (bass widens red eta, treble blue eta, mids nudge ior); Cauchy dispersion (§12.2F); Fresnel-Schlick from per-cell ior + exit-face transmittance (§12.2F); one-bounce reflection march into the neighbouring glass cell; colour-confinement flux tubes along each cube-frame edge inside the glass (one colour charge per edge axis, parity swaps the cycle, pulses run along them; read along the refracted interior rays, red and blue fringing about green); SDF-curvature bevel flash on cut edges and hole rims (§12.2E)
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-28, 2026-11-30
+//  Ideas: real interior march with per-channel Beer-Lambert replacing the fake dot(r_rd,1) colour; checkerboard-parity counter-rotating cells with per-cell ior and hollow radius; audio bands as wavelength (bass widens red eta, treble blue eta, mids nudge ior); Cauchy dispersion (§12.2F); Fresnel-Schlick from per-cell ior + exit-face transmittance (§12.2F); one-bounce reflection march into the neighbouring glass cell; colour-confinement flux tubes along each cube-frame edge inside the glass (one colour charge per edge axis, parity swaps the cycle, pulses run along them; read along the refracted interior rays, red and blue fringing about green); SDF-curvature bevel flash on cut edges and hole rims (§12.2E); photoelastic isochromatics from the cell's spin, spaced by Dispersion; a seed bubble skimmed by the green interior ray
 //  Rescue 2026-11-28: held pointer scales the folded domain, map() now returns the true world distance (was up to 1.5x over, rays stopped inside the glass)
 //  Rescue 2026-11-08: camera-in-glass (on-axis ride crossed cell corners at every integer second) -> start ray marched out through the glass, Beer-Lambert tinted
 //  A packing: ACES display RGBA (alpha = glass transmission coverage)
@@ -405,6 +405,27 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let flash = pow(max(dot(refl, normalize(vec3<f32>(-0.6, 0.7, -0.4))), 0.0), 6.0);
         let tint = mix(vec3<f32>(1.0), palette(dot(refl, vec3<f32>(0.35, 0.5, 0.2)) + u.config.x * 0.1), 0.6);
         color += tint * bevel * (0.025 + 1.0 * flash + 0.4 * fresnel) * (1.0 + treble * 0.8);
+
+        // ── Idea (2026-11-30): photoelastic fringes. Neighbouring cells already
+        // spin against each other; that stress paints isochromatics. Dispersion
+        // sets how fast the colours repeat, the way wavelength does in a real model.
+        let face = cell_local(p, frame);
+        let strain = length(face.xz);
+        let iso = 0.5 + 0.5 * sin(strain * (6.0 + dispersion * 30.0) - flow * 0.2);
+        let fringe = vec3<f32>(iso, 0.32 + 0.45 * (1.0 - iso), 0.45 + 0.55 * sin(strain * 9.0 + 1.2));
+        color = mix(color, color * fringe * 1.7, 0.22 * (1.0 - fresnel));
+
+        // ── Idea (2026-11-30): seed bubble. Poured glass traps one inclusion
+        // in the hashed half of the cells. The green interior ray already
+        // runs from the entry to the exit; a skim of that segment is the ring.
+        let aLoc = face;
+        let bLoc = cell_local(inG.q, frame);
+        let bubC = vec3<f32>((cell_h - 0.5) * 0.4, (fract(cell_h * 7.1) - 0.5) * 0.35, (fract(cell_h * 13.7) - 0.5) * 0.35);
+        let seg = bLoc - aLoc;
+        let alongB = clamp(dot(bubC - aLoc, seg) / max(dot(seg, seg), 1e-4), 0.0, 1.0);
+        let missB = length(aLoc + seg * alongB - bubC);
+        let inclusion = exp(-abs(missB - 0.05) * 34.0) * step(0.62, cell_h);
+        color += vec3<f32>(0.86, 0.95, 1.0) * inclusion * (0.2 + fresnel) * (1.0 - fresnel * 0.5);
 
         // AO
         let ao = 1.0 - f32(steps_taken) / 100.0;

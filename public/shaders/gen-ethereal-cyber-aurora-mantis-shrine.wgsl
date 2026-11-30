@@ -2,8 +2,8 @@
 // Ethereal Cyber-Aurora Mantis-Shrine
 // Category: generative
 // Features: mouse-driven, audio-reactive, upgraded-rgba
-// Upgraded: 2026-11-15, 2026-11-28
-// Ideas: aurora curtain sky fused to the lotus palette hue clock; chrome mantis mirrors the curtains (environment reflection); heartbeat ring travelling out of the heart along the filaments and washing the body; dew beads on the lotus; hem-lit ground mist
+// Upgraded: 2026-11-15, 2026-11-28, 2026-11-30
+// Ideas: aurora curtain sky fused to the lotus palette hue clock; chrome mantis mirrors the curtains (environment reflection); heartbeat ring travelling out of the heart along the filaments and washing the body; dew beads on the lotus; hem-lit ground mist; raptorial spines along the tibial foreleg; compound-eye facets and three ocelli on the head
 // A packing: ACES display RGBA (HEAD stored nothing in A; C is never read)
 // Rescues: audio from plasmaBuffer[0].x (HEAD read dataTextureC(0,0), never written); upright camera (HEAD screen-y was world-down: mantis head-down, mist a ceiling); camera pitch clamped above the ground mist (HEAD white-out at the bottom edge); semantic alpha; m_scale / normalize guards
 // ----------------------------------------------------------------
@@ -163,6 +163,15 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let arm1 = sdCapsule(amp, vec3<f32>(0.3, 0.4, 0.0), vec3<f32>(0.8, 0.6, 0.5), 0.05);
     let arm2 = sdCapsule(amp, vec3<f32>(0.8, 0.6, 0.5), vec3<f32>(0.5, -0.2, 0.8), 0.03);
     mantis_d = smin(mantis_d, smin(arm1, arm2, 0.1), 0.1);
+    // ── Idea (2026-11-30): raptorial spines. Teeth along the tibia the
+    // foreleg already folds in to grasp. amp is mirrored, so both arms get them.
+    var spines = 1000.0;
+    for (var si = 0; si < 4; si = si + 1) {
+        let st = 0.18 + f32(si) * 0.2;
+        let base = mix(vec3<f32>(0.8, 0.6, 0.5), vec3<f32>(0.5, -0.2, 0.8), st);
+        spines = min(spines, length(amp - (base + vec3<f32>(0.0, 0.07, 0.05))) - 0.02);
+    }
+    mantis_d = smin(mantis_d, spines, 0.03);
 
     mantis_d *= m_scale;
 
@@ -358,6 +367,22 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let env = chromeEnv(reflect(rd, n), time, bass);
             col += env * (0.55 + 0.9 * fresnel);
             col += vec3<f32>(0.1, 0.9, 1.0) * beatRing(p, heartP, ringR, beatPhase, m_scale).x * beatAmp * 1.5;
+            // ── Idea (2026-11-30): compound eyes and ocelli. The head ellipsoid
+            // carries a faceted eye, and three bright spots sit on the brow.
+            var mp = p / m_scale;
+            mp.y -= 1.0 + sin(time) * 0.2;
+            let headLocal = vec3<f32>(abs(mp.x), mp.y - 0.7, mp.z + 0.1);
+            let onHead = smoothstep(0.22, 0.02, length(headLocal * vec3<f32>(1.0, 1.2, 0.8)) - 0.2);
+            let fx = abs(fract(headLocal.x * 22.0) - 0.5);
+            let fz = abs(fract(headLocal.z * 22.0 + headLocal.y * 11.0) - 0.5);
+            let facet = smoothstep(0.06, 0.2, min(fx, fz));
+            col = mix(col, col * vec3<f32>(0.45, 0.62, 0.7), onHead * (1.0 - facet) * 0.55);
+            col += vec3<f32>(0.75, 0.95, 1.0) * onHead * facet * spec * 1.4;
+            let brow = vec2<f32>(mp.x, mp.y - 0.84);
+            let ocelli = exp(-length(brow) * 46.0)
+                + exp(-length(brow - vec2<f32>(0.07, 0.02)) * 55.0)
+                + exp(-length(brow + vec2<f32>(0.07, -0.02)) * 55.0);
+            col += vec3<f32>(0.6, 1.0, 0.85) * ocelli * exp(-abs(mp.z + 0.04) * 22.0) * (0.35 + spec);
         } else if (mat == 3.0) { // Lotus (Auroral Plasma)
             let base = palette(length(p) * 0.5 - time,
                                vec3<f32>(0.5), vec3<f32>(0.5),
