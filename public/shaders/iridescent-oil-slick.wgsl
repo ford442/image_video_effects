@@ -3,8 +3,9 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, temporal-persistence, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-17
-//  Ideas: spectral Newton series (8-wavelength film, black film); finger push with memory; Marangoni cell ridges + bass thickening; Ostwald-ripened dewetting oil microlenses ("eyes") inside hex cells; click surfactant spreading fronts & upstream RGB sheen advection
+//  Upgraded: 2026-10-17, 2026-11-30
+//  Ideas: spectral Newton series (8-wavelength film, black film); finger push with memory; Marangoni cell ridges + bass thickening; Ostwald-ripened dewetting oil microlenses ("eyes") inside hex cells; click surfactant spreading fronts & upstream RGB sheen advection; round dewetted windows (a retraction rim heaps up, then the film drains down the Newton series into dim blue-grey water); faint Marangoni-damped capillary rings on that water, parallel to the contact line
+//  Rescue 2026-11-30: the hue-rotation matrix was passed column-wise (transposed), so Color Shift and the slow hue drift tinted and crushed the film (blue collapsed) instead of rotating it
 //  A packing: rgb = display RGB (pre-ACES, advected), a = 4 + finger-push disturbance 0..1 (raw, sentinel offset; C alpha outside [4,5] reads as 0)
 //  Description: Creates mesmerizing oil-on-water interference patterns
 //               with flowing organic motion and rainbow color shifts.
@@ -208,6 +209,8 @@ fn aces_tonemap(color: vec3<f32>) -> vec3<f32> {
 }
 
 const PUSH_SENTINEL: f32 = 4.0;
+// Flow-field level above which the film has dewetted into an open window.
+const HOLE: f32 = 0.55;
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
@@ -311,8 +314,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Calculate view angle (simplified - assume looking from above with slight tilt)
     let viewAngle = length(p) * 0.3;
 
+    // ── Idea 6: dewetted windows. Holes nucleate where the broad flow field peaks
+    // (screen space and smooth, so surface tension keeps them round; a click's
+    // surfactant opens them, bass and the pointer's oil close them). Toward a hole
+    // the retracting film first heaps into a thick rim, then drains down the Newton
+    // series into a thin muted window: a thin place in the same film.
+    let holeDepth = flowNoise.x + surfactantThin * 0.8 - mouseInfluence * 0.35 - bass * 0.1 - HOLE;
+    let keep = 1.0 - blackFilm;
+    // Inside this band the film follows the retraction profile (heaped rim ~660 nm
+    // draining to ~140 nm), so each window is ringed by ordered Newton colours.
+    let retract = smoothstep(-0.26, -0.15, holeDepth) * keep;
+    let profileNm = 140.0 + 520.0 * (1.0 - smoothstep(-0.16, 0.0, holeDepth));
+    let water = smoothstep(-0.055, 0.02, holeDepth) * keep;
+    let filmNm = mix((finalThickness * 500.0 + 100.0) * keep, profileNm, retract) + rim * 220.0;
+
     // Get iridescent color from thin-film interference (Idea 1: spectral, black film at 0 nm)
-    let filmNm = (finalThickness * 500.0 + 100.0) * (1.0 - blackFilm) + rim * 220.0;
     let film = thinFilmInterference(filmNm, viewAngle);
     let filmLuma = dot(film, vec3<f32>(0.299, 0.587, 0.114));
     // The spectral average is less saturated than three pure cosines; restore some vividness.
@@ -322,11 +338,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let hueRotation = colorShift + time * flowSpeed * 0.1;
     let cosH = cos(hueRotation);
     let sinH = sin(hueRotation);
-    let hueMatrix = mat3x3<f32>(
+    // The three vectors are the ROWS of the rotation (grey must stay grey), so
+    // transpose out of WGSL's column-major constructor.
+    let hueMatrix = transpose(mat3x3<f32>(
         vec3<f32>(0.299 + 0.701 * cosH + 0.168 * sinH, 0.587 - 0.587 * cosH + 0.330 * sinH, 0.114 - 0.114 * cosH - 0.497 * sinH),
         vec3<f32>(0.299 - 0.299 * cosH - 0.328 * sinH, 0.587 + 0.413 * cosH + 0.035 * sinH, 0.114 - 0.114 * cosH + 0.292 * sinH),
         vec3<f32>(0.299 - 0.300 * cosH + 1.250 * sinH, 0.587 - 0.588 * cosH - 1.050 * sinH, 0.114 + 0.886 * cosH - 0.203 * sinH)
-    );
+    ));
     color = hueMatrix * color;
 
     // Add specular highlight for wet/oily look + microlens crown pinpoint
@@ -343,6 +361,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = pow(max(color, vec3<f32>(0.0)), vec3<f32>(0.8));
     color = color * 1.2;
 
+    // Idea 6: the window itself — dim blue-grey water showing through, still tinted
+    // by what film is left on it.
+    if (water > 0.0) {
+        // ── Idea 7: capillary rings on the open water. Crests run parallel to the
+        // contact line and die toward it (oil damps capillary waves); faint.
+        let calm = smoothstep(-0.025, 0.05, holeDepth);
+        let ripple = sin(holeDepth * 85.0 - time * (1.4 + flowSpeed * 3.0)) * calm;
+        var waterCol = mix(vec3<f32>(0.13, 0.19, 0.29) + vec3<f32>(highlight) * 0.2, color, 0.09);
+        waterCol *= 1.0 + ripple * 0.14;
+        waterCol += vec3<f32>(0.014, 0.022, 0.034) * max(ripple, 0.0) * (0.5 + treble);
+        color = mix(color, waterCol, water * 0.97);
+    }
+
     // Upstream RGB sheen advection from C.rgb when history is valid
     let advectedColor = select(color, mix(color, prevSample.rgb, 0.22 + mids * 0.08), validHistory);
     color = advectedColor;
@@ -352,7 +383,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Output: ACES display (exposure keeps HEAD's clamp-era brightness); alpha = film
     // reflectance coverage — black film transmits, so it reads as partly transparent.
-    let alpha = mix(0.6, 1.0, smoothstep(0.02, 0.3, filmLuma));
+    // Open water transmits like the black film does.
+    let alpha = mix(mix(0.6, 1.0, smoothstep(0.02, 0.3, filmLuma)), 0.72, water);
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces_tonemap(color * 1.35), alpha));
 
     // Depth pass-through

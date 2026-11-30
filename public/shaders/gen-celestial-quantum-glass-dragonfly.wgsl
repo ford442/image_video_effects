@@ -2,12 +2,20 @@
 //  gen-celestial-quantum-glass-dragonfly
 //  Category: generative
 //  Features: dragonfly, quantum, fractal, audio-reactive, mouse-driven, raymarching, crystalline, upgraded-rgba
-//  Upgraded: 2026-10-18
+//  Upgraded: 2026-10-18, 2026-11-30
 //  Ideas: Cauchy thin-film wing iridescence, quantum glass caustic core & photon emission,
 //         acoustic wing-tip vortex trails; velocity-banked flight roll from the spring's
 //         own momentum; vortex-synced wingtip flutter in the wing SDF; hexagonal compound eye lattice; quantum decoherence static;
-//         chitinous pterostigma wingtip counterweight & nodus flexion-hinge strut; forewing/hindwing 90-degree counter-stroking phase lag & dorsal ocelli / thoracic flight-muscle striations
-//  A packing: display RGBA (RGB=ACES tone-mapped dragonfly scene, A=semantic wing/body alpha)
+//         chitinous pterostigma wingtip counterweight & nodus flexion-hinge strut; forewing/hindwing 90-degree counter-stroking phase lag & dorsal ocelli / thoracic flight-muscle striations;
+//         reticulate wing venation (longitudinal veins fanning from the root + polygonal cross-vein cells, density from Fractal Density);
+//         Fresnel glass membrane (§12.2F Fresnel–Schlick: cells transmit the plasma storm, F0 from Refraction Index, mirror-like at grazing)
+//  A packing: display RGBA (RGB=ACES tone-mapped dragonfly scene, A=semantic wing/body alpha), except the .a of
+//             texels (0..5, 0), which carry the pointer spring (0: sentinel 7, 1-2: position, 3-4: velocity,
+//             5: fract(time)). C is read as colour (.rgb) plus those six alphas.
+//  Fixes (2026-11-30): the spring lived in extraBuffer[133..138], which the engine zeroes every frame, so the flight
+//         bank never moved; wing phase was time x (1 + 0.5 audio), so late in a session a tiny bass change scrambled
+//         the wings (now a bounded phase push); the pointer was vertically mirrored; Fractal Density had no visible
+//         effect on the carve (it now sets the vein cell density)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -82,10 +90,18 @@ fn sdBox(p: vec3<f32>, b: vec3<f32>) -> f32 {
     return length(max(d, vec3<f32>(0.0))) + min(max(d.x, max(d.y, d.z)), 0.0);
 }
 
+// Side channels for shading: flapping-wing coordinates (x = span, z = chord)
+var<private> g_wingLocal: vec3<f32>;  // written by the last mapWings call
+var<private> g_wingHit: vec3<f32>;    // the nearer wing's coordinates, written by mapScene
+var<private> g_wingId: f32;           // 0 forewing, 1 hindwing
+
 fn mapWings(p: vec3<f32>, audio_mod: f32, treble: f32, wingPhaseLag: f32) -> f32 {
     var p_w = p;
     let wing_freq = u.zoom_params.x;
-    let time = u.config.x * wing_freq * (1.0 + audio_mod * 0.5) + wingPhaseLag;
+    // Audio pushes the stroke phase by a bounded amount. (Scaling absolute time by audio made
+    // the phase jump by many radians on small level changes once time had grown.)
+    let beat = u.config.x * wing_freq + wingPhaseLag;
+    let time = beat + audio_mod * 1.2;
 
     p_w.y -= sin(time + abs(p_w.x) * 1.5) * 0.4 * abs(p_w.x);
     p_w.z += cos(time + abs(p_w.x) * 1.5) * 0.2 * abs(p_w.x);
@@ -118,11 +134,49 @@ fn mapWings(p: vec3<f32>, audio_mod: f32, treble: f32, wingPhaseLag: f32) -> f32
     // shape that drives the background wingtip vortex (fog loop below) is echoed
     // here at the wing's trailing edge, so the physical wing surface visibly
     // flutters in sync with the vortex it emits into the fog.
-    let vortexPhase = sin(length(p_w.xz) * 4.0 - time * 8.0);
+    let vortexPhase = sin(length(p_w.xz) * 4.0 - beat * 8.0);
     let trailingEdge = smoothstep(0.8, 2.5, spanX);
     let vortexFlutter = pow(max(vortexPhase, 0.0), 6.0) * (0.015 + treble * 0.05) * trailingEdge;
 
+    g_wingLocal = p_w;
     return max(base_wing, -venation * fractal_density * 0.5) - vortexFlutter;
+}
+
+// ── Idea 8: reticulate venation in the wing's own coordinates. Longitudinal veins (costa,
+// radius, radial sector, media, cubitus, anal) leave the root and fan toward the tip and the
+// trailing edge; between them a polygonal mesh of cross veins divides the membrane into cells.
+// `pix` is the world size of one pixel on the surface, used to fade what would alias.
+fn wingVeins(w: vec3<f32>, wingId: f32, cellFreq: f32, pix: f32) -> f32 {
+    let u_s = clamp((abs(w.x) - 0.2) / 2.3, 0.0, 1.0);
+    let z = w.z;
+    let costa = abs(z - 0.55);
+    var long_d = abs(z - (0.43 - 0.05 * u_s));
+    long_d = min(long_d, abs(z - (0.35 - 0.36 * u_s * u_s)));
+    long_d = min(long_d, abs(z - (0.23 - 0.72 * pow(u_s, 1.4))));
+    long_d = min(long_d, abs(z - (0.11 - 1.05 * u_s)));
+    long_d = min(long_d, abs(z - (-0.06 - 1.45 * u_s)));
+    long_d = min(long_d, abs(z + 0.575));
+    let aa = max(pix, 0.004);
+    let longitudinal = max(1.0 - smoothstep(0.022, 0.022 + aa, costa),
+                           1.0 - smoothstep(0.009, 0.009 + aa, long_d));
+
+    let q = vec2<f32>(abs(w.x), z * 1.25) * cellFreq;
+    let base = floor(q);
+    var f1 = 9.0;
+    var f2 = 9.0;
+    let side = step(0.0, w.x);
+    for (var j = -1; j <= 1; j = j + 1) {
+        for (var i = -1; i <= 1; i = i + 1) {
+            let c = base + vec2<f32>(f32(i), f32(j));
+            let jitter = hash3(vec3<f32>(c, wingId * 17.0 + side * 31.0)).xy;
+            let d = length(c + 0.15 + 0.7 * jitter - q);
+            if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+        }
+    }
+    let edge = (f2 - f1) * 0.5 / cellFreq;
+    let lod = smoothstep(1.3, 3.2, (1.0 / cellFreq) / max(pix, 1e-4));
+    let cross = (1.0 - smoothstep(0.004, 0.004 + aa * 0.7, edge)) * lod;
+    return max(longitudinal, cross * 0.85);
 }
 
 fn mapBody(p: vec3<f32>, audio_mod: f32) -> f32 {
@@ -168,8 +222,11 @@ fn mapScene(p: vec3<f32>, mouse_pos: vec3<f32>, audio: f32, bank: f32, treble: f
 
     // Idea 7: Forewing/hindwing biomechanical 90-degree counter-stroking phase lag
     let wings1 = mapWings(p_wings1, audio, treble, 0.0);
+    let local1 = g_wingLocal;
     let wings2 = mapWings(p_wings2, audio * 0.8, treble, 1.5707963);
     let wings = min(wings1, wings2);
+    g_wingHit = select(g_wingLocal, local1, wings1 < wings2);
+    g_wingId = select(1.0, 0.0, wings1 < wings2);
 
     let isWing = select(0.0, 1.0, wings < body);
     return vec2<f32>(min(body, wings), isWing);
@@ -207,30 +264,31 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let treble = plasmaBuffer[0].z;
     let audio  = bass * 1.2 + mids * 0.6;
 
-    // Single-writer spring-damper cursor for dragonfly agility in extraBuffer[133..138]
+    // Spring-damper cursor for dragonfly agility. Its state rides in the .a of six texels of
+    // row 0 of A/C (the engine zeroes extraBuffer[133..255] every frame). A sentinel guards
+    // against another shader's history: anything else restarts the spring on the pointer.
     let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-    var sprungMouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-    var mouseVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[137] < 0.5) {
+    var sprungMouse = vec2<f32>(textureLoad(dataTextureC, vec2<i32>(1, 0), 0).a,
+                                textureLoad(dataTextureC, vec2<i32>(2, 0), 0).a);
+    var mouseVel = vec2<f32>(textureLoad(dataTextureC, vec2<i32>(3, 0), 0).a,
+                             textureLoad(dataTextureC, vec2<i32>(4, 0), 0).a);
+    let lastClock = textureLoad(dataTextureC, vec2<i32>(5, 0), 0).a;
+    let springLive = abs(textureLoad(dataTextureC, vec2<i32>(0, 0), 0).a - 7.0) < 0.01
+        && all(abs(sprungMouse - vec2<f32>(0.5)) < vec2<f32>(1.5)) && all(abs(mouseVel) < vec2<f32>(20.0));
+    if (!springLive) {
         sprungMouse = rawMouse;
         mouseVel = vec2<f32>(0.0);
     }
-    let dt = select(0.016, clamp(time - extraBuffer[138], 0.001, 0.05), extraBuffer[137] > 0.5);
+    let dt = select(0.016, clamp(fract(fract(time) - lastClock), 0.001, 0.05), springLive);
     let omega = 8.5;
     mouseVel += ((rawMouse - sprungMouse) * (omega * omega) - mouseVel * (2.0 * omega)) * dt;
     sprungMouse += mouseVel * dt;
-
-    if (id.x == 0u && id.y == 0u && arrayLength(&extraBuffer) > 138u) {
-        extraBuffer[133] = sprungMouse.x;
-        extraBuffer[134] = sprungMouse.y;
-        extraBuffer[135] = mouseVel.x;
-        extraBuffer[136] = mouseVel.y;
-        extraBuffer[137] = 1.0;
-        extraBuffer[138] = time;
-    }
+    var springState = array<f32, 6>(7.0, sprungMouse.x, sprungMouse.y, mouseVel.x, mouseVel.y, fract(time));
 
     let mx = (sprungMouse.x - 0.5) * 6.0;
-    let my = (sprungMouse.y - 0.5) * 4.0;
+    // Generative mode presents storage row 0 at the screen BOTTOM (world +y is screen up),
+    // while the pointer's y is top-down.
+    let my = (0.5 - sprungMouse.y) * 4.0;
     let mouse_pos = vec3<f32>(mx, my, 0.0);
 
     // IDEA 4 — velocity-banked flight roll: derive a bounded bank angle from the
@@ -314,7 +372,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         var mat_col = mix(vec3<f32>(0.05, 0.1, 0.2), vec3<f32>(0.2, 0.8, 0.9), fre);
         mat_col += refr_col * 0.5;
-        mat_col = mix(mat_col, mat_col + wingThinFilm * 0.8, hitMat * (0.8 + treble * 0.4));
+        let filmCol = wingThinFilm * 0.8 * hitMat * (0.8 + treble * 0.4);
+
+        // ── Idea 8 shading: vein mask on wing hits, in the flapping wing's coordinates
+        var vein = 0.0;
+        if (hitMat > 0.5) {
+            _ = mapScene(p, mouse_pos, audio, bank, treble); // refresh g_wingHit at the hit point
+            let pix = t / res.y / max(ndotv, 0.35);
+            vein = wingVeins(g_wingHit, g_wingId, 2.0 + 1.7 * u.zoom_params.y, pix);
+        }
+
+        // ── Idea 9: glass membrane. Fresnel-Schlick reflectance with F0 from the refraction
+        // index; what is not reflected passes through the cells and shows the storm behind.
+        // Veins are opaque chitin; the thin film is a reflection and stays on top (a little
+        // weaker where the membrane is clearest).
+        let f0 = pow((refr_idx - 1.0) / (refr_idx + 1.0), 2.0);
+        let schlick = f0 + (1.0 - f0) * pow(1.0 - ndotv, 5.0);
+        let transmit = hitMat * (1.0 - schlick) * 0.92 * (1.0 - vein);
 
         let h1 = normalize(l1 + v);
         let spec = pow(max(dot(n, h1), 0.0), 64.0) * 2.0;
@@ -352,11 +426,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let myofibrilWave = 0.5 + 0.5 * sin((p.y * 16.0 + p.z * 11.0) - time * 9.0 * u.zoom_params.x);
         let thoraxMuscleFibers = vec3<f32>(0.15, 0.95, 0.78) * pow(myofibrilWave, 4.0) * thoraxMask * (0.35 + mids * 0.65);
 
-        col = mat_col * (dif1 * vec3<f32>(1.0) + dif2 * vec3<f32>(0.2, 0.3, 0.5))
-            + spec + lum + eyeGlow + compoundEye + decoherence + pterostigmaGlow + ocelliTriad + thoraxMuscleFibers;
+        let lighting = dif1 * vec3<f32>(1.0) + dif2 * vec3<f32>(0.2, 0.3, 0.5);
+        col = mix(mat_col * lighting, fog_col * vec3<f32>(0.9, 1.0, 1.08), transmit)
+            + filmCol * lighting * (1.0 - 0.4 * transmit)
+            + vec3<f32>(0.45, 0.7, 1.0) * schlick * hitMat * (1.0 - vein) * 0.55;
+        col = mix(col, vec3<f32>(0.012, 0.05, 0.085) + filmCol * 0.12, vein * 0.88);
+        col += spec + lum + eyeGlow + compoundEye + decoherence + pterostigmaGlow + ocelliTriad + thoraxMuscleFibers;
         col = mix(col, fog_col, smoothstep(6.0, 15.0, t));
 
-        semanticAlpha = mix(0.95, clamp(0.65 + pterostigmaMask * 0.22, 0.0, 0.95), hitMat); // Body is solid 0.95, wing is glass 0.65 (denser at pterostigma)
+        // Body is solid 0.95; wing is glass (clearer in the cells, denser at veins, pterostigma and grazing angles)
+        let wingAlpha = 0.65 + pterostigmaMask * 0.22 + vein * 0.25 - transmit * 0.18 + schlick * 0.2;
+        semanticAlpha = mix(0.95, clamp(wingAlpha, 0.0, 0.95), hitMat);
     } else {
         semanticAlpha = clamp(length(fog_col) * 0.3, 0.0, 0.4);
     }
@@ -370,5 +450,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     textureStore(writeTexture, coord, vec4<f32>(displayRGB, semanticAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(normDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(displayRGB, semanticAlpha));
+    var stored = vec4<f32>(displayRGB, semanticAlpha);
+    if (coord.y == 0 && coord.x < 6) { stored.a = springState[coord.x]; }
+    textureStore(dataTextureA, coord, stored);
 }

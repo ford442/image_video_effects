@@ -3,9 +3,15 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: colony chain linkage (interlocking linking spines join frustules into Skeletonema-style chains); chloroplast plastid chlorophyll-a fluorescence (685 nm red) excited by the mouse light; epitheca-over-hypotheca girdle overlap (lidded pillbox step + hyaline copulae bands); MacDonald–Pfitzer size diminution (each division generation a smaller frustule); core light escaping through the pore walls
+//  Upgraded: 2026-10-18, 2026-11-30
+//  Ideas: colony chain linkage (interlocking linking spines join frustules into Skeletonema-style chains); chloroplast plastid chlorophyll-a fluorescence (685 nm red) excited by the mouse light; epitheca-over-hypotheca girdle overlap (lidded pillbox step + hyaline copulae bands); MacDonald–Pfitzer size diminution (each division generation a smaller frustule); core light escaping through the pore walls; centric valve ornament (radial costae forking toward the margin, areolae rows, hyaline central area, marginal ring of strutted processes); binary fission (girdle elongation with new copulae, cleavage furrow, silica deposition at the new valves, core split into two daughters)
 //  A packing: ACES display RGBA in A
+//  Fixes (2026-11-30): pointer light/warp and click rings were vertically mirrored (generative present is y-up);
+//         dark seam down screen centre (rays along the x=0 / y=0 lattice gap planes used up the march steps, or
+//         reached the draw limit, and were painted as water): long marches now shade as the silica they skim and
+//         fog into its scattered light (density >= 0.5; at <= 0.25 the channel is still open water);
+//         guarded the held-pointer direction at zero length; the girdle band had the wrong sign and cut an
+//         open equatorial slot instead of a solid hyaline band (the girdle and its copulae never rendered)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -49,8 +55,13 @@ fn voronoi3D(x: vec3<f32>) -> f32 {
 }
 
 // Side channels for shading, written by map() for the shell under the ray
-var<private> g_holes: f32;   // >0 inside a pore, <0 in silica; ~0 on a pore wall
+var<private> g_holes: f32;   // >0 where the shell is silica, <0 inside a pore; ~0 on a pore wall
 var<private> g_girdle: f32;  // 0..1 on the girdle band at the valve overlap
+var<private> g_valve: vec3<f32>;  // frustule-local point with the dividing stretch removed (poles = valve centres)
+var<private> g_radius: f32;       // this frustule's valve radius
+var<private> g_copulae: f32;      // seams between the new bands laid into a dividing girdle
+var<private> g_furrow: f32;       // pinched cleavage plane of a dividing cell
+var<private> g_newValve: f32;     // silica being deposited on both sides of that plane
 
 // SDF for a microscopic silica shell
 fn map(p: vec3<f32>, audioReact: f32) -> vec2<f32> { // returns (distance, material_id)
@@ -105,7 +116,15 @@ fn map(p: vec3<f32>, audioReact: f32) -> vec2<f32> { // returns (distance, mater
   // smaller (hypotheca) half of its parent, so every division generation is a little smaller;
   // a per-cell generation 0..4 sets this frustule's radius (0.4 -> ~0.31 of the cell).
   let gen = floor(h.z * 5.0);
-  let R0 = 0.4 * scale * (1.0 - 0.055 * gen);
+
+  // ── Idea 7: binary fission. A hashed 45% of frustules is dividing on a slow cycle: the
+  // girdle stretches along the pervalvar (local y) axis, daughters thin a little, a cleavage
+  // furrow pinches the middle and the core pulls apart into two daughter cores.
+  let dividing = step(0.55, fract(h.x * 13.17 + h.y * 7.31));
+  let fission = dividing * smoothstep(0.1, 0.9, 0.5 - 0.5 * cos(time * 0.45 + h.y * 18.85));
+  let gap = fission * 0.1 * scale;
+  let R0 = 0.4 * scale * (1.0 - 0.055 * gen) * (1.0 - 0.16 * fission);
+  let qe = vec3<f32>(q.x, q.y - clamp(q.y, -gap, gap), q.z); // SDF elongation operator
 
   // ── Idea 3: epitheca over hypotheca. The frustule is a lidded box: the upper valve (epitheca,
   // q.y>0) is slightly wider and its lip reaches past the equator over the lower hypotheca,
@@ -113,10 +132,11 @@ fn map(p: vec3<f32>, audioReact: f32) -> vec2<f32> { // returns (distance, mater
   let lipY = -0.1 * R0;
   let epi = smoothstep(lipY - 0.012 * scale, lipY + 0.012 * scale, q.y);
   let Rv = R0 * mix(0.93, 1.0, epi);
-  let girdle = (1.0 - smoothstep(0.0, 0.16 * R0, abs(q.y - lipY * 0.5)));
+  let girdle = (1.0 - smoothstep(0.0, 0.16 * R0, abs(qe.y - lipY * 0.5)));
 
   // Diatom shell shape: porous sphere/capsule mix
-  let baseSphere = length(q) - Rv;
+  let pinchY = q.y / (0.2 * R0);
+  let baseSphere = length(qe) - Rv + fission * 0.14 * R0 * exp(-pinchY * pinchY);
 
   // subtract Voronoi noise for porous silica look
   let noiseFreq = 8.0 / scale;
@@ -125,15 +145,25 @@ fn map(p: vec3<f32>, audioReact: f32) -> vec2<f32> { // returns (distance, mater
   // the thickness of the shell
   let shell = abs(baseSphere) - 0.02 * scale;
 
-  // punch holes using the voronoi noise (the girdle band is hyaline: no pores)
-  let holes = 0.25 * scale - vNoise * 0.4 * scale - girdle * 0.3 * scale;
+  // punch holes using the voronoi noise (the girdle band is hyaline: no pores). Silica exists
+  // where this is positive, so the band ADDS to it (subtracting cut an open slot instead).
+  let holes = 0.25 * scale - vNoise * 0.4 * scale + girdle * 0.3 * scale;
   g_holes = holes;
   g_girdle = girdle;
+  g_valve = qe;
+  g_radius = R0;
+  let inGap = 1.0 - smoothstep(gap, gap + 0.02 * scale, abs(q.y));
+  let bandWave = 0.5 + 0.5 * cos(q.y / scale * 230.0);
+  g_copulae = fission * inGap * bandWave * bandWave * bandWave;
+  let septum = q.y / (0.024 * scale);
+  g_furrow = fission * exp(-septum * septum);
+  let lip = (abs(q.y) - 0.045 * scale) / (0.016 * scale);
+  g_newValve = fission * exp(-lip * lip);
 
   let d = max(shell, -holes);
 
-  // inner glowing core
-  let core = length(q) - (0.15 * scale);
+  // inner glowing core (two daughters while dividing; identical to one core when gap = 0)
+  let core = length(vec3<f32>(q.x, abs(q.y) - gap * 2.2, q.z)) - 0.15 * scale * (1.0 - 0.22 * fission);
 
   // material: 1.0 = silica shell, 2.0 = glowing core, 3.0 = chain linking spine
   if (core < d && core < link) {
@@ -184,9 +214,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Mouse Interaction (localized thermal/gravity well warping)
   // map mouse to -1..1
-  // (HEAD fix: was (m-0.5)*2 with y negated — a different space from uv, so the cursor light
-  // and warp landed far from (and vertically mirrored to) the pointer. uv here is y-down.)
-  let mouseUV = (u.zoom_config.yz * res - 0.5 * res) / min(res.x, res.y);
+  // Same space as uv. Generative mode presents storage row 0 at the screen BOTTOM while the
+  // pointer's y is top-down, so the pointer acts at storage row 1 - y.
+  let pointer = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+  let mouseUV = (pointer * res - 0.5 * res) / min(res.x, res.y);
 
   // Distort rays based on mouse proximity
   let mouseDist = length(uv - mouseUV);
@@ -195,7 +226,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // apply some warp to the view ray
   var uv_warped = uv;
   if(u.zoom_config.w > 0.5) {
-     let dirToMouse = normalize(uv - mouseUV);
+     let dirToMouse = (uv - mouseUV) / max(length(uv - mouseUV), 1e-5);
      uv_warped -= dirToMouse * mouseWarp * 0.2;
   }
 
@@ -215,10 +246,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var hit = false;
   var alpha = 0.0;
   var minDistanceToCore = 100.0;
+  var steps = 0;
+  var lastMat = 1.0;
 
   for (var i = 0; i < 100; i++) {
+    steps = i + 1;
     let p = ro + rd * t;
     let resMap = map(p, audioIntensity);
+    lastMat = resMap.y;
 
     // Accumulate subsurface scatter/glow effect based on distance to core
     if (resMap.y == 2.0) {
@@ -234,6 +269,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       break;
     }
     t += resMap.x * 0.7; // step slightly slower for fine details
+  }
+
+  // Rays that crawl along the lattice's gap planes spend the whole step budget skimming silica
+  // and end with no hit; painted as open water they drew a dark seam from top to bottom of the
+  // screen. Shade them as the silica they were grazing.
+  // Sparse lattices cross the same channel in fewer, longer steps, so the threshold scales with
+  // density down to 0.5. Below that the view is open water and the fill fades out (no halos).
+  let crawlScale = mix(1.6, clamp(u.zoom_params.x, 0.5, 1.0), smoothstep(0.25, 0.5, u.zoom_params.x));
+  let crawl = !hit && f32(steps) > 60.0 * crawlScale;
+  if (crawl) {
+    hit = true;
+    mat = lastMat;
   }
 
   // Background color - deep oceanic gradient
@@ -272,10 +319,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let refrUV = clamp(fragCoord / res + n.xy * 0.05 * refrFactor, vec2<f32>(0.0), vec2<f32>(1.0));
       let refrCol = textureSampleLevel(readTexture, u_sampler, refrUV, 0.0).rgb;
       col = shellColor + fresnel * 0.5 * refrFactor + refrCol * 0.08 * refrFactor;
+      // ── Idea 6: centric valve ornament, on the two faces around the local pervalvar poles.
+      // Radial costae fork toward the margin, areolae pits run in rows between them, the centre
+      // stays hyaline, and a ring of strutted processes beads the margin. Faded once the rib
+      // spacing nears the pixel footprint so distant cells do not moire.
+      let vdir = g_valve / max(length(g_valve), 1e-5);
+      let face = smoothstep(0.45, 0.68, abs(vdir.y)) * (1.0 - g_girdle);
+      let rho = length(vdir.xz);
+      let phi = atan2(vdir.z, vdir.x + 1e-6);
+      let fork = smoothstep(0.46, 0.6, rho);
+      let costa = smoothstep(0.1, 0.85, mix(cos(20.0 * phi), cos(40.0 * phi), fork));
+      let hyaline = 1.0 - smoothstep(0.13, 0.2, rho);
+      let footprint = t / (1.2 * min(res.x, res.y));
+      let ribPeriod = 6.2832 * rho * g_radius / mix(20.0, 40.0, fork);
+      let lod = smoothstep(1.6, 3.6, ribPeriod / footprint);
+      let ornament = face * lod * (1.0 - hyaline);
+      let areola = smoothstep(0.2, 0.8, cos(rho * 62.0)) * (1.0 - costa);
+      col *= 1.0 - ornament * (0.42 * (1.0 - costa) + 0.3 * areola);
+      col += vec3<f32>(0.16, 0.38, 0.42) * ornament * costa * (0.35 + diff);
+      col = mix(col, col + vec3<f32>(0.1, 0.22, 0.26), face * hyaline * 0.7);
+      let ringBand = (rho - 0.8) / 0.035;
+      let knob = pow(max(cos(20.0 * phi), 0.0), 6.0) * exp(-ringBand * ringBand);
+      col += vec3<f32>(0.35, 0.75, 0.8) * knob * face * lod * 0.6;
       // ── Idea 3 shading: the girdle band is smooth hyaline silica — a brighter, glassier
       // equatorial ring, with two thin copulae seams across it
       let seams = 0.5 + 0.5 * cos(g_girdle * 18.85);
       col += vec3<f32>(0.12, 0.3, 0.34) * g_girdle * (0.6 + 0.4 * seams) * (0.4 + diff);
+      // ── Idea 7 shading: seams between freshly added copulae in the stretched girdle, the
+      // dark cleavage furrow, and the two new valves being silicified back to back beside it
+      col *= 1.0 - 0.55 * g_copulae - 0.7 * g_furrow * (1.0 - g_newValve);
+      col = mix(col, vec3<f32>(1.05, 0.68, 0.24) * (0.35 + 0.2 * u.zoom_params.y), g_newValve * 0.75);
       // ── Idea 5: energy accounting. The core is the only emitter inside the box; its light
       // leaves through the pores, so pore walls glow with the core colour (warm near the cursor),
       // scaled by Bioluminescence (the core's own gain).
@@ -341,7 +414,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[r];
     let age = time - rp.z;
     if (age < 0.0 || age > 2.5) { continue; }
-    let rc = (rp.xy * res - 0.5 * res) / min(res.x, res.y);
+    let rc = (vec2<f32>(rp.x, 1.0 - rp.y) * res - 0.5 * res) / min(res.x, res.y);
     let ring = exp(-pow((length(uv - rc) - age * 0.7) * 12.0, 2.0)) * (1.0 - age / 2.5);
     col += vec3<f32>(0.1, 0.8, 0.9) * ring * 0.4 * u.zoom_params.y * (1.0 + bass * 0.5);
     alpha = max(alpha, ring * 0.6);
@@ -349,7 +422,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Fog / Depth of field approximation (fade to background)
   let fogFactor = 1.0 - exp(-t * 0.05);
-  let bgColor = vec3<f32>(0.01, 0.02, 0.05);
+  // Distance fog. A ray that grazed many frustules (high step count) fades into their
+  // scattered light instead of into dark water; open water keeps the deep blue.
+  let scatter = smoothstep(40.0, 90.0, f32(steps) / crawlScale);
+  let bgColor = mix(vec3<f32>(0.01, 0.02, 0.05), vec3<f32>(0.05, 0.14, 0.18), scatter);
   col = mix(col, bgColor, clamp(fogFactor, 0.0, 1.0));
 
   // Exact temporal feedback from C (faint mucilage glide trails)

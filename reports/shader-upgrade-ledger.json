@@ -3151,7 +3151,7 @@
       ]
     },
     "iridescent-oil-slick": {
-      "hash": "9a3f2aabed95d066",
+      "hash": "f564d7642bb8841f",
       "history": [
         {
           "event": "upgraded",
@@ -3168,6 +3168,14 @@
           "prev_hash": "c7865c42f6adf3e0",
           "commit": "8fc34b84",
           "note": "2026-10-17 Gemini Argon4 (argon4/batch-01 + optical-glass-ten): idea cards in docs/agents/swarm-outputs/gemini-2026-10-17-*"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "f564d7642bb8841f",
+          "prev_hash": "9a3f2aabed95d066",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -6363,7 +6371,7 @@
       ]
     },
     "gen-celestial-quantum-glass-dragonfly": {
-      "hash": "d371d775bc3e7373",
+      "hash": "464332c88a501251",
       "history": [
         {
           "event": "upgraded",
@@ -6380,6 +6388,14 @@
           "prev_hash": "8b2b89a679967b80",
           "commit": "8ede1173",
           "note": "2026-10-18 argon4/batch-03: two native ideas each"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "464332c88a501251",
+          "prev_hash": "d371d775bc3e7373",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -6922,7 +6938,7 @@
       ]
     },
     "gen-cosmic-web-filament": {
-      "hash": "7fe22c4c6e529c4f",
+      "hash": "d9651a8348e79568",
       "history": [
         {
           "event": "upgraded",
@@ -6931,6 +6947,14 @@
           "prev_hash": "dd9993a627319cce",
           "commit": "ccc1e95c",
           "note": "2026-10-18 opus/batch-05 (opus): 2 native ideas each + HEAD fixes; cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-05"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "d9651a8348e79568",
+          "prev_hash": "7fe22c4c6e529c4f",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -9911,7 +9935,7 @@
       ]
     },
     "gen-luminescent-silica-diatom-swarm": {
-      "hash": "1f9c2329bfe5012a",
+      "hash": "b22caef27ba78607",
       "history": [
         {
           "event": "upgraded",
@@ -9920,6 +9944,14 @@
           "prev_hash": "105b63dc24985f7a",
           "commit": "7d474177",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "b22caef27ba78607",
+          "prev_hash": "1f9c2329bfe5012a",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -11670,7 +11702,7 @@
       "history": []
     },
     "gen-relay-psychedelia": {
-      "hash": "c5ade14fde2c5683",
+      "hash": "6c32e4695a20fdec",
       "history": [
         {
           "event": "upgraded",
@@ -11679,6 +11711,14 @@
           "prev_hash": "7dfe61c3e3c4bc1f",
           "commit": "7d474177",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "6c32e4695a20fdec",
+          "prev_hash": "c5ade14fde2c5683",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -12462,7 +12502,7 @@
       ]
     },
     "gen-topological-phase-weave": {
-      "hash": "305d6dc5655b68de",
+      "hash": "19caf5b93de49ee6",
       "history": [
         {
           "event": "upgraded",
@@ -12471,6 +12511,14 @@
           "prev_hash": "14b72d7ca6b4b638",
           "commit": "7d474177",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "19caf5b93de49ee6",
+          "prev_hash": "305d6dc5655b68de",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -13354,7 +13402,7 @@
       ]
     },
     "liquid_crystal_birefringence": {
-      "hash": "f9d9e7b696313fb4",
+      "hash": "0dfeff31f0242105",
       "history": [
         {
           "event": "upgraded",
@@ -13363,6 +13411,14 @@
           "prev_hash": "81cfd6450ee1f36c",
           "commit": "8fc34b84",
           "note": "2026-10-17 Gemini Argon4 (argon4/batch-01 + optical-glass-ten): idea cards in docs/agents/swarm-outputs/gemini-2026-10-17-*"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "0dfeff31f0242105",
+          "prev_hash": "f9d9e7b696313fb4",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -13830,7 +13886,7 @@
       ]
     },
     "volumetric-cloud-nebula": {
-      "hash": "7a97cac3c3ae69d0",
+      "hash": "4bc589057dbfd713",
       "history": [
         {
           "event": "upgraded",
@@ -13839,6 +13895,14 @@
           "prev_hash": "f904e444ec253920",
           "commit": "18f29dbd",
           "note": "2026-10-17 ferrofluid-volume ten (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-ferrofluid-volume-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "4bc589057dbfd713",
+          "prev_hash": "7a97cac3c3ae69d0",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -18172,7 +18236,7 @@
       ]
     },
     "liquid-warp": {
-      "hash": "58c4ec749a2835f4",
+      "hash": "b9a1e82f323585a8",
       "history": [
         {
           "event": "upgraded",
@@ -18181,6 +18245,14 @@
           "prev_hash": "58f7453c99e2befb",
           "commit": "18f29dbd",
           "note": "2026-10-17 ferrofluid-volume ten (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-ferrofluid-volume-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "b9a1e82f323585a8",
+          "prev_hash": "58c4ec749a2835f4",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },
@@ -22713,7 +22785,7 @@
       ]
     },
     "ferrofluid-spikes": {
-      "hash": "d5f50ea62ca35574",
+      "hash": "9f89c30151dc5077",
       "history": [
         {
           "event": "upgraded",
@@ -22722,6 +22794,14 @@
           "prev_hash": "e06ba54f4690e55b",
           "commit": "18f29dbd",
           "note": "2026-10-17 ferrofluid-volume ten (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-ferrofluid-volume-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T05:32:59.086Z",
+          "hash": "9f89c30151dc5077",
+          "prev_hash": "d5f50ea62ca35574",
+          "commit": "b1b6373a",
+          "note": "2026-11-30 sonnet/batch-64 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-64/NOTES.md"
         }
       ]
     },

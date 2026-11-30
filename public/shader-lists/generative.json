@@ -5981,7 +5981,7 @@
       "crystalline",
       "iridescent"
     ],
-    "description": "A hyper-dimensional biomechanical dragonfly forged from quantum glass with Cauchy thin-film wing iridescence, chitinous pterostigma wingtip cells, nodus flexion hinges, 90-degree counter-stroking wing pairs, dorsal ocelli, and thoracic flight-muscle striations.",
+    "description": "A hyper-dimensional biomechanical dragonfly forged from quantum glass with Cauchy thin-film wing iridescence, chitinous pterostigma wingtip cells, nodus flexion hinges, 90-degree counter-stroking wing pairs, dorsal ocelli, and thoracic flight-muscle striations. The wings carry a branching vein network (cell density from Fractal Density) over Fresnel glass membranes that show the storm behind.",
     "workgroup_size": [
       16,
       16,
@@ -7887,7 +7887,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "Large-scale cosmic structure evolving at speed — Zel'dovich streaming, Voronoi filaments and Apollonian voids, with caustic striation running along each strand. Stellar populations are graded through a psychedelic spectrum. The cursor opens a void well that drags the web toward it, holding collapses structure into the well, and clicks send density shocks rippling through the filaments.",
+    "description": "Large-scale cosmic structure evolving at speed — Zel'dovich streaming, Voronoi filaments and Apollonian voids, with caustic striation running along each strand. Stellar populations are graded through a psychedelic spectrum. The cursor opens a void well that drags the web toward it, holding collapses structure into the well, and clicks send density shocks rippling through the filaments. Where strands meet, shock-heated cluster gas glows blue at the nodes of the web, and parcels of gas stream along the filaments into them.",
     "workgroup_size": [
       16,
       16,
@@ -20109,7 +20109,7 @@
     "name": "Luminescent Silica Diatom Swarm",
     "category": "generative",
     "url": "/shaders/gen-luminescent-silica-diatom-swarm.wgsl",
-    "description": "A drifting swarm of glass diatoms: lidded silica frustules of shrinking generations, porous valves leaking their glowing cores' light, linked into chains.",
+    "description": "A drifting swarm of glass diatoms: lidded silica frustules of shrinking generations, porous valves leaking their glowing cores' light, linked into chains. Valve faces carry radial ribs and areola rows, and some cells are dividing: the girdle stretches and two new valves form along an amber cleavage furrow.",
     "params": [
       {
         "id": "swarmDensity",
@@ -27705,7 +27705,7 @@
     "name": "Relay Psychedelia",
     "category": "generative",
     "url": "shaders/gen-relay-psychedelia.wgsl",
-    "description": "Multi-agent relay generative shader — warped fbm kaleidoscope with liquid-light-show oil cells and marbled drag striations.",
+    "description": "Multi-agent relay generative shader — warped fbm kaleidoscope with liquid-light-show oil cells and marbled drag striations. Round daughter beads string along each cell's edge, and every drop reads as a thick lens with a lamp caustic on its far side.",
     "tags": [
       "generative",
       "psychedelic",
@@ -31181,7 +31181,7 @@
       "phase-transition",
       "euler-characteristic"
     ],
-    "description": "A simulation of nematic liquid crystal fields where audio frequencies control topological defect creation, motion, and annihilation, producing mesmerizing swirling defect lattices with iridescent color mapping. Enriched with phase transition physics: bass drives an order parameter from disordered (warm chaotic weave) to ordered (cool crystal lattice). Mouse inserts topological defects. Euler characteristic visible as color modulation.",
+    "description": "A simulation of nematic liquid crystal fields where audio frequencies control topological defect creation, motion, and annihilation, producing mesmerizing swirling defect lattices with iridescent color mapping. Enriched with phase transition physics: bass drives an order parameter from disordered (warm chaotic weave) to ordered (cool crystal lattice). Mouse inserts topological defects. Euler characteristic visible as color modulation. Defect pairs nucleate, separate and annihilate with a flash ring on their own cycle, and small isotropic melt droplets nucleate and shrink away around the edges, lensing the weave into extinction; bass and a held pointer re-order them.",
     "workgroup_size": [
       16,
       16,
@@ -33560,7 +33560,7 @@
     "id": "liquid_crystal_birefringence",
     "name": "Liquid Crystal",
     "url": "shaders/liquid_crystal_birefringence.wgsl",
-    "description": "Twisted-nematic cell between crossed polarizers with Malus's-law analyzer extinction brushes, extraordinary-ray birefringent double-refraction walk-off, conoscopic Maltese-cross isogyres and melatope rings around the defect core, and asymmetric Frederiks relaxation lag in dataTextureC.",
+    "description": "Twisted-nematic cell between crossed polarizers with Malus's-law analyzer extinction brushes, extraordinary-ray birefringent double-refraction walk-off, conoscopic Maltese-cross isogyres and melatope rings around the defect core, and asymmetric Frederiks relaxation lag in dataTextureC. Above the voltage threshold the director rolls into Williams electroconvection stripes that lens the image and break into milky dynamic scattering, and the twist settles into Grandjean zones separated by dark Cano disclination lines.",
     "tags": [
       "interactive",
       "cursor",
@@ -33586,7 +33586,6 @@
       "upgraded-rgba",
       "semantic-alpha",
       "aces",
-      "spring-damper-pointer",
       "malus-analyzer",
       "frederiks-relaxation"
     ],
@@ -35781,7 +35780,7 @@
     "id": "volumetric-cloud-nebula",
     "name": "Volumetric Cloud Nebula",
     "url": "shaders/volumetric-cloud-nebula.wgsl",
-    "description": "Raymarched volumetric clouds with nebula coloring. Warp-flight orbital camera, fast cloud advection, treble ionization flashes, advected colour trails, a periodic central flash whose light echo sweeps outward through the gas as a white-blue shell, dark absorbing cores inside bright envelopes, and background stars that streak along the orbit. Bass/mids/treble drive orbit speed, flash brightness, height and sparkle. Extinction slider controls optical depth per march step. Medium-density gas takes a silver lining, and dense knots shed virga.",
+    "description": "Raymarched volumetric clouds with nebula coloring. Warp-flight orbital camera, fast cloud advection, treble ionization flashes, advected colour trails, a periodic central flash whose light echo sweeps outward through the gas as a white-blue shell, dark absorbing cores inside bright envelopes, and background stars that streak along the orbit. Bass/mids/treble drive an orbit nudge and streak length, flash and star brightness, height and sparkle. Extinction slider controls optical depth per march step. Medium-density gas takes a silver lining, and dense knots shed virga. Dust reddens the deep gas and the stars behind it, and the central star lights a blue reflection nebula.",
     "tags": [
       "generative",
       "nebula",

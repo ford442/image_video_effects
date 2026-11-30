@@ -16,7 +16,7 @@
     "phase-transition",
     "euler-characteristic"
   ],
-  "description": "A simulation of nematic liquid crystal fields where audio frequencies control topological defect creation, motion, and annihilation, producing mesmerizing swirling defect lattices with iridescent color mapping. Enriched with phase transition physics: bass drives an order parameter from disordered (warm chaotic weave) to ordered (cool crystal lattice). Mouse inserts topological defects. Euler characteristic visible as color modulation.",
+  "description": "A simulation of nematic liquid crystal fields where audio frequencies control topological defect creation, motion, and annihilation, producing mesmerizing swirling defect lattices with iridescent color mapping. Enriched with phase transition physics: bass drives an order parameter from disordered (warm chaotic weave) to ordered (cool crystal lattice). Mouse inserts topological defects. Euler characteristic visible as color modulation. Defect pairs nucleate, separate and annihilate with a flash ring on their own cycle, and small isotropic melt droplets nucleate and shrink away around the edges, lensing the weave into extinction; bass and a held pointer re-order them.",
   "workgroup_size": [
     16,
     16,

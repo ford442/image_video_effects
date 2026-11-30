@@ -2472,7 +2472,7 @@
     "id": "iridescent-oil-slick",
     "name": "Iridescent Oil Slick",
     "url": "shaders/iridescent-oil-slick.wgsl",
-    "description": "Thin-film interference of oil on water, integrated across the visible spectrum: black film where it thins, gold-magenta-blue first-order bands, pastel thick film, Ostwald-ripened dewetting oil microlenses inside hex cells, click-triggered surfactant spreading fronts, and advected finger-push memory.",
+    "description": "Thin-film interference of oil on water, integrated across the visible spectrum: black film where it thins, gold-magenta-blue first-order bands, pastel thick film, Ostwald-ripened dewetting oil microlenses inside hex cells, click-triggered surfactant spreading fronts, and advected finger-push memory. Where the film ruptures it opens round windows of dim blue-grey water, ringed by Newton colours as the film drains, with faint capillary rings that die out toward the oil.",
     "tags": [
       "iridescent",
       "oil",

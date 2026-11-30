@@ -5495,7 +5495,7 @@
       "chromatic-aberration",
       "fluid-simulation"
     ],
-    "description": "RK4 semi-Lagrangian flow combines exact-load state with an analytic pointer Jacobian. A finite-time Cauchy-Green tensor now yields rotation-invariant principal stretch, anisotropic chromatic spread, and near-singular fold caustics; bounded click rings inject vorticity. Stretch threads follow the principal axis, and high vorticity darkens a vortex eye.",
+    "description": "RK4 semi-Lagrangian flow combines exact-load state with an analytic pointer Jacobian. A finite-time Cauchy-Green tensor now yields rotation-invariant principal stretch, anisotropic chromatic spread, and near-singular fold caustics; bounded click rings inject vorticity. Stretch threads follow the principal axis, and high vorticity darkens a vortex eye. The flow state is bounded so it keeps flowing, the free surface glints where fast currents bend it, and squeezed fluid focuses light into soft caustics.",
     "params": [
       {
         "id": "radius",

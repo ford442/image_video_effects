@@ -6,14 +6,20 @@
 //  Complexity: High
 //  Created: 2026-05-31
 //  Enhanced: 2026-06-28
-//  Upgraded: 2026-10-17
-//  Ideas: valley pool; tip bead
+//  Upgraded: 2026-10-17, 2026-11-30
+//  Ideas: valley pool; tip bead; softbox wrap; magnetic mound
 //  A packing: pre-ACES HDR history RGBA
 // ═══════════════════════════════════════════════════════════════════
+//  2026-11-30 RESCUE: the anisotropic sheen overflowed below the half-vector
+//  horizon (white dashes with black holes); the extraBuffer spring never ran
+//  (removed, the pointer was and is the magnet); the plasmaBuffer "bands" were
+//  never written (now engine FFT bins); audio no longer multiplies absolute time.
 
 #include "_prelude.wgsl"
 
 const PI: f32 = 3.141592653589793;
+const MOUND_RADIUS: f32 = 0.17;   // screen-height units
+const MOUND_HEIGHT: f32 = 0.065;
 
 fn hash21(p: vec2<f32>) -> f32 {
     let h = dot(p, vec2<f32>(127.1, 311.7));
@@ -145,8 +151,22 @@ fn anisotropicSheen(viewDir: vec3<f32>, normal: vec3<f32>, tangent: vec3<f32>, r
     let H = normalize(viewDir + vec3<f32>(0.0, 1.0, 0.5));
     let TdotH = dot(tangent, H);
     let NdotH = dot(normal, H);
-    let aniso = exp(-2.0 * (TdotH * TdotH) / ((NdotH + 0.001) * roughness));
-    return aniso;
+    // Rescue: below the half-vector horizon the exponent turned positive and overflowed
+    // (white dashes with black holes). No sheen there; unchanged for NdotH >= 0.
+    let aniso = exp(-2.0 * (TdotH * TdotH) / ((max(NdotH, 0.0) + 0.001) * roughness));
+    return aniso * step(0.0, NdotH);
+}
+
+// One strip softbox seen along the mirror direction: long across the frame, narrow
+// in elevation, centred on a studio light direction.
+fn softbox(r: vec3<f32>, lightDir: vec3<f32>, halfWidth: f32, edge: f32) -> f32 {
+    let a = normalize(lightDir);
+    let along = normalize(cross(vec3<f32>(0.0, 0.0, 1.0), a));
+    let across = cross(a, along);
+    let u = abs(dot(r, along));
+    return smoothstep(0.0, 0.25, dot(r, a))
+        * (1.0 - smoothstep(halfWidth, halfWidth + edge, abs(dot(r, across))))
+        * (1.0 - smoothstep(0.55, 0.75 + edge, u)) * (1.0 - 0.7 * u);  // brightest mid-strip
 }
 
 // ═══ Rim Lighting Edge Glow ═══
@@ -184,6 +204,14 @@ fn vivify(c: vec3<f32>, amount: f32) -> vec3<f32> {
     return max(vec3<f32>(0.0), mix(vec3<f32>(luma), c, 1.0 + amount));
 }
 
+// Mean of four engine FFT bins inside band k of 8 (extraBuffer[5..132]).
+fn fftBand(k: u32) -> f32 {
+    if (arrayLength(&extraBuffer) < 133u) { return 0.0; }
+    let base = 5u + k * 16u;
+    let sum = extraBuffer[base + 1u] + extraBuffer[base + 5u] + extraBuffer[base + 9u] + extraBuffer[base + 13u];
+    return clamp(sum * 0.25, 0.0, 1.0);
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -206,18 +234,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let fluidViscosity = u.zoom_params.z;
     let highlightSharpness = u.zoom_params.w;
 
-    let hasSpring = arrayLength(&extraBuffer) >= 139u;
-    var mousePos = rawMouse; var magnetVelocity = vec2<f32>(0.0);
-    if (hasSpring && extraBuffer[138] > 0.5) {
-        mousePos = vec2<f32>(extraBuffer[133], extraBuffer[134]); magnetVelocity = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    }
-    if (hasSpring && global_id.x == 0u && global_id.y == 0u) {
-        var pos = mousePos; var vel = magnetVelocity; let seeded = extraBuffer[138] > 0.5;
-        if (!seeded) { pos = rawMouse; vel = vec2<f32>(0.0); }
-        let dt = select(0.0, clamp(time - extraBuffer[137], 0.0, 0.05), seeded);
-        vel += ((rawMouse - pos) * 205.0 - vel * mix(20.0, 34.0, fluidViscosity)) * dt; pos += vel * dt;
-        extraBuffer[133] = pos.x; extraBuffer[134] = pos.y; extraBuffer[135] = vel.x; extraBuffer[136] = vel.y; extraBuffer[137] = time; extraBuffer[138] = 1.0;
-    }
+    // The magnet is the pointer. (A spring kept in extraBuffer[133..138] never ran: the
+    // engine zeroes that range every frame.)
+    let mousePos = rawMouse;
 
     let aspect = resolution.x / resolution.y;
     let aspectUV = vec2<f32>(uv.x * aspect, uv.y);
@@ -231,7 +250,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // The whole Rosensweig lattice is sampled through a moving frame, so the
     // spike field streams past the magnet rather than sitting still. Closed
     // form in time; the conveyor rate is clamped so it can never blur out.
-    let conveyorRate = clamp(0.06 + spikeDensity * 0.10 + mids * 0.08, 0.0, 0.28);
+    // Rates that multiply absolute time come from sliders only; audio in them made the
+    // lattice, packets and phases jump further the longer the session ran.
+    let conveyorRate = clamp(0.06 + spikeDensity * 0.10, 0.0, 0.28);
     let conveyor = vec2<f32>(time * conveyorRate, time * conveyorRate * 0.43);
 
     // True Rosensweig-like hexagonal peak family plus fine carrier ripples.
@@ -252,13 +273,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     let held = select(0.62, 1.0, u.zoom_config.w > 0.5);
     let convUV = aspectUV + conveyor;
-    let spikeBase = rosensweigHeight(convUV, aspectMouse + conveyor, spikeDensity, time * (1.0 + treble * 0.18));
+    let spikeBase = rosensweigHeight(convUV, aspectMouse + conveyor, spikeDensity, time);
 
     // ── Fast motion A: spike eruption packets ────────────────────────────
     // Gaussian envelopes racing outward from the magnet at a clamped speed.
     // Each packet is a closed-form function of (radius, time), so eruptions
     // travel coherently instead of popping in place.
-    let eruptSpeed = clamp(0.30 + magnetStrength * 0.55 + bass * 0.45, 0.0, 1.4);
+    let eruptSpeed = clamp(0.30 + u.zoom_params.x * 0.55, 0.0, 1.4);
     var erupt = 0.0;
     for (var k = 0u; k < 3u; k = k + 1u) {
         let phase = fract(time * (0.55 + f32(k) * 0.21) * eruptSpeed);
@@ -269,7 +290,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     erupt = clamp(erupt, 0.0, 2.2);
 
     let spikeHeight = (spikeBase * field * (1.2 + magnetStrength) + clickHeight * 0.5
-        + erupt * field * 0.55 + length(magnetVelocity) * field * 0.018)
+        + erupt * field * 0.55)
         * mix(1.25, 0.62, fluidViscosity) * held;
     let eps = 1.3 / resolution.y;
     let convMouse = aspectMouse + conveyor;
@@ -277,8 +298,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let hR = rosensweigHeight(convUV + vec2<f32>(eps, 0.0), convMouse, spikeDensity, time);
     let hD = rosensweigHeight(convUV - vec2<f32>(0.0, eps), convMouse, spikeDensity, time);
     let hU = rosensweigHeight(convUV + vec2<f32>(0.0, eps), convMouse, spikeDensity, time);
-    let normal = normalize(vec3<f32>((hL - hR) * field * 5.0 + clickSlope.x,
-        (hD - hU) * field * 5.0 + clickSlope.y, 0.18));
+    // ── Idea 4: magnetic mound. Field pressure heaps the pool into a dome under the
+    // magnet and the spikes ride on it; its analytic slope (r/s^2 times a Gaussian)
+    // joins the surface normal. Height follows Magnet Strength.
+    let moundVec = aspectUV - aspectMouse;
+    let moundSlope = moundVec / (MOUND_RADIUS * MOUND_RADIUS)
+        * exp(-dist * dist / (2.0 * MOUND_RADIUS * MOUND_RADIUS)) * (MOUND_HEIGHT * magnetStrength);
+    let normal = normalize(vec3<f32>((hL - hR) * field * 5.0 + clickSlope.x + moundSlope.x,
+        (hD - hU) * field * 5.0 + clickSlope.y + moundSlope.y, 0.18));
     let viewDir = normalize(vec3<f32>(uv.x - 0.5, uv.y - 0.5, 1.0));
     let worldPos = vec3<f32>(uv, spikeHeight);
     let lightPos = vec3<f32>(mousePos, 0.5);
@@ -305,16 +332,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Audio adds turbulence
     let turb = noise(uv * 30.0 + time * 2.0) * bass * 0.2;
 
+    // ── Idea 3: softbox wrap. A ferrofluid is a black mirror: spike flanks that turn
+    // toward the key (warm) or fill (cool) light reflect that strip softbox, weighted by
+    // Fresnel-Schlick. Highlight Sharpness narrows and hardens the strip.
+    let mirrorDir = reflect(-viewDir, normal);
+    let stripWidth = mix(0.20, 0.09, highlightSharpness);
+    let stripEdge = mix(0.16, 0.03, highlightSharpness);
+    let strips = vec3<f32>(1.0, 0.92, 0.78) * 7.0 * softbox(mirrorDir, vec3<f32>(0.5, 0.8, 0.6), stripWidth, stripEdge)
+               + vec3<f32>(0.65, 0.75, 1.0) * 4.0 * softbox(mirrorDir, vec3<f32>(-0.6, -0.3, 0.4), stripWidth, stripEdge);
+    let mirrorF = F_Schlick(clamp(dot(normal, viewDir), 0.0, 1.0), vec3<f32>(0.05));
+    let softboxColor = strips * mirrorF * smoothstep(0.02, 0.25, field) * ao;
+
     // Combine
-    var color = litColor + sheenColor + rimColor;
+    var color = litColor + sheenColor + rimColor + softboxColor;
     color = color + vec3<f32>(turb, turb * 0.5, turb * 0.8) * 0.5;
 
     // Subsurface glow for thin spike tips, now on an iridescent ramp keyed to
     // spike height rather than a fixed purple, with a per-band FFT hue offset
     // so the colour field reacts across the spectrum, and prismatic dispersion
     // along the eruption front.
-    let bandIdx = u32(clamp(uv.x, 0.0, 0.999) * 8.0);
-    let band = clamp(plasmaBuffer[bandIdx + 1u].x, 0.0, 1.0);
+    // Eight engine FFT bands across the width, blended so no column edges show.
+    let bandPos = clamp(uv.x, 0.0, 1.0) * 7.0;
+    let bandLo = u32(floor(bandPos));
+    let band = mix(fftBand(bandLo), fftBand(min(bandLo + 1u, 7u)), fract(bandPos));
     let hue = fract(spikeHeight * 0.9 + erupt * 0.35 + time * 0.07
                     + band * 0.26 + field * 0.2);
     let disperse = clamp(erupt * 0.04 + conveyorRate * 0.12, 0.0, 0.06);

@@ -3,7 +3,7 @@
   "name": "Luminescent Silica Diatom Swarm",
   "category": "generative",
   "url": "/shaders/gen-luminescent-silica-diatom-swarm.wgsl",
-  "description": "A drifting swarm of glass diatoms: lidded silica frustules of shrinking generations, porous valves leaking their glowing cores' light, linked into chains.",
+  "description": "A drifting swarm of glass diatoms: lidded silica frustules of shrinking generations, porous valves leaking their glowing cores' light, linked into chains. Valve faces carry radial ribs and areola rows, and some cells are dividing: the girdle stretches and two new valves form along an amber cleavage furrow.",
   "params": [
     {
       "id": "swarmDensity",
