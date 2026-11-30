@@ -63,6 +63,10 @@ blit is used, so the two flips and the Kimi pointer change read the other way th
   validation errors
 - Saved `params` identical on all ten; only `description` changed in each definition
 - `upgrades:record --ids=…` run for the ten. Thumbnails are stale until refreshed on a GPU machine.
-- `verify:clean-tree` NOT run: it needs a committed tree. Commit `public/shader-search-index.json` and the three shader lists.
+## Committed tree (after merging origin/main 4e1350a6: #1755 and #1757)
+- Only `public/shader-search-index.json` conflicted: main's copy plus our changed entry, then `npm run gen` (1419/1419
+  embeddings reused). Upgrade ledger auto-merged; every entry matches its owning side.
+- `npm run build` + `npm run verify:clean-tree`: pass · `verify:shaders` (no --fix): 11/11 · `verify:toolchain-foundation`: 13/13
+- `npm run test:ci` on a quiet box: 233 files, 2125 passed, 1 skipped
 
-Nothing is committed. These notes are gitignored: commit with `git add -f`.
+These notes are gitignored and were committed with `git add -f`.
