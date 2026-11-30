@@ -1,15 +1,17 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Gen Biomechanical Hive Julia
 //  Category: advanced-hybrid
-//  Features: raymarched, quaternion-julia, biomechanical, mouse-driven
+//  Features: raymarched, quaternion-julia, biomechanical, mouse-driven, audio-reactive
 //  Complexity: Very High
 //  Chunks From: gen-biomechanical-hive.wgsl, spec-quaternion-julia.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-5 — Generative & Hybrid Enhancer
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-11-30
 //  Ideas: orbit-trap veins on the Julia core (§12.2E); step-count AO in
 //         the hive chambers (§12.2E); core bioluminescence on the chitin
-//         via soft inverse-square (§12.2F)
+//         via soft inverse-square (§12.2F); peristaltic contraction rings
+//         travelling down the tunnel (bass-deepened); membrane translucency
+//         (core light through thin chitin, mids-lifted)
 //  A packing: ACES display RGBA (C unused); depth = t / 100
 // ═══════════════════════════════════════════════════════════════════
 //  A biomechanical hive where each cell contains a living quaternion
@@ -111,6 +113,10 @@ fn toneMapACES(x: vec3<f32>) -> vec3<f32> {
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3(0.0), vec3(1.0));
 }
 
+// Idea 4 squeeze depth (0.16 + 0.12 * bass), set once per invocation in main()
+// so map() does not reload plasmaBuffer on every march step.
+var<private> g_squeezeAmp: f32 = 0.16;
+
 // Scene map: hex hive with Julia core
 fn map(p: vec3<f32>, time: f32, c: vec4<f32>, density: f32, biomass: f32, pulseSpeed: f32) -> vec2<f32> {
   let cell_size = 12.0 / density;
@@ -133,7 +139,16 @@ fn map(p: vec3<f32>, time: f32, c: vec4<f32>, density: f32, biomass: f32, pulseS
   let displacement = noise_val * biomass * 0.5;
   let breathing = sin(time + p.z) * 0.05;
 
-  let d_organic = d_base + ribs + displacement + breathing;
+  // ── Idea 4: peristaltic contraction rings ───────────────────────────
+  // The standing "breathing" term gets a travelling muscular counterpart: a
+  // narrow constriction band runs down the tunnel (+z) and squeezes the walls
+  // inward. Bass deepens the squeeze (amplitude only, clamped; phase is time).
+  let periW = 0.5 + 0.5 * sin(p.z * 0.9 - time * (0.8 + 1.6 * pulseSpeed));
+  let peri2 = periW * periW;
+  let peri4 = peri2 * peri2;
+  let squeeze = peri4 * peri4 * cell_size * g_squeezeAmp;
+
+  let d_organic = d_base + ribs + displacement + breathing - squeeze;
 
   // Quaternion Julia core instead of sphere
   let juliaScale = cell_size * 0.15;
@@ -179,6 +194,16 @@ fn hiveAO(p: vec3<f32>, n: vec3<f32>, time: f32, c: vec4<f32>, density: f32, bio
 fn raymarch(ro: vec3<f32>, rd: vec3<f32>, time: f32, c: vec4<f32>, density: f32, biomass: f32, pulseSpeed: f32) -> vec2<f32> {
   var t = 0.0;
   var mat = 0.0;
+  // Rescue (2026-11-30): the camera flies down the cell axis (x = y = 0), so every
+  // cell it passes through puts it inside the end-cap chitin and then inside the
+  // Julia core; the march hit at t = 0 and the frame went flat (black or one core
+  // colour) for long stretches. Near clip: step out of whatever solid holds the
+  // camera before marching, so the membrane is passed through instead.
+  for (var k = 0; k < 32; k = k + 1) {
+    let d0 = map(ro + rd * t, time, c, density, biomass, pulseSpeed).x;
+    if (d0 >= 0.002) { break; }
+    t += max(-d0, 0.03) + 0.002;
+  }
   for(var i=0; i<100; i++) {
     var p = ro + rd * t;
     var res = map(p, time, c, density, biomass, pulseSpeed);
@@ -206,6 +231,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pulseSpeed = u.zoom_params.y;
   let biomass = u.zoom_params.z;
   let morphSpeed = mix(0.1, 1.0, u.zoom_params.w);
+  g_squeezeAmp = 0.16 + 0.12 * clamp(plasmaBuffer[0].x, 0.0, 1.0);
 
   let yaw = (mouse.x - 0.5) * 6.28;
   let pitch = ((mouse.y - 0.5)) * 3.14;
@@ -284,6 +310,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let fall = (r0 * r0) / (dot(toCore, toCore) + r0 * r0);
       let facing = max(dot(n, normalize(toCore + vec3<f32>(1e-4))), 0.0) * 0.7 + 0.3;
       emission += coreHue * fall * facing * (0.25 + 0.5 * pulse);
+
+      // ── Idea 5: membrane translucency ───────────────────────────────
+      // One inward probe of the hive's own map(): where the chitin under the
+      // hit is thinner than the probe depth (rib crests, fbm blisters, the
+      // squeezed band) the core's light shines through, Beer-Lambert style.
+      // Mids raise the transmitted light (clamped).
+      let hIn = cell_size * 0.15;
+      let dIn = map(p - n * hIn, time, c, density, biomass, pulseSpeed).x;
+      let thick = clamp(-dIn / hIn, 0.0, 1.0);
+      let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
+      let transmit = exp(-3.0 * thick) - exp(-3.0);
+      emission += mix(coreHue, vec3<f32>(1.0, 0.55, 0.3), 0.35) * transmit * (4.0 + 3.0 * mids) * (0.5 + 0.5 * fall);
     }
 
     let diff = max(dot(n, lightDir), 0.0);

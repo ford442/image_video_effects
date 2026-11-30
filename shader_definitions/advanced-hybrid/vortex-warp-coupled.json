@@ -2,7 +2,7 @@
   "id": "vortex-warp-coupled",
   "name": "Vortex Warp Coupled",
   "url": "shaders/vortex-warp-coupled.wgsl",
-  "description": "Cursor twirl coupled to a viscous dye/velocity field: motion dye wake, vorticity confinement, dye meniscus lens.",
+  "description": "Cursor twirl coupled to a viscous dye/velocity field: motion dye wake, vorticity confinement, dye meniscus lens. Rankine funnel depression shades and magnifies the core (bass deepens it); azimuthal streamline smear along the rotation (mids lengthen it).",
   "tags": [
     "vortex-warp",
     "fluid-simulation",
@@ -13,7 +13,8 @@
     "vortex-warp",
     "fluid-simulation",
     "mouse-driven",
-    "temporal"
+    "temporal",
+    "audio-reactive"
   ],
   "params": [
     {

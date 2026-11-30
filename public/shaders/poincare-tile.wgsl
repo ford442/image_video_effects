@@ -1,11 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Hyperbolic Tiling
 //  Category: artistic
-//  Features: mouse-driven, upgraded-rgba
+//  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-11-30
 //  Ideas: geodesic ink on the sector boundary; vertex cusps where q-rays meet the rim;
-//         reflection parity (odd sectors mirror the image); equidistant rings (hyperbolic metric)
+//         reflection parity (odd sectors mirror the image); equidistant rings (hyperbolic metric);
+//         true {p,q} polygon net (orthogonal-circle inversion folds, bass thickens it);
+//         reflection-count tile two-colouring (mids deepen it)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -298,7 +300,49 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ring = (1.0 - smoothstep(0.0, 0.05, ringD)) * edgeDarken;
   finalColor = finalColor + vec3<f32>(0.35, 0.45, 0.65) * ring * 0.22;
 
-  let alpha = clamp(sourceColor.a * boundary * 0.7 + ink * 0.35 + cusp * 0.45 + ring * 0.08 + 0.12, 0.0, 1.0);
+  // Idea 5 — true {p,q} polygon net. The regular p-gon of a {p,q} tiling has edges on circles
+  // orthogonal to the rim: centre D = cos(pi/q)/k, radius R = sin(pi/p)/k, k = sqrt(cos^2(pi/q) - sin^2(pi/p))
+  // (D^2 = 1 + R^2). Fold w into the fundamental domain: rotate into the nearest edge sector, mirror,
+  // and invert in the edge circle while outside the central polygon. |dz'/dz| = R^2/|z-c|^2 is
+  // accumulated so the ink stays a constant on-screen width. Only hyperbolic {p,q} (k^2 > 0) are drawn.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  let cq = cos(PI / q);
+  let sp = sin(PI / p);
+  let k2 = cq * cq - sp * sp;
+  let hyperbolic = step(0.02, k2);
+  let kInv = inverseSqrt(max(k2, 0.02));
+  let cD = cq * kInv;
+  let cR = sp * kInv;
+  var fz = w;
+  var scl = 1.0;
+  var folds = 0.0;
+  for (var i = 0; i < 10; i = i + 1) {
+    let a = atan2(fz.y, fz.x);
+    let sa = floor(a / (TAU / p) + 0.5) * (TAU / p);
+    let ca = cos(sa);
+    let sb = sin(sa);
+    fz = vec2<f32>(fz.x * ca + fz.y * sb, -fz.x * sb + fz.y * ca);
+    let dc = fz - vec2<f32>(cD, 0.0);
+    let d2 = dot(dc, dc);
+    if (d2 >= cR * cR) { break; }
+    fz = vec2<f32>(cD, 0.0) + dc * (cR * cR / d2);
+    scl = scl * (cR * cR / d2);
+    folds = folds + 1.0;
+  }
+  let edgeD = abs(length(fz - vec2<f32>(cD, 0.0)) - cR) / max(scl, 1e-4);
+  let netW = 0.0035 * (1.0 + 0.8 * audio.x);
+  let net = (1.0 - smoothstep(netW * 0.5, netW * 1.5, edgeD)) * hyperbolic * smoothstep(0.995, 0.9, r);
+  finalColor = mix(finalColor, vec3<f32>(0.92, 0.86, 0.70) * (0.8 + 0.5 * audio.x), net * 0.75);
+
+  // Idea 6 — reflection-count two-colouring. Every reflection-group tiling is two-coloured by the
+  // parity of the reflections that reach a tile; promote the fold count to that colouring
+  // (warm = even, cool = odd), faded toward the rim with the existing edge darkening.
+  let foldOdd = fract(folds * 0.5) * 2.0;
+  let tint = mix(vec3<f32>(1.12, 1.02, 0.86), vec3<f32>(0.80, 0.92, 1.16), foldOdd);
+  let tintAmt = hyperbolic * edgeDarken * (0.7 + 0.3 * audio.y);
+  finalColor = finalColor * mix(vec3<f32>(1.0), tint, tintAmt);
+
+  let alpha = clamp(sourceColor.a * boundary * 0.7 + ink * 0.35 + cusp * 0.45 + ring * 0.08 + net * 0.3 + 0.12, 0.0, 1.0);
   let display = aces(max(finalColor, vec3<f32>(0.0)));
   let outColor = vec4<f32>(display, alpha);
   textureStore(writeTexture, vec2<i32>(coord), outColor);

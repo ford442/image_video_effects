@@ -108,7 +108,7 @@
       ]
     },
     "astral-kaleidoscope-morph": {
-      "hash": "fa91bdb39fe92e31",
+      "hash": "3366eec6bbd1a546",
       "history": [
         {
           "event": "upgraded",
@@ -117,6 +117,14 @@
           "prev_hash": "db1e1bb553d0b4d9",
           "commit": "e46fc028",
           "note": "2026-11-01 sonnet batch 17 kaleidoscope/prism ten (claude) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-17/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "3366eec6bbd1a546",
+          "prev_hash": "fa91bdb39fe92e31",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -296,7 +304,7 @@
       ]
     },
     "boids-rgba-ecosystem": {
-      "hash": "87f9f96d81e86133",
+      "hash": "95e5c109e43654fc",
       "history": [
         {
           "event": "upgraded",
@@ -313,6 +321,14 @@
           "prev_hash": "61d47c05041e297a",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "95e5c109e43654fc",
+          "prev_hash": "87f9f96d81e86133",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -659,7 +675,7 @@
       "history": []
     },
     "cyber-organic-ecosystem": {
-      "hash": "9803c40573cc4ab6",
+      "hash": "3f4be8d0e331128b",
       "history": [
         {
           "event": "upgraded",
@@ -676,6 +692,14 @@
           "prev_hash": "d5d6c5404c155eba",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "3f4be8d0e331128b",
+          "prev_hash": "9803c40573cc4ab6",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -1290,7 +1314,7 @@
       ]
     },
     "gen-biomechanical-hive-julia": {
-      "hash": "38efed292c3a9279",
+      "hash": "b6d04c205fa62486",
       "history": [
         {
           "event": "upgraded",
@@ -1299,6 +1323,14 @@
           "prev_hash": "f290ec07dea83ae3",
           "commit": "e9898100",
           "note": "2026-10-19 mixed-eight (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-mixed-eight"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "b6d04c205fa62486",
+          "prev_hash": "38efed292c3a9279",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -2229,7 +2261,7 @@
       ]
     },
     "spectral-bleed-confine": {
-      "hash": "eeb37ebf8de7480b",
+      "hash": "070801b1855b859a",
       "history": [
         {
           "event": "upgraded",
@@ -2238,6 +2270,14 @@
           "prev_hash": "c6bab12ff570a671",
           "commit": "7d29bf79",
           "note": "2026-11-09 sonnet/batch-24 spectral colour fields, fabric textures and cyber ripples (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-24"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "070801b1855b859a",
+          "prev_hash": "eeb37ebf8de7480b",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -2386,7 +2426,7 @@
       ]
     },
     "vortex-warp-coupled": {
-      "hash": "d6239fe158167d59",
+      "hash": "0bb5e0b5734f5bed",
       "history": [
         {
           "event": "upgraded",
@@ -2395,6 +2435,14 @@
           "prev_hash": "b0bc7d97512c9b3c",
           "commit": "dac77dfc",
           "note": "2026-11-09 sonnet/batch-30 glitch/phosphor/warp/HDR distortion ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-30"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "0bb5e0b5734f5bed",
+          "prev_hash": "d6239fe158167d59",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -3582,7 +3630,7 @@
       ]
     },
     "poincare-tile": {
-      "hash": "93ae73d35d280cc1",
+      "hash": "7bce62ee7779df90",
       "history": [
         {
           "event": "upgraded",
@@ -3599,6 +3647,14 @@
           "prev_hash": "91a14018d043134c",
           "commit": "b03fc53e",
           "note": "2026-10-19 retro-math-eight (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-retro-math-eight/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "7bce62ee7779df90",
+          "prev_hash": "93ae73d35d280cc1",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -17514,7 +17570,7 @@
       ]
     },
     "fabric-zipper": {
-      "hash": "4bdc3ec76f1fb2aa",
+      "hash": "fb85a28014ec4db1",
       "history": [
         {
           "event": "upgraded",
@@ -17523,6 +17579,14 @@
           "prev_hash": "a8825663acadd157",
           "commit": "7d29bf79",
           "note": "2026-11-09 sonnet/batch-24 spectral colour fields, fabric textures and cyber ripples (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-24"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "fb85a28014ec4db1",
+          "prev_hash": "4bdc3ec76f1fb2aa",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -21236,7 +21300,7 @@
       ]
     },
     "audio-reactive-pyramid": {
-      "hash": "b0a7bdbb651485df",
+      "hash": "ec376c5ad030342e",
       "history": [
         {
           "event": "upgraded",
@@ -21261,11 +21325,19 @@
           "prev_hash": "99d5823456a78285",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "ec376c5ad030342e",
+          "prev_hash": "b0a7bdbb651485df",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
     "audio-reactive-rgb-dispersion": {
-      "hash": "3f33cd86f9073a11",
+      "hash": "356656b8fe32e211",
       "history": [
         {
           "event": "upgraded",
@@ -21298,6 +21370,14 @@
           "prev_hash": "14e09f5d10a3412f",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "356656b8fe32e211",
+          "prev_hash": "3f33cd86f9073a11",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },

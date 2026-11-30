@@ -1,12 +1,12 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Boids RGBA Ecosystem
 //  Category: advanced-hybrid
-//  Features: mouse-driven, temporal, rgba-state-machine, flocking, upgraded-rgba
+//  Features: mouse-driven, temporal, rgba-state-machine, flocking, audio-reactive, upgraded-rgba
 //  Complexity: Very High
 //  Chunks From: boids.wgsl (flocking velocity), alpha-multi-state-ecosystem.wgsl (RGBA ecosystem)
 //  Created: 2026-04-18
-//  Upgraded: 2026-10-31
-//  Ideas: predator-evasion and prey-interception steering; flock-heading wing-flash and wake
+//  Upgraded: 2026-10-31, 2026-11-30
+//  Ideas: predator-evasion and prey-interception steering; flock-heading wing-flash and wake; murmuration agitation wave (bass panic); grazed-meadow relief
 //  A packing: raw (s1, s2, resourceVal, toxin)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -254,11 +254,32 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // === VISUALIZATION ===
     // Species 1 = cyan/teal, Species 2 = magenta/pink, Resource = green, Toxin = dark purple
-    let colorS1 = vec3<f32>(0.0, 0.8, 1.0) * min(s1, 1.0);
     let colorS2 = vec3<f32>(1.0, 0.2, 0.6) * min(s2, 1.0);
-    let colorResource = vec3<f32>(0.2, 0.7, 0.2) * min(resourceVal, 1.0) * 0.3;
+    var colorResource = vec3<f32>(0.2, 0.7, 0.2) * min(resourceVal, 1.0) * 0.3;
+
+    // ── Idea 4: grazed-meadow relief — resource lit as a heightfield from the loaded 3x3 taps ──
+    let rg = vec2<f32>(n[5].b - n[3].b, n[7].b - n[1].b) * 9.0;
+    let meadowN = normalize(vec3<f32>(-rg, 1.0));
+    let meadowLight = dot(meadowN, normalize(vec3<f32>(-0.55, -0.6, 0.6)));
+    colorResource *= clamp(0.35 + meadowLight * 0.9, 0.2, 1.6);
+
+    // ── Idea 3: murmuration agitation wave — banking bands roll through flockers near a predator ──
+    let audio = plasmaBuffer[0].xyz;
+    let bass = clamp(audio.x, 0.0, 1.0);
+    let predNear = stateAt(coord + vec2<i32>(5, 0), dims).g + stateAt(coord - vec2<i32>(5, 0), dims).g
+                 + stateAt(coord + vec2<i32>(0, 5), dims).g + stateAt(coord - vec2<i32>(0, 5), dims).g + s2;
+    // Bands are travelling iso-lines of the smoothed predator field: they roll outward from predator
+    // concentrations through the flockers. Bass makes the flock jumpy — deeper banking, bounded; it
+    // never enters the phase.
+    let predAvg = predNear * 0.2;
+    let panic = smoothstep(0.03, 0.3, predAvg / (s1 + 0.02)) * smoothstep(0.01, 0.05, s1);
+    let bandPhase = predAvg * 520.0 - time * 4.0;
+    let bank = pow(0.5 + 0.5 * sin(bandPhase), 3.0);
+    let bankDepth = mix(0.4, 0.85, bass);
+    let flockerShade = 1.0 - panic * bank * bankDepth + panic * (1.0 - bank) * bankDepth * 0.5;
     let colorToxin = vec3<f32>(0.3, 0.0, 0.4) * min(toxin, 1.0) * 0.5;
 
+    let colorS1 = vec3<f32>(0.0, 0.8, 1.0) * min(s1, 1.0) * flockerShade;
     var displayColor = colorS1 + colorS2 + colorResource + colorToxin;
 
     // Highlight flow edges
