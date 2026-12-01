@@ -2,7 +2,7 @@
   "id": "green-tracer",
   "name": "Green Tracer World",
   "url": "shaders/green-tracer.wgsl",
-  "description": "Surreal green video effect with persistent motion trails, edge glow, and film grain. Perfect for toxic/night\u2011vision aesthetics.",
+  "description": "Surreal green video effect with persistent motion trails, edge glow, and film grain. Hold the pointer to write into the phosphor with a light pen; click to switch a disc into storage-scope persistence that freezes traces for a few seconds. Perfect for toxic/night\u2011vision aesthetics.",
   "params": [
     {
       "id": "trailLen",

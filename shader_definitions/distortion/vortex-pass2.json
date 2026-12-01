@@ -2,7 +2,7 @@
   "id": "vortex-pass2",
   "name": "Clean Vortex (Pass 2)",
   "url": "shaders/vortex-pass2.wgsl",
-  "description": "Fluid vortex distortion rendering pass. When the pass-1 velocity field is present it warps the picture, darkens a Rankine eye, and ripples the eyewall. Otherwise the photo drives the flow. Chromatic velocity blur, iridescent curl tint, and palette grading stay.",
+  "description": "Fluid vortex distortion rendering pass. When the pass-1 velocity field is present it warps the picture, darkens a Rankine eye, and ripples the eyewall. Otherwise the photo drives the flow. Chromatic velocity blur, an iridescent curl tint split warm/cool by spin direction, and palette grading stay. Holding the pointer injects a dye ribbon at the cursor, traced as a streakline through the flow.",
   "tags": [
     "vortex",
     "distortion",

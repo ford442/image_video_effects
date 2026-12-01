@@ -2,7 +2,7 @@
   "id": "spectrogram-displace-pass2",
   "name": "Spectrogram Displace (Pass 2)",
   "url": "shaders/spectrogram-displace-pass2.wgsl",
-  "description": "Image displacement and compositing pass: spectrogram-driven displacement with spectral shear and raster bin ticks, frequency color grading, vignette, and bass. Does not write dataTextureA, so pass 1's field survives.",
+  "description": "Image displacement and compositing pass: spectrogram-driven displacement with spectral shear and raster bin ticks, frequency color grading, vignette, and bass. Hold the pointer to solo the frequency band under the cursor, so only that band tears the photo, with the bin ticks following pass 1's zoom-FFT lens. Does not write dataTextureA, so pass 1's field survives.",
   "tags": [
     "spectrogram",
     "displacement",
