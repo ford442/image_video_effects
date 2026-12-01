@@ -30,7 +30,7 @@
       ]
     },
     "alucinate-hdr": {
-      "hash": "6527e533b7634a89",
+      "hash": "ab3f9fd1f59e0530",
       "history": [
         {
           "event": "upgraded",
@@ -39,6 +39,14 @@
           "prev_hash": "2026d78e575fbca2",
           "commit": "dac77dfc",
           "note": "2026-11-09 sonnet/batch-30 glitch/phosphor/warp/HDR distortion ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-30"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "ab3f9fd1f59e0530",
+          "prev_hash": "6527e533b7634a89",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -108,7 +116,7 @@
       ]
     },
     "astral-kaleidoscope-morph": {
-      "hash": "fa91bdb39fe92e31",
+      "hash": "3366eec6bbd1a546",
       "history": [
         {
           "event": "upgraded",
@@ -117,6 +125,14 @@
           "prev_hash": "db1e1bb553d0b4d9",
           "commit": "e46fc028",
           "note": "2026-11-01 sonnet batch 17 kaleidoscope/prism ten (claude) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-17/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "3366eec6bbd1a546",
+          "prev_hash": "fa91bdb39fe92e31",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -155,7 +171,7 @@
       ]
     },
     "audio-voronoi-gabor": {
-      "hash": "22e5f50144cb93b1",
+      "hash": "42dd637c5ffcd2a0",
       "history": [
         {
           "event": "upgraded",
@@ -172,6 +188,14 @@
           "prev_hash": "4004a38e2394e346",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "42dd637c5ffcd2a0",
+          "prev_hash": "22e5f50144cb93b1",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -296,7 +320,7 @@
       ]
     },
     "boids-rgba-ecosystem": {
-      "hash": "87f9f96d81e86133",
+      "hash": "95e5c109e43654fc",
       "history": [
         {
           "event": "upgraded",
@@ -313,6 +337,14 @@
           "prev_hash": "61d47c05041e297a",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "95e5c109e43654fc",
+          "prev_hash": "87f9f96d81e86133",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -659,7 +691,7 @@
       "history": []
     },
     "cyber-organic-ecosystem": {
-      "hash": "9803c40573cc4ab6",
+      "hash": "3f4be8d0e331128b",
       "history": [
         {
           "event": "upgraded",
@@ -676,6 +708,14 @@
           "prev_hash": "d5d6c5404c155eba",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "3f4be8d0e331128b",
+          "prev_hash": "9803c40573cc4ab6",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -1290,7 +1330,7 @@
       ]
     },
     "gen-biomechanical-hive-julia": {
-      "hash": "38efed292c3a9279",
+      "hash": "b6d04c205fa62486",
       "history": [
         {
           "event": "upgraded",
@@ -1299,6 +1339,14 @@
           "prev_hash": "f290ec07dea83ae3",
           "commit": "e9898100",
           "note": "2026-10-19 mixed-eight (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-mixed-eight"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "b6d04c205fa62486",
+          "prev_hash": "38efed292c3a9279",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -1595,7 +1643,7 @@
       ]
     },
     "hybrid-spectral-decomposed": {
-      "hash": "e6d69d431a6328b9",
+      "hash": "aa9cd64a5f86d5ec",
       "history": [
         {
           "event": "upgraded",
@@ -1612,6 +1660,14 @@
           "prev_hash": "ef87a6b8c09734c8",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "aa9cd64a5f86d5ec",
+          "prev_hash": "e6d69d431a6328b9",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -1968,7 +2024,7 @@
       ]
     },
     "neural-raymarcher": {
-      "hash": "948bcd4846095e54",
+      "hash": "4ffac4ecf117828f",
       "history": [
         {
           "event": "upgraded",
@@ -1993,6 +2049,14 @@
           "prev_hash": "4d774c8efcdad154",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "4ffac4ecf117828f",
+          "prev_hash": "948bcd4846095e54",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -2237,7 +2301,7 @@
       ]
     },
     "spectral-bleed-confine": {
-      "hash": "eeb37ebf8de7480b",
+      "hash": "070801b1855b859a",
       "history": [
         {
           "event": "upgraded",
@@ -2246,6 +2310,14 @@
           "prev_hash": "c6bab12ff570a671",
           "commit": "7d29bf79",
           "note": "2026-11-09 sonnet/batch-24 spectral colour fields, fabric textures and cyber ripples (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-24"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "070801b1855b859a",
+          "prev_hash": "eeb37ebf8de7480b",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -2394,7 +2466,7 @@
       ]
     },
     "vortex-warp-coupled": {
-      "hash": "d6239fe158167d59",
+      "hash": "0bb5e0b5734f5bed",
       "history": [
         {
           "event": "upgraded",
@@ -2403,6 +2475,14 @@
           "prev_hash": "b0bc7d97512c9b3c",
           "commit": "dac77dfc",
           "note": "2026-11-09 sonnet/batch-30 glitch/phosphor/warp/HDR distortion ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-30"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "0bb5e0b5734f5bed",
+          "prev_hash": "d6239fe158167d59",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -3018,7 +3098,7 @@
       ]
     },
     "galaxy-sim": {
-      "hash": "66b707653406f2ef",
+      "hash": "a1fcbb4c7ea3252b",
       "history": [
         {
           "event": "upgraded",
@@ -3027,6 +3107,14 @@
           "prev_hash": "9f20506329643567",
           "commit": "8c537fe6",
           "note": "2026-11-19 sonnet/batch-45 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-19-sonnet-batch-45/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "a1fcbb4c7ea3252b",
+          "prev_hash": "66b707653406f2ef",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -3057,7 +3145,7 @@
       ]
     },
     "green-tracer": {
-      "hash": "e8749d8df751dfb1",
+      "hash": "e3103be089d42b47",
       "history": [
         {
           "event": "upgraded",
@@ -3066,6 +3154,14 @@
           "prev_hash": "f0f713d68a4d2d7f",
           "commit": "c8e664c4",
           "note": "2026-11-15 trace-grade ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-trace-grade-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "e3103be089d42b47",
+          "prev_hash": "e8749d8df751dfb1",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -3598,7 +3694,7 @@
       ]
     },
     "poincare-tile": {
-      "hash": "93ae73d35d280cc1",
+      "hash": "7bce62ee7779df90",
       "history": [
         {
           "event": "upgraded",
@@ -3615,6 +3711,14 @@
           "prev_hash": "91a14018d043134c",
           "commit": "b03fc53e",
           "note": "2026-10-19 retro-math-eight (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-retro-math-eight/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "7bce62ee7779df90",
+          "prev_hash": "93ae73d35d280cc1",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -3893,7 +3997,7 @@
       ]
     },
     "spectrogram-displace-pass1": {
-      "hash": "a072caed362ea004",
+      "hash": "47a585802bb71943",
       "history": [
         {
           "event": "upgraded",
@@ -3902,11 +4006,19 @@
           "prev_hash": "88887bf1ff4b5d83",
           "commit": "5c5183cd",
           "note": "2026-10-18 cursor batch-06 (grok) — docs/agents/swarm-outputs/cursor-2026-10-18-batch-06/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "47a585802bb71943",
+          "prev_hash": "a072caed362ea004",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "spectrogram-displace-pass2": {
-      "hash": "8db77e3febeff4e3",
+      "hash": "84d834c476ab94b9",
       "history": [
         {
           "event": "upgraded",
@@ -3915,6 +4027,14 @@
           "prev_hash": "d3c77906e24ff064",
           "commit": "5c5183cd",
           "note": "2026-10-18 cursor batch-06 (grok) — docs/agents/swarm-outputs/cursor-2026-10-18-batch-06/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "84d834c476ab94b9",
+          "prev_hash": "8db77e3febeff4e3",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -4063,7 +4183,7 @@
       ]
     },
     "voronoi-dynamics": {
-      "hash": "d884937feb7f0b1b",
+      "hash": "d8ac0cf184a5c93c",
       "history": [
         {
           "event": "upgraded",
@@ -4080,6 +4200,14 @@
           "prev_hash": "4329b293bd321f04",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "d8ac0cf184a5c93c",
+          "prev_hash": "d884937feb7f0b1b",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -5103,7 +5231,7 @@
       ]
     },
     "vortex-pass1": {
-      "hash": "b0bab03494aceb5e",
+      "hash": "9ff5e1ed1ce77658",
       "history": [
         {
           "event": "upgraded",
@@ -5112,11 +5240,19 @@
           "prev_hash": "d7b2d8da315a16a0",
           "commit": "8fc34b84",
           "note": "2026-10-17 cursor batch-02 (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "9ff5e1ed1ce77658",
+          "prev_hash": "b0bab03494aceb5e",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "vortex-pass2": {
-      "hash": "3c2e43717e1133da",
+      "hash": "444f4a20157d6b2d",
       "history": [
         {
           "event": "upgraded",
@@ -5125,6 +5261,14 @@
           "prev_hash": "e134cd0a31356e64",
           "commit": "8fc34b84",
           "note": "2026-10-17 cursor batch-02 (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "444f4a20157d6b2d",
+          "prev_hash": "3c2e43717e1133da",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -11311,7 +11455,7 @@
       ]
     },
     "gen-prismatic-quantum-glass-chrysalis-engine": {
-      "hash": "5af497782f22ff72",
+      "hash": "551e2c8bcbbdea63",
       "history": [
         {
           "event": "upgraded",
@@ -11328,6 +11472,14 @@
           "prev_hash": "3f1b3be954551bd4",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "551e2c8bcbbdea63",
+          "prev_hash": "5af497782f22ff72",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -11560,7 +11712,7 @@
       ]
     },
     "gen-quantum-mycelium": {
-      "hash": "78928573d8d10945",
+      "hash": "ab8d3dcc98ae70b7",
       "history": [
         {
           "event": "upgraded",
@@ -11577,6 +11729,14 @@
           "prev_hash": "a25156e0a248d938",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "ab8d3dcc98ae70b7",
+          "prev_hash": "78928573d8d10945",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -14214,7 +14374,7 @@
       ]
     },
     "hyperbolic-dreamweaver": {
-      "hash": "20c9c98004d7d4e7",
+      "hash": "81fff1ddb7f5051b",
       "history": [
         {
           "event": "upgraded",
@@ -14223,6 +14383,14 @@
           "prev_hash": "3d789c4f18bafc22",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "81fff1ddb7f5051b",
+          "prev_hash": "20c9c98004d7d4e7",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -14884,7 +15052,7 @@
       ]
     },
     "analog-film-degrade": {
-      "hash": "35f443410d5053da",
+      "hash": "d2a828f0bbd175e4",
       "history": [
         {
           "event": "upgraded",
@@ -14901,6 +15069,14 @@
           "prev_hash": "5fb9ed844c5f2ee8",
           "commit": "c8e664c4",
           "note": "2026-11-15 trace-grade ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-trace-grade-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "d2a828f0bbd175e4",
+          "prev_hash": "35f443410d5053da",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -16657,7 +16833,7 @@
       ]
     },
     "tesseract-fold": {
-      "hash": "0961b728e658c387",
+      "hash": "eb3b5e010b3c69f5",
       "history": [
         {
           "event": "upgraded",
@@ -16682,6 +16858,14 @@
           "prev_hash": "c1049df41ee1eb35",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "eb3b5e010b3c69f5",
+          "prev_hash": "0961b728e658c387",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -17666,7 +17850,7 @@
       ]
     },
     "fabric-zipper": {
-      "hash": "4bdc3ec76f1fb2aa",
+      "hash": "fb85a28014ec4db1",
       "history": [
         {
           "event": "upgraded",
@@ -17675,6 +17859,14 @@
           "prev_hash": "a8825663acadd157",
           "commit": "7d29bf79",
           "note": "2026-11-09 sonnet/batch-24 spectral colour fields, fabric textures and cyber ripples (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-24"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "fb85a28014ec4db1",
+          "prev_hash": "4bdc3ec76f1fb2aa",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -21388,7 +21580,7 @@
       ]
     },
     "audio-reactive-pyramid": {
-      "hash": "b0a7bdbb651485df",
+      "hash": "ec376c5ad030342e",
       "history": [
         {
           "event": "upgraded",
@@ -21413,11 +21605,19 @@
           "prev_hash": "99d5823456a78285",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "ec376c5ad030342e",
+          "prev_hash": "b0a7bdbb651485df",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
     "audio-reactive-rgb-dispersion": {
-      "hash": "3f33cd86f9073a11",
+      "hash": "356656b8fe32e211",
       "history": [
         {
           "event": "upgraded",
@@ -21450,6 +21650,14 @@
           "prev_hash": "14e09f5d10a3412f",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:23:02.803Z",
+          "hash": "356656b8fe32e211",
+          "prev_hash": "3f33cd86f9073a11",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
         }
       ]
     },
@@ -21779,7 +21987,7 @@
       ]
     },
     "temporal-frequency-decomposition": {
-      "hash": "ddb0474596bdda05",
+      "hash": "39b10be2a59be331",
       "history": [
         {
           "event": "upgraded",
@@ -21796,6 +22004,14 @@
           "prev_hash": "440ed6f160e2a9d5",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "39b10be2a59be331",
+          "prev_hash": "ddb0474596bdda05",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -21918,7 +22134,7 @@
       ]
     },
     "tone-histogram-apply": {
-      "hash": "8eb4855ab7984a05",
+      "hash": "dd8b51f1278c9a18",
       "history": [
         {
           "event": "upgraded",
@@ -21935,11 +22151,19 @@
           "prev_hash": "a82c726cc5b4b3bc",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "dd8b51f1278c9a18",
+          "prev_hash": "8eb4855ab7984a05",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "tone-histogram": {
-      "hash": "d0c2ee2dce8d08ed",
+      "hash": "8a323be4547938f1",
       "history": [
         {
           "event": "upgraded",
@@ -21956,6 +22180,14 @@
           "prev_hash": "4a698b6f29c6020e",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "8a323be4547938f1",
+          "prev_hash": "d0c2ee2dce8d08ed",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -23245,7 +23477,7 @@
       ]
     },
     "rd-on-video-pass2": {
-      "hash": "149d805b9964a02a",
+      "hash": "b030ba5846ef1b67",
       "history": [
         {
           "event": "upgraded",
@@ -23254,11 +23486,19 @@
           "prev_hash": "bf8e0c0e0b82371c",
           "commit": "327946b4",
           "note": "2026-10-17 cursor batch-03 — docs/agents/swarm-outputs/cursor-2026-10-17-batch-03/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "b030ba5846ef1b67",
+          "prev_hash": "149d805b9964a02a",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "rd-on-video-pass3": {
-      "hash": "9310f89ea696e844",
+      "hash": "49e43c5e343fc3eb",
       "history": [
         {
           "event": "upgraded",
@@ -23267,6 +23507,14 @@
           "prev_hash": "e132a598bea19f69",
           "commit": "327946b4",
           "note": "2026-10-17 cursor batch-03 — docs/agents/swarm-outputs/cursor-2026-10-17-batch-03/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "49e43c5e343fc3eb",
+          "prev_hash": "9310f89ea696e844",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },

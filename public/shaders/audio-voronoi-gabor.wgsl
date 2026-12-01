@@ -9,8 +9,8 @@
 //               texture detection, 4-orientation filter bank)
 //  Created: 2026-04-18
 //  By: Agent CB-7 — Flow & Multi-Pass Enhancer
-//  Upgraded: 2026-11-09, 2026-11-29
-//  Ideas: grain-lit cell membranes (F2−F1 wall embossed and lit along the Gabor texture orientation: walls facing the grain brighten, walls across it darken, walls parallel to the grain glow); rigid cell translation (displacement direction uses the Gabor orientation sampled at the cell's own seed, so each cell slides as one plate and tears only at its membrane); membrane tear fringe; orientation shear hatch
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-11-30
+//  Ideas: grain-lit cell membranes (F2−F1 wall embossed and lit along the Gabor texture orientation: walls facing the grain brighten, walls across it darken, walls parallel to the grain glow); rigid cell translation (displacement direction uses the Gabor orientation sampled at the cell's own seed, so each cell slides as one plate and tears only at its membrane); membrane tear fringe; orientation shear hatch; nucleation pit at the cell anchor; Gabor sidelobe one wavelength off the membrane
 //  A packing: display RGBA (ACES) + semantic alpha; C is not read
 // ═══════════════════════════════════════════════════════════════════
 //  Audio-reactive Voronoi displacement modulated by Gabor texture
@@ -265,6 +265,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let hatch = abs(fract(hatchCoord * 0.08) - 0.5);
   let hatchLine = 1.0 - smoothstep(0.08, 0.22, hatch);
   color = color * (1.0 - shear * hatchLine * 0.4);
+  // ── Idea (2026-11-30): nucleation pit. A dark disc at the cell anchor, the site the wall grew from.
+  let aspect = resolution.x / max(resolution.y, 1.0);
+  let toSeed = (uv - vor.anchor) * vec2<f32>(aspect, 1.0);
+  let pit = exp(-dot(toSeed, toSeed) * cellCount * cellCount * 22.0);
+  color = mix(color, color * vec3<f32>(0.32, 0.34, 0.38), pit * 0.7);
+  // ── Idea (2026-11-30): Gabor sidelobe. One wavelength off the membrane, along the wall normal.
+  let lambdaCells = cellCount / max(resolution.x * GABOR_FREQ, 1.0);
+  let fringe = exp(-abs(gap * 0.5 - lambdaCells) / max(lambdaCells * 0.55, 0.015));
+  color += vec3<f32>(0.74, 0.82, 0.95) * fringe * (1.0 - ridge) * gate * 0.28;
 
   // Cell edge glow
   let edgeGlow = (1.0 - edge) * audioBands.y * 0.5;
@@ -279,7 +288,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let finalColor = aces(max(color, vec3<f32>(0.0)));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-  let alpha = mix(0.7, 1.0, clamp(audioBands.x * audioReact + edgeGlow + min(textureStrength, STRENGTH_CAP) * 0.2, 0.0, 1.0));
+  let alpha = mix(0.7, 1.0, clamp(audioBands.x * audioReact + edgeGlow + min(textureStrength, STRENGTH_CAP) * 0.2 + pit * 0.25, 0.0, 1.0));
 
   textureStore(writeTexture, id, vec4<f32>(finalColor, alpha));
   textureStore(dataTextureA, id, vec4<f32>(finalColor, alpha));

@@ -3,7 +3,7 @@
   "name": "Alucinate HDR",
   "url": "shaders/alucinate-hdr.wgsl",
   "category": "advanced-hybrid",
-  "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp.",
+  "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp.",
   "features": [
     "ai-vj-conductor",
     "music-reactive-glyphs",

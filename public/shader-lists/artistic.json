@@ -1929,7 +1929,7 @@
     "id": "galaxy-sim",
     "name": "Galaxy Simulation",
     "url": "shaders/galaxy.wgsl",
-    "description": "Audio-reactive spiral galaxy with breathing arms, diffraction-spike stars, mouse-parallax center, and silence-driven reverse flow. Dust lanes trace the inner edge of each arm; young blue stars and pink HII knots cluster along the arms.",
+    "description": "Audio-reactive spiral galaxy with breathing arms, diffraction-spike stars, mouse-parallax center, and silence-driven reverse flow. Dust lanes trace the inner edge of each arm; young blue stars and pink HII knots cluster along the arms. A round orange bulge sits at the centre, and a faint spur continues each arm past mid-radius.",
     "features": [
       "depth-aware",
       "upgraded-rgba",
@@ -2119,7 +2119,7 @@
     "id": "green-tracer",
     "name": "Green Tracer World",
     "url": "shaders/green-tracer.wgsl",
-    "description": "Surreal green video effect with persistent motion trails, edge glow, and film grain. Perfect for toxic/night‑vision aesthetics.",
+    "description": "Surreal green video effect with persistent motion trails, edge glow, and film grain. Hold the pointer to write into the phosphor with a light pen; click to switch a disc into storage-scope persistence that freezes traces for a few seconds. Perfect for toxic/night‑vision aesthetics.",
     "params": [
       {
         "id": "trailLen",
@@ -3796,7 +3796,7 @@
     "id": "poincare-tile",
     "name": "Hyperbolic Tiling",
     "url": "shaders/poincare-tile.wgsl",
-    "description": "Poincaré disk hyperbolic geometry with Möbius transformations and animated tilings.",
+    "description": "Poincaré disk hyperbolic geometry with Möbius transformations and animated tilings. The true {p,q} polygon net (circle-arc edges orthogonal to the rim) is inked over the tiling (bass thickens it) and tiles are two-coloured by reflection parity (mids deepen it).",
     "params": [
       {
         "id": "curvature",
@@ -3831,7 +3831,8 @@
       "interactive",
       "mathematical",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "tags": [
       "geometric",
@@ -4857,7 +4858,7 @@
     "id": "spectrogram-displace-pass1",
     "name": "Spectrogram Displace (Pass 1)",
     "url": "shaders/spectrogram-displace-pass1.wgsl",
-    "description": "Spectrogram field generation: harmonic peaks, Hann sidelobes, peak-hold, and live FFT bin ink. Outputs (spectroColor.rgb, magnitude) to dataTextureA.",
+    "description": "Spectrogram field generation: harmonic peaks, Hann sidelobes, peak-hold, and live FFT bin ink. Hold the pointer for a zoom-FFT lens that magnifies the frequency band under the cursor; the cursor row also carries harmonic marker lines at 2-6x its frequency, and a click lays a broadband impulse column that scrolls away with the waterfall. Outputs (spectroColor.rgb, magnitude) to dataTextureA.",
     "tags": [
       "spectrogram",
       "audio",
@@ -5354,7 +5355,7 @@
     "id": "voronoi-dynamics",
     "name": "Voronoi Bubbles",
     "url": "shaders/voronoi-dynamics.wgsl",
-    "description": "Dynamic Voronoi cells with bubble physics, iridescent edges, and interactive centroids.",
+    "description": "Dynamic Voronoi cells with bubble physics, iridescent edges, and interactive centroids. The black film drains thinner toward the top of each cell, and a coloured Newton ring sits just inward of that band.",
     "params": [
       {
         "id": "centroidCount",

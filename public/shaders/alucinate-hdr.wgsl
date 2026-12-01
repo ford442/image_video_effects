@@ -7,8 +7,8 @@
 //  Created: 2026-04-18
 //  Updated: 2026-05-31
 //  By: Grok (AI VJ conductor's baton + living spectrogram upgrade)
-//  Upgraded: 2026-11-09
-//  Ideas: segmented LED-ladder spectrum bars with a red clip zone (native spectrum meter); beat-locked warp (bass breathes warp amplitude, treble opens the RGB split)
+//  Upgraded: 2026-11-09, 2026-11-30
+//  Ideas: segmented LED-ladder spectrum bars with a red clip zone (native spectrum meter); beat-locked warp (bass breathes warp amplitude, treble opens the RGB split); energy-conserving bloom (§12.2F); overload lamp on the clip zone
 //  A packing: raw HDR (pre-tonemap, incl. bloom) in A, a = overexposure — unread by this shader (no history); final display premultiplied
 // ═══════════════════════════════════════════════════════════════════
 //  When Alucinate (AI VJ) mode is active, this acts as a visual "conductor's
@@ -81,6 +81,9 @@ fn vibeGlyphs(uv: vec2<f32>, bass: f32, mids: f32, treble: f32, mouse: vec2<f32>
         let clipZone = smoothstep(0.70, 0.88, hh) * smoothstep(height - 2.2 * segH, height - 1.2 * segH, segCenter);
         bandCol = mix(bandCol, vec3<f32>(1.0, 0.22, 0.18), clipZone);
         col += bandCol * inBar * (0.7 + conductor * 1.2);
+        // ── Idea (2026-11-30): overload lamp. The red clip zone blooms wider than the bar.
+        let lamp = smoothstep(width * 4.5, width * 0.6, distX) * clipZone * (1.0 - xProfile);
+        col += vec3<f32>(1.0, 0.14, 0.07) * lamp * 0.85;
     }
 
     // Subtle horizontal "beat line" that pulses with bass
@@ -168,6 +171,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             bloom += vec3<f32>(flash * 2.0, flash * 1.5, flash);
         }
     }
+
+    // ── Idea (2026-11-30): energy-conserving bloom (§12.2F). Light in the halo
+    // left the highlight, so the core gives some of it up.
+    let leaked = glowFraction(warpedColor) * clamp(bloomIntensity * 0.28, 0.0, 0.7);
+    warpedColor = warpedColor * (1.0 - clamp(leaked, 0.0, 0.4));
 
     // clamp >= 0 before ACES (the catalog fit maps negative input to bright)
     let hdrColor = max(warpedColor + bloom, vec3<f32>(0.0));

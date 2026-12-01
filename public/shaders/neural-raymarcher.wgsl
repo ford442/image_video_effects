@@ -3,12 +3,13 @@
 //  Category: advanced-hybrid
 //  Features: audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-29
+//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-29, 2026-11-30
 //  Ideas: marched in-scatter (the discarded layer-march colour lights the fog);
 //         action-potential wavefronts through the march's depth shells;
 //         firing-shell portal (the wavefront shows the marched deeper layer);
 //         depth-crease occlusion (Step-count AO, §12.2E, along the depth-gradient direction);
-//         refractory trough behind the spike; saltatory hop between even depth shells
+//         refractory trough behind the spike; saltatory hop between even depth shells;
+//         front-to-back shell occlusion; myelin sheen on the internodes
 //  A packing: ACES display RGBA (C not read)
 //  Rescue (2026-11-22): audio now comes from plasmaBuffer[0].xyz — HEAD used extraBuffer[0] (engine bass)
 //          raw as a UV offset (ghost images the size of the frame) and extraBuffer[10] (FFT bin 5) as a
@@ -138,6 +139,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var totalWeight: f32 = 0.0;
     var i: i32 = 0;
     var chroma: f32;
+    var transmit: f32 = 1.0;
 
     let _e4 = u.config.z;
     let _e8 = u.config.w;
@@ -192,12 +194,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let sampleDepth = _e151.x;
             let density = exp((-(layerDepth_1) * 1.5));
             let weight = (density * (1.0 + (sampleDepth * 0.5)));
+            // ── Idea (2026-11-30): front-to-back shell occlusion. A nearer shell
+            // spends transmittance, so the deeper shells contribute less.
+            let cover = clamp(weight * 0.22, 0.0, 0.72);
             let _e162 = accumulatedColor;
-            accumulatedColor = (_e162 + (sampleColor * weight));
+            accumulatedColor = (_e162 + (sampleColor * weight * transmit));
             let _e165 = accumulatedDepth;
-            accumulatedDepth = (_e165 + (sampleDepth * weight));
+            accumulatedDepth = (_e165 + (sampleDepth * weight * transmit));
             let _e168 = totalWeight;
-            totalWeight = (_e168 + weight);
+            totalWeight = (_e168 + (weight * transmit));
+            transmit = transmit * (1.0 - cover);
         }
         continuing {
             let _e170 = i;
@@ -274,6 +280,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ao = 1.0 - clamp(occ * 2.0, 0.0, 1.0) * 0.6;
     let finalColor = (shellColor * ao + vec3<f32>(edgeGlow, (edgeGlow * 0.8), (edgeGlow * 0.6)))
         + vec3<f32>(1.0, 0.8, 0.6) * actionPotential;
+    // ── Idea (2026-11-30): myelin sheen. Internodes, the shells that are not
+    // nodes, take a cool grazing sheen from the normal the rim already uses.
+    let myelin = (1.0 - node) * pow(max(1.0 - abs(nrm.z), 0.0), 3.0) * 0.32 * (0.4 + glowAmt);
+    let myelinated = finalColor + vec3<f32>(0.70, 0.78, 0.86) * myelin;
     let fogDensity_1 = u.zoom_params.w;
     let viewDir = vec3<f32>(0.0, 0.0, 1.0);
     let viewDotNormal_1 = dot(viewDir, nrm);
@@ -286,7 +296,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // (baseColor, discarded at HEAD), so deep fog glows with the tunnel.
     let inScatter = baseColor * (0.15 + 0.55 * glowAmt) * (1.0 - fog);
     let fogColor = vec3<f32>(0.02, 0.05, 0.1) + inScatter;
-    let outColor = mix(finalColor, fogColor, (1.0 - fog));
+    let outColor = mix(myelinated, fogColor, (1.0 - fog));
     let displayColor = aces_tonemap(clamp(outColor, vec3<f32>(0.0), vec3<f32>(4.0)));
     let display = vec4<f32>(displayColor, _e284);
     textureStore(writeTexture, vec2<u32>(gid.xy), display);

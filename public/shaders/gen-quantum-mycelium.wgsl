@@ -3,10 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19, 2026-11-29
+//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30
 //  Ideas: septate rings along cylinder axis; neighbor-cell fusion bridges; cytoplasmic streaming granules; melanized wound rim;
 //         clamp-connection hooks beside each septum; compartment-quantized pulse stepping between septa;
-//         apical vesicles at the bridge tip; hyphal sheath on near-miss rays
+//         apical vesicles at the bridge tip; hyphal sheath on near-miss rays;
+//         subapical branch behind the bridge tip; Woronin body on the septum flank
 //  A packing: ACES display RGBA (C unused)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -71,6 +72,8 @@ var<private> g_granule: f32;
 var<private> g_wound: f32;
 var<private> g_compartment: f32;
 var<private> g_vesicle: f32;
+var<private> g_plug: f32;
+var<private> g_plugSeal: f32;
 
 // returns (sdf, septum, threadCenterDist)
 fn map(p: vec3<f32>) -> vec3<f32> {
@@ -141,6 +144,13 @@ fn map(p: vec3<f32>) -> vec3<f32> {
     let dVes = min(dVesA, min(dVesB, dVesC));
     d = smin(d, dVes, radius * 0.25);
     g_vesicle = exp(-max(dVes, 0.0) * 22.0);
+    // ── Idea (2026-11-30): subapical branch. A hypha branches just behind the
+    // growing tip. A short lateral capsule leaves the bridge behind the vesicles.
+    let branchBase = toFace * 0.62;
+    let side = vec3<f32>(-toFace.y, toFace.x, 0.0);
+    let branchDir = side / max(length(side), 1e-4);
+    let dBranch = sdCapsule(q, branchBase, branchBase + branchDir * radius * 3.4, radius * 0.36);
+    d = smin(d, dBranch, radius * 0.28);
 
     // Idea 3 — cytoplasmic streaming: organelle beads flow along the thread
     // axis (q.y) at Pulse Speed and pile up against each septum wall.
@@ -156,6 +166,14 @@ fn map(p: vec3<f32>) -> vec3<f32> {
     // the pointer (HEAD pinned it at world z=5, which the camera left behind).
     let mouseDist = length(bp - g_mouse3D);
     let repulsionSphere = mouseDist - 2.5;
+    // ── Idea (2026-11-30): Woronin body. A bead on the septum flank. It swells,
+    // and the shading seals it dark, when the carve sphere is close.
+    let nearWound = exp(-max(repulsionSphere, 0.0) * 1.6);
+    let plugR = radius * (0.16 + 0.40 * nearWound);
+    let dPlug = length(q - vec3<f32>(radius * 1.2, septY, 0.0)) - plugR;
+    d = smin(d, dPlug, radius * 0.16);
+    g_plug = exp(-max(dPlug, 0.0) * 18.0);
+    g_plugSeal = g_plug * nearWound;
     d = smin(d, repulsionSphere + 2.0, 1.0);
     // Idea 4 — melanized wound: where the sphere cuts a thread (the carve term
     // wins the max), the cut face darkens.
@@ -237,11 +255,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let res = map(p);
         let granule = g_granule;
         let vesicle = g_vesicle;
+        let plug = g_plug;
+        let plugSeal = g_plugSeal;
         let wound = g_wound;
         let compartment = g_compartment;
         let distToThread = res.z;
         let edgeSoftness = max(u.zoom_params.w * 0.5, 0.001);
         alpha = 1.0 - smoothstep(0.0, edgeSoftness, distToThread);
+        alpha = clamp(alpha + plug * 0.15, 0.0, 1.0);
         septumLit = res.y;
 
         let subsurfaceP = p - n * 0.15;
@@ -272,6 +293,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Streaming granules glow through the translucent flesh (SSS-weighted).
         col += vec3<f32>(1.0, 0.72, 0.42) * granule * (0.35 + sss * 1.2) * (1.0 + bass * 0.4);
         col += vec3<f32>(0.95, 0.84, 0.42) * vesicle * (0.45 + sss);
+        col = mix(col, vec3<f32>(0.62, 0.46, 0.22), plug * 0.5);
+        col = mix(col, vec3<f32>(0.10, 0.035, 0.015), plugSeal * 0.85);
         // Melanin: cut faces brown to dark amber with a thin hot rim.
         col = mix(col, vec3<f32>(0.22, 0.10, 0.03) * (0.6 + dif), wound * 0.8);
         col += vec3<f32>(1.0, 0.45, 0.1) * wound * (1.0 - wound) * 1.6;

@@ -119,7 +119,7 @@
     "id": "analog-film-degrade",
     "name": "Analog Film Degrade",
     "url": "/shaders/analog-film-degrade.wgsl",
-    "description": "Vintage film degradation with grain, dust, scratches, color fading, and vignette.",
+    "description": "Vintage film degradation with grain, dust, scratches, color fading, and vignette. Holding the pointer stalls the film in the gate: a burn grows from the press point (emulsion melt warp, blistered char ring, then a white-hot hole showing the lamp). The projector lamp flickers once per 24 fps frame with a breathing light field, riding Fade Amount.",
     "tags": [
       "film",
       "vintage",
@@ -128,7 +128,10 @@
       "scratches",
       "sepia",
       "vignette",
-      "retro"
+      "retro",
+      "burn",
+      "projector",
+      "flicker"
     ],
     "features": [
       "upgraded-rgba",
@@ -4662,7 +4665,7 @@
     "id": "tesseract-fold",
     "name": "Tesseract Fold",
     "url": "shaders/tesseract-fold.wgsl",
-    "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha. The far cell of the hypercube shows as a dim lattice through the near panes, and soldered beads sit where the cames cross.",
+    "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha. The far cell of the hypercube shows as a dim lattice through the near panes, and soldered beads sit where the cames cross. Some panes hold a seed bubble, and odd fold-count faces carry a yellow silver stain.",
     "updated": true,
     "params": [
       {

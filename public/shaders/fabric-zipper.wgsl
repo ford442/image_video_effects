@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Fabric Zipper - Image Effect with Textile and Metal Materials
 //  Category: interactive-mouse
-//  Features: mouse-driven, upgraded-rgba
+//  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-28, 2026-11-09
-//  Ideas: lit 2/1 twill weave (diagonal ribs + warp crowns, frequency = Weave Frequency, slides with each flap); rolled tape lips (opening edges curl back: roll highlight then dark underside, soft contact shadow cast onto the revealed image); interlocking tooth chain (left/right teeth staggered half a pitch, heads mesh across the closed seam, reveal scallop follows the teeth); lit brass/steel hardware (barrel teeth + dome slider, Blinn + Fresnel-Schlick rim §12.2F, contact shadows); twin lockstitch rows following the tape edge; tape bunching at the slider (chevron folds bend the twill and its normal)
+//  Upgraded: 2026-09-28, 2026-11-09, 2026-11-30
+//  Ideas: lit 2/1 twill weave (diagonal ribs + warp crowns, frequency = Weave Frequency, slides with each flap); rolled tape lips (opening edges curl back: roll highlight then dark underside, soft contact shadow cast onto the revealed image); interlocking tooth chain (left/right teeth staggered half a pitch, heads mesh across the closed seam, reveal scallop follows the teeth); lit brass/steel hardware (barrel teeth + dome slider, Blinn + Fresnel-Schlick rim §12.2F, contact shadows); twin lockstitch rows following the tape edge; tape bunching at the slider (chevron folds bend the twill and its normal); swinging pull tab (pendulum on the post hole, bass widens the swing); backlit weave (image glows through the twill grooves, strongest on the tape near the opening, mids lift it)
 //  A packing: display RGBA (post-ACES colour + HEAD fabric/metal transmission alpha); C not read
 // ═══════════════════════════════════════════════════════════════════
 
@@ -223,6 +223,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let twSheen = pow(max(dot(twN, twHalf), 0.0), 24.0) * 0.06 * tw.x;
   fabric_col = fabric_col * (0.35 + 0.75 * twDiff) * twAO + vec3<f32>(0.85, 0.88, 1.0) * twSheen;
 
+  // ── IDEA 8: backlit weave ───────────────────────────────────────
+  // The picture sits behind the cloth, so light leaks through the thread gaps: the twill grooves
+  // (low tw.x) transmit a little of the image, more on the thinner tape near the chain / opening.
+  // Mids (plasmaBuffer[0].y, clamped) lift the transmission by at most +60 %.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  let backImg = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
+  let nearTape = exp(-max(abs(dx) - width, 0.0) / 0.08);
+  let gapT = (1.0 - tw.x) * mix(0.5, 1.0, ribFade) * (0.10 + 0.22 * nearTape) * (1.0 + 0.6 * audio.y);
+  fabric_col = fabric_col + backImg * gapT;
+
   // Add a seam line
   let seam = 1.0 - smoothstep(0.0, 0.005, abs(dx));
   let isSeam = seam * step(0.0, dy) > 0.5;
@@ -313,6 +323,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let teethCov = max(tL.x, tR.x);
   let isTeeth = teethCov > 0.5;
 
+  // ── IDEA 7: swinging pull tab ───────────────────────────────────
+  // A steel tab hangs from the slider's post hole and swings as a pendulum. The phase runs at a fixed
+  // rate; bass (clamped) only widens the swing amplitude (0.07 -> 0.42 rad), so audio never jumps phase.
+  let tSec = u.config.x;
+  let swing = (0.07 + 0.35 * audio.x) * sin(tSec * 2.3) + 0.03 * sin(tSec * 3.7 + 1.1);
+  let cs = cos(swing);
+  let sn = sin(swing);
+  let tabP = vec2<f32>(cs * dx + sn * dy, -sn * dx + cs * dy);           // tab-local: +y hangs down
+  let tabHalfW = mix(0.010, 0.015, clamp((tabP.y - 0.01) / 0.07, 0.0, 1.0));
+  let tabQ = vec2<f32>(abs(tabP.x) - tabHalfW, abs(tabP.y - 0.05) - 0.038);
+  let tabSd = length(max(tabQ, vec2<f32>(0.0))) + min(max(tabQ.x, tabQ.y), 0.0) - 0.004;
+  let tabSlot = length(vec2<f32>(tabP.x * 1.6, max(abs(tabP.y - 0.072) - 0.006, 0.0))) - 0.005;
+  let tabCov = (1.0 - smoothstep(-fe, fe, tabSd)) * smoothstep(-fe, fe, tabSlot);
+  // contact shadow (light from the upper left -> shadow down-right)
+  let tabShP = tabP - vec2<f32>(cs * 0.005 + sn * 0.006, -sn * 0.005 + cs * 0.006);
+  let tabShQ = vec2<f32>(abs(tabShP.x) - tabHalfW, abs(tabShP.y - 0.05) - 0.038);
+  let tabShSd = length(max(tabShQ, vec2<f32>(0.0))) + min(max(tabShQ.x, tabShQ.y), 0.0);
+  final_col = final_col * (1.0 - 0.45 * (1.0 - smoothstep(-0.002, 0.008, tabShSd)) * (1.0 - tabCov));
+  // bevelled plate: the edge band tilts outward; the swing tilts the whole plate about its long axis
+  let bev = 1.0 - smoothstep(-0.006, 0.0, tabSd);
+  let bevDir = vec2<f32>(sign(tabP.x) * step(tabQ.y, tabQ.x), sign(tabP.y - 0.05) * step(tabQ.x, tabQ.y));
+  let bevW = vec2<f32>(cs * bevDir.x - sn * bevDir.y, sn * bevDir.x + cs * bevDir.y);   // back to screen frame
+  let nTab = vec3<f32>(bevW * 0.7 * (1.0 - bev) + vec2<f32>(swing * 0.8, 0.0), 1.0);
+  let tabCol = metalShade(nTab, metal_col * 0.95, STEEL_F0);
+  final_col = mix(final_col, tabCol, tabCov);
+
   // Draw Slider: a lit steel dome with a pull-tab post hole (HEAD: flat grey disc).
   let sA = vec2<f32>(dx, dy) / (SLIDER_R + 0.002);
   let sR2 = dot(sA, sA);
@@ -324,11 +360,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   final_col = mix(final_col, sliderCol, slider_mask);
 
   // Calculate material alpha
-  let materialAlpha = calculateFabricAlpha(tw.x, isSeam, isTeeth || isSlider);
+  let materialAlpha = calculateFabricAlpha(tw.x, isSeam, isTeeth || isSlider || tabCov > 0.5);
 
   // Blend alpha: fabric allows some image through, metal is opaque; thread is a touch more opaque
   var finalAlpha = mix(materialAlpha, 1.0, mask * 0.7);
   finalAlpha = max(finalAlpha, mix(finalAlpha, SEAM_ALPHA, stitchCov * (1.0 - mask)));
+  finalAlpha = max(finalAlpha, METAL_ALPHA * tabCov);
 
   let outCol = vec4<f32>(aces(max(final_col, vec3<f32>(0.0))), finalAlpha);
   textureStore(writeTexture, coord, outCol);

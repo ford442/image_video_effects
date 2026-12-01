@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Astral Kaleidoscope + Morphological Operations
 //  Category: advanced-hybrid
-//  Features: advanced-convolution, upgraded-rgba, depth-aware, mouse-driven
+//  Features: advanced-convolution, upgraded-rgba, depth-aware, mouse-driven, audio-reactive
 //  Complexity: Very High
-//  Upgraded: 2026-11-01
-//  Ideas: radial line structuring element (oriented morphology along the mirror fan); gradient-driven lateral chroma
+//  Upgraded: 2026-11-01, 2026-11-30
+//  Ideas: radial line structuring element (oriented morphology along the mirror fan); gradient-driven lateral chroma; mirror-seam hairlines (dark joint + bass-lit lip); top-hat glints (treble lowers threshold)
 //  A packing: feedback colour + luma in A (read as C colour); ACES display on writeTexture
 //  Chunks From: astral-kaleidoscope.wgsl, conv-morphological-erosion-dilation.wgsl
 //  Created: 2026-04-18
@@ -226,6 +226,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let caMix = smoothstep(0.0, 0.01, caShift) * 0.7;
     color = vec3<f32>(mix(color.r, caR, caMix), color.g, mix(color.b, caB, caMix));
 
+    // ── Idea 4: top-hat glints ──────────────────────────────────────────
+    // The top-hat (colour minus erosion) isolates small bright peaks; it only fed alpha. Peaks above a
+    // threshold now flash as near-white glints in RGB (and so leave short feedback trails). Treble
+    // lowers the threshold so more peaks qualify.
+    let trebA = clamp(plasmaBuffer[0].z, 0.0, 1.0);
+    let topHatPeak = dot(max(topHat, vec3<f32>(0.0)), vec3<f32>(0.299, 0.587, 0.114));
+    let glintThresh = mix(0.18, 0.12, trebA);
+    let glint = smoothstep(glintThresh, glintThresh + 0.12, topHatPeak);
+    color = color + mix(color, vec3<f32>(1.0), 0.6) * glint * 0.8;
+
     // Trails / Feedback
     let prev = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0).rgb;
     let decay = 0.9 + (trails * 0.09);
@@ -233,7 +243,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let feedback_luma = dot(feedback, vec3<f32>(0.299, 0.587, 0.114));
     textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(feedback, feedback_luma));
 
-    let finalCol = mix(color, feedback, 0.5);
+    var finalCol = mix(color, feedback, 0.5);
+
+    // ── Idea 3: mirror-seam hairlines ───────────────────────────────────
+    // The folded angle `a` is 0 / segmentAngle/2 exactly on the mirrors' edges. A real mirror
+    // kaleidoscope shows each joint: a thin dark seam with a bright reflected lip just beside it.
+    // Pixel distance to the nearest seam is arc length a * r in screen pixels. Bass lights the lip.
+    // Applied after the feedback store: the mirrors are fixed glass, so they do not smear into trails.
+    let bassA = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let seamPx = min(a, segmentAngle * 0.5 - a) * r * dims.y;
+    let seamCore = 1.0 - smoothstep(0.0, 1.2, seamPx);
+    let seamLip = exp(-pow((seamPx - 2.2) / 1.1, 2.0));
+    let seamFade = smoothstep(0.02, 0.08, r);
+    finalCol = finalCol * (1.0 - 0.6 * seamCore * seamFade) + vec3<f32>(0.9, 0.95, 1.0) * seamLip * seamFade * (0.18 + 0.35 * bassA);
+
 
     // Top-hat alpha for sparkle highlights
     let topHatLuma = dot(topHat, vec3<f32>(0.299, 0.587, 0.114));

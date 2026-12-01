@@ -3,9 +3,9 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-08-02 (Algorithmist — swarm b26), 2026-09-21, 2026-11-22, 2026-11-29
+//  Upgraded: 2026-08-02 (Algorithmist — swarm b26), 2026-09-21, 2026-11-22, 2026-11-29, 2026-11-30
 //  Ideas: Hann-windowed DFT; DFT phase -> glow hue; DC-detrended DFT; Parseval spectral-purity gate;
-//         per-channel spectrum tint
+//         per-channel spectrum tint; second-harmonic coefficient; zero-crossing tick
 //  A packing: display RGBA (A = writeTexture). The ring holds this shader's OUTPUTS, so the analysis sees its own glow.
 //  Rescue (2026-11-22): static pixels leaked into the response (DC is inside the Hann mainlobe at the default frequency, so a still
 //    bright background glowed and the lens lit it into a blob) — fixed by Idea 3; per-region FFT voices read plasmaBuffer[1..8], which the
@@ -154,10 +154,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let w0 = 0.5 - 0.5 * cos(TAU * 0.5 / fN);
   var realAcc = current.rgb * w0;   // cos(0) = 1
   var imagAcc = vec3<f32>(0.0);     // sin(0) = 0
+  var realH = current.rgb * w0;     // octave bin, same window, cos(0) = 1
+  var imagH = vec3<f32>(0.0);
   var sumW = w0;
   var meanAcc = current.rgb * w0;
   var cosAcc  = w0;
   var sinAcc  = 0.0;
+  var cosH = w0;
+  var sinH = 0.0;
   let curL    = dot(current.rgb, LUMA);
   var powAcc  = w0 * curL * curL;   // Σw·L² for the windowed variance (Idea 4)
 
@@ -170,6 +174,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let sw    = w * sin(TAU * freq * t);
     realAcc += hist.rgb * cw;
     imagAcc += hist.rgb * sw;
+    let cwH = w * cos(TAU * freq * 2.0 * t);
+    let swH = w * sin(TAU * freq * 2.0 * t);
+    realH += hist.rgb * cwH;
+    imagH += hist.rgb * swH;
+    cosH += cwH;
+    sinH += swH;
     meanAcc += hist.rgb * w;
     let histL = dot(hist.rgb, LUMA);
     powAcc  += w * histL * histL;
@@ -189,6 +199,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let meanC = meanAcc / max(sumW, 1e-4);
   realAcc = realAcc - meanC * cosAcc;
   imagAcc = imagAcc - meanC * sinAcc;
+  // ── Idea (2026-11-30): second harmonic. Same taps, same detrend, at 2× the tuned frequency.
+  realH = realH - meanC * cosH;
+  imagH = imagH - meanC * sinH;
 
   // ── Idea 4: Parseval spectral-purity gate ─────────────────────────
   // One bin says how much energy sits at f, not how much of this pixel's change IS f.
@@ -279,8 +292,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let drive = min(glowBright * voiceBoost, driveMax);
 
   // Emitted-light tone map (P-ACES b): only the glow is compressed, the photo path is untouched.
+  let harmL = length(vec2<f32>(dot(realH, LUMA), dot(imagH, LUMA))) * invW;
+  let harmShare = harmL / max(harmL + energy, 1e-4);
+  let harmLive = harmShare * (1.0 - smoothstep(0.20, 0.46, freq));
   let glowHueRgb = mix(vec3<f32>(0.55), hue2rgb(phaseHue), mix(0.25, 1.0, glowTone));   // Idea 4: saturation = purity
-  let glowColor = aces(max(glowHueRgb * spectrumTint * energyFocused * drive, vec3<f32>(0.0)));
+  let glowOctave = mix(glowHueRgb, glowHueRgb * vec3<f32>(0.62, 0.84, 1.0), harmLive * glowTone);
+  // ── Idea (2026-11-30): zero-crossing tick. Phase ±1/4 is the axis crossing of the tone.
+  let tick = exp(-abs(abs(phase) - 0.25) * 40.0) * smoothstep(0.03, 0.09, energy) * glowTone;
+  let glowMarked = mix(glowOctave, vec3<f32>(dot(glowOctave, LUMA)), tick * 0.85);
+  let tickAdd = vec3<f32>(0.85, 0.92, 1.0) * tick * 0.12 * min(drive, 1.4);
+  let glowColor = aces(max(glowMarked * spectrumTint * energyFocused * drive + tickAdd, vec3<f32>(0.0)));
 
   // Composite: base + glow
   let base   = current.rgb * baseBlend;

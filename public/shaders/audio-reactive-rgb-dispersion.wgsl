@@ -5,8 +5,8 @@
 //  Complexity: Medium
 //  Created: 2026-05-23
 //  By: copilot / P6 audio bridge
-//  Upgraded: 2026-10-05, 2026-11-01, 2026-11-22
-//  Ideas: bandwidth rainbow (spectral spread → 5-tap wavelength smear); lateral vs transverse CA by band balance; Cauchy tap spacing (§12.2F); edge-weighted falloff; highlight-gated blue defocus (longitudinal CA / purple fringing); r³ lateral CA profile (Brown–Conrady k₁, §12.2B)
+//  Upgraded: 2026-10-05, 2026-11-01, 2026-11-22, 2026-11-30
+//  Ideas: bandwidth rainbow (spectral spread → 5-tap wavelength smear); lateral vs transverse CA by band balance; Cauchy tap spacing (§12.2F); edge-weighted falloff; highlight-gated blue defocus (longitudinal CA / purple fringing); r³ lateral CA profile (Brown–Conrady k₁, §12.2B); emission-line ghost (a peaky spectrum's dominant bin images as a monochrome copy at its wavelength); secondary spectrum (mid-heavy sound splits green against magenta, an achromat's residual CA)
 //  A packing: display RGBA (passthrough grade, no ACES)
 //
 //  Chromatic (RGB) dispersion whose offset magnitudes and direction are
@@ -23,6 +23,11 @@
 //  Rescue (2026-11-22): linear fringe / edge probe were uv-space offsets, so
 //  on a non-square canvas the fringe was anisotropic (16:9: vertical 0.56×
 //  horizontal); now px offsets are equal in every direction. Square: unchanged.
+//
+//  2026-11-30: a tonal (peaky) spectrum adds a monochrome "emission line"
+//  ghost at the peak bin's wavelength, and mid-heavy sound turns the R/B split
+//  into an achromat's green/magenta secondary spectrum. Audio stays on the FFT
+//  bins (plasmaBuffer[0] repeats extraBuffer[0..2], so it is not read).
 //
 //  extraBuffer layout (relevant slots):
 //    [0]  bass,  [1] mid,  [2] treble
@@ -55,6 +60,9 @@ struct Spectrum {
   energy:   f32,   // mean bin magnitude
   spread:   f32,   // spectral bandwidth (2nd central moment, sqrt), 0..~0.5
   balance:  f32,   // bass share of (bass + treble) band energy, 0..1
+  crest:    f32,   // peak bin / mean bin (1 = flat spectrum)        (2026-11-30 A)
+  peakFreq: f32,   // normalised frequency of the peak bin, 0..1     (2026-11-30 A)
+  midShare: f32,   // mid-band mean / (bass + mid + treble means)    (2026-11-30 B)
 };
 
 /// One pass over bins [0..127]: centroid, energy, spread and band balance.
@@ -65,6 +73,8 @@ fn analyseSpectrum() -> Spectrum {
   var totalPower  = 0.0;
   var bassPower   = 0.0;
   var treblePower = 0.0;
+  var peakMag     = 0.0;
+  var peakFreq    = 0.5;
   for (var i = 0u; i < 128u; i++) {
     let mag  = fftBin(i);
     let freq = f32(i) / 127.0;   // normalised frequency 0..1
@@ -73,15 +83,22 @@ fn analyseSpectrum() -> Spectrum {
     totalPower  += mag;
     if (i < 16u) { bassPower += mag; }
     if (i >= 48u) { treblePower += mag; }
+    peakFreq = select(peakFreq, freq, mag > peakMag);
+    peakMag  = max(peakMag, mag);
   }
   var sp: Spectrum;
   sp.energy = totalPower / 128.0;
+  sp.crest = 1.0;
+  sp.peakFreq = 0.5;
+  sp.midShare = 0.0;
   if (totalPower < 0.001) {   // silence fallback
     sp.centroid = 0.5;
     sp.spread = 0.0;
     sp.balance = 0.0;
     return sp;
   }
+  sp.crest = peakMag / max(sp.energy, 1e-4);
+  sp.peakFreq = peakFreq;
   let c = clamp(weightedSum / totalPower, 0.0, 1.0);
   sp.centroid = c;
   sp.spread = sqrt(max(weightedSq / totalPower - c * c, 0.0));
@@ -89,6 +106,8 @@ fn analyseSpectrum() -> Spectrum {
   let bassMean = bassPower / 16.0;
   let trebleMean = treblePower / 80.0;
   sp.balance = bassMean / max(bassMean + trebleMean, 1e-4);
+  let midMean = max(totalPower - bassPower - treblePower, 0.0) / 32.0;   // bins 16..47
+  sp.midShare = midMean / max(bassMean + midMean + trebleMean, 1e-4);
   return sp;
 }
 
@@ -236,6 +255,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   }
   let fringeGate = smoothstep(0.6, 0.9, reachL) * smoothstep(0.35, 0.75, reachL - luma(anchor.rgb));
   smeared.b = mix(smeared.b, wideB / wideW, fringeGate);
+
+  // ── Idea 2026-11-30 A: emission-line ghost ─────────────────────────────
+  // A prism images a line source as a monochrome copy of the scene at that
+  // line's wavelength. A tonal spectrum (one bin well above the mean: crest
+  // 3..8) is such a line; its bin frequency picks λ with the centroid's own
+  // mapping (bass → red end, treble → blue end). One extra tap at that λ's
+  // Cauchy-spaced offset, tinted by the channel responses at λ. Only the
+  // ghost's luma CONTRAST against the undisplaced image is added (a copy laid
+  // over itself is invisible on flat areas), so it shows as coloured echo edges
+  // and never grades the frame. Flat / broadband spectrum → crest ≈ 1 → off.
+  let lineAmt  = smoothstep(3.0, 8.0, spec.crest) * 0.6 * step(1e-6, spanS);
+  let lineLam  = spec.peakFreq;
+  let lineUV   = clamp(uv + axis * wavelengthOffset(cauchyLambda(lineLam), redAmt, blueAmt), vec2<f32>(0.001), vec2<f32>(0.999));
+  let lineTap  = textureSampleLevel(readTexture, u_sampler, lineUV, 0.0).rgb;
+  let lineTint = channelResponse(lineLam, 0.22);
+  let lineN    = lineTint / max(max(lineTint.r, max(lineTint.g, lineTint.b)), 1e-4);
+  smeared = max(smeared + lineN * ((luma(lineTap) - luma(anchor.rgb)) * lineAmt), vec3<f32>(0.0));
+
+  // ── Idea 2026-11-30 B: secondary spectrum (green / magenta) ────────────
+  // A colour-corrected (achromatic) lens brings red and blue to one focus; its
+  // residual "secondary spectrum" splits green against magenta instead. When
+  // the mid band carries most of the energy (mid share 0.3..0.55; flat = ⅓),
+  // green leaves the anchor and moves half the R/B span along the axis while
+  // red and blue pull partway back together toward the green-free anchor.
+  let secAmt  = smoothstep(0.3, 0.55, spec.midShare) * step(1e-6, spanS);
+  let greenUV = clamp(uv + axis * (0.5 * spanS), vec2<f32>(0.001), vec2<f32>(0.999));
+  let greenT  = textureSampleLevel(readTexture, u_sampler, greenUV, 0.0).g;
+  smeared = vec3<f32>(mix(smeared.r, anchor.r, 0.5 * secAmt), mix(smeared.g, greenT, secAmt), mix(smeared.b, anchor.b, 0.5 * secAmt));
 
   let dispersed = vec4<f32>(smeared, anchor.a);      // semantic alpha = input alpha
   let output    = mix(dispersed, anchor, u.zoom_params.w);

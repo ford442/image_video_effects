@@ -1,13 +1,14 @@
 // ═══════════════════════════════════════════════════════════════════
 //  vortex-warp-coupled
 //  Category: advanced-hybrid
-//  Features: vortex-warp, fluid-simulation, mouse-driven, temporal
+//  Features: vortex-warp, fluid-simulation, mouse-driven, temporal, audio-reactive
 //  Complexity: Very High
 //  Chunks From: vortex-warp, mouse-fluid-coupling
 //  Created: 2026-04-18
-//  Upgraded: 2026-11-09
+//  Upgraded: 2026-11-09, 2026-11-30
 //  Ideas: vorticity confinement (§12.2D); dye meniscus lens (§12.2F thickness-gradient refraction);
-//         cursor-motion dye wake + flow carry (the fluid now reaches the picture without clicks)
+//         cursor-motion dye wake + flow carry (the fluid now reaches the picture without clicks);
+//         Rankine funnel depression (bass deepens); azimuthal streamline smear (mids lengthen)
 //  A packing: raw sim state (vel.x, vel.y, curl, dens); texels (0,0)/(1,0) are NOT fluid — cursor-track state
 //             [mouse, fract(time), 0.7371] / [smoothed cursor velocity, 0, 0.7371], read back through C
 //  By: Agent CB-15 — Visual Effects & Distortion Enhancer
@@ -221,6 +222,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var finalUV = uv;
   var distortionMag = 0.0;
   var percent = 0.0;
+  var arcAngle = 0.0;
+  var rotSq = vec2<f32>(0.0);
+  // Audio (plasmaBuffer[0] = bass, mids, treble), clamped so a hot bus cannot blow the bounds below.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
 
   if (dist < radius) {
     percent = (radius - dist) / radius;
@@ -239,7 +244,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     );
     let rotatedDiff = vec2<f32>(rotatedSquareDiff.x / aspect, rotatedSquareDiff.y);
     finalUV = mousePos + rotatedDiff;
+    rotSq = rotatedSquareDiff;
+    arcAngle = totalAngle;
   }
+
+  // ── Idea 4: Rankine funnel depression ───────────────────────────────
+  // A real free-surface vortex dips in its core (pressure drop ~ rotation^2). Surface h(r) = -D*Omega*(1-r/R)^2
+  // inside the warp radius; its radial slope refracts the sample toward the core (the funnel magnifies) and shades
+  // the funnel wall against a light from the upper-left. Bass deepens the funnel (bounded, x1.9 at full bass).
+  let omegaRot = clamp(abs(strengthBase) * 0.2 + twistBase * 0.1 + fluidVortexStrength * 0.5, 0.0, 2.0);
+  let funnelD = 0.06 * omegaRot * (1.0 + 0.9 * audio.x);
+  let slope = 2.0 * funnelD * percent / radius;            // dh/dr, >= 0 (surface rises outward)
+  let rDir = select(vec2<f32>(0.0), diffAspect / max(dist, 1e-5), dist > 1e-4);
+  let funnelRefract = -rDir * slope * 0.08 * vec2<f32>(1.0 / aspect, 1.0);
+  finalUV = finalUV + funnelRefract;
+  let funnelShade = clamp(1.0 + dot(-rDir * slope, normalize(vec2<f32>(-1.0, -1.0))) * 0.9, 0.6, 1.4);
 
   // ── Idea 2: dye meniscus lens (§12.2F) ──────────────────────────────
   // A film of dye is a lens at its edge: the picture bends along the thickness gradient (down-gradient of the
@@ -252,11 +271,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let blurAmount = dens * 0.02;
   // The fluid velocity also carries the photo itself (small, bounded: |vel| <= 0.707 -> <= 0.03 uv).
   let blurUV = finalUV + vel * (blurAmount * 5.0 + FLOW_CARRY) + meniscus;
-  let warpedSample = textureSampleLevel(readTexture, u_sampler, blurUV, 0.0);
+  var warpedSample = textureSampleLevel(readTexture, u_sampler, blurUV, 0.0);
+
+  // ── Idea 5: azimuthal streamline smear ──────────────────────────────
+  // Rotating flow smears the picture along its own streamlines: 4 taps walking back along the rotation arc, arc
+  // length ~ the local angular deflection the twirl already computed. Mids lengthen the arc (bounded, x1.8).
+  if (percent > 0.0) {
+    let smearOff = blurUV - finalUV;
+    // capped at 0.45 rad (0.81 at full mids) so the 4 taps never separate into discrete ghost plates on a hard twirl; a per-pixel
+    // stratified jitter turns the remaining tap spacing into fine grain instead of steps.
+    let arc = clamp(arcAngle * 0.5, -0.45, 0.45) * (1.0 + 0.8 * audio.y);
+    let jit = hash12(vec2<f32>(global_id.xy)) - 0.5;
+    var acc = warpedSample;
+    for (var k: i32 = 1; k <= 4; k = k + 1) {
+      let a = -arc * (f32(k) + jit) * 0.25;
+      let sa = sin(a);
+      let ca = cos(a);
+      let rq = vec2<f32>(rotSq.x * ca - rotSq.y * sa, rotSq.x * sa + rotSq.y * ca);
+      let tuv = mousePos + vec2<f32>(rq.x / aspect, rq.y) + funnelRefract + smearOff;
+      acc = acc + textureSampleLevel(readTexture, u_sampler, tuv, 0.0);
+    }
+    warpedSample = acc * 0.2;
+  }
 
   // Color absorption
   let fluidTint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(1.0, 0.85, 0.6), dens * 0.5);
-  let tinted = warpedSample.rgb * fluidTint;
+  let tinted = warpedSample.rgb * fluidTint * funnelShade;
 
   // Specular highlight
   var specular = 0.0;

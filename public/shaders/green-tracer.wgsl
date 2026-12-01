@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Green Tracer World
 //  Category: artistic
-//  Features: audio-reactive, temporal, upgraded-rgba
+//  Features: audio-reactive, mouse-driven, temporal, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: phosphor persist from exact C; edge-only trail; phosphor strike color; phosphor bloom
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-11-30
+//  Ideas: phosphor persist from exact C; edge-only trail; phosphor strike color; phosphor bloom; light pen (held pointer writes the picture into the phosphor); storage-mode clicks (variable-persistence discs that freeze traces, then relax)
 //  A packing: trail RGB in A.rgb (not tonemapped). A.a is coverage. ACES on writeTexture
 // ═══════════════════════════════════════════════════════════════════
 
@@ -59,9 +59,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let edgeGate = smoothstep(0.02, 0.18, edge);
     let isMoving = f32(motion > motionThresh);
 
+    // ── Idea 4: storage-mode clicks ─────────────────────────────────
+    // A click switches a disc around it into storage-scope persistence (fade ≈ 0.9995, traces
+    // freeze in place); the disc relaxes back to normal persistence over 4 s.
+    let aspect = resolution.x / resolution.y;
+    var storage = 0.0;
+    let rippleCount = min(u32(u.config.y), 50u);
+    for (var i = 0u; i < rippleCount; i = i + 1u) {
+        let r = u.ripples[i];
+        let age = time - r.z;
+        if (r.z > 0.0 && age >= 0.0 && age < 4.0) {
+            let dr = length((uv - r.xy) * vec2<f32>(aspect, 1.0));
+            storage = max(storage, (1.0 - age / 4.0) * (1.0 - smoothstep(0.08, 0.12, dr)));
+        }
+    }
+
     // Phosphor persist from exact C, fade from trailLen.
-    var trail = prev.rgb * mix(trailFade, mix(trailFade, 0.999, edgeGate), 0.55);
+    let baseFade = mix(trailFade, mix(trailFade, 0.999, edgeGate), 0.55);
+    var trail = prev.rgb * mix(baseFade, 0.9995, storage);
     trail = mix(trail, mix(trail, src.rgb, 0.1 + trailLen * 0.15), isMoving);
+
+    // ── Idea 3: light pen ───────────────────────────────────────────
+    // While the pointer is held the beam excites the phosphor under a small aspect-correct
+    // spot: the picture there (green-biased) is written into the stored trail, so a drag
+    // leaves glowing strokes that decay through the persistence above.
+    let mouse = u.zoom_config.yz;
+    let penD = (uv - mouse) * vec2<f32>(aspect, 1.0);
+    let pen = step(0.5, u.zoom_config.w) * exp(-dot(penD, penD) / (0.02 * 0.02));
+    let excitation = src.rgb * 1.3 + vec3<f32>(0.05, 0.35, 0.08);
+    trail = mix(trail, excitation, pen * 0.5);
 
     let greenWorld = mix(src.rgb, vec3<f32>(0.1, 1.0, 0.2), greenTint);
     let glow = glowInt * smoothstep(0.0, 0.1, motion) * edge * (1.0 + bass * 0.25);
@@ -71,7 +97,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // ── Idea 1: phosphor strike color ───────────────────────────────
     // P43 strikes yellow-green on a fresh edge and rests as deep green.
     // The stored trail stays the image persist; only the display is tinted.
-    let freshness = smoothstep(motionThresh, motionThresh + 0.12, motion) * edgeGate;
+    // The pen is a fresh strike too, so its stroke flashes yellow-green before resting green.
+    let freshness = max(smoothstep(motionThresh, motionThresh + 0.12, motion) * edgeGate, pen);
     let trailGain = mix(vec3<f32>(0.42, 0.92, 0.58), vec3<f32>(1.2, 1.05, 0.38), freshness);
 
     // ── Idea 2: phosphor bloom ──────────────────────────────────────

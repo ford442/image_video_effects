@@ -2,7 +2,7 @@
   "id": "boids-rgba-ecosystem",
   "name": "Boids RGBA Ecosystem",
   "url": "shaders/boids-rgba-ecosystem.wgsl",
-  "description": "Boids-inspired flow-field flocking combined with continuous multi-species ecosystem simulation. RGBA channels store species densities that advect, flock, and compete. Species 1 (flockers) and Species 2 (predators) consume resources, produce toxins, and exhibit emergent flocking behavior through neighborhood vector fields.",
+  "description": "Boids-inspired flow-field flocking combined with continuous multi-species ecosystem simulation. RGBA channels store species densities that advect, flock, and compete. Species 1 (flockers) and Species 2 (predators) consume resources, produce toxins, and exhibit emergent flocking behavior through neighborhood vector fields. Predator concentrations send murmuration agitation bands rolling through the flock (deeper on bass), and the resource meadow is lit as a relief so grazed furrows read.",
   "tags": [
     "boids",
     "flocking",
@@ -20,6 +20,7 @@
     "mouse-driven",
     "temporal",
     "rgba-state-machine",
+    "audio-reactive",
     "upgraded-rgba"
   ],
   "params": [

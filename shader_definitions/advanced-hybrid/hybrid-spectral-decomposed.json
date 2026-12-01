@@ -2,7 +2,7 @@
   "id": "hybrid-spectral-decomposed",
   "name": "Hybrid Spectral Decomposed",
   "url": "shaders/hybrid-spectral-decomposed.wgsl",
-  "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ.",
+  "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ. The high band trails one step along its sort axis, and energy past the sort threshold folds back into a darker base.",
   "features": [
     "advanced-hybrid",
     "pixel-sorting",
