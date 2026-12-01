@@ -2,7 +2,7 @@
   "id": "gen-biomechanical-hive-julia",
   "name": "Biomechanical Hive Julia",
   "url": "shaders/gen-biomechanical-hive-julia.wgsl",
-  "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence.",
+  "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence. A peristaltic contraction ring travels down the tunnel and squeezes the chitin (bass deepens it), and thin membrane lets the cores' light glow through (mids brighten it).",
   "tags": [
     "biomechanical",
     "fractal",
@@ -16,7 +16,8 @@
     "mouse-driven",
     "raymarched",
     "temporal",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
   "params": [
     {

@@ -3,8 +3,8 @@
 //  Category: post-processing
 //  Features: audio-reactive, fft-bins, frequency-coupled, pyramid, depth-aware
 //  Complexity: Medium
-//  Upgraded: 2026-09-28, 2026-11-01, 2026-11-22
-//  Ideas: depth-routed bands (near takes the fine boost, far takes gentle coarse softening); per-band chroma split (coarse halos warm, fine edges cool); anisotropic fine gate; anti-halo envelope (§12.2A); across-edge fine band (oriented DoG: dominant H/V response where the gate fires); pitch-slid pyramid scales (intra-band spectral centroid slides each band's blur step)
+//  Upgraded: 2026-09-28, 2026-11-01, 2026-11-22, 2026-11-30
+//  Ideas: depth-routed bands (near takes the fine boost, far takes gentle coarse softening); per-band chroma split (coarse halos warm, fine edges cool); anisotropic fine gate; anti-halo envelope (§12.2A); across-edge fine band (oriented DoG: dominant H/V response where the gate fires); pitch-slid pyramid scales (intra-band spectral centroid slides each band's blur step); fine-band coring (noise dead-zone on the added fine detail); midtone clarity weighting (coarse/mid boost peaks at mid-grey, eased in shadows and highlights)
 //  A packing: display RGBA (enhanced photo, source alpha); C is not read back
 // ═══════════════════════════════════════════════════════════════════
 //  Created: 2026-05-23  By: copilot / P6 audio bridge
@@ -28,6 +28,12 @@
 //  slides that band's blur step (±30 %, ×1 at silence / flat spectrum) so
 //  higher pitch inside a band means finer spatial detail. The fine level takes
 //  the dominant directional DoG on oriented structure (across the edge).
+//
+//  2026-11-30: the added fine detail is cored (sub-threshold texture/noise is
+//  not amplified), and the coarse/mid boosts are weighted toward the midtones
+//  of the coarse base like a "clarity" control. Audio stays on the FFT bins:
+//  plasmaBuffer[0] carries the same bass/mid/treble the engine already puts in
+//  extraBuffer[0..2] alongside these bins, so it is not read.
 //
 //  No ACES: this is a detail enhancer for photos; a filmic curve would
 //  regrade every image's tones, so `upgraded-rgba` is not claimed.
@@ -225,11 +231,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let fineRoute  = mix(1.0, 0.5 + near, conf);
   let farSoften  = conf * (1.0 - smoothstep(0.0, 0.5, near)) * 0.35;
 
-  let gainCoarse = bassGain   + floorCoarse;
-  let gainMid    = midGain    + floorMid;
+  // ── Idea 2026-11-30 B: midtone clarity weighting ───────────────────────
+  // A local-contrast "clarity" boost is weighted to the midtones: pushing
+  // coarse/mid detail in deep shadow crushes it, in near-white it clips into
+  // halos. w = 4L(1−L) of the coarse base: ×0.55 at L = 0 / 1, ×1.15 at L = ½.
+  let baseL      = clamp(luma(blur2.color.rgb), 0.0, 1.0);
+  let clarityW   = mix(0.55, 1.15, 4.0 * baseL * (1.0 - baseL));
+  let gainCoarse = (bassGain   + floorCoarse) * clarityW;
+  let gainMid    = (midGain    + floorMid)    * clarityW;
   // ── Idea: anisotropic fine gate (gate computed above)
   // The fine gain quiets isotropic regions; the treble slider still sets the ceiling.
-  let gainFine   = (trebleGain + floorFine) * fineRoute * mix(0.4, 1.0, edgeGate);
+  // ── Idea 2026-11-30 A: fine-band coring ────────────────────────────────
+  // Classic sharpener coring: fine detail whose |luma| is below the noise
+  // dead-zone (sensor grain, JPEG mush, smooth gradients) gets no extra gain;
+  // real edges pass in full. Only the GAIN is cored, so gain 0 = original.
+  let fineMag    = abs(luma(levelFine.rgb));
+  let coreMask   = smoothstep(0.004, 0.02, fineMag);
+  let gainFine   = (trebleGain + floorFine) * fineRoute * mix(0.4, 1.0, edgeGate) * coreMask;
 
   // Reconstruct with audio-driven amplitudes
   let enhanced = blur2.color

@@ -1,12 +1,12 @@
 // ═══════════════════════════════════════════════════════════════════
 //  cyber-organic-ecosystem
 //  Category: advanced-hybrid
-//  Features: mouse-driven, temporal, rgba-state-machine, organic, upgraded-rgba
+//  Features: mouse-driven, temporal, rgba-state-machine, organic, audio-reactive, upgraded-rgba
 //  Complexity: Very High
 //  Chunks From: cyber-organic.wgsl, alpha-multi-state-ecosystem.wgsl
 //  Created: 2026-04-18
-//  Upgraded: 2026-10-31
-//  Ideas: scanner-beam inoculation; warped tissue and rim refraction; isotropic 9-point Laplacian (§12.2D)
+//  Upgraded: 2026-10-31, 2026-11-30
+//  Ideas: scanner-beam inoculation; warped tissue and rim refraction; isotropic 9-point Laplacian (§12.2D); phosphor afterglow trail (bass); quantised sensor readout (treble)
 //  A packing: raw (s1, s2, resourceLevel, toxin)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -213,7 +213,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mDist = length(distVec);
   let mouseMask = smoothstep(revealRadius, revealRadius * 0.8, mDist);
 
-  let reveal = clamp(mouseMask + finalScanMask, 0.0, 1.0);
+  // ── Idea 4: phosphor afterglow — the beam's reveal persists and decays behind it (stateless:
+  // wrapped distance behind scanPos). Bass lengthens and brightens the persistence (bounded).
+  let audio = plasmaBuffer[0].xyz;
+  let bass = clamp(audio.x, 0.0, 1.0);
+  let treble = clamp(audio.z, 0.0, 1.0);
+  let behind = fract(scanPos - uv.x);
+  let glowLen = 0.07 + 0.13 * bass;
+  let afterglow = exp(-behind / glowLen) * smoothstep(0.0, 0.01, behind) * (0.45 + 0.3 * bass)
+                * step(0.001, scanSpeed);
+  let reveal = clamp(mouseMask + finalScanMask + afterglow, 0.0, 1.0);
+
+  // ── Idea 5: quantised sensor readout — where only the scanner (not the lens) reveals, the
+  // tissue reads as the scanner's digitised output: posterised levels and a row raster.
+  // Treble raises the raster contrast (bounded).
+  let scanOnly = clamp(finalScanMask * 2.0 + afterglow, 0.0, 1.0) * (1.0 - mouseMask);
+  let levels = 4.0;
+  let quant = floor(ecosystemColor * levels + 0.5) / levels;
+  let rowDim = select(1.0, 0.62 - 0.25 * treble, (gid.y & 1u) == 1u);
+  ecosystemColor = mix(ecosystemColor, quant * rowDim, scanOnly);
 
   // Digital grid overlay on edge
   let grid = step(0.98, fract(uv.x * 50.0)) + step(0.98, fract(uv.y * 50.0 * aspect));

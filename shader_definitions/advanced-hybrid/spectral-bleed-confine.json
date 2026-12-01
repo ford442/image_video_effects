@@ -2,13 +2,14 @@
   "id": "spectral-bleed-confine",
   "name": "Spectral Bleed Confine",
   "url": "shaders/spectral-bleed-confine.wgsl",
-  "description": "Spectral Bleed Confine",
+  "description": "Spectral Bleed Confine. Wall pressure splits confined edges into R|B fringes (mids widen them); the rim glow beads and crawls along the edge like a kinking plasma column (bass raises bead contrast).",
   "tags": [
     "advanced hybrid"
   ],
   "features": [
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
   "params": [
     {

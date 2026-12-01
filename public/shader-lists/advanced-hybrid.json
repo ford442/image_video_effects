@@ -515,7 +515,7 @@
     "id": "astral-kaleidoscope-morph",
     "name": "Astral Kaleidoscope + Morphological",
     "url": "shaders/astral-kaleidoscope-morph.wgsl",
-    "description": "Kaleidoscope followed by morphological erosion and dilation. A radial line structuring element streaks bright edges along the mirrors, the morphological gradient halos the segments, and lateral chroma fringing appears only where the gradient is strong.",
+    "description": "Kaleidoscope followed by morphological erosion and dilation. A radial line structuring element streaks bright edges along the mirrors, the morphological gradient halos the segments, and lateral chroma fringing appears only where the gradient is strong. The mirror joints show as thin dark seams with a bright lip (bass lights it), and top-hat peaks flash as glints (treble lets more peaks through).",
     "tags": [
       "kaleidoscope",
       "morphological",
@@ -530,7 +530,8 @@
       "upgraded-rgba",
       "depth-aware",
       "temporal",
-      "randomization-safe"
+      "randomization-safe",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -1358,7 +1359,7 @@
     "id": "boids-rgba-ecosystem",
     "name": "Boids RGBA Ecosystem",
     "url": "shaders/boids-rgba-ecosystem.wgsl",
-    "description": "Boids-inspired flow-field flocking combined with continuous multi-species ecosystem simulation. RGBA channels store species densities that advect, flock, and compete. Species 1 (flockers) and Species 2 (predators) consume resources, produce toxins, and exhibit emergent flocking behavior through neighborhood vector fields.",
+    "description": "Boids-inspired flow-field flocking combined with continuous multi-species ecosystem simulation. RGBA channels store species densities that advect, flock, and compete. Species 1 (flockers) and Species 2 (predators) consume resources, produce toxins, and exhibit emergent flocking behavior through neighborhood vector fields. Predator concentrations send murmuration agitation bands rolling through the flock (deeper on bass), and the resource meadow is lit as a relief so grazed furrows read.",
     "tags": [
       "boids",
       "flocking",
@@ -1376,6 +1377,7 @@
       "mouse-driven",
       "temporal",
       "rgba-state-machine",
+      "audio-reactive",
       "upgraded-rgba"
     ],
     "params": [
@@ -2879,7 +2881,7 @@
     "id": "cyber-organic-ecosystem",
     "name": "Cyber Organic Ecosystem",
     "url": "shaders/cyber-organic-ecosystem.wgsl",
-    "description": "Scans the image to reveal a living multi-species RGBA ecosystem beneath. The scanner beam inoculates fresh life and nutrients, organic FBM warp bends veins and refracts the reveal rim, and mouse nurtures the colony.",
+    "description": "Scans the image to reveal a living multi-species RGBA ecosystem beneath. The scanner beam inoculates fresh life and nutrients, organic FBM warp bends veins and refracts the reveal rim, and mouse nurtures the colony. The scan beam leaves a phosphor afterglow (longer on bass) shown as a quantised, row-rastered sensor readout (treble raises raster contrast).",
     "tags": [
       "mouse-driven",
       "temporal",
@@ -2891,6 +2893,7 @@
       "temporal",
       "rgba-state-machine",
       "organic",
+      "audio-reactive",
       "upgraded-rgba"
     ],
     "params": [
@@ -5570,7 +5573,7 @@
     "id": "gen-biomechanical-hive-julia",
     "name": "Biomechanical Hive Julia",
     "url": "shaders/gen-biomechanical-hive-julia.wgsl",
-    "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence.",
+    "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence. A peristaltic contraction ring travels down the tunnel and squeezes the chitin (bass deepens it), and thin membrane lets the cores' light glow through (mids brighten it).",
     "tags": [
       "biomechanical",
       "fractal",
@@ -5584,7 +5587,8 @@
       "mouse-driven",
       "raymarched",
       "temporal",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -9435,13 +9439,14 @@
     "id": "spectral-bleed-confine",
     "name": "Spectral Bleed Confine",
     "url": "shaders/spectral-bleed-confine.wgsl",
-    "description": "Spectral Bleed Confine",
+    "description": "Spectral Bleed Confine. Wall pressure splits confined edges into R|B fringes (mids widen them); the rim glow beads and crawls along the edge like a kinking plasma column (bass raises bead contrast).",
     "tags": [
       "advanced hybrid"
     ],
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -10113,7 +10118,7 @@
     "id": "vortex-warp-coupled",
     "name": "Vortex Warp Coupled",
     "url": "shaders/vortex-warp-coupled.wgsl",
-    "description": "Cursor twirl coupled to a viscous dye/velocity field: motion dye wake, vorticity confinement, dye meniscus lens.",
+    "description": "Cursor twirl coupled to a viscous dye/velocity field: motion dye wake, vorticity confinement, dye meniscus lens. Rankine funnel depression shades and magnifies the core (bass deepens it); azimuthal streamline smear along the rotation (mids lengthen it).",
     "tags": [
       "vortex-warp",
       "fluid-simulation",
@@ -10124,7 +10129,8 @@
       "vortex-warp",
       "fluid-simulation",
       "mouse-driven",
-      "temporal"
+      "temporal",
+      "audio-reactive"
     ],
     "params": [
       {
