@@ -3097,7 +3097,7 @@
       ]
     },
     "green-tracer": {
-      "hash": "e8749d8df751dfb1",
+      "hash": "e3103be089d42b47",
       "history": [
         {
           "event": "upgraded",
@@ -3106,6 +3106,14 @@
           "prev_hash": "f0f713d68a4d2d7f",
           "commit": "c8e664c4",
           "note": "2026-11-15 trace-grade ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-trace-grade-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "e3103be089d42b47",
+          "prev_hash": "e8749d8df751dfb1",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -3941,7 +3949,7 @@
       ]
     },
     "spectrogram-displace-pass1": {
-      "hash": "a072caed362ea004",
+      "hash": "47a585802bb71943",
       "history": [
         {
           "event": "upgraded",
@@ -3950,11 +3958,19 @@
           "prev_hash": "88887bf1ff4b5d83",
           "commit": "5c5183cd",
           "note": "2026-10-18 cursor batch-06 (grok) — docs/agents/swarm-outputs/cursor-2026-10-18-batch-06/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "47a585802bb71943",
+          "prev_hash": "a072caed362ea004",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "spectrogram-displace-pass2": {
-      "hash": "8db77e3febeff4e3",
+      "hash": "84d834c476ab94b9",
       "history": [
         {
           "event": "upgraded",
@@ -3963,6 +3979,14 @@
           "prev_hash": "d3c77906e24ff064",
           "commit": "5c5183cd",
           "note": "2026-10-18 cursor batch-06 (grok) — docs/agents/swarm-outputs/cursor-2026-10-18-batch-06/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "84d834c476ab94b9",
+          "prev_hash": "8db77e3febeff4e3",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -5143,7 +5167,7 @@
       ]
     },
     "vortex-pass1": {
-      "hash": "b0bab03494aceb5e",
+      "hash": "9ff5e1ed1ce77658",
       "history": [
         {
           "event": "upgraded",
@@ -5152,11 +5176,19 @@
           "prev_hash": "d7b2d8da315a16a0",
           "commit": "8fc34b84",
           "note": "2026-10-17 cursor batch-02 (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "9ff5e1ed1ce77658",
+          "prev_hash": "b0bab03494aceb5e",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "vortex-pass2": {
-      "hash": "3c2e43717e1133da",
+      "hash": "444f4a20157d6b2d",
       "history": [
         {
           "event": "upgraded",
@@ -5165,6 +5197,14 @@
           "prev_hash": "e134cd0a31356e64",
           "commit": "8fc34b84",
           "note": "2026-10-17 cursor batch-02 (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "444f4a20157d6b2d",
+          "prev_hash": "3c2e43717e1133da",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -14206,7 +14246,7 @@
       ]
     },
     "hyperbolic-dreamweaver": {
-      "hash": "20c9c98004d7d4e7",
+      "hash": "81fff1ddb7f5051b",
       "history": [
         {
           "event": "upgraded",
@@ -14215,6 +14255,14 @@
           "prev_hash": "3d789c4f18bafc22",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "81fff1ddb7f5051b",
+          "prev_hash": "20c9c98004d7d4e7",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -14876,7 +14924,7 @@
       ]
     },
     "analog-film-degrade": {
-      "hash": "35f443410d5053da",
+      "hash": "d2a828f0bbd175e4",
       "history": [
         {
           "event": "upgraded",
@@ -14893,6 +14941,14 @@
           "prev_hash": "5fb9ed844c5f2ee8",
           "commit": "c8e664c4",
           "note": "2026-11-15 trace-grade ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-trace-grade-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "d2a828f0bbd175e4",
+          "prev_hash": "35f443410d5053da",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -21918,7 +21974,7 @@
       ]
     },
     "tone-histogram-apply": {
-      "hash": "8eb4855ab7984a05",
+      "hash": "dd8b51f1278c9a18",
       "history": [
         {
           "event": "upgraded",
@@ -21935,11 +21991,19 @@
           "prev_hash": "a82c726cc5b4b3bc",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "dd8b51f1278c9a18",
+          "prev_hash": "8eb4855ab7984a05",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "tone-histogram": {
-      "hash": "d0c2ee2dce8d08ed",
+      "hash": "8a323be4547938f1",
       "history": [
         {
           "event": "upgraded",
@@ -21956,6 +22020,14 @@
           "prev_hash": "4a698b6f29c6020e",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "8a323be4547938f1",
+          "prev_hash": "d0c2ee2dce8d08ed",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
@@ -23245,7 +23317,7 @@
       ]
     },
     "rd-on-video-pass2": {
-      "hash": "149d805b9964a02a",
+      "hash": "b030ba5846ef1b67",
       "history": [
         {
           "event": "upgraded",
@@ -23254,11 +23326,19 @@
           "prev_hash": "bf8e0c0e0b82371c",
           "commit": "327946b4",
           "note": "2026-10-17 cursor batch-03 — docs/agents/swarm-outputs/cursor-2026-10-17-batch-03/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "b030ba5846ef1b67",
+          "prev_hash": "149d805b9964a02a",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },
     "rd-on-video-pass3": {
-      "hash": "9310f89ea696e844",
+      "hash": "49e43c5e343fc3eb",
       "history": [
         {
           "event": "upgraded",
@@ -23267,6 +23347,14 @@
           "prev_hash": "e132a598bea19f69",
           "commit": "327946b4",
           "note": "2026-10-17 cursor batch-03 — docs/agents/swarm-outputs/cursor-2026-10-17-batch-03/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T14:13:18.786Z",
+          "hash": "49e43c5e343fc3eb",
+          "prev_hash": "9310f89ea696e844",
+          "commit": "20a58eb9",
+          "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
         }
       ]
     },

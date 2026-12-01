@@ -2119,7 +2119,7 @@
     "id": "green-tracer",
     "name": "Green Tracer World",
     "url": "shaders/green-tracer.wgsl",
-    "description": "Surreal green video effect with persistent motion trails, edge glow, and film grain. Perfect for toxic/night‑vision aesthetics.",
+    "description": "Surreal green video effect with persistent motion trails, edge glow, and film grain. Hold the pointer to write into the phosphor with a light pen; click to switch a disc into storage-scope persistence that freezes traces for a few seconds. Perfect for toxic/night‑vision aesthetics.",
     "params": [
       {
         "id": "trailLen",
@@ -4858,7 +4858,7 @@
     "id": "spectrogram-displace-pass1",
     "name": "Spectrogram Displace (Pass 1)",
     "url": "shaders/spectrogram-displace-pass1.wgsl",
-    "description": "Spectrogram field generation: harmonic peaks, Hann sidelobes, peak-hold, and live FFT bin ink. Outputs (spectroColor.rgb, magnitude) to dataTextureA.",
+    "description": "Spectrogram field generation: harmonic peaks, Hann sidelobes, peak-hold, and live FFT bin ink. Hold the pointer for a zoom-FFT lens that magnifies the frequency band under the cursor; the cursor row also carries harmonic marker lines at 2-6x its frequency, and a click lays a broadband impulse column that scrolls away with the waterfall. Outputs (spectroColor.rgb, magnitude) to dataTextureA.",
     "tags": [
       "spectrogram",
       "audio",

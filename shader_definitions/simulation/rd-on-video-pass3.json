@@ -2,13 +2,14 @@
   "id": "rd-on-video-pass3",
   "name": "RD on Video (Pass 3: Composite)",
   "url": "shaders/rd-on-video-pass3.wgsl",
-  "description": "Composites the reaction field over video using luminance-aware masking, dye take-up toward the picture hue, and a gate meniscus.",
+  "description": "Composites the reaction field over video using luminance-aware masking, dye take-up toward the picture hue, a gate meniscus, an agar-sheen glint on the pattern's slopes, and a held-pointer microscope objective that bypasses the luma gate to show the Turing pattern itself.",
   "features": [
     "multi-pass-3",
     "video-composite",
     "luma-mask",
     "webcam-friendly",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "mouse-driven"
   ],
   "multipass": {
     "pass": 3,
