@@ -3,8 +3,8 @@
 //  Category: post-processing
 //  Features: audio-reactive, mouse-driven, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-21, 2026-11-22
-//  Ideas: mouse local metering window; per-channel shoulder; density-weighted grain (§12.2A); Wallis local-brightness pull with edge-aware coarse mean (§12.2A); H&D exponential shoulder knee (§12.2A; Shoulder Strength now rolls highlights off and is live); chroma follows the tone curve (hue-preserving ratio)
+//  Upgraded: 2026-09-09, 2026-11-21, 2026-11-22, 2026-11-30
+//  Ideas: mouse local metering window; per-channel shoulder; density-weighted grain (§12.2A); Wallis local-brightness pull with edge-aware coarse mean (§12.2A); H&D exponential shoulder knee (§12.2A; Shoulder Strength now rolls highlights off and is live); chroma follows the tone curve (hue-preserving ratio); Zone-V dodge/burn under the held meter (stops toward middle grey, range-weighted card feather); soft-clipped stretch (tanh knees replace the hard 0..1 clamp)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -101,7 +101,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Idea 1 — spot meter at the cursor biases the stretch target.
   let mousePos = u.zoom_config.yz;
-  let meterUV = clamp(mousePos, vec2<f32>(0.001), vec2<f32>(0.999));
+  // Rescue: the app parks the pointer at (-1,-1) when it leaves the canvas; HEAD then
+  // metered the clamped top-left corner pixel. Off-canvas now meters the frame centre.
+  let onCanvas = all(mousePos >= vec2<f32>(0.0)) && all(mousePos <= vec2<f32>(1.0));
+  let meterUV = select(vec2<f32>(0.5), clamp(mousePos, vec2<f32>(0.001), vec2<f32>(0.999)), onCanvas);
   let meterLuma = dot(textureSampleLevel(readTexture, u_sampler, meterUV, 0.0).rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
   let meterWeight = 0.35 + 0.25 * u.zoom_config.w;
   let stretchRef = mix(localMean, meterLuma, meterWeight);
@@ -121,8 +124,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // toward mid-grey by how far the REGIONAL mean sits from it. Rides Stretch Amount (0 → HEAD).
   let coarse = coarseMean(uv, texel, luma);
   let stretchTarget = stretchRef + (0.5 - coarse) * 0.3 * stretchAmount;
-  var stretchedLuma = (luma - stretchRef) * adaptGainClamped + stretchTarget;
-  stretchedLuma = clamp(stretchedLuma, 0.0, 1.0);
+  let stretchedRaw = (luma - stretchRef) * adaptGainClamped + stretchTarget;
+  // ── Idea 8: soft-clipped stretch ─────────────────────────────────────
+  // The x2.5 adaptive gain drove stretched luma into a hard clamp(0,1): flat, posterised
+  // highlight and shadow plates. Identity on [0.08, 0.92]; the tails now roll into 0 / 1
+  // with value- and slope-continuous tanh knees, so the stretch keeps separation at the ends.
+  let sLo = 0.08;
+  let sHi = 0.92;
+  let sTop = sHi + (1.0 - sHi) * tanh(clamp((stretchedRaw - sHi) / (1.0 - sHi), -8.0, 8.0));
+  let sBot = sLo * (1.0 + tanh(clamp((stretchedRaw - sLo) / sLo, -8.0, 8.0)));
+  let stretchedLuma = select(select(stretchedRaw, sBot, stretchedRaw < sLo), sTop, stretchedRaw > sHi);
   let curvedLuma = filmCurve(stretchedLuma, toeStrength, shoulderStrength);
 
   // Idea 2 — per-channel shoulder (dye rolloff, luma curve still drives midtones).
@@ -155,10 +166,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let g2 = grain(uv * 1.7 + 0.3, time * 0.7) * 0.5;
   color = color + vec3<f32>(g1 + g2) * mix(0.25, 1.0, density);
 
-  let mouseDown = u.zoom_config.w;
-  let mouseDist = length(uv - mousePos);
-  let exposureZone = smoothstep(0.25, 0.0, mouseDist) * mouseDown;
-  color = color * (1.0 + exposureZone * 0.4);
+  // ── Idea 7: Zone-V dodge/burn under the held meter ──────────────────
+  // HEAD's press was a flat x1.4 brighten disc whatever it was held over. A printer dodges
+  // a dark region and burns a bright one: the press moves exposure in STOPS toward middle
+  // grey from what the spot meter read (dark spot => dodge up, bright spot => burn down,
+  // a mid-grey spot => nothing). The card's feather is aspect-correct and range-weighted
+  // against the metered tone, so the correction hugs that region instead of spilling a
+  // halo across a real edge.
+  let mouseDown = clamp(u.zoom_config.w, 0.0, 1.0);
+  let aspect = resolution.x / max(resolution.y, 1.0);
+  let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));
+  let cardFeather = smoothstep(0.28, 0.06, mouseDist);
+  let toneMatch = (luma - meterLuma) / 0.18;
+  let rangeHold = mix(0.3, 1.0, 1.0 / (1.0 + toneMatch * toneMatch));
+  let printStops = clamp(log2(0.45 / max(meterLuma, 0.02)), -1.25, 1.25);
+  color = color * exp2(printStops * cardFeather * rangeHold * mouseDown);
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   // Rescue: HEAD mixed the far pixels TOWARD the haze colour (the slider added haze).

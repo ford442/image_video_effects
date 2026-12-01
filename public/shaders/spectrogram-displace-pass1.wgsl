@@ -1,9 +1,9 @@
 // ═════════════════════════════════════════════════════════════════════════════
 //  Spectrogram Displace – Pass 1: Spectrogram Field Generation
 //  Category: image
-//  Features: multi-pass-1, frequency analysis, magnitude field, color mapping, audio-reactive
-//  Upgraded: 2026-10-18
-//  Ideas: Hann sidelobes; peak-hold; live FFT bin ink
+//  Features: multi-pass-1, frequency analysis, magnitude field, color mapping, audio-reactive, mouse-driven
+//  Upgraded: 2026-10-18, 2026-11-30
+//  Ideas: Hann sidelobes; peak-hold; live FFT bin ink; zoom-FFT lens on press (warped analysis axis, shared with pass 2); harmonic cursor comb at 2f0..6f0; click = broadband impulse column riding the waterfall
 //  A packing: raw (spectroColor.rgb, magnitude)
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -86,6 +86,15 @@ fn calculateFrequencyBin(binIndex: u32, numBins: u32, time: f32) -> f32 {
   return clamp(magnitude, 0.0, 1.0);
 }
 
+// ── Idea 4: zoom-FFT lens (shared with pass 2 — keep the two copies identical) ──
+// Monotonic Gaussian fisheye of the analysis axis around the cursor row: slope 1 − z at the
+// centre (z = 0.75 → 4× magnification), ≤ 1 + 0.45z at the shoulders, identity when z = 0.
+fn analysisY(y: f32, cursorY: f32, z: f32) -> f32 {
+  let d = y - cursorY;
+  let k = d / 0.12;
+  return y - z * d * exp(-k * k);
+}
+
 fn heatmapColor(t: f32) -> vec3<f32> {
   if (t < 0.16) { return mix(vec3<f32>(0.0, 0.0, 0.0), vec3<f32>(0.0, 0.0, 0.5), t / 0.16); }
   else if (t < 0.33) { return mix(vec3<f32>(0.0, 0.0, 0.5), vec3<f32>(0.0, 1.0, 0.0), (t - 0.16) / 0.17); }
@@ -144,36 +153,52 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let effectiveTimeWindow = select(timeWindow, 0.5, timeWindow < 0.01);
   let effectiveMag = select(magnification, 1.0, magnification < 0.01);
 
+  let mousePos = vec2<f32>(u.zoom_config.y, u.zoom_config.z);
+  let held = step(0.5, u.zoom_config.w);
+  // Idea 4: every frequency lookup below reads the warped analysis row yA, not uv.y.
+  let yA = analysisY(uv.y, clamp(mousePos.y, 0.0, 1.0), 0.75 * held);
+
   let scrollOffset = time * effectiveTimeWindow;
   let scrolledX = fract(uv.x + scrollOffset);
-  let frequency = getFrequency(uv.y, effectiveFreqRange);
+  let frequency = getFrequency(yA, effectiveFreqRange);
   let timeSample = time + scrolledX * 2.0;
   var magnitude = generateAudioSignal(timeSample, frequency);
-  let binIndex = u32(uv.y * f32(NUM_BINS)) % NUM_BINS;
+  let binIndex = u32(yA * f32(NUM_BINS)) % NUM_BINS;
   let binMagnitude = calculateFrequencyBin(binIndex, NUM_BINS, timeSample);
   magnitude = mix(magnitude, binMagnitude, 0.7);
   magnitude = pow(max(magnitude, 0.0), 0.5) * effectiveMag;
 
   // ── Idea 1: Hann sidelobes ──
   // The first sidelobe of a Hann window sits about one bin off the peak, near −13 dB.
-  let binF = (1.0 - uv.y) * effectiveFreqRange * f32(NUM_BINS);
+  let binF = (1.0 - yA) * effectiveFreqRange * f32(NUM_BINS);
   let shoulderArg = (fract(binF) - 0.5) * 4.2;
   let shoulder = exp(-shoulderArg * shoulderArg);
   magnitude = magnitude * (1.0 + shoulder * 0.22);
 
   // ── Idea 3: live bin ink ──
   // Same log row the synth paints. Bin 0 is the low end, matching getFrequency's inverted y.
-  let fftBin = u32(clamp((1.0 - uv.y) * effectiveFreqRange * 127.0, 0.0, 127.0));
+  let fftBin = u32(clamp((1.0 - yA) * effectiveFreqRange * 127.0, 0.0, 127.0));
   let fft = extraBuffer[5u + fftBin];
   magnitude = magnitude + fft * (0.35 + effectiveMag * 0.35);
 
-  let mousePos = vec2<f32>(u.zoom_config.y, u.zoom_config.z);
   if (mousePos.y > 0.0 && mousePos.y < 1.0) {
     let mouseFreq = getFrequency(mousePos.y, effectiveFreqRange);
     let freqDist = abs(frequency - mouseFreq) / mouseFreq;
     if (freqDist < 0.3) {
       let highlight = 1.0 + (0.3 - freqDist) / 0.3 * 1.5;
       magnitude = magnitude * highlight;
+    }
+
+    // ── Idea 5: harmonic cursor comb ──
+    // The cursor row is a fundamental f0; thin marker lines sit on 2f0..6f0 (1/k weighted,
+    // 0.02-octave wide). The synth is a harmonic stack, so the markers land on real partials.
+    // Press-only, so the released default stays HEAD.
+    let ratio = frequency / mouseFreq;
+    let kH = round(ratio);
+    if (held > 0.5 && kH >= 2.0 && kH <= 6.0) {
+      let oct = log2(ratio / kH) / 0.02;
+      let comb = exp(-oct * oct) * (2.0 / kH);
+      magnitude = magnitude * (1.0 + comb);
     }
   }
 
@@ -187,6 +212,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           let rippleInfluence = (1.0 - rippleAge / 3.0) * (1.0 - distToRipple / 0.15);
           magnitude = magnitude * (1.0 + rippleInfluence * 2.0);
         }
+        // ── Idea 6: a click is an impulse → a broadband column ──
+        // It rides the waterfall: content at fixed scrolledX moves left at effectiveTimeWindow
+        // per second, so the column sits at x0 − age·speed (wrapped). Strongest near the click
+        // row, never below 35 % across the band; peak-hold leaves its decay tail behind it.
+        let colX = ripple.x - rippleAge * effectiveTimeWindow;
+        let dxCol = (fract(uv.x - colX + 0.5) - 0.5) / 0.006;
+        let rowFall = mix(1.0, 0.35, smoothstep(0.0, 0.5, abs(uv.y - ripple.y)));
+        magnitude = magnitude + exp(-dxCol * dxCol) * (1.0 - rippleAge / 3.0) * rowFall * 0.8;
       }
     }
   }

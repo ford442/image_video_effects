@@ -2,7 +2,7 @@
   "id": "cyber-organic-ecosystem",
   "name": "Cyber Organic Ecosystem",
   "url": "shaders/cyber-organic-ecosystem.wgsl",
-  "description": "Scans the image to reveal a living multi-species RGBA ecosystem beneath. The scanner beam inoculates fresh life and nutrients, organic FBM warp bends veins and refracts the reveal rim, and mouse nurtures the colony.",
+  "description": "Scans the image to reveal a living multi-species RGBA ecosystem beneath. The scanner beam inoculates fresh life and nutrients, organic FBM warp bends veins and refracts the reveal rim, and mouse nurtures the colony. The scan beam leaves a phosphor afterglow (longer on bass) shown as a quantised, row-rastered sensor readout (treble raises raster contrast).",
   "tags": [
     "mouse-driven",
     "temporal",
@@ -14,6 +14,7 @@
     "temporal",
     "rgba-state-machine",
     "organic",
+    "audio-reactive",
     "upgraded-rgba"
   ],
   "params": [

@@ -1,13 +1,17 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Hyperbolic Dreamweaver
 //  Category: geometric (distortion)
-//  Features: hyperbolic-geometry, depth-aware, audio-reactive, upgraded-rgba
+//  Features: hyperbolic-geometry, depth-aware, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10
+//  Upgraded: 2026-11-10, 2026-11-30
 //  Ideas: angular tiling from tile_count; curved-space chroma + geodesic glow
 //         (2026-11-10) woven warp/weft — radial geodesic spokes cross the
 //         hyperbolic rings with alternating over/under shading; tile-seam
 //         threads — a fine bright thread runs along each mirror seam.
+//         (2026-11-30) pointer Möbius drag — z -> (z - a)/(1 - conj(a) z) re-centres
+//         the disk on the pointer (a = 0 at the canvas centre, so the default is
+//         HEAD); geodesic ripple fronts — clicks spread at constant hyperbolic speed,
+//         slow and thin toward the rim and never reach it, buckling the weft.
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -87,6 +91,16 @@ fn rotatePoint(p: vec2<f32>, angle: f32, lodFactor: f32) -> vec2<f32> {
     );
 }
 
+// Disk automorphism z -> (z - a) / (1 - conj(a) z), complex numbers as vec2.
+// Maps a to the origin and the unit circle to itself. The denominator vanishes only
+// at z = 1/conj(a), outside the disk (screen corners), so it is guarded there.
+fn mobiusToOrigin(z: vec2<f32>, a: vec2<f32>) -> vec2<f32> {
+    let n = z - a;
+    let d = vec2<f32>(1.0 - (a.x * z.x + a.y * z.y), -(a.x * z.y - a.y * z.x));
+    let d2 = max(dot(d, d), 1e-4);
+    return vec2<f32>(n.x * d.x + n.y * d.y, n.y * d.x - n.x * d.y) / d2;
+}
+
 fn aces(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -114,12 +128,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let r = length(centered);
     let lodFactor = smoothstep(0.5, 0.95, r);
     let edgeThreshold = step(r, 0.99);
-    let hyperDist = hyperbolicDist(centered * curvature);
+    // Idea 5 (2026-11-30): pointer Möbius drag. The pointer picks the disk point a and
+    // every pixel is first carried by the automorphism that sends a to the centre, so
+    // tiles, geodesic rings and weave spokes re-centre on the pointer and crowd toward
+    // the rim. |a| is held below 0.85 so the far side keeps visible tiles.
+    // Off-canvas the app parks the pointer at (-1, -1): treat that as "no drag" (a = 0, HEAD).
+    let onCanvas = all(u.zoom_config.yz >= vec2<f32>(0.0)) && all(u.zoom_config.yz <= vec2<f32>(1.0));
+    let mouseDisk = select(vec2<f32>(0.0), (u.zoom_config.yz - 0.5) * 2.0, onCanvas);
+    let mouseLen = length(mouseDisk);
+    let pointerA = mouseDisk * min(1.0, 0.85 / max(mouseLen, 1e-4));
+    let dragged = mobiusToOrigin(centered, pointerA);
+    let hyperDist = hyperbolicDist(dragged * curvature);
     let t = vec2<f32>(
         cos(time * 0.2 * audioReactivity) * 0.15,
         sin(time * 0.3 * audioReactivity) * 0.15
     );
-    let translated = hyperbolicTranslate(centered, t);
+    let translated = hyperbolicTranslate(dragged, t);
     let rotAngle = time * 0.1 * audioReactivity;
     let rotated = rotatePoint(translated, rotAngle, lodFactor);
 
@@ -140,7 +164,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Woven warp/weft: spokes (warp) x hyperbolic rings (weft), over/under checker.
     let spokeCoord = ang / 6.28318 * tileCount * 2.0;
-    let ringCoord = hyperDist * 4.0 - time * 0.7;
+    // Idea 6 (2026-11-30): geodesic ripple fronts. A click at p sends a front out at
+    // constant hyperbolic speed: the band sits where the hyperbolic distance
+    // 2·atanh|(z - p)/(1 - conj(p) z)| equals age·speed, an off-centre Euclidean circle
+    // that slows and thins toward the rim and never reaches it. It buckles the weft.
+    var front = 0.0;
+    var buckle = 0.0;
+    let rippleCount = min(u32(u.config.y), 50u);
+    for (var i = 0u; i < rippleCount; i = i + 1u) {
+        let e = u.ripples[i];
+        let age = time - e.z;
+        let p = (e.xy - 0.5) * 2.0;
+        if (age >= 0.0 && age < 3.0 && dot(p, p) < 0.96 && r < 0.99) {
+            let q = min(length(mobiusToOrigin(centered, p)), 0.999);
+            let dh = log((1.0 + q) / (1.0 - q));
+            let off = dh - age * 1.8;
+            let band = exp(-off * off * 18.0) * exp(-age * 1.1);
+            front = front + band;
+            buckle = buckle + band * sin(off * 9.0);
+        }
+    }
+    front = min(front, 1.5);
+    let ringCoord = hyperDist * 4.0 - time * 0.7 + buckle * 0.6;
     let warpLine = 1.0 - smoothstep(0.0, 0.12, abs(fract(spokeCoord) - 0.5));
     let weftLine = 1.0 - smoothstep(0.0, 0.12, abs(fract(ringCoord) - 0.5));
     let overUnder = select(0.6, 1.0, (i32(floor(spokeCoord)) + i32(floor(ringCoord))) % 2 == 0);
@@ -151,6 +196,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let seamPhase = fract(ang / 6.28318 * tileCount);
     let seam = 1.0 - smoothstep(0.0, 0.015 + lodFactor * 0.02, min(seamPhase, 1.0 - seamPhase));
     glow += vec3<f32>(1.0, 0.9, 0.7) * seam * (0.15 + glowIntensity * 0.25) * (0.5 + 0.5 * sin(hyperDist * 20.0 - time * 3.0));
+
+    glow += vec3<f32>(0.75, 0.85, 1.0) * front * (0.25 + glowIntensity * 0.45) * (1.0 - lodFactor * 0.5);
 
     let peak = max(max(chroma.r, chroma.g), max(chroma.b, 0.001));
     let enhanced = chroma * (1.0 + hyperDist * 0.2 * (1.0 - lodFactor));

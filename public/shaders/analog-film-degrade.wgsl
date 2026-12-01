@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Analog Film Degrade
 //  Category: image
-//  Features: audio-reactive, upgraded-rgba
+//  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-06, 2026-11-15
-//  Ideas: per-channel grain; continuous gate-weave hairlines; C print-through; density-weighted grain (§12.2A); halation (§12.2A)
+//  Upgraded: 2026-09-06, 2026-11-15, 2026-11-30
+//  Ideas: per-channel grain; continuous gate-weave hairlines; C print-through; density-weighted grain (§12.2A); halation (§12.2A); stalled-gate burn-through under the held pointer (melt warp, blister/char ring, white-hot lamp hole growing as sqrt(hold)); 24 fps lamp flicker with a breathing vignette (rides Fade)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -28,7 +28,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (gid.x >= u32(res.x) || gid.y >= u32(res.y)) { return; }
 
   let coords = vec2<i32>(gid.xy);
-  let uv = vec2<f32>(gid.xy) / res;
+  // Rescue: HEAD sampled at the texel corner (gid / res), a half-texel-shifted 2x2 blend.
+  let uv = (vec2<f32>(gid.xy) + 0.5) / res;
   let time = u.config.x;
   let bass = plasmaBuffer[0].x;
   let mids = plasmaBuffer[0].y;
@@ -39,7 +40,37 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let scratchFreq = u.zoom_params.z;
   let vignetteStrength = u.zoom_params.w;
 
-  let src = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  // ── Idea 3: stalled-gate burn-through (pointer, held) ────────────────
+  // Holding the press stalls the film in the gate and the lamp burns the frame. The burn
+  // is pinned where the press began (the newest click's uv; its startTime gives the hold
+  // age), grows as sqrt(age), and has a wobbly lamp-heat edge. Without a fresh click
+  // (non-interactive mode) it sits under the cursor at a fixed mid-size. Release => the
+  // projector runs on and the burn is gone (C print-through leaves a brief ghost).
+  let held = u.zoom_config.w > 0.5;
+  let aspect = res.x / max(res.y, 1.0);
+  var burnCenter = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
+  var burnAge = 1.2;
+  let rippleN = min(u32(u.config.y), 50u);
+  if (rippleN > 0u) {
+    let newest = u.ripples[rippleN - 1u];
+    let age = time - newest.z;
+    if (age >= 0.0 && age < 30.0 && length(newest.xy - burnCenter) < 0.5) {
+      burnCenter = newest.xy;
+      burnAge = age;
+    }
+  }
+  let bVec = (uv - burnCenter) * vec2<f32>(aspect, 1.0);
+  let bDist = length(bVec);
+  let bAng = atan2(bVec.y, bVec.x);
+  let bEdge = 1.0 + 0.16 * sin(bAng * 5.0 + burnCenter.x * 17.0) + 0.08 * sin(bAng * 11.0 - time * 0.7);
+  let burnR = min(0.015 + 0.10 * sqrt(burnAge), 0.24) * bEdge;
+  let rn = select(99.0, bDist / burnR, held);
+  // Emulsion melt: ahead of the front the picture is stretched outward, away from the hole.
+  let meltW = smoothstep(1.9, 1.0, rn) * smoothstep(0.45, 0.9, rn);
+  let meltDir = bVec / max(bDist, 1e-4);
+  let srcUV = clamp(uv - meltDir * vec2<f32>(1.0 / aspect, 1.0) * meltW * burnR * 0.22, vec2<f32>(0.0), vec2<f32>(1.0));
+
+  let src = textureSampleLevel(readTexture, u_sampler, srcUV, 0.0);
   var rgb = src.rgb;
 
   let grainSeed = uv * vec2<f32>(512.0, 480.0) + vec2<f32>(time * 11.0, time * 7.3);
@@ -90,12 +121,40 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let prev = textureLoad(dataTextureC, coords, 0);
   rgb = mix(rgb, prev.rgb, 0.10 * fadeAmount);
 
+  // Idea 3 (cont.): char ring with blisters, then the white-hot hole showing the lamp.
+  var burnMask = 0.0;
+  if (held) {
+    let cellP = uv * vec2<f32>(aspect, 1.0) / max(burnR * 0.2, 1e-3);
+    let cellId = floor(cellP);
+    let cellF = fract(cellP) - 0.5;
+    let bubR = 0.18 + 0.22 * hash21(cellId + vec2<f32>(7.0, 3.0));
+    let bub = smoothstep(bubR, bubR - 0.08, length(cellF)) * smoothstep(1.3, 0.95, rn) * smoothstep(0.7, 0.9, rn);
+    let charW = smoothstep(1.08, 0.9, rn);
+    let scorch = smoothstep(1.35, 1.0, rn) * 0.6;
+    rgb = mix(rgb, rgb * vec3<f32>(1.0, 0.62, 0.28), scorch);                  // amber scorch ahead of the char
+    rgb = mix(rgb, vec3<f32>(0.08, 0.035, 0.015), charW * (1.0 - smoothstep(0.6, 0.95, rn)) * 0.85); // black char inside the ring
+    rgb = mix(rgb, rgb * vec3<f32>(0.75, 0.45, 0.2), charW * smoothstep(0.6, 0.95, rn) * 0.7);
+    rgb += bub * vec3<f32>(0.55, 0.42, 0.22);                                    // blister domes catch the lamp
+    let holeOpen = smoothstep(0.15, 0.7, burnAge);
+    let hole = smoothstep(0.62, 0.48, rn) * holeOpen;
+    rgb = mix(rgb, vec3<f32>(1.55, 1.42, 1.2) * (1.0 + 0.15 * treble), hole);   // lamp through the gate
+    burnMask = max(hole, max(charW, bub * 0.6));
+  }
+
+  // ── Idea 4: lamp flicker (24 fps projector) ───────────────────────────
+  // One exposure value per projected frame plus a breathing light field (the vignette
+  // radius moves with it). Amplitude rides Fade Amount: an old print in an old projector.
+  let projFrame = floor(time * 24.0);
+  let flick = hash11(projFrame * 0.731 + 3.1) - 0.5;
+  rgb *= 1.0 + flick * 0.16 * fadeAmount;
+  let breathe = flick * 0.05 * fadeAmount;
+
   let centerDist = length(uv - vec2<f32>(0.5));
-  let vignette = smoothstep(0.5, 0.5 - vignetteStrength * 0.5, centerDist);
+  let vignette = smoothstep(0.5 + breathe, 0.5 - vignetteStrength * 0.5 + breathe, centerDist);
   rgb *= vignette;
 
   let display = acesToneMap(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.4)));
-  let damage = clamp(abs(gR) * density + (1.0 - vignette) + hair + hal * 0.3, 0.0, 1.0);
+  let damage = clamp(abs(gR) * density + (1.0 - vignette) + hair + hal * 0.3 + burnMask, 0.0, 1.0);
   let alpha = clamp(src.a * (1.0 - damage * 0.45) + treble * 0.08, 0.0, 1.0);
   let outCol = vec4<f32>(display, alpha);
 

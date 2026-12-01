@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Spectral Bleed & Confinement
 //  Category: advanced-hybrid
-//  Features: mouse-driven, upgraded-rgba
+//  Features: mouse-driven, upgraded-rgba, audio-reactive
 //  Complexity: Very High
-//  Upgraded: 2026-11-09
-//  Ideas: tangent-aligned bleed tensor (Di Zenzo colour structure tensor from the three Sobel gradients, tap lattice rotated into the edge frame and stretched along the tangent per channel, §12.2A structure-tensor orientation); energy-moving reflection halo (rejected kernel mass drives the boundary glow, which is paid for by the bled colour under it, §12.2F energy-conserving bloom). Rescued: bleedRate was zoom_config.x (= time), confinement cancelled out of the kernel normalisation (now a real cross-channel wall), flat "Gaussian" envelope, redundant Sobels.
+//  Upgraded: 2026-11-09, 2026-11-30
+//  Ideas: tangent-aligned bleed tensor (Di Zenzo colour structure tensor from the three Sobel gradients, tap lattice rotated into the edge frame and stretched along the tangent per channel, §12.2A structure-tensor orientation); energy-moving reflection halo (rejected kernel mass drives the boundary glow, which is paid for by the bled colour under it, §12.2F energy-conserving bloom). wall-pressure chromatic fringe (rejected mass displaces R up / B down their own gradients; mids widen); kink/sausage beading of the rim (bass raises bead contrast). Rescued: bleedRate was zoom_config.x (= time), confinement cancelled out of the kernel normalisation (now a real cross-channel wall), flat "Gaussian" envelope, redundant Sobels.
 //  A packing: display RGBA (ACES) + semantic alpha — HEAD stored unclamped HDR colour with alpha 1.0; C is read exact and is display-referred
 //
 //  Specific color bands "leak" outward from edges while being electromagnetically
@@ -24,7 +24,9 @@
 const SIG_TAPS: f32 = 3.5;    // Gaussian sigma of the tap envelope, in taps (replaces HEAD's dimensionally-broken flat box)
 const STRETCH: f32 = 1.5;     // extra reach along the edge tangent on a coherent own-channel edge (tangent taps spread to 1 + STRETCH)
 const WALL_K: f32 = 6.0;      // cross-channel wall steepness (x confinement strength)
-const BLEED_RATE: f32 = 0.4;  // HEAD mapped zoom_config.x (time!) * 0.6 + 0.1; 0.4 is that mapping at its midpoint
+const BLEED_RATE: f32 = 0.4;
+const FRINGE_PX: f32 = 2.5;   // Idea 3: fringe push per unit rejected mass, in texels x diffRadius
+const BEAD_K: f32 = 0.45;     // Idea 4: bead wavenumber along the tangent (rad / texel, ~14 px beads)  // HEAD mapped zoom_config.x (time!) * 0.6 + 0.1; 0.4 is that mapping at its midpoint
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Sobel edge detection, all three channels from one 3x3 fetch.
@@ -223,6 +225,22 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     );
     var result = mix(srcColor, bledColor, edgeMask * bleedRate);
 
+    // Audio (plasmaBuffer[0] = bass, mids, treble), clamped: bass -> bead contrast (Idea 4), mids -> fringe width (Idea 3).
+    let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    // ── Idea 3: wall-pressure chromatic fringe ──────────────────────────────
+    // The kernel mass the wall turned away (rho) is pressure on that channel: it is displaced across the edge along
+    // its OWN gradient by rho * FRINGE_PX texels — red spills outward (up-gradient), blue is pushed back (down-gradient),
+    // green is the reference band — so confined edges split into thin R|B fringes without a net brightness shift.
+    // One extra tap for R and B; zero where rho or the channel's edge is zero.
+    // capped at 4 texels: wider pushes jump across neighbouring stripes and read as confetti on dense texture
+    let fringePx = min(FRINGE_PX * diffRadius * (1.0 + 0.8 * audio.y), 4.0);
+    let nR = gR / max(edgeR, 1e-4);
+    let nB = gB / max(edgeB, 1e-4);
+    let fR = textureSampleLevel(readTexture, u_sampler, clamp(uv + nR * rho.x * fringePx * texel, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let fB = textureSampleLevel(readTexture, u_sampler, clamp(uv - nB * rho.z * fringePx * texel, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+    result = result + (vec3<f32>(fR, srcColor.g, fB) - srcColor) * edgeMask;
+
     // ─────────────────────────────────────────────────────────────────────────
     //  Confinement boundary glow: where bleed meets resistance
     // ─────────────────────────────────────────────────────────────────────────
@@ -238,7 +256,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         glowG * (0.4 + 1.2 * rho.y) * 0.8,
         glowB * (0.4 + 1.2 * rho.z) * 1.2
     ) * fieldIntensity;
-    result = result * (vec3<f32>(1.0) - 0.6 * clamp(glow, vec3<f32>(0.0), vec3<f32>(1.0))) + glow;
+    // ── Idea 4: kink / sausage beading of the rim ───────────────────────────
+    // A magnetically confined column is unstable: the rim does not glow evenly but beads along the wall. The glow is
+    // modulated along the edge tangent (s = pixel position on the tangent), beads crawl at a fixed rate; the mean
+    // over a bead is 1 so the halo's energy is unchanged. Bass raises bead contrast (0.55 -> 0.9).
+    let beadS = dot(fragCoord, tng);
+    let bead = cos(beadS * BEAD_K - time * 1.3);
+    // gated by the tensor coherence: on incoherent texture the tangent is noise and beads would be per-pixel speckle
+    let glowK = glow * (1.0 + (0.55 + 0.35 * audio.x) * aniso * bead);
+    result = result * (vec3<f32>(1.0) - 0.6 * clamp(glowK, vec3<f32>(0.0), vec3<f32>(1.0))) + glowK;
 
     // ─────────────────────────────────────────────────────────────────────────
     //  Ripple interaction: localized bleed burst

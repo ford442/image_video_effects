@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Tone Histogram Apply (Pass 2)
 //  Category: post-processing
-//  Features: multi-pass-2, histogram, auto-exposure, color-grade
+//  Features: multi-pass-2, histogram, auto-exposure, color-grade, mouse-driven
 //  Complexity: Medium
-//  Upgraded: 2026-11-21, 2026-11-22
-//  Ideas: clip-limited CDF equalisation blend (CLAHE clip, §12.2A); percentile-anchored levels — extended-Reinhard white point at p95, post-curve p05..p95 contrast span pivoted on the tone-mapped mean and re-anchored to Target Luma as far as the exposure clamp can deliver, soft-rolled tails (§12.2A); luma-held saturation and hue stage (the HSV stage no longer moves the brightness the equaliser set)
+//  Upgraded: 2026-11-21, 2026-11-22, 2026-11-30
+//  Ideas: clip-limited CDF equalisation blend (CLAHE clip, §12.2A); percentile-anchored levels — extended-Reinhard white point at p95, post-curve p05..p95 contrast span pivoted on the tone-mapped mean and re-anchored to Target Luma as far as the exposure clamp can deliver, soft-rolled tails (§12.2A); luma-held saturation and hue stage (the HSV stage no longer moves the brightness the equaliser set); tap-and-hold spot metering (pressed: histogram samples weighted 1..16 by a Gaussian at the cursor); grey-world auto white balance from the same samples (tap-to-white-balance while pressed)
 //  A packing: raw stats field (exposure/3.5, meanLuma, peakBinNorm, saturation) — never ACES
 //  Rescue: the 256-bin histogram HEAD read from extraBuffer[1..258] was never written by
 //          anything (tone-histogram is single-pass since v2), so exposure pinned at 3.5 and
@@ -18,11 +18,16 @@
 // 16×16 workgroup. Every workgroup sees the same grid → identical histogram in
 // every tile (no seams), integer counts → order-independent → no shimmer.
 const GRID: u32 = 32u;
-const HIST_SAMPLES: f32 = 1024.0;
+// 1024 samples; the weighted total (spot metering) is counted in wgTotal.
 const CLIP_MULT: f32 = 3.0;       // CLAHE clip limit: bins above 3× the mean bin are clipped
 const GAIN_CAP: f32 = 3.0;        // ceiling on the 255/span auto-contrast gain
 
 var<workgroup> wgHist: array<atomic<u32>, 256>;
+var<workgroup> wgTotal: atomic<u32>;
+var<workgroup> wgSumR: atomic<u32>;
+var<workgroup> wgSumG: atomic<u32>;
+var<workgroup> wgSumB: atomic<u32>;
+var<workgroup> wgWB: vec3<f32>;
 var<workgroup> wgCdf: array<f32, 256>;
 var<workgroup> wgExposure: f32;
 var<workgroup> wgMeanLuma: f32;
@@ -100,19 +105,43 @@ fn main(
 
   // ── Rescue: build the luma histogram in-pass (HEAD read an unwritten buffer) ──
   atomicStore(&wgHist[lidx], 0u);
+  if (lidx == 0u) {
+    atomicStore(&wgTotal, 0u);
+    atomicStore(&wgSumR, 0u);
+    atomicStore(&wgSumG, 0u);
+    atomicStore(&wgSumB, 0u);
+  }
   workgroupBarrier();
+  // ── Idea 4: tap-and-hold spot metering ─────────────────────────────────
+  // While the pointer is pressed every histogram sample is counted 1..16 times by an
+  // aspect-correct Gaussian around the cursor, so exposure, the p95 white point, the
+  // contrast span and the clipped CDF all meter the region under the finger. Released
+  // => every weight is 1 => the HEAD histogram exactly. Integer weights keep the
+  // reduction order-independent (no shimmer). Totals come from wgTotal, not 1024.
+  let spotOn = select(0.0, 1.0, u.zoom_config.w > 0.5);
+  let spotAspect = res.x / max(res.y, 1.0);
+  let spotUV = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
   for (var j = 0u; j < 4u; j = j + 1u) {
     let p = lidx + 256u * j;
     let cell = vec2<i32>(i32(p & (GRID - 1u)), i32(p / GRID));
     let jit = hashCell22(cell);                                    // static jitter: no frame shimmer
     let suv = (vec2<f32>(cell) + 0.1 + 0.8 * jit) / f32(GRID);
-    let sl = clamp(dot(textureSampleLevel(readTexture, u_sampler, suv, 0.0).rgb, lumaW), 0.0, 1.0);
-    atomicAdd(&wgHist[min(255u, u32(sl * 255.0 + 0.5))], 1u);
+    let srgb = clamp(textureSampleLevel(readTexture, u_sampler, suv, 0.0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let sl = dot(srgb, lumaW);
+    let sd = (suv - spotUV) * vec2<f32>(spotAspect, 1.0);
+    let sw = 1u + u32(round(15.0 * spotOn * exp(-dot(sd, sd) / (2.0 * 0.09 * 0.09))));
+    atomicAdd(&wgHist[min(255u, u32(sl * 255.0 + 0.5))], sw);
+    atomicAdd(&wgTotal, sw);
+    // ── Idea 5 accumulators: weighted channel sums in 8-bit fixed point ──
+    let q = vec3<u32>(srgb * 255.0 + 0.5) * sw;
+    atomicAdd(&wgSumR, q.x);
+    atomicAdd(&wgSumG, q.y);
+    atomicAdd(&wgSumB, q.z);
   }
   workgroupBarrier();
 
   if (lidx == 0u) {
-    let totalPixels = HIST_SAMPLES;
+    let totalPixels = max(f32(atomicLoad(&wgTotal)), 1.0);
     let clipLimit = CLIP_MULT * totalPixels / 256.0;
     var weighted = 0.0;
     var cumulative = 0.0;
@@ -182,10 +211,22 @@ fn main(
     let reachA = meanLuma * exposure / max(targetLum, 0.01);
     wgAnchor = mix(meanT, targetLum, min(reachA, 1.0 / max(reachA, 1e-3)));
     wgEqAmount = 0.5 * clamp(u.zoom_params.y, 0.0, 1.0);          // rides the Contrast slider; 0 ⇒ HEAD behaviour
+
+    // ── Idea 5: grey-world auto white balance (tap-to-white-balance) ──────
+    // The metered (and, while pressed, spot-weighted) channel means are pulled toward
+    // their own grey. Gains are luma-normalised (WB moves colour, not Target Luma) and
+    // clamped 0.8..1.25; 25% strength released, 65% while spot-metering, so pressing on
+    // a wall or a face neutralises its cast the way a camera's tap-to-WB does.
+    let meanRGB = vec3<f32>(f32(atomicLoad(&wgSumR)), f32(atomicLoad(&wgSumG)), f32(atomicLoad(&wgSumB))) / (255.0 * totalPixels);
+    let greyRef = dot(meanRGB, lumaW);
+    var wbGain = clamp(vec3<f32>(greyRef) / max(meanRGB, vec3<f32>(0.02)), vec3<f32>(0.8), vec3<f32>(1.25));
+    wbGain = wbGain / max(dot(wbGain * meanRGB, lumaW) / max(greyRef, 0.02), 0.5);
+    // Press-only: released, wgWB = 1 and the grade is HEAD's.
+    wgWB = mix(vec3<f32>(1.0), wbGain, 0.65 * spotOn * step(0.02, greyRef));
   }
   workgroupBarrier();
 
-  var color = src.rgb * wgExposure;
+  var color = src.rgb * wgWB * wgExposure;
   color = toneCurve(color, wgWhite * wgWhite);
   color = softEnds((color - vec3<f32>(wgPivot)) * wgContrast + vec3<f32>(wgAnchor));
 
@@ -194,7 +235,7 @@ fn main(
   let eqPos = srcLuma * 255.0;
   let i0 = u32(min(floor(eqPos), 255.0));
   let i1 = min(i0 + 1u, 255u);
-  let eqLuma = clamp((mix(wgCdf[i0], wgCdf[i1], fract(eqPos)) + wgSpread * (eqPos + 0.5)) / HIST_SAMPLES, 0.0, 1.0);
+  let eqLuma = clamp((mix(wgCdf[i0], wgCdf[i1], fract(eqPos)) + wgSpread * (eqPos + 0.5)) / max(f32(atomicLoad(&wgTotal)), 1.0), 0.0, 1.0);
   let gradedLuma = dot(color, lumaW);
   let targetLuma = mix(gradedLuma, eqLuma, wgEqAmount);
   color = clamp(color * clamp((targetLuma + 0.01) / (gradedLuma + 0.01), 0.0, 3.0), vec3<f32>(0.0), vec3<f32>(1.0));

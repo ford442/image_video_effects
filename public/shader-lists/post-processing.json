@@ -4,7 +4,7 @@
     "name": "Audio Reactive Pyramid",
     "url": "shaders/audio-reactive-pyramid.wgsl",
     "category": "post-processing",
-    "description": "Three-level Laplacian-style sharpening pyramid whose band intensities are driven by matching FFT frequency bands: coarse detail by bass bins (0–12), mid detail by mid bins (13–50), fine detail by treble bins (51–127). A small silence floor from the gain sliders keeps it a gentle detail enhancer without audio. Depth-routed bands: with a depth map, near subjects take the fine-detail boost while distant areas get gentle coarse softening (aerial perspective); a flat or missing depth map falls back to the plain pyramid. Per-band chroma split: added coarse-band halos lean warm and added fine-band edges lean cool, leaving flat neutral areas neutral. Compatible with the ford442/flac_player FFT wire format (128 bins in extraBuffer[5..132]). Fine-band gain is quieter where the blur is isotropic, and the reconstruction is clamped to the local range of the original and the coarse blur so the pyramid does not ring. Each band's blur scale slides with that band's own spectral centroid (higher pitch inside a band means finer detail; neutral at silence and for a flat spectrum), and on oriented edges the fine band takes the dominant across-edge response instead of the horizontal/vertical average, so axis-aligned edges are no longer boosted at half strength.",
+    "description": "Three-level Laplacian-style sharpening pyramid whose band intensities are driven by matching FFT frequency bands: coarse detail by bass bins (0–12), mid detail by mid bins (13–50), fine detail by treble bins (51–127). A small silence floor from the gain sliders keeps it a gentle detail enhancer without audio. Depth-routed bands: with a depth map, near subjects take the fine-detail boost while distant areas get gentle coarse softening (aerial perspective); a flat or missing depth map falls back to the plain pyramid. Per-band chroma split: added coarse-band halos lean warm and added fine-band edges lean cool, leaving flat neutral areas neutral. Compatible with the ford442/flac_player FFT wire format (128 bins in extraBuffer[5..132]). Fine-band gain is quieter where the blur is isotropic, and the reconstruction is clamped to the local range of the original and the coarse blur so the pyramid does not ring. Each band's blur scale slides with that band's own spectral centroid (higher pitch inside a band means finer detail; neutral at silence and for a flat spectrum), and on oriented edges the fine band takes the dominant across-edge response instead of the horizontal/vertical average, so axis-aligned edges are no longer boosted at half strength. The added fine detail is cored so sub-threshold texture and noise are not amplified, and the coarse/mid boost is weighted toward the midtones (clarity-style), easing off in deep shadows and near-white highlights.",
     "tags": [
       "audio-reactive",
       "sharpening",
@@ -59,7 +59,7 @@
     "name": "Audio Reactive RGB Dispersion",
     "url": "shaders/audio-reactive-rgb-dispersion.wgsl",
     "category": "post-processing",
-    "description": "RGB dispersion driven by the live 128-bin FFT: the spectral centroid steers direction and width, spectral spread turns two crisp fringes into a rainbow smear on broadband sound, and bass pushes a radial lens-like split while treble slides it sideways. Interior wavelength taps follow a Cauchy curve, and the falloff prefers local contrast along the dispersion axis. Blue also defocuses into the dark side of clipped highlights (longitudinal CA, purple fringing), the bass-driven radial split grows as r^3 like a real lens (corners fringe more than the centre), and the fringe is the same pixel size in every direction on non-square canvases. Passthrough grade, no filmic curve.",
+    "description": "RGB dispersion driven by the live 128-bin FFT: the spectral centroid steers direction and width, spectral spread turns two crisp fringes into a rainbow smear on broadband sound, and bass pushes a radial lens-like split while treble slides it sideways. Interior wavelength taps follow a Cauchy curve, and the falloff prefers local contrast along the dispersion axis. Blue also defocuses into the dark side of clipped highlights (longitudinal CA, purple fringing), the bass-driven radial split grows as r^3 like a real lens (corners fringe more than the centre), and the fringe is the same pixel size in every direction on non-square canvases. A tonal (peaky) spectrum adds a monochrome emission-line echo at the peak bin's wavelength, and mid-heavy sound turns the red/blue split into an achromat's green/magenta secondary spectrum. Passthrough grade, no filmic curve.",
     "tags": [
       "audio-reactive",
       "chromatic-aberration",
@@ -1526,12 +1526,13 @@
     "id": "tone-histogram-apply",
     "name": "Tone Histogram (Pass 2: Apply)",
     "url": "shaders/tone-histogram-apply.wgsl",
-    "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma.",
+    "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor.",
     "features": [
       "multi-pass-2",
       "histogram",
       "auto-exposure",
-      "color-grade"
+      "color-grade",
+      "mouse-driven"
     ],
     "multipass": {
       "pass": 2,
@@ -1543,7 +1544,10 @@
       "histogram",
       "grading",
       "auto-exposure",
-      "psychedelic"
+      "psychedelic",
+      "mouse-driven",
+      "white-balance",
+      "spot-meter"
     ],
     "params": [
       {
@@ -1585,7 +1589,7 @@
     "name": "Tone Histogram v2",
     "category": "post-processing",
     "url": "shaders/tone-histogram.wgsl",
-    "description": "Single-pass local adaptive histogram equalization with film-like tonal curves, split-tone shadows/highlights, grain texture, and depth-driven haze removal. Bass stretches histogram dynamically. Grain amplitude follows film density (midtone-peaked) and a Wallis local-brightness pull with an edge-aware regional mean settles dark/bright regions toward mid-grey as Stretch Amount rises; Haze Removal now removes far-field haze (airlight inversion) instead of adding it. Shoulder Strength is now a film shoulder that rolls highlights off (exponential knee, 0 = no shoulder) instead of a near-invisible lift, and the colour difference follows the local tone gain (hue-preserving) as Stretch Amount rises.",
+    "description": "Single-pass local adaptive histogram equalization with film-like tonal curves, split-tone shadows/highlights, grain texture, and depth-driven haze removal. Bass stretches histogram dynamically. Grain amplitude follows film density (midtone-peaked) and a Wallis local-brightness pull with an edge-aware regional mean settles dark/bright regions toward mid-grey as Stretch Amount rises; Haze Removal now removes far-field haze (airlight inversion) instead of adding it. Shoulder Strength is now a film shoulder that rolls highlights off (exponential knee, 0 = no shoulder) instead of a near-invisible lift, and the colour difference follows the local tone gain (hue-preserving) as Stretch Amount rises. Holding the pointer now dodges or burns the metered region in stops toward middle grey with a range-weighted feather (a printer's dodging card, not a flat brighten), and the adaptive stretch rolls into soft knees instead of clipping highlights and shadows flat.",
     "features": [
       "audio-reactive",
       "mouse-driven",

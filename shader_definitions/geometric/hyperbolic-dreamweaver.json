@@ -2,7 +2,7 @@
   "id": "hyperbolic-dreamweaver",
   "name": "Hyperbolic Dreamweaver",
   "url": "shaders/hyperbolic-dreamweaver.wgsl",
-  "description": "Infinite non-Euclidean Poincaré disk tilings weaving the image through psychedelic Möbius transformations, depth-aware curvature, chromatic aberration, and glowing symmetry lines. Mouse centers the dream; ripples perturb the fabric.",
+  "description": "Infinite non-Euclidean Poincaré disk tilings weaving the image through psychedelic Möbius transformations, depth-aware curvature, chromatic aberration, and glowing symmetry lines. The pointer drags the hyperbolic plane (a Möbius automorphism re-centres the disk on it); clicks send geodesic ripple fronts that slow toward the rim and buckle the weave.",
   "params": [
     {
       "name": "Tile Count",
