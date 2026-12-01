@@ -30,7 +30,7 @@
       ]
     },
     "alucinate-hdr": {
-      "hash": "6527e533b7634a89",
+      "hash": "ab3f9fd1f59e0530",
       "history": [
         {
           "event": "upgraded",
@@ -39,6 +39,14 @@
           "prev_hash": "2026d78e575fbca2",
           "commit": "dac77dfc",
           "note": "2026-11-09 sonnet/batch-30 glitch/phosphor/warp/HDR distortion ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-30"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "ab3f9fd1f59e0530",
+          "prev_hash": "6527e533b7634a89",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -163,7 +171,7 @@
       ]
     },
     "audio-voronoi-gabor": {
-      "hash": "22e5f50144cb93b1",
+      "hash": "42dd637c5ffcd2a0",
       "history": [
         {
           "event": "upgraded",
@@ -180,6 +188,14 @@
           "prev_hash": "4004a38e2394e346",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "42dd637c5ffcd2a0",
+          "prev_hash": "22e5f50144cb93b1",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -1627,7 +1643,7 @@
       ]
     },
     "hybrid-spectral-decomposed": {
-      "hash": "e6d69d431a6328b9",
+      "hash": "aa9cd64a5f86d5ec",
       "history": [
         {
           "event": "upgraded",
@@ -1644,6 +1660,14 @@
           "prev_hash": "ef87a6b8c09734c8",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "aa9cd64a5f86d5ec",
+          "prev_hash": "e6d69d431a6328b9",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -1992,7 +2016,7 @@
       ]
     },
     "neural-raymarcher": {
-      "hash": "948bcd4846095e54",
+      "hash": "4ffac4ecf117828f",
       "history": [
         {
           "event": "upgraded",
@@ -2017,6 +2041,14 @@
           "prev_hash": "4d774c8efcdad154",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "4ffac4ecf117828f",
+          "prev_hash": "948bcd4846095e54",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -3058,7 +3090,7 @@
       ]
     },
     "galaxy-sim": {
-      "hash": "66b707653406f2ef",
+      "hash": "a1fcbb4c7ea3252b",
       "history": [
         {
           "event": "upgraded",
@@ -3067,6 +3099,14 @@
           "prev_hash": "9f20506329643567",
           "commit": "8c537fe6",
           "note": "2026-11-19 sonnet/batch-45 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-19-sonnet-batch-45/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "a1fcbb4c7ea3252b",
+          "prev_hash": "66b707653406f2ef",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -4135,7 +4175,7 @@
       ]
     },
     "voronoi-dynamics": {
-      "hash": "d884937feb7f0b1b",
+      "hash": "d8ac0cf184a5c93c",
       "history": [
         {
           "event": "upgraded",
@@ -4152,6 +4192,14 @@
           "prev_hash": "4329b293bd321f04",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "d8ac0cf184a5c93c",
+          "prev_hash": "d884937feb7f0b1b",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -11359,7 +11407,7 @@
       ]
     },
     "gen-prismatic-quantum-glass-chrysalis-engine": {
-      "hash": "5af497782f22ff72",
+      "hash": "551e2c8bcbbdea63",
       "history": [
         {
           "event": "upgraded",
@@ -11376,6 +11424,14 @@
           "prev_hash": "3f1b3be954551bd4",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "551e2c8bcbbdea63",
+          "prev_hash": "5af497782f22ff72",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -11608,7 +11664,7 @@
       ]
     },
     "gen-quantum-mycelium": {
-      "hash": "78928573d8d10945",
+      "hash": "ab8d3dcc98ae70b7",
       "history": [
         {
           "event": "upgraded",
@@ -11625,6 +11681,14 @@
           "prev_hash": "a25156e0a248d938",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "ab8d3dcc98ae70b7",
+          "prev_hash": "78928573d8d10945",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -16705,7 +16769,7 @@
       ]
     },
     "tesseract-fold": {
-      "hash": "0961b728e658c387",
+      "hash": "eb3b5e010b3c69f5",
       "history": [
         {
           "event": "upgraded",
@@ -16730,6 +16794,14 @@
           "prev_hash": "c1049df41ee1eb35",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "eb3b5e010b3c69f5",
+          "prev_hash": "0961b728e658c387",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },
@@ -21835,7 +21907,7 @@
       ]
     },
     "temporal-frequency-decomposition": {
-      "hash": "ddb0474596bdda05",
+      "hash": "39b10be2a59be331",
       "history": [
         {
           "event": "upgraded",
@@ -21852,6 +21924,14 @@
           "prev_hash": "440ed6f160e2a9d5",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:19.306Z",
+          "hash": "39b10be2a59be331",
+          "prev_hash": "ddb0474596bdda05",
+          "commit": "498898d5",
+          "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
         }
       ]
     },

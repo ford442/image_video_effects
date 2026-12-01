@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: upgraded-rgba, depth-aware, audio-reactive, mouse-driven,
 //            procedural, animated
-//  Upgraded: 2026-05-02 (Tier-1 integration pass), 2026-11-19
-//  Ideas: arm dust lanes (Beer-Lambert extinction, §12.2F); arm-born stellar population + HII knots
+//  Upgraded: 2026-05-02 (Tier-1 integration pass), 2026-11-19, 2026-11-30
+//  Ideas: arm dust lanes (Beer-Lambert extinction, §12.2F); arm-born stellar population + HII knots; de Vaucouleurs bulge; outer arm spur
 //  A packing: (density, armDensity, starBright, alpha) raw fields; ACES on display RGB only
 //  CRITICAL FIX: replaced legacy u.config.yzw audio with plasmaBuffer
 //  Creative additions: bass-driven breathing arms, diffraction-spike stars,
@@ -166,6 +166,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let baseColor = mix(coreColor, armColor, smoothstep(0.0, 0.5, breathRadius));
 
     var generatedColor = baseColor * density * dustTrans;
+    // ── Idea (2026-11-30): de Vaucouleurs bulge. Round old light, no arm term,
+    // still passing through the dust lanes.
+    let bulge = exp(-2.4 * pow(max(breathRadius / 0.34, 1e-4), 0.25));
+    generatedColor = generatedColor + vec3<f32>(1.0, 0.56, 0.28) * bulge * dustTrans * 0.48;
+    // ── Idea (2026-11-30): outer spur. A phase-shifted crest past mid-radius,
+    // only where the arm itself has fallen off.
+    let spurPhase = cos(spiralAngle * arms + 1.15);
+    let spur = smoothstep(0.62, 1.0, spurPhase) * smoothstep(0.32, 0.55, radius) * radialFall * (1.0 - armCore);
+    generatedColor = generatedColor + armColor * spur * dustTrans * 0.32;
     generatedColor = generatedColor + starTempColor * starBright;
     generatedColor = generatedColor + starTempColor * spike;
     generatedColor = generatedColor + vec3<f32>(1.0, 0.38, 0.6) * knot * 0.5;

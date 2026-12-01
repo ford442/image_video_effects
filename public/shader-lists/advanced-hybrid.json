@@ -128,7 +128,7 @@
     "name": "Alucinate HDR",
     "url": "shaders/alucinate-hdr.wgsl",
     "category": "advanced-hybrid",
-    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp.",
+    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp.",
     "features": [
       "ai-vj-conductor",
       "music-reactive-glyphs",
@@ -699,7 +699,7 @@
     "id": "audio-voronoi-gabor",
     "name": "Audio Voronoi Gabor",
     "url": "shaders/audio-voronoi-gabor.wgsl",
-    "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas.",
+    "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane.",
     "features": [
       "audio-reactive",
       "voronoi",
@@ -6891,7 +6891,7 @@
     "id": "hybrid-spectral-decomposed",
     "name": "Hybrid Spectral Decomposed",
     "url": "shaders/hybrid-spectral-decomposed.wgsl",
-    "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ.",
+    "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ. The high band trails one step along its sort axis, and energy past the sort threshold folds back into a darker base.",
     "features": [
       "advanced-hybrid",
       "pixel-sorting",
@@ -8394,7 +8394,7 @@
     "id": "neural-raymarcher",
     "name": "Neural Raymarcher",
     "url": "shaders/neural-raymarcher.wgsl",
-    "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Audio (bass: chroma split, mids: vortex) comes from the live spectrum.",
+    "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum.",
     "features": [
       "advanced-hybrid",
       "sdf-raymarching",

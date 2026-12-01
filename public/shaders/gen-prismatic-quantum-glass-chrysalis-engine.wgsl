@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-29
-//  Ideas: chrysalis chamber ribs; internal TIR caustics; helical emergence fissure; dichroic aurora backdrop; crack-junction sparks; inter-rib windows; photoelastic cracks
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
+//  Ideas: chrysalis chamber ribs; internal TIR caustics; helical emergence fissure; dichroic aurora backdrop; crack-junction sparks; inter-rib windows; photoelastic cracks; cremaster hook; exuvial fluid meniscus
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -102,7 +102,13 @@ fn map(p: vec3<f32>) -> f32 {
     // min reveals those ribs only where the original Voronoi cuts open.
     let containedRibs = max(chamberRibDistance(pos), baseChrysalis + 0.01);
 
-    return min(cutShell, containedRibs);
+    // ── Idea (2026-11-30): cremaster. A keratin hook at the posterior pole,
+    // where the prism already ends.
+    let cremA = length(pos - vec3<f32>(0.0, 0.06, -1.96)) - 0.075;
+    let cremB = length(pos - vec3<f32>(0.0, 0.18, -1.84)) - 0.042;
+    let cremaster = min(cremA, cremB);
+
+    return min(min(cutShell, containedRibs), cremaster);
 }
 
 fn calcNormal(p: vec3<f32>) -> vec3<f32> {
@@ -233,6 +239,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Idea 2: wavelength-separated caustic threads follow the interior
         // Voronoi cut lips and intensify at grazing, TIR-like angles.
         let internalLocal = chrysalisSpace(internalP);
+        // ── Idea (2026-11-30): exuvial fluid. Amber below a ventral plane in
+        // chrysalis space, with a bright meniscus on that plane.
+        let fluid = smoothstep(0.12, -0.28, internalLocal.y);
+        let meniscus = exp(-abs(internalLocal.y + 0.02) * 28.0) * exp(-abs(plasmaDist) * 4.0);
+        plasmaCol = mix(plasmaCol, vec3<f32>(0.62, 0.34, 0.08) * plasmaGain * 0.55, fluid * 0.8);
         let interiorCells = voronoi3(internalLocal * 2.0);
         let interiorCrack = (interiorCells.y - interiorCells.x) * 0.5;
         let cutLip = exp(-abs(interiorCrack - 0.1) * 52.0);
@@ -273,9 +284,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let pe = 0.5 + 0.5 * sin(vec3<f32>(stressAng, stressAng + 2.0943951, stressAng + 4.1887902) + stress * 3.0);
         let photoelastic = pe * stress * fresnel * (0.18 + chromDisp * 0.55);
 
+        let cremD = min(
+          length(localP - vec3<f32>(0.0, 0.06, -1.96)) - 0.075,
+          length(localP - vec3<f32>(0.0, 0.18, -1.84)) - 0.042);
+        let cremMask = exp(-max(cremD, 0.0) * 36.0);
         col = glass + plasmaCol + cyanCore + ribLight + causticThreads + fissureCol + sparks + photoelastic;
+        col += vec3<f32>(0.95, 0.78, 0.42) * meniscus * 0.45;
+        col = mix(col, vec3<f32>(0.48, 0.30, 0.14) * (0.55 + fresnel), cremMask * 0.9);
         surfaceAlpha = clamp(
-          0.32 + fresnel * 0.38 + ribMask * 0.18 + cutLip * tirFocus * 0.22 + fissure * 0.25,
+          0.32 + fresnel * 0.38 + ribMask * 0.18 + cutLip * tirFocus * 0.22 + fissure * 0.25 + cremMask * 0.2 + meniscus * 0.12,
           0.0,
           1.0
         );
