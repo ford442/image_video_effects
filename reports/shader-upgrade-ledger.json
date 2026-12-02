@@ -1945,7 +1945,7 @@
       "history": []
     },
     "multi-fractal-compositor": {
-      "hash": "4b474ab8a90eb1b5",
+      "hash": "02d2f48f61aa14ce",
       "history": [
         {
           "event": "upgraded",
@@ -1970,6 +1970,14 @@
           "prev_hash": "ca84fcbee4a16b28",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "02d2f48f61aa14ce",
+          "prev_hash": "4b474ab8a90eb1b5",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -4622,7 +4630,7 @@
       ]
     },
     "infinite-zoom": {
-      "hash": "5ad62d34d2c80dac",
+      "hash": "49f5c18daab7d23f",
       "history": [
         {
           "event": "upgraded",
@@ -4639,6 +4647,14 @@
           "prev_hash": "1de677da20996b7e",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "49f5c18daab7d23f",
+          "prev_hash": "5ad62d34d2c80dac",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -6497,7 +6513,7 @@
       ]
     },
     "gen-celestial-nanite-swarm-nebula": {
-      "hash": "9b49608d64e40577",
+      "hash": "b464b9c152cbfe2d",
       "history": [
         {
           "event": "upgraded",
@@ -6522,6 +6538,14 @@
           "prev_hash": "e14b45b46e86d2a0",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "b464b9c152cbfe2d",
+          "prev_hash": "9b49608d64e40577",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -6807,7 +6831,7 @@
       ]
     },
     "gen-chrono-kinetic-fractal-engine": {
-      "hash": "e72c63e07cb6e74b",
+      "hash": "7a687ae54e1ce8dc",
       "history": [
         {
           "event": "upgraded",
@@ -6832,6 +6856,14 @@
           "prev_hash": "a4c3d5f3765d709a",
           "commit": "ecfd2016",
           "note": "2026-11-29 cursor/batch-61 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "7a687ae54e1ce8dc",
+          "prev_hash": "e72c63e07cb6e74b",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -7266,7 +7298,7 @@
       ]
     },
     "gen-cyber-organic-void-mycelium-pulsar": {
-      "hash": "25d76212558d92ad",
+      "hash": "402bbc425a6b4f2f",
       "history": [
         {
           "event": "upgraded",
@@ -7283,6 +7315,14 @@
           "prev_hash": "a64450434e8ea870",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "402bbc425a6b4f2f",
+          "prev_hash": "25d76212558d92ad",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -10284,7 +10324,7 @@
       ]
     },
     "gen-magnetic-storm": {
-      "hash": "8e33f006eace345e",
+      "hash": "eb6c74982a898ac8",
       "history": [
         {
           "event": "upgraded",
@@ -10309,6 +10349,14 @@
           "prev_hash": "4026ccd0589ac979",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "eb6c74982a898ac8",
+          "prev_hash": "8e33f006eace345e",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -13969,7 +14017,7 @@
       ]
     },
     "spec-quaternion-julia": {
-      "hash": "e1405ce012157e1f",
+      "hash": "b1bee1a402d9755a",
       "history": [
         {
           "event": "upgraded",
@@ -13986,6 +14034,14 @@
           "prev_hash": "a6d030ea5ab30796",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "b1bee1a402d9755a",
+          "prev_hash": "e1405ce012157e1f",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -14210,7 +14266,7 @@
       ]
     },
     "crystal-mosaic": {
-      "hash": "b5e29531b6653dec",
+      "hash": "7957934b8acd762b",
       "history": [
         {
           "event": "upgraded",
@@ -14235,6 +14291,14 @@
           "prev_hash": "71279fae2c3c621d",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "7957934b8acd762b",
+          "prev_hash": "b5e29531b6653dec",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
@@ -17348,7 +17412,7 @@
       ]
     },
     "crystal-illuminator": {
-      "hash": "16d5111c66d50096",
+      "hash": "8e2b119768ff779f",
       "history": [
         {
           "event": "upgraded",
@@ -17373,11 +17437,19 @@
           "prev_hash": "94e6483d6b1bc7a5",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "8e2b119768ff779f",
+          "prev_hash": "16d5111c66d50096",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },
     "crystal-refraction": {
-      "hash": "55f2d3e96ec2c46f",
+      "hash": "3195ac02fbe9986e",
       "history": [
         {
           "event": "upgraded",
@@ -17402,6 +17474,14 @@
           "prev_hash": "46a3edce7b69d654",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-11-30T22:31:00.824Z",
+          "hash": "3195ac02fbe9986e",
+          "prev_hash": "55f2d3e96ec2c46f",
+          "commit": "314babaf",
+          "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
         }
       ]
     },

@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: layered-zoom, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-11-22, 2026-11-29
-//  Ideas: staggered octave composite (the layer composite finally reaches the picture; Droste-style self-similar zoom, sin^2 birth/death windows); zoom dispersion (R/B taps at zoom*(1 -+ 0.018)); Droste spiral twist (rotation proportional to log2 of each layer's zoom: log-polar self-similarity); expanding annulus windows (each layer's composite weight is a ring that grows with its zoom phase); Droste fold crease; octave depth parallax
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-11-29, 2026-11-30
+//  Ideas: staggered octave composite (the layer composite finally reaches the picture; Droste-style self-similar zoom, sin^2 birth/death windows); zoom dispersion (R/B taps at zoom*(1 -+ 0.018)); Droste spiral twist (rotation proportional to log2 of each layer's zoom: log-polar self-similarity); expanding annulus windows (each layer's composite weight is a ring that grows with its zoom phase); Droste fold crease; octave depth parallax; plate misregistration; ink bleed past the frame
 //  A packing: ACES display RGBA (C not read)
 //  Note: despite the name and JSON text this is a layered zoom tunnel of the input image, not a
 //  Mandelbrot/Julia/Newton blend; the identity is kept and the description now says so.
@@ -140,6 +140,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var ringAcc: vec3<f32> = vec3(0.0);
     var ringWeight: f32 = 0.0;
     var creaseAcc: f32 = 0.0;
+    var bleedAcc: vec3<f32> = vec3<f32>(0.0);
+    var bleedW: f32 = 0.0;
 
     let _e4 = u.config.z;
     let _e8 = u.config.w;
@@ -213,13 +215,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // ── Idea: octave parallax. Nearer depth in a more-zoomed octave slides farther.
             let par = (sampleDepth - 0.5) * 0.022 * layerPhase;
             let parV = vec2<f32>(par, -par * 0.35);
-            let _e142 = ping_pong_v2_(transformed + parV);
+            // ── Idea (2026-11-30): plate misregistration. The picture slips off its frame.
+            // The frame (boxEdge, above) stays on flowUV. Each octave has its own slip.
+            let slipAng = f32(_e66) * 2.39996323;
+            let slip = vec2<f32>(cos(slipAng), sin(slipAng)) * 0.012 * layerPhase;
+            let _e142 = ping_pong_v2_(transformed + parV + slip);
             let _e146 = textureSampleLevel(readTexture, u_sampler, _e142, 0.0);
             let sampleColor = _e146.xyz;
+            // ── Idea (2026-11-30): ink bleed. Just outside the frame, the octave's colour soaks out.
+            let bleed = exp(-max(boxEdge, 0.0) * 22.0) * smoothstep(0.0, 0.01, boxEdge) * layerWindow;
+            bleedAcc = bleedAcc + sampleColor * bleed;
+            bleedW = bleedW + bleed;
             // 2026-11 Idea 2: zoom dispersion. Red and blue sample the layer at zoom * (1 -+ 0.018), the
             // chromatic fringe of a zoom lens, growing with the layer's own zoom.
-            let uvTapR = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 0.982)) + zoom_center + parV);
-            let uvTapB = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 1.018)) + zoom_center + parV);
+            let uvTapR = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 0.982)) + zoom_center + parV + slip);
+            let uvTapB = ping_pong_v2_(((flowUV - zoom_center) / vec2(layerZoom * 1.018)) + zoom_center + parV + slip);
             let tapR = textureSampleLevel(readTexture, u_sampler, uvTapR, 0.0).x;
             let tapB = textureSampleLevel(readTexture, u_sampler, uvTapB, 0.0).z;
             let density = exp((-(layerDepth_1) * 1.5));
@@ -289,6 +299,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let crease = clamp(creaseAcc * 1.1, 0.0, 1.0);
     finalColor = mix(finalColor, finalColor * vec3<f32>(0.2, 0.15, 0.11), crease * 0.7);
     finalColor = finalColor + vec3<f32>(0.9, 0.82, 0.64) * crease * crease * 0.22;
+    let bleedCol = bleedAcc / max(bleedW, 0.0001);
+    finalColor = mix(finalColor, bleedCol, clamp(bleedW, 0.0, 1.0) * 0.22);
     let fogDensity_1 = u.zoom_params.w;
     let _e273 = uv;
     let _e274 = reconstruct_normal(_e273, baseDepth);

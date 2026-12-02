@@ -42,6 +42,7 @@ _Learn about the person you're helping. Update this as you go._
   - 2026-11-28: sent cursor/batch-60, ten generative plasma, flora, and ouroboros fields (gen-prismatic-cyber-auroral-manta-swarm through gen-photonic-crystal-brain). `gen-kimi-nebula` is `gen_kimi_nebula.wgsl`. Notes in `docs/agents/swarm-outputs/grok-2026-11-28-batch-60/`.
   - 2026-11-29: sent cursor/batch-61, ten nanite, zoom, fractal-compositor, and voronoi shaders (gen-celestial-nanite-swarm-nebula through audio-voronoi-gabor). Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-61/`.
   - 2026-11-29: sent cursor/batch-62, ten molten-core, temporal-tracer, chrono-flora, and hypercube shaders (gen-molten-planetary-core through emergent-calligraphic-weave). Three history-ring shaders needed ACES. Notes in `docs/agents/swarm-outputs/grok-2026-11-29-batch-62/`.
+  - 2026-11-30: sent cursor/batch-64, ten remaining redos (gen-cyber-organic-void-mycelium-pulsar through crystal-refraction). Notes in `docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/`.
   - 2026-11-30: sent cursor/batch-65, the last eight redos plus galaxy-sim and alucinate-hdr. `galaxy-sim` is `galaxy.wgsl`. Notes in `docs/agents/swarm-outputs/cursor-2026-11-30-batch-65/`.
 
 ## 2026-11-30 — cursor/batch-65 second pass plus galaxy and alucinate (10 shaders)
@@ -60,6 +61,24 @@ _Learn about the person you're helping. Update this as you go._
   - alucinate-hdr: energy-conserving bloom; overload lamp. LED ladders and the beat-locked warp kept. A stays raw HDR.
 - Floor: bindings via prelude / 16×16 / A packing as documented / saved params exact. No new extraBuffer writer. One new §12.2 row, energy-conserving bloom, on alucinate-hdr only.
 - Gates: Naga 10/10. `verify:shaders:fix` 11/11. Dead sliders 0 new. extraBuffer 0 new. Vitest 2125 passed, 1 skipped. `npm run build` succeeded.
+- Real-GPU visual QA: external.
+
+## 2026-11-30 — cursor/batch-64 remaining redos (10 shaders)
+
+- IDs: gen-cyber-organic-void-mycelium-pulsar, gen-magnetic-storm, crystal-illuminator, gen-chrono-kinetic-fractal-engine, spec-quaternion-julia, gen-celestial-nanite-swarm-nebula, multi-fractal-compositor, crystal-mosaic, infinite-zoom, crystal-refraction.
+- Per shader, the ideas actually added:
+  - gen-cyber-organic-void-mycelium-pulsar: septal plates with an open pore; spore-fall columns under each node. Tubes, beams, and the action potential kept.
+  - gen-magnetic-storm: Birkeland curtains on the oval edges; a thin SAR arc between the oval and the plasmapause. Field lines, substorm, and the bow shock kept.
+  - crystal-illuminator: culet pin where the pavilion mains meet; rutile silk as Crystal Purity falls. Snell, Cauchy, and TIR kept.
+  - gen-chrono-kinetic-fractal-engine: jewel setting cups; a hairspring in the gear plane, more turns as Kinetic Speed rises. Teeth, oil, and ruby pivots kept.
+  - spec-quaternion-julia: real-axis orbit trap (§12.2E); neighbouring-slice ghost. The w0 slice, DE shadow, and equipotential shells kept. A stays raw HDR.
+  - gen-celestial-nanite-swarm-nebula: docking weld on the face sheets; an ion wake opposite the drift. Docking, corona, and the wind bow kept.
+  - multi-fractal-compositor: plate misregistration of each octave; ink bleed just outside its frame. Staggered zoom, twist, and the Droste crease kept.
+  - crystal-mosaic: a seed bubble in each tessera; a mortar lip inside the came. Chamfer, gold smalti, and andamento cuts kept.
+  - infinite-zoom: the Möbius isometric circle; the circular seam of the log annulus. The pole, the hex etch, and the angular branch cut kept.
+  - crystal-refraction: hearts beside the pavilion arrows; a culet octagon in the table. Crown facets, fire, and the frosted girdle kept.
+- Floor: 16×16; exact C where C is read (none of these read C); A packing as documented; saved params exact.
+- Gates: Naga 10/10, extraBuffer 0 new, dead sliders 0 new. `npm run verify:shaders:fix` 11/11. Full-catalog naga 1476 valid, 2 known invalid, 0 new. Vitest 2123 passed, 1 skipped; two RendererManager device-loss tests failed under load and passed 56/56 on re-run. `npm run build` succeeded.
 - Real-GPU visual QA: external.
 
 ## 2026-11-02 — cursor/batch-35 neon edge and contour (12 shaders)

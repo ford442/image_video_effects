@@ -2,8 +2,8 @@
 //  Infinite Zoom with Möbius Transformations
 //  Category: distortion
 //  Features: mathematical, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-08, 2026-11-29
-//  Ideas: mouse as Möbius pole; log-polar seam wrap; conformal lattice etching (hex lattice lines carried through the Möbius map); pole-proximity chromatic stretch; zoom-level aerial recession; Möbius orbit trap (§12.2E); log branch cut
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
+//  Ideas: mouse as Möbius pole; log-polar seam wrap; conformal lattice etching (hex lattice lines carried through the Möbius map); pole-proximity chromatic stretch; zoom-level aerial recession; Möbius orbit trap (§12.2E); log branch cut; isometric circle; annulus seam
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════
 
@@ -252,6 +252,17 @@ fn apply_mobius_zoom_alpha(uv: vec2<f32>, zoom_time: f32) -> vec4<f32> {
     let cut = exp(-min(abs(za - 3.14159265), abs(za + 3.14159265)) * 48.0);
     rgb = mix(rgb, rgb * vec3<f32>(0.62, 0.66, 0.74), cut * 0.7);
     rgb = rgb + vec3<f32>(0.08, 0.04, 0.0) * cut * step(0.0, za);
+    // ── Idea (2026-11-30): isometric circle. |c·z0 + d| = 1 is where this Möbius
+    // preserves length. Distortion already builds b and therefore c, so it moves the ring.
+    let iso = complex_abs(complex_mul(c, z0) + d);
+    let isoRing = exp(-abs(iso - 1.0) * 14.0) * (0.35 + param_a);
+    rgb = rgb + vec3<f32>(0.75, 0.86, 1.0) * isoRing * 0.22;
+    // ── Idea (2026-11-30): annulus seam. The circular boundary of the log-polar tile,
+    // the partner of the angular branch cut. wrappedR lives in [1, 4).
+    let logWrapped = log(max(wrappedR, 1e-4));
+    let seamR = min(abs(logWrapped), abs(logWrapped - log(4.0)));
+    let annulusSeam = exp(-seamR * 36.0);
+    rgb = mix(rgb, rgb * vec3<f32>(0.78, 0.82, 0.9), annulusSeam * 0.55);
     tex_color = vec4<f32>(rgb, tex_color.a);
 
     // Calculate alpha with physics

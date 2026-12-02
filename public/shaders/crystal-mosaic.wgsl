@@ -5,12 +5,13 @@
 //            crystal-refraction, caustics, rim-lighting, subsurface-scattering,
 //            upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-09, 2026-11-29
+//  Upgraded: 2026-09-09, 2026-11-09, 2026-11-29, 2026-11-30
 //  Ideas: facet crease along u=v; lead came at triangle borders;
 //         chamfered tessera refraction with edge dispersion; chamfer faces lit by the cursor lamp;
 //         hand-set tesserae (per-tile rotation + tint jitter);
 //         tilted setting bed with gold-leaf smalti (whole pieces flash under the cursor lamp);
-//         andamento cuts (a tessera that straddles a drawn edge is split along it by a thin grout joint)
+//         andamento cuts (a tessera that straddles a drawn edge is split along it by a thin grout joint);
+//         seed bubble in each tessera; mortar lip beside the came
 //  A packing: ACES display RGBA
 //  Rescue: rotation pivot / mouse-influence centre drifted off the tile (triCenter y, odd-row shift);
 //          "edge" mask was the tile core (chromatic split moved to the real chamfer); dead radial chromaticAberration() branch removed;
@@ -290,6 +291,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let joint = smoothstep(0.18, 0.32, sqrt(max(dot(alongX, alongX), dot(alongY, alongY))));   // colour step, so hue edges count
 
     color = mix(color, color * vec3<f32>(0.12, 0.10, 0.14), max(came, joint * 0.92) * 0.72);
+
+    // ── Idea (2026-11-30): seed bubble. One off-centre bubble in the glass, with a catchlight.
+    let bubC = (vec2<f32>(tileH, tileT) - 0.5) * 0.5;
+    let bubP = vec2<f32>(u_frac - 0.5, v_frac - 0.5) - bubC;
+    let bubR = length(bubP);
+    let bubble = exp(-abs(bubR - 0.055) * 36.0) * (1.0 - bevel);
+    let bubbleHi = exp(-dot(bubP - vec2<f32>(-0.018, 0.016), bubP - vec2<f32>(-0.018, 0.016)) * 900.0);
+    color = mix(color, color * vec3<f32>(0.75, 0.8, 0.84) + vec3<f32>(0.55, 0.62, 0.7) * 0.25, bubble * 0.7);
+    color = color + vec3<f32>(1.0, 0.98, 0.95) * bubbleHi * (0.12 + tileAmt * 0.45);
+
+    // ── Idea (2026-11-30): mortar lip. Grout squeezes up just inside the came.
+    let lip = exp(-abs(borderDist - 0.095) * 48.0) * (1.0 - joint);
+    color = color + vec3<f32>(0.55, 0.48, 0.40) * lip * 0.4;
 
     let srcA = gSample.a;
     let luma = dot(color, vec3<f32>(0.299, 0.587, 0.114));

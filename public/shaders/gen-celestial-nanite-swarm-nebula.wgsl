@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29
-//  Ideas: shepherd-ring traffic lanes around the cursor attractor; quorum-front ignition where synchronized nanite cohorts flip into amber pulse bands; Kuramoto nanite sync flashes; lattice self-assembly docking; Beer-Lambert face dust; Henyey-Greenstein backlit dust silver-lining from a hidden beacon star; flash relay across shared Voronoi faces; wind bow and lee around the cursor; nanite corona shell
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29, 2026-11-30
+//  Ideas: shepherd-ring traffic lanes around the cursor attractor; quorum-front ignition where synchronized nanite cohorts flip into amber pulse bands; Kuramoto nanite sync flashes; lattice self-assembly docking; Beer-Lambert face dust; Henyey-Greenstein backlit dust silver-lining from a hidden beacon star; flash relay across shared Voronoi faces; wind bow and lee around the cursor; nanite corona shell; docking weld; ion wake
 //  A packing: ACES display RGBA + semantic alpha (C not read)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -18,6 +18,7 @@ struct NebulaSample {
     core: f32,      // closeness to the nearest nanite's feature point
     dust: f32,      // Idea 3: Voronoi-face dust mask, 0..1
     corona: f32,    // thin shell at F1 = 0.12, the nanite's own halo
+    wake: f32,      // short streak behind the nanite, opposite the drift
 };
 
 struct Voro {
@@ -196,7 +197,15 @@ fn map_density(p: vec3<f32>) -> NebulaSample {
     // march step cannot skip it. F1 is in voronoi space (world × 2).
     let corona = exp(-abs(v.f.x - 0.12) * 8.0);
 
-    return NebulaSample(max(0.0, density - 0.3), blink, 1.0 - smoothstep(0.0, 0.3, v.f.x), dust, corona);
+    // ── Idea (2026-11-30): ion wake. A short streak behind the nanite, opposite
+    // the advection the Voronoi already uses. Wind Speed lengthens the gain.
+    let relN = pos * 2.0 + flow - v.cell;
+    let fd = vec3<f32>(0.6666667, 0.3333333, -0.6666667);
+    let back = -dot(relN, fd);
+    let periN = relN + fd * back;
+    let wake = exp(-dot(periN, periN) * 18.0) * smoothstep(0.02, 0.09, back) * exp(-back * 2.6) * (0.35 + wind_param);
+
+    return NebulaSample(max(0.0, density - 0.3), blink, 1.0 - smoothstep(0.0, 0.3, v.f.x), dust, corona, wake);
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -273,6 +282,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col += vec3<f32>(1.0, 0.15, 0.85) * s.blink * s.dust * trans * dt * (0.6 + u.zoom_params.y) * exp(-t * 0.2) * IDEA_7;
         // Corona sits outside the dense core, so it is added whether or not the cell fill fired.
         col += vec3<f32>(0.55, 0.88, 1.0) * s.corona * (0.4 + 0.6 * s.blink) * trans * (0.45 + u.zoom_params.x) * 0.22 * exp(-t * 0.2);
+        // ── Idea (2026-11-30): docking weld. Where a face sheet meets a nanite core.
+        // Geometric Order is the docking amount; at 0 there is no weld.
+        let weld = s.dust * s.core * u.zoom_params.w;
+        col += vec3<f32>(1.0, 0.88, 0.55) * weld * trans * 0.2 * exp(-t * 0.2);
+        col += vec3<f32>(0.4, 0.72, 1.0) * s.wake * trans * 0.2 * exp(-t * 0.2);
         density_sum += s.corona * 0.012;
         // Idea 3: dust absorbs light from everything behind it (emission-only HEAD had no extinction).
         trans *= exp(-0.7 * s.dust * dt);
