@@ -4,8 +4,8 @@
 //  Features: mouse-driven, audio-reactive, audio-driven,
 //            spiral-sdf, multi-vortex, spectral-ramp, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-06-28, 2026-11-09
-//  Ideas: counter-rotating third vortex (a dipole with the orbiter); rotation-phase hue (ramp follows iso-rotation contours)
+//  Upgraded: 2026-06-28, 2026-11-09, 2026-12-06
+//  Ideas: counter-rotating third vortex (a dipole with the orbiter); rotation-phase hue (ramp follows iso-rotation contours); five-angle spectral fan (each channel integrates a band, hard RGB rims become a continuous spectrum); Kelvin-wave core wobble (m = 3 / 2, calmer with Center Stability). REPAIR: negative Twist (JSON -1..1) was clamped to 0; uv sampled at texel corners (whole pass-through picture was a 2x2 blur)
 //  A packing: pre-ACES colour RGBA (HEAD's); A is not read back
 // ═══════════════════════════════════════════════════════════════════
 
@@ -18,6 +18,16 @@ fn rotate(v: vec2<f32>, angle: f32) -> vec2<f32> {
     let s = sin(angle);
     let c = cos(angle);
     return vec2<f32>(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+
+fn rotateCS(v: vec2<f32>, c: f32, s: f32) -> vec2<f32> {
+    return vec2<f32>(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+
+// One tap of the swirled picture: aspect-corrected offset v about `center`.
+fn tapRGB(center: vec2<f32>, v: vec2<f32>, aspect: f32) -> vec3<f32> {
+    let p = clamp(center + vec2<f32>(v.x / aspect, v.y), vec2<f32>(0.0), vec2<f32>(1.0));
+    return textureSampleLevel(readTexture, u_sampler, p, 0.0).rgb;
 }
 
 fn hsv2rgb(hsv: vec3<f32>) -> vec3<f32> {
@@ -75,7 +85,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
     let coord = vec2<i32>(global_id.xy);
-    let uv = vec2<f32>(global_id.xy) / resolution;
+    let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
     let time = u.config.x;
     let mousePos = u.zoom_config.yz;
     let aspect = resolution.x / resolution.y;
@@ -84,11 +94,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mids = plasmaBuffer[0].y;
     let treble = plasmaBuffer[0].z;
 
-    let nParams = clamp(u.zoom_params, vec4<f32>(0.0), vec4<f32>(1.0));
+    // Twist is -1..1 in the JSON: clamping it to 0..1 (HEAD) made the negative half a dead zone.
+    let nParams = vec4<f32>(clamp(u.zoom_params.x, -1.0, 1.0),
+                            clamp(u.zoom_params.y, 0.0, 1.0),
+                            clamp(u.zoom_params.z, 0.0, 1.0),
+                            clamp(u.zoom_params.w, 0.0, 1.0));
     let twist = nParams.x * TAU * 2.0 * (1.0 + bass * 0.2 + mids * 0.1);
     let spread = nParams.y * 0.1 * (1.0 + treble * 0.1);
     let radius = max(nParams.z, 0.01);
     let centerBias = nParams.w;
+    // Idea 4: Kelvin-wave wobble amplitude. A stable core (Center Stability up) wobbles less; mids shake it.
+    let wobAmp = mix(0.15, 0.035, centerBias) * (1.0 + mids * 0.8);
 
     // Base color for alpha preservation
     let baseColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
@@ -114,35 +130,56 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     for (var i = 0; i < 3; i = i + 1) {
         let center = centers[i];
         let diff = uv - center;
-        let dist = length(vec2<f32>(diff.x * aspect, diff.y));
+        let diffA = vec2<f32>(diff.x * aspect, diff.y);
+        let circ = circulation[i];
+
+        // ── Idea 4: Kelvin-wave core wobble ──
+        // A vortex core is never a perfect circle: Kelvin waves (the Widnall instability) give
+        // it an azimuthal m = 2, 3 wobble that travels with the circulation. The footprint
+        // radius is scaled by it, so the swirl rim and the channel fringes ripple. Integer m,
+        // so the atan2 cut leaves no seam; the rate is constant (no audio on time).
+        let wobMode = select(2.0, 3.0, i == 0);
+        let wob = 1.0 + wobAmp * sin(wobMode * atan2(diffA.y, diffA.x) + circ * time * 0.6 + f32(i) * 2.1);
+        let dist = length(diffA) / wob;
 
         var factor = smoothstep(radius, 0.0, dist);
         let power = centerBias * 4.8 + 0.2;
         factor = pow(factor, power);
 
-        let circ = circulation[i];
-        let angleBase = circ * factor * twist;
-        let angleR = angleBase - circ * spread * factor * 10.0;
-        let angleG = angleBase;
-        let angleB = angleBase + circ * spread * factor * 10.0;
+        let angleG = circ * factor * twist;
+        let split = spread * factor * 10.0;   // HEAD's per-channel angle offset (R at -circ*split, B at +circ*split)
+        let rotG = rotate(diffA, angleG);
 
-        let diffA = vec2<f32>(diff.x * aspect, diff.y);
-        let rotR_sq = rotate(diffA, angleR);
-        let rotG_sq = rotate(diffA, angleG);
-        let rotB_sq = rotate(diffA, angleB);
-
-        let uvR = clamp(center + vec2<f32>(rotR_sq.x / aspect, rotR_sq.y),
-                        vec2<f32>(0.0), vec2<f32>(1.0));
-        let uvG = clamp(center + vec2<f32>(rotG_sq.x / aspect, rotG_sq.y),
-                        vec2<f32>(0.0), vec2<f32>(1.0));
-        let uvB = clamp(center + vec2<f32>(rotB_sq.x / aspect, rotB_sq.y),
-                        vec2<f32>(0.0), vec2<f32>(1.0));
-
-        let col = vec3<f32>(
-            textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r,
-            textureSampleLevel(readTexture, u_sampler, uvG, 0.0).g,
-            textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b
-        );
+        var col = vec3<f32>(0.0);
+        if (split < 0.0006) {
+            col = tapRGB(center, rotG, aspect);
+        } else {
+            // ── Idea 3: spectral fan ──
+            // Three discrete taps are a digital stand-in for a prism. A dispersive element
+            // spreads a continuum: R, G and B each integrate a band of angles. Five taps span
+            // R..B; each channel takes its own triangular band (R: taps 0-1, G: 1-3, B: 3-4).
+            // The half-span is 1.2x the HEAD offset, which puts every channel's centroid exactly
+            // where HEAD's single tap sat, and at Split = 0 it collapses to HEAD. Taps are chained
+            // by angle addition (one sin/cos pair for the step).
+            let hs = circ * split * 0.6;
+            let cs = cos(hs);
+            let sn = sin(hs);
+            let v2 = rotG;
+            let v3 = rotateCS(v2, cs, sn);
+            let v4 = rotateCS(v3, cs, sn);
+            let v1 = rotateCS(v2, cs, -sn);
+            let v0 = rotateCS(v1, cs, -sn);
+            let t0 = tapRGB(center, v0, aspect);
+            let t1 = tapRGB(center, v1, aspect);
+            let t2 = tapRGB(center, v2, aspect);
+            let t3 = tapRGB(center, v3, aspect);
+            let t4 = tapRGB(center, v4, aspect);
+            col = vec3<f32>(
+                (t0.r + 0.5 * t1.r) / 1.5,
+                (0.5 * t1.g + t2.g + 0.5 * t3.g) / 2.0,
+                (0.5 * t3.b + t4.b) / 1.5
+            );
+        }
 
         let w = weights[i] * (0.3 + factor);
         accColor = accColor + col * w;

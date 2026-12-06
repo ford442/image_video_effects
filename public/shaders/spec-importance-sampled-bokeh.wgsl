@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: importance-sampling, bokeh, HDR, depth-aware, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-21
-//  Ideas: cat's eye; Airy disc (§12.2F)
+//  Upgraded: 2026-11-21, 2026-12-06
+//  Ideas: cat's eye; Airy disc (§12.2F); 7-blade rounded iris; spherical-aberration rim in front of the focal plane (depth-signed). REPAIR: Airy J1 series diverged past x ~ 3.2 (rim weight 0.52 vs true 0.017, A&S 9.4.4 / 9.4.6 now); dead focus spring in extraBuffer[133..138] removed (picture identical); dead plasmaBuffer[region + 1] voice replaced by per-column FFT bands
 //  A packing: linear bokeh RGB + importance alpha in A (C unread); ACES on writeTexture only
 //  Chunks From: chunk-library (hash22)
 //  Created: 2026-04-18
@@ -24,13 +24,51 @@ fn hash22(p: vec2<f32>) -> vec2<f32> {
     return fract((p3.xx + p3.yz) * p3.zy);
 }
 
+// (2 J1(x) / x)^2. REPAIR: HEAD used the Taylor series of J1 cut after four terms, which is only good below
+// x ~ 3.2 and grows again beyond it: at the disc rim (x = 5.2) it returned 0.52 where the true profile is 0.017.
+// Abramowitz & Stegun 9.4.4 (x <= 3) and 9.4.6 (x > 3); max error 1.5e-8 on (0, 6.5].
 fn airyDisc(x: f32) -> f32 {
     let xs = clamp(abs(x), 0.001, 6.5);
-    let x2 = xs * xs;
-    let j1 = xs * (0.5 - x2 * (0.0625 - x2 * (0.0026042 - x2 * 0.0000543)));
-    let v = 2.0 * j1 / xs;
-    return max(v * v, 0.0);
+    var v: f32;
+    if (xs <= 3.0) {
+        let t2 = (xs / 3.0) * (xs / 3.0);
+        v = 2.0 * (0.5 + t2 * (-0.56249985 + t2 * (0.21093573 + t2 * (-0.03954289
+            + t2 * (0.00443319 + t2 * (-0.00031761 + t2 * 0.00001109))))));
+    } else {
+        let a = 3.0 / xs;
+        let f1 = 0.79788456 + a * (0.00000156 + a * (0.01659667 + a * (0.00017105
+            + a * (-0.00249511 + a * (0.00113653 + a * -0.00020033)))));
+        let th = xs - 2.35619449 + a * (0.12499612 + a * (0.0000565 + a * (-0.00637879
+            + a * (0.00074348 + a * (0.00079824 + a * -0.00029166)))));
+        v = 2.0 * f1 * cos(th) / (xs * sqrt(xs));
+    }
+    return v * v;
 }
+
+// FFT accessors, verbatim from _std/_std_audio.wgsl (extraBuffer[5..132] holds the 128 FFT bins).
+const FFT_BIN_OFFSET: u32 = 5u;
+const FFT_BIN_COUNT: u32 = 128u;
+fn fftBin(i: u32) -> f32 {
+  let idx = FFT_BIN_OFFSET + min(i, FFT_BIN_COUNT - 1u);
+  if (idx >= arrayLength(&extraBuffer)) {
+    return 0.0;
+  }
+  return extraBuffer[idx];
+}
+fn fftAt(t: f32) -> f32 {
+  let x = saturate(t) * f32(FFT_BIN_COUNT - 1u);
+  let i = u32(floor(x));
+  return mix(fftBin(i), fftBin(i + 1u), fract(x));
+}
+
+// Iris (Idea 3): a 7-blade polygon with rounded blades. Circumradius is scaled so the polygon has the area of the
+// disc it replaces (sqrt(2 pi / (N sin(2 pi / N)))), so Bokeh Radius keeps meaning "disc size".
+const IRIS_BLADES: f32 = 7.0;
+const IRIS_AREA: f32 = 1.0715;
+const IRIS_ROUND: f32 = 0.2;
+// Spherical aberration (Idea 4): weight of the bright rim added to the Airy core in front of the focal plane (the rim is a
+// Gaussian at 0.92 disc radii, 0.12 wide, in the tap loop).
+const SA_RIM: f32 = 0.9;
 
 fn toneMapACES(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
@@ -57,30 +95,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var brightnessBoost = mix(0.5, 3.0, u.zoom_params.z) * (1.0 + bass * 0.2 + mids * 0.1);
     let chromaAmount = mix(0.0, 0.05, u.zoom_params.w) * (1.0 + treble * 0.15);
 
-    // A critically-damped focus pull follows the normalized cursor. Every
-    // invocation computes the same current-frame state; (0,0) persists it.
+    // Focus follows the pointer directly. REPAIR: HEAD kept a "critically-damped focus pull" in extraBuffer[133..138],
+    // which the engine zeroes every frame, so the spring never ran (focusInitialized was always false and the pull
+    // reduced to the raw pointer). Same picture, no dead writes.
     let rawMouse = u.zoom_config.yz;
     let isMouseDown = u.zoom_config.w > 0.5;
-    var focusPos = vec2<f32>(extraBuffer[133u], extraBuffer[134u]);
-    var focusVel = vec2<f32>(extraBuffer[135u], extraBuffer[136u]);
-    let focusInitialized = extraBuffer[137u] >= 0.5;
-    if (!focusInitialized) {
-        focusPos = rawMouse;
-        focusVel = vec2<f32>(0.0);
-    }
-    let springDt = select(0.0, clamp(time - extraBuffer[138u], 0.0005, 0.05), focusInitialized);
-    let springOmega = 9.0;
-    let focusAccel = springOmega * springOmega * (rawMouse - focusPos) - 2.0 * springOmega * focusVel;
-    focusVel += focusAccel * springDt;
-    focusPos = clamp(focusPos + focusVel * springDt, vec2<f32>(-0.2), vec2<f32>(1.2));
-    if (gid.x == 0u && gid.y == 0u) {
-        extraBuffer[133u] = focusPos.x;
-        extraBuffer[134u] = focusPos.y;
-        extraBuffer[135u] = focusVel.x;
-        extraBuffer[136u] = focusVel.y;
-        extraBuffer[137u] = 1.0;
-        extraBuffer[138u] = time;
-    }
+    let focusPos = clamp(rawMouse, vec2<f32>(-0.2), vec2<f32>(1.2));
 
     let aspect = res.x / max(res.y, 1.0);
     let aspectVec = vec2<f32>(aspect, 1.0);
@@ -95,6 +115,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         clamp(focusPos, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0
     ).r;
     let depthDefocus = smoothstep(0.015, 0.4, abs(depth - focalDepth));
+    let frontness = smoothstep(0.03, 0.30, focalDepth - depth);
     let focusRadiusScale = mix(1.0, mix(0.4, 1.35, depthDefocus), focusMask);
     let radius = baseRadius * focusRadiusScale;
 
@@ -114,8 +135,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
 
-    let region = min(u32(clamp(uv.x, 0.0, 0.9999) * 8.0), 7u);
-    let regionVoice = plasmaBuffer[(region % 8u) + 1u].x;
+    // REPAIR: HEAD read plasmaBuffer[region + 1], past the 16-byte buffer (only index 0 is uploaded), so no screen
+    // column ever had its own band. Each of the 8 columns now follows its own FFT band, log-spaced like pitch.
+    let regionX = (floor(clamp(uv.x, 0.0, 0.9999) * 8.0) + 0.5) / 8.0;
+    let regionVoice = fftAt((exp2(regionX * 5.0) - 1.0) / 31.0);
     brightnessBoost *= 1.0 + regionVoice * 0.25 + clickBloom;
 
     // Golden angle spiral sampling with importance weighting
@@ -127,7 +150,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let jitter = hash22(vec2<f32>(gid.xy) + vec2<f32>(f32(i) * 17.0, f32(i) * 31.0));
         let angle = f32(i) * 2.39996322973 + (jitter.x - 0.5) * 0.08;
         let r = sqrt(f32(i) / f32(sampleCount)) * radius * mix(0.98, 1.02, jitter.y);
-        let offset = vec2<f32>(cos(angle), sin(angle)) * r;
+        // ── Idea 3: iris blades. Stretch each tap's radius toward the polygon boundary at its angle: bladeAng is the
+        // angle from the nearest blade's mid-edge (0) to a vertex (+-pi/N); R(bladeAng) = cos(pi/N) / cos(bladeAng).
+        let bladeAng = (fract(angle * (IRIS_BLADES / 6.28318530718) + 0.5) - 0.5) * (6.28318530718 / IRIS_BLADES);
+        let irisScale = mix(IRIS_AREA * cos(3.14159265359 / IRIS_BLADES) / cos(bladeAng), 1.0, IRIS_ROUND);
+        let offset = vec2<f32>(cos(angle), sin(angle)) * r * irisScale;
         // ── Idea 1: cat's eye ─────────────────────────────────────────
         // Off-axis the disk is squeezed along the field vector. Centre stays
         // round. A wider Bokeh Radius clips more, as a real iris does.
@@ -147,8 +174,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // ── Idea 2: Airy disc (§12.2F) ────────────────────────────────
         // Bright taps take the diffraction profile of r/radius. Dim taps
         // keep the flat disk. Highlight Shape is still the luma power.
-        let importance = pow(max(luma + 0.1, 0.001), shapePower)
-            * mix(1.0, airyDisc((r / max(radius, 0.0001)) * 5.2), smoothstep(0.4, 0.85, luma));
+        // ── Idea 4: spherical aberration. In front of the focal plane (depth 0 = near) the bright disc also carries
+        // a rim at its edge, the soap-bubble look; behind it the profile stays the plain Airy core.
+        // The luma gate is 0 for most taps of a normal photo; skip the profile maths there (identical result).
+        let brightGate = smoothstep(0.4, 0.85, luma);
+        var profileMix = 1.0;
+        if (brightGate > 0.0) {
+            let rho = r / max(radius, 0.0001);
+            let rimBand = (rho - 0.92) / 0.12;
+            let profile = airyDisc(rho * 5.2) + frontness * SA_RIM * exp(-rimBand * rimBand);
+            profileMix = mix(1.0, profile, brightGate);
+        }
+        let importance = pow(max(luma + 0.1, 0.001), shapePower) * profileMix;
 
         // Chromatic aberration per sample based on radius
         let chromaShift = chromaAmount * r / max(radius, 0.0001);

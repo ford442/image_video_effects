@@ -2,7 +2,7 @@
   "id": "spec-importance-sampled-bokeh",
   "name": "Importance Sampled Bokeh",
   "url": "shaders/spec-importance-sampled-bokeh.wgsl",
-  "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution.",
+  "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution. Highlights are shaped by a 7-blade rounded iris and carry a bright spherical-aberration rim in front of the focal plane; the Airy profile is a true diffraction profile and each screen column follows its own audio band.",
   "tags": [
     "bokeh",
     "importance-sampling",

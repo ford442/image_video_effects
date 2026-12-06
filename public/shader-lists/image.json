@@ -869,7 +869,7 @@
   {
     "id": "conv-fractal-kernel",
     "name": "Fractal Kernel",
-    "description": "Convolution kernel shaped by Mandelbrot set membership. Pixels inside the fractal are sampled, creating alien mathematically beautiful blur patterns. Alpha stores fractal iteration depth. Mouse warps the Mandelbrot center live. Interior taps carry circle orbit-trap ring weighting (the kernel is no longer a flat box inside the set), and the same fractal aperture grows with defocus away from the depth under the pointer.",
+    "description": "Convolution kernel shaped by Mandelbrot set membership. Pixels inside the fractal are sampled, creating alien mathematically beautiful blur patterns. Alpha stores fractal iteration depth. Mouse warps the Mandelbrot center live. Interior taps carry circle orbit-trap ring weighting (the kernel is no longer a flat box inside the set), and the same fractal aperture grows with defocus away from the depth under the pointer. Each pixel's window sits at its own place in the field, so the kernel shape, the palette tint and alpha map the set across the frame (the centre keeps the interior kernel, the edges reach the cardioid boundary and the period-2 bulb), and the lens axis follows the pointer by Mouse Warp, so the fractal map pans with it.",
     "url": "shaders/conv-fractal-kernel.wgsl",
     "features": [
       "advanced-convolution",
@@ -3737,7 +3737,7 @@
     "name": "Pixel Tornado",
     "url": "shaders/pixel-tornado.wgsl",
     "category": "image",
-    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame.",
+    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall.",
     "tags": [
       "vortex",
       "tornado",

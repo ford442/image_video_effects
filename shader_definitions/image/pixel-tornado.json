@@ -3,7 +3,7 @@
   "name": "Pixel Tornado",
   "url": "shaders/pixel-tornado.wgsl",
   "category": "image",
-  "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame.",
+  "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall.",
   "tags": ["vortex", "tornado", "distortion", "mouse-driven", "audio-reactive", "cinematic"],
   "features": ["mouse-driven", "audio-reactive", "upgraded-rgba", "semantic-alpha"],
   "params": [

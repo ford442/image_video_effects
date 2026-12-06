@@ -3,17 +3,21 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, lighting, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-17, 2026-11-21
-//  Ideas: spring-weighted light; click fill flashes; elevation contours; valley shade
+//  Upgraded: 2026-05-17, 2026-11-21, 2026-12-06
+//  Ideas: spring-weighted light; click fill flashes; elevation contours; valley shade; Imhof sky-light hillshade (cartographic); hypsometric layer tint (cartographic); index contours every 5th (cartographic). REPAIR: the spring light kept its state in extraBuffer[133..138], which the engine zeroes every frame, so it never ran and the lamp was the raw pointer; the dead state is removed and the picture is pixel-identical
 //  A packing: ACES display RGBA
-//  Batch-20 polish (2026-07-31): critically-damped spring on the
-//    mouse light, click fill-light flashes, depth-aware relief
-//    height. extraBuffer persistent state lives in [133..255] ONLY,
-//    written from thread (0,0).
+//  Batch-20 polish (2026-07-31): click fill-light flashes, depth-aware
+//    relief height. (Its critically-damped mouse-light spring was inert,
+//    see REPAIR above: the lamp is the raw pointer.)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
 // zoom_params: x=ReliefHeight, y=LightIntensity, z=Shininess, w=Ambient
+
+// Cartographic idea strengths (each one is a single knob).
+const IMHOF_GAIN: f32 = 1.6;   // Idea 3: relief gain on the sky-light term (1 = plain normalised hillshade)
+const LAYER_MIX: f32 = 0.28;   // Idea 4: how much of the hypsometric layer tint reaches the albedo
+const INDEX_INK: f32 = 0.30;   // Idea 5: extra ink on every 5th (index) contour
 
 fn getLuma(color: vec3<f32>) -> f32 {
     return dot(color, vec3<f32>(0.299, 0.587, 0.114));
@@ -48,6 +52,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let lightIntensity = u.zoom_params.y * 2.0 * (1.0 + bass * 0.4);
     let shininess = u.zoom_params.z * 32.0 + 1.0;
     let ambient = u.zoom_params.w;
+    let relief01 = clamp(u.zoom_params.x, 0.0, 1.0);
+    // Contour count (HEAD formula), shared by the contours, the layer tint and the index lines.
+    let bands = mix(5.0, 16.0, relief01);
 
     let mousePos = u.zoom_config.yz; // raw cursor = spring goal
     let aspect = resolution.x / max(resolution.y, 0.001);
@@ -106,6 +113,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let normal = normalize(vec3<f32>(-dX * heightScale, -dY * heightScale, 1.0));
 
+    // ── Idea 3: Imhof sky-light hillshade ────────────────────────────
+    // HEAD's ambient is one flat constant, so away from the lamp the relief vanishes. A
+    // cartographer lights terrain from several azimuths, NW-heavy (Imhof; multi-directional
+    // hillshade): four fixed lights at 45 deg altitude, weights NW .4 / W .2 / N .2 / NE .2.
+    // Each is normalised so a flat pixel reads exactly 1, which keeps HEAD's ambient there;
+    // slopes facing the sky lights brighten, slopes facing away fall into shadow.
+    // (Image space: +y is down, so "north" is -y.)
+    let sky = 0.4 * max(normal.z + dot(normal.xy, vec2<f32>(-0.7071, -0.7071)), 0.0)
+            + 0.2 * max(normal.z + dot(normal.xy, vec2<f32>(-1.0, 0.0)), 0.0)
+            + 0.2 * max(normal.z + dot(normal.xy, vec2<f32>(0.0, -1.0)), 0.0)
+            + 0.2 * max(normal.z + dot(normal.xy, vec2<f32>(0.7071, -0.7071)), 0.0);
+    let skyShade = clamp(1.0 + IMHOF_GAIN * (sky - 1.0), 0.15, 2.0);
+
+    // ── Idea 4: hypsometric layer tint ───────────────────────────────
+    // Map layer colours: cool lowland, warm ochre uplands, pale peaks, stepped by the same
+    // elevation bands as the contour lines (the steps sit under the ink). The step is eased
+    // over the last 12 % of a band so a noisy video pixel on a boundary does not flip tints.
+    let layerPos = floor(luma * bands) + smoothstep(0.88, 1.0, fract(luma * bands));
+    let layerT = clamp(layerPos / bands, 0.0, 1.0);
+    let layerTint = mix(mix(vec3<f32>(0.70, 0.88, 0.84), vec3<f32>(1.00, 0.93, 0.72), smoothstep(0.0, 0.5, layerT)),
+                        vec3<f32>(0.98, 0.86, 0.84), smoothstep(0.5, 1.0, layerT));
+    let albedo = color * mix(vec3<f32>(1.0), layerTint * 1.08, LAYER_MIX);
+
     let lightHeight = 0.2;
     let pixelPos3D = vec3<f32>(uv.x * aspect, uv.y, luma * 0.2 + depth * 0.1);
     let lightPos3D = vec3<f32>(lightUV.x * aspect, lightUV.y, lightHeight);
@@ -151,12 +181,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
     }
 
-    let litColor = clamp(color * (vec3<f32>(ambient) + finalDiffuse + clickDiffuse * 0.8) + finalSpecular + clickSpecular * 0.8, vec3<f32>(0.0), vec3<f32>(1.0));
+    let litColor = clamp(albedo * (vec3<f32>(ambient * skyShade) + finalDiffuse + clickDiffuse * 0.8) + finalSpecular + clickSpecular * 0.8, vec3<f32>(0.0), vec3<f32>(1.0));
 
     // ── Idea 1: elevation contours ───────────────────────────────────
     // Luma is the elevation. Ink sits on its level sets; Relief Height
     // chooses how many bands, the same slider that scales the normal.
-    let bands = mix(5.0, 16.0, clamp(u.zoom_params.x, 0.0, 1.0));
     let elev = fract(luma * bands);
     let contour = 1.0 - smoothstep(0.0, 0.07, min(elev, 1.0 - elev));
     // ── Idea 2: valley shade ─────────────────────────────────────────
@@ -165,16 +194,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let lumaLeft = getLuma(textureSampleLevel(readTexture, u_sampler, clamp(uv - vec2<f32>(texelSize.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb);
     let lumaBot = getLuma(textureSampleLevel(readTexture, u_sampler, clamp(uv - vec2<f32>(0.0, texelSize.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb);
     let lap = lumaLeft + lumaRight + lumaTop + lumaBot - 4.0 * luma;
-    let valley = smoothstep(0.012, 0.08, lap) * clamp(u.zoom_params.x, 0.0, 1.0);
+    let valley = smoothstep(0.012, 0.08, lap) * relief01;
     let creased = litColor * (1.0 - valley * 0.42);
-    let ink = contour * (0.22 + clamp(u.zoom_params.x, 0.0, 1.0) * 0.4);
+    // ── Idea 5: index contours ───────────────────────────────────────
+    // Every fifth contour is an index contour: heavier and a little wider, so the
+    // intermediate lines can be counted. The line number is the nearest band edge.
+    let lineNo = floor(luma * bands + 0.5);
+    let isIndex = select(0.0, 1.0, (u32(lineNo) % 5u) == 0u);
+    let indexLine = (1.0 - smoothstep(0.0, 0.12, min(elev, 1.0 - elev))) * isIndex;
+    let ink = clamp(contour * (0.22 + relief01 * 0.4) + indexLine * INDEX_INK * (0.6 + relief01 * 0.6), 0.0, 0.95);
     let shaded = mix(creased, creased * vec3<f32>(0.18, 0.13, 0.08), ink);
     let display = aces(max(shaded, vec3<f32>(0.0)));
 
     // Meaningful alpha: specular highlight + diffuse strength + click
     // flash energy + contour ink + original alpha
     let clickEnergy = (clickSpecular.r + clickDiffuse.r) * 0.25;
-    let alpha = clamp(spec * atten * 0.6 + diff * atten * 0.3 + clickEnergy + contour * 0.12 + colorSample.a * 0.15 + bass * 0.05, 0.0, 1.0);
+    let alpha = clamp(spec * atten * 0.6 + diff * atten * 0.3 + clickEnergy + contour * 0.12 + indexLine * 0.05 + colorSample.a * 0.15 + bass * 0.05, 0.0, 1.0);
     let fc = vec4<f32>(display, alpha);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), fc);
