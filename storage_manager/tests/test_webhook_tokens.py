@@ -378,6 +378,83 @@ def test_failed_write_is_500_without_leaking_internals(client, bucket, monkeypat
     assert SECRET not in response.text and "exploded" not in response.text
 
 
+# --- storage outages do not burn tokens; double use is still refused -------
+
+@pytest.fixture(params=["memory", "redis"])
+def nonce_store(request, monkeypatch):
+    """Run a test against the in-process store and a real Redis store."""
+    if request.param == "redis":
+        port = request.getfixturevalue("redis_server")
+        monkeypatch.setattr(config, "REDIS_URL", f"redis://127.0.0.1:{port}/0")
+    webhook._reset_store()
+    yield request.param
+    webhook._reset_store()
+
+
+def test_storage_down_does_not_burn_token(bucket, monkeypatch, nonce_store):
+    # One client (one event loop) for the whole test, like uvicorn.
+    with same_peer_client(unique_peer(), headers={"Origin": ORIGIN}) as c:
+        token = token_for(c)
+        monkeypatch.setattr(state, "bucket", None)
+        down = write(c, token)
+        assert down.status_code == 503 and down.json()["error"] == "storage_unavailable"
+        assert down.headers["retry-after"] == str(config.STORAGE_RETRY_AFTER_SECONDS)
+
+        monkeypatch.setattr(state, "bucket", bucket)  # storage recovers within the token's TTL
+        assert webhook._get_store().kind == nonce_store
+        assert write(c, token).status_code == 200
+        replay = write(c, token)
+        assert replay.status_code == 401 and replay.json()["error"] == "token_already_used"
+
+
+def test_concurrent_double_use_is_rejected(bucket, monkeypatch, nonce_store):
+    import asyncio
+
+    calls = []
+    real_upload = FakeBlob.upload_from_string
+
+    def slow_upload(self, data, content_type=None):
+        calls.append(self.path)
+        time.sleep(0.05)  # hold the first request inside the write while the second arrives
+        real_upload(self, data, content_type)
+
+    monkeypatch.setattr(FakeBlob, "upload_from_string", slow_upload)
+    with same_peer_client(unique_peer(), headers={"Origin": ORIGIN}) as c:
+        token = token_for(c)
+
+        async def both():
+            return await asyncio.gather(
+                asyncio.to_thread(write, c, token),
+                asyncio.to_thread(write, c, token),
+            )
+
+        responses = asyncio.run(both())
+    assert sorted(r.status_code for r in responses) == [200, 401]
+    loser = next(r for r in responses if r.status_code == 401)
+    assert loser.json()["error"] == "token_already_used"
+    assert calls.count("shaders/my-preset.wgsl") == 1  # only the winner wrote
+
+
+def test_storage_failing_mid_write_is_503_and_spends_the_token(client, bucket, monkeypatch):
+    """After consume the nonce is never released: an outage mid-write spends the token
+    (503 so the client knows to retry with a fresh one), it does not reopen it."""
+    from google.api_core.exceptions import ServiceUnavailable
+
+    def down(*a, **k):
+        raise ServiceUnavailable("gcs is down")
+
+    token = token_for(client)
+    real_upload = FakeBlob.upload_from_string
+    monkeypatch.setattr(FakeBlob, "upload_from_string", down)
+    response = write(client, token)
+    assert response.status_code == 503 and response.json()["error"] == "storage_unavailable"
+    assert "retry-after" in response.headers
+
+    monkeypatch.setattr(FakeBlob, "upload_from_string", real_upload)  # storage is back
+    replay = write(client, token)
+    assert replay.status_code == 401 and replay.json()["error"] == "token_already_used"
+
+
 # --- secrets never leak -----------------------------------------------------
 
 def test_secret_and_tokens_never_appear_in_responses_or_logs(client, bucket, caplog, capfd):
