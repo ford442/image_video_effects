@@ -156,6 +156,41 @@ is the soundtrack's by construction.
 **Not in v1:** bar/meter detection, live-mic tempo, AudioWorklet tracking, ML backends, and tempo
 maps beyond `beatsSec` interpolation.
 
+## AI VJ: grid-quantized auto-transitions
+
+AI VJ / AutoDJ → Auto Transition → Source **Grid (downbeat)** starts each transition ON a
+downbeat of the audio-file grid instead of on any onset or on a timer. It reads the same grid and
+media clock as the bus (`modulationStore.getBeatSnapshot()` + `getBeatAnchor()`, then
+`mediaTimeAt`); there is no second beat clock and nothing new is sent to the render worker.
+
+| Setting | Meaning |
+|---|---|
+| Start every N bars (1 / 2 / 4 / 8 / 16) | Relative: the first downbeat after the run starts, then N bars after the last start. |
+| Align to phrase | Absolute: only bars whose index `% N == 0` (bar 0 = first downbeat; `grid.barStride` beats per bar). |
+| Duration (beats) | Fade length, converted with the grid BPM and playback rate when the fade starts (`beatsToMs`). |
+| If there is no grid | Timer (default) or Audio beat (the onset detector; asks for the mic). |
+
+**Timing.** `src/services/gridQuantize.ts` is pure: `nextQuantizedStart(nowMediaSec, grid,
+{everyBars, beatsPerBar?, phrase?, afterBar?})` and `beatsToMs`. It works for tracked grids
+(`beatsSec`) as well as static ones and includes `phaseOffsetBeats`, as the bus does. The
+orchestrator (`source: 'grid'`) fires on the tick at or just before the boundary (lookahead = one
+frame, widened to the frame time, at most 50 ms) and times the fade from the downbeat itself, so
+the `TransitionHoldRequest` / `mix` start on the boundary, within a frame at 60 fps. A fade that
+ends on a later downbeat chains: the next start is allowed on that exact downbeat.
+
+**Seek, loop, pause.** A media-time jump the wall clock cannot explain (> 0.25 s: seek or loop
+wrap) re-bases the search and forgets the last bar. Boundaries jumped over are never fired for, and
+a boundary is never fired twice. Paused media waits (the badge says "paused"); it does not fall
+back. "Next transition ▸" and MIDI/OSC triggers stay immediate, not quantized.
+
+**Fallback.** The grid drives only while `gridAvailability` says so: a grid exists, its
+confidence is at least `LOW_CONFIDENCE` (0.35) and the media clock is live (Auto clock source:
+the grid's file is the playing one). Otherwise the run uses the chosen fallback, with the duration
+taken as the same beats at the hand-set BPM, and the badge in the panel says why ("No beat grid",
+"Low grid confidence (NN%)", "Clock source is Manual", "Grid file is not the playing media" → falling
+back to timer / audio beats). It switches back by itself when the grid becomes usable. The settings
+are not persisted (like the other Auto Transition settings), so the project file is unchanged.
+
 ## Persistence
 
 Project file schema v3 (`src/contracts/project_file.json`) added a required `modulation: Route[]`

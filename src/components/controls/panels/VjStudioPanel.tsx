@@ -17,6 +17,8 @@ import { ProjectFilePanel } from './ProjectFilePanel';
 import { usePersistedToggle } from '../../../hooks/usePersistedToggle';
 import type { UseOfflineRenderReturn } from '../../../hooks/useOfflineRender';
 import { RenderPanel } from './RenderPanel';
+import { GridTransitionControls } from './AiVjStudioPanel';
+import type { AutoTransitionGridState, AutoTransitionSource } from '../../../types/aiVj';
 
 export interface VjStudioPanelProps {
     studioOpen: boolean;
@@ -35,8 +37,9 @@ export interface VjStudioPanelProps {
     setAutoTransitionOpen: React.Dispatch<React.SetStateAction<boolean>>;
     autoTransitionEnabled: boolean;
     setAutoTransitionEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-    autoTransitionSource: 'timer' | 'beat';
-    setAutoTransitionSource: React.Dispatch<React.SetStateAction<'timer' | 'beat'>>;
+    autoTransitionSource: AutoTransitionSource;
+    setAutoTransitionSource: React.Dispatch<React.SetStateAction<AutoTransitionSource>>;
+    autoTransitionGrid: AutoTransitionGridState;
     autoTransitionIntervalMs: number;
     setAutoTransitionIntervalMs: React.Dispatch<React.SetStateAction<number>>;
     autoTransitionDurationMs: number;
@@ -90,6 +93,7 @@ export const VjStudioPanel: React.FC<VjStudioPanelProps> = ({
     setAutoTransitionEnabled,
     autoTransitionSource,
     setAutoTransitionSource,
+    autoTransitionGrid,
     autoTransitionIntervalMs,
     setAutoTransitionIntervalMs,
     autoTransitionDurationMs,
@@ -230,9 +234,10 @@ export const VjStudioPanel: React.FC<VjStudioPanelProps> = ({
                                 </label>
                                 <label style={{ fontSize: '12px' }}>
                                     Source
-                                    <select className="glass-select" value={autoTransitionSource} onChange={(e) => setAutoTransitionSource(e.target.value as 'timer' | 'beat')}>
+                                    <select className="glass-select" value={autoTransitionSource} onChange={(e) => setAutoTransitionSource(e.target.value as AutoTransitionSource)}>
                                         <option value="timer">Timer</option>
                                         <option value="beat">Audio beat</option>
+                                        <option value="grid">Grid (downbeat)</option>
                                     </select>
                                 </label>
                                 {autoTransitionSource === 'timer' && (
@@ -241,10 +246,14 @@ export const VjStudioPanel: React.FC<VjStudioPanelProps> = ({
                                         <input type="range" min={1000} max={20000} step={250} value={autoTransitionIntervalMs} onChange={(e) => setAutoTransitionIntervalMs(Number(e.target.value))} style={{ width: '100%' }} />
                                     </label>
                                 )}
+                                {autoTransitionSource === 'grid' ? (
+                                    <GridTransitionControls grid={autoTransitionGrid} intervalMs={autoTransitionIntervalMs} setIntervalMs={setAutoTransitionIntervalMs} />
+                                ) : (
                                 <label style={{ fontSize: '12px' }}>
                                     Duration: {(autoTransitionDurationMs / 1000).toFixed(1)}s
                                     <input type="range" min={0} max={10000} step={100} value={autoTransitionDurationMs} onChange={(e) => setAutoTransitionDurationMs(Number(e.target.value))} style={{ width: '100%' }} />
                                 </label>
+                                )}
                                 <label style={{ fontSize: '12px' }}>
                                     Mode
                                     <select className="glass-select" value={autoTransitionMode} onChange={(e) => setAutoTransitionMode(e.target.value as 'randomize' | 'cyclePresets')}>
