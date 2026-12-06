@@ -182,6 +182,16 @@ export interface GridQuantizeSettings {
 }
 
 export const DEFAULT_GRID_SETTINGS: GridQuantizeSettings = { everyBars: 4, phrase: false, durationBeats: 4 };
+export const MAX_DURATION_BEATS = 64;
+
+/** Snap loose input (UI state, an API caller) to a valid setting: bars to the offered set, beats to 0..64. */
+export function clampGridSettings(input?: Partial<GridQuantizeSettings> | null): GridQuantizeSettings {
+  const d = DEFAULT_GRID_SETTINGS;
+  const bars = finite(input?.everyBars ?? NaN, d.everyBars);
+  const everyBars = QUANTIZE_BARS.reduce((best, n) => (Math.abs(n - bars) < Math.abs(best - bars) ? n : best), QUANTIZE_BARS[0]);
+  const beats = finite(input?.durationBeats ?? NaN, d.durationBeats);
+  return { everyBars, phrase: input?.phrase ?? d.phrase, durationBeats: Math.max(0, Math.min(MAX_DURATION_BEATS, beats)) };
+}
 
 /** What `source: 'grid'` degrades to without a usable grid. */
 export type GridFallback = 'beat' | 'timer';

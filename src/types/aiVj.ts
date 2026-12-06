@@ -2,6 +2,8 @@
  * AI VJ / AutoDJ shared types — no ML or runtime imports (safe for main bundle).
  */
 
+import type { GridFallback, GridQuantizeSettings } from '../services/gridQuantize';
+
 export interface ImageRecord {
   url: string;
   tags: string[];
@@ -42,10 +44,18 @@ export interface LlmEngine {
   };
 }
 
+/** What starts an auto-transition: an interval, any audio onset, or a downbeat of the beat grid. */
+export type AutoTransitionSource = 'timer' | 'beat' | 'grid';
+
 export interface AutoTransitionConfig {
-  source: 'timer' | 'beat';
+  source: AutoTransitionSource;
   intervalMs?: number;
+  /** Ignored for 'grid': its length is `grid.durationBeats` (at the grid tempo, or the manual BPM in fallback). */
   durationMs: number;
+  /** 'grid': which downbeats start a transition, and its length in beats. */
+  grid?: GridQuantizeSettings;
+  /** 'grid' without a usable grid (none / low confidence / not on the playing media). Default 'timer'. */
+  gridFallback?: GridFallback;
   mode?: 'randomize' | 'cyclePresets';
   beatInput?: 'mic' | 'element';
   mediaElement?: HTMLMediaElement;
