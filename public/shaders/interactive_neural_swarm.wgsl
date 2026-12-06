@@ -2,14 +2,16 @@
 //  interactive_neural_swarm.wgsl - Neural Network Swarm Visualization (Batch 18)
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-19, 2026-11-28, 2026-11-30
+//  Upgraded: 2026-10-19, 2026-11-28, 2026-11-30, 2026-12-06
 //  Ideas: myelinated axons with saltatory node hops; synaptic bouton arrival flare;
 //         dendritic spines breathing with activation; synaptic summation on the
 //         receiving soma with Dale's-principle inhibitory neurons; refractory wake
 //         behind the saltatory spike; axon growth cones with filopodia reaching
 //         across gaps just too wide to wire; back-propagating action potential
-//         running out the dendritic spines after an excitatory arrival
-//  A packing: ACES display RGB + max activation in A.a (C unused)
+//         running out the dendritic spines after an excitatory arrival;
+//         astrocyte calcium waves through the glial background; calcium-indicator
+//         (GCaMP) afterglow read back from C
+//  A packing: ACES display RGB + max activation in A.a (C rgb read as display colour for the afterglow)
 //  Rescue 2026-11-30: alpha and depth took the frame-wide peak activation, so
 //       empty background was about half opaque and its depth was pulled forward.
 //
@@ -479,9 +481,37 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let networkPulse = sin(time * 0.5) * 0.5 + 0.5;
     color *= 1.0 + networkPulse * networkDensity * 0.3;
 
+    // ── Idea 8: astrocyte calcium waves. Glia sit between the neurons; every
+    // ~6 s each of four hashed astrocytes releases a slow teal Ca2+ wave that
+    // creeps outward through the background mist (faint, wide, never a ring
+    // shock). Bass widens the wavefront.
+    var glia = 0.0;
+    for (var g: i32 = 0; g < 4; g = g + 1) {
+        let gs = hash2(vec2<f32>(f32(g) * 7.3, 19.1));
+        let gp = vec2<f32>(0.15 + 0.7 * gs, 0.15 + 0.7 * hash2(vec2<f32>(f32(g) * 3.7, 5.9))) * asp;
+        let gage = fract(time / 6.0 + gs);
+        let gr = gage * 0.55;
+        let gw = 0.05 + bass * 0.03;
+        let gd = (length(q - gp) - gr) / gw;
+        glia += exp(-gd * gd) * (1.0 - gage) * smoothstep(0.0, 0.08, gage);
+    }
+    color += vec3<f32>(0.03, 0.12, 0.11) * glia;
+
     // Tone mapping (ACES on display) + vignette
     color = acesToneMap(max(color, vec3<f32>(0.0)) * 0.9);
     color *= 1.0 - length(uv - 0.5) * 0.3;
+
+    // ── Idea 9: calcium-indicator afterglow (GCaMP imaging). C is last frame's
+    // display colour (exact load). Only what was BRIGHTER last frame than now
+    // survives (a spike that hopped on, a soma that drifted), decaying 0.9 per
+    // frame and re-tinted toward indicator green: the slow fluorescence of
+    // calcium imaging behind the fast electrical spikes. Output never exceeds
+    // max(prev, now); zero C is a no-op.
+    let prevC = textureLoad(dataTextureC, coord, 0).rgb;
+    let excess = max(prevC - color, vec3<f32>(0.0));
+    let exL = max(excess.r, max(excess.g, excess.b));
+    let gcamp = mix(excess, vec3<f32>(0.25, 1.0, 0.45) * exL, 0.35);
+    color = color + clamp(gcamp, vec3<f32>(0.0), vec3<f32>(1.0)) * 0.88 * smoothstep(0.04, 0.15, exL);
 
     // ── Honest depth: derived from neuron proximity / signal strength ─────
     // Active somas, axons and wavefronts push TOWARD the camera (lower depth)

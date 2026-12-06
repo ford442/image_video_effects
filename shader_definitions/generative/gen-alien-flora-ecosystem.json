@@ -2,7 +2,7 @@
   "id": "gen-alien-flora-ecosystem",
   "name": "Gen Alien Flora Ecosystem",
   "url": "shaders/gen-alien-flora-ecosystem.wgsl",
-  "description": "Gen Alien Flora Ecosystem: glowing alien mushrooms whose caps dry pale from the centre, with pinhead buds flushing around each stem. Luminous gills pool foxfire light on the soil and stems and show through the wet cap margins.",
+  "description": "Gen Alien Flora Ecosystem: glowing alien mushrooms whose caps dry pale from the centre, with pinhead buds flushing around each stem. Luminous gills pool foxfire light on the soil and stems and show through the wet cap margins. Luminous spores fall from beneath every cap (thicker with treble), and the foxfire light lingers and fades like real fungal luminescence.",
   "tags": [
     "multi-species-flora",
     "audio-seasons",
@@ -16,7 +16,8 @@
     "mouse-pollinator",
     "depth-canopy",
     "symbiotic",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

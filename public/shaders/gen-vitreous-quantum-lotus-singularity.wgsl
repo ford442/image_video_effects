@@ -5,9 +5,9 @@
 //  Upgrade: canonical uniforms fix, slider mapping fix, thin-film
 //           iridescent glass petals, per-petal cell variation, radial
 //           vein inlay, 3-point lighting + Fresnel, ACES, real depth.
-//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
-//  Ideas: petal torsion chirality bands; photon-sphere shear arcs; quantum fluctuation core; pistil stamen filaments; lotus-effect dew beads (refracting bead lenses with key-light caustic); gravitational redshift of petal light near the singularity; lotus receptacle carpel pits on a golden-angle spiral (12.2E Golden-angle layout); singularity light piped through the glass petals by total internal reflection (12.2F Snell); carpel seeds in the pit centres; wine-red anthocyanin on the piping-leak rim
-//  A packing: raw normal/material fields in A
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: petal torsion chirality bands; photon-sphere shear arcs; quantum fluctuation core; pistil stamen filaments; lotus-effect dew beads (refracting bead lenses with key-light caustic); gravitational redshift of petal light near the singularity; lotus receptacle carpel pits on a golden-angle spiral (12.2E Golden-angle layout); singularity light piped through the glass petals by total internal reflection (12.2F Snell); carpel seeds in the pit centres; wine-red anthocyanin on the piping-leak rim; uranium-glass phosphorescence (piped-light packets leave a decaying green afterglow, kept in A); photon-ring reflections in the inner petal faces
+//  A packing: raw fields in A: rgb = normal*0.5+0.5, a = 8 + matTag + 0.999*afterglow on hits, 0 in the void
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -268,6 +268,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var depth = 0.0;
     var nrm = vec3<f32>(0.0);
     var matTag = 0.0;
+    var glowE = 0.0;
 
     // Parameters (raw slider values)
     let audioPulseGlow = clamp(u.zoom_params.w, 0.0, 3.0);
@@ -367,7 +368,34 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             // A little also scatters out of the faces as each packet passes.
             let escape = leak * (0.45 + packet * (1.4 + mids)) + packet * packet * 0.16;
             let wet = bead * (0.35 + packet * (3.2 + mids * 2.0));
-            col += vec3<f32>(0.35, 0.55, 1.5) * trapped * trapped * guided * (escape + wet);
+            let piped = trapped * trapped * guided * (escape + wet);
+            col += vec3<f32>(0.35, 0.55, 1.5) * piped;
+
+            // ── Idea 11 (2026-12-06): uranium-glass phosphorescence. The glass
+            // absorbs the piped packets and re-emits green for a moment after
+            // each one passes, so every outgoing packet drags a fading wake.
+            // Last frame's afterglow comes from C.a (8 + matTag + 0.999*E);
+            // anything below 8 (first frame, another effect's picture) is no
+            // history. Decay 0.9/frame, bounded below 1: it cannot run away.
+            let prevA = textureLoad(dataTextureC, pixel, 0).a;
+            let prevE = select(0.0, fract(prevA), prevA >= 8.0 && prevA < 12.0);
+            let srcE = clamp(dot(piped, vec3<f32>(0.25, 0.35, 0.4)) * 2.5, 0.0, 1.0);
+            glowE = clamp(max(srcE, prevE * 0.9), 0.0, 0.999);
+            let afterglow = max(glowE - srcE * 0.6, 0.0);
+            col += vec3<f32>(0.42, 1.0, 0.22) * afterglow * (1.1 + mids * 0.5);
+
+            // ── Idea 12 (2026-12-06): photon-ring reflections. The petal is a
+            // mirror as well as a lens: the reflected ray's closest approach to
+            // the core (impact parameter b) lights a thin violet arc where it
+            // grazes the photon sphere (b ≈ 1.3·rs), on faces turned to the core.
+            let rRef = reflect(rd, n);
+            let toCore = vec3<f32>((mouse.x - 0.5) * 1.5, (0.5 - mouse.y) * 1.5, 0.0) - p;
+            let along = dot(rRef, toCore);
+            let bImp = length(toCore - rRef * along);
+            let rsR = singularityMass * 0.5;
+            let bOff = (bImp - rsR * 1.3) / max(rsR * 0.3, 0.05);
+            let ringRefl = exp(-bOff * bOff) * smoothstep(-0.6, 0.3, along / max(length(toCore), 1e-3)) * (0.4 + 0.6 * (1.0 - dot_nv));
+            col += vec3<f32>(0.6, 0.3, 1.0) * ringRefl * 3.0 * (0.7 + plasmaBuffer[0].x * 0.5);
 
             // ── Idea (2026-11-30): margin anthocyanin. Pigment concentrates
             // where the glass bends — the same rim that leaks the piped light.
@@ -457,5 +485,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     textureStore(writeTexture, pixel, vec4<f32>(col, alpha));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, pixel, vec4<f32>(nrm * 0.5 + 0.5, matTag * 0.25));
+    // Raw fields: normal + (8 + matTag + afterglow); void texels stay 0.
+    let aField = select(0.0, 8.0 + matTag + glowE, dO < MAX_DIST);
+    textureStore(dataTextureA, pixel, vec4<f32>(nrm * 0.5 + 0.5, aField));
 }

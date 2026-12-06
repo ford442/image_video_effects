@@ -5,15 +5,17 @@
 //   blackbody-cooling, volumetric-fog, ign-dither, alpha-layered,
 //   physical-transmittance, luminance-key, depth-layered,
 //   spectrum-rays, click-sedov-rings, pointer-companion
-// Upgraded: 2026-10-19, 2026-11-28, 2026-11-30
+// Upgraded: 2026-10-19, 2026-11-28, 2026-11-30, 2026-12-06
 // Ideas: dust light echoes beyond the shock; companion shadow cone carved in the
 //   ejecta; inward reverse shock that ignites the RT fingers it crosses;
 //   limb-brightened O III / S II filament shell (front and back faces of the
 //   blast sphere, Doppler-split and counter-drifting); pulsar lighthouse whose
 //   tilted beams sweep the ejecta; circumstellar string of pearls (a tilted,
 //   non-expanding pre-explosion ring whose knots ignite one by one as the forward
-//   shock arrives); ejecta bullets outrunning the shock with bow shocks and wakes
-// A packing: premultiplied ACES display RGBA (C unused)
+//   shock arrives); ejecta bullets outrunning the shock with bow shocks and wakes; shock-heated afterglow (lit gas
+//   cools redward over the next frames, read from C); pulsar wind nebula (tilted
+//   synchrotron torus with outward wisps and a polar jet)
+// A packing: premultiplied ACES display RGBA (C read back as the same display colour)
 
 #include "_prelude.wgsl"
 
@@ -304,6 +306,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   hdr += synch * pulse * exp(-dist * 32.0) * 1.6;
   ejectaDensity += beam * 0.3;
 
+  // ── Idea 9: pulsar wind nebula ──────────────────────────────────
+  // The pulsar inflates a Crab-like synchrotron nebula: an equatorial torus seen
+  // tilted (perpendicular to the spin axis above), with bright wisps that travel
+  // outward across it, and a short polar jet along the spin axis. Bass lights wisps.
+  let pwnAxis = vec2<f32>(0.5, 0.866);                     // projected spin axis
+  let pa = dot(p, pwnAxis);
+  let pe = p.x * pwnAxis.y - p.y * pwnAxis.x;
+  let pwnR = 0.06 + 0.03 * expansion;
+  let tor = length(vec2<f32>(pe, pa / 0.42)) / pwnR;      // torus ellipse, tilt 0.42
+  let torBand = exp(-(tor - 1.0) * (tor - 1.0) * 9.0) + 0.35 * exp(-tor * tor * 1.5);
+  let wisp = 0.5 + 0.5 * sin(tor * 18.0 - time * 2.2);
+  let wisps = pow(wisp, 6.0) * smoothstep(2.2, 0.6, tor);
+  let jetX = pe / (0.004 + abs(pa) * 0.06);
+  let jet = exp(-jetX * jetX) * smoothstep(0.11, 0.01, abs(pa)) * (0.6 + 0.4 * sin(abs(pa) * 120.0 - time * 5.0));
+  let pwn = (torBand * 0.5 + wisps * (0.6 + bass * 0.9) * smoothstep(2.4, 1.0, tor) + jet * 0.9) * epoch;
+  hdr += vec3<f32>(0.42, 0.38, 1.0) * pwn * 1.2;
+  ejectaDensity += pwn * 0.25;
+
   // ── Companion-star rim light ────────────────────────────────────
   let toCompanion = normalize(mouseWorld - p + vec2<f32>(0.001));
   let normal = normalize(p + vec2<f32>(0.001));
@@ -411,7 +431,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let angleDiff = abs(fract((angle - rayAngle) / TAU + 0.5) - 0.5) * TAU;
     let rayWidth = 0.015 + hash21(vec2<f32>(rf, 1.0)) * 0.035;
     let binVal = clamp(extraBuffer[u32(ri % 8) * 16u + 6u], 0.0, 1.0);
-    let shimmer = 0.3 + hash21(vec2<f32>(rf, time)) * 0.7;
+    // Rescue (2026-12-06): hash21(rf, time) re-rolled every frame (white-noise strobe);
+    // the shimmer is now value noise in time, ~3 Hz, still independent per ray.
+    let shimmer = 0.3 + valueNoise(vec2<f32>(time * 3.0, rf * 7.3)) * 0.7;
     let spectral = 0.45 + binVal * 1.4;
     let ray = smoothstep(rayWidth, 0.0, angleDiff) * smoothstep(0.35 * (1.0 + expansion) * asymmetry, 0.0, dist) * shimmer * spectral;
     let cs = chromatic * 0.025 * dist * (1.0 + treble);
@@ -477,7 +499,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   alpha = alpha * edgeAlpha;
   alpha = clamp(max(alpha, min(bulletCover, 1.0) * 0.9), 0.0, 1.0);
   // Pre-multiplied RGB for correct compositing in the 3-slot chain.
-  let finalColor = color * alpha;
+  var finalColor = color * alpha;
+
+  // ── Idea 8: shock-heated afterglow (reads C) ──────────────────
+  // Gas a shock, beam or flare has just lit keeps radiating and cools: last
+  // frame's display colour (premultiplied, same space as A) decays with blue
+  // fastest, and a texel keeps whichever is brighter. Static light: C = now,
+  // no change. Empty C (first frame / slot switch): max(now, 0) = now.
+  let prev = textureLoad(dataTextureC, pixel, 0);
+  // Only hot light (bright last frame) lingers; dim filaments do not fill holes.
+  let hot = smoothstep(0.18, 0.45, dot(prev.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)));
+  let cool = vec4<f32>(0.86, 0.74, 0.58, 0.80) * epoch * hot;
+  let held = clamp(prev * cool, vec4<f32>(0.0), vec4<f32>(1.0));
+  finalColor = max(finalColor, held.rgb);
+  alpha = max(alpha, held.a);
 
   textureStore(writeTexture, pixel, vec4<f32>(finalColor, alpha));
   textureStore(dataTextureA, pixel, vec4<f32>(finalColor, alpha));

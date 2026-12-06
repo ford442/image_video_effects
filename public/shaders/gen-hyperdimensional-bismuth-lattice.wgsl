@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-19, 2026-11-28, 2026-11-30
-//  Ideas: fold-generation hopper terraces; alternating-parity twin-boundary seams; basal cleavage sheen from fold faces; treble micro-serration on later folds; ledge-cast step shadows down the hopper stairs; fresh-cleave silver fronts that strip and regrow the oxide film; recess-thickened oxide that shifts sheltered hopper steps to a higher interference order; molten bismuth bath the crystal is pulled from; square screw-dislocation growth spirals stepping the oxide film across each face; incandescent melt-light on the downward faces, flickering with the bath's convection; decant drops that gather under the rim on a thinning neck, part, fall as liquid-metal beads and ring the bath; oxide dross rafts torn open over the hot foot and carried outward, glowing melt in the seams
+//  Upgraded: 2026-10-17, 2026-11-19, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: fold-generation hopper terraces; alternating-parity twin-boundary seams; basal cleavage sheen from fold faces; treble micro-serration on later folds; ledge-cast step shadows down the hopper stairs; fresh-cleave silver fronts that strip and regrow the oxide film; recess-thickened oxide that shifts sheltered hopper steps to a higher interference order; molten bismuth bath the crystal is pulled from; square screw-dislocation growth spirals stepping the oxide film across each face; incandescent melt-light on the downward faces, flickering with the bath's convection; decant drops that gather under the rim on a thinning neck, part, fall as liquid-metal beads and ring the bath; oxide dross rafts torn open over the hot foot and carried outward, glowing melt in the seams; heat shimmer over the melt (last frame seen through the rising hot-air column); seed pull-rod the crystal hangs from
 //  A packing: ACES display RGBA
 //  Fix (2026-11-28): the scene was upside down in Generative mode (the molten bath
 //       hung above the crystal); camera up and pointer y now match the present.
@@ -346,6 +346,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = vec3<f32>(0.0);
     var alpha = 0.0;
     var depth = 0.0;
+    var heatH = 0.0; // Idea 13: how deep this pixel sits in the hot air column over the bath
 
     // ── Idea 8: molten bismuth bath (native) — hopper crystals are pulled from a melt;
     // a dull liquid-metal surface sits under the crystal with a heat-coloured crucible
@@ -459,6 +460,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let meltLight = facingBath * exp(-max(overBath - 0.5, 0.0) * 0.6) * (0.55 + 0.9 * convect)
             * (0.75 + 0.7 * plasmaBuffer[0].x);
         col += vec3<f32>(1.0, 0.36, 0.07) * (0.35 + 0.65 * albedo) * meltLight * (0.35 + 0.65 * ao);
+        heatH = exp(-max(overBath - 0.2, 0.0) * 1.3);
 
         // Fog
         col = mix(col, vec3<f32>(0.05, 0.05, 0.1), 1.0 - exp(-0.02 * d0 * d0));
@@ -499,6 +501,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col = mix(col, vec3<f32>(0.05, 0.05, 0.1), 1.0 - exp(-0.02 * tMelt * tMelt));
         depth = clamp(1.0 - tMelt / MAX_DIST, 0.0, 1.0);
         alpha = clamp(0.4 + depth * 0.3, 0.0, 1.0);
+        heatH = exp(-rFoot * 0.35);
     }
 
     // Idea 11 applied: the hanging / falling beads themselves. Only rays that pass close to a
@@ -584,8 +587,56 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
 
+    // ── Idea 14: seed pull-rod — the crystal is drawn out of the melt on a thin steel rod that
+    // rises from its top out of frame. Infinite vertical cylinder at the crystal axis, hidden
+    // wherever the crystal (or anything nearer) is in front; lit by the key and by the melt below.
+    let ROD_R = 0.045;
+    let rodA = dot(rd.xz, rd.xz);
+    let rodB = dot(ro.xz, rd.xz);
+    let rodC = dot(ro.xz, ro.xz) - ROD_R * ROD_R;
+    let rodDisc = rodB * rodB - rodA * rodC;
+    if (rodDisc > 0.0 && rodA > 1e-5) {
+        let sq = sqrt(rodDisc);
+        let tr = (-rodB - sq) / rodA;
+        let ry = ro.y + rd.y * tr;
+        // one-pixel AA across the silhouette from how close the ray passes to the axis
+        let fpR = tr / (1.3 * res.y);
+        let missAxis = sqrt(max(dot(ro.xz + rd.xz * (-rodB / rodA), ro.xz + rd.xz * (-rodB / rodA)), 0.0));
+        let rodCov = clamp((ROD_R - missAxis) / max(fpR, 1e-4) + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.25, ry);
+        if (tr > 0.0 && tr < tScene && rodCov > 0.0) {
+            let rp = ro + rd * tr;
+            let rn = normalize(vec3<f32>(rp.x, 0.0, rp.z));
+            let key = normalize(vec3<f32>(1.0, 1.0, -1.0));
+            let rh = normalize(key - rd);
+            let fromMelt = exp(-max(rp.y + 2.1, 0.0) * 0.45) * (0.75 + 0.6 * plasmaBuffer[0].x);
+            var rodCol = vec3<f32>(0.16, 0.16, 0.18) * (0.25 + 0.75 * max(dot(rn, key), 0.0))
+                + vec3<f32>(0.9) * pow(max(dot(rn, rh), 0.0), 40.0)
+                + vec3<f32>(1.0, 0.4, 0.1) * 0.35 * fromMelt * (0.5 + 0.5 * max(-dot(rn, rd), 0.0));
+            rodCol = mix(rodCol, vec3<f32>(0.05, 0.05, 0.1), 1.0 - exp(-0.02 * tr * tr));
+            col = mix(col, rodCol, rodCov);
+            alpha = mix(alpha, 0.9, rodCov);
+            if (rodCov > 0.5) { depth = clamp(1.0 - tr / MAX_DIST, 0.0, 1.0); heatH = 0.0; }
+        }
+    }
+
     let coord = vec2<i32>(id.xy);
-    let display = acesToneMap(max(col, vec3<f32>(0.0)));
+    var display = acesToneMap(max(col, vec3<f32>(0.0)));
+    // ── Idea 13: heat shimmer over the melt (reads C) — the hot air column over the bath bends
+    // the view: pixels low over the melt see last frame's picture through a rising wobble.
+    // Display-space mix, gain <= 0.35 and weighted by the history's own alpha, so an empty C
+    // (first frame) does nothing and a foreign picture after a slot switch fades geometrically.
+    if (heatH > 0.02) {
+        let hT = u.config.x;
+        let fy = f32(id.y);
+        let amp = (1.2 + 1.6 * clamp(plasmaBuffer[0].x, 0.0, 1.0)) * heatH * (res.y / 384.0);
+        let wob = vec2<f32>(sin(fy * 0.11 - hT * 4.1 + sin(f32(id.x) * 0.05 + hT) * 1.5),
+                            0.6 * sin(fy * 0.07 - hT * 2.9 + f32(id.x) * 0.031));
+        let hc = clamp(vec2<i32>(vec2<f32>(id.xy) + wob * amp + vec2<f32>(0.5)),
+                       vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+        let prev = textureLoad(dataTextureC, hc, 0);
+        let hw = 0.35 * heatH * clamp(prev.a * 2.0, 0.0, 1.0);
+        display = mix(display, clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), hw);
+    }
     textureStore(writeTexture, coord, vec4<f32>(display, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 1.0));
     textureStore(dataTextureA, coord, vec4<f32>(display, alpha));

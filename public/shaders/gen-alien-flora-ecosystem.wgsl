@@ -6,13 +6,13 @@
 //  Chunks From: gen-alien-flora.wgsl, alpha-multi-state-ecosystem.wgsl
 //  Created: 2026-04-18
 //  Updated: 2026-05-31
-//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30
-//  Ideas: species-1 cap vs species-2 stem; toxin allelopathy ring in the soil; hygrophanous cap drying front (bass dries, mids re-wets); caespitose primordia flush around each stem base (resource + mids); guttation at the wet cap margin; mycorrhizal spokes in the soil; foxfire gill light (luminous lamellae pooling on the soil and stem below each cap); pellucid-striate margin (gills show through the water-soaked rim)
+//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: species-1 cap vs species-2 stem; toxin allelopathy ring in the soil; hygrophanous cap drying front (bass dries, mids re-wets); caespitose primordia flush around each stem base (resource + mids); guttation at the wet cap margin; mycorrhizal spokes in the soil; foxfire gill light (luminous lamellae pooling on the soil and stem below each cap); pellucid-striate margin (gills show through the water-soaked rim); luminous spore fall under each cap (treble thickens it); luciferin afterglow (foxfire light lingers and decays, read from C)
 //  Fix (2026-11-30): the scene was upside down in Generative mode (HEAD flipped uv.y;
 //       the generative present already shows storage row 0 at the bottom); rays ended
 //       inside the caps and shaded a bright underside half-moon on every cap; caps were
 //       sliced / skipped across cell borders at high Vegetation Density.
-//  A packing: pre-ACES display RGBA; ACES on writeTexture
+//  A packing: pre-ACES display RGBA (C read back as the same HDR colour); ACES on writeTexture
 //  By: Grok (audio-driven symbiosis + mouse as pollinator/disturber)
 // ═══════════════════════════════════════════════════════════════════
 //  Procedural alien flora terrain where each plant cell hosts a
@@ -454,6 +454,45 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         color = fogColor;
         color = mix(fogColor, vec3<f32>(0.0, 0.0, 0.05), rd.y * 0.5 + 0.5);
     }
+
+    // ── Idea: luminous spore fall (ballistospory). Glowing basidiospores drop
+    // from under every cap and drift down through the air, inside the column
+    // the cap shades. Three ray slices in front of the hit, a spore lattice
+    // falling in each cell's frame; treble (pollination) thickens the fall.
+    {
+        let tEnd = min(t, 40.0);
+        let sporeFox = vec3<f32>(0.12, 0.95, 0.72) * u.zoom_params.z;
+        let trebleS = plasmaBuffer[0].z;
+        for (var si = 0; si < 3; si++) {
+            let ts = tEnd * (0.3 + 0.22 * f32(si));
+            let sp = ro + rd * ts;
+            let fr = plantFrame(sp);
+            let capR = capRadiusOf(fr.w);
+            let stemH = 2.0 + fr.w * 3.0;
+            let under = smoothstep(capR, capR * 0.6, length(fr.xz)) * smoothstep(stemH, stemH - 0.4, fr.y)
+                      * smoothstep(-0.2, 0.6, fr.y);
+            if (under > 0.0) {
+                // 0.35-unit spore lattice falling at 0.35/s with a lateral drift.
+                let g = vec3<f32>(fr.x + 0.15 * sin(u.config.x * 0.7 + fr.y * 2.0), fr.y + u.config.x * 0.35, fr.z) / 0.35;
+                let gc = floor(g);
+                let h = hash31(gc + vec3<f32>(fr.w * 17.0));
+                let off = vec3<f32>(hash31(gc + 3.1), hash31(gc + 7.7), hash31(gc + 11.3)) * 0.6 + 0.2;
+                let dd = length(g - gc - off);
+                let present = step(1.0 - (0.4 + trebleS * 0.35), h);
+                let mote = exp(-dd * dd * 16.0) * present;
+                color += sporeFox * mote * under * 2.4 * exp(-ts * 0.04);
+            }
+        }
+    }
+
+    // ── Idea: luciferin afterglow (reads C). Fungal light fades slowly: where
+    // last frame (pre-ACES HDR, same space as A) held foxfire-hued light brighter
+    // than now, the excess lingers and decays. Only green-dominant light, so the
+    // dollying scene itself is not smeared. Empty C: no-op.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).rgb;
+    let foxHue = smoothstep(0.06, 0.3, prevC.g - max(prevC.r, prevC.b * 0.85));
+    let lingering = clamp(prevC * 0.86, vec3<f32>(0.0), vec3<f32>(8.0));
+    color = mix(color, max(color, lingering), foxHue);
 
     // Grok upgrade: Better alpha for compositing + seasonal life force
     let lifeForce = lifeForceOut;

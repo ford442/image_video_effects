@@ -5948,7 +5948,7 @@
       ]
     },
     "gen-alien-flora-ecosystem": {
-      "hash": "56c88f417c45fe15",
+      "hash": "5b7d57638b86c5ca",
       "history": [
         {
           "event": "upgraded",
@@ -5973,6 +5973,14 @@
           "prev_hash": "6fd5c952a51890fc",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "5b7d57638b86c5ca",
+          "prev_hash": "56c88f417c45fe15",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -6202,7 +6210,7 @@
       ]
     },
     "gen-auroral-ferrofluid-monolith": {
-      "hash": "65dc86d47c23d2c2",
+      "hash": "55d2dfef7e6fa199",
       "history": [
         {
           "event": "upgraded",
@@ -6235,6 +6243,14 @@
           "prev_hash": "11f912091f67266c",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "55d2dfef7e6fa199",
+          "prev_hash": "65dc86d47c23d2c2",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -7598,7 +7614,7 @@
       ]
     },
     "gen-cybernetic-plasma-orchid-nexus": {
-      "hash": "cdf363d01fe82889",
+      "hash": "77f10dcae6f7103c",
       "history": [
         {
           "event": "upgraded",
@@ -7631,6 +7647,14 @@
           "prev_hash": "be358971c63ff2d5",
           "commit": "d46b5499",
           "note": "2026-11-30 cursor/batch-63 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-63/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "77f10dcae6f7103c",
+          "prev_hash": "cdf363d01fe82889",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -9413,7 +9437,7 @@
       ]
     },
     "gen-hyperdimensional-bismuth-lattice": {
-      "hash": "f4fccb36b9bf4ccc",
+      "hash": "97424712e4082a5d",
       "history": [
         {
           "event": "upgraded",
@@ -9454,6 +9478,14 @@
           "prev_hash": "119a460ac1e54ef3",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "97424712e4082a5d",
+          "prev_hash": "f4fccb36b9bf4ccc",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -11458,7 +11490,7 @@
       ]
     },
     "gen-prismatic-cyber-auroral-manta-swarm": {
-      "hash": "f7a018c3f5d63707",
+      "hash": "183a460ac05695e7",
       "history": [
         {
           "event": "upgraded",
@@ -11491,6 +11523,14 @@
           "prev_hash": "606495eea5788d07",
           "commit": "d46b5499",
           "note": "2026-11-30 cursor/batch-63 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-63/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "183a460ac05695e7",
+          "prev_hash": "f7a018c3f5d63707",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -12218,7 +12258,7 @@
       ]
     },
     "gen-sentient-aether-plasma-nebula-moth": {
-      "hash": "b3a606d0dca5ec9b",
+      "hash": "e718477ad67b1d5c",
       "history": [
         {
           "event": "upgraded",
@@ -12243,6 +12283,14 @@
           "prev_hash": "ada5f4bbcc471e64",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "e718477ad67b1d5c",
+          "prev_hash": "b3a606d0dca5ec9b",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -13071,7 +13119,7 @@
       ]
     },
     "gen-vitreous-quantum-lotus-singularity": {
-      "hash": "4bd7b56b291023c4",
+      "hash": "476f1565a0b4eb47",
       "history": [
         {
           "event": "upgraded",
@@ -13104,6 +13152,14 @@
           "prev_hash": "f00cffae0227a853",
           "commit": "d46b5499",
           "note": "2026-11-30 cursor/batch-63 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-63/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "476f1565a0b4eb47",
+          "prev_hash": "4bd7b56b291023c4",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -13534,7 +13590,7 @@
       ]
     },
     "gen-kimi-nebula": {
-      "hash": "efd195f1f6e2fdd3",
+      "hash": "f6a23c7eb838c6cd",
       "history": [
         {
           "event": "upgraded",
@@ -13559,6 +13615,14 @@
           "prev_hash": "1012b244f95f3b50",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "f6a23c7eb838c6cd",
+          "prev_hash": "efd195f1f6e2fdd3",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -13749,7 +13813,7 @@
       "history": []
     },
     "interactive_neural_swarm": {
-      "hash": "d9415919a47a748b",
+      "hash": "ce6f230494f7b3cc",
       "history": [
         {
           "event": "upgraded",
@@ -13774,6 +13838,14 @@
           "prev_hash": "6c81787febb4b04a",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "ce6f230494f7b3cc",
+          "prev_hash": "d9415919a47a748b",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
@@ -14241,7 +14313,7 @@
       ]
     },
     "supernova-core": {
-      "hash": "3f3f37c1e9c68f9b",
+      "hash": "7704bea07cafccd1",
       "history": [
         {
           "event": "upgraded",
@@ -14266,6 +14338,14 @@
           "prev_hash": "6c345590d2554ff2",
           "commit": "c062124f",
           "note": "2026-11-30 sonnet/batch-63 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-30-sonnet-batch-63/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T10:11:55.459Z",
+          "hash": "7704bea07cafccd1",
+          "prev_hash": "3f3f37c1e9c68f9b",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
         }
       ]
     },
