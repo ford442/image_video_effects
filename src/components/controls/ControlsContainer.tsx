@@ -184,6 +184,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
         onStartAutoTransition,
         onStopAutoTransition,
         autoTransitionSource: autoTransition.autoTransitionSource,
+        autoTransitionGrid: autoTransition.autoTransitionGrid,
         autoTransitionIntervalMs: autoTransition.autoTransitionIntervalMs,
         autoTransitionDurationMs: autoTransition.autoTransitionDurationMs,
         autoTransitionMode: autoTransition.autoTransitionMode,
@@ -540,6 +541,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     autoTransitionEnabled={autoTransition.autoTransitionEnabled}
                     setAutoTransitionEnabled={autoTransition.setAutoTransitionEnabled}
                     autoTransitionSource={autoTransition.autoTransitionSource}
+                    autoTransitionGrid={autoTransition.autoTransitionGrid}
                     setAutoTransitionSource={autoTransition.setAutoTransitionSource}
                     autoTransitionIntervalMs={autoTransition.autoTransitionIntervalMs}
                     setAutoTransitionIntervalMs={autoTransition.setAutoTransitionIntervalMs}

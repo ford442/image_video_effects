@@ -3,7 +3,10 @@ import { saveVJStack } from './services/vjHistory';
 import { loadPresets, randomizeParams } from './services/vjPresets';
 import { connectSource, disposeAudioGraph } from './services/audioGraph';
 import { BeatDetector } from './services/beatDetector';
-import { TransitionOrchestrator, TransitionSchemaSlot } from './services/transitionOrchestrator';
+import { TransitionOrchestrator, TransitionSchemaSlot, type GridClock, type GridStatus } from './services/transitionOrchestrator';
+import { clampGridSettings, gridAvailability } from './services/gridQuantize';
+import { mediaTimeAt } from './modulation/beatGrid';
+import { modulationStore } from './modulation/store';
 import { ParamMap, snapToStep } from './utils/transitionMath';
 import { loadTransformersModule } from './services/aiModels/transformersLoader';
 import { loadWebLlmModule } from './services/aiModels/webLlmLoader';
@@ -43,6 +46,30 @@ export type {
   AutoTransitionConfig,
   TriggerTransitionOptions,
 } from './types/aiVj';
+
+/**
+ * The beat clock for the 'grid' source: the modulation bus's own (the grid and media-clock
+ * anchor `modulationStore` holds for the render worker). `nowMs` is a requestAnimationFrame
+ * timestamp (performance.now domain); the anchor's wall time is timeOrigin-based.
+ */
+export const modulationGridClock: GridClock = (nowMs) => {
+  const beat = modulationStore.getBeatSnapshot();
+  const anchor = modulationStore.getBeatAnchor();
+  const availability = gridAvailability({ grid: beat.grid, live: beat.live, hasAnchor: !!anchor });
+  if (!anchor) return { grid: beat.grid, mediaSec: 0, playbackRate: 1, playing: false, availability };
+  const wallMs = (typeof performance !== 'undefined' ? performance.timeOrigin || 0 : 0) + nowMs;
+  return {
+    grid: beat.grid,
+    mediaSec: mediaTimeAt(anchor, wallMs),
+    playbackRate: anchor.playbackRate > 0 ? anchor.playbackRate : 1,
+    playing: anchor.playing,
+    availability,
+  };
+};
+
+/** Does this run read audio onsets (the beat source, or a grid run that falls back to them)? */
+const needsOnsets = (config: AutoTransitionConfig | null): boolean =>
+  !!config && (config.source === 'beat' || (config.source === 'grid' && config.gridFallback === 'beat'));
 
 // --- Configuration ---
 const CAPTIONER_ID = 'Xenova/vit-gpt2-image-captioning';
@@ -570,20 +597,24 @@ Your Selection:
     // Connect audio before anything starts, so a stop during the (permission-gated)
     // connect leaves no orchestrator, beat detector or rAF loop behind.
     let analyser: AnalyserNode | null = null;
-    if (runConfig.source === 'beat') {
+    if (needsOnsets(runConfig)) {
       analyser = await connectSource(runConfig.beatInput || 'mic', runConfig.mediaElement);
       if (stale()) {
-        // Release the mic unless a newer beat run now owns the shared graph.
-        if (this.autoTransitionConfig?.source !== 'beat') void disposeAudioGraph();
+        // Release the mic unless a newer run that reads onsets now owns the shared graph.
+        if (!needsOnsets(this.autoTransitionConfig)) void disposeAudioGraph();
         return false;
       }
     }
 
+    const grid = runConfig.source === 'grid' ? clampGridSettings(runConfig.grid) : undefined;
     const orchestrator = new TransitionOrchestrator({
       source: runConfig.source,
       intervalMs: runConfig.intervalMs,
-      durationMs: runConfig.durationMs,
+      // Fallback length (timer / onset regime): the same beats at the hand-set tempo.
+      durationMs: grid ? (grid.durationBeats * 60_000) / modulationStore.getBpm() : runConfig.durationMs,
+      ...(grid ? { grid, gridFallback: runConfig.gridFallback ?? 'timer' } : {}),
     });
+    if (grid) orchestrator.setGridClock(modulationGridClock);
     this.transitionOrchestrator = orchestrator;
     orchestrator.setTargetFactory(async () => this.buildTransitionTarget(runConfig));
     orchestrator.start({
@@ -603,6 +634,11 @@ Your Selection:
       void this.transitionLoop(ts, generation);
     });
     return true;
+  }
+
+  /** Grid-quantised run: is it quantising, or degraded to its fallback (and why)? null: not a grid run. */
+  public getGridStatus(): GridStatus | null {
+    return this.autoTransitionConfig?.source === 'grid' ? this.transitionOrchestrator?.getGridStatus() ?? null : null;
   }
 
   public stopAutoTransition() {
