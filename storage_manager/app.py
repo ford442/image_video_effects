@@ -6,7 +6,8 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
@@ -48,10 +49,30 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The frontend reads Retry-After on 503 storage_unavailable (and 429) to pace retries;
+    # without this a cross-origin script cannot see it.
+    expose_headers=["Retry-After"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(middleware.RateLimitMiddleware)
 app.add_middleware(middleware.CrossOriginResourcePolicyMiddleware)
+
+
+
+def storage_unavailable_response(message: str = "Storage backend is unavailable; retry later") -> JSONResponse:
+    return JSONResponse(
+        {"error": "storage_unavailable", "message": message},
+        status_code=503,
+        headers={"Retry-After": str(config.STORAGE_RETRY_AFTER_SECONDS), "Cache-Control": "no-store"},
+    )
+
+
+@app.exception_handler(state.StorageUnavailable)
+async def _handle_storage_unavailable(request: Request, exc: state.StorageUnavailable) -> JSONResponse:
+    # One line, no traceback: an outage is an operational state, not a bug.
+    logging.warning("storage unavailable: %s %s -> 503 (%s)", request.method, request.url.path, exc)
+    return storage_unavailable_response()
+
 
 # OpenTelemetry
 if state._OTEL_AVAILABLE:

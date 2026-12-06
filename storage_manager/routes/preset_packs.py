@@ -39,6 +39,8 @@ async def publish_preset_pack(payload: models.PresetPackPublishPayload):
             await state.run_io(utils._write_json_sync, cfg["index"], index)
             await state.clear_cache_for_type("preset_pack")
             return {"success": True, "id": pack_id, "pack": entry}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to publish preset pack: {e}")
             raise HTTPException(500, f"Failed to publish preset pack: {str(e)}")
@@ -67,6 +69,8 @@ async def list_preset_packs(
         total = len(index)
         page = index[offset : offset + limit]
         return {"total": total, "limit": limit, "offset": offset, "packs": page}
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         logging.error(f"Failed to list preset packs: {e}")
         raise HTTPException(500, f"Failed to list preset packs: {str(e)}")
@@ -89,6 +93,8 @@ async def get_preset_pack(pack_id: str):
         entry.setdefault("play_count", 0)
         return entry
     except HTTPException:
+        raise
+    except state.StorageUnavailable:
         raise
     except Exception as e:
         logging.error(f"Failed to fetch preset pack {pack_id}: {e}")
@@ -125,6 +131,8 @@ async def record_preset_pack_play(pack_id: str):
                 "last_played": now,
             }
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to record play for preset pack {pack_id}: {e}")

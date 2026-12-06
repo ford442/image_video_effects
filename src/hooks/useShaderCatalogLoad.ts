@@ -57,6 +57,10 @@ export function useShaderCatalogLoad({
 
                 setAvailableModes(entries);
                 setShadersReady(true);
+                if (ShaderApi.isListDegraded?.()) {
+                    // Storage is down (503): the built-in lists are in use. Not an error.
+                    setStatus('Shader gallery temporarily unavailable — showing the built-in shader list.');
+                }
             } catch (error) {
                 if (!isMounted) return;
                 console.warn('Failed to load shaders:', error);

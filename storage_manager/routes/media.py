@@ -40,7 +40,7 @@ async def upload_sample(
 
     async with state.get_resource_lock("sample"):
         try:
-            blob = state.bucket.blob(full_path)
+            blob = state.require_bucket().blob(full_path)
             await state.run_io(blob.upload_from_file, file.file, content_type=file.content_type)
 
             def _update_idx():
@@ -51,6 +51,8 @@ async def upload_sample(
             await state.run_io(_update_idx)
             await state.cache.delete("library:sample")
             return {"success": True, "id": sample_id}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, str(e))
 
@@ -64,7 +66,7 @@ async def get_sample(sample_id: str):
         raise HTTPException(404, "Sample not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -103,6 +105,8 @@ async def record_play(sample_id: str):
 
             return {"success": True, "id": sample_id, "last_played": now}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to record play: {e}")
@@ -146,6 +150,8 @@ async def update_sample_metadata(sample_id: str, payload: models.SampleMetaUpdat
             return {"success": True, "id": sample_id, "action": "metadata_updated" if update_happened else "no_change"}
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to update sample: {e}")
             raise HTTPException(500, f"Failed: {str(e)}")
@@ -160,7 +166,7 @@ async def get_music_file(music_id: str):
         raise HTTPException(404, "Music not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -223,6 +229,8 @@ async def update_music_metadata(music_id: str, payload: models.SampleMetaUpdateP
             return {"success": True, "id": music_id, "action": "updated" if update_happened else "no_change"}
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to update music metadata: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to update: {str(e)}")
@@ -237,7 +245,7 @@ async def get_image_file(image_id: str, request: Request):
         raise HTTPException(404, "Image not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -314,6 +322,8 @@ async def update_image_metadata(image_id: str, payload: models.SampleMetaUpdateP
             return {"success": True, "id": image_id, "action": "updated" if update_happened else "no_change"}
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to update image: {e}")
             raise HTTPException(500, f"Failed: {str(e)}")
@@ -328,7 +338,7 @@ async def get_video_file(video_id: str, request: Request):
         raise HTTPException(404, "Video not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -402,6 +412,8 @@ async def update_video_metadata(video_id: str, payload: models.SampleMetaUpdateP
 
             return {"success": True, "id": video_id, "action": "updated" if update_happened else "no_change"}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to update video: {e}")

@@ -195,6 +195,8 @@ async def _apply_sync(
             doc.status = "PENDING"
             doc.error = str(exc)
             intents.intent_store.put(doc)
+            if isinstance(exc, state.StorageUnavailable):
+                raise  # intent stays PENDING; the handler answers 503 + Retry-After
             logging.error(f"apply_sync failed for {resource_type}: {exc}")
             raise HTTPException(500, f"Apply failed: {str(exc)}")
 
@@ -237,6 +239,8 @@ async def plan_sync_images():
     """Phase 1 (read-only): compute GCS vs index diff and store an intent."""
     try:
         return await _plan_sync("image", config._IMAGE_EXTS)
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Plan failed: {str(e)}")
 
@@ -270,6 +274,8 @@ async def plan_sync_videos():
     """Phase 1 (read-only): compute GCS vs index diff and store an intent."""
     try:
         return await _plan_sync("video", config._VIDEO_EXTS)
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Plan failed: {str(e)}")
 
@@ -344,7 +350,7 @@ async def sync_gcs_storage():
 
         try:
             async with state.get_resource_lock(item_type):
-                blobs = await state.run_io(lambda: list(state.bucket.list_blobs(prefix=cfg["folder"])))
+                blobs = await state.run_io(lambda: list(state.require_bucket().list_blobs(prefix=cfg["folder"])))
                 actual_files = []
                 for b in blobs:
                     fname = b.name.replace(cfg["folder"], "")
@@ -377,12 +383,14 @@ async def sync_gcs_storage():
 
                         if filename.endswith(".json") and item_type in ["song", "pattern", "bank"]:
                             try:
-                                b = state.bucket.blob(f"{cfg['folder']}{filename}")
+                                b = state.require_bucket().blob(f"{cfg['folder']}{filename}")
                                 content = json.loads(b.download_as_text())
                                 if "name" in content:
                                     new_entry["name"] = content["name"]
                                 if "author" in content:
                                     new_entry["author"] = content["author"]
+                            except state.StorageUnavailable:
+                                raise
                             except Exception as meta_err:
                                 logging.debug("Could not extract metadata for %s: %s", filename, meta_err)
 
@@ -393,6 +401,8 @@ async def sync_gcs_storage():
                     await state.run_io(utils._write_json_sync, cfg["index"], new_index)
 
                 report[item_type] = {"added": added, "removed": removed, "status": "synced"}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             report[item_type] = {"error": str(e)}
 

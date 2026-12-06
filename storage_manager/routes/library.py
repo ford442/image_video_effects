@@ -37,10 +37,12 @@ async def list_library(
                 if t == "shader":
                     for item in items:
                         if item.get("thumbnail"):
-                            item["thumbnail_url"] = state.bucket.blob(
+                            item["thumbnail_url"] = state.require_bucket().blob(
                                 f"{config.STORAGE_MAP['shader']['folder']}{item['thumbnail']}"
                             ).public_url
                 results.extend(items)
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Error listing {t}: {e}")
 
@@ -93,6 +95,8 @@ async def upload_item(payload: models.ItemPayload):
             await state.run_io(_update_index)
             await state.clear_cache_for_type(item_type)
             return {"success": True, "id": item_id}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Upload failed: {str(e)}")
 
@@ -136,6 +140,8 @@ async def update_item(item_id: str, payload: models.ItemPayload):
             await state.run_io(_update_index_logic)
             await state.clear_cache_for_type(item_type)
             return {"success": True, "id": item_id, "action": "updated"}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Update failed: {str(e)}")
 
@@ -153,7 +159,7 @@ async def get_item_metadata(item_id: str, type: Optional[str] = Query(None)):
             entry = next((item for item in index_data if item.get("id") == item_id), None)
             if entry:
                 if t == "shader" and entry.get("thumbnail"):
-                    entry["thumbnail_url"] = state.bucket.blob(
+                    entry["thumbnail_url"] = state.require_bucket().blob(
                         f"{config.STORAGE_MAP['shader']['folder']}{entry['thumbnail']}"
                     ).public_url
                 return entry
@@ -168,7 +174,7 @@ async def get_item(item_id: str, type: Optional[str] = Query(None)):
     for t in search_types:
         cfg = config.STORAGE_MAP.get(t)
         filepath = f"{cfg['folder']}{item_id}.json"
-        blob = state.bucket.blob(filepath)
+        blob = state.require_bucket().blob(filepath)
         exists = await state.run_io(blob.exists)
         if exists:
             data = await state.run_io(blob.download_as_text)
@@ -207,6 +213,8 @@ async def patch_song(item_id: str, patch: models.MetaPatch):
             await state.clear_cache_for_type("song")
 
             return {"status": "success", "item_id": item_id, "updated": updated}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"PATCH /songs/{item_id} failed: {e}")
             raise HTTPException(status_code=500, detail=str(e))

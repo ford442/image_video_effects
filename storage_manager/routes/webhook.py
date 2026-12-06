@@ -83,6 +83,22 @@ def _error(status: int, code: str, message: str, headers: Optional[Dict[str, str
     )
 
 
+def _storage_unavailable() -> JSONResponse:
+    """503 storage_unavailable, same shape and Retry-After as the app-wide handler.
+
+    Invariant: a token is accepted at most once. Its nonce is recorded (Redis SET NX EX,
+    or the memory store) before any blob write and is never released, so this is
+    checked *before* consume when it can be (bucket not configured) and, when storage
+    fails mid-write instead, the token is spent and the client mints a fresh one.
+    """
+    return _error(
+        503,
+        "storage_unavailable",
+        "Storage backend is not connected",
+        {"Retry-After": str(config.STORAGE_RETRY_AFTER_SECONDS)},
+    )
+
+
 def _unauthorized(code: str, message: str) -> JSONResponse:
     return _error(401, code, message, {"WWW-Authenticate": 'Bearer realm="image-effects"'})
 
@@ -307,7 +323,7 @@ class _BadPayload(Exception):
 
 
 async def _put(path: str, payload: Any, content_type: str) -> None:
-    blob = state.bucket.blob(path)
+    blob = state.require_bucket().blob(path)
     await state.run_io(blob.upload_from_string, payload, content_type=content_type)
 
 
@@ -466,6 +482,10 @@ async def image_effects(request: Request):
     if remaining <= 0:
         state._log_event("webhook_token_rejected", reason="expired", action=action)
         return _unauthorized("token_expired", "Upload token has expired; request a new one")
+    # Storage before consume: an outage must not burn the token. (The nonce is never
+    # "released" after consume, so a token is accepted at most once even across a crash.)
+    if state.bucket is None:
+        return _storage_unavailable()
     try:
         fresh = await _get_store().consume(nonce, int(remaining) + NONCE_GRACE_SECONDS)
     except NonceStoreUnavailable as exc:
@@ -479,12 +499,15 @@ async def image_effects(request: Request):
         state._log_event("webhook_token_rejected", reason="replayed", action=action)
         return _unauthorized("token_already_used", "Upload token was already used; request a new one")
 
-    if state.bucket is None:
-        return _error(503, "storage_unavailable", "Storage backend is not connected")
     try:
         message, files = await _dispatch(action, name, body)
     except (_BadPayload, ValueError) as exc:
         return _error(400, "invalid_payload", "Payload is invalid")
+    except state.StorageUnavailable as exc:
+        # Storage went down after the nonce was recorded: the token is spent (it is
+        # never released, see _storage_unavailable). The client mints a new one.
+        _logger.warning("webhook storage unavailable mid-write (action=%s): %s", action, exc)
+        return _storage_unavailable()
     except Exception:
         _logger.exception("webhook write failed (action=%s)", action)
         return _error(500, "write_failed", "Storage write failed")

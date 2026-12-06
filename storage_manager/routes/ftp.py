@@ -50,7 +50,7 @@ async def sync_ftp_to_gcs():
                     continue
                 try:
                     code = await state.run_io(utils._fetch_ftp_file_sync, fname)
-                    blob = state.bucket.blob(f"{cfg['folder']}{fname}")
+                    blob = state.require_bucket().blob(f"{cfg['folder']}{fname}")
                     await state.run_io(blob.upload_from_string, code, content_type="text/plain")
                     shader_id = fname.replace(".wgsl", "")
                     index.insert(0, {
@@ -67,6 +67,8 @@ async def sync_ftp_to_gcs():
                         "play_count": 0
                     })
                     report["added"] += 1
+                except state.StorageUnavailable:
+                    raise
                 except Exception as e:
                     logging.error(f"Failed to import {fname} from FTP: {e}")
                     report["errors"].append({"file": fname, "error": str(e)})
@@ -74,6 +76,8 @@ async def sync_ftp_to_gcs():
             if report["added"] > 0:
                 await state.run_io(utils._write_json_sync, cfg["index"], index)
             await state.clear_cache_for_type(None)
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"FTP sync failed: {str(e)}")
 

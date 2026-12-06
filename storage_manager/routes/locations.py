@@ -18,6 +18,8 @@ async def list_locations():
         if not isinstance(index, list):
             index = []
         return index
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         logging.error(f"Failed to list locations: {e}")
         raise HTTPException(500, f"Failed to list locations: {str(e)}")
@@ -59,6 +61,8 @@ async def save_location(payload: models.LocationPayload):
 
             await state.cache.delete("locations:list")
             return {"success": True, "id": location_id, "location": data}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to save location: {e}")
             raise HTTPException(500, f"Failed to save location: {str(e)}")
@@ -77,6 +81,8 @@ async def get_location(location_id: str):
             raise HTTPException(404, "Location not found")
         return entry
     except HTTPException:
+        raise
+    except state.StorageUnavailable:
         raise
     except Exception as e:
         logging.error(f"Failed to get location {location_id}: {e}")
@@ -98,7 +104,7 @@ async def delete_location(location_id: str):
                 raise HTTPException(404, "Location not found")
 
             blob_path = f"{cfg['folder']}{entry['filename']}"
-            blob = state.bucket.blob(blob_path)
+            blob = state.require_bucket().blob(blob_path)
             if await state.run_io(blob.exists):
                 await state.run_io(blob.delete)
 
@@ -108,6 +114,8 @@ async def delete_location(location_id: str):
 
             return {"success": True, "id": location_id, "deleted": True}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to delete location {location_id}: {e}")
@@ -146,6 +154,8 @@ async def update_location(location_id: str, payload: models.LocationPayload):
 
             return {"success": True, "id": location_id, "location": entry}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to update location {location_id}: {e}")

@@ -181,9 +181,14 @@ Client adds `url` from `STATIC_NGINX_URL` + first file path.
 | 403 | `token_mismatch` | Signature does not verify for this `action` + `name` (tampered, another secret, or issued for a different write). The token is **not** consumed |
 | 403 | `origin_not_allowed` | As above |
 | 413 | `payload_too_large` | Body over `WEBHOOK_MAX_BODY_BYTES` |
-| 503 | `webhook_unavailable`, `token_store_unavailable`, `storage_unavailable` | Secret unset; Redis configured but unreachable (fails closed); no GCS bucket |
+| 503 | `webhook_unavailable`, `token_store_unavailable`, `storage_unavailable` | Secret unset; Redis configured but unreachable (fails closed); storage down (with `Retry-After`) |
 
-A write that fails after the token is accepted (500 `write_failed`) still consumes the token; request a new one.
+Storage is checked **before** the token is consumed, so a 503 `storage_unavailable` for a missing
+bucket leaves the token usable: retry it once storage is back (within its 60 s). A write that fails
+after the token is accepted still consumes it, whether it is 500 `write_failed` or storage dropping
+mid-write (503 `storage_unavailable`); request a new one. The token's nonce is never released, so a
+token is accepted at most once. The client re-mints a token on every retry, so it does not need to
+tell these cases apart.
 
 **Where files go.** `storage_manager` writes to its GCS bucket under `image-effects/`
 (`shaders/<id>.wgsl`, `metadata/<id>.json`, `video-configs/<id>.json`, `outputs/<id>.png`,
@@ -220,6 +225,35 @@ wherever the old receiver verified it, and remove it from any `.env`, CI secret 
 | `saveOutput()` | `save_output` |
 | `saveVideoConfig()` | `save_video_config` |
 | `uploadTexture()` / image file upload | `upload_texture` |
+
+---
+
+## Status codes and storage outages
+
+| Status | Body | When | Retry? |
+|--------|------|------|--------|
+| 503 + `Retry-After` | `{"error": "storage_unavailable", "message": ...}` | GCS not configured (`state.bucket is None`) or unreachable (GCS 503/504, transport/connection errors), on **every** storage-backed route, webhook included | Yes, after `Retry-After` (`STORAGE_RETRY_AFTER_SECONDS`, default 30) |
+| 503 | `{"status": "error", "error": "token_store_unavailable"}` | Webhook: Redis nonce store configured but unreachable (fails closed); token not consumed | Yes, with a fresh token |
+| 401 | `{"status": "error", "error": "token_already_used"}` | Webhook: replayed token, including the loser of two concurrent uses | No: mint a new token |
+| 500 | `{"status": "error", "error": "write_failed"}` | Webhook: a genuine write error after the token was consumed | Not automatically |
+| 500 | `{"detail": "Shader index corrupted"}` (and similar) | An index blob that is not a JSON list | No: this is a bug or data problem |
+| 429 + `Retry-After` | `Too many requests` (plain text) | Rate limit (see note below) | Yes, after `Retry-After` |
+
+Note: `RateLimitMiddleware` is registered outside `CORSMiddleware`, so its 429 carries no CORS
+headers and a cross-origin browser sees a network error, not the 429. Retrying a 429 only helps
+same-origin callers until that ordering changes.
+
+`/api/health` never 503s: it reports `gcs_connected: false` and a per-type `status: "error"`.
+`GET /api/shaders` serves its 5-minute cache during an outage if the cache is warm.
+`GET /api/shaders/{id}/wgsl` falls back to the FTP mirror (when `FTP_HOST` is set) while GCS is down.
+
+`Retry-After` is in the CORS `Access-Control-Expose-Headers`, so browser code on another origin can
+read it. The client helper (`fetchWithRetry` / `retryOnUnavailable` in `src/services/storage/http.ts`)
+retries only 503 and 429, at most 3 attempts. It parses `Retry-After` as delta-seconds or an HTTP-date
+and uses it as a floor plus jitter, falls back to exponential backoff with jitter, and gives up when
+the server asks for more than 60 s. It retries GET/HEAD and the token-gated webhook upload (with a
+fresh token each attempt), nothing else. The shader catalog caps the wait at 5 s and falls back to
+the built-in shader lists; the community gallery shows "temporarily unavailable" instead of an error.
 
 ---
 

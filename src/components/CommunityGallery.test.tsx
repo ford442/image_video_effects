@@ -49,7 +49,10 @@ describe('CommunityGallery', () => {
     manifest?: Record<string, { thumbnail_url: string }>;
     listPacks?: ReturnType<typeof makePack>[];
     listError?: boolean;
+    /** Number of 503 storage_unavailable answers before the list succeeds. */
+    listUnavailable?: number;
   } = {}) {
+    let unavailableLeft = options.listUnavailable ?? 0;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes('manifest.json')) {
         return { ok: true, json: async () => options.manifest ?? {} };
@@ -71,6 +74,17 @@ describe('CommunityGallery', () => {
               id: 'new-pack',
               pack: makePack('new-pack', body.name, chain),
             }),
+          };
+        }
+        if (unavailableLeft > 0) {
+          unavailableLeft -= 1;
+          return {
+            ok: false,
+            status: 503,
+            statusText: 'Service Unavailable',
+            // Longer than the client's max wait: it gives up at once instead of sleeping.
+            headers: new Headers({ 'Retry-After': '120' }),
+            json: async () => ({ error: 'storage_unavailable', message: 'down' }),
           };
         }
         if (options.listError) {
@@ -183,6 +197,22 @@ describe('CommunityGallery', () => {
     renderGallery({ open: true });
 
     await screen.findByText(/Couldn’t load community packs/);
+  });
+
+  it('shows a non-fatal "temporarily unavailable" state on a storage outage, and recovers on retry', async () => {
+    setupFetchHandlers({
+      listUnavailable: 1,
+      listPacks: [makePack('pack-1', 'Recovered Pack', makeChain())],
+    });
+
+    renderGallery({ open: true });
+
+    await screen.findByText(/Gallery temporarily unavailable/);
+    expect(screen.queryByText(/Couldn’t load community packs/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Recovered Pack');
+    expect(screen.queryByText(/Gallery temporarily unavailable/)).not.toBeInTheDocument();
   });
 
   it('calls onToggle when the header is clicked', () => {

@@ -48,6 +48,63 @@ describe('storage webhook auth (regression: HMAC secret shipped in the bundle)',
     expect(result.url).toBe('https://static.example/image-effects/shaders/a.json');
   });
 
+  it('on 503 storage_unavailable, mints a fresh token before retrying the write', async () => {
+    let tokens = 0;
+    let writes = 0;
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/upload-token')) {
+        tokens += 1;
+        return jsonResponse({ token: `tok-${tokens}`, expires_at: Date.now() + 60_000 });
+      }
+      writes += 1;
+      if (writes === 1) {
+        return {
+          ...jsonResponse({ status: 'error', error: 'storage_unavailable', message: 'down' }, 503),
+          headers: new Headers({ 'Retry-After': '1' }),
+        } as unknown as Response;
+      }
+      return jsonResponse({ success: true, files: ['image-effects/shaders/a.json'] });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const sleeps: number[] = [];
+
+    const result = await webhookSave(
+      CONFIG,
+      { action: 'save_shader', name: 'a', data: { x: 1 } },
+      { sleep: async (ms) => { sleeps.push(ms); }, random: () => 0 }
+    );
+
+    expect(result.url).toBe('https://static.example/image-effects/shaders/a.json');
+    expect(sleeps).toEqual([1_000]); // Retry-After honoured
+    const calls = fetchMock.mock.calls.map(([url, init]) => [
+      String(url).split('/').pop(),
+      ((init as RequestInit | undefined)?.headers as Record<string, string> | undefined)?.Authorization,
+    ]);
+    expect(calls).toEqual([
+      ['upload-token', undefined],
+      ['image-effects', 'Bearer tok-1'],
+      ['upload-token', undefined],
+      ['image-effects', 'Bearer tok-2'],
+    ]);
+  });
+
+  it('gives up after 3 attempts on a persistent outage', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith('/upload-token')
+        ? jsonResponse({ token: 'tok', expires_at: Date.now() + 60_000 })
+        : ({
+            ...jsonResponse({ error: 'storage_unavailable' }, 503),
+            headers: new Headers(),
+          } as unknown as Response),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await expect(
+      webhookSave(CONFIG, { action: 'save_shader', name: 'a', data: {} }, { sleep: async () => {} }),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/image-effects'))).toHaveLength(3);
+  });
+
   it('fails the save when no token is issued', async () => {
     global.fetch = vi.fn(async () => jsonResponse({})) as unknown as typeof fetch;
     await expect(requestUploadToken(CONFIG, { action: 'save_shader', name: 'a' })).rejects.toThrow(/no upload token/);

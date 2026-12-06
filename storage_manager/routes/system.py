@@ -53,7 +53,7 @@ async def sync_music_folder():
 
     async with state.get_resource_lock("music"):
         try:
-            blobs = await state.run_io(lambda: list(state.bucket.list_blobs(prefix=cfg["folder"])))
+            blobs = await state.run_io(lambda: list(state.require_bucket().list_blobs(prefix=cfg["folder"])))
 
             audio_files = []
             for b in blobs:
@@ -106,6 +106,8 @@ async def sync_music_folder():
             report["total"] = len(new_index)
             return report
 
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Failed to sync music: {str(e)}")
 
@@ -169,6 +171,8 @@ async def seed_test_samples():
             await state.cache.delete("library:all")
 
             return {"success": True, "added": added, "total": len(index_data)}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Failed to seed: {str(e)}")
 
@@ -211,7 +215,7 @@ async def list_gcs_folder(folder: str = Query(..., description="Folder name, e.g
 
     try:
         def _fetch_blobs():
-            blobs = state.bucket.list_blobs(prefix=prefix, delimiter="/")
+            blobs = state.require_bucket().list_blobs(prefix=prefix, delimiter="/")
             file_list = []
             for blob in blobs:
                 name = blob.name.replace(prefix, "")
@@ -226,6 +230,8 @@ async def list_gcs_folder(folder: str = Query(..., description="Folder name, e.g
 
         files = await state.run_io(_fetch_blobs)
         return {"folder": prefix, "count": len(files), "files": files}
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

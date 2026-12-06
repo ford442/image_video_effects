@@ -18,14 +18,14 @@ from . import config, state
 
 # --- GCS I/O HELPERS ---
 def _read_json_sync(blob_path: str):
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if blob.exists():
         return json.loads(blob.download_as_text())
     return []
 
 
 def _write_json_sync(blob_path: str, data):
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     blob.upload_from_string(
         json.dumps(data),
         content_type='application/json'
@@ -111,16 +111,17 @@ def _write_json_atomic_sync(blob_path: str, data) -> str:
     ts = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
     backup_path = f"{blob_path}.backup.{ts}"
     json_bytes = json.dumps(data).encode()
+    bucket = state.require_bucket()
 
     # Upload to tmp
-    tmp_blob = state.bucket.blob(tmp_path)
+    tmp_blob = bucket.blob(tmp_path)
     tmp_blob.upload_from_string(json_bytes, content_type="application/json")
 
     # Backup current blob if it exists
-    main_blob = state.bucket.blob(blob_path)
+    main_blob = bucket.blob(blob_path)
     actual_backup = ""
     if main_blob.exists():
-        state.bucket.copy_blob(main_blob, state.bucket, backup_path)
+        bucket.copy_blob(main_blob, bucket, backup_path)
         actual_backup = backup_path
 
     # Overwrite main blob (GCS upload is server-side atomic)
@@ -151,7 +152,8 @@ def _compute_sync_diff_sync(cfg: dict, allowed_extensions: tuple, existing_index
 
     index_folder = cfg["index"].split("/")[-1]  # e.g. "_images.json"
 
-    for blob in state.bucket.list_blobs(prefix=cfg["folder"]):
+    bucket = state.require_bucket()
+    for blob in bucket.list_blobs(prefix=cfg["folder"]):
         fname = blob.name[len(cfg["folder"]):]
         if not fname or fname == index_folder or blob.name == cfg["index"]:
             continue
@@ -288,6 +290,8 @@ def _rescan_shader_lists_sync(pull_latest: bool = True) -> dict:
         raise RuntimeError(f"Generator script not found: {generator_script}")
     if not output_dir.exists():
         raise RuntimeError(f"Output directory not found: {output_dir}")
+    # Fail fast (503) before running git/node when there is nowhere to upload to.
+    bucket = state.require_bucket()
 
     commands: List[List[str]] = []
     if pull_latest:
@@ -321,9 +325,11 @@ def _rescan_shader_lists_sync(pull_latest: bool = True) -> dict:
     for json_path in sorted(output_dir.glob("*.json")):
         storage_path = f"shader-lists/{json_path.name}"
         try:
-            blob = state.bucket.blob(storage_path)
+            blob = bucket.blob(storage_path)
             blob.upload_from_filename(str(json_path), content_type="application/json")
         except Exception as e:
+            if state.is_storage_outage(e):
+                raise state.StorageUnavailable(f"Storage backend unreachable ({type(e).__name__})") from e
             upload_errors.append(f"{json_path} -> {storage_path}: {str(e)}")
             continue
         uploaded_files.append(json_path.name)

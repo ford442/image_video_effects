@@ -81,6 +81,10 @@ GCS_SIGNED_URL_EXPIRATION_SECONDS: int = min(
 )
 MEDIA_STREAM_MAX_CONCURRENT: int = int(os.environ.get("MEDIA_STREAM_MAX_CONCURRENT", "10"))
 
+# --- STORAGE OUTAGES ---
+# Retry-After (seconds) sent with 503 storage_unavailable. A fixed hint, not a probe.
+STORAGE_RETRY_AFTER_SECONDS = int(os.environ.get("STORAGE_RETRY_AFTER_SECONDS", "30"))
+
 # --- CORS & EXTENSIONS ---
 ALLOWED_ORIGINS = [
     "http://localhost:3000",

@@ -8,6 +8,7 @@
 
 import { STORAGE_API_URL } from '../config/appConfig';
 import { encodeChain, decodeChain, SharedChain } from './layerChainShare';
+import { fetchWithRetry, StorageUnavailableError, type RetryOptions } from './storage/http';
 
 const API_BASE = STORAGE_API_URL;
 
@@ -51,11 +52,16 @@ function getHeaders(): Record<string, string> {
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail: string | undefined;
+    let code: unknown;
     try {
       const body = await res.json();
+      code = body?.error;
       detail = body.detail ?? body.error ?? JSON.stringify(body);
     } catch {
       detail = res.statusText;
+    }
+    if (res.status === 503 && code === 'storage_unavailable') {
+      throw new StorageUnavailableError('The community gallery is temporarily unavailable');
     }
     throw new Error(`Preset pack API error ${res.status}: ${detail}`);
   }
@@ -85,17 +91,20 @@ export async function publishPack(input: PublishPackInput): Promise<PublishPackR
  * List published community packs.
  */
 export async function listCommunityPacks(
-  options: { limit?: number; offset?: number; sortBy?: 'date' | 'play_count' } = {}
+  options: { limit?: number; offset?: number; sortBy?: 'date' | 'play_count' } = {},
+  retry: RetryOptions = {}
 ): Promise<ListCommunityPacksResponse> {
   const params = new URLSearchParams();
   if (options.limit !== undefined) params.set('limit', String(options.limit));
   if (options.offset !== undefined) params.set('offset', String(options.offset));
   if (options.sortBy) params.set('sort_by', options.sortBy);
   const query = params.toString();
-  const res = await fetch(`${API_BASE}/api/preset-packs${query ? `?${query}` : ''}`, {
-    method: 'GET',
-    headers: getHeaders(),
-  });
+  // Bounded retry on 503 storage_unavailable / 429, honouring Retry-After.
+  const res = await fetchWithRetry(
+    `${API_BASE}/api/preset-packs${query ? `?${query}` : ''}`,
+    { method: 'GET', headers: getHeaders() },
+    retry
+  );
   return handleResponse<ListCommunityPacksResponse>(res);
 }
 

@@ -15,6 +15,7 @@ import {
   recordPresetPackPlay,
   decodeChain,
 } from '../services/communityGallery';
+import { isStorageUnavailable } from '../services/storage/http';
 import { useThumbnailManifest, type ThumbnailManifest } from '../hooks/useThumbnailManifest';
 
 function getPackThumbnailUrl(
@@ -43,7 +44,8 @@ export const CommunityGallery: React.FC<CommunityGalleryProps> = ({
   getCurrentChain,
 }) => {
   const [packs, setPacks] = useState<CommunityPack[]>([]);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  // 'unavailable' = storage_manager reported a temporary storage outage (503): not an error.
+  const [status, setStatus] = useState<'idle' | 'loading' | 'loaded' | 'unavailable' | 'error'>('idle');
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishFormOpen, setPublishFormOpen] = useState(false);
   const [publishName, setPublishName] = useState('');
@@ -56,10 +58,19 @@ export const CommunityGallery: React.FC<CommunityGalleryProps> = ({
   const loadPacks = useCallback(async () => {
     setStatus('loading');
     try {
-      const data = await listCommunityPacks({ limit: 50, sortBy: 'play_count' });
+      const data = await listCommunityPacks(
+        { limit: 50, sortBy: 'play_count' },
+        // Show the outage state while the bounded retries wait out Retry-After.
+        { onRetry: ({ status: code }) => { if (code === 503) setStatus('unavailable'); } }
+      );
       setPacks(data.packs);
       setStatus('loaded');
     } catch (err) {
+      if (isStorageUnavailable(err)) {
+        console.info('[CommunityGallery] storage temporarily unavailable');
+        setStatus('unavailable');
+        return;
+      }
       console.warn('[CommunityGallery] failed to load community packs:', err);
       setStatus('error');
     }
@@ -265,6 +276,34 @@ export const CommunityGallery: React.FC<CommunityGalleryProps> = ({
               }}
             >
               Loading community packs…
+            </div>
+          )}
+          {status === 'unavailable' && (
+            <div
+              role="status"
+              style={{
+                fontSize: '12px',
+                color: '#a0a0b0',
+                fontStyle: 'italic',
+                textAlign: 'center',
+              }}
+            >
+              Gallery temporarily unavailable. Your current chain is unaffected.{' '}
+              <button
+                type="button"
+                onClick={() => void loadPacks()}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#80c0ff',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  padding: 0,
+                  textDecoration: 'underline',
+                }}
+              >
+                Try again
+              </button>
             </div>
           )}
           {status === 'error' && (
