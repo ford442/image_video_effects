@@ -12,8 +12,8 @@
 //  send activation waves propagating through the neural network.
 //  Alpha channel stores neuron activation level.
 //
-//  Upgraded: 2026-11-09
-//  Ideas: impulse packets running along the synapses (source = more active cell); Hebbian trace (A.g keeps lit wires)
+//  Upgraded: 2026-11-09, 2026-12-06
+//  Ideas: impulse packets running along the synapses (source = more active cell); Hebbian trace (A.g keeps lit wires); saltatory nodes; refractory wake
 //  A packing: raw sim state — A = (activation, connection memory, 0, 0); C.r / C.g read back as exactly that
 // ═══════════════════════════════════════════════════════════════════
 
@@ -29,6 +29,11 @@ fn hash12(p: vec2<f32>) -> f32 {
 // ═══ CHUNK: palette (from gen-xeno-botanical-synth-flora.wgsl) ═══
 fn palette(t: f32, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
   return a + b * cos(6.28318 * (c * t + d));
+}
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+  let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -92,6 +97,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var connectionGlow = 0.0;
   var connectionBase = 0.0;   // HEAD's glow, without the packets (what the Hebbian trace remembers)
   var packetCore = 0.0;
+  var refractory = 0.0;
   for (var dx: i32 = -1; dx <= 1; dx = dx + 1) {
     for (var dy: i32 = -1; dy <= 1; dy = dy + 1) {
       if (dx == 0 && dy == 0) { continue; }
@@ -125,11 +131,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let srcId = select(neighborId, neuronId, isSource);
       let dirKey = select(-vec2<f32>(f32(dx), f32(dy)), vec2<f32>(f32(dx), f32(dy)), isSource);
       let wireSeed = hash12(srcId * 0.1 + dirKey * 0.37 + 31.0);
-      let packetPos = fract(time * pulseSpeed * 0.3 + wireSeed);
-      let packetD = (sAlong - packetPos) * 7.0;
+      // Pulse Speed used to scale absolute time, so a nudge at long uptime
+      // jumped every packet. The clock is the old default rate (0.4 * 0.3).
+      // The slider offsets phase and tightens the packet.
+      let packetPos = fract(time * 0.12 + wireSeed + (pulseSpeed - 0.4) * 0.22);
+      let packetD = (sAlong - packetPos) * 7.0 * mix(0.65, 1.55, pulseSpeed);
       let packet = exp(-packetD * packetD) * smoothstep(0.0, 0.1, packetPos) * smoothstep(1.0, 0.9, packetPos);
-      connectionGlow = connectionGlow + lineEnergy * (1.0 + 2.0 * packet);
+      // ── Idea 3: saltatory nodes ─────────────────────────────────────
+      // A myelinated wire flares at the nodes and stays dim between them.
+      // The continuous packet above is unchanged. Synapse Strength sets
+      // how many nodes sit on the wire.
+      let nodes = mix(3.0, 8.0, synapseStrength);
+      let nodeDist = abs(fract(sAlong * nodes + wireSeed) - 0.5);
+      let node = 1.0 - smoothstep(0.06, 0.2, nodeDist);
+      connectionGlow = connectionGlow + lineEnergy * (1.0 + 2.0 * packet + node * 1.15);
       packetCore = packetCore + lineEnergy * packet;
+      // ── Idea 4: refractory wake ─────────────────────────────────────
+      // Just behind the packet the axon cannot fire. gap is 0 on the
+      // packet and small positive behind it.
+      let gap = fract(packetPos - sAlong);
+      let wake = exp(-gap * 7.0) * smoothstep(0.0, 0.045, gap);
+      refractory = max(refractory, onLine * wake * clamp(lineEnergy, 0.0, 1.0));
     }
   }
 
@@ -137,6 +159,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Wires that fired together stay faintly lit: A.g keeps a slowly decaying
   // max of the wire glow (exact C load), and is redrawn at a fraction of its
   // value wherever the wire is not lit right now.
+  connectionGlow = connectionGlow * (1.0 - 0.55 * clamp(refractory, 0.0, 1.0));
+
   let lineMemory = clamp(max(min(connectionBase, 2.0), prevState.g * 0.99), 0.0, 2.0);
   let traceGlow = lineMemory * 0.22 * (1.0 - clamp(connectionBase, 0.0, 1.0));
   connectionGlow = connectionGlow + traceGlow;
@@ -163,13 +187,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   finalColor = finalColor + vec3<f32>(0.4, 0.8, 1.0) * connectionGlow + vec3<f32>(0.9, 0.97, 1.0) * packetCore * 0.6;
 
   // Global network pulse
-  let globalPulse = sin(time * pulseSpeed) * 0.5 + 0.5;
+  let globalPulse = sin(time * 0.4 + (pulseSpeed - 0.4) * 1.3) * 0.5 + 0.5;
   finalColor = finalColor + actColor * globalPulse * activation * 0.1;
 
   // Alpha = neuron activation level
   let alpha = clamp(activation * 0.5 + connectionGlow, 0.0, 1.0);
 
-  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
+  let display = aces(max(finalColor, vec3<f32>(0.0)));
+  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
   textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(activation, lineMemory, 0.0, 0.0));
 
   // Depth passthrough

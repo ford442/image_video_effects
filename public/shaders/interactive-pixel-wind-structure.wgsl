@@ -5,8 +5,9 @@
 //  Complexity: High
 //  Chunks From: interactive-pixel-wind.wgsl, conv-structure-tensor-flow.wgsl
 //  Created: 2026-04-18
-//  Upgraded: 2026-11-10
-//  Ideas: coherence-gated wind; real LIC streaks along flow; held-pointer gust
+//  Upgraded: 2026-11-10, 2026-12-06
+//  Ideas: coherence-gated wind; real LIC streaks along flow; held-pointer gust; saltation specks; cross-gust braid
+//  A packing: pre-ACES display RGBA in A (the trail). ACES on writeTexture only.
 //  By: Agent CB-25
 // ═══════════════════════════════════════════════════════════════════
 //  Wind direction is driven by the dominant texture orientation
@@ -40,6 +41,15 @@ fn smoothTensor(uv: vec2<f32>, pixelSize: vec2<f32>) -> vec4<f32> {
 
 fn random(st: vec2<f32>) -> f32 {
     return fract(sin(dot(st.xy, vec2<f32>(12.9898, 78.233))) * 43758.5453123);
+}
+
+fn safeNorm2(v: vec2<f32>) -> vec2<f32> {
+    let len = length(v);
+    return select(vec2<f32>(1.0, 0.0), v / max(len, 1e-5), len > 1e-4);
+}
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn noise(st: vec2<f32>) -> f32 {
@@ -84,7 +94,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let windGate = 0.25 + 0.75 * smoothstep(0.05, 0.6, coherence);
     var eigenvec = vec2<f32>(1.0, 0.0);
     if (abs(Jxy) > 0.0001 || abs(Jxx - lambda1) > 0.0001) {
-        eigenvec = normalize(vec2<f32>(lambda1 - Jyy, Jxy));
+        eigenvec = safeNorm2(vec2<f32>(lambda1 - Jyy, Jxy));
     }
 
     // Mouse vortex disturbance
@@ -94,7 +104,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mouseFactor = exp(-mouseDist * mouseDist * mix(8.0, 3.0, held)) * (1.0 + held * 0.6);
     let mouseAngle = atan2(uv.y - mousePos.y, uv.x - mousePos.x);
     let vortex = vec2<f32>(-sin(mouseAngle), cos(mouseAngle)) * mouseFactor;
-    eigenvec = normalize(mix(eigenvec, vortex, clamp(mouseFactor, 0.0, 1.0)));
+    eigenvec = safeNorm2(mix(eigenvec, vortex, clamp(mouseFactor, 0.0, 1.0)));
 
     // Ripple turbulence
     var rippleTurb = vec2<f32>(0.0);
@@ -104,12 +114,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rElapsed = time - ripple.z;
         if (rElapsed > 0.0 && rElapsed < 3.0) {
             let rDist = length(uv - ripple.xy);
-            let wave = exp(-pow((rDist - rElapsed * 0.3) * 8.0, 2.0));
+            let ring = (rDist - rElapsed * 0.3) * 8.0;
+            let wave = exp(-ring * ring);
             let turbAngle = atan2(uv.y - ripple.xy.y, uv.x - ripple.xy.x) + rElapsed * 3.0;
             rippleTurb += vec2<f32>(cos(turbAngle), sin(turbAngle)) * wave * (1.0 - rElapsed / 3.0);
         }
     }
-    eigenvec = normalize(eigenvec + rippleTurb * 2.0);
+    eigenvec = safeNorm2(eigenvec + rippleTurb * 2.0);
+
+    // ── Idea 4: cross-gust braid ────────────────────────────────────
+    // The flow already has a direction. A perpendicular wobble, phased
+    // along that direction, braids the streaks. Turbulence still owns
+    // the amount, and it still also adds the noise offset below.
+    let gustPerp = vec2<f32>(-eigenvec.y, eigenvec.x);
+    let braid = sin(time * 0.8 + dot(uv, eigenvec) * 12.0) * turbulence * 0.4;
+    eigenvec = safeNorm2(eigenvec + gustPerp * braid);
 
     // Wind vector follows texture flow
     let n = noise(uv * 10.0 + vec2<f32>(time));
@@ -139,16 +158,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let licMix = clamp(turbulence * 0.7 * windGate, 0.0, 0.85);
     color = vec4<f32>(mix(color.rgb, lic, licMix), color.a);
 
+    // ── Idea 5: saltation specks ───────────────────────────────────
+    // Grit rides a coherent flow. The hash is spatial and stable; it
+    // only pulses slowly, so it does not re-roll every frame. Turbulence
+    // scales the amount. The specks are in the colour the trail mixes.
+    let speck = random(floor(uv * vec2<f32>(72.0, 54.0)));
+    let twinkle = 0.55 + 0.45 * sin(time * 0.6 + speck * 6.28318);
+    let salt = smoothstep(0.78, 0.96, speck) * twinkle * coherence * turbulence;
+    color = vec4<f32>(color.rgb + vec3<f32>(0.9, 0.93, 0.96) * salt * 0.45, color.a);
+
     // Feedback trail
     let historyUV = uv - offset * 0.5;
     let hc = clamp(vec2<i32>(historyUV * resolution), vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1));
     let history = textureLoad(dataTextureC, hc, 0);
     let trailAmt = clamp(trails + held * clamp(mouseFactor, 0.0, 1.0) * 0.25, 0.0, 0.97);
     var finalColor = mix(color, history, trailAmt);
-    // semantic alpha: streaming coverage (calm areas stay opaque source, streams slightly translucent)
-    finalColor = vec4<f32>(finalColor.rgb, clamp(mix(1.0, 0.8 + 0.2 * color.a, licMix), 0.0, 1.0));
+    // Coherence is the streaming coverage. Calm areas keep more of the source alpha.
+    let alpha = clamp(mix(color.a, 0.35 + 0.65 * coherence, 0.75), 0.0, 1.0);
+    finalColor = vec4<f32>(finalColor.rgb, alpha);
+    // A stays pre-ACES so the next frame's trail does not tone-map twice.
+    let display = aces(max(finalColor.rgb, vec3<f32>(0.0)));
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), finalColor);
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
     textureStore(dataTextureA, global_id.xy, finalColor);
 
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

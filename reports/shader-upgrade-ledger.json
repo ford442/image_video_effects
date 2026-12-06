@@ -947,7 +947,7 @@
       ]
     },
     "dimension-slicer-guided": {
-      "hash": "c0cbfa0f33d4f66e",
+      "hash": "8c427c994792927e",
       "history": [
         {
           "event": "upgraded",
@@ -956,6 +956,14 @@
           "prev_hash": "08986ebd8f9ce51c",
           "commit": "d5c0fca6",
           "note": "2026-11-21 small eight (grok) — docs/agents/swarm-outputs/grok-2026-11-21-small-eight/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "8c427c994792927e",
+          "prev_hash": "c0cbfa0f33d4f66e",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
@@ -1881,8 +1889,17 @@
       "history": []
     },
     "interactive-pixel-wind-structure": {
-      "hash": "be2fb6b7a69a145d",
-      "history": []
+      "hash": "7388722efb8a3c16",
+      "history": [
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "7388722efb8a3c16",
+          "prev_hash": "be2fb6b7a69a145d",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        }
+      ]
     },
     "interactive-rgb-split-explosion": {
       "hash": "2b141e6a9ac1cbb4",
@@ -4966,7 +4983,7 @@
       ]
     },
     "perspective-tilt": {
-      "hash": "9c13d6974f1e4bbd",
+      "hash": "294adceffd2763f4",
       "history": [
         {
           "event": "upgraded",
@@ -4975,6 +4992,14 @@
           "prev_hash": "65f159bbbfc3744a",
           "commit": "561dd256",
           "note": "2026-10-27 cursor/batch-15 polar, fractal, and perspective (grok) — docs/agents/swarm-outputs/grok-2026-10-27-batch-15/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "294adceffd2763f4",
+          "prev_hash": "9c13d6974f1e4bbd",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
@@ -17523,7 +17548,7 @@
       ]
     },
     "chroma-shift-grid": {
-      "hash": "1375ef482d2d872b",
+      "hash": "e27676a3f4af4a0f",
       "history": [
         {
           "event": "upgraded",
@@ -17532,6 +17557,14 @@
           "prev_hash": "fcfa762aca156718",
           "commit": "548cf23d",
           "note": "2026-10-31 mosaic grid twelve (grok) — docs/agents/swarm-outputs/grok-2026-10-31-mosaic-grid-twelve/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "e27676a3f4af4a0f",
+          "prev_hash": "1375ef482d2d872b",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
@@ -19244,7 +19277,7 @@
       ]
     },
     "mouse-fluid-coupling": {
-      "hash": "29fbe393c0f64a6f",
+      "hash": "3738acc20b76aff3",
       "history": [
         {
           "event": "upgraded",
@@ -19253,6 +19286,14 @@
           "prev_hash": "a4aef4bbd1600066",
           "commit": "a232cbca",
           "note": "2026-10-26 cursor/batch-09 (grok) — docs/agents/swarm-outputs/cursor-2026-10-26-batch-09/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "3738acc20b76aff3",
+          "prev_hash": "29fbe393c0f64a6f",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
@@ -19364,7 +19405,7 @@
       ]
     },
     "mouse-neural-dreamscape": {
-      "hash": "e844c1cc19b45900",
+      "hash": "fe115750bbc48620",
       "history": [
         {
           "event": "upgraded",
@@ -19373,6 +19414,14 @@
           "prev_hash": "32c34282cd95806b",
           "commit": "b765c43e",
           "note": "2026-11-09 neural-vortex-ten (sonnet) — agents/swarm-outputs/claude-2026-11-09-sonnet-neural-vortex-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "fe115750bbc48620",
+          "prev_hash": "e844c1cc19b45900",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
@@ -19429,7 +19478,7 @@
       ]
     },
     "mouse-voronoi-mosaic": {
-      "hash": "fbb84099047b105f",
+      "hash": "1224517650d5af94",
       "history": [
         {
           "event": "upgraded",
@@ -19438,6 +19487,14 @@
           "prev_hash": "6f90f131bd1a68cf",
           "commit": "548cf23d",
           "note": "2026-10-31 mosaic grid twelve (grok) — docs/agents/swarm-outputs/grok-2026-10-31-mosaic-grid-twelve/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "1224517650d5af94",
+          "prev_hash": "fbb84099047b105f",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
@@ -25865,7 +25922,7 @@
       ]
     },
     "gen-harmonic-ferrofluid-kinetics": {
-      "hash": "3a292a10790685cb",
+      "hash": "e11ff0bdc298d9de",
       "history": [
         {
           "event": "upgraded",
@@ -25874,6 +25931,14 @@
           "prev_hash": "863838fe99a77a70",
           "commit": "7123b01b",
           "note": "2026-11-15 glass-flora ten (Grok) — docs/agents/swarm-outputs/grok-2026-11-15-glass-flora-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T09:52:51.522Z",
+          "hash": "e11ff0bdc298d9de",
+          "prev_hash": "3a292a10790685cb",
+          "commit": "d982e0ef",
+          "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
         }
       ]
     },
