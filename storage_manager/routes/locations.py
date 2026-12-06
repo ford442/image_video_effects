@@ -98,7 +98,7 @@ async def delete_location(location_id: str):
                 raise HTTPException(404, "Location not found")
 
             blob_path = f"{cfg['folder']}{entry['filename']}"
-            blob = state.bucket.blob(blob_path)
+            blob = state.require_bucket().blob(blob_path)
             if await state.run_io(blob.exists):
                 await state.run_io(blob.delete)
 

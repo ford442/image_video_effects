@@ -344,7 +344,7 @@ async def sync_gcs_storage():
 
         try:
             async with state.get_resource_lock(item_type):
-                blobs = await state.run_io(lambda: list(state.bucket.list_blobs(prefix=cfg["folder"])))
+                blobs = await state.run_io(lambda: list(state.require_bucket().list_blobs(prefix=cfg["folder"])))
                 actual_files = []
                 for b in blobs:
                     fname = b.name.replace(cfg["folder"], "")
@@ -377,7 +377,7 @@ async def sync_gcs_storage():
 
                         if filename.endswith(".json") and item_type in ["song", "pattern", "bank"]:
                             try:
-                                b = state.bucket.blob(f"{cfg['folder']}{filename}")
+                                b = state.require_bucket().blob(f"{cfg['folder']}{filename}")
                                 content = json.loads(b.download_as_text())
                                 if "name" in content:
                                     new_entry["name"] = content["name"]

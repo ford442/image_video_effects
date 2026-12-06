@@ -307,7 +307,7 @@ class _BadPayload(Exception):
 
 
 async def _put(path: str, payload: Any, content_type: str) -> None:
-    blob = state.bucket.blob(path)
+    blob = state.require_bucket().blob(path)
     await state.run_io(blob.upload_from_string, payload, content_type=content_type)
 
 

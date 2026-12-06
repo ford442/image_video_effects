@@ -40,7 +40,7 @@ async def upload_sample(
 
     async with state.get_resource_lock("sample"):
         try:
-            blob = state.bucket.blob(full_path)
+            blob = state.require_bucket().blob(full_path)
             await state.run_io(blob.upload_from_file, file.file, content_type=file.content_type)
 
             def _update_idx():
@@ -64,7 +64,7 @@ async def get_sample(sample_id: str):
         raise HTTPException(404, "Sample not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -160,7 +160,7 @@ async def get_music_file(music_id: str):
         raise HTTPException(404, "Music not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -237,7 +237,7 @@ async def get_image_file(image_id: str, request: Request):
         raise HTTPException(404, "Image not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 
@@ -328,7 +328,7 @@ async def get_video_file(video_id: str, request: Request):
         raise HTTPException(404, "Video not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "File missing")
 

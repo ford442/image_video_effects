@@ -11,6 +11,57 @@ from .config import (
     CREDENTIALS_JSON
 )
 
+
+class StorageUnavailable(Exception):
+    """The storage backend (GCS) is not configured or not reachable.
+
+    app.py maps it to 503 + Retry-After. Routes must let it propagate (re-raise it
+    above any broad `except Exception`), so an outage never reads as a 500 bug.
+    """
+
+
+def _load_outage_errors() -> tuple:
+    """Exception classes that mean "GCS is down / unreachable", not "bad request"."""
+    classes: list = []
+    try:
+        from google.api_core import exceptions as api_exc
+        classes += [api_exc.ServiceUnavailable, api_exc.GatewayTimeout]
+    except ImportError:  # pragma: no cover - google-cloud-storage is in requirements.txt
+        pass
+    try:
+        from google.auth.exceptions import TransportError
+        classes.append(TransportError)
+    except ImportError:  # pragma: no cover
+        pass
+    try:
+        # The GCS client talks HTTP through requests; a refused/reset connection
+        # surfaces as this after google's own retries give up.
+        from requests.exceptions import ConnectionError as RequestsConnectionError
+        classes.append(RequestsConnectionError)
+    except ImportError:  # pragma: no cover
+        pass
+    return tuple(classes)
+
+
+_OUTAGE_ERRORS: tuple = _load_outage_errors()
+
+
+def is_storage_outage(exc: BaseException) -> bool:
+    if isinstance(exc, StorageUnavailable):
+        return True
+    if _OUTAGE_ERRORS and isinstance(exc, _OUTAGE_ERRORS):
+        return True
+    # google.cloud.storage.exceptions.InvalidResponse (resumable uploads) carries the
+    # HTTP response; a 503/504 there is the same outage.
+    try:
+        from google.cloud.storage.exceptions import InvalidResponse
+    except ImportError:  # pragma: no cover
+        return False
+    if isinstance(exc, InvalidResponse):
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        return status in (503, 504)
+    return False
+
 # OpenTelemetry initialization check
 try:
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
@@ -132,6 +183,22 @@ def get_gcs_client():
     return gcs_client
 
 
+def require_bucket():
+    """Return the GCS bucket, or raise StorageUnavailable when storage is not configured."""
+    current = bucket
+    if current is None:
+        raise StorageUnavailable("Storage backend is not connected")
+    return current
+
+
 async def run_io(func, *args, **kwargs):
+    """Run blocking I/O on the executor; GCS outages come back as StorageUnavailable."""
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(io_executor, lambda: func(*args, **kwargs))
+    try:
+        return await loop.run_in_executor(io_executor, lambda: func(*args, **kwargs))
+    except StorageUnavailable:
+        raise
+    except Exception as exc:
+        if is_storage_outage(exc):
+            raise StorageUnavailable(f"Storage backend unreachable ({type(exc).__name__})") from exc
+        raise

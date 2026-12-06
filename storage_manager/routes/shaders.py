@@ -51,10 +51,12 @@ async def list_shaders(
             shader.setdefault("play_count", 0)
             if shader.get("thumbnail"):
                 thumbnail_path = f"{cfg['folder']}{shader['thumbnail']}"
-                shader["thumbnail_url"] = state.bucket.blob(thumbnail_path).public_url
+                shader["thumbnail_url"] = state.require_bucket().blob(thumbnail_path).public_url
 
         await state.cache.set(cache_key, index, ttl=300)
         return index
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Failed to list shaders: {str(e)}")
 
@@ -77,7 +79,7 @@ async def get_shader_meta(shader_id: str):
     entry.setdefault("coordinate", None)
     if entry.get("thumbnail"):
         thumbnail_path = f"{cfg['folder']}{entry['thumbnail']}"
-        entry["thumbnail_url"] = state.bucket.blob(thumbnail_path).public_url
+        entry["thumbnail_url"] = state.require_bucket().blob(thumbnail_path).public_url
 
     return entry
 
@@ -122,6 +124,8 @@ async def rate_shader(shader_id: str, stars: float = Form(...)):
 
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to rate shader {shader_id}: {e}")
             raise HTTPException(500, f"Rating failed: {str(e)}")
@@ -158,6 +162,8 @@ async def record_shader_play(shader_id: str):
             }
 
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to record play for {shader_id}: {e}")
@@ -205,12 +211,12 @@ async def upload_shader(
 
     async with state.get_resource_lock("shader"):
         try:
-            blob = state.bucket.blob(full_path)
+            blob = state.require_bucket().blob(full_path)
             await state.run_io(blob.upload_from_file, file.file, content_type="text/plain")
 
             if thumbnail is not None:
                 thumb_path = f"{cfg['folder']}{shader_id}.png"
-                thumb_blob = state.bucket.blob(thumb_path)
+                thumb_blob = state.require_bucket().blob(thumb_path)
                 await state.run_io(thumb_blob.upload_from_file, thumbnail.file, content_type="image/png")
                 meta["thumbnail"] = f"{shader_id}.png"
                 meta["thumbnail_url"] = thumb_blob.public_url
@@ -224,6 +230,8 @@ async def upload_shader(
 
             await state.clear_cache_for_type("shader")
             return {"success": True, "id": shader_id, "meta": meta}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Upload failed: {str(e)}")
 
@@ -278,7 +286,7 @@ async def bulk_upload_shaders(
             }
 
             try:
-                blob = state.bucket.blob(full_path)
+                blob = state.require_bucket().blob(full_path)
                 await state.run_io(blob.upload_from_file, file.file, content_type="text/plain")
 
                 existed = any(s.get("id") == shader_id for s in index)
@@ -289,6 +297,8 @@ async def bulk_upload_shaders(
                     report["updated"] += 1
                 else:
                     report["added"] += 1
+            except state.StorageUnavailable:
+                raise
             except Exception as e:
                 report["failed"] += 1
                 report["errors"].append({"file": file.filename, "error": str(e)})
@@ -296,6 +306,8 @@ async def bulk_upload_shaders(
         try:
             await state.run_io(utils._write_json_sync, cfg["index"], index)
             await state.clear_cache_for_type("shader")
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Failed to save index after bulk upload: {str(e)}")
 
@@ -316,7 +328,7 @@ async def get_shader_thumbnail(shader_id: str):
         raise HTTPException(404, "Thumbnail not found")
 
     thumb_path = f"{cfg['folder']}{entry['thumbnail']}"
-    blob = state.bucket.blob(thumb_path)
+    blob = state.require_bucket().blob(thumb_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "Thumbnail not found")
 
@@ -339,7 +351,7 @@ async def get_shader_code(shader_id: str):
         raise HTTPException(404, "Shader not found")
 
     blob_path = f"{cfg['folder']}{entry['filename']}"
-    blob = state.bucket.blob(blob_path)
+    blob = state.require_bucket().blob(blob_path)
     if not await state.run_io(blob.exists):
         raise HTTPException(404, "Shader file not found")
 
@@ -391,6 +403,8 @@ async def update_shader_metadata(shader_id: str, payload: models.MetaPatch):
 
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to update shader {shader_id}: {e}")
             raise HTTPException(500, f"Update failed: {str(e)}")
@@ -435,6 +449,8 @@ async def sync_shader_coordinates(payload: models.CoordinateSyncPayload):
                 "total": len(index)
             }
 
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to sync coordinates: {e}")
             raise HTTPException(500, f"Sync failed: {str(e)}")
@@ -447,6 +463,8 @@ async def rescan_shaders(payload: models.ShaderRescanPayload = Body(default_fact
         result = await state.run_io(utils._rescan_shader_lists_sync, payload.pull_latest)
         await state.clear_cache_for_type(None)
         return result
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         logging.error("Shader list rescan failed: %s", e)
         raise HTTPException(500, f"Shader rescan failed: {str(e)}")
@@ -463,11 +481,17 @@ async def get_shader_wgsl(shader_id: str):
 
     cfg = config.STORAGE_MAP["shader"]
     blob_path = f"{cfg['folder']}{shader_id}.wgsl"
-    blob = state.bucket.blob(blob_path)
-    if await state.run_io(blob.exists):
-        code = await state.run_io(blob.download_as_text)
-        await state.cache.set(cache_key, code, ttl=3600)
-        return PlainTextResponse(code, media_type="text/plain")
+    outage: Optional[state.StorageUnavailable] = None
+    try:
+        blob = state.require_bucket().blob(blob_path)
+        if await state.run_io(blob.exists):
+            code = await state.run_io(blob.download_as_text)
+            await state.cache.set(cache_key, code, ttl=3600)
+            return PlainTextResponse(code, media_type="text/plain")
+    except state.StorageUnavailable as exc:
+        if not config.FTP_ENABLED:
+            raise
+        outage = exc  # GCS is down: try the FTP mirror before answering 503
 
     if config.FTP_ENABLED:
         try:
@@ -477,4 +501,7 @@ async def get_shader_wgsl(shader_id: str):
         except Exception:
             pass
 
+    if outage is not None:
+        # "Not on FTP" while GCS is down is not "does not exist".
+        raise outage
     raise HTTPException(404, f"Shader {shader_id} not found")

@@ -37,7 +37,7 @@ async def list_library(
                 if t == "shader":
                     for item in items:
                         if item.get("thumbnail"):
-                            item["thumbnail_url"] = state.bucket.blob(
+                            item["thumbnail_url"] = state.require_bucket().blob(
                                 f"{config.STORAGE_MAP['shader']['folder']}{item['thumbnail']}"
                             ).public_url
                 results.extend(items)
@@ -153,7 +153,7 @@ async def get_item_metadata(item_id: str, type: Optional[str] = Query(None)):
             entry = next((item for item in index_data if item.get("id") == item_id), None)
             if entry:
                 if t == "shader" and entry.get("thumbnail"):
-                    entry["thumbnail_url"] = state.bucket.blob(
+                    entry["thumbnail_url"] = state.require_bucket().blob(
                         f"{config.STORAGE_MAP['shader']['folder']}{entry['thumbnail']}"
                     ).public_url
                 return entry
@@ -168,7 +168,7 @@ async def get_item(item_id: str, type: Optional[str] = Query(None)):
     for t in search_types:
         cfg = config.STORAGE_MAP.get(t)
         filepath = f"{cfg['folder']}{item_id}.json"
-        blob = state.bucket.blob(filepath)
+        blob = state.require_bucket().blob(filepath)
         exists = await state.run_io(blob.exists)
         if exists:
             data = await state.run_io(blob.download_as_text)

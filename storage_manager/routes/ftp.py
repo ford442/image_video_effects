@@ -50,7 +50,7 @@ async def sync_ftp_to_gcs():
                     continue
                 try:
                     code = await state.run_io(utils._fetch_ftp_file_sync, fname)
-                    blob = state.bucket.blob(f"{cfg['folder']}{fname}")
+                    blob = state.require_bucket().blob(f"{cfg['folder']}{fname}")
                     await state.run_io(blob.upload_from_string, code, content_type="text/plain")
                     shader_id = fname.replace(".wgsl", "")
                     index.insert(0, {

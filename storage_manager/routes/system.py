@@ -53,7 +53,7 @@ async def sync_music_folder():
 
     async with state.get_resource_lock("music"):
         try:
-            blobs = await state.run_io(lambda: list(state.bucket.list_blobs(prefix=cfg["folder"])))
+            blobs = await state.run_io(lambda: list(state.require_bucket().list_blobs(prefix=cfg["folder"])))
 
             audio_files = []
             for b in blobs:
@@ -211,7 +211,7 @@ async def list_gcs_folder(folder: str = Query(..., description="Folder name, e.g
 
     try:
         def _fetch_blobs():
-            blobs = state.bucket.list_blobs(prefix=prefix, delimiter="/")
+            blobs = state.require_bucket().list_blobs(prefix=prefix, delimiter="/")
             file_list = []
             for blob in blobs:
                 name = blob.name.replace(prefix, "")
