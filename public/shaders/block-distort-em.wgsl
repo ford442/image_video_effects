@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, field-simulation, chromatic, temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-11, 2026-11-09
-//  Ideas: block hinge shear; row phase stagger; magnetic block rotation (B twists each block about its centre); hinge facet shading (lit/dark halves of a tilted block)
+//  Upgraded: 2026-09-11, 2026-11-09, 2026-12-06
+//  Ideas: block hinge shear; row phase stagger; magnetic block rotation (B twists each block about its centre); hinge facet shading (lit/dark halves of a tilted block); luma-charged blocks (Coulomb sort, mids); lifted-block drop shadow (bass lift)
 //  A packing: ACES display RGBA; texels (0,0)/(1,0) hold the cursor-track state [mouse, fract(time), 0.7371]/[velocity, 0, 0.7371] (C is read only there)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -90,6 +90,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let mousePos = u.zoom_config.yz;
   let mouseDown = u.zoom_config.w;
+  // Audio: plasmaBuffer[0].xyz = bass / mids / treble, bounded; used only inside Ideas 5 and 6.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
 
   // Rescue R1: HEAD kept the previous cursor in extraBuffer[133..134], which the host re-uploads as 0
   // every frame, so mouseVel was mousePos*60 (cursor POSITION, not motion) and the magnetic term spun the
@@ -156,7 +158,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let rotatedLocal = vec2<f32>(cellUV.x * rotCs - cellUV.y * rotSn, cellUV.x * rotSn + cellUV.y * rotCs);
   let rotDisp = (rotatedLocal - cellUV) * (blockSize / resolution);   // cell units → uv
 
-  let totalDisplacement = blockDisplacement + emDisplacement + hingeShear - rotDisp;
+  // ── Idea 5: luma-charged blocks (Coulomb sort) ──
+  // Each block takes an induced charge from the image tone at its centre (bright +, dark -). The cursor charge
+  // pulls bright blocks in along -E and pushes dark blocks out, so the grid sorts by tone near the charge.
+  // Mids scale the induced charge (bounded).
+  let cellLuma = dot(textureSampleLevel(readTexture, u_sampler, cellCenterUV, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+  let cellQ = (cellLuma - 0.5) * 2.0 * (1.0 + 0.8 * audio.y);
+  let coulombDisp = -fieldDir * cellQ * smoothstep(0.0, 2.0, fieldMag) * nearField * 0.03 * (fieldStrength * 0.5 + 0.5);
+
+  let totalDisplacement = blockDisplacement + emDisplacement + hingeShear - rotDisp + coulombDisp;
   let split = totalDisplacement * rgbSplit * 5.0 + fieldDir * rgbSplit * 0.05;
 
   let uvR = clamp(uv - totalDisplacement + split, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -186,6 +196,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let edgeDist = min(min(cellUVEdge.x, 1.0 - cellUVEdge.x), min(cellUVEdge.y, 1.0 - cellUVEdge.y));
   let edge = (1.0 - smoothstep(0.0, 0.05, edgeDist)) * pushMask;
   finalColor = finalColor + vec3<f32>(edge * 0.5);
+
+  // ── Idea 6: lifted-block drop shadow ──
+  // A pushed block is lifted off the page; its shadow falls into the gap on the side facing away from the push,
+  // with length = lift. Bass kicks the lift (bounded). Shadow band measured in cell units from that edge.
+  let lift = pushMask * pushStrength * 0.5 * (0.6 + 0.6 * audio.x);
+  let shDir = -pushDir;   // aspect-space direction, sign is enough per axis
+  let shX = select(cellUVEdge.x, 1.0 - cellUVEdge.x, shDir.x > 0.0);   // distance to the shadow-side edge (x)
+  let shY = select(cellUVEdge.y, 1.0 - cellUVEdge.y, shDir.y > 0.0);
+  let shadowLen = 0.28 * lift;
+  let shadow = max((1.0 - smoothstep(0.0, shadowLen + 1e-4, shX)) * abs(shDir.x),
+                   (1.0 - smoothstep(0.0, shadowLen + 1e-4, shY)) * abs(shDir.y)) * step(1e-3, shadowLen);
+  finalColor = finalColor * (1.0 - 0.6 * shadow);
   finalAlpha = mix(finalAlpha, 1.0, edge * 0.2);
 
   // HEAD re-hashed this speckle every frame (a strobe at a parked cursor). It is now re-randomised at 6 Hz and
@@ -194,7 +216,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let tq0 = floor(tPh) / 6.0;
   let streamSp = mix(streamSpeckle(uv, tq0), streamSpeckle(uv, tq0 + 1.0 / 6.0), smoothstep(0.0, 1.0, fract(tPh)));
   let streamline = streamSp * smoothstep(0.0, 0.5, fieldMag);
-  let fieldColor = mix(vec3<f32>(0.0, 0.6, 1.0), vec3<f32>(1.0, 0.8, 0.0), atan2(fieldDir.y, fieldDir.x) * 0.159 + 0.5);
+  let fieldColor = mix(vec3<f32>(0.0, 0.6, 1.0), vec3<f32>(1.0, 0.8, 0.0), 0.5 + 0.5 * fieldDir.y);  // rescue: HEAD's atan2*0.159+0.5 wrapped 0|1 at ±pi (hard seam left of the charge); 0.5+0.5*sin(angle) is continuous
   finalColor = mix(finalColor, fieldColor, streamline * 0.3);
 
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));

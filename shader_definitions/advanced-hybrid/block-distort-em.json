@@ -2,13 +2,14 @@
   "id": "block-distort-em",
   "name": "Block Distort EM",
   "url": "shaders/block-distort-em.wgsl",
-  "description": "Grid blocks pushed by mouse proximity, distorted by electromagnetic field lines. Electric field displaces UVs, magnetic field rotates hue. Click ripples spawn orbiting secondary charges. Blocks twist with the magnetic term and shade as hinged facets.",
+  "description": "Grid blocks pushed by mouse proximity, distorted by electromagnetic field lines. Electric field displaces UVs, magnetic field rotates hue. Click ripples spawn orbiting secondary charges. Blocks twist with the magnetic term and shade as hinged facets. Blocks carry a charge from their own brightness and sort toward/away from the cursor (mids), and lifted blocks cast drop shadows into their gaps (bass lifts them).",
   "features": [
     "mouse-driven",
     "field-simulation",
     "chromatic",
     "temporal",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
   "params": [
     {

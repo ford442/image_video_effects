@@ -302,7 +302,7 @@
       ]
     },
     "block-distort-em": {
-      "hash": "4b8e48c6b12e55b2",
+      "hash": "0fa8df9ba93c27a3",
       "history": [
         {
           "event": "upgraded",
@@ -311,11 +311,19 @@
           "prev_hash": "320f7f756d6cffcb",
           "commit": "dac77dfc",
           "note": "2026-11-09 sonnet/batch-30 glitch/phosphor/warp/HDR distortion ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-30"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "0fa8df9ba93c27a3",
+          "prev_hash": "4b8e48c6b12e55b2",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
     "blueprint-reveal-guided": {
-      "hash": "c6447f89036f10db",
+      "hash": "681eab9993bbe1ab",
       "history": [
         {
           "event": "upgraded",
@@ -324,6 +332,14 @@
           "prev_hash": "57cce30575b1eb5e",
           "commit": "1740c9a9",
           "note": "2026-11-10 sonnet/batch-36 glitch/spectral/distortion/neon-warp (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-10-sonnet-batch-36/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "681eab9993bbe1ab",
+          "prev_hash": "c6447f89036f10db",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -1153,7 +1169,7 @@
       ]
     },
     "fluid-grid-rgba-fluid": {
-      "hash": "8a18d3ff1a344a75",
+      "hash": "3b2bc2313a884500",
       "history": [
         {
           "event": "upgraded",
@@ -1162,6 +1178,14 @@
           "prev_hash": "fdc5ccfaae601a3e",
           "commit": "b765c43e",
           "note": "2026-11-09 neural-vortex-ten (sonnet) — agents/swarm-outputs/claude-2026-11-09-sonnet-neural-vortex-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "3b2bc2313a884500",
+          "prev_hash": "8a18d3ff1a344a75",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -1380,7 +1404,7 @@
       ]
     },
     "gen-neural-fractal-hdr": {
-      "hash": "615f700776e00576",
+      "hash": "d9c41def01c5d11a",
       "history": [
         {
           "event": "upgraded",
@@ -1389,6 +1413,14 @@
           "prev_hash": "1ca6e9ef7f2491fa",
           "commit": "dae6a8f4",
           "note": "2026-10-31 sonnet/batch-04 neural/synapse/mycelial/dendrite ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-10-31-sonnet-batch-04"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "d9c41def01c5d11a",
+          "prev_hash": "615f700776e00576",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -1803,7 +1835,7 @@
       ]
     },
     "ink-dispersion-guided": {
-      "hash": "8cd9bea37d122ad6",
+      "hash": "3861a8341cbc4699",
       "history": [
         {
           "event": "upgraded",
@@ -1820,6 +1852,14 @@
           "prev_hash": "713a5838b782b1cf",
           "commit": "9b2eeba8",
           "note": "2026-11-22 sonnet/batch-55 ink/fabric/lattice/optical-distortion ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-55"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "3861a8341cbc4699",
+          "prev_hash": "8cd9bea37d122ad6",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -2320,7 +2360,7 @@
       ]
     },
     "spec-temporal-path-tracer": {
-      "hash": "2379eb2f1db0c6fd",
+      "hash": "926ba00e6bdf8218",
       "history": [
         {
           "event": "upgraded",
@@ -2329,6 +2369,14 @@
           "prev_hash": "a21d1dce8ea5fc54",
           "commit": "62680da7",
           "note": "2026-11-20 sonnet/batch-47 chromatic/temporal/field/brush ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-20-sonnet-batch-47/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "926ba00e6bdf8218",
+          "prev_hash": "2379eb2f1db0c6fd",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -3527,7 +3575,7 @@
       ]
     },
     "nebulous-dream": {
-      "hash": "9b8ea06da4792ff7",
+      "hash": "c26d901f8c761b7b",
       "history": [
         {
           "event": "upgraded",
@@ -3536,6 +3584,14 @@
           "prev_hash": "c6cc3ff6996efcb6",
           "commit": "988623c9",
           "note": "2026-11-01 sonnet/batch-07 aurora/silk/cloud ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-07"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "c26d901f8c761b7b",
+          "prev_hash": "9b8ea06da4792ff7",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -14998,7 +15054,7 @@
       ]
     },
     "hybrid-sdf-plasma": {
-      "hash": "5a606ee86a108293",
+      "hash": "68f1769f65e704d1",
       "history": [
         {
           "event": "upgraded",
@@ -15023,6 +15079,14 @@
           "prev_hash": "8759508b5e9e97db",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "68f1769f65e704d1",
+          "prev_hash": "5a606ee86a108293",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -19071,7 +19135,7 @@
       ]
     },
     "mouse-electromagnetic-aurora": {
-      "hash": "ac0fdd45bc5e2d97",
+      "hash": "e3704e396e8290d9",
       "history": [
         {
           "event": "upgraded",
@@ -19088,6 +19152,14 @@
           "prev_hash": "c5f1e0eb850b05bc",
           "commit": "98352d8f",
           "note": "2026-11-19 zoom/weave ten (grok) — docs/agents/swarm-outputs/grok-2026-11-19-zoom-weave-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "e3704e396e8290d9",
+          "prev_hash": "ac0fdd45bc5e2d97",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },
@@ -20296,7 +20368,7 @@
       ]
     },
     "selective-color": {
-      "hash": "7115531b98ba93ff",
+      "hash": "046e29ffba9e2ff5",
       "history": [
         {
           "event": "upgraded",
@@ -20313,6 +20385,14 @@
           "prev_hash": "97911e61de4baf93",
           "commit": "7c39b38b",
           "note": "2026-11-09 sonnet/batch-29 glass/iridescence/kaleidoscope optical ten (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-09-sonnet-batch-29/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:13:27.366Z",
+          "hash": "046e29ffba9e2ff5",
+          "prev_hash": "7115531b98ba93ff",
+          "commit": "75d42167",
+          "note": null
         }
       ]
     },

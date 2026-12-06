@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Hybrid SDF Plasma Field (ink-edge halftone print)
 //  Category: hybrid
-//  Features: mouse-driven
+//  Features: mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> slur, mid -> ghosting)
 //  Complexity: Medium
-//  Upgraded: 2026-11-01, 2026-11-22
-//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core)
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
+//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it)
 //  A packing: display RGBA (alpha = ink coverage; A/C not used); no ACES (print output is display-referred, <= 1)
 //  Rescue 2026-11-22: posterize was floor(c*L)/L, which never reaches white (flat 0.97 -> 0.86 at L=7, Glow=0 -> {0,0.5}); now floor(c*L)/(L-1)
 // ═══════════════════════════════════════════════════════════════════
@@ -158,7 +158,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         0.70710678 * (screenPos.x - screenPos.y),
         0.70710678 * (screenPos.x + screenPos.y));
     let gridCenter = (floor(gridPos) + vec2(0.5));
-    let dist = length((gridPos - gridCenter));
+    // ── Idea 6: press slur ─────────────────────────────────────────────
+    // Blanket/drum slip smears each dot along the paper-feed axis (screen y):
+    // the in-cell offset is rotated back to screen space and its feed component
+    // compressed, so dots print as short ovals. Bass shakes the press (bounded).
+    let audio = clamp(plasmaBuffer[0].xyz, vec3(0.0), vec3(1.0));
+    let slur = (0.3 + 0.25 * audio.x) * (0.5 + inkDensity);
+    let q = gridPos - gridCenter;
+    let qs = vec2<f32>(0.70710678 * (q.x + q.y), 0.70710678 * (q.y - q.x));
+    let dist = length(vec2<f32>(qs.x, qs.y / (1.0 + slur)));
     let _e169 = color;
     // Rescue: HEAD divided by levels, so the top band was (L-1)/L and white was lost.
     color = clamp(floor((_e169 * levels)) / vec3(levels - 1.0), vec3(0.0), vec3(1.0));
@@ -168,14 +176,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea 3: paper-tooth ink starvation (static fibre, no strobing) ──
     let tooth = hash12_(floor(vec2<f32>(global_id.xy) * 0.5) + vec2(37.0));
     let starve = 1.0 - 0.35 * inkDensity * smoothstep(0.55, 0.95, tooth);
-    let dotCov = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, dist)) * starve;
+    // ── Idea 7: mechanical ghosting ────────────────────────────────────
+    // A heavy solid one drum-repeat up the sheet depletes the form roller, so the
+    // key plate prints lighter below it (one extra key-plate tap). Mid deepens it.
+    let lumG = getLuma(textureSampleLevel(readTexture, u_sampler, uvK - vec2<f32>(0.0, 0.22), 0.0).xyz);
+    let ghost = 1.0 - 0.6 * inkDensity * (1.0 + 0.6 * audio.y) * smoothstep(0.05, 0.4, lumK - lumG);
+    let dotCov = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, dist)) * starve * ghost;
     let _e182 = color;
     finalColor = _e182;
     if (lineWeight > 0.0) {
-        let line_density = ((inkDensity * 0.9) + 0.05) * starve;
+        let line_density = ((inkDensity * 0.9) + 0.05) * starve * ghost;
         ink_alpha = line_density * lineWeight;
         let _e192 = finalColor;
-        finalColor = mix(_e192, vec3<f32>(0.02, 0.02, 0.04), (lineWeight * starve * inkDensity));
+        finalColor = mix(_e192, vec3<f32>(0.02, 0.02, 0.04), (lineWeight * starve * ghost * inkDensity));
     }
     if (dotCov > 0.0) {
         let dot_coverage = smoothstep(0.0, 0.7, (1.0 - lumKey));

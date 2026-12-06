@@ -2,7 +2,7 @@
   "id": "blueprint-reveal-guided",
   "name": "Blueprint Reveal + Guided Filter",
   "url": "shaders/blueprint-reveal-guided.wgsl",
-  "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image.",
+  "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image. A dashed construction circle with 15° ticks marks the reveal lens, the navy ground has cyanotype wash mottle, and bass adds pen pressure to the lines.",
   "tags": [
     "blueprint",
     "guided-filter",
@@ -18,7 +18,8 @@
     "depth-aware",
     "mouse-driven",
     "upgraded-rgba",
-    "randomization-safe"
+    "randomization-safe",
+    "audio-reactive"
   ],
   "params": [
     {
