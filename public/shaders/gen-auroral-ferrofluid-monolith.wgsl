@@ -4,8 +4,8 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
-//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface; flux-chain droplets (pinched-off prolate beads and satellites riding the pole's dipole loops); capillary ripples where each droplet tears off and splashes back
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface; flux-chain droplets (pinched-off prolate beads and satellites riding the pole's dipole loops); capillary ripples where each droplet tears off and splashes back; oxygen-red afterglow (630 nm ember held in last frame's curtain); pulsating-aurora patches
 //  A packing: ACES display RGBA
 //  Fix (2026-11-28): the pointer's magnetic pole was mirrored vertically in
 //       Generative mode.
@@ -535,7 +535,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let lane = pow(0.5 + 0.5 * sin(atan2(p.z, p.x) * 5.0 + p.y * 0.4), 18.0);
             let laneCut = 1.0 - lane * 0.72;
             // Color gradient based on height and density
-            aurCol += auroraTint(p) * den * stepSize * 2.0 * laneCut;
+            // ── Idea 13: pulsating-aurora patches — diffuse patches in the curtains switch on and
+            // off on their own slow quasi-periods (6–14 s, smooth: well under 1 Hz, no strobe).
+            // Patch cells are hashed on the sheath's height and azimuth; mids lift the "on" level.
+            let pcell = floor(vec3<f32>(atan2(p.z, p.x) * 1.6, p.y * 0.9, 0.0));
+            let ph = hash33(pcell + vec3<f32>(17.0, 3.0, 0.0));
+            let pPhase = u.config.x * (6.2831853 / (6.0 + 8.0 * ph.x)) + ph.y * 6.2831853;
+            let pulseOn = smoothstep(-0.2, 0.6, sin(pPhase));
+            let pulse = mix(0.55 + 0.25 * clamp(plasmaBuffer[0].y, 0.0, 1.0), 1.45, pulseOn);
+            aurCol += auroraTint(p) * den * stepSize * 2.0 * laneCut * pulse;
             // Idea 5: substorm breakup arc curtains (rapidly brightening bands).
             // Rescue 2026-11-30: HEAD scaled the sweep RATE by bass (time * (6 + 5*bass)), so the
             // bands jumped by many radians on every audio change. Rate fixed; bass brightens.
@@ -572,6 +580,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Semantic alpha: pillar / droplet coverage, else aurora optical depth, else the background glow
     let coverage = max(select(0.0, 1.0, hit), drop.cov);
     let aurOpacity = 1.0 - exp(-aurDepth * 1.5);
+
+    // ── Idea 12: oxygen-red afterglow (reads C) — the 630 nm [OI] line lives ~110 s, the 557.7 nm
+    // green ~0.7 s, so where a breakup band or a patch has just burned, the curtain holds a red
+    // ember. Per-channel lag on last frame's display colour: red lingers, green drops fastest.
+    // Only inside the aurora (not on pillar or droplets); gain < 1, so bounded; empty C is a no-op.
+    let prevAur = textureLoad(dataTextureC, vec2<i32>(id.xy), 0).rgb;
+    let ember = clamp(prevAur, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.965, 0.82, 0.88);
+    let emberW = smoothstep(0.03, 0.35, aurOpacity) * (1.0 - coverage);
+    col = mix(col, max(col, ember), emberW);
     let alpha = clamp(max(coverage, max(aurOpacity, bgGlow * 4.0)), 0.0, 1.0);
 
     // Depth: near = 1, miss = 0
