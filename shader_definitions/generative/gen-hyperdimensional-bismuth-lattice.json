@@ -52,7 +52,8 @@
     "generated-depth",
     "semantic-alpha",
     "aces-tone-map",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "supportsDepth": true,
   "supportsDof": false,
@@ -95,5 +96,5 @@
       ]
     }
   },
-  "description": "Basal cleavage sheen now catches the broad crystal faces while treble micro-serrations sharpen the later hopper-fold generations. Upper ledges cast step shadows down the stairs, and fresh-cleave fronts sweep past, stripping the oxide to bare silver before the film regrows. Square growth spirals step the oxide film across each face, and the incandescent melt lights the downward faces from below. Liquid beads gather under the rim, drop into the bath and send rings across it, while an iridescent oxide skin cracks into rafts that drift out from the hot centre."
+  "description": "Basal cleavage sheen now catches the broad crystal faces while treble micro-serrations sharpen the later hopper-fold generations. Upper ledges cast step shadows down the stairs, and fresh-cleave fronts sweep past, stripping the oxide to bare silver before the film regrows. Square growth spirals step the oxide film across each face, and the incandescent melt lights the downward faces from below. Liquid beads gather under the rim, drop into the bath and send rings across it, while an iridescent oxide skin cracks into rafts that drift out from the hot centre. Heat shimmer over the melt bends last frame's picture in the rising hot air, and the crystal hangs from a thin steel seed rod."
 }

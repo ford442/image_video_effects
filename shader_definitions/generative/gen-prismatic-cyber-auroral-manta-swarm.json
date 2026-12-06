@@ -9,7 +9,7 @@
     "plasma",
     "audio-reactive"
   ],
-  "description": "A hyper-dimensional auroral ocean where a synchronized manta swarm shows chordwise wing waves, countershaded chevrons and spot constellations, ventral gill-arch bioluminescence, ram-ventilation wake ribbons, a barrel-roll wave through the school, and aurora-lit dorsal dapple.",
+  "description": "A hyper-dimensional auroral ocean where a synchronized manta swarm shows chordwise wing waves, countershaded chevrons and spot constellations, ventral gill-arch bioluminescence, ram-ventilation wake ribbons, a barrel-roll wave through the school, and aurora-lit dorsal dapple. Each manta shows a wide terminal mouth between its lobes, and the water they sweep keeps a lingering dinoflagellate glow.",
   "workgroup_size": [
     16,
     16,
@@ -61,7 +61,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

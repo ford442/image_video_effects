@@ -4,8 +4,8 @@
 //  Features: kaleidoscope, quaternion-julia, raymarching, depth-aware
 //  Complexity: Very High
 //  Chunks From: astral-kaleidoscope.wgsl, spec-quaternion-julia.wgsl
-//  Upgraded: 2026-11-01
-//  Ideas: photo-mapped Schlick reflection on the Julia surface; mirror-gap seam (dark line + bevel at the fold seams)
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: photo-mapped Schlick reflection on the Julia surface; mirror-gap seam (dark line + bevel at the fold seams); quaternion w-slice; skim filament
 //  A packing: raw colour + alpha in A (no reader), ACES on writeTexture
 //  Created: 2026-04-18
 //  By: Agent CB-16 — Generative & Cosmic Enhancer
@@ -34,15 +34,15 @@ fn quaternionMul(a: vec4<f32>, b: vec4<f32>) -> vec4<f32> {
     );
 }
 
-fn quaternionJuliaDE(p: vec3<f32>, c: vec4<f32>) -> f32 {
-    var q = vec4<f32>(p, 0.0);
+fn quaternionJuliaDE(p: vec3<f32>, c: vec4<f32>, slice: f32) -> f32 {
+    var q = vec4<f32>(p, slice);
     var dq = vec4<f32>(1.0, 0.0, 0.0, 0.0);
     for (var i: i32 = 0; i < 12; i = i + 1) {
         dq = 2.0 * quaternionMul(q, dq);
         q = quaternionMul(q, q) + c;
         if (dot(q, q) > 256.0) { break; }
     }
-    let r = length(q);
+    let r = max(length(q), 1e-4);
     let dr = length(dq);
     return 0.5 * r * log(r) / max(dr, 0.001);
 }
@@ -68,7 +68,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Kaleidoscope parameters
     // A mirror fan only closes for an integer count (a fractional count left a seam at the atan2 cut).
     let segments = max(3.0, round(u.zoom_params.x * 12.0 + 3.0));
-    let rotSpeed = u.zoom_params.y * 0.5;
+    // RESCUE: Rotation Speed used to scale absolute time, so a nudge at long uptime
+    // jumped the mirrors by t*Δspeed. Default 0.5 keeps the old rate time*0.25.
+    let rotation = time * 0.25 + (u.zoom_params.y - 0.5) * 0.8;
     let spiralStr = u.zoom_params.z * 2.0;
     let aberration = u.zoom_params.w * 0.02;
 
@@ -81,7 +83,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var a = atan2(toPixel.y, toPixel.x);
 
     let spiral = r * spiralStr * sin(time * 0.2);
-    let rotation = time * rotSpeed;
     a = a + rotation + spiral;
 
     let segmentAngle = 2.0 * PI / segments;
@@ -91,21 +92,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // 2026-11 Idea 2: distance to the nearest mirror seam, in angle.
     let seamDist = min(a, segmentAngle * 0.5 - a);
 
-    let r_pulse = r - log(r + 0.1) * (0.75 * sin(time));
+    // RESCUE: log(r+0.1) is negative across the frame, so the old pulse shoved every
+    // ray off axis (0 hits, including the centre). The radius breathes instead.
+    let r_pulse = r * (1.0 + 0.12 * sin(time));
     let kUV = center + vec2<f32>(cos(a), sin(a)) * r_pulse;
 
     // ═══ Quaternion Julia Raymarch ═══
-    // HEAD read u.zoom_config.x here, which is engine TIME, so the zoom extrapolated without bound and
-    // shrank the Julia set to a dot within seconds. Held at the old slider midpoint, mix(1.5, 4.0, 0.5).
-    let zoom = 2.75;
-    let morphSpeed = mix(0.1, 1.0, u.zoom_config.y);
-    let colorCycles = mix(0.5, 3.0, u.zoom_config.z);
-    let detail = mix(6.0, 12.0, u.zoom_config.w);
+    // Zoom is a constant: it used to be bound to absolute time and ran away.
+    // 2.75 seen from z=-2.5 is still a dot (about 1% of rays). z=-1.15 and zoom 1.2
+    // put the same set across the wedges. Pointer no longer retunes the Julia.
+    let zoom = 1.2;
+    let morphSpeed = 0.55;
+    let colorCycles = 1.75;
+    let detail = 6.0;
 
     let mousePos = u.zoom_config.yz;
     let isMouseDown = u.zoom_config.w > 0.5;
 
-    var ro = vec3<f32>(0.0, 0.0, -2.5);
+    var ro = vec3<f32>(0.0, 0.0, -1.15);
     var rd = normalize(vec3<f32>((kUV - 0.5) * 2.0, 1.0));
 
     if (isMouseDown) {
@@ -131,15 +135,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         0.2 * cos(t * 0.4)
     );
 
+    // ── Idea 1: quaternion w-slice. The march used to pin q.w at 0.
+    let slice = 0.12 * sin(time * 0.17);
     var t_dist = 0.0;
     var hit = false;
     var steps = 0;
+    var minD = 10.0;
     for (var i: i32 = 0; i < 48; i = i + 1) {
         let p = ro + rd * t_dist;
-        let d = quaternionJuliaDE(p * zoom, c) / zoom;
+        let d = quaternionJuliaDE(p * zoom, c, slice) / zoom;
+        minD = min(minD, d);
         if (d < 0.001) { hit = true; steps = i; break; }
-        if (t_dist > 10.0) { break; }
-        t_dist = t_dist + d;
+        if (t_dist > 8.0) { break; }
+        t_dist = t_dist + max(d, 0.002);
     }
 
     var col = vec3<f32>(0.0);
@@ -149,9 +157,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let p = ro + rd * t_dist;
         let e = vec2<f32>(0.001, 0.0);
         let n = normalize(vec3<f32>(
-            quaternionJuliaDE((p + e.xyy) * zoom, c) - quaternionJuliaDE((p - e.xyy) * zoom, c),
-            quaternionJuliaDE((p + e.yxy) * zoom, c) - quaternionJuliaDE((p - e.yxy) * zoom, c),
-            quaternionJuliaDE((p + e.yyx) * zoom, c) - quaternionJuliaDE((p - e.yyx) * zoom, c)
+            quaternionJuliaDE((p + e.xyy) * zoom, c, slice) - quaternionJuliaDE((p - e.xyy) * zoom, c, slice),
+            quaternionJuliaDE((p + e.yxy) * zoom, c, slice) - quaternionJuliaDE((p - e.yxy) * zoom, c, slice),
+            quaternionJuliaDE((p + e.yyx) * zoom, c, slice) - quaternionJuliaDE((p - e.yyx) * zoom, c, slice)
         ));
         let lightDir = normalize(vec3<f32>(0.5, 0.8, -0.3));
         let diff = max(dot(n, lightDir), 0.0);
@@ -174,7 +182,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else {
         let bgUV = uv + vec2<f32>(sin(time * 0.1 + uv.y * 3.0), cos(time * 0.1 + uv.x * 3.0)) * 0.02;
         col = textureSampleLevel(readTexture, u_sampler, bgUV, 0.0).rgb * 0.3;
-        alpha = 0.5;
+        // ── Idea 2: skim filament. A miss keeps the closest approach and draws
+        // the same step-colour where the ray grazed the set.
+        let skim = exp(-max(minD, 0.0) * 10.0);
+        let skimHue = 0.15 + time * 0.05 * colorCycles;
+        let filament = vec3<f32>(
+            0.5 + 0.5 * cos(6.28318 * (skimHue + 0.0)),
+            0.5 + 0.5 * cos(6.28318 * (skimHue + 0.33)),
+            0.5 + 0.5 * cos(6.28318 * (skimHue + 0.67))
+        );
+        col = col + filament * skim * 0.9;
+        alpha = max(0.5, skim);
     }
 
     // ═══ Chromatic Separation on Kaleidoscope Edges ═══

@@ -3,8 +3,8 @@
 //  Category: artistic
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10
-//  Ideas: branch-cut hue jump where the fold wraps; darkening at fold zeros; prismatic fold dispersion; origami crease lighting
+//  Upgraded: 2026-11-10, 2026-12-06
+//  Ideas: branch-cut hue jump where the fold wraps; darkening at fold zeros; prismatic fold dispersion; origami crease lighting; crease fibre; hinge scuff
 //  A packing: pre-ACES display RGB in A (C is color history)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -37,12 +37,6 @@ fn hsv2rgb(h: f32, s: f32, v: f32) -> vec3<f32> {
 fn foldHue(h: f32, pivot: f32, strength: f32) -> f32 {
   let delta = h - pivot;
   return fract(pivot + sign(delta) * pow(abs(delta), strength));
-}
-
-fn hash2(p: vec2<f32>) -> f32 {
-  var p2 = fract(p * vec2<f32>(123.456, 789.012));
-  p2 = p2 + dot(p2, p2 + 45.678);
-  return fract(p2.x * p2.y);
 }
 
 fn wrapMod(x: f32, y: f32) -> f32 {
@@ -120,15 +114,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let gradY = wrapMod(hU - hD + 1.5, 1.0) - 0.5;
     let hueGrad = vec2<f32>(gradX, gradY);
     
-    let curvature = pow(depthVal, 2.0) * depthInfluence;
+    let curvature = pow(max(depthVal, 0.0), 2.0) * depthInfluence;
     totalDisp += hueGrad * foldStrength * 0.05 * (1.0 + curvature) / scale;
   }
   
   // Fold-only vector (before jitter/ripples): the facet that the prism + crease light use.
   let hueFold = totalDisp;
   let hueFoldMag = length(hueFold);
-  let noise = hash2(work_uv * 100.0 + time);
-  let noiseDisp = vec2<f32>(sin(time + noise * 6.28), cos(time + noise * 6.28)) * noiseAmount;
+  // RESCUE: hash(uv + time) re-rolled the jitter every frame. Same amplitude, a slow sine.
+  let noiseDisp = vec2<f32>(sin(time * 0.8 + work_uv.y * 90.0), cos(time * 0.8 + work_uv.x * 90.0)) * noiseAmount;
   totalDisp += noiseDisp;
   
   // Enhanced ripple effect
@@ -175,10 +169,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // upper-left key light brighten, faces turned away fall into the crease shadow.
   let keyLight = dot(facet, normalize(vec2<f32>(-0.6, -0.8)));
   let foldedColor = hsv2rgb(hsv.x, hsv.y, hsv.z) * (1.0 + keyLight * 0.55);
+  // ── Idea: crease fibre. A fine stripe along the tangent of the fold.
+  let tangent = vec2<f32>(-facet.y, facet.x);
+  let crease = smoothstep(0.0005, 0.0022, hueFoldMag);
+  let fibre = sin(dot(uv, tangent) * 160.0 + dot(uv, facet) * 12.0);
+  let creased = foldedColor * (1.0 + fibre * 0.2 * crease);
 
   let histSize = vec2<i32>(textureDimensions(dataTextureC));
   let prev = textureLoad(dataTextureC, clamp(vec2<i32>(gid.xy), vec2<i32>(0), histSize - vec2<i32>(1)), 0).rgb;
-  let finalColor = mix(foldedColor, prev, feedbackStrength);
+  let prevHue = rgb2hsv(max(prev, vec3<f32>(0.0))).x;
+  let hueGap = abs(hsv.x - prevHue);
+  let scuff = smoothstep(0.08, 0.2, min(hueGap, 1.0 - hueGap));
+  var finalColor = mix(creased, prev, feedbackStrength);
+  // ── Idea: hinge scuff. Where this hue and the stored hue disagree, the crease pales.
+  finalColor = mix(finalColor, vec3<f32>(0.92, 0.90, 0.84), scuff * crease * 0.4);
   let foldAlpha = clamp(0.3 + foldMag * 6.0 + branch * 0.4, 0.0, 1.0);
 
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(aces_tonemap(finalColor), foldAlpha));

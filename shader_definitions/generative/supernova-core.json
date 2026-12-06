@@ -3,7 +3,7 @@
   "name": "Supernova Core",
   "category": "generative",
   "url": "shaders/supernova-core.wgsl",
-  "description": "Sedov-Taylor blast wave with radioactive decay luminosity (56Ni->56Co->56Fe). Rayleigh-Taylor instability fingers and neutrino-driven convection cells. Blackbody cooling sequence with iron emission lines and chromatic aberration. Audio drives shock expansion. Mouse creates asymmetric ejecta. Depth controls light echo perspective. Advanced alpha composition blends luminance keying, depth layering, and physical transmittance for cleaner 3-slot compositing. Dust light echoes race ahead of the shock, the companion carves a shadow cone in the ejecta, and a reverse shock reignites the RT fingers. A thin limb-brightened remnant shell carries teal O III filaments on its near face and red S II filaments on its far face; a central pulsar sweeps two blue synchrotron beams across the ejecta; the blast re-detonates every 25 seconds. The pointer places the companion star and clicks launch rings. A tilted ring of pre-explosion gas lights up knot by knot, like a string of pearls, as the forward shock reaches it, and early in each cycle dense ejecta bullets race ahead of the shock behind their own bow shocks.",
+  "description": "Sedov-Taylor blast wave with radioactive decay luminosity (56Ni->56Co->56Fe). Rayleigh-Taylor instability fingers and neutrino-driven convection cells. Blackbody cooling sequence with iron emission lines and chromatic aberration. Audio drives shock expansion. Mouse creates asymmetric ejecta. Depth controls light echo perspective. Advanced alpha composition blends luminance keying, depth layering, and physical transmittance for cleaner 3-slot compositing. Dust light echoes race ahead of the shock, the companion carves a shadow cone in the ejecta, and a reverse shock reignites the RT fingers. A thin limb-brightened remnant shell carries teal O III filaments on its near face and red S II filaments on its far face; a central pulsar sweeps two blue synchrotron beams across the ejecta; the blast re-detonates every 25 seconds. The pointer places the companion star and clicks launch rings. A tilted ring of pre-explosion gas lights up knot by knot, like a string of pearls, as the forward shock reaches it, and early in each cycle dense ejecta bullets race ahead of the shock behind their own bow shocks. Hot gas the shock fronts, pulsar beams and flares have just lit keeps glowing and cools redward for a moment after they pass, and the pulsar inflates a tilted synchrotron torus with outward-running wisps and a polar jet.",
   "features": [
     "audio-reactive",
     "generative",
@@ -15,7 +15,8 @@
     "alpha-layered",
     "physical-transmittance",
     "luminance-key",
-    "mouse-driven"
+    "mouse-driven",
+    "temporal"
   ],
   "params": [
     {

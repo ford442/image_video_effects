@@ -7028,7 +7028,8 @@
     "url": "shaders/mouse-neural-dreamscape.wgsl",
     "features": [
       "mouse-driven",
-      "temporal"
+      "temporal",
+      "upgraded-rgba"
     ],
     "description": "A virtual neural network grid activates around the mouse. Neurons glow and synapse connections pulse with activation. Click ripples send waves through the network.",
     "params": [

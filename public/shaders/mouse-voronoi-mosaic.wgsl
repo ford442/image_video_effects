@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, voronoi, shatter, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-31
-//  Ideas: crown-glass bow (§12.2B); dark lead with inner rim; age patina
+//  Upgraded: 2026-10-31, 2026-12-06
+//  Ideas: crown-glass bow (§12.2B); dark lead with inner rim; age patina; facet relief; bottle-green thick edge
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -86,7 +86,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let distToEdge = secondDistVoronoi(uv, aspect) - distToCenter;
 
   // Cell animation: rotate, shift, scale based on elapsed time
-  let angle = elapsed * 0.5 * shatterStrength + cellIndex * 0.7;
+  // Shatter Strength used to multiply elapsed, so the spin jumped at long
+  // uptime. The rate is the old default (0.5 * 0.5). The slider still
+  // scales, shifts, bows, and offsets this phase.
+  let angle = elapsed * 0.25 + cellIndex * 0.7 + (shatterStrength - 0.5) * 0.45;
   let scale = 1.0 + sin(elapsed * 2.0 + cellIndex) * 0.1 * shatterStrength;
   let shift = vec2<f32>(
     cos(elapsed + cellIndex * 1.3),
@@ -133,6 +136,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let age = clamp(elapsed / 6.0, 0.0, 1.0) * hasCell;
   let paneLuma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
   color = mix(color, vec3<f32>(paneLuma) * vec3<f32>(0.72, 0.78, 0.62), age * 0.5);
+
+  // ── Idea 4: facet relief ────────────────────────────────────────
+  // Each pane is its own piece of glass. A tilt from the cell id
+  // catches a fixed light. The lead is not a facet, so it is masked
+  // out. Glass Opacity still scales the glass.
+  let facetSeed = hash22(vec2<f32>(cellIndex, cellIndex + 3.1));
+  let tilt = (facetSeed - vec2<f32>(0.5)) * vec2<f32>(0.9, 0.7);
+  let shade = dot(tilt, vec2<f32>(0.4, 0.85));
+  let relief = clamp(shade, -0.55, 0.75) * glassOpacity * (1.0 - lead);
+  color = color * (1.0 + relief * 0.55);
+
+  // ── Idea 5: bottle-green thick edge ─────────────────────────────
+  // Crown glass goes green where the pane is thick, next to the came.
+  // Shatter Strength still owns that thickness. The lead stays dark.
+  let thick = smoothstep(edgeThickness * 7.0, edgeThickness * 1.5, distToEdge) * (1.0 - lead);
+  color = mix(color, color * vec3<f32>(0.55, 0.78, 0.5), thick * shatterStrength * 0.7);
 
   // Mouse proximity brightens cells
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));

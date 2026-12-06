@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15
-//  Ideas: Rosensweig tip pinch; crest glint; three-tap crevice AO
+//  Upgraded: 2026-11-15, 2026-12-06
+//  Ideas: Rosensweig tip pinch; crest glint; three-tap crevice AO; labyrinth troughs; tip transmission
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -43,10 +43,15 @@ fn voronoi(x: vec3<f32>) -> f32 {
 
 fn map(p: vec3<f32>) -> f32 {
     var pos = p;
-    let time = u.config.x * u.zoom_params.y;
+    // Flow Speed used to multiply absolute time, so a nudge at long uptime
+    // jumped the whole sheet. Default 1.0 keeps the old phase rate. The
+    // slider now sets the wavelength (0.5 at that default).
+    let flow = u.zoom_params.y;
+    let time = u.config.x;
+    let freq = 0.35 + 0.15 * flow;
 
-    pos.x += sin(pos.z * 0.5 + time) * 0.5;
-    pos.z += cos(pos.x * 0.5 + time * 0.8) * 0.5;
+    pos.x += sin(pos.z * freq + time) * 0.5;
+    pos.z += cos(pos.x * freq + time * 0.8) * 0.5;
 
     var h = 0.0;
     let spike_scale = max(u.zoom_params.x * 5.0, 0.05);
@@ -57,7 +62,17 @@ fn map(p: vec3<f32>) -> f32 {
     // shoulders and leaves the crest, which is how a real spike pinches.
     h += pow(max(spikeField, 0.0), 1.75);
 
-    let mouse = u.zoom_config.yz;
+    // ── Idea 4: labyrinth troughs ───────────────────────────────────
+    // Below the spike regime the same fluid forms a maze in the valleys.
+    // Crests stay the pinched Voronoi spikes. Spike Density still sets
+    // the pitch, through spike_scale.
+    let maze = sin(pos.x * spike_scale * 1.6 + time * 0.4) * sin(pos.z * spike_scale * 1.25 - time * 0.25);
+    let trough = 1.0 - smoothstep(0.2, 0.75, spikeField);
+    h += maze * 0.18 * trough;
+
+    // Generative present flips storage row 0 to the bottom, so the
+    // pointer's vertical axis is 1 - zoom_config.z.
+    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
     let mouse_pos = vec3<f32>((mouse.x - 0.5) * 10.0, 0.0, (mouse.y - 0.5) * 10.0);
     let dist_to_mouse = length(p.xz - mouse_pos.xz);
     let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
@@ -130,6 +145,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         let subsurface = vec3<f32>(0.8, 0.3, 0.1) * fresnel * u.zoom_params.w * ao;
         col += subsurface;
+
+        // ── Idea 5: tip transmission ────────────────────────────────
+        // The pinched crest is thin. Light comes through it as orange,
+        // scaled by Subsurface Intensity, beside the fresnel term above
+        // (a tip seen from above is not a grazing angle).
+        let tip = smoothstep(0.72, 0.98, p.y) * smoothstep(0.5, 0.92, n.y);
+        col += vec3<f32>(0.9, 0.32, 0.06) * tip * u.zoom_params.w * 2.4;
 
         // ── Idea 2: crest glint ─────────────────────────────────────
         // p.y is the spike height at the hit. An upward normal alone
