@@ -2,7 +2,7 @@
   "id": "alucinate",
   "name": "Alucinate",
   "url": "shaders/alucinate.wgsl",
-  "description": "Reaction-Diffusion Psychedelia with Gray-Scott Turing patterns, domain-warped FBM, kaleidoscopic IFS fractals, conformal mapping, and audio-reactive color science. Mirror facets of the kaleidoscope mirror their chromatic fringes, fold-orbit filigree veins brighten the rainbow overlay, and Turing-cell edges refract the colour taps like tiny lenses. Clicks no longer wipe the picture. Where the Turing cells jump a glowing reaction front trails behind, and hue follows how strongly the conformal map stretches each region.",
+  "description": "Reaction-Diffusion Psychedelia with Gray-Scott Turing patterns, domain-warped FBM, kaleidoscopic IFS fractals, conformal mapping, and audio-reactive color science. Mirror facets of the kaleidoscope mirror their chromatic fringes, fold-orbit filigree veins brighten the rainbow overlay, and Turing-cell edges refract the colour taps like tiny lenses. Clicks no longer wipe the picture. Where the Turing cells jump a glowing reaction front trails behind, and hue follows how strongly the conformal map stretches each region. The Turing pitch follows the photograph (finer in highlights, the old lattice at mid-grey), and high inhibitor stains a cool wake everywhere the front is not glowing.",
   "features": [
     "upgraded-rgba",
     "depth-aware",
@@ -58,5 +58,15 @@
       "max": 1,
       "step": 0.01
     }
-  ]
+  ],
+  "x-meta": {
+    "upgrade": {
+      "params": [
+        { "index": 0, "name": "Intensity", "default": 0.5, "min": 0, "max": 1, "step": 0.01 },
+        { "index": 1, "name": "Speed", "default": 0.5, "min": 0, "max": 1, "step": 0.01 },
+        { "index": 2, "name": "Scale", "default": 0.5, "min": 0, "max": 1, "step": 0.01 },
+        { "index": 3, "name": "Detail", "default": 0.5, "min": 0, "max": 1, "step": 0.01 }
+      ]
+    }
+  }
 }
