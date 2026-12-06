@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-09
-//  Ideas: threshold run streak; sort-front tear; sorted-rank tint
+//  Upgraded: 2026-11-09, 2026-12-06
+//  Ideas: threshold run streak; sort-front tear; sorted-rank tint; blanking hold line; lagged chroma in the sorted run
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -66,8 +66,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
       }
     }
 
+    // Rescue: Auto Speed used to multiply absolute time, so a nudge at long
+    // uptimes jumped the band. Above the existing 0.01 gate the band crawls
+    // at a fixed rate and the slider is a phase offset. Default 0 still
+    // follows the pointer.
     let scan_pos = mix(mix(smoothMouse.y, smoothMouse.x, direction_toggle),
-                       fract(time * scan_speed),
+                       fract(time * 0.22 + scan_speed),
                        step(0.01, scan_speed));
 
     let coord_along = mix(uv.y, uv.x, direction_toggle);
@@ -151,6 +155,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
     let sortMix = band_t * clamp(sort_strength * 0.05, 0.0, 1.0);
     color = mix(color, sorted * mix(vec3<f32>(1.0), rankTint, 0.6), sortMix);
 
+    // ── Idea: lagged chroma. Blue comes from one lane back in the sorted
+    // run, so the color has not quite caught the luma sort.
+    let lagLane = select(lane, lane - 1u, lane > 0u);
+    let lagged = s_tile[base + lagLane * stride];
+    color = vec3<f32>(color.r, color.g, mix(color.b, lagged.b, sortMix * 0.9));
+
     // Idea 1 — threshold run streak: drag the brightest above-threshold texel along the sort axis
     let axis = mix(vec2<f32>(0.0, 1.0 / res.y), vec2<f32>(1.0 / res.x, 0.0), direction_toggle);
     var streak = vec3<f32>(0.0);
@@ -166,11 +176,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
     // Idea 2 — sort-front tear: hashed row/column shift on the band's leading edge
     let lead = scan_pos + scan_width * 0.7;
     let front = smoothstep(scan_width * 0.2, 0.0, abs(coord_along - lead)) * (0.6 + mouseDown * 0.4);
-    let rowId = floor(coord_along * res.y * 0.25 + time * 7.0);
+    // Rescue: time * 7 re-picked the torn rows at 7 Hz. Drift instead.
+    let rowId = floor(coord_along * res.y * 0.25 + time * 0.7);
     let tearOff = (hash11(rowId) - 0.5) * 0.12 * (1.0 + mids) * front;
     let tuv = select(vec2<f32>(fract(uv.x + tearOff), uv.y), vec2<f32>(uv.x, fract(uv.y + tearOff)), direction_toggle > 0.5);
     let torn = textureSampleLevel(readTexture, u_sampler, tuv, 0.0).rgb;
     color = mix(color, torn, front * step(0.5, hash11(rowId + 3.1)));
+
+    // ── Idea: blanking hold. A dark line on the trailing lip of the band,
+    // the gap a scan leaves between the active line and the picture.
+    let lip = scan_pos - scan_width;
+    let hold = (1.0 - smoothstep(0.0, max(scan_width * 0.12, 0.004), abs(coord_along - lip))) * step(0.02, scan_width);
+    color *= 1.0 - hold * 0.82;
 
     // ── Chromatic edge shift ───────────────────────────────────────
     let pix = mix(vec2<f32>(0.0, -1.0 / res.y),
