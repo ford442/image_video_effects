@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25
-//  Ideas: diocotron ring; dihedral click pulses; petal-midline current filaments; Debye sheath gap; X-point reconnection; density cavity
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-12-06
+//  Ideas: diocotron ring; dihedral click pulses; petal-midline current filaments; Debye sheath gap; X-point reconnection; density cavity; cyclotron beads; inner column
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -77,7 +77,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Parameters
   let symmetry   = mix(3.0,  12.0, u.zoom_params.x); // petal count
-  let spin_speed = mix(0.1,   1.0, u.zoom_params.y) * (1.0 + bass * 0.4);
+  // Rescue: bass adds phase. The spin slider still sets the rate.
+  let spin_speed = mix(0.1, 1.0, u.zoom_params.y);
   let zoom_amt   = mix(0.5,   3.0, u.zoom_params.z);
   let glow_scale = mix(0.5,   3.0, u.zoom_params.w) * (1.0 + mids * 0.3);
 
@@ -99,7 +100,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let folded_angle = abs(fract(angle / (2.0 * sector_angle) + 0.5) * 2.0 * sector_angle - sector_angle);
   let seam = exp(-folded_angle * 22.0);
 
-  let spin = t * spin_speed;
+  let spin = t * spin_speed + bass * 0.55;
   let px = r * cos(folded_angle + spin);
   let py = r * sin(folded_angle + spin);
   let mp = vec2<f32>(px, py);
@@ -176,9 +177,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   col *= 1.0 - cavity * 0.32;
   col += vec3<f32>(1.0, 0.92, 0.85) * seam * 0.28 * (0.6 + treble * 0.4);
   col += vec3<f32>(0.55, 0.85, 1.0) * vortex_core * 0.22 * (0.5 + bass * 0.8) * glow_scale;
+  // ── Idea: cyclotron beads ──
+  // Knots marching out along the petal filament that already exists.
+  let bead = exp(-abs(fract(r * 5.5 - t * 0.32) - 0.5) * 14.0) * filament * 5.5;
+  col += vec3<f32>(0.92, 0.96, 1.0) * bead * (0.35 + treble * 0.25);
+  // ── Idea: inner column ──
+  // A hollow column has an inner surface. Dimmer, cooler, half the outer radius.
+  let innerR = ring_r * 0.5;
+  let innerGlow = exp(-abs(r - innerR) * 8.0) * glow_scale * 0.28;
+  col += vec3<f32>(0.4, 0.72, 1.0) * innerGlow;
   col += (vec3<f32>(1.0) - col * 0.5) * pulse * 0.45 * (0.8 + treble * 0.4);
 
-  let spark = hash21(uv + vec2<f32>(t * 0.01)) * treble * 0.15;
+  // Rescue: the old hash was a new salt every frame. This one drifts.
+  let spark = noise2(uv * 28.0 + vec2<f32>(t * 0.35, 0.0)) * treble * 0.12;
   col += spark;
 
   let luma = dot(col, vec3<f32>(0.299, 0.587, 0.114));

@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-05-30
-//  Upgraded: 2026-09-15, 2026-11-15
-//  Ideas: Parker spiral IMF lag in ribbonCentre; Kelvin-Helmholtz scallops on the sheet edge; field-aligned flux-tube striations (nearest-segment s + signed side promoted from the min-distance search, faded where a far branch of the sheet competes); reconnection flare where two ribbons cross (pairwise mask overlap)
+//  Upgraded: 2026-09-15, 2026-11-15, 2026-12-06
+//  Ideas: Parker spiral IMF lag in ribbonCentre; Kelvin-Helmholtz scallops on the sheet edge; field-aligned flux-tube striations (nearest-segment s + signed side promoted from the min-distance search, faded where a far branch of the sheet competes); reconnection flare where two ribbons cross (pairwise mask overlap); sector polarity; Alfven packet
 //  Rescue: nearest-SEGMENT distance on a rolling window of centres (HEAD took the nearest of 64 points, so thin ribbons rendered as beads; 68 ribbonCentre calls per ribbon instead of 128)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
@@ -152,6 +152,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Plasma fine structure follows the field, i.e. runs ALONG the ribbon: high frequency across the sheet
     // (signed side / width), low frequency along it (bestS), drifting with the flow. Mean-neutral (0.25 + 1.5*0.5).
     let sideN = bestSide / max(width, 1.0e-4);
+    // ── Idea: sector polarity ──
+    // The signed side is the current sheet. One side runs cool, the other warm.
+    let pol = smoothstep(-1.2, 1.2, sideN);
+    let sidedCol = mix(ribbonCol * vec3<f32>(0.62, 0.82, 1.18), ribbonCol * vec3<f32>(1.18, 0.8, 0.52), pol);
     let strandA = noise2(vec2<f32>(bestS * 7.0 - ts * 1.2 + fi * 7.3, sideN * 2.3 + fi));
     let strandB = noise2(vec2<f32>(bestS * 15.0 - ts * 2.1 + fi * 3.1, sideN * 5.7));
     let strand = 0.65 * strandA + 0.35 * strandB;
@@ -160,7 +164,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // 2.5 widths of the winner; 0.5 widths left the seam visible, because the runner-up's own identity also flips there.
     let unambiguous = smoothstep(0.0, 2.5 * width, sqrt(minD2b) - minDist);
     let striation = mix(1.0, mix(1.0, 0.25 + 1.5 * strand, unambiguous), STRI_GAIN);
-    col += ribbonCol * mask * (0.7 + 0.3 * detail) * striation * (1.0 + treble * 0.2);
+    // ── Idea: Alfven packet ──
+    // One knot travels along the sheet (bestS), not across it.
+    let alf = exp(-abs(fract(bestS - ts * 0.2) - 0.2) * 26.0);
+    col += sidedCol * mask * (0.7 + 0.3 * detail) * striation * (1.0 + treble * 0.2) * (1.0 + alf * 0.55);
   }
 
   // ── Idea 2: reconnection flare where two ribbons cross (native) ──

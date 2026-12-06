@@ -13,8 +13,10 @@
 //            4. longitudinal CA — red and blue planes are also defocused (perpendicular
 //               2-tap line at each channel's centroid, half-width ∝ distance·split, capped at
 //               0.03 uv so the two copies stay inside a soft blur); green stays sharp
+//            5. Seidel coma — three one-sided taps further along the split, mixed in off axis
+//            6. Petzval bowl — the blur slider softens with distance² from the cursor, capped
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-11-10
+//  Upgraded: 2026-05-23, 2026-11-10, 2026-12-06
 //  A packing: ACES display RGBA (A = finalOut, write-only)
 //
 //  Distance-based RGB separation with wavelength-dependent Beer-Lambert alpha.
@@ -138,6 +140,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let defBlue = (textureSampleLevel(readTexture, u_sampler, clamp(blueUV + perpDir * defR, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b
                + textureSampleLevel(readTexture, u_sampler, clamp(blueUV - perpDir * defR, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b);
   spec = vec3<f32>(mix(spec.r, (spec.r + defRed) * (1.0 / 3.0), defMix), spec.g, mix(spec.b, (spec.b + defBlue) * (1.0 / 3.0), defMix));
+
+  // ── Idea: Seidel coma ──
+  // One-sided tail along the split that already exists. Off-axis only.
+  var coma = vec3<f32>(0.0);
+  var comaW = 0.0;
+  for (var ci = 1; ci <= 3; ci = ci + 1) {
+    let cw = 0.22 / f32(ci);
+    let cTap = textureSampleLevel(readTexture, u_sampler, clamp(uv + rotSeparation * f32(ci) * 5.0, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+    coma += cTap * cw;
+    comaW += cw;
+  }
+  let comaMix = clamp(effectFactor * 0.8, 0.0, 0.45);
+  spec = mix(spec, coma / max(comaW, 1e-3), comaMix);
+
+  // ── Idea: Petzval bowl ──
+  // Blur amount, spatially: corners of the cursor distance soften, the axis does not change.
+  let pet = min(blur * 0.12, 0.04) * dist;
+  let petMix = clamp(blur * 1.7 * smoothstep(0.08, 0.4, dist), 0.0, 0.55);
+  let petDir = select(vec2<f32>(0.0, 0.001), dir, dist > 0.001);
+  let petA = textureSampleLevel(readTexture, u_sampler, clamp(uv + petDir * pet, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let petB = textureSampleLevel(readTexture, u_sampler, clamp(uv - petDir * pet, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  spec = mix(spec, (spec + petA + petB) / 3.0, petMix);
+
   var r = spec.r;
   var g = spec.g;
   var b = spec.b;

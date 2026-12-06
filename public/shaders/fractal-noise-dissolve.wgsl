@@ -3,8 +3,8 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-11-19
-//  Ideas: heat-shimmer refraction; scorch band; fractal pinholes; char cracks; ember lift
+//  Upgraded: 2026-10-05, 2026-11-19, 2026-12-06
+//  Ideas: heat-shimmer refraction; scorch band; fractal pinholes; char cracks; ember lift; pyrolysis blue; ash curl
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -87,7 +87,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         fbm(uv * noiseScale * 0.5 + vec2<f32>(0.0, time * 0.1), 3)
     );
     var n = fbm((uv + warp * 0.1) * noiseScale * (1.0 + bass * 0.25) + vec2<f32>(time, time * 0.7), 4);
-    n += fbm((uv + warp * 0.15) * noiseScale * 2.0 - vec2<f32>(time * (1.0 + treble * 0.2), time), 4) * 0.5;
+    // Rescue: treble adds a phase. It does not scale the drift rate.
+    n += fbm((uv + warp * 0.15) * noiseScale * 2.0 - vec2<f32>(time + treble * 0.45, time), 4) * 0.5;
     n = n * 0.5 + 0.5;
 
     let dist = distance(uv * vec2<f32>(aspect, 1.0), erosionCenter * vec2<f32>(aspect, 1.0));
@@ -146,6 +147,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     var baseColor = textureSampleLevel(readTexture, u_sampler, heatUV, 0.0);
 
+    // ── Idea: ash curl ──
+    // The unburnt lip just outside the front lifts radially and throws a short shadow.
+    let lip = smoothstep(radius + edgeWidth * 0.15, radius + edgeWidth * 0.85, contour)
+            * (1.0 - smoothstep(radius + edgeWidth * 0.85, radius + edgeWidth * 2.2, contour));
+    let dlt = (uv - erosionCenter) * vec2<f32>(aspect, 1.0);
+    let invL = 1.0 / max(length(dlt), 1e-4);
+    let radUV = vec2<f32>(dlt.x * invL / aspect, dlt.y * invL);
+    let curlUV = clamp(uv + radUV * lip * burnAmt * 0.022, vec2<f32>(0.0), vec2<f32>(1.0));
+    let curled = textureSampleLevel(readTexture, u_sampler, curlUV, 0.0);
+    baseColor = vec4<f32>(mix(baseColor.rgb, curled.rgb * (1.0 - 0.32 * lip), lip), baseColor.a);
+
     // Idea 2: scorch band — before the flame arrives the photo browns,
     // desaturates and darkens toward char (islands stay fully charred).
     let scorch = (1.0 - smoothstep(radius + edgeWidth, radius + edgeWidth * 3.0 + 0.05, contour)) * burnAmt;
@@ -168,6 +180,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Edge glow from audio
     let edgeGlow = vec3<f32>(0.5 + bass * 0.3, 0.3, 0.8) * edge * bass * 0.5;
     var finalColor = baseColor.rgb * mask + burn + edgeGlow;
+    // ── Idea: pyrolysis blue ──
+    // The orange edge already exists. Just inside it, the flame base is blue.
+    let holeSide = 1.0 - smoothstep(radius - edgeWidth * 0.1, radius + edgeWidth * 0.2, contour);
+    let blueBand = smoothstep(radius - edgeWidth * 1.7, radius - edgeWidth * 0.35, contour) * holeSide;
+    finalColor = finalColor + vec3<f32>(0.22, 0.48, 1.0) * blueBand * burnColor * 1.8;
     // ── Idea 5: ember lift ────────────────────────────────────────
     // Sparse cells in the burned hole scroll upward. Burn Intensity
     // still owns how bright they are.

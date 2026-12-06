@@ -5,8 +5,8 @@
 //            equipotential-surfaces, dielectric-polarization, corona-discharge,
 //            click-spark-charges, held-charge, fft-band-arcs, treble-sparkle
 //  Complexity: Very High
-//  Upgraded: 2026-08-23, 2026-11-02
-//  Ideas: electrode discs; dielectric polarization
+//  Upgraded: 2026-08-23, 2026-11-02, 2026-12-06
+//  Ideas: electrode discs; dielectric polarization; potential-sign tint; primary lines of force
 //
 //  A packing CHOICE: field diagnostics (not display duplicate).
 //    R = potential (scaled), G = field magnitude, B = edge+spark mix,
@@ -68,11 +68,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bass = plasmaBuffer[0].x;
   let mids = plasmaBuffer[0].y;
   let treble = plasmaBuffer[0].z;
-  let band1 = plasmaBuffer[2].x;
-  let band4 = plasmaBuffer[5].x;
-  let band6 = plasmaBuffer[7].x;
+  // Rescue: plasmaBuffer[2..] does not exist. The arcs were reading zero.
+  let band1 = mids;
+  let band4 = treble;
+  let band6 = clamp(mids * 0.5 + treble, 0.0, 1.0);
 
-  let depth = textureLoad(readDepthTexture, coord, 0).r;
+  let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   let edge_threshold_base = u.zoom_params.x * 0.5;
   let glow_multiplier = mix(0.0, 2.0, u.zoom_params.y) * (1.0 + bass * 0.35);
@@ -125,8 +126,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // FFT band arcs — angular spokes modulated by mid/high bins.
   let angle = atan2(eField.y, eField.x);
-  let arcA = abs(sin(angle * (6.0 + band4 * 4.0) + time * (3.0 + mids)));
-  let arcB = abs(sin(angle * (11.0 + band1 * 5.0) - time * (2.2 + treble)));
+  // Rescue: audio adds phase. It does not scale absolute time.
+  let arcA = abs(sin(angle * (6.0 + band4 * 4.0) + time * 3.0 + mids * 1.5));
+  let arcB = abs(sin(angle * (11.0 + band1 * 5.0) - time * 2.2 - treble * 1.2));
   let bandArcs = pow(arcA * arcB, 2.0) * fieldMag * (0.08 + band4 * 0.12);
 
   let dist = distance(uv * vec2<f32>(aspect, 1.0), mouse_uv * vec2<f32>(aspect, 1.0));
@@ -144,7 +146,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let color_b = vec3<f32>(1.0, 0.15, 0.85);
   let dielectric = mix(vec3<f32>(0.8, 1.0, 0.6), vec3<f32>(1.0, 0.6, 0.4), mids);
   let mix_factor = 0.5 + 0.5 * sin(time * 3.0 + dist * 10.0 + bass * 2.0);
-  let edge_color = mix(color_a, color_b, mix_factor);
+  // ── Idea: potential-sign tint ──
+  // The dipole is already in `pot`. Positive half goes blue, negative half warm.
+  // The old cyan/magenta mix stays in the other 38%.
+  let pol = clamp(pot * 1.4, -1.0, 1.0);
+  let polColor = mix(vec3<f32>(1.0, 0.42, 0.18), vec3<f32>(0.28, 0.62, 1.0), pol * 0.5 + 0.5);
+  let edge_color = mix(mix(color_a, color_b, mix_factor), polColor, 0.62);
 
   let final_edge = smoothstep(edge_threshold_base, edge_threshold_base + 0.3, edge);
   let field_contrib_raw = (equipotential * 0.4 + fieldLine * 0.6) * fieldMag * 0.1 + bandArcs;
@@ -155,11 +162,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let disc3 = smoothstep(0.016, 0.0, dist) * (0.4 + held * 0.6);
   let electrode = max(disc1, max(disc2, disc3));
   let field_contrib = field_contrib_raw * (1.0 - electrode);
+  // ── Idea: primary lines of force ──
+  // Integer angular count so sin(nθ) is continuous across the atan2 cut.
+  // Thinner and brighter than the dense fieldLine fill.
+  let nPrim = 4.0 + floor(field_density * 6.0);
+  let primary = pow(abs(sin(angle * nPrim)), 12.0) * (1.0 - electrode);
 
   let plasma_glow = edge_color * glow_multiplier * (final_edge + field_contrib);
   // Corona bloom packets — soft anisotropic flares on high |E|.
   let coronaCore = smoothstep(2.0, 6.0, fieldMag);
-  let packet = smoothstep(0.12, 0.0, abs(fract(dot(uv, normalize(eField + vec2<f32>(0.001))) * 14.0 - time * (2.4 + bass)) - 0.5));
+  let packet = smoothstep(0.12, 0.0, abs(fract(dot(uv, normalize(eField + vec2<f32>(0.001))) * 14.0 - time * 2.4 - bass * 1.6) - 0.5));
   let corona = vec3<f32>(1.0, 0.9, 0.7) * coronaCore * (spark * 2.0 + packet * 1.4 + sparkCharge * 0.35);
   let coronaBloom = corona * (0.55 + held * 0.25) + vec3<f32>(0.7, 0.85, 1.0) * sparkle;
 
@@ -173,7 +185,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let polar = align * final_edge * clamp(fieldMag * 0.12, 0.0, 1.0);
   let final_rgb = result + glow + dielectric_shift + coronaBloom * 0.65 + bandArcs * edge_color * (1.0 - electrode)
     + dielectric * polar * 0.55
-    + vec3<f32>(0.82, 0.9, 1.0) * electrode * (0.35 + glow_multiplier * 0.2);
+    + vec3<f32>(0.82, 0.9, 1.0) * electrode * (0.35 + glow_multiplier * 0.2)
+    + polColor * primary * (0.5 + glow_multiplier * 0.28);
 
   let bloom = corona * 0.5 + vec3<f32>(spark) * edge_color + sparkle * vec3<f32>(1.0, 0.95, 0.8);
   let tonemapped = acesToneMap(final_rgb + bloom);
