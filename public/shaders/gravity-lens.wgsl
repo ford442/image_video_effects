@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05, 2026-11-21
-//  Ideas: inverted counter-image inside the Einstein radius; photon ring at the shadow edge; dark-matter sub-halo microlensing caustics; point-mass magnification; Doppler limb
+//  Upgraded: 2026-10-05, 2026-11-21, 2026-12-06
+//  Ideas: inverted counter-image inside the Einstein radius; photon ring at the shadow edge; dark-matter sub-halo microlensing caustics; point-mass magnification; Doppler limb; tangential arcs; inner-disk ring
 //  A packing: raw lens fields (impact b, potential, ringGlow, |deflection|) — no C reader
 // ═══════════════════════════════════════════════════════════════════
 
@@ -129,7 +129,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let bSq = bRatio * bRatio;
     let mu = 1.0 / max(abs(1.0 - bSq * bSq), 0.12);
     let mag = clamp(mu, 0.35, 3.0);
-    color = color * mix(mag, min(mag, 0.72), inner);
+    let gain = mix(mag, min(mag, 0.72), inner);
+    color = color * gain;
+
+    // ── Idea: tangential arcs ──
+    // Outside the glowing ring, where the photo is still the picture. μ's razor
+    // peak sits under the ring glow, so the shear lives in the annulus beyond it.
+    let tang = vec2<f32>(-bDir.y, bDir.x);
+    let outer = smoothstep(einsteinR * 0.98, einsteinR * 1.2, b)
+              * (1.0 - smoothstep(einsteinR * 2.1, einsteinR * 3.3, b));
+    let smear = tang * outer * 0.05;
+    let arcW = outer * 0.7;
+    let pR = lensSource(lp, delta, b, thetaR, micro);
+    let pG = lensSource(lp, delta, b, thetaG, micro);
+    let pB = lensSource(lp, delta, b, thetaB, micro);
+    let rArc = textureSampleLevel(readTexture, u_sampler, toUV(pR + smear, aspect), 0.0).r
+             + textureSampleLevel(readTexture, u_sampler, toUV(pR - smear, aspect), 0.0).r;
+    let gArc = textureSampleLevel(readTexture, u_sampler, toUV(pG + smear, aspect), 0.0).g
+             + textureSampleLevel(readTexture, u_sampler, toUV(pG - smear, aspect), 0.0).g;
+    let bArc = textureSampleLevel(readTexture, u_sampler, toUV(pB + smear, aspect), 0.0).b
+             + textureSampleLevel(readTexture, u_sampler, toUV(pB - smear, aspect), 0.0).b;
+    let bowed = vec3<f32>(rArc, gArc, bArc) * 0.5 * gain;
+    color = mix(color, (color + bowed) * 0.5, arcW);
 
     // Gravitational redshift: deeper in potential → warmer colour temperature
     let potential = rs / max(b, rs * 0.1);
@@ -168,6 +189,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let photon = exp(-prD * prD / (prW * prW));
     let skyLum = dot(sG.rgb, vec3<f32>(0.299, 0.587, 0.114));
     color += blackbody(mix(9000.0, 6000.0, redshift)) * photon * (1.6 + 1.2 * skyLum);
+
+    // ── Idea: inner-disk ring ──
+    // The accretion lobe already drawn on the Einstein ring has an inner edge
+    // between the photon orbit and that ring. Same lobe, same approaching side.
+    // Sits in the dark gap between the photon orbit and the Einstein ring.
+    let iscoR = photonSphere * 1.7;
+    let iscoW = max(ringWidth * 0.9, 0.006);
+    let iscoD = b - iscoR;
+    let isco = exp(-iscoD * iscoD / max(iscoW * iscoW, 1e-8));
+    color += blackbody(11000.0) * isco * (0.9 + diskMod) * (0.55 + 0.6 * approaching);
 
     // Depth modulation: nearby objects lens slightly more
     let depth      = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

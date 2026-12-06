@@ -2,9 +2,10 @@
 //  Abyssal Ferrofluid Singularity
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-26
-//  Ideas: step-count AO (§12.2E); SDF curvature wear (§12.2E)
+//  Upgraded: 2026-10-26, 2026-12-06
+//  Ideas: step-count AO (§12.2E); SDF curvature wear (§12.2E); spike noses toward the magnet; satellite beads
 //  A packing: ACES display RGBA
+//  Rescue: gyroid displaces the sphere. The old union against a near-zero sheet filled the frame with one wall.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -22,12 +23,7 @@ fn rot2D(angle: f32) -> mat2x2<f32> {
 
 fn gyroid(p: vec3<f32>, scale: f32) -> f32 {
     let q = p * scale;
-    return abs(dot(sin(q), cos(q.zxy)) / scale);
-}
-
-fn smin(a: f32, b: f32, k: f32) -> f32 {
-    let h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h * h * k * (1.0 / 4.0);
+    return dot(sin(q), cos(q.zxy));
 }
 
 // --- SDF ---
@@ -52,14 +48,10 @@ fn getDist(p_in: vec3<f32>) -> f32 {
     let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
     let dyn_scale = u.zoom_params.x + bass * 2.0;
 
-    // Gyroid Displacement
-    let dGyroid = gyroid(p + vec3<f32>(0.0, u.config.x * u.zoom_params.y, 0.0), dyn_scale);
-
-    // Breathing time displacement
-    let breath = sin(u.config.x) * 0.1;
-
-    // Combine
-    return smin(dSphere, dGyroid - breath, 0.5) * 0.5; // Scale down for precision
+    // Signed gyroid displaces the sphere. Spike density is the frequency.
+    let g = gyroid(p + vec3<f32>(0.0, u.config.x * u.zoom_params.y, 0.0), dyn_scale);
+    let breath = sin(u.config.x) * 0.06;
+    return dSphere - g * 0.045 - breath;
 }
 
 // --- NORMALS ---
@@ -128,7 +120,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     for(var i = 0; i < MAX_STEPS; i++) {
         let p = ro + rd * dO;
         dS = getDist(p);
-        dO += dS;
+        dO += dS * 0.8;
         if(dS < SURF_DIST) {
             hit = true;
             break;
@@ -157,16 +149,32 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         // Core glow (inverse distance from center)
         let distCenter = length(p);
-        let glow = smoothstep(1.5, 0.5, distCenter) * vec3<f32>(0.2, 0.0, 0.5) * clamp(plasmaBuffer[0].z, 0.0, 1.0); // Treble drives core glow
+        // Rescue: the old smoothstep lived inside the ball, so the visible surface
+        // (radius ~1.5) never saw it and Glow Intensity moved no pixels.
+        // Treble still brightens it. The slider multiplies this term below.
+        let core = smoothstep(1.72, 1.22, distCenter);
+        let glow = vec3<f32>(0.28, 0.03, 0.6) * core * (0.4 + 0.6 * clamp(plasmaBuffer[0].z, 0.0, 1.0));
 
         let ao = aoFive(p, n);
         let kappa = curvature(p);
         let tipLight = smoothstep(0.25, 1.4, kappa);
         let crease = smoothstep(0.05, 0.85, -kappa);
-        col = vec3<f32>(diff * 0.1) * ao
-            + vec3<f32>(spec) * (0.35 + 0.65 * tipLight)
+        // ── Idea: spike noses ──
+        // Faces that point at the cursor magnet take the highlight. Centred pointer is the origin.
+        let muv = u.zoom_config.yz * 2.0 - 1.0;
+        let magnet = vec3<f32>(muv.x * 3.0, -muv.y * 3.0, 0.0);
+        let toMag = magnet - p;
+        let magDir = toMag / max(length(toMag), 1e-4);
+        let nose = pow(clamp(dot(n, magDir), 0.0, 1.0), 6.0);
+        // ── Idea: satellite beads ──
+        // Stable in space (sines of position), sitting on the tips the curvature already marks.
+        let beadWave = sin(p.x * 19.0) * sin(p.y * 16.0) * sin(p.z * 17.0);
+        let bead = smoothstep(0.55, 0.92, beadWave) * smoothstep(0.2, 0.85, tipLight + nose);
+        col = vec3<f32>(diff * 0.28) * ao
+            + vec3<f32>(spec) * (0.35 + 0.65 * tipLight) * (0.45 + 0.85 * nose)
             + mix(vec3<f32>(0.0), iriCol, u.zoom_params.z)
-            + glow * u.zoom_params.w * ao;
+            + glow * u.zoom_params.w * ao
+            + vec3<f32>(0.75, 0.82, 0.9) * bead * 0.55;
         col *= 1.0 - crease * 0.45;
         let cover = clamp(0.55 + fresnel * 0.4 + tipLight * 0.1, 0.0, 1.0);
         col = acesFilm(max(col, vec3<f32>(0.0)));

@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Sentient Plasma-Silk Nebula Forge
 //  Category: generative
-//  Upgraded: 2026-10-10, 2026-11-21
-//  Ideas: magnetized silk braid knots; forge-shell ion bloom fronts; fold-count ply (§12.2E); SDF curvature sheen (§12.2E)
+//  Upgraded: 2026-10-10, 2026-11-21, 2026-12-06
+//  Ideas: magnetized silk braid knots; forge-shell ion bloom fronts; fold-count ply (§12.2E); SDF curvature sheen (§12.2E); shuttle glint; filament striae
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -176,6 +176,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let kappa = curvatureAt(p, d);
         let bend = smoothstep(6.0, 28.0, abs(kappa));
         col = col + objCol * bend * 0.55;
+        // ── Idea: shuttle glint ──
+        // A bright band crosses the silk that the march already hit.
+        let shuttle = exp(-abs(fract(p.y * 0.42 - time * 0.11) - 0.5) * 18.0);
+        col = col + vec3<f32>(1.0, 0.96, 0.9) * shuttle * (0.22 + ply * 0.35);
+        // ── Idea: filament striae ──
+        // Longitudinal threads on the shading normal. No extra map() calls.
+        let stria = pow(0.5 + 0.5 * sin(out_n.y * 22.0 + p.z * 10.0), 6.0);
+        col = col + objCol * stria * 0.22;
     }
 
     col += vec3<f32>(1.0, 0.4, 0.8) * glow * 0.1; // hot pink glow

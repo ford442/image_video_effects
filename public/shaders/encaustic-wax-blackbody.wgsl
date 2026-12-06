@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: encaustic-wax, blackbody-radiation, HDR, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: cooling skin on waxDetail; iron/brush ridges along height tangent; fused layer terraces with lit step risers; melt-front meniscus rim that glows by blackbody
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: cooling skin on waxDetail; iron/brush ridges along height tangent; fused layer terraces with lit step risers; melt-front meniscus rim that glows by blackbody; wax bloom; gravity drips
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  Combines physical encaustic wax simulation with blackbody thermal
@@ -50,7 +50,7 @@ fn blackbodyColor(temperatureK: f32) -> vec3<f32> {
     if (t <= 6.5) {
         r = 1.0;
         g = clamp(0.39 * log(t) - 0.63, 0.0, 1.0);
-        b = clamp(0.54 * log(t - 1.0) - 1.0, 0.0, 1.0);
+        b = select(0.0, clamp(0.54 * log(max(t - 1.0, 0.05)) - 1.0, 0.0, 1.0), t > 1.05);
     } else {
         r = clamp(1.29 * pow(t - 0.6, -0.133), 0.0, 1.0);
         g = clamp(1.29 * pow(t - 0.6, -0.076), 0.0, 1.0);
@@ -89,7 +89,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let thermalIntensity = mix(0.5, 3.0, u.zoom_params.w);
 
     let dist = distance(uv * vec2<f32>(aspect, 1.0), mouse * vec2<f32>(aspect, 1.0));
-    let meltFactor = smoothstep(meltRadius + 0.1, meltRadius, dist) * (1.0 + bass * 0.15);
+    var meltFactor = smoothstep(meltRadius + 0.1, meltRadius, dist) * (1.0 + bass * 0.15);
+    // ── Idea: gravity drips ──
+    // Hot wax runs downward (+v on an image) in a few lobes and uses the pool's own heat path.
+    let below = uv.y - mouse.y;
+    let xOff = abs((uv.x - mouse.x) * aspect);
+    let dripSeed = noise(vec2<f32>(uv.x * 26.0 + mouse.x * 5.0, time * 0.12));
+    let hang = smoothstep(0.58, 0.86, dripSeed) * exp(-max(below, 0.0) * 6.0) * exp(-xOff * 10.0) * step(0.004, below);
+    meltFactor = max(meltFactor, hang * 0.82);
 
     let currentBlur = waxThickness + meltFactor * 10.0;
     let currentTexture = textureStrength * (1.0 - meltFactor * 0.5);
@@ -174,6 +181,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     finalColor = mix(finalColor, toneMapACES(thermalColor), thermalBlend);
 
     finalColor += vec3<f32>(1.0, 0.82, 0.55) * meniscus * pow(max(dot(normal, lightDir), 0.0), 6.0) * 0.3;
+
+    // ── Idea: wax bloom ──
+    // Cooled, unmelted skin grows a pale fatty veil. The pool stays clear of it.
+    let bloomWax = clamp(skin * (1.0 - meltFactor) * (0.3 + 0.5 * textureStrength), 0.0, 1.0);
+    finalColor = mix(finalColor, vec3<f32>(0.94, 0.92, 0.86), bloomWax * 0.22);
 
     let wax_tint = vec3<f32>(1.02, 0.98, 0.92);
     finalColor *= mix(vec3<f32>(1.0), wax_tint, melt_thickness * 0.5);

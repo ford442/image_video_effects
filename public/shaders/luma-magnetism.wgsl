@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05, 2026-10-26
-//  Ideas: bidirectional RK2 streamlines; filings clump; held luma-signed pole; contrast pile; cancellation seam
+//  Upgraded: 2026-10-05, 2026-10-26, 2026-12-06
+//  Ideas: bidirectional RK2 streamlines; filings clump; held luma-signed pole; contrast pile; cancellation seam; Bloch wall; Barkhausen twitch
 //  A packing: ACES display RGBA (same as writeTexture; C is not read)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -104,7 +104,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
   let uv = vec2<f32>(global_id.xy) / resolution;
   let mouse = u.zoom_config.yz;
+  let time = u.config.x;
   let bass = plasmaBuffer[0].x;
+  let treble = plasmaBuffer[0].z;
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   let fieldStrength = u.zoom_params.x * 2.0 * (1.0 + bass * 0.5);
@@ -136,12 +138,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // darker with |B|, thin and faint where it is weak.
   let clump = fieldMag / (fieldMag + 4.0);
   let bandWidth = mix(0.22, 0.7, clump);
-  var filament = smoothstep(bandWidth, 0.0, abs(sin(lineDensity * filamentDensity * PI + depth * 6.2831853)))
+  // ── Idea: Barkhausen twitch ──
+  // Per-cell phase, continuous in time. Treble raises the amplitude only.
+  let bark = sin(time * 1.15 + hash21(floor(uv * vec2(aspect, 1.0) * 18.0)) * 6.2831853)
+           * (0.65 + treble * 0.3);
+  var filament = smoothstep(bandWidth, 0.0, abs(sin(lineDensity * filamentDensity * PI + depth * 6.2831853 + bark)))
                * disc;
   // Idea 2: bare pole caps — at luma extremes the filings stand off and leave
   // a clean polarity-coloured cap.
   let cap = smoothstep(0.82, 0.95, luma) + smoothstep(0.18, 0.05, luma);
   filament = filament * (1.0 - cap);
+  // ── Idea: Bloch wall ──
+  // Filings stand where luma crosses 0.5, the boundary between the N and S colours.
+  let wall = smoothstep(0.12, 0.0, abs(luma - 0.5)) * disc;
 
   // ── Idea: contrast pile ────────────────────────────────────────
   // Filings gather on the luma edges that source the field.
@@ -172,17 +181,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let filingGlow = filingColor * filament * (1.2 + 1.6 * clump);
   let capGlow = polarityColor * cap * disc * 0.3;
 
-  let displacedUV = uv + fieldDir * fieldMag * 0.01 * disc;
+  let displacedUV = clamp(uv + fieldDir * fieldMag * 0.01 * disc, vec2(0.0), vec2(1.0));
   let displaced = textureSampleLevel(readTexture, u_sampler, displacedUV, 0.0).rgb;
 
   let depthFade = mix(0.6, 1.0, depth * depthLayer);
   let filingMix = filament * mix(0.25, 0.55, clump);
-  let emission_base = mix(displaced, polarityColor, filingMix) + hdrBloom + filingGlow + capGlow + vec3(0.82, 0.86, 0.9) * oppose * 0.14;
+  let emission_base = mix(displaced, polarityColor, filingMix) + hdrBloom + filingGlow + capGlow + vec3(0.82, 0.86, 0.9) * oppose * 0.14
+    + vec3(0.92, 0.93, 0.96) * wall * 0.9;
   let emission = emission_base * depthFade;
   let tonemapped = aces_tonemap(max(emission, vec3(0.0)));
 
   let noise = hash21(uv * 400.0) * 0.03;
-  let alpha = clamp(filament * depth * 2.0 + bloom * depth * 3.0 + cap * disc * 0.5 + noise, 0.0, 1.0);
+  let alpha = clamp(filament * depth * 2.0 + bloom * depth * 3.0 + cap * disc * 0.5 + wall * 0.45 + noise, 0.0, 1.0);
   let outCol = vec4(tonemapped, alpha);
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
