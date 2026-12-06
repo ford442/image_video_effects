@@ -2,10 +2,11 @@
   "id": "nebulous-dream",
   "name": "Nebulous Dream",
   "url": "shaders/nebulous-dream.wgsl",
-  "description": "Swirling vortex of rainbow candy clouds with fractal noise and flow fields.",
+  "description": "Swirling vortex of rainbow candy clouds with fractal noise and flow fields. Hot stars carve H-alpha Str\u00f6mgren spheres that swell with the bass, dust near them glows reflection-nebula blue, and treble deepens the star twinkle.",
   "features": [
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
   "tags": [
     "filter",

@@ -1252,13 +1252,14 @@
     "id": "block-distort-em",
     "name": "Block Distort EM",
     "url": "shaders/block-distort-em.wgsl",
-    "description": "Grid blocks pushed by mouse proximity, distorted by electromagnetic field lines. Electric field displaces UVs, magnetic field rotates hue. Click ripples spawn orbiting secondary charges. Blocks twist with the magnetic term and shade as hinged facets.",
+    "description": "Grid blocks pushed by mouse proximity, distorted by electromagnetic field lines. Electric field displaces UVs, magnetic field rotates hue. Click ripples spawn orbiting secondary charges. Blocks twist with the magnetic term and shade as hinged facets. Blocks carry a charge from their own brightness and sort toward/away from the cursor (mids), and lifted blocks cast drop shadows into their gaps (bass lifts them).",
     "features": [
       "mouse-driven",
       "field-simulation",
       "chromatic",
       "temporal",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -1302,7 +1303,7 @@
     "id": "blueprint-reveal-guided",
     "name": "Blueprint Reveal + Guided Filter",
     "url": "shaders/blueprint-reveal-guided.wgsl",
-    "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image.",
+    "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image. A dashed construction circle with 15° ticks marks the reveal lens, the navy ground has cyanotype wash mottle, and bass adds pen pressure to the lines.",
     "tags": [
       "blueprint",
       "guided-filter",
@@ -1318,7 +1319,8 @@
       "depth-aware",
       "mouse-driven",
       "upgraded-rgba",
-      "randomization-safe"
+      "randomization-safe",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -4774,7 +4776,7 @@
     "id": "fluid-grid-rgba-fluid",
     "name": "Fluid Grid Rgba Fluid",
     "url": "shaders/fluid-grid-rgba-fluid.wgsl",
-    "description": "Fluid Grid Rgba Fluid",
+    "description": "Fluid Grid Rgba Fluid: a tile grid displaced and spun by a pointer-stirred fluid. The pressure projection now works, so pressure domes light the tiles from the upper left, injected dye sinks as a buoyant plume, the grid lines are drawn at least one pixel wide, and audio sloshes the tank in its standing modes (bass, mids, treble).",
     "tags": [
       "fluid-simulation",
       "grid-distortion",
@@ -4785,7 +4787,8 @@
       "fluid-simulation",
       "grid-distortion",
       "rgba-state-machine",
-      "mouse-driven"
+      "mouse-driven",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -5688,7 +5691,7 @@
     "id": "gen-neural-fractal-hdr",
     "name": "Gen Neural Fractal Hdr",
     "url": "shaders/gen-neural-fractal-hdr.wgsl",
-    "description": "Gen Neural Fractal Hdr",
+    "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding.",
     "tags": [
       "generative",
       "neural-fractal",
@@ -5699,7 +5702,8 @@
       "generative",
       "neural-fractal",
       "HDR-bloom",
-      "tone-mapped"
+      "tone-mapped",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -7382,7 +7386,7 @@
     "id": "ink-dispersion-guided",
     "name": "Ink Dispersion Guided",
     "url": "shaders/ink-dispersion-guided.wgsl",
-    "description": "Depth-guided edge-preserving filter combined with ink-style halftone rendering. The guided filter smooths based on depth boundaries, then the result is rendered as ink dots with paper texture. The dot pitch follows depth (near coarse, far fine) and depth discontinuities get a thin ink silhouette contour.",
+    "description": "Depth-guided edge-preserving filter combined with ink-style halftone rendering. The guided filter smooths based on depth boundaries, then the result is rendered as ink dots with paper texture. The dot pitch follows depth (near coarse, far fine) and depth discontinuities get a thin ink silhouette contour. Updated 2026-12-06: wet blotted dots dry with a dark coffee-ring rim (bass swells the wet spread) and ink lines wick a fibrous grey feather into the paper beside them (treble extends the reach).",
     "features": [
       "advanced-hybrid",
       "depth-guided-filter",
@@ -7390,6 +7394,9 @@
       "edge-detection",
       "mouse-driven",
       "depth-aware",
+      "coffee-ring",
+      "ink-wick",
+      "audio-reactive",
       "randomization-safe"
     ],
     "params": [
@@ -9383,7 +9390,7 @@
     "id": "spec-temporal-path-tracer",
     "name": "Temporal Path Tracer",
     "url": "shaders/spec-temporal-path-tracer.wgsl",
-    "description": "2D path tracer with temporal accumulation. Casts light rays that bounce off image edges, accumulating Monte Carlo samples over time for soft global illumination and color bleeding. Hit radiance falls off with distance so colour bleed stays local, the marcher's step lattice is jittered so the converged image has no quantisation rings, and the history re-converges when the source changes (or while the pointer light is held) instead of ghosting for 300 frames and then hard-resetting.",
+    "description": "2D path tracer with temporal accumulation. Casts light rays that bounce off image edges, accumulating Monte Carlo samples over time for soft global illumination and color bleeding. Hit radiance falls off with distance so colour bleed stays local, the marcher's step lattice is jittered so the converged image has no quantisation rings, and the history re-converges when the source changes (or while the pointer light is held) instead of ghosting for 300 frames and then hard-resetting. Each sample carries one wavelength so bounced light fans into colour fringes (treble widens them), grazing bounces reflect more (Fresnel), and bass pumps the escaped-ray sky light with a shorter history so the change shows quickly.",
     "tags": [
       "path-tracing",
       "temporal",
@@ -9398,7 +9405,8 @@
       "mouse-driven",
       "HDR",
       "multi-pass-1",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "params": [
       {

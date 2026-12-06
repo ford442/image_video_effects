@@ -6,8 +6,8 @@
 //  Chunks From: chunk-library (hash22)
 //  Created: 2026-04-18
 //  By: Agent 3C — Spectral Computation Pioneer
-//  Upgraded: 2026-11-20
-//  Ideas: stratified (jittered) march lattice that removes the 2 px quantisation rings; hit-distance falloff (§12.2F soft inverse-square, 2D); source-fingerprint history rejection with a bounded horizon (TAA)
+//  Upgraded: 2026-11-20, 2026-12-06
+//  Ideas: stratified (jittered) march lattice that removes the 2 px quantisation rings; hit-distance falloff (§12.2F soft inverse-square, 2D); source-fingerprint history rejection with a bounded horizon (TAA); hero-wavelength dispersion; Fresnel-Schlick grazing reflectance (§12.2F); bass-pumped sky emitter with matched horizon
 //  A packing: raw accumulation (rgb = mean radiance, a = n + 0.9 * source-luma fingerprint)
 // ═══════════════════════════════════════════════════════════════════
 //  2D Path Tracer with Temporal Accumulation
@@ -28,6 +28,11 @@ const FP_SCALE: f32 = 0.9;
 // Hit-distance falloff: core radius and the mean hit distance it is normalised to (px).
 const FALL_R0: f32 = 12.0;
 const FALL_REF: f32 = 26.0;
+// Hero-wavelength dispersion: bounce-direction rotation (rad) between the red and blue heroes.
+const DISPERSION: f32 = 0.22;
+// Bass-pumped sky: extra emitter gain at full bass, and the shortest audio horizon (frames).
+const SKY_PUMP: f32 = 1.5;
+const AUDIO_HISTORY: f32 = 45.0;
 
 fn hash22(p: vec2<f32>) -> vec2<f32> {
     var p3 = fract(vec3<f32>(p.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
@@ -131,7 +136,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fpPrev = clamp(fract(max(prev.a, 0.0)) / FP_SCALE, 0.0, 1.0);
     let fpNow = sourceFingerprint(uv, texel, dot(src.rgb, vec3<f32>(0.299, 0.587, 0.114)));
     let changed = smoothstep(0.025, 0.10, abs(fpNow - fpPrev));
-    let horizon = select(MAX_HISTORY, HELD_HISTORY, u.zoom_config.w > 0.5);
+    // Idea 6 (horizon half): bass shortens the horizon so the pumped sky shows within ~1 s.
+    let aud = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+    let audioHorizon = mix(MAX_HISTORY, AUDIO_HISTORY, smoothstep(0.05, 0.6, aud.x));
+    let horizon = select(audioHorizon, HELD_HISTORY, u.zoom_config.w > 0.5);
     let sampleCount = min(floor(nPrev * (1.0 - changed)), horizon - 1.0);
 
     // Ray angle: white noise as at HEAD (a low-discrepancy angle sequence was tried and
@@ -147,6 +155,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // (see marchToEdge) so the quantisation averages out.
     let latticeSeed = jitter.y;
     var rayDir = vec2<f32>(cos(angle), sin(angle));
+
+    // ── Idea 4: hero-wavelength dispersion ──
+    // Each sample carries a hero wavelength (red / green / blue, chosen per sample):
+    // the hero channel weighs 1.8, the others 0.6, so the converged mean keeps HEAD's
+    // colour with far less chroma noise than a one-hot pick. Every bounce turns the
+    // reflected ray by a wavelength-dependent angle, so light bounced off an edge fans
+    // into a red-to-blue fringe the way a dispersive surface would. Treble widens the
+    // fan (bounded; no time phase).
+    let heroR = hash22(vec2<f32>(gid.yx) + vec2<f32>(seq * 3.137, seq * 0.577)).x * 3.0;
+    let heroCh = min(floor(heroR), 2.0);
+    let heroW = vec3<f32>(0.6) + 1.2 * vec3<f32>(select(0.0, 1.0, heroCh == 0.0), select(0.0, 1.0, heroCh == 1.0), select(0.0, 1.0, heroCh == 2.0));
+    let heroLam = (1.0 - heroCh) + (fract(heroR) - 0.5) * 0.8;     // +1 red .. -1 blue
+    let dispAng = heroLam * DISPERSION * (1.0 + 1.5 * aud.z);
+    let dispC = cos(dispAng);
+    let dispS = sin(dispAng);
 
     // Mouse attracts light sources
     let mousePos = u.zoom_config.yz;
@@ -165,7 +188,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (!hit.hit) {
             // Sky / background contribution
             let bgColor = textureSampleLevel(readTexture, u_sampler, pos + rayDir * 0.1, 0.0).rgb;
-            radiance += throughput * bgColor * 0.3;
+            // ── Idea 6: bass-pumped sky emitter ── the escaped ray is the tracer's only
+            // true light source; bass raises its emission (silence: HEAD's 0.3).
+            radiance += throughput * bgColor * 0.3 * (1.0 + SKY_PUMP * aud.x);
             break;
         }
 
@@ -181,6 +206,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         radiance += throughput * hitColor * 0.4 * radianceScale * falloff;
         throughput *= hitColor * 0.6;
 
+        // ── Idea 5: Fresnel-Schlick grazing reflectance (§12.2F) ──
+        // Real surfaces reflect more at grazing incidence: F = F0 + (1-F0)(1-cosθ)^5.
+        // Rays skimming along an edge carry more of their light on (rim-lit edges);
+        // head-on bounces lose some. Scaled so the angle-average stays near HEAD's 0.6.
+        let cosI = clamp(abs(dot(rayDir, hit.normal)), 0.0, 1.0);
+        throughput *= 0.75 + 1.5 * pow(1.0 - cosI, 5.0);
+
         // Russian roulette termination
         let rrProb = max(throughput.r, max(throughput.g, throughput.b));
         if (rrProb < 0.01) { break; }
@@ -191,12 +223,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // Bounce with roughness perturbation
         let reflected = reflect(rayDir, hit.normal);
         let roughJitter = hash22(hit.pos * 100.0 + vec2<f32>(f32(bounce))) - 0.5;
-        rayDir = normalize(reflected + roughJitter * roughness * 2.0);
+        let rough = normalize(reflected + roughJitter * roughness * 2.0);
+        rayDir = vec2<f32>(rough.x * dispC - rough.y * dispS, rough.x * dispS + rough.y * dispC);
         pos = hit.pos + hit.normal * texel * 2.0;
     }
 
     // Temporal accumulation: running mean over the kept samples. A kept count of 0
     // (first frame / full rejection) takes the new sample outright.
+    radiance *= heroW;
     let newCount = sampleCount + 1.0;
     let newAccum = select(mix(prev.rgb, radiance, 1.0 / newCount), radiance, sampleCount < 0.5);
 

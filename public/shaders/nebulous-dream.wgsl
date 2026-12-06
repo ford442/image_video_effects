@@ -2,8 +2,8 @@
 //  Nebulous Dream - Volumetric Alpha Upgrade
 //  Category: artistic
 //  Features: volumetric, depth-aware, temporal-feedback, mouse-driven, upgraded-rgba
-//  Upgraded: 2026-11-01
-//  Ideas: smooth value-noise fbm; dust-lane extinction (per-channel Beer-Lambert reddening from the warp field); ionisation-front rim (fbm gradient at density edges); embedded stars dimmed by dust; pointer stirs the existing warp
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: smooth value-noise fbm; dust-lane extinction (per-channel Beer-Lambert reddening from the warp field); ionisation-front rim (fbm gradient at density edges); embedded stars dimmed by dust; pointer stirs the existing warp; Strömgren HII spheres (bass-swollen H-alpha ionisation fronts around hot stars); reflection-nebula blue scatter from the dust column; treble-deepened star scintillation
 //  A packing: linear pre-ACES colour + alpha history; ACES on writeTexture only
 //  A swirling vortex of rainbow candy clouds with physically-based
 //  volumetric density and optical depth rendering.
@@ -192,8 +192,39 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let starH = hash21(cellId);
     let starPos = vec2<f32>(hash21(cellId + 7.1), hash21(cellId + 3.3)) * 0.6 + 0.2;
     let starD = length(fract(sp) - starPos);
-    let twinkle = 0.75 + 0.25 * sin(time * 3.0 + starH * 40.0);
+    let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+    let twinkle = 1.0 - (0.25 + 0.35 * audio.z) * (0.5 - 0.5 * sin(time * 3.0 + starH * 40.0));
     let stars = step(0.975, starH) * exp(-starD * starD * 90.0) * twinkle;
+
+    // ── Idea 5: Strömgren HII spheres. Sparse hot O-stars on a coarse grid ionise
+    // a sharply bounded sphere of gas: H-alpha emission only where cloud density
+    // exists, brightest at the ionisation front. Bass swells radius and emission.
+    // ── Idea 6: reflection-nebula scatter. Outside the sphere the same starlight is
+    // scattered by the dust column (Idea 2) toward blue.
+    let hp = uv * vec2<f32>(dims.x / dims.y, 1.0) * 5.0;
+    let hc = floor(hp - 0.5); // 2x2 nearest cells
+
+    var hii = vec3<f32>(0.0);
+    var refl = 0.0;
+    for (var oy: i32 = 0; oy <= 1; oy = oy + 1) {
+        for (var ox: i32 = 0; ox <= 1; ox = ox + 1) {
+            let cid = hc + vec2<f32>(f32(ox), f32(oy));
+            let ch = hash21(cid + 19.7);
+            if (ch < 0.72) { continue; }
+            let cpos = cid + vec2<f32>(hash21(cid + 2.9), hash21(cid + 5.3)) * 0.3 + 0.35;
+            let d0 = length(hp - cpos);
+            let d = length(hp - cpos + (q + r) * 0.35);
+            let R = (0.26 + 0.14 * ch) * (1.0 + 0.25 * audio.x);
+            let inside = 1.0 - smoothstep(R * 0.9, R, d);
+            let fd = (d - R * 0.92) / (0.06 * R);
+            let front = exp(-fd * fd);
+            hii += vec3<f32>(1.0, 0.18, 0.28) * (inside * 0.3 + front * 0.8) * (0.1 + 0.9 * cloudDensity);
+            refl += exp(-max(d - R, 0.0) * 5.0) * (1.0 - inside) * (1.0 - smoothstep(0.15, 0.3, d0 - R));
+            hii += vec3<f32>(0.75, 0.85, 1.0) * exp(-d0 * d0 * 900.0) * 2.0;
+        }
+    }
+    hii *= (1.0 + 0.6 * audio.x);
+    let reflCol = vec3<f32>(0.25, 0.45, 1.0) * refl * dust * 0.8;
 
     // Transmitted source color (dust-reddened)
     let transmitted = srcColor * transmittance * dustT;
@@ -201,7 +232,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Volumetric blend
     let blendedColor = inScattered * mix(vec3<f32>(1.0), dustT, 0.5) + transmitted
                      + rimColor * rim * 0.35 * blendStrength
-                     + vec3<f32>(1.0, 0.92, 0.85) * stars * dustT.g * (1.0 - 0.7 * cloudDensity);
+                     + vec3<f32>(1.0, 0.92, 0.85) * stars * dustT.g * (1.0 - 0.7 * cloudDensity)
+                     + (hii * mix(vec3<f32>(1.0), dustT, 0.6) + reflCol) * blendStrength;
     
     // ═══════════════════════════════════════════════════════════════
     //  Feedback Loop for Smoky Trails

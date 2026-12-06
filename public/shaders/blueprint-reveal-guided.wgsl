@@ -6,8 +6,9 @@
 //  Chunks From: blueprint-reveal.wgsl, conv-guided-filter-depth.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-10 — Image Processing & Artistry Enhancer
-//  Upgraded: 2026-11-10
-//  Ideas: hairline thinning by gradient-oriented non-max suppression, outline weight from depth steps; tone hatching from the guided-filtered luma (dark = dense: 45° / cross / interleaved)
+//  Upgraded: 2026-11-10, 2026-12-06
+//  Ideas: hairline thinning by gradient-oriented non-max suppression, outline weight from depth steps; tone hatching from the guided-filtered luma (dark = dense: 45° / cross / interleaved);
+//         dashed construction circle with 15° ticks around the reveal lens; cyanotype wash mottle in the navy ground; bass = pen pressure (line weight)
 //  A packing: display-space (A = guided-filtered colour + confidence; nothing reads C). ACES on the blueprint background + hatch only (grid and pen lines are added after the tone-map); the revealed photo stays LDR
 //  Revealed image (unchanged HEAD behaviour, disclosed 2026-11-10): an 80 % blend to a 7x7 depth-guided mean (a·guide+b, ε 0.001), keeping roughly 23 % of the
 //  source's high-frequency energy. With a flat or absent depth map the guided filter degenerates to a plain 7x7 box mean — by design, not guarded.
@@ -60,6 +61,10 @@ fn sobelGrad(uv: vec2<f32>, res: vec2<f32>) -> vec2<f32> {
     let gx = tl * -1.0 + tr * 1.0 + l * -2.0 + r * 2.0 + bl * -1.0 + br * 1.0;
     let gy = tl * -1.0 + t * -2.0 + tr * -1.0 + bl * 1.0 + b * 2.0 + br * 1.0;
     return vec2<f32>(gx, gy);
+}
+
+fn bpHash(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -156,7 +161,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let ridge = clamp((m0 - max(m1, m2)) / (ridgeTol * m0 + 1e-4) + 1.0, 0.0, 1.0);
     // lineMask is the pen coverage 0..1: it blends toward white AFTER the tone-map, so a
     // strong ridge peaks at 1.0 (HEAD's lines saturated to white too).
-    let lineAmt = ridge * (1.0 - exp(-m0 * edgeStrength * 2.2)) * (1.0 + 0.8 * outline);
+    // Audio (plasmaBuffer[0] only): bass is pen pressure — a bounded weight gain on the ink line.
+    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let lineAmt = ridge * (1.0 - exp(-m0 * edgeStrength * 2.2 * (1.0 + 0.6 * bass))) * (1.0 + 0.8 * outline);
     let lineMask = clamp(lineAmt * LINE_GAIN, 0.0, 1.0);
 
     // ── Idea 2: tone hatching on the blueprint side (dark = dense) ──
@@ -182,7 +189,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Tone-mapped layer = background + hatch. Background is set PRE-ACES so it lands on HEAD's
     // navy (0.05, 0.105, 0.40) after the tone-map.
-    var blueprint = aces(max(vec3(0.054, 0.088, 0.27) + vec3(0.45, 0.70, 1.0) * (hatch * (0.14 + 0.10 * dark)), vec3<f32>(0.0)));
+    // ── Idea 4: cyanotype wash mottle ──
+    // A real blueprint sheet is never an even navy: the ferric wash dries in soft blotches and
+    // streaks. Static two-scale value noise modulates the ground density (pre-ACES, ±~18 %).
+    let mp = pxy / 90.0;
+    let mi = floor(mp); let mf = fract(mp); let mu = mf * mf * (3.0 - 2.0 * mf);
+    let mn = mix(mix(bpHash(mi), bpHash(mi + vec2(1.0, 0.0)), mu.x),
+                 mix(bpHash(mi + vec2(0.0, 1.0)), bpHash(mi + vec2(1.0, 1.0)), mu.x), mu.y);
+    let sp = pxy * vec2<f32>(1.0 / 300.0, 1.0 / 18.0);
+    let si = floor(sp); let sf = fract(sp); let su = sf * sf * (3.0 - 2.0 * sf);
+    let streak = mix(mix(bpHash(si + 17.0), bpHash(si + vec2(18.0, 17.0)), su.x),
+                     mix(bpHash(si + vec2(17.0, 18.0)), bpHash(si + vec2(18.0, 18.0)), su.x), su.y);
+    let mottle = 1.0 + 0.30 * (mn - 0.5) + 0.12 * (streak - 0.5);
+    var blueprint = aces(max(vec3(0.054, 0.088, 0.27) * mottle + vec3(0.45, 0.70, 1.0) * (hatch * (0.14 + 0.10 * dark)), vec3<f32>(0.0)));
 
     // Grid Overlay — added AFTER the tone-map so a grid line at default opacity keeps HEAD's
     // (0.20, 0.25, 0.55) instead of being lifted by ACES.
@@ -196,7 +215,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     blueprint = mix(blueprint, vec3<f32>(1.0), lineMask);
 
     // Revealed image uses guided-filtered color
-    let finalColor = mix(blueprint, filteredColor, revealMask);
+    var finalColor = mix(blueprint, filteredColor, revealMask);
+
+    // ── Idea 3: construction circle ──
+    // The draftsman lays out the lens before inking it: a thin dashed pencil circle at the
+    // middle of the soft reveal edge, with short radial ticks every 15° just outside it.
+    let rC = radius + softness * 0.5;
+    let pxR = 1.0 / resolution.y;
+    let ang = atan2(distVec.y, distVec.x);
+    let dashPh = fract(ang * rC / (14.0 * pxR) );
+    let dash = step(0.38, dashPh);
+    let ring = (1.0 - smoothstep(0.6 * pxR, 1.6 * pxR, abs(dist - rC))) * dash;
+    let tickPh = abs(fract(ang / 0.2617994 + 0.5) - 0.5) * 0.2617994 * dist;
+    let tick = (1.0 - smoothstep(0.6 * pxR, 1.5 * pxR, tickPh))
+             * step(rC + 2.0 * pxR, dist) * step(dist, rC + 9.0 * pxR);
+    let construct = clamp(max(ring, tick), 0.0, 1.0) * 0.7;
+    finalColor = mix(finalColor, vec3<f32>(0.80, 0.88, 1.0), construct);
 
     // Alpha: confidence-modulated blueprint intensity
     let alpha = clamp(mix(0.85, 1.0, confidence * revealMask + (1.0 - revealMask) * 0.5), 0.0, 1.0);

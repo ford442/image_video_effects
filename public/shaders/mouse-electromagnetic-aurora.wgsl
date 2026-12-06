@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, field-simulation, chromatic, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05; 2026-11-19
-//  Ideas: LIC field lines; aurora curtains from |B|; anchored counter-charges; E×B shear; Coulomb equipotentials
+//  Upgraded: 2026-10-05; 2026-11-19, 2026-12-06
+//  Ideas: LIC field lines; aurora curtains from |B|; anchored counter-charges; E×B shear; Coulomb equipotentials; oxygen-red crown (bass substorm); e/m dispersion fringes (treble)
 //  A packing: ACES display RGBA; texel (0,0) = (prevMouse.xy, prevTime, 1), texel (1,0) = (smoothed velocity.xy, 0, 1) — exact C loads
 // ═══════════════════════════════════════════════════════════════════
 //  The mouse acts as a moving electric charge generating EM fields.
@@ -108,6 +108,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let fieldVis = u.zoom_params.y;
   let distortionStrength = u.zoom_params.z * 0.15;
   let colorRotation = u.zoom_params.w * 3.14159;
+  // Audio: plasmaBuffer[0].xyz = bass / mids / treble, bounded to [0,1]; used only inside Ideas 6 and 7.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
 
   // Floor fix: velocity from real dt (HEAD assumed 60 fps) and EMA-smoothed.
   // State lives in A texels (0,0)/(1,0) and is read back with exact C loads.
@@ -158,15 +160,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // UV displacement along electric field
   let displacedUV = clamp(uv + fieldDir * distortionStrength * smoothstep(0.0, 2.0, fieldMag), vec2<f32>(0.0), vec2<f32>(1.0));
 
-  // Sample image
-  let baseColor = textureSampleLevel(readTexture, u_sampler, displacedUV, 0.0).rgb;
+  // ── Idea 7: e/m dispersion fringes ───────────────────────────────
+  // Each channel is a particle species with its own charge/mass: the same E push
+  // is applied with gain 1+k (R), 1 (G), 1-k (B), so warped edges split into
+  // red/blue fringes along E. Treble widens the spread (bounded).
+  let emK = 0.18 + 0.12 * audio.z;
+  let dispUV = fieldDir * distortionStrength * smoothstep(0.0, 2.0, fieldMag);
+  let uvRd = clamp(uv + dispUV * (1.0 + emK), vec2<f32>(0.0), vec2<f32>(1.0));
+  let uvBd = clamp(uv + dispUV * (1.0 - emK), vec2<f32>(0.0), vec2<f32>(1.0));
+  let baseColor = vec3<f32>(
+    textureSampleLevel(readTexture, u_sampler, uvRd, 0.0).r,
+    textureSampleLevel(readTexture, u_sampler, displacedUV, 0.0).g,
+    textureSampleLevel(readTexture, u_sampler, uvBd, 0.0).b);
 
   // Hue rotation from magnetic field
   let hueRot = totalB * colorRotation * 0.5;
   let color = hueShift(baseColor, hueRot);
 
   // Field line overlay: cyan/gold based on field direction
-  let fieldColor = mix(vec3<f32>(0.0, 0.6, 1.0), vec3<f32>(1.0, 0.8, 0.0), atan2(fieldDirA.y, fieldDirA.x) * 0.159 + 0.5);
+  let fieldColor = mix(vec3<f32>(0.0, 0.6, 1.0), vec3<f32>(1.0, 0.8, 0.0), 0.5 + 0.5 * fieldDirA.y);  // rescue: HEAD's atan2*0.159+0.5 wrapped 0|1 at ±pi (hard seam left of the charge); 0.5+0.5*sin(angle) is continuous
   var finalColor = mix(color, fieldColor, streamline * 0.4);
 
   // Idea 2: aurora curtains — |B| sampled above the pixel so glow hangs down
@@ -177,20 +189,37 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let drift = vec2<f32>(-fieldDirA.y, fieldDirA.x) * sign(totalB);
   var curtain = 0.0;
   var signAcc = 0.0;
+  var crownH = 0.0;   // Idea 6: weighted probe height (0 = lower border, 1 = top probe)
+  var crownW = 0.0;
+  // Idea 6: bass = substorm — the curtain probes reach higher (bounded)
+  let probeStep = 0.045 * (1.0 + 0.6 * audio.x);
   for (var k: i32 = 0; k < 5; k = k + 1) {
     let fk = f32(k);
-    let probe = uvA - vec2<f32>(0.0, fk * 0.045) + drift * fk * 0.028;
+    let probe = uvA - vec2<f32>(0.0, fk * probeStep) + drift * fk * 0.028;
     let bk = magneticField(probe, mouseA, mouseVelA, chargeStrength);
     let bSoft = abs(bk) / (abs(bk) + 10.0);
     let fall = 1.0 - fk * 0.17;
     curtain = max(curtain, bSoft * fall);
     signAcc = signAcc + bk * fall;
+    crownH = crownH + bSoft * fall * fk * 0.25;
+    crownW = crownW + bSoft * fall;
   }
   let xa = uv.x * aspect;
   let rays = 0.5 + 0.5 * sin(xa * 55.0 + 2.5 * sin(xa * 6.0 + time * 0.6) + time * 0.4);
   let ribbon = smoothstep(0.25, 1.0, rays) * (0.65 + 0.35 * sin(xa * 9.0 - time * 0.9));
   let auroraCol = select(vec3<f32>(0.75, 0.3, 1.0), vec3<f32>(0.25, 1.0, 0.55), signAcc >= 0.0);
-  finalColor = finalColor + auroraCol * curtain * ribbon * fieldVis * 0.9;
+  // ── Idea 6: oxygen-red crown ─────────────────────────────────────
+  // Colour by height inside the curtain, as in a real aurora. The curtain hangs
+  // down from the B source: near the source (top, hRel ~ 0) is the 630 nm red
+  // crown, the body is green 557.7 nm (violet for B<0), and the lowest fringe
+  // (hRel ~ 1) gets a thin N2 pink hem.
+  let hRel = clamp(crownH / max(crownW, 1e-4), 0.0, 1.0);
+  let crownMix = 1.0 - smoothstep(0.1, 0.45, hRel);
+  let hem = smoothstep(0.75, 0.95, hRel) * 0.6;
+  var curtainCol = mix(auroraCol, vec3<f32>(1.0, 0.18, 0.12), crownMix);
+  curtainCol = mix(curtainCol, vec3<f32>(1.0, 0.45, 0.75), hem);
+  let substorm = 1.0 + 0.7 * audio.x;
+  finalColor = finalColor + curtainCol * curtain * ribbon * fieldVis * 0.9 * substorm;
 
   // Boost near mouse
   let mouseDist = length(uvA - mouseA);
