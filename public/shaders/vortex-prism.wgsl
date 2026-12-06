@@ -3,8 +3,8 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05
-//  Ideas: continuous 7-tap spectrum fan; Rankine core (smoothness = core radius); shear caustics
+//  Upgraded: 2026-10-05, 2026-12-06
+//  Ideas: continuous 7-tap spectrum fan; Rankine core (smoothness = core radius); shear caustics; free-surface dimple; reversed secondary bow
 //  A packing: ACES display RGBA
 //
 //  Twisting vortex effect that separates colors prismatically with physical deformation.
@@ -129,6 +129,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let shearN = abs(dProfile) * dist;
     let shearGain = smoothstep(0.3, 3.0, abs(twistAmount));
 
+    // ── Idea: free-surface dimple. The eye magnifies; outside the falloff nothing moves.
+    d = d * (1.0 - 0.16 * falloff);
+
     // Calculate distortion magnitude
     let distortionMag = calculatePrismaticDistortion(falloff, twistAmount, prismStrength);
 
@@ -161,9 +164,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         caustic += resp * smoothstep(0.75, 1.05, shearK) * smoothstep(0.45, 1.0, tapLuma);
     }
     let invSum = vec3<f32>(1.0) / max(respSum, vec3<f32>(1e-4));
-    let fanColor = fanRGB * invSum;
+    var fanColor = fanRGB * invSum;
     let fanAlpha = fanA * invSum;
     caustic = caustic * invSum * shearGain;
+
+    // ── Idea: reversed secondary bow. Three taps, wider, colors run backward.
+    // The gap between the bows darkens (Alexander's band).
+    var bow = vec3<f32>(0.0);
+    var bowSum = vec3<f32>(0.0);
+    for (var s = 0; s < 3; s++) {
+        let lambda2 = 1.0 - f32(s) / 2.0;
+        let fanK2 = 1.0 + prismStrength * (2.0 * lambda2 - 1.0) * 2.15;
+        var d2 = rotate(d, twistAngle * fanK2);
+        d2.x = d2.x / aspect;
+        let tap2 = textureSampleLevel(readTexture, u_sampler, center + d2, 0.0);
+        let resp2 = spectralResponse(lambda2);
+        bow += tap2.rgb * resp2;
+        bowSum += resp2;
+    }
+    let bowColor = bow / max(bowSum, vec3<f32>(1e-4));
+    let band = smoothstep(0.55, 0.90, shearN) * (1.0 - smoothstep(0.90, 1.35, shearN));
+    fanColor = fanColor * (1.0 - band * shearGain * 0.28) + bowColor * 0.22 * shearGain;
 
     // Calculate per-channel alphas with wavelength physics
     let alphaR = calculatePrismaticAlpha(fanAlpha.r, distortionMag, 0);

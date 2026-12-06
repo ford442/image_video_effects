@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-11-19
-//  Ideas: torn-paper curl; fiber pull; void parallax
+//  Upgraded: 2026-05-23, 2026-11-19, 2026-12-06
+//  Ideas: torn-paper curl; fiber pull; void parallax; charred inner lip and ash lip; fiber bridges across the void
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -59,37 +59,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let borderWidth = u.zoom_params.z * 0.05 * (1.0 + treble * 0.6);
     let staticAmt = u.zoom_params.w;
 
-    // ── Spring-damper tear center (extraBuffer[133..136]) ─────────────
-    // [0..4] reserved, [5..132] engine FFT — shader state lives at 133+.
-    // [133..134] = eased position (uv space), [135..136] = velocity,
-    // [137] = initialized flag.
-    // Raw mouse stays the spring target; the tear drifts with menace
-    // instead of snapping to the cursor.
-    let rawMouse = u.zoom_config.yz;
-    var tearPos = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-    var tearVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    // The explicit flag keeps the valid top-left pointer distinct from an
-    // uninitialized buffer.
-    let springInitialized = extraBuffer[137] > 0.5;
-    if (!springInitialized) {
-        tearPos = rawMouse;
-        tearVel = vec2<f32>(0.0);
-    }
-    // Critically damped spring (fixed 60 Hz step, ~2.5 Hz settle).
-    let springDt = 1.0 / 60.0;
-    let springOmega = 2.0 * PI * 2.5;
-    let springExp = exp(-springOmega * springDt);
-    let springX = tearPos - rawMouse;
-    let springTemp = (tearVel + springOmega * springX) * springDt;
-    tearPos = rawMouse + (springX + springTemp) * springExp;
-    tearVel = (tearVel - springOmega * springTemp) * springExp;
-    if (global_id.x == 0u && global_id.y == 0u) {
-        extraBuffer[133] = tearPos.x;
-        extraBuffer[134] = tearPos.y;
-        extraBuffer[135] = tearVel.x;
-        extraBuffer[136] = tearVel.y;
-        extraBuffer[137] = 1.0;
-    }
+    // Rescue: the spring in extraBuffer[133..137] was wiped every frame
+    // (the engine rewrites all 256 floats), so the tear already sat on the
+    // raw pointer. Pinned there; no dead write.
+    let tearPos = u.zoom_config.yz;
 
     let aspectRatio = resolution.x / resolution.y;
     let uv_c = vec2<f32>(uv.x * aspectRatio, uv.y);
@@ -103,9 +76,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // FFT bin so different wedges of the rim writhe to different
     // frequencies.
     let sector = u32((angle + PI) / TAU * 8.0) % 8u;
-    let sectorVoice = plasmaBuffer[sector + 1u].x * 0.3;
-    // Treble bins 5-8 flicker the burn color per sector.
-    let sectorTreble = plasmaBuffer[5u + (sector % 4u)].x;
+    // Rescue: plasmaBuffer[1..] is never uploaded. Wedges take bass and
+    // treble, shaped around the circle, plus the live FFT bin.
+    let sectorWave = 0.5 + 0.5 * sin(f32(sector) * 1.7 + time * 0.35);
+    let fft = extraBuffer[5u + sector * 16u];
+    let sectorVoice = bass * sectorWave * 0.85 + fft * 0.5;
+    let sectorTreble = (0.25 + treble) * sectorWave;
 
     let noiseBase = valueNoise2D(vec2<f32>(angle * 3.0, time * 0.5)) * 0.5 +
                     valueNoise2D(vec2<f32>(angle * 10.0, time * 2.0)) * 0.5;
@@ -139,7 +115,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea 3: void parallax ─────────────────────────────────────
     // The hole looks through to a slightly enlarged copy. Static Noise
     // still scales the hash that is mixed over that copy.
-    let staticNoise = hash21(uv * 100.0 + time);
+    // Rescue: raw time re-rolled the void snow every frame. Hold each draw.
+    let staticNoise = hash21(uv * 100.0 + floor(time * 4.0));
     let through = tearPos + (uv - tearPos) * 1.12;
     let distUV = clamp(through + vec2<f32>(staticNoise * 0.05), vec2<f32>(0.0), vec2<f32>(1.0));
     let distortedSample = textureSampleLevel(readTexture, u_sampler, distUV, 0.0);
@@ -149,7 +126,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Border region (burning edge with per-sector treble flicker)
     let borderFactor = clamp((dist - currentRadius) / max(borderWidth, 0.0001), 0.0, 1.0);
-    let burnColor = vec3<f32>(1.0, 0.4, 0.1) * (2.0 + treble * 1.5) * (0.6 + sectorTreble * 0.9);
+    // ── Idea: ash on the outer lip. The orange burn stays; the outer half pales.
+    let burnCore = vec3<f32>(1.0, 0.4, 0.1) * (2.0 + treble * 1.5) * (0.6 + sectorTreble * 0.9);
+    let burnColor = mix(burnCore, vec3<f32>(0.80, 0.76, 0.68), smoothstep(0.62, 1.0, borderFactor) * 0.8);
     let borderColor = mix(burnColor, baseRGB, borderFactor);
 
     let inVoid = dist < currentRadius;
@@ -191,11 +170,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     finalRGB = select(finalRGB, riftBorderColor, riftBorderMask > 0.5);
     finalRGB = select(finalRGB, voidColor, riftVoidMask > 0.5);
 
+    // ── Idea: fiber bridges. Bins that still hold draw a strand of the photo
+    // across the hole, stretched thin toward the middle.
+    let strandFreq = 5.0 + jaggedness * 3.0;
+    let strand = 1.0 - smoothstep(0.06, 0.16, abs(fract((angle + PI) * strandFreq) - 0.5));
+    let bridge = fiber * strand * select(0.0, 0.25 + 0.70 * (dist / max(currentRadius, 1e-4)), inVoid) * (1.0 - riftVoidMask);
+    finalRGB = mix(finalRGB, baseRGB, clamp(bridge, 0.0, 1.0));
+
+    // ── Idea: charred inner lip. Just inside the hole the paper is blackened.
+    let charLip = select(0.0, 1.0, inVoid) * (1.0 - riftVoidMask)
+                * (1.0 - smoothstep(0.0, max(borderWidth * 4.0, 0.012), currentRadius - dist));
+    finalRGB = mix(finalRGB, finalRGB * vec3<f32>(0.08, 0.03, 0.02), charLip * 0.9);
+
     // Meaningful alpha: encodes whether pixel is torn, plus base alpha
     let edgeProx = max(1.0 - smoothstep(0.0, borderWidth * 2.0, abs(dist - currentRadius)), riftEdgeProx);
     let voidMask = max(select(0.0, 1.0, inVoid), riftVoidMask);
     let borderMask = max(select(0.0, 1.0, inBorder), riftBorderMask);
-    let alpha = clamp(baseA * 0.4 + voidMask * 0.4 + borderMask * 0.6 + edgeProx * 0.3 + bass * 0.1, 0.0, 1.0);
+    let alpha = clamp(baseA * 0.4 + voidMask * 0.4 + borderMask * 0.6 + edgeProx * 0.3 + bass * 0.1 + bridge * 0.25 + charLip * 0.15, 0.0, 1.0);
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     let display = aces(finalRGB);
