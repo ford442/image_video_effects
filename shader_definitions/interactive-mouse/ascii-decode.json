@@ -6,7 +6,7 @@
     "mouse-driven",
     "upgraded-rgba"
   ],
-  "description": "Renders the view as a digital ASCII matrix. Mouse movement acts as a decoding lens.",
+  "description": "Renders the view as a digital ASCII matrix. Mouse movement acts as a decoding lens. Rain streams carry a fading tail of mutating glyphs, and cells scramble through wrong glyphs around the decode window before they resolve.",
   "params": [
     {
       "id": "gridSize",

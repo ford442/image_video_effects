@@ -52,7 +52,7 @@
       "mouse-driven",
       "upgraded-rgba"
     ],
-    "description": "Renders the view as a digital ASCII matrix. Mouse movement acts as a decoding lens.",
+    "description": "Renders the view as a digital ASCII matrix. Mouse movement acts as a decoding lens. Rain streams carry a fading tail of mutating glyphs, and cells scramble through wrong glyphs around the decode window before they resolve.",
     "params": [
       {
         "id": "gridSize",
@@ -3747,7 +3747,7 @@
     "id": "impasto-swirl",
     "name": "Impasto Swirl",
     "url": "shaders/impasto-swirl.wgsl",
-    "description": "Wet oil paint the pointer stirs into a swirl. The stroke thickens under the knife, dries back toward the photo, catches a ridge from the stored thickness, and beads at the brush lip.",
+    "description": "Wet oil paint the pointer stirs into a swirl. The stroke thickens under the knife, dries back toward the photo, catches a ridge from the stored thickness, and beads at the brush lip. Pigments mix the way paint does, raised paint casts a shadow on the canvas, and a linen weave shows through thin paint.",
     "params": [
       {
         "id": "brush",
@@ -9412,7 +9412,7 @@
     "id": "quantized-ripples",
     "name": "Haptic Ripple Field",
     "url": "shaders/quantized-ripples.wgsl",
-    "description": "Piezo-inspired ripple interference field with velocity-sensitive impulse strength, blended damping models, rough touch-texture modulation, and quantized color bands.",
+    "description": "Piezo-inspired ripple interference field with velocity-sensitive impulse strength, blended damping models, rough touch-texture modulation, and quantized color bands. Ring crests are cel-lit in five bands and each tap presses a flat dimple into the surface.",
     "params": [
       {
         "id": "stiffness",

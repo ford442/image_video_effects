@@ -4,9 +4,10 @@
 //  Features: time-freeze, chromatic-explosion, mouse-driven, temporal, upgraded-rgba
 //  Complexity: High
 //  Chunks From: chronos-brush.wgsl, mouse-chromatic-explosion.wgsl
-//  Upgraded: 2026-11-01
-//  Ideas: rim prism on the thawing edge; rim thaw after Decay
-//  A packing: raw freeze RGBA (rgb frozen photo, a coverage). ACES on writeTexture only.
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: rim prism on the thawing edge; rim thaw after Decay; meltwater meniscus on the thawing edge (§12.2D surface tension); freeze depth under dwell (§12.2C dwell pressure)
+//  REPAIR: prism swirl built in aspect-corrected space (was skewed radial/tangential on wide frames); straight-alpha freeze (rim and tail were up to 14 % dark); frozen taps outside the stroke fall back to live (a quarter of the tail had a dead R or B channel); texel-centre uv
+//  A packing: raw freeze RGBA (rgb frozen photo, a coverage; a may exceed 1 = freeze depth, cap 4). ACES on writeTexture only.
 // ═══════════════════════════════════════════════════════════════════
 //  A time-freeze painting brush where frozen regions explode with
 //  chromatic dispersion. The frozen canvas becomes a prism: RGB
@@ -27,13 +28,20 @@ fn frozenAt(sampleUV: vec2<f32>, res: vec2<f32>) -> vec4<f32> {
   return textureLoad(dataTextureC, texel, 0);
 }
 
-fn prismDisplace(uv: vec2<f32>, mousePos: vec2<f32>, wavelengthOffset: f32, strength: f32) -> vec2<f32> {
-    let toMouse = uv - mousePos;
+// REPAIR: the swirl is built in aspect-corrected space and mapped back to uv. HEAD took the
+// perpendicular in uv, so on a wide frame it was radial off the axes. The deflection carries
+// `aspect` so the pixel displacement at the four axis points equals the old one; a square frame
+// is unchanged.
+fn prismDisplace(uv: vec2<f32>, mousePos: vec2<f32>, wavelengthOffset: f32, strength: f32, aspect: f32) -> vec2<f32> {
+    let toMouse = (uv - mousePos) * vec2<f32>(aspect, 1.0);
     let dist = length(toMouse);
-    let prismAngle = atan2(toMouse.y, toMouse.x);
-    let deflection = wavelengthOffset * strength / max(dist, 0.02);
-    let perpendicular = vec2<f32>(-sin(prismAngle), cos(prismAngle));
-    return uv + perpendicular * deflection;
+    let deflection = wavelengthOffset * strength * aspect / max(dist, 0.02);
+    let perpendicular = vec2<f32>(-toMouse.y, toMouse.x) / max(dist, 0.0001);
+    return uv + perpendicular * deflection / vec2<f32>(aspect, 1.0);
+}
+
+fn coverAt(c: vec2<i32>, dims: vec2<i32>) -> f32 {
+    return min(textureLoad(dataTextureC, clamp(c, vec2<i32>(0), dims - vec2<i32>(1)), 0).a, 1.0);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -41,7 +49,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let res = u.config.zw;
     if (f32(gid.x) >= res.x || f32(gid.y) >= res.y) { return; }
     let coord = vec2<i32>(gid.xy);
-    let uv = vec2<f32>(gid.xy) / res;
+    let uv = (vec2<f32>(gid.xy) + 0.5) / res;  // REPAIR: texel centre
     let aspect = res.x / res.y;
     let time = u.config.x;
 
@@ -61,7 +69,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dist = length(distVec);
 
     let brushSoftness = smoothstep(brushSize, brushSize * 0.5, dist) * select(0.0, 1.0, mouseDown) * step(dist, brushSize);
-    canvasState = mix(canvasState, vec4<f32>(currentFrame.rgb, 1.0), brushSoftness);
+    // REPAIR: straight alpha. HEAD blended the frozen rgb from the empty (black) canvas by the soft
+    // mask, so a rim pixel stored `soft * frame` under coverage `soft`. An empty pixel now takes
+    // the frame as it is; a full pixel keeps HEAD's blend.
+    let prevCover = min(canvasState.a, 1.0);
+    let fresh = brushSoftness / max(brushSoftness + prevCover * (1.0 - brushSoftness), 0.001);
+    let coverNow = canvasState.a + max(1.0 - canvasState.a, 0.0) * brushSoftness;
+    // ── Idea 4: freeze depth under dwell. Coverage keeps rising past 1 (cap 4) while the brush
+    // stays on a pixel; Decay and the rim thaw spend that depth first, so a slow stroke or a held
+    // click leaves a long tapered tail and a fast flick stays thin. No velocity state is read.
+    let depthNow = coverNow + brushSoftness * brushSoftness * 0.12 * (4.0 - coverNow);
+    canvasState = vec4<f32>(mix(canvasState.rgb, currentFrame.rgb, fresh), depthNow);
 
     let heldAlpha = canvasState.a * mix(0.9, 1.0, decay);
     // ── Idea 2: the rim thaws first. Decay still holds the stroke.
@@ -73,11 +91,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mixFactor = smoothstep(0.0, 1.0, canvasState.a);
     let edgeMask = rim;
 
+    // ── Idea 3: meltwater meniscus. Where the freeze melts, the slope of its coverage bends the
+    // picture like the edge of a water drop: both the frozen and the live taps are pulled along
+    // the slope of last frame's coverage. Prism Strength sets how far, so the slider stays live.
+    let dims = vec2<i32>(res);
+    let slope = vec2<f32>(
+      coverAt(coord + vec2<i32>(1, 0), dims) - coverAt(coord + vec2<i32>(-1, 0), dims),
+      coverAt(coord + vec2<i32>(0, 1), dims) - coverAt(coord + vec2<i32>(0, -1), dims)) * 0.5;
+    let meniscus = vec2<f32>(slope.x / aspect, slope.y) * res.y * (prismStrength * 0.024);
+
     // ── Idea 1: prism follows the thawing rim. The frozen interior keeps a smaller share.
     let prismAmt = prismStrength * mix(mixFactor * 0.22, 1.0, rim);
-    let rUV = prismDisplace(uv, mouse, -1.0 * dispersion, prismAmt);
-    let gUV = prismDisplace(uv, mouse, 0.0, prismAmt);
-    let bUV = prismDisplace(uv, mouse, 1.0 * dispersion, prismAmt);
+    let rUV = prismDisplace(uv, mouse, -1.0 * dispersion, prismAmt, aspect);
+    let gUV = prismDisplace(uv, mouse, 0.0, prismAmt, aspect);
+    let bUV = prismDisplace(uv, mouse, 1.0 * dispersion, prismAmt, aspect);
 
     // Ripple chromatic shockwaves through frozen canvas
     let rippleCount = min(u32(u.config.y), 50u);
@@ -103,13 +130,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let intensity = select(1.0, 2.5, mouseDown);
 
-    let frozenR = frozenAt(clamp(rUV + rOffset * intensity, vec2<f32>(0.0), vec2<f32>(1.0)), res).r;
-    let frozenG = frozenAt(clamp(gUV + gOffset * intensity, vec2<f32>(0.0), vec2<f32>(1.0)), res).g;
-    let frozenB = frozenAt(clamp(bUV + bOffset * intensity, vec2<f32>(0.0), vec2<f32>(1.0)), res).b;
+    let rTap = clamp(rUV + rOffset * intensity + meniscus, vec2<f32>(0.0), vec2<f32>(1.0));
+    let gTap = clamp(gUV + gOffset * intensity + meniscus, vec2<f32>(0.0), vec2<f32>(1.0));
+    let bTap = clamp(bUV + bOffset * intensity + meniscus, vec2<f32>(0.0), vec2<f32>(1.0));
 
-    let liveR = textureSampleLevel(readTexture, u_sampler, clamp(rUV + rOffset * intensity, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
-    let liveG = textureSampleLevel(readTexture, u_sampler, clamp(gUV + gOffset * intensity, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).g;
-    let liveB = textureSampleLevel(readTexture, u_sampler, clamp(bUV + bOffset * intensity, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+    let liveR = textureSampleLevel(readTexture, u_sampler, rTap, 0.0).r;
+    let liveG = textureSampleLevel(readTexture, u_sampler, gTap, 0.0).g;
+    let liveB = textureSampleLevel(readTexture, u_sampler, bTap, 0.0).b;
+
+    // REPAIR: a frozen tap that the prism pushes outside the stroke used to read the empty canvas
+    // (rgb 0) and drop that channel to black (20-25 % of the thawing tail on HEAD, in a static
+    // scene where frozen must equal live). The tap now falls back to the live pixel in proportion
+    // to its own coverage.
+    let fzR = frozenAt(rTap, res);
+    let fzG = frozenAt(gTap, res);
+    let fzB = frozenAt(bTap, res);
+    let frozenR = mix(liveR, fzR.r, smoothstep(0.0, 1.0, fzR.a));
+    let frozenG = mix(liveG, fzG.g, smoothstep(0.0, 1.0, fzG.a));
+    let frozenB = mix(liveB, fzB.b, smoothstep(0.0, 1.0, fzB.a));
 
     var color = mix(vec3<f32>(liveR, liveG, liveB), vec3<f32>(frozenR, frozenG, frozenB), mixFactor);
 

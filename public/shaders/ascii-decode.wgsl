@@ -2,8 +2,9 @@
 //  ascii-decode
 //  Category: stylize
 //  Features: mouse-driven, upgraded-rgba, depth-aware
-//  Upgraded: 2026-11-01 (was 2026-03-22)
-//  Ideas: falling column head; cell gutter; decode rim
+//  Upgraded: 2026-11-01 (was 2026-03-22), 2026-12-06
+//  Ideas: falling column head; cell gutter; decode rim; stream tail with in-place glyph mutation; decode scramble halo (cells flip through wrong glyphs before they decode)
+//  REPAIR: a head over a highlight no longer turns its block glyph into an empty cell (the shift wrapped 6 -> 0)
 //  A packing: ACES display RGBA (C holds a little matrix green)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -15,6 +16,27 @@ fn get_luminance(color: vec3<f32>) -> f32 {
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// pcg3d / u32ToUnit / hashCell31 copied verbatim from _std/_std_hash.wgsl (integer lattice hash, no sin()).
+fn pcg3d(v_in: vec3<u32>) -> vec3<u32> {
+  var v = v_in * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v = v ^ (v >> vec3<u32>(16u));
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return v;
+}
+
+fn u32ToUnit(x: u32) -> f32 {
+  return f32(x >> 8u) * (1.0 / 16777216.0);
+}
+
+fn hashCell31(c: vec3<i32>) -> f32 {
+  return u32ToUnit(pcg3d(bitcast<vec3<u32>>(c)).x);
 }
 
 fn character(uv: vec2<f32>, char_index: i32) -> f32 {
@@ -96,8 +118,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rowDist = min(rowDelta, abs(rows - rowDelta));
     let head = smoothstep(2.4, 0.0, rowDist);
     if (columnOn > 0.5 && head > 0.35) {
-        charIdx = (charIdx + 1) % 7;
+        // REPAIR: HEAD wrapped 6 -> 0 here, so a head over a highlight became an empty cell.
+        charIdx = min(charIdx + 1, 6);
         texColor = texColor * (1.0 + head * 0.5);
+    }
+
+    // ── Idea 4: stream tail ──────────────────────────────────────────
+    // A stream has a head and a tail that fades behind it (up the column); the
+    // head above is symmetric. `behind` is 0 at the head and grows upward, so the
+    // cells ahead of the head are far "behind" and stay dark. Tail glyphs light
+    // even over a dark photo, and re-roll in place at a stepped 2.5 Hz.
+    let behind = fract((headRow - cellID.y) / rows) * rows;
+    let tailLen = rows * mix(0.3, 0.8, fract(colHash * 37.7));
+    let tail = pow(clamp(1.0 - behind / tailLen, 0.0, 1.0), 2.0) * columnOn;
+    let cellI = vec2<i32>(i32(cellID.x), i32(cellID.y));
+    if (tail > 0.06) {
+        let mutStep = i32(floor(u.config.x * 2.5 + u32ToUnit(pcg3d(bitcast<vec3<u32>>(vec3<i32>(cellI, -7))).x) * 8.0));
+        charIdx = max(charIdx, 1 + i32(hashCell31(vec3<i32>(cellI, mutStep)) * 4.99));
+    }
+
+    // ── Idea 5: decode scramble halo ─────────────────────────────────
+    // Decoding is not instant: cells near the decode window flip through wrong glyphs
+    // (stepped 4 Hz, per-cell phase and order) before they give way to the photo.
+    // The window is measured at the cell centre, so a whole cell flips, not half a glyph.
+    let cellDist = length((sampleUV - u.zoom_config.yz) * vec2<f32>(aspect, 1.0));
+    let scrambleP = 0.6 * (1.0 - smoothstep(0.0, 0.18, max(cellDist - decodeRadius, 0.0)));
+    var scrambled = 0.0;
+    if (scrambleP > 0.0) {
+        let order = pcg3d(bitcast<vec3<u32>>(vec3<i32>(cellI, 91)));   // .x = which cells flip first, .y = their phase
+        scrambled = step(u32ToUnit(order.x), scrambleP);
+        if (scrambled > 0.5) {
+            let scrStep = i32(floor(u.config.x * 4.0 + u32ToUnit(order.y) * 8.0));
+            charIdx = 1 + i32(hashCell31(vec3<i32>(cellI, scrStep * 3 + 17)) * 5.99);
+        }
     }
 
     let shape = character(cellUV, charIdx);
@@ -107,8 +160,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let cellEdge = min(min(cellUV.x, 1.0 - cellUV.x), min(cellUV.y, 1.0 - cellUV.y));
     let gutter = smoothstep(0.0, 0.07, cellEdge);
 
-    var matrixColor = vec3<f32>(0.0, 1.0, 0.2) * shape * lum * gutter;
+    let inkLum = max(max(lum, tail * 0.8), scrambled * 0.55);   // Ideas 4 and 5 light cells the photo leaves dark
+    var matrixColor = vec3<f32>(0.0, 1.0, 0.2) * shape * inkLum * gutter;
     matrixColor += vec3<f32>(0.55, 1.0, 0.72) * shape * gutter * head * columnOn;
+    matrixColor += vec3<f32>(0.55, 1.0, 0.72) * shape * gutter * scrambled * 0.3;
 
     // Mouse Interaction
     var mousePos = u.zoom_config.yz;

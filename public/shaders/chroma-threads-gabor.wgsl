@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: chroma-threads, gabor-texture-analysis, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15
-//  Ideas: grain-following nudge; filament core
+//  Upgraded: 2026-11-15, 2026-12-06
+//  Ideas: grain-following nudge; filament core; ply twist on a lit cord; weft weight follows the tone
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -86,8 +86,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let offsetG = offset;
     let offsetB = offset * (1.0 - split * 10.0);
 
-    let threadPattern = abs(fract(uv.y * density) - 0.5) * 2.0;
-    let mask = smoothstep(0.9, 0.6, threadPattern);
+    // Signed across-thread coordinate: -1 = upper edge, 0 = centreline, +1 = lower edge (row 0 is the top).
+    let sAcross = (fract(uv.y * density) - 0.5) * 2.0;
+    let threadPattern = abs(sAcross);
 
     let uvR = clamp(vec2<f32>(uv.x - offsetR, uv.y) + grain, vec2<f32>(0.0), vec2<f32>(1.0));
     let uvG = clamp(vec2<f32>(uv.x - offsetG, uv.y) + grain, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -96,6 +97,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let r = textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r;
     let gSample = textureSampleLevel(readTexture, u_sampler, uvG, 0.0);
     let b = textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b;
+
+    // ── Idea 4: weft weight follows the tone ──
+    // The thread width edges (0.9 / 0.6, HEAD's constants) slide with the luma of the very sample the colour uses:
+    // highlights fatten the thread, shadows thin it, so the picture is woven into the thread weight. 0.42 is about
+    // the mean tone of a photograph, where the edges are HEAD's (the dark test scene averages 0.33, so it runs a little thin).
+    let toneL = dot(vec3<f32>(r, gSample.g, b), vec3<f32>(0.299, 0.587, 0.114));
+    let weftK = clamp((toneL - 0.42) * 0.32, -0.16, 0.16);
+    let mask = smoothstep(0.9 + weftK, 0.6 + weftK, threadPattern);
 
     let pal0 = palette(r0 * 0.5 + 0.5, vec3<f32>(0.5), vec3<f32>(0.5), vec3<f32>(1.0), vec3<f32>(0.0, 0.33, 0.67));
     let pal45 = palette(r45 * 0.5 + 0.5, vec3<f32>(0.5), vec3<f32>(0.5), vec3<f32>(1.0), vec3<f32>(0.33, 0.67, 0.0));
@@ -111,6 +120,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // ── Idea 2: filament core — the thread centerline is brighter than its edge
     let core = smoothstep(0.42, 0.05, threadPattern);
     threadColor = threadColor * (1.0 + core * mask * 0.85);
+
+    // ── Idea 3: ply twist on a lit cord ──
+    // A yarn is a round cord, not a flat stripe: shade it as a cylinder lit from above (n = (0, s, sqrt(1 - s^2)); /0.75 keeps the mean at 1),
+    // and cut the ply helix along it: bands about three thread widths apart, slanted across the width.
+    // Faded out below ~4 px of thread width so a coarse render does not alias.
+    let wPx = res.y / max(density, 1.0);
+    let cordFade = smoothstep(2.5, 5.0, wPx);
+    let lambert = max(-0.5 * sAcross + 0.85 * sqrt(max(1.0 - sAcross * sAcross, 0.0)), 0.0) / 0.75;
+    let plyWave = 0.5 + 0.5 * cos(6.28318 * (uv.x * res.x / max(wPx, 1.0) / 3.0 + sAcross * 0.25));
+    let ply = smoothstep(0.15, 0.85, plyWave);
+    threadColor = threadColor * mix(1.0, lambert, 0.5 * cordFade) * (1.0 + 0.45 * (ply - 0.5) * cordFade);
 
     let highlight = exp(-length(uv - mousePos) * 10.0) * 0.2;
     let display = aces(max(threadColor + highlight, vec3<f32>(0.0)));

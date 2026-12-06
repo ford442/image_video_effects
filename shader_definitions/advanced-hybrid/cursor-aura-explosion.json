@@ -2,7 +2,7 @@
   "id": "cursor-aura-explosion",
   "name": "Cursor Aura Explosion",
   "url": "shaders/cursor-aura-explosion.wgsl",
-  "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added.",
+  "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added. A fainter second bow with the colour order reversed sits outside the ring with a darker band between the two, and sundogs flank the ring on the horizon.",
   "tags": [
     "mouse-driven",
     "chromatic-aberration",

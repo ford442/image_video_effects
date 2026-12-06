@@ -2,7 +2,7 @@
   "id": "edge-glow-mouse-em",
   "name": "Edge Glow Mouse Em",
   "url": "shaders/edge-glow-mouse-em.wgsl",
-  "description": "Catalog entry for Edge Glow Mouse Em.",
+  "description": "Image edges near the cursor emit chromatic light while the cursor acts as a charged particle: its Coulomb field displaces the picture along iron-filing field lines that radiate from the cursor, a moving charge's magnetic field rotates hue, and edges that face the charge glow brighter than edges that run along a field line (Gauss flux). Pointer velocity is real: a parked cursor adds no hue rotation and no leading-edge glow.",
   "tags": [
     "edge-detection",
     "electromagnetic-field",
