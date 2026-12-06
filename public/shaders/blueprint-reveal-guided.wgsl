@@ -223,7 +223,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rC = radius + softness * 0.5;
     let pxR = 1.0 / resolution.y;
     let ang = atan2(distVec.y, distVec.x);
-    let dashPh = fract(ang * rC / (14.0 * pxR) );
+    // whole number of dashes per turn, so the pattern closes without a seam at atan2's ±π
+    let nDash = max(round(6.2831853 * rC / (14.0 * pxR)), 1.0);
+    let dashPh = fract(ang * (nDash / 6.2831853) + 0.5);
     let dash = step(0.38, dashPh);
     let ring = (1.0 - smoothstep(0.6 * pxR, 1.6 * pxR, abs(dist - rC))) * dash;
     let tickPh = abs(fract(ang / 0.2617994 + 0.5) - 0.5) * 0.2617994 * dist;

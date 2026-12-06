@@ -17,3 +17,5 @@ all green; test:ci 238/238 files (first run had 17 UI timeouts under load, clean
 | ink-dispersion-guided | bass/treble | coffee-ring wet dots; capillary wick | reversed smoothstep rescue. ACES NO. Open: posterize never reaches white; wick weak (5.5%) |
 | selective-color | bass/treble | hand-tint wash; split-toned mono stock | 64.6% px vs HEAD |
 | blueprint-reveal-guided | bass | construction circle; cyanotype wash mottle | small dash seam at atan2 ±π |
+
+Follow-up: blueprint dash seam fixed (whole dashes per turn). nebulous-dream trimmed (star offsets from one hash); re-timed 512/14 x4 vs HEAD: paired-median 1.11-1.30 (HEAD-copy control 0.99-1.05) - at the cap.

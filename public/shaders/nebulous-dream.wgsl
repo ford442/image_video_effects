@@ -211,7 +211,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let cid = hc + vec2<f32>(f32(ox), f32(oy));
             let ch = hash21(cid + 19.7);
             if (ch < 0.72) { continue; }
-            let cpos = cid + vec2<f32>(hash21(cid + 2.9), hash21(cid + 5.3)) * 0.3 + 0.35;
+            let cpos = cid + fract(ch * vec2<f32>(37.13, 91.71)) * 0.3 + 0.35; // offsets from the same hash
             let d0 = length(hp - cpos);
             let d = length(hp - cpos + (q + r) * 0.35);
             let R = (0.26 + 0.14 * ch) * (1.0 + 0.25 * audio.x);
