@@ -150,7 +150,7 @@
       ]
     },
     "audio-voronoi-displacement": {
-      "hash": "f589c7b9a1b1dd4c",
+      "hash": "0995292d9787a3cd",
       "history": [
         {
           "event": "upgraded",
@@ -167,6 +167,14 @@
           "prev_hash": "961d8d76a7f3d858",
           "commit": "80f45b0d",
           "note": "2026-11-01 wave/audio twelve (grok) — docs/agents/swarm-outputs/grok-2026-11-01-wave-audio-twelve"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "0995292d9787a3cd",
+          "prev_hash": "f589c7b9a1b1dd4c",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -1377,7 +1385,7 @@
       ]
     },
     "gen-quasicrystal-iridescence": {
-      "hash": "f76b667724697fe3",
+      "hash": "f53dc469017174e8",
       "history": [
         {
           "event": "upgraded",
@@ -1386,6 +1394,14 @@
           "prev_hash": "b34023bbb13bfb58",
           "commit": "e46fc028",
           "note": "2026-11-01 sonnet batch 19 polyhedra/tiling/topology ten (claude) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-19/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "f53dc469017174e8",
+          "prev_hash": "f76b667724697fe3",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -2228,7 +2244,7 @@
       ]
     },
     "spec-importance-sampled-bokeh": {
-      "hash": "500f36d4ceb24fa0",
+      "hash": "3e8d35cbb514228c",
       "history": [
         {
           "event": "upgraded",
@@ -2237,6 +2253,14 @@
           "prev_hash": "76836bc42fa36557",
           "commit": "2e876e2e",
           "note": "2026-11-21 optical / geometry ten (Grok) — docs/agents/swarm-outputs/grok-2026-11-21-optical-geom-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "3e8d35cbb514228c",
+          "prev_hash": "500f36d4ceb24fa0",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -3406,7 +3430,7 @@
       ]
     },
     "mirror-dimension": {
-      "hash": "b704513d3c5f75db",
+      "hash": "63bc73298ede46c8",
       "history": [
         {
           "event": "upgraded",
@@ -3415,6 +3439,14 @@
           "prev_hash": "9854cadb59a90167",
           "commit": "7a6adff5",
           "note": "2026-11-19 mirror/portal ten (grok) — docs/agents/swarm-outputs/grok-2026-11-19-mirror-portal-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "63bc73298ede46c8",
+          "prev_hash": "b704513d3c5f75db",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -15365,7 +15397,7 @@
       ]
     },
     "conv-fractal-kernel": {
-      "hash": "b714fcb1136b3db3",
+      "hash": "f0edb6276176ca4c",
       "history": [
         {
           "event": "upgraded",
@@ -15382,6 +15414,14 @@
           "prev_hash": "8d02989107b1585f",
           "commit": "8c537fe6",
           "note": "2026-11-19 sonnet/batch-45 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-19-sonnet-batch-45/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "f0edb6276176ca4c",
+          "prev_hash": "b714fcb1136b3db3",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -16482,7 +16522,7 @@
       ]
     },
     "pixel-tornado": {
-      "hash": "f56904fb9c72189c",
+      "hash": "dd7eedda81af05db",
       "history": [
         {
           "event": "upgraded",
@@ -16499,6 +16539,14 @@
           "prev_hash": "18ca8377cec78917",
           "commit": "d5c0fca6",
           "note": "2026-11-21 small eight (grok) — docs/agents/swarm-outputs/grok-2026-11-21-small-eight/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "dd7eedda81af05db",
+          "prev_hash": "f56904fb9c72189c",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -18733,7 +18781,7 @@
       ]
     },
     "luma-topography": {
-      "hash": "b16db0439dbcfaac",
+      "hash": "894a7000a6f37b16",
       "history": [
         {
           "event": "upgraded",
@@ -18742,6 +18790,14 @@
           "prev_hash": "215d0be1fe295b06",
           "commit": "d5c0fca6",
           "note": "2026-11-21 small eight (grok) — docs/agents/swarm-outputs/grok-2026-11-21-small-eight/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "894a7000a6f37b16",
+          "prev_hash": "b16db0439dbcfaac",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -24072,7 +24128,7 @@
       ]
     },
     "chroma-vortex": {
-      "hash": "6a13eb57861808df",
+      "hash": "6c489e2aaa7fa63e",
       "history": [
         {
           "event": "upgraded",
@@ -24089,6 +24145,14 @@
           "prev_hash": "4fce1b1dbee273fa",
           "commit": "b765c43e",
           "note": "2026-11-09 neural-vortex-ten (sonnet) — agents/swarm-outputs/claude-2026-11-09-sonnet-neural-vortex-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "6c489e2aaa7fa63e",
+          "prev_hash": "6a13eb57861808df",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -24532,7 +24596,7 @@
       ]
     },
     "neon-edge-glow": {
-      "hash": "0cd5e8e33f4da523",
+      "hash": "8fac11a4c4f93085",
       "history": [
         {
           "event": "upgraded",
@@ -24549,6 +24613,14 @@
           "prev_hash": "9cb1f92238345c5b",
           "commit": "7f6ce638",
           "note": "2026-11-15 sonnet/batch-38 liquid/fractal/galaxy/aurora/kaleido/neon ten (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-15-sonnet-batch-38/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "8fac11a4c4f93085",
+          "prev_hash": "0cd5e8e33f4da523",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },
@@ -25505,7 +25577,7 @@
       ]
     },
     "gen-bioluminescent-mycelial-nexus": {
-      "hash": "54959f9cb5191ed8",
+      "hash": "07a930569ab0f7d0",
       "history": [
         {
           "event": "upgraded",
@@ -25513,6 +25585,14 @@
           "hash": "54959f9cb5191ed8",
           "commit": "41bf0f4f",
           "note": "2026-11-15 spectral-field ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-spectral-field-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T07:24:21.115Z",
+          "hash": "07a930569ab0f7d0",
+          "prev_hash": "54959f9cb5191ed8",
+          "commit": "75d42167",
+          "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
         }
       ]
     },

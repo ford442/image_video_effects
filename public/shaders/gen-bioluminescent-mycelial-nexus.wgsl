@@ -3,13 +3,21 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15
-//  Ideas: hermite noise on the existing warp; junction bulbs; hypha-axis pulse; three-tap crevice AO (§12.2E)
+//  Upgraded: 2026-11-15, 2026-12-06
+//  Ideas: hermite noise on the existing warp; junction bulbs; hypha-axis pulse; three-tap crevice AO (§12.2E); rhizomorph cords (one line in five is a thick melanised cord with a wet rind); foxfire (steady 525 nm self-emission on the fine hyphae, slow per-hypha breathing, scaled by Glow Intensity). REPAIR: held pointer now pulls at the point on the pointer's camera ray (it was a fixed world point at z = 0, dead after a few seconds); z colour ramp is periodic (the sawtooth cut a hard blue/green seam at every plane z = 5k); Subsurface Scattering was a dead slider (max change 5/255), now wrap diffuse
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
 // --- IMPLEMENTATION SKELETON ---
+
+// Per-frame scratch written by main() and map(). map() records the three tube-family distances and
+// the per-line hashes of its LAST call; main() snapshots them right after the march, before the
+// normal and AO taps overwrite them. gMouse* is the held pointer's pull centre (set in main).
+var<private> gMouseW: vec3<f32>;
+var<private> gMouseOn: f32;
+var<private> gLineD: vec3<f32>;
+var<private> gLineH: vec3<f32>;
 
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -68,11 +76,12 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
 fn map(p: vec3<f32>) -> f32 {
     var pos = p;
 
-    if (u.zoom_config.w > 0.5) {
-        let mouseWorld = vec3<f32>((u.zoom_config.y - 0.5) * 5.0, (u.zoom_config.z - 0.5) * -5.0, 0.0);
-        let dist = length(pos - mouseWorld);
+    // REPAIR: the pull centre rides the pointer's camera ray (gMouseW, set in main) instead of a fixed
+    // world point at z = 0 that the camera leaves behind after a few seconds.
+    if (gMouseOn > 0.5) {
+        let dist = length(pos - gMouseW);
         let pull = 1.0 / (1.0 + dist * dist);
-        pos = mix(pos, mouseWorld, pull * 0.2);
+        pos = mix(pos, gMouseW, pull * 0.2);
     }
 
     let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
@@ -81,9 +90,22 @@ fn map(p: vec3<f32>) -> f32 {
     pos += fbm(pos * u.zoom_params.x + u.config.x * u.zoom_params.z) * 0.5;
     let cell = fract(pos) - 0.5;
 
-    let d1 = length(cell.xy) - thickness;
-    let d2 = length(cell.yz) - thickness;
-    let d3 = length(cell.xz) - thickness;
+    // ── Idea 5: rhizomorph cords ───────────────────────────────────
+    // Armillaria colonies are hierarchical: a few thick melanised cords carry the colony and fine
+    // hyphae branch from them. A tube line has a constant cell id in warped space, so a hash of that
+    // id gives every line (not every cell) its own radius: one line in five is a 2.3x cord.
+    let cellId = floor(pos);
+    let lineH = vec3<f32>(
+        hash33(vec3<f32>(cellId.x, cellId.y, 1.0)).x,   // tube along z
+        hash33(vec3<f32>(cellId.y, cellId.z, 2.0)).x,   // tube along x
+        hash33(vec3<f32>(cellId.x, cellId.z, 3.0)).x);  // tube along y
+    let rad = thickness * (vec3<f32>(1.0) + 1.3 * step(vec3<f32>(0.80), lineH));
+
+    let d1 = length(cell.xy) - rad.x;
+    let d2 = length(cell.yz) - rad.y;
+    let d3 = length(cell.xz) - rad.z;
+    gLineD = vec3<f32>(d1, d2, d3);
+    gLineH = lineH;
 
     // ── Idea 2: junction bulbs ─────────────────────────────────────
     // The three tubes already cross at the cell centre. A sphere there
@@ -134,6 +156,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cv = normalize(cross(cu, cw));
     let rd = normalize(uv.x * cu + uv.y * cv + 1.0 * cw);
 
+    // REPAIR: held pointer -> a point 3 units down the ray through the pointer. Generative input mode
+    // presents row 0 at the bottom, so screen-up is 0.5 - mouse.y (same sense as HEAD's (mouse.y-0.5)*-5).
+    let mUV = vec2<f32>((u.zoom_config.y - 0.5) * (resolution.x / resolution.y), 0.5 - u.zoom_config.z);
+    gMouseW = ro + normalize(mUV.x * cu + mUV.y * cv + cw) * 3.0;
+    gMouseOn = select(0.0, 1.0, u.zoom_config.w > 0.5);
+
     var t = 0.0;
     var d = 0.0;
     var p = ro;
@@ -144,6 +172,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         t += d;
     }
 
+    // hypha identity at the hit (the last map() call was at the hit point)
+    let lineD = gLineD;
+    let lineH = gLineH;
+
     var col = vec3<f32>(0.02, 0.01, 0.05);
 
     if (d < 0.001) {
@@ -151,7 +183,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let lightDir = normalize(vec3<f32>(1.0, 1.0, -1.0));
         let diff = max(dot(n, lightDir), 0.0);
 
-        let sss = smoothstep(0.0, u.zoom_params.w, map(p + lightDir * 0.1)) * u.zoom_params.w;
+        // REPAIR: Subsurface Scattering was dead (HEAD: smoothstep(0, w, map(p + L*0.1)) * w is ~0.03 at map ~ 0.1; the
+        // slider moved the frame by at most 5/255). Wrap diffuse is the cheap subsurface term: light bleeds past the
+        // terminator by w, w = 0 is hard Lambert. sss is the bleed, added to diff below as before.
+        let sss = max((dot(n, lightDir) + u.zoom_params.w) / (1.0 + u.zoom_params.w), 0.0) - diff;
 
         let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
         // ── Idea 3: hypha-axis pulse ───────────────────────────────
@@ -163,11 +198,30 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let axisCoord = select(select(p.z, p.y, useY), p.x, useX);
         let emit = pow(max(sin(axisCoord * 10.0 - u.config.x * 5.0), 0.0), 4.0) * treble * u.zoom_params.y;
 
-        let baseCol = mix(vec3<f32>(0.1, 0.4, 0.8), vec3<f32>(0.1, 0.8, 0.4), fract(p.z * 0.2));
+        // soft hypha weights: which tube family (and so which cord / fine hypha) owns this surface point
+        let wl = exp2(-max(lineD, vec3<f32>(0.0)) * 60.0);
+        let wsum = max(wl.x + wl.y + wl.z, 1e-4);
+        let cordMix = dot(wl, step(vec3<f32>(0.80), lineH)) / wsum;
+        let breath = dot(wl, sin(6.28318 * lineH + u.config.x * 0.5)) / wsum;
+
+        // REPAIR: periodic ramp (0 at z = 5k, 1 at 5k + 2.5, mean 0.5 like the sawtooth it replaces)
+        let zRamp = 0.5 - 0.5 * cos(6.28318 * p.z * 0.2);
+        var baseCol = mix(vec3<f32>(0.1, 0.4, 0.8), vec3<f32>(0.1, 0.8, 0.4), zRamp);
+        // ── Idea 5 (shading): the cord surface is a dark melanised rind with a wet sheen
+        baseCol = mix(baseCol, vec3<f32>(0.060, 0.034, 0.026), cordMix * 0.92);
         // ── Idea 4: three-tap crevice AO (§12.2E) ──────────────────
         // Darkens the lit body in the smin joint. The emit stays bright.
         let occ = aoThree(p, n);
-        col = baseCol * (diff + sss * 0.5) * occ + emit * vec3<f32>(0.2, 1.0, 0.8) * 2.0;
+        col = baseCol * (diff + sss) * occ + emit * vec3<f32>(0.2, 1.0, 0.8) * 2.0;
+        let halfV = normalize(lightDir - rd);
+        col += vec3<f32>(0.80, 0.95, 0.85) * pow(max(dot(n, halfV), 0.0), 36.0) * cordMix * 0.55 * occ;
+
+        // ── Idea 6: foxfire ────────────────────────────────────────
+        // Steady luciferin-luciferase glow at ~525 nm, on the fine hyphae (cords are dark), each hypha
+        // breathing slowly on its own phase, dimmer deep in crevices. Independent of audio, so the Glow
+        // slider is live in silence and the shadow side is no longer black. The treble flash stays on top.
+        col += vec3<f32>(0.10, 1.0, 0.32) * (0.085 * u.zoom_params.y)
+             * (1.0 - 0.9 * cordMix) * (0.72 + 0.28 * breath) * mix(0.45, 1.0, occ) * (1.0 - 0.55 * diff);
     }
 
     let fog = 1.0 - exp(-0.05 * t);

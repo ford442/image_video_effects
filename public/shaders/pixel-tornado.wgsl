@@ -3,8 +3,8 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-11-21
-//  Ideas: tangential motion blur along the swirl arc; debris wall at the funnel radius; calm eye; hook echo; updraft shear
+//  Upgraded: 2026-10-05, 2026-11-21, 2026-12-06
+//  Ideas: tangential motion blur along the swirl arc; debris wall at the funnel radius; calm eye; hook echo; updraft shear; suction vortices orbiting the eye wall (Turbulence slider); translation asymmetry (fast side right of a meandering heading). REPAIR: texel-centre uv (the whole pass-through picture was a 2x2 blur); debris / hook spin rates no longer multiply absolute time by the Strength slider
 //  A packing: ACES display RGBA (no C reader)
 // ═══════════════════════════════════════════════════════════════════
 //  A pixel-level tornado vortex. Each pixel is displaced by a
@@ -56,7 +56,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dims  = u.config.zw;
     if (f32(gid.x) >= dims.x || f32(gid.y) >= dims.y) { return; }
 
-    let uv    = vec2<f32>(gid.xy) / dims;
+    let uv    = (vec2<f32>(gid.xy) + 0.5) / dims;
     let coord = vec2<i32>(gid.xy);
     let time  = u.config.x;
     let aspectV = vec2<f32>(dims.x / dims.y, 1.0);
@@ -81,6 +81,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let profile  = exp(-dist * dist / (funnelWidth * funnelWidth));
     let twist    = strength * profile / (dist + 0.02);
 
+    // ── Idea 7: translation asymmetry ────────────────────────────────
+    // A tornado travels, so the wind is the spin plus the storm motion: strongest
+    // where the swirl's tangent points along the heading (the right-hand side of the
+    // track), weakest opposite. Heading meanders slowly; the factor averages ~1, so
+    // the Strength slider keeps its meaning. UV y points down, and the picture spins
+    // counter-clockwise on screen, whose tangent at screen angle a is a - pi/2.
+    let heading  = -0.6 + 0.35 * sin(time * 0.13);
+    let fastSide = 0.5 + 0.5 * cos(angle - (heading + 1.5707963));
+    let twistA   = twist * mix(0.62, 1.38, fastSide);
+
     // Idea 3: calm eye — a clear, still disc inside the core.
     let eyeR = max(funnelWidth * 0.18, 0.02);
     let calm = 1.0 - smoothstep(eyeR * 0.55, eyeR, dist);
@@ -89,7 +99,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // without bound and shreds into noise within a minute; the gusting phase
     // below stays between 1x and 2.5x twist forever.
     let gust     = 1.75 + 0.75 * sin(time * 0.45);
-    let rotAngle = twist * gust * (1.0 - calm);
+    let rotAngle = twistA * gust * (1.0 - calm);
 
     // Inward displacement
     let inward   = delta / max(dist, 1e-4) * (-inwardPull * profile * strength * 0.5) * (1.0 - calm);
@@ -119,12 +129,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Inward Pull is the intake. Its vertical part lifts the picture;
     // the calm eye stays still. UV y grows downward, so up is negative.
     let lift = vec2<f32>(0.0, -profile * inwardPull * strength * 0.55) * (1.0 - calm);
-    let blurArc = clamp(twist * 0.15, 0.0, 0.4) * (1.0 - calm);
+    let blurArc = clamp(twistA * 0.15, 0.0, 0.4) * (1.0 - calm);
+
+    // ── Idea 6: suction vortices ─────────────────────────────────────
+    // Strong tornadoes are multiple-vortex: the shear layer at the eye wall rolls up into
+    // a few small, intense suction vortices that orbit the core in the funnel's own sense.
+    // Each is a Gaussian-cored extra spin of the sampling vector, applied before the main
+    // rotation, and each lifts a little dust (the same pale, desaturated look as the debris
+    // wall) because that is how they show up. Strength comes from the Turbulence slider (it
+    // only moved the treble jitter, which is zero in silence) scaled by Strength.
+    let satAmp = u.zoom_params.z * (0.5 + u.zoom_params.x) * 4.0;
+    let satRs  = max(funnelWidth * 0.20, 0.012);
+    var dS = delta;
+    var satDust = 0.0;
+    for (var j = 0; j < 3; j++) {
+        let fj    = f32(j);
+        let orbR  = max(eyeR * 1.8, funnelWidth * 0.42) * (1.0 + 0.16 * sin(fj * 2.1 + 0.8));
+        let ph    = fj * 2.0943951 + 0.6 * sin(fj * 1.7) - time * (0.55 + 0.13 * fj);
+        let cj    = orbR * vec2<f32>(cos(ph), sin(ph));
+        let dj    = delta - cj;
+        let gj    = exp(-dot(dj, dj) / (satRs * satRs)) * (1.0 - 0.8 * calm);
+        dS += rot2(dj, satAmp * gj) - dj;
+        satDust += gj * gj;
+    }
+
     var acc = vec4<f32>(0.0);
     var sampleUV = uv;
     for (var k = 0; k < 5; k++) {
         let a = rotAngle - blurArc * f32(k) * 0.25;
-        let tapUV = clamp(eye + (rot2(delta, a) + inward) / aspectV + turb + rippleOff + lift, vec2<f32>(0.0), vec2<f32>(1.0));
+        let tapUV = clamp(eye + (rot2(dS, a) + inward) / aspectV + turb + rippleOff + lift, vec2<f32>(0.0), vec2<f32>(1.0));
         if (k == 0) { sampleUV = tapUV; }
         acc += textureSampleLevel(readTexture, u_sampler, tapUV, 0.0) * (1.0 - 0.12 * f32(k));
     }
@@ -147,12 +180,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let wallW   = max(funnelWidth * 0.2, 0.01);
     let wd      = (dist - funnelR) / wallW;
     let wall    = exp(-wd * wd) * u.zoom_params.x;
-    let spin    = fract(angle / TAU + time * (0.05 + strength * 0.6));
+    let spin    = fract(angle / TAU + time * 0.125);
     let chunk   = hash(vec2<f32>(floor(spin * 64.0), floor(dist / wallW * 3.0)));
     let chunkMask = smoothstep(0.4, 0.6, chunk);
     // ── Idea: hook echo ──────────────────────────────────────────────
     // One log-spiral arm on the annulus the debris already occupies.
-    let hookArg = angle / TAU - log(max(dist, 0.02)) * 0.45 + time * (0.04 + strength);
+    let hookArg = angle / TAU - log(max(dist, 0.02)) * 0.45 + time * 0.165;
     let hookPhase = fract(hookArg);
     let hook = smoothstep(0.02, 0.08, hookPhase) * (1.0 - smoothstep(0.16, 0.28, hookPhase));
     let debrisMask = clamp(chunkMask * 0.65 + hook * 0.9, 0.0, 1.0);
@@ -161,6 +194,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dLum = dot(debrisSrc, vec3<f32>(0.299, 0.587, 0.114));
     let debris = mix(vec3<f32>(dLum), debrisSrc, 0.35) * 1.3 + vec3<f32>(0.06);
     finalRGB = mix(finalRGB, debris, clamp(wall * debrisMask, 0.0, 1.0));
+    // Idea 6 (cont.): dust lifted in each suction vortex core, taken from the spun sample.
+    let satLum = dot(finalRGB, vec3<f32>(0.299, 0.587, 0.114));
+    let satCol = mix(vec3<f32>(satLum), finalRGB, 0.45) * 1.22 + vec3<f32>(0.04);
+    finalRGB = mix(finalRGB, satCol, clamp(satDust * 0.9 * min(satAmp, 1.0), 0.0, 0.7));
 
     let display = aces(max(finalRGB, vec3<f32>(0.0)));
 
