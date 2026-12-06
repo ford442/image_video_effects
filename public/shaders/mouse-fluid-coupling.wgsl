@@ -3,10 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, fluid-simulation, temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-26
-//  Ideas: speed-thinning (§12.2C); Kármán street
-//  A packing: raw vel.xy, vorticity, density
-//  Pointer: extraBuffer[133..134] previous mouse, [136] seeded
+//  Upgraded: 2026-10-26, 2026-12-06
+//  Ideas: speed-thinning (§12.2C); Kármán street; vorticity confinement; film rim
+//  A packing: raw vel.xy, packed pointer, density
 // ═══════════════════════════════════════════════════════════════════
 //  The mouse drags a viscous fluid over the image. Fluid thickness
 //  determines color absorption and blur. Fast movement sheds a street.
@@ -22,6 +21,19 @@ fn hash12(p: vec2<f32>) -> f32 {
 
 fn aces(x: vec3<f32>) -> vec3<f32> {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// 11 bits each. +1 so a zero texel means "no previous pointer yet".
+fn packMouse(m: vec2<f32>) -> f32 {
+  let q = floor(clamp(m, vec2<f32>(0.0), vec2<f32>(1.0)) * 2047.0);
+  return q.x + q.y * 2048.0 + 1.0;
+}
+
+fn unpackMouse(p: f32) -> vec2<f32> {
+  let s = max(p - 1.0, 0.0);
+  let y = floor(s / 2048.0);
+  let x = s - y * 2048.0;
+  return vec2<f32>(x, y) / 2047.0;
 }
 
 fn loadC(pixel: vec2<i32>, dims: vec2<i32>) -> vec4<f32> {
@@ -55,24 +67,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let colorShift = u.zoom_params.z;
   let vortexStrength = u.zoom_params.w * 2.0;
 
-  // Previous pointer lives in extraBuffer. The old (0,0) texel was
-  // overwritten by the fluid store every frame, so drag never persisted.
+  // extraBuffer is cleared every frame, so a pointer stored there never
+  // survived. C.z was a fake curl nothing read. It now carries the pointer
+  // from last frame (every texel writes the same value).
   let mousePos = u.zoom_config.yz;
-  let canPersist = arrayLength(&extraBuffer) > 136u;
-  var prevMouse = mousePos;
-  if (canPersist && extraBuffer[136] > 0.5) {
-    let stored = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-    if (stored.x >= 0.0 && stored.x <= 1.0 && stored.y >= 0.0 && stored.y <= 1.0) {
-      prevMouse = stored;
-    }
-  }
+  let prevPack = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).z;
+  let prevMouse = select(mousePos, unpackMouse(prevPack), prevPack > 0.5);
   let mouseVel = (mousePos - prevMouse) * 60.0;
   let mouseSpeed = length(mouseVel);
-  if (canPersist && global_id.x == 0u && global_id.y == 0u) {
-    extraBuffer[133] = mousePos.x;
-    extraBuffer[134] = mousePos.y;
-    extraBuffer[136] = 1.0;
-  }
 
   let px = vec2<f32>(1.0) / resolution;
   let prevState = historyBilinear(uv, dims);
@@ -97,7 +99,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // A slow stroke pools. A fast stroke leaves a thread. Viscosity
   // still decays whatever was deposited.
   let thin = 1.0 / (1.0 + mouseSpeed * 2.2);
-  dens = dens + influence * thin * 0.018;
+  // The old 0.018 deposit left a film too thin to tint or rim the photo,
+  // so a drag read as the untouched picture. Speed-thinning still scales it.
+  dens = dens + influence * thin * 0.07;
 
   // ── Idea 2: Kármán street ──────────────────────────────────────
   // Alternating shed vortices in the wake behind the pointer.
@@ -111,6 +115,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let streetMask = smoothstep(0.0, 0.015, along) * exp(-along * 2.4) * exp(-across * 16.0);
   let shedding = smoothstep(0.05, 0.22, mouseSpeed);
   vel = vel + vec2<f32>(-wakeDir.y, wakeDir.x) * streetPhase * streetMask * vortexStrength * shedding * 0.15;
+
+  // ── Idea 3: vorticity confinement ───────────────────────────────
+  // The grid damps the small eddies. Curl of the stored velocity, then
+  // a push along the gradient of |curl|, puts them back. Vortex Strength
+  // still scales it. C.z is the pointer, so curl is computed from vel.
+  let pix = vec2<i32>(global_id.xy);
+  let vr = loadC(pix + vec2<i32>(1, 0), dims).y;
+  let vl = loadC(pix + vec2<i32>(-1, 0), dims).y;
+  let vb = loadC(pix + vec2<i32>(0, 1), dims).x;
+  let vt = loadC(pix + vec2<i32>(0, -1), dims).x;
+  let curlC = 0.5 * ((vr - vl) - (vb - vt));
+  let curlR = 0.5 * ((loadC(pix + vec2<i32>(2, 0), dims).y - loadC(pix, dims).y) - (loadC(pix + vec2<i32>(1, 1), dims).x - loadC(pix + vec2<i32>(1, -1), dims).x));
+  let curlL = 0.5 * ((loadC(pix, dims).y - loadC(pix + vec2<i32>(-2, 0), dims).y) - (loadC(pix + vec2<i32>(-1, 1), dims).x - loadC(pix + vec2<i32>(-1, -1), dims).x));
+  let curlB = 0.5 * ((loadC(pix + vec2<i32>(1, 1), dims).y - loadC(pix + vec2<i32>(-1, 1), dims).y) - (loadC(pix + vec2<i32>(0, 2), dims).x - loadC(pix, dims).x));
+  let curlT = 0.5 * ((loadC(pix + vec2<i32>(1, -1), dims).y - loadC(pix + vec2<i32>(-1, -1), dims).y) - (loadC(pix, dims).x - loadC(pix + vec2<i32>(0, -2), dims).x));
+  let curlG = vec2<f32>(abs(curlR) - abs(curlL), abs(curlB) - abs(curlT));
+  let curlN = curlG / max(length(curlG), 1e-4);
+  vel = vel + vec2<f32>(curlN.y, -curlN.x) * curlC * vortexStrength * 0.06;
 
   let rippleCount = min(u32(u.config.y), 50u);
   for (var i: u32 = 0u; i < rippleCount; i = i + 1u) {
@@ -133,19 +155,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   vel = clamp(vel, vec2<f32>(-0.5), vec2<f32>(0.5));
   dens = clamp(dens, 0.0, 2.0);
 
-  let blurAmount = dens * colorShift * 0.02;
-  let blurUV = clamp(uv + vel * blurAmount * 5.0, vec2<f32>(0.0), vec2<f32>(1.0));
+  // vel is in pixels (the advection step is vel * px). Carry the photo by
+  // that same pixel velocity, more where the film is thick. Color
+  // Absorption still scales how strongly the film drags the picture.
+  let grab = colorShift * max(dens, influence * 0.45);
+  let carry = vel * px * (6.0 + 48.0 * grab);
+  let blurUV = clamp(uv - carry, vec2<f32>(0.0), vec2<f32>(1.0));
   let baseColor = textureSampleLevel(readTexture, u_sampler, blurUV, 0.0);
 
-  let fluidTint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(1.0, 0.85, 0.6), dens * colorShift);
+  let fluidTint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.95, 0.7, 0.32), clamp(grab * 1.8, 0.0, 1.0));
   let tinted = baseColor.rgb * fluidTint;
 
-  let specNoise = hash12(uv * 300.0 + time * 2.0);
-  let specular = pow(specNoise, 20.0) * influence * dens * 3.0;
-  let outColor = tinted + vec3<f32>(0.9, 0.95, 1.0) * specular;
+  let specNoise = hash12(uv * 180.0);
+  let specPulse = 0.65 + 0.35 * sin(time * 1.1 + specNoise * 6.28318);
+  let specular = pow(specNoise, 20.0) * specPulse * influence * dens * 3.0;
+  var outColor = tinted + vec3<f32>(0.9, 0.95, 1.0) * specular;
 
-  let vorticity = vel.x - vel.y;
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(vel, vorticity, dens));
+  // ── Idea 4: film rim ────────────────────────────────────────────
+  // The wet edge of the film is where thickness changes. Color
+  // Absorption still scales how the film shows on the photo.
+  let dR = loadC(pix + vec2<i32>(1, 0), dims).w;
+  let dL = loadC(pix + vec2<i32>(-1, 0), dims).w;
+  let dB = loadC(pix + vec2<i32>(0, 1), dims).w;
+  let dT = loadC(pix + vec2<i32>(0, -1), dims).w;
+  let rim = smoothstep(0.004, 0.03, length(vec2<f32>(dR - dL, dB - dT)));
+  outColor = outColor + vec3<f32>(0.75, 0.9, 1.0) * rim * colorShift * dens * 0.45;
+
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(vel, packMouse(mousePos), dens));
 
   let alpha = clamp(dens * 0.45 + influence * 0.12 + baseColor.a * 0.35, 0.0, 1.0);
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces(max(outColor, vec3<f32>(0.0))), alpha));
