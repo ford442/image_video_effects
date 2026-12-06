@@ -2,8 +2,8 @@
 //  Perspective Tilt
 //  Category: distortion
 //  Features: mouse-driven, upgraded-rgba
-//  Upgraded: 2026-10-27
-//  Ideas: vanishing falloff; grazing Scheimpflug; cos⁴ field falloff (§12.2A); card-edge bevel
+//  Upgraded: 2026-10-27, 2026-12-06
+//  Ideas: vanishing falloff; grazing Scheimpflug; cos⁴ field falloff (§12.2A); card-edge bevel; mount board; cylinder bow
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -116,14 +116,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             // If aspect != 1, we need to handle it.
             // Let's say u maps to [-aspect/2, aspect/2] and v to [-0.5, 0.5].
 
+            // ── Idea: cylinder bow ──────────────────────────────────
+            // A print bows along its horizontal axis once it is actually
+            // tilted. A centered pointer leaves the card flat, so an
+            // untilted frame matches the previous picture.
+            let tiltMag = length(mouseOffset) * tiltStrength;
+            let bow = sin(u_plane * 3.14159265 / max(aspect, 0.5)) * 0.04 * tiltMag;
             let texU = (u_plane / aspect) * u.zoom_params.w + 0.5;
-            let texV = -v_plane * u.zoom_params.w + 0.5; // Flip Y back
+            let texV = -(v_plane + bow) * u.zoom_params.w + 0.5; // Flip Y back
+            let vanish = mix(1.0, 0.42, smoothstep(dist * 0.6, dist * 2.4, t));
 
-            if (texU >= 0.0 && texU <= 1.0 && texV >= 0.0 && texV <= 1.0) {
+            let inPrint = texU >= 0.0 && texU <= 1.0 && texV >= 0.0 && texV <= 1.0;
+            let margin = max(max(-texU, texU - 1.0), max(-texV, texV - 1.0));
+            if (inPrint) {
                 let texUV = vec2<f32>(texU, texV);
                 let hit = textureSampleLevel(readTexture, u_sampler, texUV, 0.0);
                 // Vanishing falloff: farther plane hits dim like aerial perspective.
-                let vanish = mix(1.0, 0.42, smoothstep(dist * 0.6, dist * 2.4, t));
                 // Grazing Scheimpflug: near-parallel rays soften along the plane.
                 let graze = 1.0 - abs(denom);
                 let smear = vec2<f32>(planeRight.x, -planeUp.y) * graze * 0.012;
@@ -139,6 +147,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 color = vec4<f32>(acesToneMap(rgb), clamp(cover * hit.a + graze * 0.15, 0.12, 1.0));
                 let texDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, texUV, 0.0).r;
                 depth_val = mix(texDepth, clamp(1.0 / max(t, 0.001) * 0.35, 0.0, 1.0), 0.35);
+            }
+            // ── Idea: mount board ───────────────────────────────────
+            // A hit just outside the print is the card around the photo,
+            // not more void. Plane Scale still sizes the print; the
+            // margin is a fraction of that square.
+            let onMount = (!inPrint) && margin >= 0.0 && margin < 0.04;
+            if (onMount) {
+                let lip = smoothstep(0.0, 0.04, margin);
+                let board = vec3<f32>(0.22, 0.16, 0.12) * mix(1.0, 0.42, lip) * vanish;
+                color = vec4<f32>(acesToneMap(board), 0.92);
+                depth_val = clamp(1.0 / max(t, 0.001) * 0.35, 0.0, 1.0);
             }
         }
     }

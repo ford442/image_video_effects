@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-05-17, 2026-10-31
-//  Ideas: Cauchy channel split (§12.2F); pointer-local gain
+//  Upgraded: 2026-05-17, 2026-10-31, 2026-12-06
+//  Ideas: Cauchy channel split (§12.2F); pointer-local gain; cell phase sweep; rim-weighted split; grout
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -112,23 +112,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Domain-warped FBM for organic displacement
   let warp = warpedFBM(cellCenter * 6.0, time * 0.2);
-  let warpAngle = warp * 6.2831 + time * animSpeed * 3.0;
+  // ── Idea 3: cell phase sweep ────────────────────────────────────
+  // Animation Speed used to multiply absolute time, so the whole grid
+  // jumped together at long uptime. The rate is the old default
+  // (0.3 * 3). The slider now offsets phase by cell, so the sheet
+  // shimmers as a wave.
+  let cellPhase = (gridUV.x + gridUV.y * 0.5) * animSpeed;
+  let warpAngle = warp * 6.2831 + time * 0.9 + cellPhase * 1.7;
 
   // Single smooth displacement direction
   let angleOffset = select(0.0, 0.5, mode == 1) + select(0.0, warpAngle, mode == 2);
   let dispDir = vec2<f32>(cos(warpAngle + angleOffset), sin(warpAngle + angleOffset));
 
   // Grid lens distortion. Pointer raises the existing lens amount locally.
+  // dist is in UV, so dist²*20 was a fraction of a pixel and Lens
+  // Distortion moved nothing. nd is 0 at the cell center and 1 at the
+  // edge, which is the bow the slider names.
   let dist = length(localUV);
-  let k = distortStr * 0.5 * (1.0 + energy) * (1.0 + pointer * 0.85);
-  let factor = 1.0 + k * dist * dist * 20.0;
+  let nd = dist * gridSize * 2.0;
+  let k = distortStr * 0.45 * (1.0 + energy) * (1.0 + pointer * 0.85);
+  let factor = 1.0 + k * nd * nd;
   let distortedUV = cellCenter + localUV * factor;
 
   // Animated chromatic strength, same local gain.
-  let animatedStr = chromaStr * (0.7 + 0.3 * sin(time * animSpeed * 5.0)) * (1.0 + pointer * 0.65);
+  let animatedStr = chromaStr * (0.7 + 0.3 * sin(time * 1.5 + cellPhase * 2.0)) * (1.0 + pointer * 0.65);
 
-  // Single displacement offset scaled by strength and cell activity
-  let smoothOffset = dispDir * animatedStr * 0.04 * cellActivity;
+  // ── Idea 4: rim-weighted split ──────────────────────────────────
+  // A cell lens bends hardest at the corner. The offset keeps a floor
+  // at the center so Chroma Strength still moves the middle of the cell.
+  let rimW = smoothstep(0.0, 0.62, dist * gridSize);
+  let smoothOffset = dispDir * animatedStr * 0.04 * cellActivity * mix(0.42, 1.0, rimW);
 
   // Displacement magnitude for alpha encoding
   let displacementMagnitude = length(smoothOffset) / 0.04;
@@ -137,8 +150,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(displacementMagnitude * cellActivity * 2.0, 0.0, 1.0);
 
   // ── Idea 1: Cauchy channel split (§12.2F) ───────────────────────
-  // The offset above is unchanged. Each channel travels a different
-  // optical distance along it. chromaStr still sets the amount.
+  // Each channel travels a different optical distance along the offset.
+  // chromaStr still sets the amount. The rim weight above only scales it.
   let spread = cauchyScale(0.015 + chromaStr * 0.05);
   let rUV = clamp(distortedUV + smoothOffset * spread.x, vec2<f32>(0.0), vec2<f32>(1.0));
   let gUV = clamp(distortedUV + smoothOffset * spread.y, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -152,11 +165,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Spectral tint via mix, NOT per-channel sampling
   let spectralTint = wavelengthToRGB(time * 0.4 + cellActivity * 4.0 + f32(mode));
   let tintStrength = animatedStr * cellActivity;
-  let color = mix(baseColor, baseColor * spectralTint, alpha * tintStrength);
+  let colorTinted = mix(baseColor, baseColor * spectralTint, alpha * tintStrength);
 
-  // Grid edge visualization
+  // ── Idea 5: grout ───────────────────────────────────────────────
+  // edgeDist already measured the rib between cells and only drove
+  // alpha. It now darkens the photo there, like the rib of the sheet.
   let f = fract(uv * gridSize);
   let edgeDist = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+  let grout = 1.0 - smoothstep(0.0, 0.04, edgeDist);
+  let color = mix(colorTinted, colorTinted * vec3<f32>(0.07, 0.08, 0.09), grout * 0.72);
+
+  // Grid edge visualization
   let gridAlpha = smoothstep(0.0, 0.15, edgeDist);
 
   // Final alpha blends grid structure and distortion energy
