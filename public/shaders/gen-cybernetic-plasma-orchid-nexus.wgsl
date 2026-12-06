@@ -3,13 +3,14 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-06
 //  Ideas: anther-filament whiskers tethering pollinia to the column; serrated petal-edge corona around the bloom ring;
 //         3rd pass: pollinarium pull (held pointer = pollinator; pollinia stretch toward it on glowing
 //         caudicle threads); nectar-guide freckles on the labellum lit by a mids wave flowing into the throat;
 //         callus keels on the labellum; nectar meniscus at the throat;
-//         lateral sepals flanking the lip; nectar spur hanging behind the throat
-//  A packing: ACES display RGBA (rgb = tone-mapped colour, a = surface/glow coverage); C is not read
+//         lateral sepals flanking the lip; nectar spur hanging behind the throat;
+//         4th pass: pollen dust shed from the pollinia; plasma afterglow read back from C
+//  A packing: ACES display RGBA (rgb = tone-mapped colour, a = surface/glow coverage); C rgb read back as display colour (afterglow)
 // ═══════════════════════════════════════════════════════════════════
 //  A raymarched plasma core (sphere smin spinning torus) inside a polar
 //  ring of fBm-displaced petals, with volumetric plasma glow.
@@ -518,8 +519,38 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     col += nectar_col * nectar * 0.08 * plasma_intensity * (0.6 + mids);
     col += pollen_col * pollen * 0.04 * pollen_pulse;
 
+    // ── Idea 6: pollen dust shed from the pollinia. A few golden motes leave
+    // the column tip (flower space -> world -> screen, same pinhole as the
+    // march), drift world-down with a little sideways scatter and fade over
+    // ~2.5 s; bass brightens each release.
+    let tip_w = frame * (bead_rest + pull);
+    let tip_s = tip_w.xy / (tip_w.z + 5.0);
+    var dust = 0.0;
+    for (var k = 0; k < 6; k = k + 1) {
+        let fk = f32(k);
+        let life = fract(time * 0.4 + fk * 0.1667);
+        let cyc = floor(time * 0.4 + fk * 0.1667);
+        let hs = hash3(vec3<f32>(fk, cyc, 2.7)) - 0.5;
+        let mp = tip_s + vec2<f32>(hs * 0.35 * life + sin(life * 6.0 + fk) * 0.02, -life * 0.55 - life * life * 0.25);
+        let md = length(uv - mp);
+        dust += exp(-md * md * 4000.0) * (1.0 - life) * smoothstep(0.0, 0.05, life);
+    }
+    col += pollen_col * dust * (1.6 + clamp(bass, 0.0, 2.0) * 0.6);
+
     // Tone mapping (ACES on display RGB)
     col = acesToneMap(col * 1.5);
+
+    // ── Idea 7: plasma afterglow (C read, display space). Only what was brighter
+    // last frame than now survives, decaying 0.86/frame and pulled toward the
+    // core's violet: the spinning core and halo leave short phosphor tails.
+    // Never exceeds max(prev, now); zero C is a no-op.
+    let prevC = textureLoad(dataTextureC, coords, 0).rgb;
+    let excess = max(prevC - col, vec3<f32>(0.0));
+    let exL = max(excess.r, max(excess.g, excess.b));
+    // Gated to clearly-brighter history so the halo's march-noise cannot
+    // ratchet up a max-envelope haze over the dark background.
+    let glowGate = smoothstep(0.04, 0.15, exL);
+    col += clamp(mix(excess, vec3<f32>(0.75, 0.3, 1.0) * exL, 0.4), vec3<f32>(0.0), vec3<f32>(1.0)) * 0.82 * glowGate;
 
     // Semantic alpha: geometry is opaque, halo alpha follows glow brightness.
     let halo = clamp(max(col.r, max(col.g, col.b)) * 1.2, 0.05, 1.0);

@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: dimensional-slice, guided-filter, depth-aware, edge-preserving, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-11-21
-//  Ideas: depth-snapped rift edge; aberration along the rift normal
+//  Upgraded: 2026-11-21, 2026-12-06
+//  Ideas: depth-snapped rift edge; aberration along the rift normal; variance-adaptive epsilon; occlusion lip
 //  A packing: ACES display RGBA
 //  Chunks From: dimension-slicer, conv-guided-filter-depth
 //  Created: 2026-04-18
@@ -133,7 +133,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let meanGuide2 = sumGuide2 / max(count, 1.0);
     let varGuide = meanGuide2 - meanGuide * meanGuide;
 
-    let a = (meanGI - meanGuide * meanInput) / (varGuide + epsilon);
+    // ── Idea 3: variance-adaptive epsilon ───────────────────────────
+    // A flat depth window was filtered with the same epsilon as a real
+    // edge, so the slice interior stayed noisy. Flat windows loosen
+    // epsilon; a large varGuide keeps the tight one. Distortion still
+    // sets the base through epsilon.
+    let flatWindow = 1.0 - smoothstep(0.0004, 0.012, max(varGuide, 0.0));
+    let epsUse = epsilon * mix(1.0, 4.0, flatWindow);
+    let a = (meanGI - meanGuide * meanInput) / (varGuide + epsUse);
     let b = meanInput - a * meanGuide;
 
     let guide = textureSampleLevel(readDepthTexture, non_filtering_sampler, warpedUV, 0.0).r + rippleDepth * 0.1;
@@ -168,6 +175,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let shadow = smoothstep(sliceWidth, sliceWidth + 0.1, cutDist);
     finalColor *= (0.5 + 0.5 * shadow);
   }
+
+  // ── Idea 4: occlusion lip ─────────────────────────────────────────
+  // The bright edge stays. The face on the negative side of the slab
+  // axis is the near wall of the gap, so it darkens.
+  let lip = edge * smoothstep(0.0, 0.01, -pRot.x);
+  finalColor = mix(finalColor, finalColor * vec3<f32>(0.12, 0.16, 0.22), lip);
 
   let display = aces(max(finalColor, vec3<f32>(0.0)));
   let alpha = clamp(srcPx.a * mix(0.92, 1.0, inSlice) + clamp(confidence, 0.0, 1.0) * inSlice * 0.08 + edge * 0.25, 0.0, 1.0);

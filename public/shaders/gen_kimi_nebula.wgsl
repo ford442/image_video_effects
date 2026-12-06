@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28, 2026-11-30
-//  Ideas: Stromgren-sphere ionization stratification around the mouse O-star (R_s ~ (Q/n^2)^(1/3); [OIII] core, H-alpha shell, [SII] front, n^2 recombination glow); interstellar dust lanes with 1/lambda extinction that redden background stars plus photoevaporated bright rims on globule faces toward the star; PDR skin (UV/PAH layer just outside R_s); EGGs / cometary globules with tails pointing away from the star; blackbody star colour (§12.2F Rayleigh/blackbody) reddened by the same dust; Airy-disc star PSF with diffraction spikes on the brightest stars (§12.2F Airy disc); dust-scattered blue continuum on star-facing dust outside the H II region; stellar-wind bow shock stood off the Stromgren radius; Herbig-Haro bipolar jets (precessing beams, outward-moving knots, bow-shaped working surfaces, edge-on disc silhouette) from two embedded protostars; photoevaporation streamers flowing back from the ionization front toward the star
+//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: Stromgren-sphere ionization stratification around the mouse O-star (R_s ~ (Q/n^2)^(1/3); [OIII] core, H-alpha shell, [SII] front, n^2 recombination glow); interstellar dust lanes with 1/lambda extinction that redden background stars plus photoevaporated bright rims on globule faces toward the star; PDR skin (UV/PAH layer just outside R_s); EGGs / cometary globules with tails pointing away from the star; blackbody star colour (§12.2F Rayleigh/blackbody) reddened by the same dust; Airy-disc star PSF with diffraction spikes on the brightest stars (§12.2F Airy disc); dust-scattered blue continuum on star-facing dust outside the H II region; stellar-wind bow shock stood off the Stromgren radius; Herbig-Haro bipolar jets (precessing beams, outward-moving knots, bow-shaped working surfaces, edge-on disc silhouette) from two embedded protostars; photoevaporation streamers flowing back from the ionization front toward the star; Rayleigh-Taylor fingering of the ionization front (pillars carved into the Stromgren wall); fossil H II recombination afterglow (gas the star leaves behind keeps glowing from last frame, [OIII] fading before H-alpha)
 //  Fix (2026-11-30): pointer and click shells were mirrored vertically in Generative
 //       mode; faint stars re-rolled position, colour and presence every frame.
 //  A packing: ACES display RGBA in A
@@ -277,8 +277,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Multi-octave nebula density. mids push the mid-scale layer, treble
     // pushes the fine layer, so the strata disaggregate with the music.
-    let midsDrift = vec3<f32>(0.0, time * mids * 0.6, time * mids * 0.3);
-    let trebleDrift = vec3<f32>(time * treble * 0.9, 0.0, time * treble * 0.5);
+    // Rescue (2026-12-06): these were time * audio, so at long uptimes a level
+    // change jumped the strata by many noise cells. Bounded offsets now.
+    let midsDrift = vec3<f32>(0.0, mids * 0.6, mids * 0.3);
+    let trebleDrift = vec3<f32>(treble * 0.9, 0.0, treble * 0.5);
 
     let density1 = fbm3(noisePos, 4);
     let density2 = fbm3(noisePos * 2.0 + vec3<f32>(100.0) + midsDrift, 3);
@@ -309,7 +311,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // H-alpha 656nm fills the sphere and [SII] 672nm hugs the front.
     let Q = (0.55 + mouseDown * 0.9) * (1.0 + bass * 0.45);
     let nLocal = max(nebulaDensity, 0.08);
-    let Rs = clamp(0.5 * pow(Q, 1.0 / 3.0) * pow(nLocal / 0.5, -2.0 / 3.0), 0.05, 1.6);
+    let RsSmooth = clamp(0.5 * pow(Q, 1.0 / 3.0) * pow(nLocal / 0.5, -2.0 / 3.0), 0.05, 1.6);
+    // ── Idea (2026-12-06): Rayleigh-Taylor fingering of the ionization front.
+    // The dense shell outside a front is unstable; it breaks into pillars that
+    // point at the star. Noise on the unit direction (no angle seam), slow in
+    // time; fingers are sharpened so they read as columns, not a wobble.
+    let fDir = (p - mousePos) / max(dist, 1e-3);
+    let fN = noise3(vec3<f32>(fDir * 4.5, time * 0.6 + 3.7));
+    let finger = smoothstep(0.35, 0.8, fN);
+    let Rs = RsSmooth * (1.0 - 0.32 * finger + 0.08);
     let ionized = smoothstep(Rs, Rs * 0.82, dist);
     let oiiiZone = smoothstep(Rs * 0.5, Rs * 0.25, dist);
     let frontX = (dist - Rs * 0.95) / (Rs * 0.08);
@@ -442,7 +452,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Bass drives the chromatic offset
     let caStr = 0.003 * (1.0 + bass) + inputDepth * 0.001;
     let chromaticColor = vec3<f32>(finalColor.r + caStr, finalColor.g, finalColor.b - caStr * 0.5);
-    let display = acesToneMap(max(chromaticColor, vec3<f32>(0.0)) * 1.1);
+    var display = acesToneMap(max(chromaticColor, vec3<f32>(0.0)) * 1.1);
+
+    // ── Idea (2026-12-06): fossil H II recombination afterglow. Gas the star
+    // has left (outside the present bubble) keeps glowing while it recombines.
+    // [OIII] recombines fastest, H-alpha lingers: per-channel decay of last
+    // frame's display colour (C = A, display space, so no compounded ACES).
+    // Gain < 1 and only where there is gas: a foreign picture after a slot
+    // switch fades within a second, the still frame does not smear.
+    let prevD = clamp(textureLoad(dataTextureC, px, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let fossilMask = (1.0 - ionized) * smoothstep(0.2, 0.5, nLocal) * (1.0 - starCov);
+    let fossil = prevD * vec3<f32>(0.965, 0.9, 0.88);
+    display = mix(display, max(display, fossil), fossilMask);
 
     // Alpha: emission measure + gas column + dust column + star coverage.
     let emissionLum = dot(emission, vec3<f32>(0.333));

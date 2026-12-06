@@ -3,12 +3,13 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30
+//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30, 2026-12-06
 //  Ideas: thorax-rooted plasma venation; flap-reversal ion-scale wake;
 //         saturniid hindwing eyespots with deimatic flash as the wings pass open; chequered marginal cilia fringe;
 //         pectinate rami on the antenna shaft; hemolymph bead along the veins;
 //         hyaline forewing windows that show the storm through the wing; clustered cloud-chamber tracks in the storm
-//         (Storm Intensity); tergite-banded abdomen with a streaked thoracic pile
+//         (Storm Intensity); tergite-banded abdomen with a streaked thoracic pile;
+//         imbricated scale rows with tip sheen; shed scale-dust afterglow of the wing stroke (reads C)
 //  A packing: ACES display RGBA
 //  Rescue 2026-11-30: the moth was upside down in Generative mode (storage row 0 presents at the screen bottom);
 //         the antennae hung hidden under the thorax (so the rami never showed), and the rami mask was read after
@@ -502,6 +503,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             // Wings
             matCol = vec3<f32>(0.6, 0.2, 0.9); // Quantum purple
             matCol = matCol * (diff + 0.5); // more emissive
+            // ── Idea 10: imbricated scale rows. Overlapping scales tile the membrane: rows along the span,
+            // alternate rows offset half a scale, each scale lighter at its distal tip with a view-angle
+            // structural sheen; the veins, eyespots and fringe below paint over them.
+            let rowF = g_wing_p.x * 26.0;
+            let row = floor(rowF);
+            let colF = g_wing_p.z * 30.0 + 0.5 * (row - 2.0 * floor(row * 0.5));
+            let sc = vec2<f32>(fract(rowF), fract(colF) - 0.5);
+            let scaleTip = smoothstep(0.35, 0.95, sc.x) * (1.0 - smoothstep(0.25, 0.5, abs(sc.y)));
+            let scaleGap = 1.0 - smoothstep(0.0, 0.12, min(sc.x, 0.5 - abs(sc.y)));
+            let iri = 0.5 + 0.5 * cos(6.2831 * (abs(dot(n, rd)) * 1.6 + vec3<f32>(0.0, 0.33, 0.67)));
+            matCol = matCol * (1.0 - 0.35 * scaleGap)
+                   + mix(vec3<f32>(0.5, 0.3, 0.9), iri, 0.6) * scaleTip * (0.22 + treble * 0.35);
             let veinMask = exp(-g_vein_dist * 22.0);
             matCol += vec3<f32>(0.25, 0.95, 0.85) * veinMask * u.zoom_params.z;
             matCol += vec3<f32>(0.55, 0.2, 0.95) * veinMask * mids * 0.4;
@@ -556,6 +569,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     col = col + vec3<f32>(0.75, 0.65, 1.0) * g_fringe * (0.8 + mids * 0.5);
 
     col = acesToneMap(col * 1.1);
+    // ── Idea 11: shed scale-dust afterglow (reads C = last frame's display RGBA). The wing stroke leaves a
+    // dust of shed scales in the dark void: last frame decays (gain < 1, Time Rift lets more of it leak) through
+    // a fixed per-texel grain, so the afterimage crumbles into specks. Only dark void texels take it, so the
+    // storm, body and windows never smear; an all-zero C leaves the frame unchanged.
+    {
+        let prev = textureLoad(dataTextureC, coord, 0).rgb;
+        let grain = fract(sin(dot(vec2<f32>(coord), vec2<f32>(12.9898, 78.233))) * 43758.5453);
+        let dust = 0.55 + 0.45 * grain;
+        let k = 0.5 + 0.2 * clamp(u.zoom_params.w, 0.0, 1.0);
+        let curL = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let voidGate = select(1.0, 0.0, hit) * (1.0 - smoothstep(0.12, 0.4, curL));
+        let ember = clamp(prev, vec3<f32>(0.0), vec3<f32>(1.0)) * k * dust * vec3<f32>(0.95, 0.85, 1.0);
+        col = mix(col, max(col, ember), voidGate);
+    }
     // Semantic alpha: open space is the storm-filled void (floor 0.8, denser storm/glow/wake -> opaque),
     // wing/body hits are solid (HEAD's 0.12 miss floor washed the void out on light pages)
     let hitAlpha = select(0.8, 0.97, hit);

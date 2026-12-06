@@ -13,7 +13,8 @@
     "mouse-driven",
     "feedback",
     "structure-tensor",
-    "flow"
+    "flow",
+    "upgraded-rgba"
   ],
   "params": [
     {

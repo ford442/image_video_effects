@@ -3,8 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
-//  Ideas: mobuliform chordwise travelling-wave undulation of the pectoral wing disc; manta countershading with dorsal shoulder chevrons and unique ventral spot constellations; ventral gill-arch bioluminescence; ram-ventilation wake ribbons; school barrel-roll wave (a full roll about the swim axis passes manta to manta through the formation); aurora-lit dorsal dapple (the aurora volume's own density lights the disc in its palette); cephalic lobes that unfurl to feed; gill rakers across the arches; dorsal fin on the midline ahead of the tail; wingtip vortices rolled up at the swept tips
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: mobuliform chordwise travelling-wave undulation of the pectoral wing disc; manta countershading with dorsal shoulder chevrons and unique ventral spot constellations; ventral gill-arch bioluminescence; ram-ventilation wake ribbons; school barrel-roll wave (a full roll about the swim axis passes manta to manta through the formation); aurora-lit dorsal dapple (the aurora volume's own density lights the disc in its palette); cephalic lobes that unfurl to feed; gill rakers across the arches; dorsal fin on the midline ahead of the tail; wingtip vortices rolled up at the swept tips; terminal mouth gape with filter plates; dinoflagellate wake glow with per-channel lag (reads C)
+//  Rescue 2026-12-06: formation was upside down / pointer mirrored in Generative mode (rd.y negated)
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -393,7 +394,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let rp = u.ripples[ri];
         let age = u.config.x - rp.z;
         if (age < 0.0 || age > 3.0) { continue; }
-        let rdist = length((uv01 - rp.xy) * vec2<f32>(res.x / res.y, 1.0));
+        let rdist = length((vec2<f32>(uv01.x, 1.0 - uv01.y) - rp.xy) * vec2<f32>(res.x / res.y, 1.0));
         let rr = (rdist - age * 0.35) * 18.0;
         breach += exp(-rr * rr) * (1.0 - age / 3.0);
     }
@@ -401,8 +402,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Camera
     let ro = vec3<f32>(0.0, 0.0, -10.0);
-    // Pixel rows grow downward; flip so world +y is screen-up
-    var rd = normalize(vec3<f32>(uv.x, -uv.y, 1.0));
+    // Rescue 2026-12-06: Generative mode presents storage row 0 at the screen BOTTOM, so uv.y already grows
+    // upward on screen. HEAD negated it, which hung the formation upside down and mirrored the pointer.
+    var rd = normalize(vec3<f32>(uv.x, uv.y, 1.0));
 
     // Slight camera drift
     let cam_rot = rotY(sin(time * 0.1) * 0.2) * rotX(cos(time * 0.15) * 0.1);
@@ -536,6 +538,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let dapple = sky_col * sky_d * smoothstep(-0.1, 0.6, n_local.y) * (0.2 + diff * 0.5) * aurora_intensity * 2.0;
 
         manta_col = mix(manta_col, vec3<f32>(0.72, 0.88, 0.95), lobe * 0.65);
+        // ── Idea 11: terminal mouth gape. The wide manta mouth spans the leading edge between the
+        // cephalic lobes: a dark slot that gapes wider as the lobes unfurl to feed, with the filter
+        // plates glowing faintly at the back of it.
+        let gapeH = mix(0.035, 0.09, feed);
+        let mouthX = 1.0 - smoothstep(0.2, mix(0.3, 0.48, feed), abs(local.x));
+        let mouthZ = exp(-pow((local.z + 1.08) * 9.0, 2.0));
+        let mouth = mouthX * mouthZ * (1.0 - smoothstep(gapeH * 0.5, gapeH, abs(local.y)));
+        let plates = pow(max(0.5 + 0.5 * sin(local.x * 70.0), 0.0), 4.0);
+        manta_col = mix(manta_col, vec3<f32>(0.01, 0.015, 0.03), mouth * 0.9)
+                  + vec3<f32>(0.3, 1.0, 0.8) * mouth * plates * (0.12 + mids * 0.4);
         manta_col += edge_glow + bloom + chevron_glow + gill_glow + raker_glow + wake_glow + vortex_glow + dapple;
 
         // Blend solid object with volumetric background based on transmittance
@@ -550,6 +562,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // ACES tone mapping and gamma
     col = acesToneMap(col * (1.1 + bass * 0.15));
     col = pow(col, vec3<f32>(1.0 / 2.2));
+
+    // ── Idea 12: dinoflagellate wake glow (reads C = last frame's display RGBA, §12.9 I per-channel lag).
+    // Water a manta just swept keeps glowing: on aurora texels, last frame decays per channel (green and
+    // blue linger, red dies first) and shows only where the current frame is darker. Gain < 1 keeps it
+    // bounded; an all-zero C changes nothing.
+    {
+        let prev = clamp(textureLoad(dataTextureC, vec2<i32>(id.xy), 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+        let lag = prev * vec3<f32>(0.45, 0.72, 0.8);
+        let open = 1.0 - coverage;
+        col = mix(col, max(col, lag), open);
+    }
 
     // Alpha: manta coverage over aurora optical depth, plus breach ring glow
     let alpha = clamp(max(coverage, 1.0 - transmittance) + breach * 0.2, 0.0, 1.0);
