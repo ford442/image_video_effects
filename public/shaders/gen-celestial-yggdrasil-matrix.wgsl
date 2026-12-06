@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-25
-//  Ideas: golden-angle branch buds; counterflowing sap; xylem growth rings; mycorrhizal node halos; bark furrows; dry heartwood
+//  Upgraded: 2026-10-25, 2026-12-06
+//  Ideas: golden-angle branch buds; counterflowing sap; xylem growth rings; mycorrhizal node halos; bark furrows; dry heartwood; bark lenticels; lichen on dry bark
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -122,8 +122,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let p = ro + rd * d;
         let dist = length(p);
 
-        // Volumetric plasma flow
-        let flow = sin(p.y * 5.0 - u.config.x * u.zoom_params.y * 2.0) * 0.5 + 0.5;
+        // Rescue: Plasma Flow multiplied absolute time. At the default 0.5 the
+        // rate matches HEAD (time * 1). The slider now offsets phase.
+        let flowPhase = u.config.x + (u.zoom_params.y - 0.5) * 2.2;
+        let flow = sin(p.y * 5.0 - flowPhase) * 0.5 + 0.5;
 
         // Audio reactive pulse (bass drives the plasma core glow)
         let audioPulse = bass * 5.0 * exp(-dist * 0.5);
@@ -143,8 +145,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         // Idea 2: paired sap pulses counterflow through the twisted vascular path.
         let vascular_phase = p.y * 7.0 + branch_angle * 2.0;
-        let sap_up = pow(0.5 + 0.5 * sin(vascular_phase - u.config.x * (1.2 + u.zoom_params.y * 3.0)), 10.0);
-        let sap_down = pow(0.5 + 0.5 * sin(vascular_phase + u.config.x * (0.8 + u.zoom_params.y * 2.4) + 2.2), 12.0);
+        let sapClock = u.config.x + (u.zoom_params.y - 0.5) * 1.5;
+        let sap_up = pow(0.5 + 0.5 * sin(vascular_phase - sapClock * 2.7), 10.0);
+        let sap_down = pow(0.5 + 0.5 * sin(vascular_phase + sapClock * 2.0 + 2.2), 12.0);
         col += (vec3<f32>(0.05, 0.8, 1.0) * sap_up + vec3<f32>(1.0, 0.55, 0.08) * sap_down) *
             (0.12 + mids * 0.12) * u.zoom_params.w;
 
@@ -159,6 +162,18 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // ── Idea: heartwood — low plasma flow is dry bark, not dim glow ──
         let dry = 1.0 - flow;
         col = mix(col, col * vec3<f32>(0.55, 0.40, 0.26) + vec3<f32>(0.07, 0.04, 0.02) * u.zoom_params.w, dry * 0.42);
+
+        // ── Idea: bark lenticels. Short horizontal pores between the furrows.
+        // A collar in the SDF tripled the march, so the swelling lives here as pores instead.
+        let poreY = abs(fract(p.y * 5.0) - 0.5);
+        let poreA = abs(fract(branch_angle * 3.0) - 0.5);
+        let lenticel = (1.0 - smoothstep(0.06, 0.16, poreY)) * (1.0 - smoothstep(0.08, 0.2, poreA)) * (1.0 - furrow);
+        col += vec3<f32>(0.85, 0.72, 0.48) * lenticel * (0.35 + dry * 0.5) * u.zoom_params.w;
+
+        // ── Idea: lichen on dry bark. Wet sapwood stays clean; furrows stay bare.
+        let lichenN = fract(sin(dot(floor(p * 7.0), vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+        let lichen = step(0.78, lichenN) * dry * (1.0 - furrow);
+        col = mix(col, col * 0.45 + vec3<f32>(0.25, 0.42, 0.16) * u.zoom_params.w, lichen * 0.8);
 
         // Idea 4: mycorrhizal node halos around branch-junction shells.
         let node_shell = exp(-abs(length(p.xz) - (0.22 + 0.06 * cos(p.y * 2.2))) * 20.0);
