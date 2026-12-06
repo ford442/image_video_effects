@@ -2,6 +2,7 @@
  * AI VJ / AutoDJ shared types — no ML or runtime imports (safe for main bundle).
  */
 
+import type { Dispatch, SetStateAction } from 'react';
 import type { GridFallback, GridQuantizeSettings } from '../services/gridQuantize';
 
 export interface ImageRecord {
@@ -46,6 +47,15 @@ export interface LlmEngine {
 
 /** What starts an auto-transition: an interval, any audio onset, or a downbeat of the beat grid. */
 export type AutoTransitionSource = 'timer' | 'beat' | 'grid';
+
+/** The Grid source's settings as the UI holds them (one object, so panels pass a single prop). */
+export interface AutoTransitionGridState {
+  settings: GridQuantizeSettings;
+  setSettings: Dispatch<SetStateAction<GridQuantizeSettings>>;
+  /** What the Grid source degrades to without a usable grid. */
+  fallback: GridFallback;
+  setFallback: Dispatch<SetStateAction<GridFallback>>;
+}
 
 export interface AutoTransitionConfig {
   source: AutoTransitionSource;

@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { RenderMode, SlotParams } from '../../../renderer/types';
-import type { AIStatus, TriggerTransitionOptions } from '../../../types/aiVj';
+import type { AIStatus, AutoTransitionGridState, TriggerTransitionOptions } from '../../../types/aiVj';
+import { modulationStore } from '../../../modulation/store';
+import { beatsAtBpmToMs, describeGridState, gridAvailability, QUANTIZE_BARS, type GridFallback, type QuantizeBars } from '../../../services/gridQuantize';
 import { loadVJHistory, clearVJHistory, VJHistoryEntry } from '../../../services/vjHistory';
 import { VJPreset, loadPresets, deletePreset } from '../../../services/vjPresets';
 import { MyVjSet, loadMyVjSets, deleteMyVjSet } from '../../../services/myVjSets';
@@ -10,6 +12,113 @@ import { decodeChain, buildSharedChain } from '../../../services/layerChainShare
 import type { SharedChain } from '../../../services/layerChainShare';
 import { buildCatalog, CatalogShader } from '../../../services/shaderCatalog';
 import { VariationGrid } from '../../VariationGrid';
+
+const BADGE_COLOR = { ok: '#7fd07f', warn: '#f0b040' } as const;
+
+/** Media-clock presence/transport as a primitive, so useSyncExternalStore sees stable values. */
+const anchorState = (): 'none' | 'paused' | 'playing' => {
+    const a = modulationStore.getBeatAnchor();
+    return !a ? 'none' : a.playing ? 'playing' : 'paused';
+};
+
+export interface GridTransitionControlsProps {
+    grid: AutoTransitionGridState;
+    /** The fallback timer's interval (shown while the fallback is the timer). */
+    intervalMs: number;
+    setIntervalMs: React.Dispatch<React.SetStateAction<number>>;
+}
+
+/**
+ * Settings of the Grid source: a start on a downbeat every N bars (or aligned to the phrase),
+ * a length in beats, the fallback, and a badge that says whether the grid is driving right now.
+ * The badge reads the same store the AutoDJ clock does (modulationStore), through the same
+ * availability rule (gridAvailability), so what it shows is what the run will do.
+ */
+export const GridTransitionControls: React.FC<GridTransitionControlsProps> = ({ grid, intervalMs, setIntervalMs }) => {
+    const beat = useSyncExternalStore((cb) => modulationStore.subscribeBeat(cb), modulationStore.getBeatSnapshot);
+    const transport = useSyncExternalStore((cb) => modulationStore.subscribeBeatClock(cb), anchorState);
+    const bpm = useSyncExternalStore((cb) => modulationStore.subscribe(cb), () => modulationStore.getBpm());
+    const { settings, setSettings, fallback, setFallback } = grid;
+
+    const availability = gridAvailability({ grid: beat.grid, live: beat.live, hasAnchor: transport !== 'none' });
+    const badge = describeGridState({ availability, fallback, grid: beat.grid, clockMode: beat.mode, paused: transport === 'paused' });
+    const seconds = beatsAtBpmToMs(settings.durationBeats, availability.usable && beat.grid ? beat.grid.bpm : bpm) / 1000;
+
+    return (
+        <div data-testid="grid-transition-controls" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <span
+                data-testid="grid-badge"
+                data-level={badge.level}
+                role="status"
+                style={{ fontSize: '11px', color: BADGE_COLOR[badge.level], border: `1px solid ${BADGE_COLOR[badge.level]}`, borderRadius: '3px', padding: '2px 6px' }}
+            >
+                {badge.level === 'warn' ? '⚠ ' : '● '}{badge.text}
+            </span>
+            <label style={{ fontSize: '12px' }}>
+                Start every
+                <select
+                    className="glass-select"
+                    aria-label="Start every N bars"
+                    value={settings.everyBars}
+                    onChange={(e) => setSettings((s) => ({ ...s, everyBars: Number(e.target.value) as QuantizeBars }))}
+                >
+                    {QUANTIZE_BARS.map((n) => (
+                        <option key={n} value={n}>{n === 1 ? '1 bar (every downbeat)' : `${n} bars`}</option>
+                    ))}
+                </select>
+            </label>
+            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
+                <span title="Start only on bars whose number is a multiple of N, instead of N bars after the last start">Align to phrase</span>
+                <input
+                    type="checkbox"
+                    aria-label="Align to phrase"
+                    checked={settings.phrase}
+                    onChange={(e) => setSettings((s) => ({ ...s, phrase: e.target.checked }))}
+                />
+            </label>
+            <label style={{ fontSize: '12px' }}>
+                Duration: {settings.durationBeats} beat{settings.durationBeats === 1 ? '' : 's'} (~{seconds.toFixed(1)}s)
+                <input
+                    type="range"
+                    aria-label="Duration in beats"
+                    min={0}
+                    max={32}
+                    step={1}
+                    value={settings.durationBeats}
+                    onChange={(e) => setSettings((s) => ({ ...s, durationBeats: Number(e.target.value) }))}
+                    style={{ width: '100%' }}
+                />
+            </label>
+            <label style={{ fontSize: '12px' }}>
+                If there is no grid
+                <select
+                    className="glass-select"
+                    aria-label="Fallback source"
+                    value={fallback}
+                    onChange={(e) => setFallback(e.target.value as GridFallback)}
+                >
+                    <option value="timer">Timer</option>
+                    <option value="beat">Audio beat (asks for the mic)</option>
+                </select>
+            </label>
+            {fallback === 'timer' && (
+                <label style={{ fontSize: '12px' }}>
+                    Fallback interval: {(intervalMs / 1000).toFixed(1)}s
+                    <input
+                        type="range"
+                        aria-label="Fallback interval"
+                        min={1000}
+                        max={20000}
+                        step={250}
+                        value={intervalMs}
+                        onChange={(e) => setIntervalMs(Number(e.target.value))}
+                        style={{ width: '100%' }}
+                    />
+                </label>
+            )}
+        </div>
+    );
+};
 
 export interface AiVjStudioPanelProps {
     modes: RenderMode[];

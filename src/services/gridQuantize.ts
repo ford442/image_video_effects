@@ -121,9 +121,14 @@ export function nextQuantizedStart(nowMediaSec: number, grid: BeatGrid, opts: Qu
  * has twice as long a beat). Callers that run on the render clock use this for durations.
  */
 export function beatsToMs(beats: number, grid: BeatGrid, playbackRate = 1): number {
+  return beatsAtBpmToMs(beats, grid.bpm, playbackRate);
+}
+
+/** `beatsToMs` for a bare tempo (the hand-set BPM when no grid drives). */
+export function beatsAtBpmToMs(beats: number, bpm: number, playbackRate = 1): number {
   const rate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
   const b = Math.max(0, finite(beats, 0));
-  return (b * 60_000) / (validBpm(grid.bpm) * rate);
+  return (b * 60_000) / (validBpm(bpm) * rate);
 }
 
 /**
@@ -196,8 +201,37 @@ export function clampGridSettings(input?: Partial<GridQuantizeSettings> | null):
 /** What `source: 'grid'` degrades to without a usable grid. */
 export type GridFallback = 'beat' | 'timer';
 
-export const FALLBACK_LABEL: Record<GridFallbackReason, string> = {
-  'no-grid': 'no beat grid',
-  'low-confidence': 'low grid confidence',
-  'no-clock': 'grid not on the playing media',
-};
+
+export interface GridBadge {
+  /** 'ok': quantising. 'warn': degraded to the fallback. */
+  level: 'ok' | 'warn';
+  text: string;
+}
+
+/**
+ * The status line of the Grid source: locked on the grid, or why it is falling back and to
+ * what. Pure so the rule is the same wherever it is shown.
+ */
+export function describeGridState(input: {
+  availability: GridAvailability;
+  fallback: GridFallback;
+  grid: BeatGrid | null;
+  /** The store's clock source ('manual' never exposes a grid). */
+  clockMode?: 'auto' | 'file' | 'manual';
+  paused?: boolean;
+}): GridBadge {
+  const { availability, grid } = input;
+  const pct = grid && Number.isFinite(grid.confidence) ? Math.round(grid.confidence * 100) : 0;
+  if (availability.usable && grid) {
+    return { level: 'ok', text: `Grid locked · ${grid.bpm.toFixed(1)} BPM · ${pct}%${input.paused ? ' · paused' : ''}` };
+  }
+  const why =
+    availability.reason === 'low-confidence'
+      ? `Low grid confidence (${pct}%)`
+      : availability.reason === 'no-clock'
+        ? 'Grid file is not the playing media'
+        : input.clockMode === 'manual'
+          ? 'Clock source is Manual'
+          : 'No beat grid';
+  return { level: 'warn', text: `${why} → falling back to ${input.fallback === 'beat' ? 'audio beats' : 'timer'}` };
+}

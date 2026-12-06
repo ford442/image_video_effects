@@ -4,6 +4,9 @@ import {
   beatsToMs,
   boundaryInWindow,
   clampBars,
+  clampGridSettings,
+  DEFAULT_GRID_SETTINGS,
+  describeGridState,
   gridAvailability,
   mediaSecAtBeat,
   nextQuantizedBoundary,
@@ -221,5 +224,35 @@ describe('misc', () => {
     expect(gridAvailability({ grid: g, live: true, hasAnchor: false })).toEqual({ usable: false, reason: 'no-clock' });
     expect(gridAvailability({ grid: g, live: true, hasAnchor: true })).toEqual({ usable: true, reason: null });
     expect(gridAvailability({ grid: grid(120, 0, { confidence: NaN }), live: true, hasAnchor: true }).reason).toBe('low-confidence');
+  });
+});
+
+describe('clampGridSettings', () => {
+  test('defaults, snapping to the offered bars and a 0..64 beat range', () => {
+    expect(clampGridSettings()).toEqual(DEFAULT_GRID_SETTINGS);
+    expect(clampGridSettings({ everyBars: 3 as never }).everyBars).toBe(2);
+    expect(clampGridSettings({ everyBars: 100 as never }).everyBars).toBe(16);
+    expect(clampGridSettings({ everyBars: 0 as never }).everyBars).toBe(1);
+    expect(clampGridSettings({ durationBeats: -4 }).durationBeats).toBe(0);
+    expect(clampGridSettings({ durationBeats: 1e6 }).durationBeats).toBe(64);
+    expect(clampGridSettings({ durationBeats: NaN }).durationBeats).toBe(DEFAULT_GRID_SETTINGS.durationBeats);
+    expect(clampGridSettings({ phrase: true }).phrase).toBe(true);
+  });
+});
+
+describe('describeGridState', () => {
+  const ok = { usable: true, reason: null } as const;
+  test('locked', () => {
+    const b = describeGridState({ availability: ok, fallback: 'timer', grid: grid(128.04, 0, { confidence: 0.874 }) });
+    expect(b).toEqual({ level: 'ok', text: 'Grid locked · 128.0 BPM · 87%' });
+    expect(describeGridState({ availability: ok, fallback: 'timer', grid: grid(120), paused: true }).text).toContain('paused');
+  });
+  test('each fallback reason names itself and the fallback', () => {
+    const w = (reason: 'no-grid' | 'low-confidence' | 'no-clock', fallback: 'beat' | 'timer', extra = {}) =>
+      describeGridState({ availability: { usable: false, reason }, fallback, grid: grid(120, 0, { confidence: 0.2 }), ...extra });
+    expect(w('no-grid', 'timer')).toEqual({ level: 'warn', text: 'No beat grid → falling back to timer' });
+    expect(w('no-grid', 'beat', { clockMode: 'manual' }).text).toBe('Clock source is Manual → falling back to audio beats');
+    expect(w('low-confidence', 'timer').text).toBe('Low grid confidence (20%) → falling back to timer');
+    expect(w('no-clock', 'beat').text).toBe('Grid file is not the playing media → falling back to audio beats');
   });
 });
