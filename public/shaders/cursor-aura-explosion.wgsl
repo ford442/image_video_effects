@@ -3,8 +3,9 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, chromatic-aberration, prism, glow, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: limb dispersion; core spends the photo
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: limb dispersion; core spends the photo; secondary bow with Alexander's dark band; sundogs on the ring
+//  REPAIR: prism swirl built in aspect-corrected space (was radial instead of tangential off the axes on wide frames); texel-centre uv
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  A glowing cursor aura that acts as a chromatic prism.
@@ -19,13 +20,16 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn prismDisplace(uv: vec2<f32>, mousePos: vec2<f32>, wavelengthOffset: f32, strength: f32) -> vec2<f32> {
-  let toMouse = uv - mousePos;
+// REPAIR: the swirl is built in aspect-corrected space and mapped back to uv. HEAD took the
+// perpendicular in uv, so on a wide frame it was radial off the axes. The deflection carries
+// `aspect` so the pixel displacement at the four axis points equals the old one; a square frame
+// is unchanged.
+fn prismDisplace(uv: vec2<f32>, mousePos: vec2<f32>, wavelengthOffset: f32, strength: f32, aspect: f32) -> vec2<f32> {
+  let toMouse = (uv - mousePos) * vec2<f32>(aspect, 1.0);
   let dist = length(toMouse);
-  let prismAngle = atan2(toMouse.y, toMouse.x);
-  let deflection = wavelengthOffset * strength / max(dist, 0.02);
-  let perpendicular = vec2<f32>(-sin(prismAngle), cos(prismAngle));
-  return uv + perpendicular * deflection;
+  let deflection = wavelengthOffset * strength * aspect / max(dist, 0.02);
+  let perpendicular = vec2<f32>(-toMouse.y, toMouse.x) / max(dist, 0.0001);
+  return uv + perpendicular * deflection / vec2<f32>(aspect, 1.0);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -34,7 +38,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) {
     return;
   }
-  let uv = vec2<f32>(global_id.xy) / resolution;
+  let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;  // REPAIR: texel centre
   let aspect = resolution.x / resolution.y;
   let time = u.config.x;
 
@@ -56,9 +60,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Idea 1: limb dispersion. The rim throws colour; the core keeps a smaller split.
   let limb = smoothstep(currentRadius * 0.42, max(currentRadius, 0.001), dist);
   let dispAmt = prismStrength * mix(0.22, 1.0, limb);
-  let rUV = prismDisplace(uv, mousePos, -1.0 * dispersion, dispAmt);
-  let gUV = prismDisplace(uv, mousePos, 0.0, dispAmt);
-  let bUV = prismDisplace(uv, mousePos, 1.0 * dispersion, dispAmt);
+  let rUV = prismDisplace(uv, mousePos, -1.0 * dispersion, dispAmt, aspect);
+  let gUV = prismDisplace(uv, mousePos, 0.0, dispAmt, aspect);
+  let bUV = prismDisplace(uv, mousePos, 1.0 * dispersion, dispAmt, aspect);
 
   // Ripple chromatic shockwaves
   let rippleCount = min(u32(u.config.y), 50u);
@@ -113,6 +117,37 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   );
   rgb = rgb + ringColor * ring * intensity * 2.0;
 
+  // ── Idea 3: secondary bow with Alexander's dark band. A prism ring is a rainbow, and a rainbow
+  // comes in two: a fainter second ring at 1.24 R with the colour order reversed, and the sky
+  // between the bows is darker than the sky outside them, so the aura takes light from the photo
+  // instead of only adding it. Gated off as the Radius slider reaches 0.
+  let bowR = max(currentRadius, 0.0);
+  let bowGate = smoothstep(0.02, 0.06, bowR);
+  let bow2R = bowR * 1.24;
+  let alexander = smoothstep(bowR + 0.012, bowR + 0.03, dist) * (1.0 - smoothstep(bow2R - 0.03, bow2R - 0.006, dist));
+  rgb = rgb * (1.0 - 0.30 * mix(0.4, 1.0, intensity) * alexander * bowGate);
+  let ring2 = smoothstep(bow2R - 0.008, bow2R, dist) * smoothstep(bow2R + 0.008, bow2R, dist);
+  let ringHue2 = fract(time * 0.5 + bowR * 5.0 + 0.5 - (dist - bow2R) * 5.0);
+  let ringColor2 = vec3<f32>(
+    0.5 + 0.5 * cos(6.28318 * (ringHue2 + 0.0)),
+    0.5 + 0.5 * cos(6.28318 * (ringHue2 + 0.33)),
+    0.5 + 0.5 * cos(6.28318 * (ringHue2 + 0.67))
+  );
+  rgb = rgb + ringColor2 * ring2 * intensity * 0.7 * bowGate;
+
+  // ── Idea 4: sundogs. At the two horizontal points of the ring sit the bright parhelia of an
+  // ice halo: a white core on the ring and a tail running outward along the horizon that goes
+  // red (the edge toward the source) to blue-white. They sit on the ring, so Radius moves them.
+  let sdOut = abs(uvCorrected.x - mouseCorrected.x) - bowR;
+  let sdAcross = uvCorrected.y - mouseCorrected.y;
+  let sdSigma = 0.014 + 0.18 * max(sdOut, 0.0);
+  let sdTail = smoothstep(-0.02, 0.0, sdOut) * exp(-max(sdOut, 0.0) / 0.11)
+    * exp(-0.5 * sdAcross * sdAcross / (sdSigma * sdSigma));
+  let sdColor = mix(vec3<f32>(1.0, 0.28, 0.14), vec3<f32>(0.55, 0.78, 1.0), smoothstep(0.0, 0.12, sdOut));
+  let sdCore = exp(-(sdOut * sdOut + sdAcross * sdAcross) / (0.014 * 0.014));
+  let sundog = (sdColor * sdTail * 1.7 + vec3<f32>(1.0, 0.95, 0.88) * sdCore * 1.3) * intensity * bowGate;
+  rgb = rgb + sundog;
+
   // ── Idea 2: the core spends the photo, then the existing glow is added.
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));
   let core = exp(-mouseDist * mouseDist * 100.0);
@@ -121,7 +156,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   rgb = rgb + vec3<f32>(0.5, 0.3, 0.8) * core * prismStrength * 8.0;
 
   let totalDisp = length(rUV - gUV) + length(gUV - bUV);
-  let alpha = clamp(baseColor.a * (1.0 - mask) + mask * (0.25 + totalDisp * 4.0) + ring * intensity, 0.0, 1.0);
+  let alpha = clamp(baseColor.a * (1.0 - mask) + mask * (0.25 + totalDisp * 4.0) + ring * intensity
+    + (ring2 * 0.5 + max(sundog.r, max(sundog.g, sundog.b)) * 0.4) * bowGate, 0.0, 1.0);
   let display = acesToneMap(max(rgb, vec3<f32>(0.0)));
   let coord = vec2<i32>(global_id.xy);
   let outColor = vec4<f32>(display, alpha);

@@ -2,7 +2,7 @@
   "id": "chroma-threads-gabor",
   "name": "Chroma Threads Gabor",
   "url": "shaders/chroma-threads-gabor.wgsl",
-  "description": "Catalog entry for Chroma Threads Gabor.",
+  "description": "Horizontal vibrating threads over the photo, each tinted from three Gabor kernel responses, that shiver near the pointer row. Each thread is a plied cord: shaded as a cylinder lit from above, with a slanted ply twist along it, and its weight follows the photo's tone (highlights fatten the thread, shadows thin it).",
   "tags": [
     "chroma-threads",
     "gabor-texture-analysis",

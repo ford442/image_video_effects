@@ -3,8 +3,9 @@
 //  Category: image
 //  Features: mouse-driven, depth-aware, haptic-response, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-27
-//  Ideas: deep-water dispersion (§12.2D); crest posterization
+//  Upgraded: 2026-10-27, 2026-12-06
+//  Ideas: deep-water dispersion (§12.2D); crest posterization; cel-lit crest bands (slope of the ring field, five bands); touch dimple (contact patch under each tap)
+//  REPAIR: the grain no longer re-rolls every frame (age was inside the hash floor: 27 % of pixels changed between frames 16 ms apart, 3.5 % with the grain frozen); Touch Texture 0 gives clean rings (frequency jitter fades in with the slider and is full at the default 0.4); texel centres
 //  A packing: raw (effectStrength, shimmer, roughness, alpha); C unread
 // ═══════════════════════════════════════════════════════════════════
 
@@ -43,7 +44,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    let uv = vec2<f32>(global_id.xy) / resolution;
+    let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
     let coord = vec2<i32>(global_id.xy);
     let time = u.config.x;
     let aspect = resolution.x / max(resolution.y, 1.0);
@@ -61,6 +62,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var energy = 0.0;
     var displacement = vec2<f32>(0.0);
     var shimmer = 0.0;
+    // Idea 3 state: slope of the smooth (grain-free) ring field, in units of 1/stiffness.
+    var slope = vec2<f32>(0.0);
+    // Idea 4 state: depth of the contact dimples (>= 0), kept off `interference` so HEAD's grainy level count does not speckle it.
+    var pit = 0.0;
+    // REPAIR: frequency jitter fades in with Touch Texture (full at the default 0.4, none at 0).
+    let jitterW = clamp(roughness * 2.5, 0.0, 1.0);
 
     for (var i: u32 = 0u; i < 50u; i = i + 1u) {
         if (i >= rippleCount) {
@@ -80,8 +87,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let rel = (uv - ripple.xy) * vec2<f32>(aspect, 1.0);
             let dist = length(rel);
             let dir = select(vec2<f32>(0.0), rel / dist, dist > 0.0001);
-            let roughNoise = hash12(floor((uv + vec2<f32>(f32(i) * 0.071, age)) * mix(8.0, 48.0, roughness) * 32.0));
-            let localFreq = stiffness * mix(0.8, 1.65, roughNoise);
+            // REPAIR: grain is frozen in space (HEAD put `age` in the floor and re-rolled it every frame).
+            let roughNoise = hash12(floor((uv + vec2<f32>(f32(i) * 0.071, 0.0)) * mix(8.0, 48.0, roughness) * 32.0));
+            let localFreq = stiffness * mix(1.0, mix(0.8, 1.65, roughNoise), jitterW);
             let pressure = 0.55 + clamp(length(velocity) * 0.05, 0.0, 1.4);
             let decay = decayProfile(age, damping, decayMode);
             let phaseSpeed = 2.0 + stiffness * 0.18;
@@ -98,6 +106,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             energy = energy + envelope * pressure;
             displacement = displacement + dir * (wave + wave2 * 0.5) * envelope * pressure;
             shimmer = shimmer + (0.5 + 0.5 * cos(phase * 0.5)) * envelope;
+
+            // ── Idea 3: slope of the smooth ring field (nominal wavenumber, no grain) ──
+            // d/d(dist) of wave + 0.42 * wave2, divided by stiffness; shaded after the loop.
+            let kPhase = dist * stiffness - age * phaseSpeed;
+            let kPhase2 = dist * stiffness * 2.0 - age * phaseSpeed / sqrt(2.0);
+            slope = slope + dir * ((cos(kPhase) + 0.84 * cos(kPhase2)) * envelope * pressure);
+
+            // ── Idea 4: touch dimple ──
+            // The tap presses the surface in before the first ring leaves: a Gaussian
+            // depression sized by the wavelength, with the ring's own pressure and decay.
+            let sigma2 = (1.4 / stiffness) * (1.4 / stiffness);
+            let dimple = decay * pressure * exp(-(dist * dist) / sigma2);
+            pit = pit + dimple;
+            slope = slope + dir * (0.7 * dimple * 2.0 * dist / (sigma2 * stiffness));
         }
     }
 
@@ -115,6 +137,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         energy = energy + envelope;
         displacement = displacement + dir * (wave + wave2 * 0.5) * envelope * 0.5;
         shimmer = shimmer + envelope;
+
+        // Ideas 3 and 4 on the held pointer: same slope, dimple only while pressed.
+        let kPhase = dist * stiffness - time * phaseSpeed;
+        let kPhase2 = dist * stiffness * 2.0 - time * phaseSpeed / sqrt(2.0);
+        slope = slope + dir * ((cos(kPhase) + 0.84 * cos(kPhase2)) * envelope);
+        let sigma2 = (1.4 / stiffness) * (1.4 / stiffness);
+        let dimple = 0.85 * u.zoom_config.w * exp(-(dist * dist) / sigma2);
+        pit = pit + dimple;
+        slope = slope + dir * (0.7 * dimple * 2.0 * dist / (sigma2 * stiffness));
     }
 
     let effectStrength = clamp(abs(interference) * 0.9 + energy * 0.35, 0.0, 1.0);
@@ -131,7 +162,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let touchTexture = 0.5 + 0.5 * sin((displacedUV.x + displacedUV.y) * mix(12.0, 120.0, roughness) + interference * 4.0);
     quantized = mix(quantized, quantized * (0.85 + 0.3 * touchTexture), roughness * effectStrength * 0.45);
 
-    let finalColor = mix(original.rgb, quantized, effectStrength);
+    var finalColor = mix(original.rgb, quantized, effectStrength);
+    // ── Idea 3: cel-lit crest bands ──
+    // Light from the upper left, quantised to five bands like the picture it sits on.
+    // It fades with the ring energy, so a settled surface is the plain photo again.
+    let lit = clamp(dot(slope, vec2<f32>(-0.6, -0.8)) * 1.8, -1.0, 1.0);
+    let cel = floor(lit * 2.0 + 0.5) * 0.5;
+    let shadeW = clamp(energy * 1.6, 0.0, 1.0);
+    finalColor = finalColor * (1.0 + cel * 0.17 * shadeW) + vec3<f32>(0.04) * max(cel, 0.0) * shadeW;
+    // ── Idea 4: the pressed patch is flat: three levels, a little darker, under the tap.
+    let pitW = clamp(pit * 0.9, 0.0, 0.85);
+    finalColor = mix(finalColor, floor(finalColor * 3.0 + 0.5) / 3.0 * 0.85, pitW);
     let luma = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
     let depthAlpha = mix(0.7, 1.0, depthSample);
     let finalAlpha = clamp(mix(original.a, depthAlpha, 0.35 * effectStrength) + effectStrength * 0.15 + luma * 0.05, 0.0, 1.0);

@@ -1909,7 +1909,7 @@
     "id": "chroma-threads-gabor",
     "name": "Chroma Threads Gabor",
     "url": "shaders/chroma-threads-gabor.wgsl",
-    "description": "Catalog entry for Chroma Threads Gabor.",
+    "description": "Horizontal vibrating threads over the photo, each tinted from three Gabor kernel responses, that shiver near the pointer row. Each thread is a plied cord: shaded as a cylinder lit from above, with a slanted ply twist along it, and its weight follows the photo's tone (highlights fatten the thread, shadows thin it).",
     "tags": [
       "chroma-threads",
       "gabor-texture-analysis",
@@ -2346,7 +2346,7 @@
     "id": "chronos-brush-explosion",
     "name": "Chronos Brush Explosion",
     "url": "shaders/chronos-brush-explosion.wgsl",
-    "description": "A held brush freezes the photo. The thawing rim splits into a prism and melts before the middle of the stroke.",
+    "description": "A held brush freezes the photo. The thawing rim splits into a prism and melts before the middle of the stroke. A pointer held on one spot freezes deeper, so a slow stroke leaves a longer tail than a flick, and the melting edge bends the picture like the rim of a water drop.",
     "tags": [
       "time-freeze",
       "chromatic-explosion",
@@ -2756,7 +2756,7 @@
     "id": "cursor-aura-explosion",
     "name": "Cursor Aura Explosion",
     "url": "shaders/cursor-aura-explosion.wgsl",
-    "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added.",
+    "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added. A fainter second bow with the colour order reversed sits outside the ring with a darker band between the two, and sundogs flank the ring on the horizon.",
     "tags": [
       "mouse-driven",
       "chromatic-aberration",
@@ -4245,7 +4245,7 @@
     "id": "edge-glow-mouse-em",
     "name": "Edge Glow Mouse Em",
     "url": "shaders/edge-glow-mouse-em.wgsl",
-    "description": "Catalog entry for Edge Glow Mouse Em.",
+    "description": "Image edges near the cursor emit chromatic light while the cursor acts as a charged particle: its Coulomb field displaces the picture along iron-filing field lines that radiate from the cursor, a moving charge's magnetic field rotates hue, and edges that face the charge glow brighter than edges that run along a field line (Gauss flux). Pointer velocity is real: a parked cursor adds no hue rotation and no leading-edge glow.",
     "tags": [
       "edge-detection",
       "electromagnetic-field",

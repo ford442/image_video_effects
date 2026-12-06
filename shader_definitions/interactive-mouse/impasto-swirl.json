@@ -2,7 +2,7 @@
   "id": "impasto-swirl",
   "name": "Impasto Swirl",
   "url": "shaders/impasto-swirl.wgsl",
-  "description": "Wet oil paint the pointer stirs into a swirl. The stroke thickens under the knife, dries back toward the photo, catches a ridge from the stored thickness, and beads at the brush lip.",
+  "description": "Wet oil paint the pointer stirs into a swirl. The stroke thickens under the knife, dries back toward the photo, catches a ridge from the stored thickness, and beads at the brush lip. Pigments mix the way paint does, raised paint casts a shadow on the canvas, and a linen weave shows through thin paint.",
   "params": [
     {
       "id": "brush",
