@@ -4,8 +4,8 @@
 //  Features: kaleidoscope, radial-pulse, image-remix, upgraded-rgba,
 //            depth-aware, aces-tone-map, domain-warp, ign-dither,
 //            sdf-primitives, strange-attractor, chromatic-split
-//  Upgraded: 2026-11-21
-//  Ideas: mirror-bounce fold-count material (§12.2E); object-cell twist (§12.2E)
+//  Upgraded: 2026-11-21, 2026-12-06
+//  Ideas: mirror-bounce fold-count material (§12.2E); object-cell twist (§12.2E); eyepiece stop; pulse in the mirror groove
 //  Rescue: wedge count snapped to an integer (a fractional count left an angular seam on the left axis)
 //  A packing: none (A/B not written, C not read); display RGBA in writeTexture
 // ═══════════════════════════════════════════════════════════════════
@@ -100,7 +100,8 @@ fn attractorOrbit(p: vec2<f32>, t: f32) -> f32 {
 }
 fn rdPulse(p: vec2<f32>, t: f32, speed: f32, width: f32) -> f32 {
     let d = length(p);
-    let phase = d * 8.0 - t * speed * 4.0;
+    // RESCUE: speed used to scale absolute time. Default pulseSpeed 1.32 keeps rate 5.28.
+    let phase = d * 8.0 - t * 5.28 - (speed - 1.32) * 2.0;
     let wave = sin(phase) * 0.5 + 0.5;
     let envelope = exp(-d * d * 2.0) * (1.0 - smoothstep(0.0, 1.5, d));
     let glow = exp(-d * d / (max(width, 0.001) * max(width, 0.001)));
@@ -135,7 +136,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // rotated by an angle that grows with radius and breathes at the existing pulse speed, before
     // the texture lookup. Mirror-related pixels share the folded point, so symmetry and the
     // straight mirrors are exact; only the picture inside the cell swirls (centre stays crisp).
-    let twistAng = effectMix * 0.35 * sin(time * pulseSpeed * 0.35) * dot(kf.xy, kf.xy) * 4.0;
+    // RESCUE: the twist breathe was sin(time * pulseSpeed). Default rate stays 0.462.
+    let twistAng = effectMix * 0.35 * sin(time * 0.462 + (pulseSpeed - 1.32) * 1.4) * dot(kf.xy, kf.xy) * 4.0;
     let tsn = sin(twistAng);
     let tcs = cos(twistAng);
     let kUV = vec2<f32>(kf.x * tcs - kf.y * tsn, kf.x * tsn + kf.y * tcs);
@@ -164,7 +166,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let starGlow = exp(-max(starD, 0.0) * 8.0) * (0.5 + 0.5 * sin(time * 3.0));
     let combinedPulse = smin(pulse * 2.0, starGlow * 0.6, 0.25);
     let orbit = attractorOrbit(centered, time);
-    let pulseColor = combinedPulse * mix(vec3<f32>(0.5, 0.85, 1.0), vec3<f32>(1.0, 0.6, 0.9), orbit);
+    // ── Idea: pulse in the groove. The ring catches on the mirror seam already drawn.
+    let pulseColor = combinedPulse * mix(vec3<f32>(0.5, 0.85, 1.0), vec3<f32>(1.0, 0.6, 0.9), orbit) * (1.0 + mirrorSeam * 1.8);
 
     outRGB = mix(outRGB, outRGB + pulseColor, effectMix);
     outRGB = acesToneMap(outRGB * (1.0 + combinedPulse * 0.35));
@@ -175,6 +178,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let r = textureSampleLevel(readTexture, u_sampler, clamp(sampleUV + radial * caAmt, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     let b = textureSampleLevel(readTexture, u_sampler, clamp(sampleUV - radial * caAmt, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
     outRGB = mix(outRGB, vec3<f32>(r * mirrorGain.r, outRGB.g, b * mirrorGain.b), 0.35 * effectMix);
+
+    // ── Idea: eyepiece stop. The wedges are a view through the tube.
+    let rad = length(centered);
+    let tube = smoothstep(0.48, 0.36, rad);
+    let rim = smoothstep(0.40, 0.46, rad) * (1.0 - smoothstep(0.46, 0.50, rad));
+    outRGB = mix(outRGB, outRGB * tube, effectMix);
+    outRGB = outRGB + vec3<f32>(0.85, 0.90, 0.95) * rim * effectMix * 0.35;
 
     let luma = dot(outRGB, vec3<f32>(0.2126, 0.7152, 0.0722));
     let alpha = mix(src.a, clamp(luma * 0.7 + combinedPulse * 0.45 + depth * 0.15, 0.0, 1.0), effectMix);

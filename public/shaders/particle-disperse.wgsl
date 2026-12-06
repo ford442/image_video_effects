@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, physics, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-10-26
-//  Ideas: motion-blur streaks along vel; neighbour velocity coupling (4-tap Laplacian); dust breakup of displaced regions; ballistic coast; clump shadow
+//  Upgraded: 2026-10-05, 2026-10-26, 2026-12-06
+//  Ideas: motion-blur streaks along vel; neighbour velocity coupling (4-tap Laplacian); dust breakup of displaced regions; ballistic coast; clump shadow; grain-size sorting; corral skid
 //  A packing: raw sim state, no tone map — (offset.xy, vel.xy) in uv / uv-per-frame
 // ═══════════════════════════════════════════════════════════════════
 //  Wind-force particle dispersion with physical light simulation:
@@ -101,6 +101,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         force = vec2<f32>(dir.x / aspect, dir.y) * push;
     }
 
+    // ── Idea: grain-size sorting. A stable per-texel hash. Fines take more of the
+    // wind; coarse grains take more of the spring. The wind slider stays the amplitude.
+    let fine = smoothstep(0.2, 0.8, hash12(vec2<f32>(f32(global_id.x), f32(global_id.y))));
+    force = force * mix(0.4, 1.6, fine);
+
     // Update Velocity
     vel = vel + force;
 
@@ -118,7 +123,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Spring force (return to offset 0)
     // ── Idea: ballistic coast — fast grains keep flying; slow grains still settle
     let coast = 1.0 / (1.0 + length(vel) * 48.0);
-    let spring = -offset * returnSpeed * coast;
+    let spring = -offset * returnSpeed * coast * mix(1.4, 0.65, fine);
     vel = vel + spring;
 
     // Damping
@@ -129,6 +134,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Update Offset
     offset = offset + vel;
     let olen = length(offset);
+    // ── Idea: corral skid. At the travel cap, shed the outward velocity and keep
+    // the tangent so grains slide along the ring instead of buzzing against the clamp.
+    let radial = offset / max(olen, 1e-6);
+    let over = step(0.5, olen);
+    vel = vel - radial * max(dot(vel, radial), 0.0) * over;
     offset = offset * min(1.0, 0.5 / max(olen, 1e-6));
 
     // Write state (raw — never tone-mapped)

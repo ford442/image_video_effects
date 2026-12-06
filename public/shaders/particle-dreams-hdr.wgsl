@@ -5,8 +5,8 @@
 //  Complexity: Very High
 //  Chunks From: particle_dreams_alpha (layer accumulation, flow noise), alpha-hdr-bloom-chain (HDR bloom, ACES tone map)
 //  Created: 2026-04-18
-//  Upgraded: 2026-10-25
-//  Ideas: energy-conserving bloom (§12.2F); hollow vortex eye
+//  Upgraded: 2026-10-25, 2026-12-06
+//  Ideas: energy-conserving bloom (§12.2F); hollow vortex eye; layer parallax; pupil rim
 //  A packing: raw HDR rgb + exposure (C is not read)
 // ═══════════════════════════════════════════════════════════════════
 //  Particle Dreams with HDR Bloom Chain
@@ -76,8 +76,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     for (var i: i32 = 0; i < 5; i = i + 1) {
         let layerDepth = f32(i) / f32(5 - 1);
-        let layerSpeed = mix(u.zoom_params.x, u.zoom_params.y, layerDepth);
-        let layerZoom = 1.0 + fract(zoom_time * layerSpeed) * 4.0;
+        // RESCUE: layer zoom was fract(time * mix(radius, intensity)), so the bloom
+        // sliders scaled absolute time. Default rates stay 0.30 + 0.20*depth.
+        let rate = 0.30 + layerDepth * 0.20;
+        let phase = (u.zoom_params.x - 0.30) * 1.6 + (u.zoom_params.y - 0.50) * layerDepth * 1.6;
+        let layerZoom = 1.0 + fract(zoom_time * rate + phase) * 4.0;
         let toCenter = uv - zoom_center;
         let angle = atan2(toCenter.y, toCenter.x);
         let dist = length(toCenter);
@@ -89,8 +92,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         ) + zoom_center;
         let flowUV = rotatedUV + vec2<f32>(noise(rotatedUV * 6.0 + vec2<f32>(time * 0.15, 0.0)), noise(rotatedUV * 6.0 + vec2<f32>(0.0, time * 0.15))) * 0.015 * layerDepth;
         let transformed = (flowUV - zoom_center) / vec2<f32>(layerZoom) + zoom_center;
-        let sampleColor = textureSampleLevel(readTexture, u_sampler, ping_pong_v2(transformed), 0.0).xyz;
-        let sampleDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, ping_pong_v2(transformed), 0.0).x;
+        // ── Idea: layer parallax. Deeper layers step off the shared sample.
+        let shifted = transformed + vec2<f32>(0.02, -0.012) * layerDepth;
+        let sampleColor = textureSampleLevel(readTexture, u_sampler, ping_pong_v2(shifted), 0.0).xyz;
+        let sampleDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, ping_pong_v2(shifted), 0.0).x;
         let density = exp(-layerDepth * 1.5);
         // ── Idea: hollow vortex eye ──
         // dist is already the spin radius. The tunnel keeps a pupil at the center.
@@ -106,7 +111,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // ═══ CHUNK: HDR bloom (from alpha-hdr-bloom-chain.wgsl) ═══
     let maxChannel = max(baseColor.r, max(baseColor.g, baseColor.b));
-    let exposure = max(0.0, maxChannel - 1.0);
+    // RESCUE: max(channel-1, 0) is zero on an LDR photo, so the bloom kernel never fired.
+    let exposure = max(0.0, maxChannel - 0.88);
 
     var bloom = vec3<f32>(0.0);
     var bloomWeight = 0.0;
@@ -118,7 +124,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let sampleUV = clamp(uv + offset, vec2<f32>(0.0), vec2<f32>(1.0));
         let neighbor = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
         let neighborMax = max(neighbor.r, max(neighbor.g, neighbor.b));
-        let neighborExposure = max(0.0, neighborMax - 1.0);
+        let neighborExposure = max(0.0, neighborMax - 0.88);
         let weight = exp(-f32(i % 4) * 0.5);
         bloom += neighbor * neighborExposure * weight;
         bloomWeight += neighborExposure * weight;
@@ -140,6 +146,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let spread = bloom;
     let srcKept = max(chromaticColor - spread * 0.45, vec3<f32>(0.0));
     var hdrColor = srcKept + spread;
+    // ── Idea: pupil rim. The hollow eye already darkens the centre; this is the lip.
+    let pupilDist = length(uv - zoom_center);
+    let iris = smoothstep(0.03, 0.07, pupilDist) * (1.0 - smoothstep(0.07, 0.14, pupilDist));
+    hdrColor = hdrColor + chromaticColor * iris * 0.45;
 
     // Mouse bloom boost
     let mouseDist = length(uv - mousePos);
@@ -164,7 +174,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let depthX = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv + vec2<f32>(ps.x, 0.0), 0.0).x;
     let depthY = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv + vec2<f32>(0.0, ps.y), 0.0).x;
     let depthGrad = length(vec2<f32>(depthX - baseDepth, depthY - baseDepth));
-    let edgeGlow = exp(-depthGrad * 30.0) * baseDepth * 2.0;
+    // RESCUE: exp(-|grad|) lit the smooth regions. The rim is the gradient.
+    let edgeGlow = (1.0 - exp(-depthGrad * 40.0)) * baseDepth * 1.2;
     let finalColor = hdrColor + vec3<f32>(edgeGlow, edgeGlow * 0.8, edgeGlow * 0.6);
 
     // Fog

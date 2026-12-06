@@ -24,7 +24,8 @@
     "ink-wicking",
     "temporal-feedback",
     "alpha-density",
-    "mouse-driven"
+    "mouse-driven",
+    "upgraded-rgba"
   ],
   "params": [
     {

@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, chromatic, prism, print-simulation, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: black plate holds registration; shock-stretched halftone dots
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: black plate holds registration; shock-stretched halftone dots; dot gain; wet trap
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  CMYK halftone dots are spectrally separated near the mouse via
@@ -46,7 +46,9 @@ fn screenDot(uv: vec2<f32>, ang: f32, off: vec2<f32>, ink: f32, density: f32, as
   let tangent = vec2<f32>(-axisN.y, axisN.x);
   let ellDist = length(vec2<f32>(dot(grid, axisN) / max(stretch, 1.0), dot(grid, tangent)));
   let dist = select(roundDist, ellDist, shockLen > 0.002);
-  let radius = sqrt(max(ink, 0.0)) * 0.6;
+  // ── Idea: dot gain. Midtones print fatter than the film; solids and bare paper stay.
+  let inkG = clamp(ink + 0.45 * ink * (1.0 - ink), 0.0, 1.0);
+  let radius = sqrt(max(inkG, 0.0)) * 0.6;
   return 1.0 - smoothstep(radius - 0.05, radius + 0.05, dist);
 }
 
@@ -157,6 +159,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let finalY = screenDot(uv, angY, offY, cmyk.z, density, aspect, shockDir, stretch, shockLen);
   let finalK = screenDot(uv, angK, offK, cmyk.w, density, aspect, shockDir, stretch, shockLen);
 
+  // ── Idea: wet trap. Ink already down refuses the next plate, so overlaps open.
+  let trapM = finalM * (1.0 - 0.42 * finalC);
+  let trapY = finalY * (1.0 - 0.42 * max(finalC, trapM));
+  let trapK = finalK * (1.0 - 0.55 * max(finalC, max(trapM, trapY)));
+
   // Composite Subtractive
   var color = vec3<f32>(1.0);
   let cColor = vec3<f32>(0.0, 1.0, 1.0);
@@ -166,9 +173,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let inkDarkness = 0.7;
   let mixC = mix(vec3<f32>(1.0), cColor, finalC * inkDarkness);
-  let mixM = mix(vec3<f32>(1.0), mColor, finalM * inkDarkness);
-  let mixY = mix(vec3<f32>(1.0), yColor, finalY * inkDarkness);
-  let mixK = mix(vec3<f32>(1.0), kColor, finalK * inkDarkness);
+  let mixM = mix(vec3<f32>(1.0), mColor, trapM * inkDarkness);
+  let mixY = mix(vec3<f32>(1.0), yColor, trapY * inkDarkness);
+  let mixK = mix(vec3<f32>(1.0), kColor, trapK * inkDarkness);
 
   color = color * mixC * mixM * mixY * mixK;
 
@@ -178,8 +185,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color = color + vec3<f32>(0.5, 0.3, 0.8) * glow;
 
   let totalDisp = length(cUV - mUV) + length(mUV - yUV) + length(yUV - kUV);
-  let inkCover = clamp((finalC + finalM + finalY + finalK) * 0.25, 0.0, 1.0);
-  let alpha = clamp(inkCover * 0.65 + totalDisp * 2.5 + glow * 0.35, 0.0, 1.0);
+  let inkCover = clamp((finalC + trapM + trapY + trapK) * 0.25, 0.0, 1.0);
+  // RESCUE: totalDisp * 2.5 pinned alpha at 1. Dispersion still raises coverage.
+  let alpha = clamp(inkCover * 0.72 + (1.0 - exp(-totalDisp * 6.0)) * 0.35 + glow * 0.4, 0.0, 1.0);
   let display = acesToneMap(max(color, vec3<f32>(0.0)));
   let coord = vec2<i32>(global_id.xy);
   let outColor = vec4<f32>(display, alpha);
