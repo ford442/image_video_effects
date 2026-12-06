@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, chromatic, circuit-simulation, glitch, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: voltage drop along the trace; contact latch from C.a
+//  Upgraded: 2026-11-01, 2026-12-06
+//  Ideas: voltage drop along the trace; contact latch from C.a; open-contact arc; fuse link
 //  A packing: A.rgb ACES display; A.a contact latch
 // ═══════════════════════════════════════════════════════════════════
 //  Circuit board edges and grid lines are chromatically separated
@@ -103,7 +103,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Circuit nodes
   let node = step(0.9, hash21(gridID));
 
-  let jitter = (vec2<f32>(hash21(uv + time), hash21(uv + time + 10.0)) - 0.5) * jitterStrength * influence * 0.1 * step(0.1, influence);
+  // RESCUE: hash(uv + time) re-rolled the jitter every frame. A sine on the cell id, same slider.
+  let jSeed = hash21(gridID);
+  let jitter = vec2<f32>(sin(time * 2.4 + jSeed * 6.28318), cos(time * 1.9 + jSeed * 6.28318)) * jitterStrength * influence * 0.05 * step(0.1, influence);
   let sampleUV = uv + jitter;
   let coord = vec2<i32>(global_id.xy);
   let prevLatch = textureLoad(dataTextureC, coord, 0).a;
@@ -158,6 +160,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let chatter = latch * (0.72 + 0.28 * sin(time * 14.0 + hash21(gridID) * 6.28));
   finalColor = mix(finalColor, spectralColor, chatter * step(0.5, node));
 
+  // ── Idea: open-contact arc. A node in the influence that has not latched breaks the trace.
+  let gap = (1.0 - latch) * node * influence;
+  finalColor = mix(finalColor, finalColor * 0.12, gap * isGrid);
+  let arc = gap * isGrid * (0.65 + 0.35 * sin(time * 9.0 + hash21(gridID) * 6.0));
+  finalColor = finalColor + vec3<f32>(0.75, 0.86, 1.0) * arc * 0.85;
+
+  // ── Idea: fuse link. The middle of each segment runs hotter; the voltage drop still owns distance.
+  let lineX = smoothstep(0.95, 1.0, fract(gridUV.x));
+  let lineY = smoothstep(0.95, 1.0, fract(gridUV.y));
+  let midX = 1.0 - smoothstep(0.0, 0.18, abs(fract(gridUV.y) - 0.5));
+  let midY = 1.0 - smoothstep(0.0, 0.18, abs(fract(gridUV.x) - 0.5));
+  let fuse = (lineX * midX + lineY * midY) * clamp(intensity, 0.0, 1.0);
+  finalColor = finalColor + overloadColor * fuse * drop * 0.55;
+
   // Scanline effect
   let scanline = sin(uv.y * resolution.y * 0.5) * 0.1;
   finalColor = finalColor - scanline;
@@ -168,7 +184,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Alpha = total chromatic displacement magnitude
   let totalDisp = length(rUV - gUV) + length(gUV - bUV) + length(rOffset) + length(gOffset) + length(bOffset);
-  let alpha = clamp(totalDisp * 3.0 + trace * 0.45 + latch * 0.25, 0.0, 1.0);
+  // RESCUE: totalDisp * 3 pinned alpha at 1. Dispersion still raises coverage.
+  let alpha = clamp((1.0 - exp(-totalDisp * 5.0)) * 0.35 + trace * 0.5 + latch * 0.28, 0.0, 1.0);
   let display = acesToneMap(max(finalColor, vec3<f32>(0.0)));
 
   textureStore(writeTexture, coord, vec4<f32>(display, alpha));

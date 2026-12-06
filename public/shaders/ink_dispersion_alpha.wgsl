@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Ink Dispersion RGBA
 //  Category: artistic
-//  Features: rgba, halftone, ink-wicking, alpha-density
-//  Upgraded: 2026-11-01, 2026-11-22
-//  Ideas: pigment granulation (static paper-fibre grain settles ink in valleys); coffee-ring dot rims (pigment pools at the boundary, thin translucent centre); wet-bleed dot edges (noise-warped boundary that spreads with ink amount); fibre-guided capillary wick (exact C: ink creeps into darker-neighbour halos along the paper fibres); dye chromatography fringe (chromaticity low-passed over a wider C ring so dye runs ahead of the pigment)
-//  A packing: display RGBA (ink colour, ink coverage) — C is read back with the same meaning
+//  Features: rgba, halftone, ink-wicking, alpha-density, upgraded-rgba
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
+//  Ideas: pigment granulation (static paper-fibre grain settles ink in valleys); coffee-ring dot rims (pigment pools at the boundary, thin translucent centre); wet-bleed dot edges (noise-warped boundary that spreads with ink amount); fibre-guided capillary wick (exact C: ink creeps into darker-neighbour halos along the paper fibres); dye chromatography fringe (chromaticity low-passed over a wider C ring so dye runs ahead of the pigment); fibre-stretched dots; back-run band
+//  A packing: pre-ACES display RGBA (ink colour, ink coverage) in A — C is read back with the same meaning; ACES on writeTexture only
 //  By: Codex
 // ═══════════════════════════════════════════════════════════════════
 
@@ -19,6 +19,10 @@ fn hash12_(p: vec2<f32>) -> f32 {
     var p3_ = fract(vec3<f32>(p.xyx) * 0.1031);
     p3_ = p3_ + dot(p3_, p3_.yzx + 33.33);
     return fract((p3_.x + p3_.y) * p3_.z);
+}
+
+fn aces_tonemap(x: vec3<f32>) -> vec3<f32> {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn vnoise(p: vec2<f32>) -> f32 {
@@ -71,15 +75,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let luma = getLuma(src);
     let color = floor(src * levels) / vec3<f32>(levels);
 
-    // IDEA 3: wet-bleed. The dot boundary is warped by low-frequency noise; more ink = more spread.
-    let gridPos = pix / vec2<f32>(dotSize);
-    let gridCenter = floor(gridPos) + vec2<f32>(0.5);
-    let bleed = 0.08 + 0.35 * inkDensity;
-    let warp = (vnoise(gridPos * 2.3 + vec2<f32>(7.1, 3.7)) - 0.5) * bleed;
-    let dist = length(gridPos - gridCenter) + warp;
-    let dotRadius = (1.0 - luma) * 0.7;
-    let isDot = select(0.0, 1.0, dist < dotRadius);
-
     // IDEA 1: granulation. Static anisotropic paper fibre (two crossed octaves); pigment
     // settles in the valleys so dark ink is grainier than the paper.
     // The two crossed octaves are kept separate: octave V is long in y (vertical fibres),
@@ -88,6 +83,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let fibV = vnoise(vec2<f32>(pix.x * 0.45, pix.y * 0.06));
     let fibH = vnoise(vec2<f32>(pix.x * 0.07, pix.y * 0.38));
     let fibre = 0.6 * fibV + 0.4 * fibH;
+
+    // IDEA 3: wet-bleed. The dot boundary is warped by low-frequency noise; more ink = more spread.
+    let gridPos = pix / vec2<f32>(dotSize);
+    let gridCenter = floor(gridPos) + vec2<f32>(0.5);
+    let bleed = 0.08 + 0.35 * inkDensity;
+    let warp = (vnoise(gridPos * 2.3 + vec2<f32>(7.1, 3.7)) - 0.5) * bleed;
+    // ── Idea: fibre-stretched dots. The mark follows the stronger of the two octaves above.
+    let axis = fibH - fibV;
+    let stretch = vec2<f32>(1.0 + 0.55 * axis, 1.0 - 0.55 * axis);
+    let dist = length((gridPos - gridCenter) * stretch) + warp;
+    let dotRadius = (1.0 - luma) * 0.7;
+    let isDot = select(0.0, 1.0, dist < dotRadius);
 
     var finalColor = color;
     var ink_alpha = 0.0;
@@ -176,7 +183,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outChrom = outCol / max(getLuma(outCol), 0.08) - vec3<f32>(1.0);
     finalColor = clamp(vec3<f32>(wL) * (vec3<f32>(1.0) + mix(ownChrom, outChrom * 1.8, dye)), vec3<f32>(0.0), vec3<f32>(1.0));
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, ink_alpha));
+    // ── Idea: back-run. A partial wick (the water front, not the soaked core) drops a darker band
+    // behind the dye fringe that already ran ahead.
+    let backRun = smoothstep(0.05, 0.22, wet) * (1.0 - smoothstep(0.22, 0.55, wet));
+    finalColor = finalColor * (1.0 - 0.34 * backRun);
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces_tonemap(finalColor), ink_alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(ink_alpha, 0.0, 0.0, ink_alpha));
     textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, ink_alpha));
 }
