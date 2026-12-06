@@ -106,6 +106,8 @@ async def sync_music_folder():
             report["total"] = len(new_index)
             return report
 
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Failed to sync music: {str(e)}")
 
@@ -169,6 +171,8 @@ async def seed_test_samples():
             await state.cache.delete("library:all")
 
             return {"success": True, "added": added, "total": len(index_data)}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Failed to seed: {str(e)}")
 
@@ -226,6 +230,8 @@ async def list_gcs_folder(folder: str = Query(..., description="Folder name, e.g
 
         files = await state.run_io(_fetch_blobs)
         return {"folder": prefix, "count": len(files), "files": files}
+    except state.StorageUnavailable:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

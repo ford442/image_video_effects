@@ -67,6 +67,8 @@ async def sync_ftp_to_gcs():
                         "play_count": 0
                     })
                     report["added"] += 1
+                except state.StorageUnavailable:
+                    raise
                 except Exception as e:
                     logging.error(f"Failed to import {fname} from FTP: {e}")
                     report["errors"].append({"file": fname, "error": str(e)})
@@ -74,6 +76,8 @@ async def sync_ftp_to_gcs():
             if report["added"] > 0:
                 await state.run_io(utils._write_json_sync, cfg["index"], index)
             await state.clear_cache_for_type(None)
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"FTP sync failed: {str(e)}")
 

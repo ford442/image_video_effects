@@ -41,6 +41,8 @@ async def list_library(
                                 f"{config.STORAGE_MAP['shader']['folder']}{item['thumbnail']}"
                             ).public_url
                 results.extend(items)
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Error listing {t}: {e}")
 
@@ -93,6 +95,8 @@ async def upload_item(payload: models.ItemPayload):
             await state.run_io(_update_index)
             await state.clear_cache_for_type(item_type)
             return {"success": True, "id": item_id}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Upload failed: {str(e)}")
 
@@ -136,6 +140,8 @@ async def update_item(item_id: str, payload: models.ItemPayload):
             await state.run_io(_update_index_logic)
             await state.clear_cache_for_type(item_type)
             return {"success": True, "id": item_id, "action": "updated"}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, f"Update failed: {str(e)}")
 
@@ -207,6 +213,8 @@ async def patch_song(item_id: str, patch: models.MetaPatch):
             await state.clear_cache_for_type("song")
 
             return {"status": "success", "item_id": item_id, "updated": updated}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"PATCH /songs/{item_id} failed: {e}")
             raise HTTPException(status_code=500, detail=str(e))

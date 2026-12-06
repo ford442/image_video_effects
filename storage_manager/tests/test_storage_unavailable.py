@@ -213,3 +213,52 @@ def test_storage_up_routes_still_work(client, monkeypatch):
     assert client.get("/api/shaders/liquid").json()["id"] == "liquid"
     assert client.post("/api/shaders/liquid/play").json()["play_count"] == 1
     assert client.get("/api/shaders/liquid/wgsl").text == "// code"
+
+
+# --- the other storage-backed routers ----------------------------------------
+
+OTHER_ROUTES = [
+    ("GET", "/api/library", None),
+    ("GET", "/api/songs", None),
+    ("GET", "/api/items/x/meta", None),
+    ("GET", "/api/items/x", None),
+    ("POST", "/api/upload", {"name": "n", "author": "a", "type": "song", "data": {}}),
+    ("PATCH", "/api/songs/x", {"name": "n"}),
+    ("GET", "/api/locations", None),
+    ("GET", "/api/locations/x", None),
+    ("DELETE", "/api/locations/x", None),
+    ("GET", "/api/samples/x", None),
+    ("POST", "/api/samples/x/play", None),
+    ("GET", "/api/music/x", None),
+    ("GET", "/api/images/x", None),
+    ("GET", "/api/videos/x", None),
+    ("PUT", "/api/videos/x", {"name": "n"}),
+    ("GET", "/api/preset-packs", None),
+    ("GET", "/api/preset-packs/x", None),
+    ("POST", "/api/preset-packs/x/play", None),
+    ("POST", "/api/admin/sync-images/plan", None),
+    ("POST", "/api/admin/sync", None),
+    ("POST", "/api/admin/sync-music", None),
+    ("POST", "/api/admin/seed-test-samples", None),
+    ("POST", "/api/admin/seed-brainfuck-examples", None),
+    ("GET", "/api/storage/files?folder=shaders", None),
+    ("POST", "/api/admin/rescan-shaders", {"pull_latest": False}),
+    ("POST", "/api/admin/sync-coordinates", {"coordinates": {}}),
+]
+
+
+@pytest.mark.parametrize("method,path,body", OTHER_ROUTES, ids=[f"{m} {p}" for m, p, _ in OTHER_ROUTES])
+def test_other_routers_are_503_when_storage_is_down(client, method, path, body, caplog):
+    with caplog.at_level(logging.WARNING):
+        response = client.request(method, path, json=body)
+    _assert_storage_503(response)
+    assert "AttributeError" not in caplog.text and "NoneType" not in response.text
+
+
+def test_health_reports_the_outage_instead_of_failing(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["gcs_connected"] is False
+    assert body["storage"]["shader"]["status"] == "error"
+    assert "NoneType" not in response.text

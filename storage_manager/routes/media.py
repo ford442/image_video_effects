@@ -51,6 +51,8 @@ async def upload_sample(
             await state.run_io(_update_idx)
             await state.cache.delete("library:sample")
             return {"success": True, "id": sample_id}
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             raise HTTPException(500, str(e))
 
@@ -104,6 +106,8 @@ async def record_play(sample_id: str):
             return {"success": True, "id": sample_id, "last_played": now}
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to record play: {e}")
             raise HTTPException(500, f"Failed: {str(e)}")
@@ -145,6 +149,8 @@ async def update_sample_metadata(sample_id: str, payload: models.SampleMetaUpdat
 
             return {"success": True, "id": sample_id, "action": "metadata_updated" if update_happened else "no_change"}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to update sample: {e}")
@@ -222,6 +228,8 @@ async def update_music_metadata(music_id: str, payload: models.SampleMetaUpdateP
 
             return {"success": True, "id": music_id, "action": "updated" if update_happened else "no_change"}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to update music metadata: {e}")
@@ -314,6 +322,8 @@ async def update_image_metadata(image_id: str, payload: models.SampleMetaUpdateP
             return {"success": True, "id": image_id, "action": "updated" if update_happened else "no_change"}
         except HTTPException:
             raise
+        except state.StorageUnavailable:
+            raise
         except Exception as e:
             logging.error(f"Failed to update image: {e}")
             raise HTTPException(500, f"Failed: {str(e)}")
@@ -402,6 +412,8 @@ async def update_video_metadata(video_id: str, payload: models.SampleMetaUpdateP
 
             return {"success": True, "id": video_id, "action": "updated" if update_happened else "no_change"}
         except HTTPException:
+            raise
+        except state.StorageUnavailable:
             raise
         except Exception as e:
             logging.error(f"Failed to update video: {e}")
