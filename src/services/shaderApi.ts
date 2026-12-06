@@ -11,6 +11,7 @@ import { postShaderRating } from './postShaderRating';
 import { formatNagaError, loadNagaGlslConverter } from '../utils/nagaWasm';
 import type { ShaderParam } from '../renderer/types';
 import { parseShaderDefinition } from './shaderDefinition';
+import { fetchWithRetry, type RetryOptions } from './storage/http';
 
 const API_BASE = process.env.REACT_APP_API_BASE_URL || API_BASE_URL;
 
@@ -309,7 +310,17 @@ class ShaderApiService {
   private cacheExpiry: number;
   private lastFetch: number;
 
-  constructor(baseUrl: string = STORAGE_API_URL) {
+  /**
+   * True when the last list fetch got 503/429 (storage temporarily unavailable) and
+   * the local shader-lists fallback is being served instead. Non-fatal.
+   */
+  listDegraded = false;
+  private retryOptions: RetryOptions;
+
+  // The boot catalog has a local fallback, so it does not sit out a long Retry-After
+  // (storage_manager sends 30 s on an outage): only short waits are retried.
+  constructor(baseUrl: string = STORAGE_API_URL, retryOptions: RetryOptions = { maxDelayMs: 5_000 }) {
+    this.retryOptions = retryOptions;
     this.baseUrl = baseUrl;
     this.cache = new Map();
     this.cacheExpiry = 30 * 60 * 1000; // 30 minutes — shader lists rarely change
@@ -330,8 +341,13 @@ class ShaderApiService {
     try {
       const url = `${this.baseUrl}/api/shaders?all=true`;
       console.log(`[ShaderApi] Fetching from ${url}`);
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`API ${response.status}`);
+      this.listDegraded = false;
+      // Bounded retry on 503 storage_unavailable / 429, honouring Retry-After.
+      const response = await fetchWithRetry(url, undefined, this.retryOptions);
+      if (!response.ok) {
+        this.listDegraded = response.status === 503 || response.status === 429;
+        throw new Error(`API ${response.status}`);
+      }
       const responseData = await response.json();
       
       // Handle both array and wrapped response formats
@@ -487,6 +503,8 @@ function getService(): ShaderApiService {
 
 export const ShaderApi = {
   getShaderList: () => getService().getShaderList(),
+  /** The last list fetch hit a temporary storage outage and served the local fallback. */
+  isListDegraded: () => getService().listDegraded,
   getShaderCode: (id: string) => getService().getShaderCode(id),
   clearCache: () => getService().clearCache(),
 };

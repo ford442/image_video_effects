@@ -7,7 +7,7 @@
  * through a REACT_APP_* env var, which let anyone read it and forge uploads.
  */
 
-import { assertOk, resolveStaticUrl } from './http';
+import { assertOk, resolveStaticUrl, retryOnUnavailable, type RetryOptions } from './http';
 import type {
   EffectConfigPayload,
   ShaderItem,
@@ -38,7 +38,8 @@ export async function requestUploadToken(
 
 export async function webhookSave(
   config: StorageClientConfig,
-  options: StorageSaveOptions
+  options: StorageSaveOptions,
+  retry: RetryOptions = {}
 ): Promise<StorageSaveResponse> {
   const payload = JSON.stringify({
     action: options.action,
@@ -47,16 +48,21 @@ export async function webhookSave(
     timestamp: new Date().toISOString(),
   });
 
-  const token = await requestUploadToken(config, options);
-
-  const response = await fetch(`${config.webhookUrl}/image-effects`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: payload,
-  });
+  // A 503 storage_unavailable (or 429) is retried, bounded, honouring Retry-After.
+  // Every attempt mints a fresh token: by the time Retry-After has elapsed the old
+  // one (60 s TTL) may have expired, and if storage failed mid-write the server has
+  // already spent it.
+  const response = await retryOnUnavailable(async () => {
+    const token = await requestUploadToken(config, options);
+    return fetch(`${config.webhookUrl}/image-effects`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: payload,
+    });
+  }, retry);
 
   await assertOk(response);
   const result = (await response.json()) as StorageSaveResponse;
