@@ -4,8 +4,8 @@
 //  Description: Datamosh-like flow where video melts along a curl-noise
 //               vector field with feedback decay and audio-driven turbulence.
 //  Features: audio-reactive, temporal, feedback, mouse-driven, upgraded-rgba
-//  Upgraded: 2026-11-20
-//  Ideas: flow-lane persistence (erosion channels: Trail Decay made spatially varying, §12.1 tactic 4); macroblock motion carry (16 px block-centre flow vector, §12.2B)
+//  Upgraded: 2026-11-20, 2026-12-06
+//  Ideas: flow-lane persistence (erosion channels: Trail Decay made spatially varying, §12.1 tactic 4); macroblock motion carry (16 px block-centre flow vector, §12.2B); caramelization; macroblock seam
 //  A packing: display-colour history (HDR <= 1.5, pre-ACES); ACES on writeTexture only
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -150,12 +150,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
 
-    // Audio turbulence spikes
-    if (bass > 0.6) {
-        let shock = bass * 0.03;
-        let shockAngle = time * 7.0 + hash(uv * 10.0) * 6.28318;
-        flow = flow + vec2<f32>(cos(shockAngle), sin(shockAngle)) * shock;
-    }
+    // Rescue: the bass shock was a hard step. It fades in past the old threshold.
+    let shockAmt = smoothstep(0.6, 0.85, bass);
+    let shock = bass * 0.03 * shockAmt;
+    let shockAngle = time * 7.0 + hash(uv * 10.0) * 6.28318;
+    flow = flow + vec2<f32>(cos(shockAngle), sin(shockAngle)) * shock;
 
     // Displaced feedback position in pixels (HEAD: clamp(uv + flow*(1+turb)) in uv)
     let displacedPx = clamp(px + flow * (1.0 + turbulence) * res, vec2<f32>(0.5), res - 0.5);
@@ -180,10 +179,21 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var outCol = vec3<f32>(shiftR, shiftG, shiftB);
 
-    // Audio-reactive color inversion on strong beats
-    if (audioOverall > 0.7) {
-        outCol = mix(outCol, vec3<f32>(1.0) - outCol, (audioOverall - 0.7) * 0.5);
-    }
+    // ── Idea: caramelization. Only the fast lanes (the trails) warm and darken.
+    let caramel = meltW * meltW * smoothstep(0.35, 0.85, lane);
+    outCol = mix(outCol, outCol * vec3<f32>(1.15, 0.72, 0.28) + vec3<f32>(0.05, 0.02, 0.0), caramel * 0.8);
+
+    // ── Idea: macroblock seam. A crack only where this pixel's flow disagrees
+    // with the block vector, so calm regions do not grow a grid.
+    let edgeX = select(0.0, 1.0, (id.x % 16u) == 0u);
+    let edgeY = select(0.0, 1.0, (id.y % 16u) == 0u);
+    let tear = smoothstep(0.2, 0.6, length(curlPix - curlBlk));
+    let seam = max(edgeX, edgeY) * tear * blockCarry;
+    outCol = outCol * (1.0 - seam * 0.45);
+
+    // Rescue: the beat inversion was a hard step. It fades in past the old threshold.
+    let inv = smoothstep(0.7, 0.95, audioOverall);
+    outCol = mix(outCol, vec3<f32>(1.0) - outCol, inv * 0.5);
 
     outCol = clamp(outCol, vec3<f32>(0.0), vec3<f32>(1.5));
 

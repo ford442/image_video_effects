@@ -3,8 +3,8 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-10-26
-//  Ideas: gravity sag on melted cells; comb-wall capillary; melt-front meniscus (§12.2D)
+//  Upgraded: 2026-09-08, 2026-10-26, 2026-12-06
+//  Ideas: gravity sag on melted cells; comb-wall capillary; melt-front meniscus (§12.2D); wax cappings; hanging drip
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -176,6 +176,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Blend honey color with solid
     colSolid = mix(colSolid, vec4<f32>(honeyColor, colSolid.a), 0.4 * (1.0 - meltHeld));
 
+    // ── Idea: wax cappings. Unmelted cells wear a pale lid that breaks as they melt.
+    let cap = (1.0 - smoothstep(0.05, 0.28, len)) * (1.0 - smoothstep(0.15, 0.65, melt));
+    colSolid = mix(colSolid, vec4<f32>(0.98, 0.91, 0.62, colSolid.a), cap * 0.62);
+
     // Final Mix — walls hold until meltHeld
     let finalColor = mix(colSolid, colFluid, meltHeld);
 
@@ -184,13 +188,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Edge softness still widens that front.
     let front = smoothstep(0.08, 0.42, melt) * (1.0 - smoothstep(0.42, 0.78 + softness * 0.2, melt));
     let meniscus = front * (0.45 + softness);
-    let beaded = finalColor.rgb + vec3<f32>(1.0, 0.78, 0.28) * meniscus * 0.28;
+    var beaded = finalColor.rgb + vec3<f32>(1.0, 0.78, 0.28) * meniscus * 0.28;
+
+    // ── Idea: hanging drip. A narrow strand of sagged honey falls below the pointer.
+    let dripDy = uv.y - mousePos.y;
+    let dripDx = abs((uv.x - mousePos.x) * aspect);
+    let drip = smoothstep(0.012, 0.045, dripDy)
+             * (1.0 - smoothstep(0.08, 0.40, dripDy))
+             * (1.0 - smoothstep(0.010, 0.042, dripDx))
+             * smoothstep(0.08, 0.40, meltRadius + distortStr * 0.4);
+    let dripUV = clamp(uv + vec2<f32>(0.0, 0.07 * distortStr), vec2<f32>(0.0), vec2<f32>(1.0));
+    let dripCol = textureSampleLevel(readTexture, u_sampler, dripUV, 0.0).rgb;
+    beaded = mix(beaded, dripCol * vec3<f32>(1.15, 0.78, 0.26), drip * 0.82);
 
     // Calculate honey alpha
     let honeyAlpha = calculateHoneyAlpha(honeyThickness, meltHeld);
 
     // Blend alpha between solid (more opaque) and melted (varies)
-    let finalAlpha = clamp(mix(honeyAlpha, mix(honeyAlpha, 0.7, 0.3), meltHeld * 0.5) + meniscus * 0.08, 0.0, 1.0);
+    let finalAlpha = clamp(mix(honeyAlpha, mix(honeyAlpha, 0.7, 0.3), meltHeld * 0.5) + meniscus * 0.08 + drip * 0.12 + cap * 0.06, 0.0, 1.0);
 
     let mapped = acesTonemap(beaded);
     let display = vec4<f32>(mapped, finalAlpha);

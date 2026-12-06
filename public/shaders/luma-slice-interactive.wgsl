@@ -4,10 +4,11 @@
 //  Features: mouse-driven, glitch, audio-reactive, upgraded-rgba, semantic-alpha,
 //            mouse-down-surge, fbm-wobble, palette-fringe
 //  Complexity: Medium
-//  Upgraded: 2026-10-06, 2026-11-09
+//  Upgraded: 2026-10-06, 2026-11-09, 2026-12-06
 //  Ideas: luma parallax layers (bright strips in front travel further); cut-face bevel + cast shadow at slice seams;
 //         ragged tear seams (per-column hashed seam height, like torn paper strips); velocity smear
-//         (each strip streaks back along its own instantaneous slide velocity)
+//         (each strip streaks back along its own instantaneous slide velocity); stiction on weak strips;
+//         rebate light leak at the seam
 //  A packing: ACES display RGBA (C is never read)
 //  History: created 2026-05-10; Phase A swarm 2026-05-23; kimi-swarm 2026-07-19
 // ═══════════════════════════════════════════════════════════════════
@@ -82,6 +83,14 @@ fn sliceTerms(sliceIndex: f32, luma: f32, time: f32, phase: f32, intensity: f32)
     let jitter = (hashf(sliceIndex * 7.13) - 0.5) * 0.25;
     return luma - 0.5 + sin(time * 2.0 + sliceIndex * phase) * 0.2 + wobble + jitter * intensity;
 }
+// ── Idea: stiction. A strip whose slide is below the floor stays put.
+// Intensity still owns the push: a harder push lowers the floor.
+fn stickSlide(offset: f32, drive: f32) -> f32 {
+    // Floor stays under the Phase sine, which at a centered pointer is only
+    // about a hundredth of the frame. Anything smaller than that still sticks.
+    let stickFloor = mix(0.006, 0.0012, clamp(drive * 2.2, 0.0, 1.0));
+    return offset * smoothstep(stickFloor, stickFloor + 0.004, abs(offset));
+}
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
@@ -130,10 +139,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // front strips travel further, back strips lag.
     let z = luma;
     let zAbove = lumaAbove;
-    let offset = clamp((sliceTerms(sliceIndex, luma, time, phase, intensity) + surge)
-                       * intensity * mouseFactor * mix(0.7, 1.3, z), -0.35, 0.35);
-    let offsetAbove = clamp((sliceTerms(aboveIndex, lumaAbove, time, phase, intensity) + surge)
-                       * intensity * mouseFactor * mix(0.7, 1.3, zAbove), -0.35, 0.35);
+    let offset = stickSlide(clamp((sliceTerms(sliceIndex, luma, time, phase, intensity) + surge)
+                       * intensity * mouseFactor * mix(0.7, 1.3, z), -0.35, 0.35), intensity);
+    let offsetAbove = stickSlide(clamp((sliceTerms(aboveIndex, lumaAbove, time, phase, intensity) + surge)
+                       * intensity * mouseFactor * mix(0.7, 1.3, zAbove), -0.35, 0.35), intensity);
 
     // ── RGB-split sampling (u_sampler wraps; fract keeps it explicit) ─
     // Mids add a subtle shimmer to the channel separation.
@@ -141,8 +150,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // IDEA 4 — velocity smear: finite-difference the strip's slide over 1/20 s and streak the
     // samples back along that velocity (still strips stay sharp).
     let dt = 0.05;
-    let offsetPrev = clamp((sliceTerms(sliceIndex, luma, time - dt, phase, intensity) + surge)
-                       * intensity * mouseFactor * mix(0.7, 1.3, z), -0.35, 0.35);
+    let offsetPrev = stickSlide(clamp((sliceTerms(sliceIndex, luma, time - dt, phase, intensity) + surge)
+                       * intensity * mouseFactor * mix(0.7, 1.3, z), -0.35, 0.35), intensity);
     let smearLen = clamp((offset - offsetPrev) * 0.8, -0.04, 0.04);
     var r = 0.0;
     var g = 0.0;
@@ -182,6 +191,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     rgb = rgb * (1.0 + 0.35 * bevel) + vec3<f32>(0.04) * bevel;
     rgb *= 1.0 - 0.45 * shadow;
 
+    // ── Idea: rebate light leak. Neighbouring strips of different luma, or
+    // strips that have slid apart, open a seam the backlight shows through.
+    let leakW = max(1.6 / resolution.y, faceH * 0.5);
+    let gap = (1.0 - smoothstep(0.0, leakW, dy)) * step(0.5, sliceIndex);
+    let leak = gap * smoothstep(0.12, 0.55, abs(dz) + abs(shear) * 6.0);
+    rgb += vec3<f32>(1.05, 0.90, 0.62) * leak * 0.55;
+
     // ── Highlight lift on strongly displaced bright strips ──────────
     let glowMask = smoothstep(0.55, 1.0, lumaOf(rgb)) * smoothstep(0.02, 0.2, abs(offset));
     rgb += rgb * glowMask * 0.22;
@@ -196,7 +212,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Semantic alpha: slice coverage — source alpha, dimmed under a cast shadow
     let current = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
-    let alpha = clamp(current.a * (1.0 - 0.3 * shadow), 0.0, 1.0);
+    let alpha = clamp(current.a * (1.0 - 0.3 * shadow) + leak * 0.15, 0.0, 1.0);
 
     textureStore(writeTexture, coords, vec4<f32>(finalColor, alpha));
 

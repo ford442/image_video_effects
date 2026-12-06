@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, depth-aware, click-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-10-27
-//  Ideas: height-weighted shadows; lit cut edge; hand-cut jitter; deckle; paper tooth (§12.2C)
+//  Upgraded: 2026-10-27, 2026-12-06
+//  Ideas: height-weighted shadows; lit cut edge; hand-cut jitter; deckle; paper tooth (§12.2C); stained shadow; thick stack edge
 //  A packing: ACES display RGBA (same as writeTexture; C is not read)
 // ═══════════════════════════════════════════════════════════════════
 //  The photo is posterized by luma into stacked paper sheets (brighter = higher).
@@ -51,35 +51,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let separation = u.zoom_params.w;
 
   let time = u.config.x;
-  let rawMouse = u.zoom_config.yz;
-
-  // Spring-damped light direction. A real top-left pointer position (0,0) is no
-  // longer mistaken for an uninitialized mouse. State uses only [133..138].
-  let hasSpringState = arrayLength(&extraBuffer) > 138u;
-  var light_target = rawMouse;
-  if (hasSpringState && extraBuffer[138] > 0.5) {
-    light_target = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-  }
-  if (global_id.x == 0u && global_id.y == 0u && hasSpringState) {
-    var springPos = light_target;
-    var springVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[138] <= 0.5) {
-      springPos = rawMouse;
-      springVel = vec2<f32>(0.0);
-    } else {
-      let dt = clamp(time - extraBuffer[137], 0.001, 0.05);
-      let omega = 6.5;
-      let accel = (rawMouse - springPos) * (omega * omega) - springVel * (2.0 * omega);
-      springVel += accel * dt;
-      springPos += springVel * dt;
-    }
-    extraBuffer[133] = springPos.x;
-    extraBuffer[134] = springPos.y;
-    extraBuffer[135] = springVel.x;
-    extraBuffer[136] = springVel.y;
-    extraBuffer[137] = time;
-    extraBuffer[138] = 1.0;
-  }
+  // Rescue: the light spring in extraBuffer[133..138] was wiped every frame,
+  // so the light was already the raw pointer.
+  let light_target = u.zoom_config.yz;
 
   // Calculate light direction (from mouse to pixel, or paper casting shadow away from light)
   // Let's make mouse the light source. Shadows point AWAY from mouse.
@@ -123,6 +97,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Simplified: Check a fixed distance towards the light.
 
   var shadow = 0.0;
+  var castTint = vec3<f32>(0.0);
+  var castW = 0.0;
   let shadow_samples = 4;
   // Idea 1 — height-weighted shadows: the smallest step that clears `separation` keeps
   // HEAD's weight 1.0; each extra layer of stack height darkens the cast shadow.
@@ -148,6 +124,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let layers_higher = round((sample_quant - quantized_luma) * num_layers);
       let height_w = min(1.0 + 0.5 * max(layers_higher - min_cast_layers, 0.0), 2.2);
       shadow += (1.0 - t) * (1.0 - softness) * height_w;
+      // ── Idea: stained shadow. Keep the occluder's color for the tint below.
+      castTint += sample_col * (1.0 - t);
+      castW += (1.0 - t);
     }
   }
 
@@ -158,8 +137,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let norm_color = base_color / (luma + 0.001);
   let paper_color = norm_color * raisedLuma;
 
-  // Apply shadow
+  // Apply shadow, then stain it with the higher sheet's color. The stain
+  // replaces the grey darkening, so a pale sheet casts a pale shadow.
   var final_color = paper_color * (1.0 - shadow);
+  let stain = castTint / max(castW, 1e-4);
+  let stainMix = clamp(shadow, 0.0, 1.0) * 0.72 * step(0.001, castW);
+  final_color = mix(final_color, stain * (0.42 + 0.35 * (1.0 - shadow)), stainMix);
 
   // Idea 2 — lit cut edge. One pixel toward the light (in this sheet's frame): if the
   // neighbour is a lower sheet, this is the cut face turned to the light and shows the
@@ -177,6 +160,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let deckleN = fract(sin(reg_layer * 127.1 + floor((sheet_uv.x * aspect + sheet_uv.y) * 140.0) * 311.7) * 43758.5453);
   let torn = lit_edge * (0.42 + 0.58 * deckleN);
   final_color = mix(final_color, cut_core, torn * (0.55 - 0.3 * softness) * (1.0 - shadow));
+  // ── Idea: thick stack edge. Where the drop stays a lower sheet two pixels
+  // toward the light, the white core is a second pixel wide.
+  let stackGap = max(layer_index - toward_layer, 0.0);
+  let toward2_uv = clamp(sheet_uv - edge_step * 2.0, vec2<f32>(0.0), vec2<f32>(1.0));
+  let toward2_layer = floor(getLuma(textureSampleLevel(readTexture, u_sampler, toward2_uv, 0.0).rgb) * num_layers);
+  // A one-sheet step is the existing lit edge. A deeper step (the neighbour
+  // two pixels toward the light is still a lower sheet) shows a second pixel of core.
+  let thick_edge = step(toward2_layer + 0.5, layer_index) * step(1.0, stackGap);
+  final_color = mix(final_color, cut_core, thick_edge * 0.72 * (1.0 - shadow * 0.5));
   final_color *= 1.0 - far_rim * (0.4 - 0.2 * softness);
   // ── Idea: paper tooth (§12.2C). Fibre shows in the sheet, more inside the shadow.
   let tooth = fract(sin(dot(floor(uv * vec2<f32>(dims) * 0.5), vec2<f32>(127.1, 311.7))) * 43758.5453);
