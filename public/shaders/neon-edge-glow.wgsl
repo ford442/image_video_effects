@@ -4,8 +4,8 @@
 //  Features: edge-glow, neon, bloom, gas-discharge, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
 //  Chunks From: neon-edge-glow
-//  Upgraded: 2026-09-11, 2026-11-15
-//  Ideas: tube core + dark sheath; 60 Hz mains beat; ring-gather spill glow (native); positive-column striations along the tube tangent (native); squared-not-pow line shapes (rescue)
+//  Upgraded: 2026-09-11, 2026-11-15, 2026-12-06
+//  Ideas: tube core + dark sheath; 60 Hz mains beat; ring-gather spill glow (native); positive-column striations along the tube tangent (native); squared-not-pow line shapes (rescue); white-hot tube core, gas colour kept in the halo (native); rolling-shutter mains band (native). REPAIR: the hue sweep ran the whole 0..1 range through the three-line neon spectrum, whose lines sit at 0.35 / 0.52 / 0.68, so the tube emitted nothing over ~30 % of the sweep (vertical dead bands); a magenta line at the wrap point now fills the gap and the live columns barely change
 //  A packing: ACES display RGBA
 //  By: 4-Agent Shader Upgrade Swarm
 // ═══════════════════════════════════════════════════════════════════
@@ -27,6 +27,10 @@ fn acesTonemap(x: vec3<f32>) -> vec3<f32> {
 // (NaN on some GPUs), which would black the tube out over much of the hue range.
 // A square is the same number where pow was defined, and defined everywhere.
 fn sq(x: f32) -> f32 { return x * x; }
+
+// Strength knobs for the second-pass ideas.
+const HOT_CORE: f32 = 0.80;     // Idea 3: how far the strongest tube pixels go white-hot (0 = HEAD's coloured core)
+const SHUTTER_AMP: f32 = 0.30;  // Idea 4: +- gain of the rolling-shutter mains band (0 = no band)
 
 fn neonSpectrum(t: f32, flicker: f32) -> vec3<f32> {
   let r = 0.85 * exp(-sq((t - 0.35) / 0.12)) * (1.0 + flicker * 0.3);
@@ -82,8 +86,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mouseOffset = (mouse - 0.5) * 0.15;
   let bendUV = uv + vec2<f32>(sin(uv.y * 3.14159) * mouseOffset.x, sin(uv.x * 3.14159) * mouseOffset.y);
 
+  // ── Rescue 2: dead hue zones ─────────────────────────────────────────
+  // The sweep below runs 0..1 through neonSpectrum, whose three lines sit at 0.35 / 0.52 / 0.68.
+  // Every channel is under 0.05 for tubeT < ~0.17 and > ~0.84, so about 30 % of the sweep emitted
+  // nothing (three moving vertical bands where the tube went dark and only the dark sheath showed).
+  // The sweep and the spectrum are untouched; a magenta line centred on the wrap point (the same
+  // colour wheel, red > green > blue > magenta > red) fills the gap; the live columns change by < 0.05 (the tail).
   let tubeT = fract(neonTint * 0.8 + bendUV.x * 2.0 + time * 0.08);
-  let neonColor = neonSpectrum(tubeT, flicker);
+  let wrapD = min(tubeT, 1.0 - tubeT);
+  let magentaBridge = vec3<f32>(0.50, 0.04, 0.38) * exp(-sq(wrapD / 0.13)) * (1.0 + flicker * 0.2);
+  let neonColor = neonSpectrum(tubeT, flicker) + magentaBridge;
   let mercuryColor = mercurySpectrum(tubeT) * (0.3 + mids * 0.4);
 
   let edgeMask = smoothstep(0.015, 0.22, edgeMag);
@@ -165,10 +177,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spillAmt = (kRing.x + kRing.y + kRing.z + kRing.w) * 0.25;
   let spill = neonColor * spillAmt * intensity * 0.9 * (1.0 - 0.6 * edgeMask);
 
-  var finalColor = chromaticBase * darkSheath + (neonLine + glowBloom + tubeCore) * striation + secondaryBloom + sputter + atmospheric + spill;
+  // ── Idea 3: white-hot tube core ──────────────────────────────────────
+  // An overdriven discharge tube photographs with a clipped, white-hot core and its gas colour
+  // only in the halo. edgeMag is how hard the edge drives the tube, so the strongest edges
+  // desaturate toward a warm white keyed to their brightest channel (energy is kept, the
+  // missing channels are filled in); the halo terms (spill, bloom ring, sputter) keep the gas colour.
+  var emission = (neonLine + glowBloom + tubeCore) * striation;
+  let hot = smoothstep(0.16, 0.42, edgeMag) * HOT_CORE;
+  let emitPeak = max(emission.r, max(emission.g, emission.b));
+  emission = mix(emission, vec3<f32>(emitPeak) * vec3<f32>(1.0, 0.94, 0.86) * 1.1, hot);
+
+  // ── Idea 4: rolling-shutter mains band ───────────────────────────────
+  // A camera reads rows one after another, so it samples the 60 Hz mains cycle at a different
+  // phase on each row: one slow band of brighter and dimmer tube rolls down a filmed neon sign.
+  // It is spatial and slow (1.5 bands per frame height, 0.3 cycle/s, constant rate), so it is a
+  // gentle roll and never a full-frame strobe. It scales the tube emission, never the photo.
+  let shutter = 1.0 + SHUTTER_AMP * cos(6.2831853 * (uv.y * 1.5 - time * 0.3));
+
+  var finalColor = chromaticBase * darkSheath + (emission + secondaryBloom + sputter + spill) * shutter + atmospheric;
   finalColor = acesTonemap(finalColor * 1.2);
 
-  let tubeExcitation = edgeMask * (flicker + 0.3) + glow * 0.5 + electrodeGlow * 0.2 + spillAmt * 0.3;
+  let tubeExcitation = (edgeMask * (flicker + 0.3) + glow * 0.5 + electrodeGlow * 0.2 + spillAmt * 0.3) * shutter;
   let finalAlpha = clamp(tubeExcitation * intensity * depth, 0.25, 0.98);
   let display = vec4<f32>(finalColor, finalAlpha);
 

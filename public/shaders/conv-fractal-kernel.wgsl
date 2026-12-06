@@ -4,8 +4,8 @@
 //  Features: advanced-convolution, rgba32float-exploiting, mouse-driven
 //  Convolution Type: fractal-shaped-kernel
 //  Complexity: High
-//  Upgraded: 2026-09-08, 2026-11-19
-//  Ideas: boundary vs interior kernel weight; distance-estimator glint; circle orbit trap (§12.2E); defocus-scaled aperture (CoC from depth under pointer)
+//  Upgraded: 2026-09-08, 2026-11-19, 2026-12-06
+//  Ideas: boundary vs interior kernel weight; distance-estimator glint; circle orbit trap (§12.2E); defocus-scaled aperture (CoC from depth under pointer); field-varying aperture (each pixel's window sits at its own place in the set: alpha and tint map the Mandelbrot silhouette, Iterations / Zoom / Mouse Warp live); pointer-led optical axis (the lens axis follows the pointer by Mouse Warp, so the fractal map pans with it)
 //  A packing: ACES display RGBA; alpha = mean fractal membership 0..1
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -38,6 +38,8 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 // over the whole orbit the rings are denser than the 15x15 tap lattice can resolve (aliasing).
 const TRAP_R2: f32 = 0.1225;
 const TRAP_ITERS: i32 = 4;
+// Field-varying aperture (Idea 3): c-plane units per unit of aspect-corrected field, per unit of Fractal Zoom.
+const FIELD_K: f32 = 0.25;
 
 // Returns (smooth membership 0..1, orbit-trap distance).
 fn mandelbrotMember(c: vec2<f32>, maxIter: i32) -> vec2<f32> {
@@ -129,6 +131,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let focusDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(mousePos, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     let coc = 1.0 + 0.75 * smoothstep(0.05, 0.6, abs(depth - focusDepth));
 
+    // ── Idea 3: field-varying aperture. HEAD used ONE window for every pixel (a shift-invariant kernel that sat
+    // wholly inside the main cardioid: alpha 1.0 everywhere, Iterations dead). A lens's PSF changes across the
+    // field, so each pixel's window centre now moves with its aspect-corrected field position, scaled by Fractal
+    // Zoom: the optical axis keeps the HEAD interior kernel, the far field reaches the cardioid boundary, the
+    // period-2 bulb and the exterior. Alpha and the tint become a map of the set.
+    // ── Idea 4: pointer-led optical axis. The axis follows the pointer by Mouse Warp (0 = frame centre, 1 = on the
+    // pointer), so moving the pointer pans the fractal map under the picture. An off-frame pointer (the idle park
+    // at -1,-1) fades the follow out instead of dragging the axis away.
+    let aspect = res.x / max(res.y, 1.0);
+    let pointerIn = clamp(mousePos, vec2<f32>(0.0), vec2<f32>(1.0));
+    let axisFollow = (1.0 - smoothstep(0.0, 0.25, length(mousePos - pointerIn))) * mouseInfluence;
+    let axis = mix(vec2<f32>(0.5), pointerIn, axisFollow);
+    let field = (uv - axis) * vec2<f32>(aspect, 1.0);
+    let apertureCenter = fractalCenter + field * (fractalZoom * FIELD_K);
+
     // Build fractal-shaped convolution kernel
     var accumColor = vec3<f32>(0.0);
     var accumWeight = 0.0;
@@ -142,8 +159,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             
             // Map to fractal space
             let c = vec2<f32>(
-                fractalCenter.x + relX * fractalZoom,
-                fractalCenter.y + relY * fractalZoom
+                apertureCenter.x + relX * fractalZoom,
+                apertureCenter.y + relY * fractalZoom
             ) + juliaC;
             
             let member = mandelbrotMember(c, maxIter);

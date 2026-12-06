@@ -37,7 +37,7 @@
       "max": 1
     }
   ],
-  "description": "Rotational RGB splitting effect centered on the mouse.",
+  "description": "Rotational RGB splitting effect centered on the mouse. Each channel integrates a fan of angles, so fringes grade through the spectrum like a prism; the vortex cores wobble with Kelvin waves (steadier with Center Stability). Twist now works in both directions (-1..1).",
   "tags": [
     "vfx",
     "particles",

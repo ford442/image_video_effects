@@ -632,7 +632,7 @@
     "id": "audio-voronoi-displacement",
     "name": "Audio Voronoi Displacement",
     "url": "shaders/audio-voronoi-displacement.wgsl",
-    "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls stay visible in silence and brighten with mids. Bass and the displacement slider scale the bulge. Pointer gravity kept.",
+    "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept.",
     "features": [
       "mouse-driven",
       "advanced-hybrid",
@@ -5748,7 +5748,7 @@
     "id": "gen-quasicrystal-iridescence",
     "name": "Gen Quasicrystal Iridescence",
     "url": "shaders/gen-quasicrystal-iridescence.wgsl",
-    "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge.",
+    "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams.",
     "tags": [
       "generative",
       "quasicrystal",
@@ -9156,7 +9156,7 @@
     "id": "spec-importance-sampled-bokeh",
     "name": "Importance Sampled Bokeh",
     "url": "shaders/spec-importance-sampled-bokeh.wgsl",
-    "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution.",
+    "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution. Highlights are shaped by a 7-blade rounded iris and carry a bright spherical-aberration rim in front of the focal plane; the Airy profile is a true diffraction profile and each screen column follows its own audio band.",
     "tags": [
       "bokeh",
       "importance-sampling",

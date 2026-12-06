@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
 //  Created: 2026-04-18
-//  Upgraded: 2026-09-15, 2026-11-01
-//  Ideas: phason strain along k-perp; Ammann lattice lines from the n-fold sum; gravity drainage of the film (thin top, thick bottom); black-film fade below ~140 nm. REPAIR: the thin-film mix weight was <= 0.0017 at HEAD (film invisible); now a 25 % base layer rising to 85 % at the edge
+//  Upgraded: 2026-09-15, 2026-11-01, 2026-12-06
+//  Ideas: phason strain along k-perp; Ammann lattice lines from the n-fold sum; gravity drainage of the film (thin top, thick bottom); black-film fade below ~140 nm. REPAIR: the thin-film mix weight was <= 0.0017 at HEAD (film invisible); now a 25 % base layer rising to 85 % at the edge; STM-style relief (the analytic gradient of the density sum lights the metal, specular beads on the n-fold sites, the lamp follows the held pointer); Penrose inflation (supertile edges at 1/phi scale, engraved dark-bronze seams with a bright shoulder). REPAIR: the film mean was orange-yellow (a flat spectrum mapped to (0.51, 0.38, 0.24) and the film could not reach blue), now hue-balanced at the same brightness; the held-pointer film bump is round (aspect corrected)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  Penrose tiling-inspired patterns with 5-fold symmetry enhanced by
@@ -38,6 +38,23 @@ fn quasicrystal(uv: vec2<f32>, n: i32, t: f32, angle: f32, phason: f32) -> f32 {
   return value / f32(n);
 }
 
+// Idea 3 helper: the same wave sum with its analytic gradient d/d(uv) = -10 * sum(sin * k) / n (xyz = value, d/dx, d/dy).
+fn quasicrystalG(uv: vec2<f32>, n: i32, t: f32, angle: f32, phason: f32) -> vec3<f32> {
+  var value = 0.0;
+  var grad = vec2<f32>(0.0);
+  let pi = 3.14159265359;
+  for (var i: i32 = 0; i < n; i++) {
+    let theta = angle + pi * 2.0 * f32(i) / f32(n);
+    let k = vec2<f32>(cos(theta), sin(theta));
+    let kPerp = vec2<f32>(-k.y, k.x);
+    let q = uv + kPerp * phason * (f32(i) - f32(n) * 0.5);
+    let ph = dot(q, k) * 10.0 + t;
+    value += cos(ph);
+    grad -= k * sin(ph);
+  }
+  return vec3<f32>(value / f32(n), grad * (10.0 / f32(n)));
+}
+
 fn rot2(a: f32) -> mat2x2<f32> {
   let s = sin(a);
   let c = cos(a);
@@ -66,7 +83,13 @@ fn thinFilmColor(thicknessNm: f32, cosTheta: f32, filmIOR: f32) -> vec3<f32> {
     color += wavelengthToRGB(lambda) * interference;
     sampleCount = sampleCount + 1.0;
   }
-  return color / max(sampleCount, 1.0);
+  // REPAIR: hue balance. The 17 samples of a FLAT spectrum sum to (0.511, 0.377, 0.241) through wavelengthToRGB, so the film
+  // was tinted orange-yellow and could not reach blue (0 % blue-dominant pixels at the defaults). This scales each channel by
+  // mean / flat-spectrum response, so equal interference is neutral grey and the hue comes from the interference alone. The
+  // film's average brightness is unchanged on purpose. (A full energy normalisation, x(1.96, 2.65, 4.15), would also lift
+  // the film's ~0.4 ceiling to white, but at the 0.35-0.9 um thicknesses used here it washes the frame silver: left as an
+  // open call, see NOTES.) vec3(1.0) restores HEAD.
+  return color / max(sampleCount, 1.0) * vec3<f32>(0.737, 0.998, 1.560);
 }
 
 fn hash12(p: vec2<f32>) -> f32 {
@@ -97,7 +120,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   p = rot2(t * 0.05 + projAngle) * p;
 
   let phason = 0.08 * sin(t * 0.17 + mids * 1.4);
-  let qc = quasicrystal(p, symmetry, t * 0.2, projAngle, phason);
+  let qcG = quasicrystalG(p, symmetry, t * 0.2, projAngle, phason);
+  let qc = qcG.x;
   let threshold = 0.2;
   let pattern = smoothstep(-threshold, threshold, qc);
 
@@ -123,7 +147,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let mousePos = u.zoom_config.yz;
   let isMouseDown = u.zoom_config.w > 0.5;
-  let mouseDist = length(uv - mousePos);
+  let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));  // REPAIR: round, not 1.78x wider than tall
   let mouseInfluence = exp(-mouseDist * mouseDist * 800.0) * select(0.0, 1.0, isMouseDown);
   thickness += mouseInfluence * 300.0 * sin(t * 3.0 + mouseDist * 30.0);
 
@@ -152,6 +176,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   var outColor = mix(baseCol, iridescent, filmWeight);
 
+  // ── Idea 3: STM-style relief ──────────────────────────────────────
+  // A quasicrystal surface is read as a topograph (STM images are shaded as height maps). The sum's own slope is the
+  // surface normal: d(qc)/dp from quasicrystalG, no extra taps. One lamp sits upper left; the held pointer drags it.
+  let lamp = select(vec2<f32>(0.28, 0.22), mousePos, isMouseDown);
+  let Lv = normalize(vec3<f32>((lamp - uv) * vec2<f32>(aspect, 1.0), 0.55));
+  let N = normalize(vec3<f32>(-qcG.yz * 0.12, 1.0));
+  let Hv = normalize(Lv + vec3<f32>(0.0, 0.0, 1.0));
+  let reliefShade = clamp(1.0 + 1.1 * (dot(N, Lv) - Lv.z), 0.55, 1.45);
+  // sites where (almost) all n phases align are the n-fold centres of the tiling: they get a bead of light
+  let site = smoothstep(0.55, 0.9, qc);
+  let reliefSpec = pow(max(dot(N, Hv), 0.0), 60.0) * 0.5 + site * site * 0.35;
+  outColor = outColor * reliefShade + vec3<f32>(1.0, 0.93, 0.74) * reliefSpec;
+
+  // ── Idea 4: Penrose inflation ─────────────────────────────────────
+  // Penrose tilings are defined by inflation: the same tiling reappears at the golden-ratio scale (supertiles). HEAD has
+  // the fine level and a 1.5x level; this adds the 1/phi level and draws its zero set as an engraved dark-bronze seam with
+  // a bright shoulder. |qcS| / |grad qcS| is the distance to the contour in p units, so the seam has constant width.
+  let qcS = quasicrystalG(p * 0.618034 + vec2<f32>(0.37, -0.21), symmetry, t * 0.12, projAngle + 0.05, phason * 0.6);
+  let seamDist = abs(qcS.x) / max(length(qcS.yz) * 0.618034, 0.05);
+  let seamW = max(0.042, 1.3 * patternDensity / resolution.y);   // at least ~1.3 px wide at any size (p units per pixel = density / height)
+  let seam = smoothstep(seamW, seamW * 0.29, seamDist);
+  let shoulder = smoothstep(seamW * 4.3, seamW * 1.2, seamDist) - seam;
+  outColor = mix(outColor, vec3<f32>(0.16, 0.09, 0.04), seam * 0.65) + vec3<f32>(1.0, 0.93, 0.72) * shoulder * 0.14;
+
   // Idea 2 — Ammann lattice lines perpendicular to each k.
   var ammann = 0.0;
   let pi = 3.14159265359;
@@ -170,7 +218,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mapped = acesToneMap(outColor * (1.05 + bass * 0.08));
   let vignette = 1.0 - length(uv - 0.5) * 0.5;
   let finalRGB = mapped * vignette;
-  let alpha = clamp(edgeMask * 0.45 + fresnel * 0.35 + ammann * 0.2 + depth * 0.15, 0.05, 1.0);
+  let alpha = clamp(edgeMask * 0.45 + fresnel * 0.35 + ammann * 0.2 + depth * 0.15 + seam * 0.2, 0.05, 1.0);
   let outCol = vec4<f32>(finalRGB, alpha);
 
   textureStore(writeTexture, coord, outCol);
