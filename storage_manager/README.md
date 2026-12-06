@@ -84,12 +84,22 @@ Deployment notes:
 ## Running Locally
 
 ```bash
-pip install -r requirements.txt
-# from the repository root (the package imports itself as `storage_manager`)
+pip install -r storage_manager/requirements.txt
+# Run from the repository root, NOT from inside storage_manager/: the package uses
+# relative imports (`from . import config`), so it must be imported as `storage_manager`.
 uvicorn storage_manager.app:app --host 0.0.0.0 --port 7860 --no-proxy-headers --reload
 # tests (either directory works)
 cd storage_manager && python -m pytest -q
 ```
+
+### When storage is down
+
+If GCS is not configured (`GCP_BUCKET_NAME` unset or the client failed to start) or unreachable
+(GCS 503/504, transport errors), every storage-backed route answers **503**
+`{"error": "storage_unavailable", "message": ...}` with `Retry-After: STORAGE_RETRY_AFTER_SECONDS`
+(default `30`), not a 500. `/api/health` still answers 200 and reports `gcs_connected: false`.
+A corrupted index and genuine write failures stay 500. Full status matrix:
+[docs/STORAGE_API.md](../docs/STORAGE_API.md#status-codes-and-storage-outages).
 
 ## Deploy to Hugging Face Spaces
 
