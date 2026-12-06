@@ -196,7 +196,7 @@ Index map (`docs/agents/WGSL_BUILTINS_GENERATIVE.md`):
 |-------|-------|
 | `[0..4]` | Engine-reserved (CPU-written) |
 | `[5..132]` | Engine FFT bins — **stomped every audio frame** |
-| `[133..255]` | Safe persistent shader state |
+| `[133..255]` | Not engine data, safe to write, but **zeroed every frame** by `writeExtraBuffer` — nothing persists here ([`SHADER_UPGRADE_BATCH.md` §3b](SHADER_UPGRADE_BATCH.md)) |
 
 ```bash
 npm run audit:extrabuffer

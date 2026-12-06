@@ -33,7 +33,7 @@ const TAU: f32 = 6.28318530718;
 **extraBuffer index map (2026-07-22, do NOT guess):**
 - `[0..4]` — engine-reserved (CPU-written). Never write these from WGSL.
 - `[5..132]` — **engine FFT bins** (128 bins, bin 0 at [5]). Read-only for shaders; any state you store here gets stomped every frame audio is active.
-- `[133..255]` — **safe zone for persistent shader state** (spring-dampers, click rising-edge trackers, ring origins). Buffer is 256 floats; guard with `arrayLength(&extraBuffer)` and write from a single thread (e.g. `gid.x == 0u && gid.y == 0u`). **`[139]` is not engine-owned** — some shaders already store phase there.
+- `[133..255]` — **not persistent as the engine stands (checked 2026-12-06):** `writeExtraBuffer` rewrites all 256 floats every frame, so these slots are zero again before the next frame reads them. Do not add state here; see `docs/SHADER_UPGRADE_BATCH.md` §3b. The older guidance follows for reading existing files: safe zone for persistent shader state (spring-dampers, click rising-edge trackers, ring origins). Buffer is 256 floats; guard with `arrayLength(&extraBuffer)` and write from a single thread (e.g. `gid.x == 0u && gid.y == 0u`). **`[139]` is not engine-owned** — some shaders already store phase there.
 
 > **Auto-exposure EV is host-only** (gpu-chores `autoUniforms` / breadcrumbs). Catalog source gain is a texture pass (`apply_gain_2d`) when the user opts in. Do **not** read EV from `extraBuffer`. Do not write EV into `[0..2]`, FFT `[5..132]`, or `[139]`.
 

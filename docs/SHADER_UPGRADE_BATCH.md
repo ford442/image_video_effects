@@ -4,6 +4,7 @@
 > Longer plumbing reference: [`docs/agents/CLOUD_UPGRADE.md`](agents/CLOUD_UPGRADE.md).
 > Bindings / uniforms: [`docs/BINDING_CONTRACT.md`](BINDING_CONTRACT.md) and [`docs/agents/WGSL_BUILTINS_GENERATIVE.md`](agents/WGSL_BUILTINS_GENERATIVE.md).
 > Native idea toolkit (tactics, per-family formulae, WGSL snippets, prefer/avoid): §12 below. It is a menu, not a checklist; the law is §0–§11.
+> Engine facts, the defect ("rescue") checklist and render proof: §3b. Which formulae are used up, and the second-wave library: §12.8–§12.10.
 
 ---
 
@@ -89,11 +90,73 @@ These are required so the shader can live in the catalog. They are **not** the c
 - ACES on **display** RGB. If A stores raw sim state, do not tone-map the stored fields.
 - Semantic alpha (coverage, edge, glow, transmission) — not hardcoded `1.0`.
 - `plasmaBuffer[0].xyz` bass/mids/treble when audio is claimed. Never `config.y` or `zoom_config.x` as audio.
-- Persistent state only in `extraBuffer[133..138]` (or documented `[133..255]`), single-writer at `(0,0)`. Never `[0..132]`.
+- Never write `extraBuffer[0..132]`. **Do not add state in `extraBuffer[133..255]` either:** the engine rewrites all 256 floats every frame, so nothing stored there survives (§3b). State that must persist lives in A → C, and only where the packing has room.
 - Held pointer and capped click fronts **only if they belong on this effect.** A vignette does not need shockwaves. A brush does.
 - Naga-clean WGSL. No reserved identifiers (`target`, `array`, …).
 
-Cloud-VM proof is structural (Naga, extraBuffer, dead sliders, catalogs, Vitest, `npm run build`). Real-GPU visual QA is external and still required — do not claim the ideas “look right” from the VM.
+Cloud-VM proof is structural (Naga, extraBuffer, dead sliders, catalogs, Vitest, `npm run build`) **plus a SwiftShader render of HEAD and of your edit** (§3b). The render shows whether the picture is broken, blank, strobing or unchanged; it does not replace real-GPU visual QA at full size and frame rate, which is external and still required.
+
+---
+
+## 3b. Engine facts, rescues, and render proof
+
+This section was promoted from the per-batch `COMMON.md` files of the November 2026 batches,
+where it was rediscovered batch after batch. Each engine fact was checked against the renderer
+source on 2026-12-06.
+
+### Engine facts (do not guess)
+
+| Fact | Source | Consequence |
+|---|---|---|
+| `extraBuffer` is rewritten in full (256 floats) every frame: `[0..2]` bass / mid / treble, `[3]` 0, `[4]` historyHead, `[5..132]` FFT bins, `[133..255]` zero | `src/renderer/webgpu/audioDepth.ts` `writeExtraBuffer`; `wasm_renderer/frame.cpp` | A spring, envelope or click tracker stored in `[133..255]` is reset before the next frame reads it. About 200 files write there; those states are inert. Do not add more. Replace an inert one with a stateless formula, or with state in A → C if the packing has a free channel. |
+| `plasmaBuffer` holds one `vec4`: `[0].xyz` = bass / mids / treble | `audioDepth.ts` `writePlasmaBuffer` | Any `plasmaBuffer[1..]` read is dead. Per-band audio comes from the FFT bins (`fftBin` / `fftAt` / `fftBand` in `_std_audio.wgsl`). |
+| `config.x` is absolute time; there is no delta-time uniform | `_prelude.wgsl` | `time * (rate + audio)` and `time * slider` jump whenever the multiplier changes, and the jump grows with uptime. Keep the rate constant and add audio or the slider as a bounded offset: `time * rate + k * audio`. |
+| Generative input mode presents storage row 0 at the bottom of the screen | `docs/GENERATIVE_SOURCE.md`, `docs/DEVICE_FEATURES.md` | In a `gen-*` file the pointer acts at `1 - mouse.y`, and "up" is high row numbers. Image-input files are not flipped. Do not "fix" an orientation that is already right. |
+| The present blit clamps, applies `pow(rgb, 1/2.2)` and ignores alpha | `docs/DEVICE_FEATURES.md` | The app is brighter than a linear readback. Do not compensate in the shader. A second gamma encode inside a shader is a defect. Alpha still matters to the next slot. |
+| C is a copy of last frame's A, read with exact `textureLoad` | `docs/BINDING_CONTRACT.md` | If A holds ACES display colour and C is read back as HDR, tone mapping compounds every frame. Mix in display space, or store pre-ACES and say so in `A packing:`. |
+| The depth texture is canvas-sized; working textures can be smaller | `src/renderer/webgpu/resources.ts` | `textureLoad(readDepthTexture, coord, 0)` with working-size coords reads the top-left crop at render scale < 1. Depth is unfilterable: use `non_filtering_sampler` at `uv`. |
+| `ripples[i]` = (uv, startTime, 0); slots past `config.y` are zero | `_prelude.wgsl`, `BINDING_CONTRACT.md` | `.w` carries nothing. A zero `startTime` means empty, not "clicked at t = 0". |
+
+### Rescues
+
+A **rescue** is a repair of a defect that HEAD already has. It is not an idea, it does not count
+toward the 2–4, and a rescue-only change does not bump `Upgraded:` (record it with
+`--event=fixed`). List rescues in the Idea Card under `RESCUES`, separate from `ADD`.
+
+Rules: prove the defect on HEAD by varying the input that exposes it; say loudly when the default
+picture changes (percent of pixels moved, mean luma before and after); read `git log -p` first and
+restore an earlier working behaviour when there is one; repair the intended picture, do not
+design a new one. If the only honest fix changes the look a lot, do the minimum and flag an open call.
+
+Check every file for these before writing its card. They are ordered by how often the November
+batches found them:
+
+1. **Seams.** `atan2` branch cut, domain-repetition cell borders, `fract()` wraps of hue or phase, mirrored uv at the frame edge.
+2. **Strobe and pop.** Per-frame re-rolled hashes, `sin(time * fast)` on a full-frame term, `select` between two states with no crossfade, a value that jumps when a slider passes a threshold. Full-frame luma swings above about 3 Hz are a photosensitivity problem, not a style.
+3. **NaN and undefined math.** `pow(negative, n)`, `normalize(vec2(0))`, `sqrt` / `log` / division without a guard, negative input into ACES.
+4. **Pointer mapping.** Mirrored in y (the generative flip above), not aspect corrected, or aspect applied twice.
+5. **Ray-march exhaustion.** Rays that run out of steps or overshoot are shaded as hits: salt-and-pepper speckle. Camera starting inside geometry: one flat colour.
+6. **Time.** Audio or a slider multiplying absolute time (above); offsets that grow without bound. Render at `T0=600` as well as near zero.
+7. **Dead or lying inputs.** State kept in `extraBuffer[133..255]`, `plasmaBuffer[1..]`, `ripples[i].w`, `config.y` used as audio; a slider that moves under 1 % of pixels across its JSON range, or saturates in the first tenth of it.
+8. **Sampling.** `uv = gid / res` without `+ 0.5` (texel corners); depth read with working-size coords; filtered reads of raw state in C.
+9. **Tone and alpha.** Tone-mapped stored state, double tone mapping through C, alpha hardcoded to 1.0, a blank or pure-white default frame.
+
+### Render proof
+
+```bash
+npm run shader:render -- public/shaders/<id>.wgsl <out>.png 384 40 4.0 <p1,p2,p3,p4> 0.5,0.5,0 0.3,0.2,0.1
+```
+
+`scripts/shader-minirender.mjs` compiles one shader against the app's bind group layout on
+SwiftShader, runs N frames with the A → C copy, and writes `rgb | rgb over white | alpha` plus one
+JSON line (`nan`, `meanL`, `stdL`, `meanA`, `frameMs`, validation error). Use `SRC=img` for image
+effects, the JSON default params (ranges are not all 0..1), and a `T0=600` run for drift. The
+header of the script lists every switch and how its PNG differs from the app's presentation.
+
+Per shader: render HEAD before editing and write down what you see, not what the header claims.
+Render the edit with the same inputs. Sweep each of the four sliders from its JSON min to max and
+report the percent of pixels that move. Open the PNGs; the numbers only tell you where to look.
+A file whose HEAD render is blank, white or broken needs a rescue before it can take ideas.
 
 ---
 
@@ -128,10 +191,10 @@ Post-processing and photographic image shaders need *quieter* ideas than generat
 
 ### Per-shader loop
 
-1. Read current WGSL + JSON. Write the Idea Card.
+1. Read current WGSL + JSON. Render HEAD and run the §3b checklist. Write the Idea Card, rescues listed apart from ideas.
 2. Implement the 2–4 ideas **in the existing main path** (same modes, same kernel family).
 3. Apply the plumbing floor without replacing the algorithm to do it.
-4. Gate that file (`naga` / `wgsl_precommit_gate.py --files`).
+4. Gate that file (`naga` / `wgsl_precommit_gate.py --files`) and render it with the inputs used for HEAD.
 5. Next shader. Do not copy the previous file’s overlay.
 
 ### Batch closeout
@@ -141,7 +204,7 @@ python3 scripts/wgsl_precommit_gate.py --files public/shaders/<id>.wgsl   # each
 npm run audit:extrabuffer
 npm run audit:dead-sliders -- --files <id1> <id2> …
 node scripts/generate_shader_lists.js
-npm test -- --watchAll=false --ci
+npm run test:ci
 npm run build
 ```
 
@@ -159,9 +222,12 @@ This is how the upgrade program has actually run, so later agents do not treat i
 | May 2026 | `CLOUD_UPGRADE.md` `upgraded-rgba` standard (RGBA, audio, depth, dataA) |
 | Jun–Jul 2026 | Generative swarm + 4-agent roles; extraBuffer/dead-slider guardrails |
 | Aug 2026 | Peak volume: batches ~30–71 plus themed 8–10 packs (optical, liquid, cyber). Catalog crossed ~1,350 |
-| Sep 2026 | Same 8–12 agent batches continue; WASM/foundation work runs in parallel |
+| Sep 2026 | Same 8–12 agent batches continue; WASM/foundation work runs in parallel. §12 toolkit added |
+| Oct–Nov 2026 | About 1,000 dated upgrades in two months. First pass closes; second passes begin |
 
-Catalog now: ~1,407 WGSL files, ~1,372 definitions, ~1,359 unified IDs. Roughly one-third carry an `Upgraded:` header; many August upgrades do, many older files do not. Remaining work is **hundreds of files**, not dozens.
+Catalog on 2026-12-06: 1,470 effect files. 1,457 carry an `Upgraded:` header, 1,444 an `Ideas:` line, and 728 have been upgraded more than once. **The first pass is finished.** Every batch from here is a second or third pass on a file that already has named ideas, so `KEEP VERBATIM` now includes every idea in the header, and the question is no longer "which files are left" but "which files are still weak" (§12.8).
+
+The paragraphs below were written in September, when two-thirds of the library was untouched. The budget reasoning still holds for later passes.
 
 At 8–12 shaders per agent task and a few agents in parallel, raw throughput can look like “done in a month.” That is the wrong clock. The binding/ACES/slider floor is close to saturated on recent cohorts. The remaining value is **distinct incremental ideas**, and that is slower than a hygiene pass. Budget:
 
@@ -299,6 +365,7 @@ HEAD packing wins when it is already consistent. If HEAD stored a mask in A and 
 - Brush, drag, lens, magnet: yes, if HEAD already tracks the mouse.
 - Sharpen, vignette, levels, a still photographic grade: no, unless the original already used the pointer as a local amount.
 - Do not add a spring “for contract completeness.”
+- **A spring whose state sits in `extraBuffer[133..138]` does not integrate**: the engine zeroes that range every frame (§3b), so the "spring" is the raw pointer plus dead code. Do not add one. Where HEAD has one, say so in the card. A lag that works is stateless (follow the pointer through the C history the file already reads) or packed into a free A channel.
 
 ---
 
@@ -402,6 +469,9 @@ Future agents land in this repo and open the first markdown hit. **These files d
 | `notes/shaders_upgrade_plan.md` (local, untracked) | **Historical queue** | Size tiers only. First principle now points here. |
 | `docs/agents/prompt-templates/*.md` | **LIVE roles** | Toolkits. Identity-preserving rules at the top of each. Do not apply a whole toolkit to every file. |
 | `scripts/run-upgrade-swarm.js` | **LIVE generator** | Must emit Idea Cards. Ignore any leftover `target_lines ±20%` folklore in old queue JSON. |
+| `scripts/shader-minirender.mjs` | **LIVE tool** | SwiftShader render of one shader with picture stats (§3b). `npm run shader:render`. |
+| `scripts/idea-usage-report.mjs` | **LIVE tool** | How many files already name each formula (§12.8). `npm run upgrades:idea-usage`. |
+| `agents/swarm-outputs/*/COMMON.md` | **Per-batch notes** | Batch-local baselines and fork assignments. Engine facts and the defect checklist now live in §3b; a batch `COMMON.md` should link there instead of restating them. |
 
 If two docs conflict, **this file wins on what an upgrade is.** BINDING_CONTRACT / WGSL_BUILTINS win on what the engine does.
 
@@ -410,16 +480,21 @@ If two docs conflict, **this file wins on what an upgrade is.** BINDING_CONTRACT
 ## 11. Paste block for a new agent task
 
 ```
-Read docs/SHADER_UPGRADE_BATCH.md first (especially §0, §2, §7, §9).
+Read docs/SHADER_UPGRADE_BATCH.md first (especially §0, §2, §3b, §7, §9, §12.8).
 You are upgrading these existing catalog shaders: <id list>.
-For each: write an Idea Card, then add 2–4 native ideas in the existing main path.
+Every one of them has been upgraded before: the ideas already in its header are part of KEEP VERBATIM.
+For each: render HEAD (npm run shader:render), run the §3b defect checklist, write an Idea Card
+with RESCUES listed apart from ADD, then add 2–4 native ideas in the existing main path.
+Run npm run upgrades:idea-usage first. Do not pick a formula it marks SATURATED unless the
+card says why nothing else fits. An idea from the effect's own subject needs no §12 row and is preferred.
+No state in extraBuffer (the engine zeroes it every frame). No audio or slider multiplying absolute time.
 Do not reimagine. Do not treat ACES/bindings/updatedParams/springs as the upgrade.
 Do not stamp a spring+ripple+IQ overlay across the batch.
 Saved params stay byte-exact. Document A packing. Naga each file.
 Bindings come from #include "_prelude.wgsl" — never paste them; migrate a pasted
 header with python3 scripts/migrate_to_prelude.py --files <file> (no Upgraded: bump).
 Write agents/swarm-outputs/<you>-<date>-<batch>/BRIEFS.md before WGSL.
-Cloud VM has no GPU — structural gates only; do not claim visual QA.
+Cloud VM has no GPU: structural gates plus SwiftShader renders of HEAD and of your edit. Report what the renders show; do not claim real-GPU visual QA.
 ```
 
 
@@ -520,7 +595,7 @@ flattened loops — write every snippet below this way).
 | Formula | Core expression | What it adds | Native on |
 |---|---|---|---|
 | **Stroke tangent from paint field** | `t = perp(normalize(∇a))`, `a` = paint alpha in C | Bristle offsets *along* the stroke without any new state | brush, ink, oil-paint |
-| **Speed-thinning** | `w = w₀/(1 + k·|v|)`, `v` from the file's existing spring velocity (`extraBuffer[135..136]`) | Fast strokes get thin, slow strokes pool — real brush kinematics | brush, calligraphy, trail |
+| **Speed-thinning** | `w = w₀/(1 + k·\|v\|)`, `v` from pointer motion the file can really measure: the displacement between this frame's pointer and the stroke already in C. A velocity kept in `extraBuffer[135..136]` is always zero (§3b) | Fast strokes get thin, slow strokes pool — real brush kinematics | brush, calligraphy, trail |
 | **Dwell pressure** | `a += held·dt·(1−a)` | Paint blooms under a held pointer | brush, stamp, wet paint |
 | **Wet-edge accumulation** | `edge = max(−∇²a, 0)` darkens pigment at the stroke boundary | Watercolour edge darkening from the paint field itself | watercolour, ink wash |
 | **Drying** | `a ← a·exp(−dt/τ)` | Paint that settles instead of fading linearly | wet paint, smudge |
@@ -531,12 +606,12 @@ flattened loops — write every snippet below this way).
 
 | Formula | Core expression | What it adds | Native on |
 |---|---|---|---|
-| **Vorticity confinement** | `ω = ∂v_y/∂x − ∂v_x/∂y`, `N = ∇|ω|/(|∇|ω||+ε)`, `f = ε·h·(N × ω)` | Small-scale swirls the grid solver damped out | fluids, smoke, dye advection |
+| **Vorticity confinement** | `ω = ∂v_y/∂x − ∂v_x/∂y`, `N = ∇\|ω\|/(\|∇\|ω\|\|+ε)`, `f = ε·h·(N × ω)` | Small-scale swirls the grid solver damped out | fluids, smoke, dye advection |
 | **MacCormack advection** | `φ = φ_fwd + ½(φ − φ_back)`, clamped to the neighbourhood | Sharper advection with the same two samples | fluids, dye, liquid distortions |
 | **Isotropic 9-point Laplacian** | weights `0.2` (edges), `0.05` (corners), `−1` centre | Removes the axis bias of the 5-point stencil | RD, waves, heat, jelly |
 | **Damped wave equation** | `h' = 2h − h_prev + c²∇²h − k(h − h_prev)` | Real ring-down on a height field that already stores `h, h_prev` | ripples, water, jelly |
 | **Deep-water dispersion** | `ω² = g·k·tanh(k·d)` → phase speed per wavelength | Long waves outrun short ones; rings spread into trains | ripples, ocean, puddle |
-| **Surface tension** | `κ = ∇·(∇φ/|∇φ|)`, `f = −σ·κ·∇φ` | Beads and rounded fronts on an interface the shader already has | droplets, metaball liquid, jelly |
+| **Surface tension** | `κ = ∇·(∇φ/\|∇φ\|)`, `f = −σ·κ·∇φ` | Beads and rounded fronts on an interface the shader already has | droplets, metaball liquid, jelly |
 | **Boussinesq buoyancy** | `f_y = (α·T − β·ρ)·g` | Hot rises, dense sinks, from fields already stored | smoke, plume, ink-in-water |
 | **Shallow-water continuity** | `∂h/∂t = −∇·(h·v)` | Mass-conserving height change for a flow field already present | puddles, spill, tide |
 
@@ -544,8 +619,8 @@ flattened loops — write every snippet below this way).
 
 | Formula | Core expression | What it adds | Native on |
 |---|---|---|---|
-| **Orbit trap** | inside the existing loop: `trap = min(trap, |z − c|)` (or distance to line/circle) | Veins/texture from the iteration already running | Mandelbrot/Julia, KIFS, Mandelbulb |
-| **Smooth iteration count** | `n + 1 − log2(log|z| / log B)` | Removes banding in escape-time colouring | escape-time fractals |
+| **Orbit trap** | inside the existing loop: `trap = min(trap, \|z − c\|)` (or distance to line/circle) | Veins/texture from the iteration already running | Mandelbrot/Julia, KIFS, Mandelbulb |
+| **Smooth iteration count** | `n + 1 − log2(log\|z\| / log B)` | Removes banding in escape-time colouring | escape-time fractals |
 | **Fold count as material** | `folds += f32(p.x < 0.0)` per reflection in the IFS | Material/roughness by how many times a point was folded | KIFS, Menger, kaleidoscopic SDFs |
 | **Over-relaxed sphere tracing** | step `ω·d`, `ω∈[1.2,1.6]`, fall back to `d` when `ω·d` overshoots (`d_i + d_{i−1} < ω·d_{i−1}`) | Fewer steps for the same march; spend them on more iterations | any raymarched SDF |
 | **Step-count AO** | `ao = 1 − k·Σᵢ (i·δ − d(p + n·i·δ))/2ⁱ` for 5 taps | Crevice darkening on the surface already marched | raymarched SDFs |
@@ -881,3 +956,301 @@ chose a different second idea.
 - [ ] No §12.2 row appears on more than two files in the batch (unless the batch theme is that mechanism)
 - [ ] Each formula consumes a quantity the file already had — no new solver, state, binding or spring
 - [ ] No `fwidth`/`dpdx`, no `pow` with an unguarded base, no negative input into ACES
+
+### 12.8 Later passes — when a formula is used up
+
+§12.2 was written in September for a first pass. By December every file has had one, and the
+menu shows it. `npm run upgrades:idea-usage` counts the files whose `Ideas:` line names each
+formula. On 2026-12-06:
+
+| Files | Formula | Files | Formula |
+|---|---|---|---|
+| 91 | Cauchy dispersion | 36 | SDF curvature |
+| 71 | Beer–Lambert | 35 | Step-count AO |
+| 64 | Lens-flare ghosts | 35 | Thin-film phase |
+| 47 | Fresnel–Schlick | 33 | Additive domain twist |
+| 41 | Soft inverse-square | 30 | Orbit trap |
+
+Two things follow from that table. The optical table (F) has become the default costume: its
+rows are on 221 files, including 34 generative files that use Beer–Lambert. And the generative
+family, a third of the catalog at 504 files, was given eight rows.
+
+Rules for a second or later pass:
+
+1. **A formula on 30 or more files is saturated.** The report marks it. Choose it only when the
+   card states why no other idea fits this file, and never as both ideas on one file.
+2. **An idea from the effect's own subject needs no §12 row and is preferred.** The strongest
+   November cards read "domain-native; no §12.2 claim": satellite beads shed from an oil
+   meniscus, saltatory conduction along an axon, calcium waves after a spike. Research the
+   subject (the organism, the device, the phenomenon in the shader's name) before opening the
+   tables. The tables are the fallback for when the subject gives you nothing.
+3. **Ideas already in the header are `KEEP VERBATIM`.** A later pass adds to them. It does not
+   re-tune, rename or replace them. If an earlier idea is broken, that is a rescue (§3b).
+4. **Pick the weak files, not the old ones.** With no untouched files left, selection is by
+   what the HEAD render shows: blank or white frame, `stdL` under about 0.05, a slider that
+   moves almost nothing, speckle, a seam. A file with a strong picture and two good ideas can
+   be left alone; a third pass that only adds a saturated row makes it worse.
+5. **Rescues first.** A second-pass file often needs a repair more than a new idea. A batch of
+   ten rescues and eight ideas is a good batch. Say which is which.
+6. **Spend the steps you save.** Later passes pile on cost. Report `frameMs` for HEAD and for
+   the edit from the render tool; an idea that doubles frame time needs a cheaper form.
+
+### 12.9 Second-wave formula library
+
+Same contract as §12.2: candidates, at most two per file, admission test of §12.4. These tables
+cover the families §12.2 left thin. Snippets marked ✔ are in §12.9.1, validated with naga and
+rendered once on SwiftShader.
+
+#### G. Generative II — patterns, noise, fields, 2D fractals
+
+| Formula | Core expression | What it adds to the *existing* motif | Native on |
+|---|---|---|---|
+| **Voronoi border distance** ✔ | second pass over 5×5: `min dot(½(r₀+r), normalize(r−r₀))` | True, even-width cell walls instead of the `F2−F1` approximation that thins at corners | cells, cracks, scales, foam, stained glass |
+| **Noise with analytic derivatives** ✔ | `n, ∂n/∂p` from the quintic; fBm term `b·n/(1+\|Σ∂\|²)` | Eroded, ridge-and-valley fBm; the slope also gives a free normal for lighting | terrain, clouds, marble, any fBm motif |
+| **Gabor / phasor noise** | `Σ exp(−πa²\|x\|²)·cos(2πF·(x·ω)+φ)`; phasor = `atan2(Σsin, Σcos)` | Oriented, band-limited stripes with direction control; the phasor form has constant contrast | fibres, wood, fingerprints, sand ripples, weave |
+| **Flow noise** | rotate each lattice gradient by `t·ωᵢ` | Noise that swirls in place instead of sliding as one sheet | lava, plasma, smoke, aurora |
+| **2D fractal distance estimate** ✔ | carry `dz' = 2·z·dz + 1`; `d = ½·\|z\|·ln\|z\|/\|dz\|` | Filaments one pixel wide at any zoom, and a smooth glow field outside the set | Mandelbrot, Julia and their variants |
+| **Log-polar (Droste) map** ✔ | `w = (ln r + n·θ·ln s/2π, θ)`, wrap `ln r` by `ln s` | Infinite self-similar zoom or spiral through the existing picture | tunnels, zooms, spirals, mandalas |
+| **Soft-shadow penumbra** | along the shadow ray `res = min(res, k·h/t)` | Contact-hardening shadows from the SDF already marched | raymarched scenes with a light |
+| **Analytic height fog** | `(a/b)·exp(−b·o_y)·(1−exp(−b·d_y·t))/d_y` | Fog that pools in valleys with no extra march steps | landscapes, cities, caves |
+| **Triangle-wave fold noise** | `abs(fract(p)−½)` octaves with per-octave rotation | Cheap crystalline ridges where `sin` noise looks soft | crystals, ice, circuitry |
+| **Jittered march start** | `t₀ += ign(pixel)·stepLen` (✔ `ign`) | Trades banding in volumetrics for fine static grain | any fixed-step volume march |
+
+#### H. Artistic / stylize (paint, sketch, print, halftone, mosaic, stipple, ASCII)
+
+| Formula | Core expression | What it adds | Native on |
+|---|---|---|---|
+| **Kuwahara sector pick** | mean and variance of 4 (or 8) sectors; `out = Σmᵢ·wᵢ/Σwᵢ`, `wᵢ = 1/(1+σᵢ^q)` | Flat painterly regions with kept edges; the weighted form removes block artefacts | oil paint, gouache, posterize |
+| **XDoG** ✔ | `D = G_σ − τ·G_kσ`; `D ≥ ε ? 1 : 1 + tanh(φ(D−ε))` | Ink line and tone from one operator; `φ` moves from pencil to woodcut | sketch, ink, comic, engraving |
+| **Flow-aligned smoothing (LIC)** | average 5–9 taps stepping along the structure-tensor tangent (§12.3 A1) | Strokes that follow form instead of blurring across it | paint, hatching, hair, fur |
+| **Screen angles and dot gain** | C 15°, M 75°, Y 0°, K 45°; dot radius `r = sqrt(coverage/π)` | A real rosette, and tone that is linear in ink area instead of radius | halftone, print, risograph |
+| **Ordered and gradient dither** ✔ | Bayer by bit interleave; IGN `fract(52.98·fract(p·(0.0671, 0.00584)))` | Stable, pattern-correct dither instead of white-noise threshold | 1-bit, retro palettes, stipple, ASCII |
+| **Kubelka–Munk mixing** ✔ | `K/S = (1−R)²/2R`, mix in `K/S`, `R = 1 + K/S − sqrt((K/S)² + 2K/S)` | Pigment mixing: blue and yellow give green, layers darken as paint does | watercolour, oil, marbling, ink |
+| **Oklab quantization** | quantize `L`, and `C`/`h` separately, in Oklab (`_std_color`) | Posterize steps that look evenly spaced; hue does not drift between steps | posterize, palette, cel shade |
+| **Tonal hatching** | stripe layer `i` on where `L < tᵢ`; direction from the tangent, each layer crossed | Hatching that builds tone the way an engraver does | sketch, engraving, etching |
+| **Tile relief** | per-cell normal tilt from the cell id; grout from border distance (G) | Mosaic tiles that catch light one by one | mosaic, stained glass, pixel tiles |
+| **Glyph coverage ramp** | choose the glyph by local mean luma *and* by gradient direction | ASCII that follows edges (slash, backslash, bar, dash), not only brightness | ASCII, text mosaics |
+
+#### I. Feedback / temporal (echo, trails, video feedback, datamosh — files that already read C as colour)
+
+| Formula | Core expression | What it adds | Native on |
+|---|---|---|---|
+| **Neighbourhood-clamped history** | `h = clamp(C, min₃ₓ₃(cur), max₃ₓ₃(cur))` before the blend | Long trails with no stale-colour ghost when the scene changes | trails, motion blur, accumulation |
+| **Motion mask from history** | `m = \|cur − C\| / (\|cur\| + \|C\| + ε)` | Trails only where something moved; still areas stay sharp | echo, trail, long exposure |
+| **One-step optical flow** | `v = −I_t·∇I/(\|∇I\|² + ε)`, `I_t = cur − C` | History advected along real motion instead of smeared in place | datamosh, flow trails, smear |
+| **Unsharp inside the loop** | `C' = blur(C) + k·(C − blur(C))`, clamped | Video-feedback pattern growth (spots, stripes) from the loop itself | video feedback, analog synth looks |
+| **Loop gain normalization** | scale the fed-back term by `1/(zoom²)` or renormalize to a target mean | Zoom or rotate feedback that neither dies nor whites out | feedback tunnels, infinite zoom |
+| **Chroma-preserving decay** | decay Oklab `L` by `k`, chroma by `sqrt(k)` | Trails that fade to coloured embers instead of grey | trails, light painting |
+| **Per-channel lag** | blend R, G, B with three decay constants | Phosphor-like colour separation in time | CRT persistence, RGB trails |
+
+#### J. Agents / cellular / reaction–diffusion (files that already run the rule)
+
+| Formula | Core expression | What it adds | Native on |
+|---|---|---|---|
+| **Density-scaled sensing** | sensor distance or angle as a function of local trail | Physarum that changes between fine networks and thick veins by itself | slime mold, trail agents |
+| **Lenia growth** | `G(u) = 2·exp(−(u−μ)²/2σ²) − 1` on a ring-kernel mean | Smooth creatures from a rule that was binary | Life-like automata, soft CA |
+| **Feed/kill map** | `(F, k)` vary across the frame or with the source luma | Several Gray–Scott regimes (spots, stripes, mitosis) in one picture | Gray–Scott files only |
+| **Perona–Malik diffusion** | diffusion coefficient `g = 1/(1 + (\|∇I\|/κ)²)` | Patterns that respect image edges instead of washing over them | RD on a photo, diffusion filters |
+| **Kuramoto coupling** | `θ' = ω + K·Σ sin(θⱼ − θ)` over neighbours | Spontaneous spiral waves and sync domains from a phase field | oscillator fields, fireflies, BZ looks |
+| **Field-of-view flocking** | neighbours count only inside a view cone | Boids that form lanes and vacuoles instead of clumps | boids, murmuration, fish |
+| **Normalized splat** | weight `exp(−r²/2σ²)/(2πσ²)` | Particle brightness independent of splat size | particle fields, stars, sparks |
+
+#### K. Audio-reactive (stateless — see §3b: no envelope state in `extraBuffer`)
+
+| Formula | Core expression | What it adds | Native on |
+|---|---|---|---|
+| **Bounded-offset drive** | `phase = time·rate + k·audio` | Audio that pushes the motion without phase jumps | every audio-reactive file (often a rescue) |
+| **Log-frequency bands** ✔ | `t = (2^(x·oct) − 1)/(2^oct − 1)`, then `fftAt(t)` | Bars and rings spaced like pitch, so bass does not take half the frame | spectrum, radial visualizers |
+| **Band whitening** | `fftBand(lo, hi)/(audioLevel() + ε)` | Spectral *shape*: reacts the same to quiet and loud passages | any file driven by one band |
+| **Spectral centroid** | `Σ i·Xᵢ/Σ Xᵢ` over a few bands | A "brightness of sound" scalar for colour temperature or sharpness | colour-driven visualizers |
+| **Band-to-scale mapping** | bass → largest structure, treble → finest detail | Reaction that reads as the music, not as global flicker | fBm, fractals, layered motifs |
+| **Envelope in history** | `e' = max(x, e·k)` stored in a free A channel, read from C | A decaying hit with real release | files with a spare, documented A channel |
+
+#### L. Geometry / tiling / crystal (kaleidoscope, weave, hex, mosaic, crystal, prism)
+
+| Formula | Core expression | What it adds | Native on |
+|---|---|---|---|
+| **Hex cell and edge distance** ✔ | two offset rectangular lattices, keep the nearer centre | Honeycomb ids and exact wall distance with no seams | hex grids, scales, chainmail |
+| **Wallpaper-group fold** | mirrors and rotations of p4m / p6m / p3m1 in place of a single `abs` fold | A different symmetry class, with glide lines, from the same motif | kaleidoscope, tiling |
+| **Hyperbolic fold** | repeated inversion in the circle `\|p − c\| = r` plus mirrors | Poincaré-disc tiling that crowds toward the rim | kaleidoscope, mandala, Escher looks |
+| **Quasicrystal sum** ✔ | `Σₖ cos(p·dir(kπ/N)·f + φₖ)`, N = 5 or 7 | Aperiodic, Penrose-like order from the wave sum a plasma already has | plasma, interference, moiré |
+| **Over/under parity** | `((ix + iy) & 1)` picks which thread is on top; height profile `cos²` | Real interlacing with contact shadows at each crossing | weave, basket, textile, knot |
+| **Michel-Lévy retardation** ✔ | `I(λ) = sin²(π·Γ/λ)`, `Γ = d·Δn` in nm | Correct birefringence colour order between crossed polarizers | crystal, liquid crystal, stress optics |
+| **Moiré beat** | two gratings `f₁`, `f₂`; beat frequency `\|f₁ − f₂\|`, beat angle from the vector difference | Large slow fringes that move fast for a small change | moiré, screens, line fields |
+| **Facet normals from cells** | one normal per Voronoi cell (hash), Fresnel per facet | Faceted sparkle that flips cell by cell | crystal, gem, glitter, ice |
+
+#### M. Emissive / atmospheric (aurora, fire, neon, plasma, hologram, lightning)
+
+| Formula | Core expression | What it adds | Native on |
+|---|---|---|---|
+| **Auroral emission lines** | green 557.7 nm (O, ~100–150 km), red 630.0 nm (O, above ~200 km), blue-violet 427.8 nm (N₂⁺, lower fringe) | Colour by altitude instead of a rainbow ramp | aurora |
+| **Flame structure** | noise advected upward with speed rising with height; temperature → `blackbody` | Tongues that stretch and detach; colour from temperature | fire, candle, torch |
+| **Soot absorption** | dark, cool noise multiplying the flame above its tip | Smoke that hides the flame it came from | fire, explosion |
+| **Tube core and halo** | core clamps to white, gas colour only in the halo `I/(d² + r₀²)` | Neon that reads as a lit tube, not a coloured line | neon, lasers, light sabres |
+| **Grating equation** | `sin θₘ = m·λ/d`, evaluated per channel | Rainbow that depends on view angle and line pitch | hologram, CD, diffraction |
+| **Dielectric breakdown bias** | branch probability `∝ φ^η` along a potential | Lightning that branches like lightning, sparser as `η` rises | lightning, Lichtenberg, coral |
+| **Speckle** | sum of a few random-phase waves, intensity `\|Σ\|²` | Grainy coherent-light texture that shimmers with motion | laser, hologram |
+
+#### 12.9.1 Snippets
+
+All of these were compiled together under naga 30 and rendered. They call `hash21` / `hash22` /
+`cmul` from `_std` (copy those verbatim, see §12 intro).
+
+**G — Voronoi border distance.**
+
+```wgsl
+fn voronoiBorder(p: vec2<f32>) -> vec3<f32> {       // x = distance to the nearest wall, yz = vector to the site
+  let n = floor(p); let f = fract(p);
+  var mr = vec2<f32>(0.0); var mg = vec2<f32>(0.0); var md = 8.0;
+  for (var j = -1; j <= 1; j = j + 1) { for (var i = -1; i <= 1; i = i + 1) {
+    let g = vec2<f32>(f32(i), f32(j));
+    let r = g + hash22(n + g) - f;
+    let d = dot(r, r);
+    let closer = d < md;
+    md = select(md, d, closer); mr = select(mr, r, closer); mg = select(mg, g, closer);
+  } }
+  var border = 8.0;
+  for (var j = -2; j <= 2; j = j + 1) { for (var i = -2; i <= 2; i = i + 1) {
+    let g = mg + vec2<f32>(f32(i), f32(j));
+    let r = g + hash22(n + g) - f;
+    let dv = r - mr;
+    let other = dot(dv, dv) > 1e-5;
+    let dd = dot(0.5 * (mr + r), dv / max(length(dv), 1e-5));
+    border = select(border, min(border, dd), other);
+  } }
+  return vec3<f32>(border, mr);
+}
+// wall line: 1.0 - smoothstep(0.0, lineWidth, voronoiBorder(p).x)
+```
+
+**G — Value noise with analytic derivatives, and eroded fBm.**
+
+```wgsl
+fn noised(p: vec2<f32>) -> vec3<f32> {              // x = value 0..1, yz = gradient
+  let i = floor(p); let f = fract(p);
+  let w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  let dw = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  let a = hash21(i); let b = hash21(i + vec2<f32>(1.0, 0.0));
+  let c = hash21(i + vec2<f32>(0.0, 1.0)); let d = hash21(i + vec2<f32>(1.0, 1.0));
+  let k1 = b - a; let k2 = c - a; let k4 = a - b - c + d;
+  return vec3<f32>(a + k1 * w.x + k2 * w.y + k4 * w.x * w.y,
+                   dw * vec2<f32>(k1 + k4 * w.y, k2 + k4 * w.x));
+}
+fn erosionFbm(p0: vec2<f32>) -> f32 {
+  var p = p0; var a = 0.0; var b = 1.0; var d = vec2<f32>(0.0);
+  for (var i = 0; i < 6; i = i + 1) {
+    let n = noised(p);
+    d += n.yz;
+    a += b * n.x / (1.0 + dot(d, d));               // steep places receive less of the next octave
+    b *= 0.5;
+    p = mat2x2<f32>(1.6, 1.2, -1.2, 1.6) * p;       // rotate and double
+  }
+  return a;                                          // about 0..1.2
+}
+```
+
+**G — Distance estimate inside an existing escape loop.** For a Julia set drop the `+ 1`.
+
+```wgsl
+var dz = vec2<f32>(0.0);
+for (var k = 0; k < MAX_IT; k = k + 1) {
+  let live = dot(z, z) < 1.0e6;                      // large bailout: the estimate needs it
+  let dzn = 2.0 * cmul(z, dz) + vec2<f32>(1.0, 0.0);
+  let zn = cmul(z, z) + c;                           // the file's own iteration
+  dz = select(dz, dzn, live); z = select(z, zn, live);
+}
+let r = max(length(z), 1.0001);
+let de = 0.5 * r * log(r) / max(length(dz), 1e-9);   // in units of c
+let filament = 1.0 - smoothstep(0.0, 1.5 * pixelSizeInC, de);
+```
+
+**G — Droste map.** `turns` must be an integer or the `atan2` cut shows.
+
+```wgsl
+fn droste(p: vec2<f32>, ratio: f32, turns: f32, t: f32) -> vec2<f32> {
+  let k = log(max(ratio, 1.01));
+  let th = atan2(p.y, p.x);
+  let lr = log(max(length(p), 1e-6)) + turns * th * k / 6.2831853 - t * k;
+  return exp(fract(lr / k) * k) * vec2<f32>(cos(th), sin(th));   // radius in [1, ratio)
+}
+```
+
+**H — XDoG, Kubelka–Munk, Bayer and IGN.**
+
+```wgsl
+// gSmall / gLarge: the same luma blurred at sigma and k*sigma (k about 1.6). tau 0.98, phi 10..200.
+fn xdog(gSmall: f32, gLarge: f32, tau: f32, eps: f32, phi: f32) -> f32 {
+  let d = gSmall - tau * gLarge;
+  return select(1.0 + tanh(phi * (d - eps)), 1.0, d >= eps);
+}
+fn kmAbsorb(r: vec3<f32>) -> vec3<f32> {             // reflectance -> K/S
+  let rc = clamp(r, vec3<f32>(0.02), vec3<f32>(0.98));
+  return (1.0 - rc) * (1.0 - rc) / (2.0 * rc);
+}
+fn kmReflect(ks: vec3<f32>) -> vec3<f32> { return 1.0 + ks - sqrt(ks * ks + 2.0 * ks); }
+fn kmMix(a: vec3<f32>, b: vec3<f32>, t: f32) -> vec3<f32> { return kmReflect(mix(kmAbsorb(a), kmAbsorb(b), t)); }
+
+fn bayer8(p: vec2<u32>) -> f32 {                     // 8x8 ordered threshold in (0,1)
+  var v = 0u; var x = p.x ^ p.y; var y = p.y;
+  for (var i = 0u; i < 3u; i = i + 1u) {
+    v = (v << 2u) | ((x & 1u) << 1u) | (y & 1u);
+    x = x >> 1u; y = y >> 1u;
+  }
+  return (f32(v) + 0.5) / 64.0;
+}
+fn ign(px: vec2<f32>) -> f32 { return fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715)))); }
+```
+
+**L — Hex cell, quasicrystal, Michel-Lévy.  K — log-frequency lookup.**
+
+```wgsl
+fn hexCell(p: vec2<f32>) -> vec4<f32> {              // xy = offset from the cell centre, zw = centre (use as id)
+  let s = vec2<f32>(1.0, 1.7320508);
+  let a = (fract(p / s) - 0.5) * s;
+  let b = (fract(p / s + 0.5) - 0.5) * s;
+  let g = select(b, a, dot(a, a) < dot(b, b));
+  return vec4<f32>(g, p - g);
+}
+fn hexEdge(g: vec2<f32>) -> f32 { let q = abs(g); return 0.5 - max(q.x, dot(q, vec2<f32>(0.5, 0.8660254))); }
+
+fn quasi(p: vec2<f32>, n: i32, freq: f32, phase: f32) -> f32 {   // n = 5 or 7; result in -1..1
+  var s = 0.0;
+  for (var k = 0; k < n; k = k + 1) {
+    let a = 3.14159265 * f32(k) / f32(n);
+    s += cos(dot(p, vec2<f32>(cos(a), sin(a))) * freq + phase);
+  }
+  return s / f32(n);
+}
+fn michelLevy(retardNm: f32) -> vec3<f32> {          // crossed polarizers; retardNm = thickness * birefringence
+  let s = sin(3.14159265 * retardNm / vec3<f32>(650.0, 550.0, 450.0));
+  return s * s;
+}
+fn logBand(x: f32, octaves: f32) -> f32 {            // x in 0..1 across the bars -> fftAt(logBand(x, 7.0))
+  return (exp2(clamp(x, 0.0, 1.0) * octaves) - 1.0) / (exp2(octaves) - 1.0);
+}
+```
+
+### 12.10 Adding a formula to the library
+
+The library should keep growing; a batch that needed a formula it did not find is the best
+source. A new row is admitted when all of these hold:
+
+1. **It has a source you can name**: a paper, a textbook equation, a measured property of the
+   real device or organism. "Looks cool" is not a source.
+2. **It is an operator on something shaders in a family already compute**, stated in the
+   "what it adds to the existing mechanism" column. A whole new effect is a new shader.
+3. **It is stateless or lives in A → C.** Nothing that needs `extraBuffer` state, a delta time,
+   a new binding or a second pass.
+4. **The snippet compiles under naga and has been rendered once** with
+   `npm run shader:render`. Check constants against the source, not from memory.
+5. **It is added to `FORMULAE` in `scripts/idea-usage-report.mjs`**, so its spread is counted
+   from the first use.
+
+Where to look, by family: the subject itself first (how the real loom, tape deck, diatom or
+aurora works). Then the non-photorealistic-rendering literature for H; video-synthesis and
+temporal-reprojection practice for I; artificial-life and pattern-formation work for J; music
+information retrieval for K; crystallography and tiling theory for L. Record the source in the
+batch `NOTES.md` next to the row you add.
+
+A row is **retired** from first-choice use when the report shows it on 30 files. It stays in
+the table as reference.
