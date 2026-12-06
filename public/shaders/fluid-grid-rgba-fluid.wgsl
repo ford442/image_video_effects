@@ -12,8 +12,9 @@
 //  pressure creates bulges, and dye density tints the tile edges.
 //  The fluid state is stored in dataTextureA for temporal evolution.
 //
-//  Upgraded: 2026-11-09
-//  Ideas: tangential stirring in the pointer force; vorticity confinement from exact C loads (§12.2D); vorticity-spun tiles
+//  Upgraded: 2026-11-09, 2026-12-06
+//  Ideas: tangential stirring in the pointer force; vorticity confinement from exact C loads (§12.2D); vorticity-spun tiles;
+//         audio-driven tank eigenmodes (Faraday sloshing); pressure-bulge relief shading; Boussinesq dye buoyancy (§12.2D)
 //  A packing: raw sim state (vel.xy, pressure, density) — HEAD's, unchanged
 // ═══════════════════════════════════════════════════════════════════
 
@@ -64,6 +65,9 @@ fn curlAt(p: vec2<i32>, res: vec2<f32>) -> f32 {
 
 const CONFINEMENT: f32 = 0.0008;   // velocity added per frame per unit |ω| (|ω| ≤ 40)
 const TILE_SPIN: f32 = 0.04;       // tile rotation (rad) per unit ω at the tile centre
+const MODE_GAIN: f32 = 0.006;      // velocity per frame per unit mode gradient per unit band
+const BUOYANCY: f32 = 0.004;       // velocity per frame per unit dye density
+const RELIEF: f32 = 120.0;         // dome slope per unit pressure (projected p is ~1e-3)
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
@@ -105,7 +109,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Single Jacobi pressure projection
     let pL = left.b; let pR = right.b; let pD = down.b; let pU = up.b;
-    let divergence = ((pR - pL) / (2.0 * ps.x) + (pU - pD) / (2.0 * ps.y));
+    // Rescue: HEAD took the divergence of the PRESSURE field, which is 0 from the
+    // first frame, so pressure stayed exactly 0 forever (no projection, no bulge,
+    // the pressure term in the tile push was dead). Divergence is of the velocity.
+    let divergence = ((right.r - left.r) / (2.0 * ps.x) + (up.g - down.g) / (2.0 * ps.y));
     pressure = (pL + pR + pD + pU - divergence * ps.x * ps.x * 4.0) * 0.25;
     pressure = clamp(pressure, -2.0, 2.0);
     vel -= vec2<f32>((pR - pL) / (2.0 * ps.x), (pU - pD) / (2.0 * ps.y)) * 0.5;
@@ -140,6 +147,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let gradW = vec2<f32>(abs(wR) - abs(wL), abs(wU) - abs(wD)) * 0.5;
     let coreN = gradW / max(length(gradW), 1e-4);
     vel += vec2<f32>(coreN.y, -coreN.x) * clamp(w0, -40.0, 40.0) * CONFINEMENT;
+    vel = clamp(vel, vec2<f32>(-maxVel), vec2<f32>(maxVel));
+
+    // ── Idea 4: audio-driven tank eigenmodes (Faraday sloshing) ─────────
+    // A tank of fluid driven by sound sloshes in its standing modes. With
+    // closed walls the pressure modes are cos(mπx)cos(nπy); the velocity they
+    // drive is -∇p, added here analytically. Bass excites the (1,1) mode, mids
+    // (2,1)+(1,2), treble (4,3). Each oscillates at a FIXED rate; the band only
+    // sets the amplitude (bounded, no time·audio phase). Silence: zero term.
+    let aud = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+    let PI = 3.14159265;
+    let px = uv * PI;
+    let g11 = vec2<f32>(sin(px.x) * cos(px.y), cos(px.x) * sin(px.y));
+    let g21 = vec2<f32>(2.0 * sin(2.0 * px.x) * cos(px.y), cos(2.0 * px.x) * sin(px.y));
+    let g12 = vec2<f32>(sin(px.x) * cos(2.0 * px.y), 2.0 * cos(px.x) * sin(2.0 * px.y));
+    let g43 = vec2<f32>(4.0 * sin(4.0 * px.x) * cos(3.0 * px.y), 3.0 * cos(4.0 * px.x) * sin(3.0 * px.y));
+    let slosh = g11 * aud.x * sin(time * 4.4)
+              + (g21 + g12) * 0.5 * aud.y * sin(time * 7.9)
+              + g43 * 0.25 * aud.z * sin(time * 13.1);
+    vel += slosh * MODE_GAIN;
+
+    // ── Idea 6: Boussinesq dye buoyancy (§12.2D) ─────────────────────────
+    // Dye is denser than the clear fluid: f_y = β·ρ pulls injected dye down
+    // (image rows grow downward) so a click leaves a sinking plume, which the
+    // confinement above curls into mushroom eddies.
+    vel.y += BUOYANCY * clamp(density, 0.0, 2.0);
     vel = clamp(vel, vec2<f32>(-maxVel), vec2<f32>(maxVel));
 
     // Ripple dye injection
@@ -191,9 +223,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let sampleUV = tileCenter + spunP / vec2<f32>(aspect, 1.0) - uvOffset;
     var color = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0);
 
+    // ── Idea 5: pressure-bulge relief shading ───────────────────────────
+    // HEAD's pressure only sets how far a tile is pushed. Treat it as the
+    // height of a dome over the tile: positive pressure bulges (upper-left
+    // face catches the light, lower-right falls into shade), negative pressure
+    // dimples (the reverse). Display-space and clamped to [0,1]: this file
+    // stays display-referred, so no ACES.
+    let domeP = (uv - tileCenter) * gridSize * 2.0;           // -1..1 across the tile
+    let relief = clamp(tilePressure * RELIEF, -0.4, 0.4) * dot(domeP, vec2<f32>(-0.7071, -0.7071));
+    color = vec4<f32>(clamp(color.rgb * (1.0 + relief), vec3<f32>(0.0), vec3<f32>(1.0)), color.a);
+
     // Grid lines tinted by fluid dye
     let gridLine = fract(uv * gridSize);
-    let lineWeight = 0.05 * (1.0 - viscosity);
+    // Rescue: the line is a fraction of the cell (0.025 of a ~7 px cell at
+    // defaults = 0.17 px), so at HEAD it aliased away except at the top-left.
+    // At least one pixel wide; wider cells keep the slider's fraction.
+    let lineWeight = max(0.05 * (1.0 - viscosity), gridSize / max(resolution.x, resolution.y));
     let speed = length(tileVel);
     let hue = atan2(tileVel.y, tileVel.x) / 6.283185307 + 0.5;
     let sat = smoothstep(0.0, 0.02, speed) * 0.8;

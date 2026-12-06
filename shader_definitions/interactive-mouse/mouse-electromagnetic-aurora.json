@@ -4,9 +4,10 @@
   "url": "shaders/mouse-electromagnetic-aurora.wgsl",
   "features": [
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
-  "description": "The mouse acts as a moving electric charge: field lines stream from it, the E field distorts UVs, and motion-induced B rotates hue and raises aurora curtains that lean with the E×B drift. Faint log-spaced equipotentials ring the charge. Clicks drop opposite charges.",
+  "description": "The mouse acts as a moving electric charge: field lines stream from it, the E field distorts UVs, and motion-induced B rotates hue and raises aurora curtains that lean with the E×B drift. Faint log-spaced equipotentials ring the charge. Clicks drop opposite charges. Curtains carry a red oxygen crown and pink hem (bass raises a substorm), and E-warped edges split into red/blue e/m fringes (treble widens them).",
   "params": [
     {
       "id": "chargeStrength",

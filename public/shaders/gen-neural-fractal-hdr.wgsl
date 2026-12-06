@@ -6,8 +6,8 @@
 //  Chunks From: gen-neural-fractal.wgsl, alpha-hdr-bloom-chain.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-23 — Generative Abstract Enhancer
-//  Upgraded: 2026-10-31
-//  Ideas: smooth iteration count on swish-layer escapes (§12.2 E); activation-layer fingerprint tints the closest-approach glow; Lyapunov sensitivity contours (tangent vector carried through the layers; iso-lines of the finite-time exponent as thin HDR lines)
+//  Upgraded: 2026-10-31, 2026-12-06
+//  Ideas: smooth iteration count on swish-layer escapes (§12.2 E); activation-layer fingerprint tints the closest-approach glow; Lyapunov sensitivity contours (tangent vector carried through the layers; iso-lines of the finite-time exponent as thin HDR lines); forward-pass wavefront through the Lyapunov levels (bass-brightened); output-layer residual activity glow (unsettled neurons, firing-rate banding)
 //  A packing: raw HDR (A.rgb = hdrFinal, A.a = exposure); writeTexture = ACES display
 // ═══════════════════════════════════════════════════════════════════
 //  Neural network weight visualization fractals with HDR bloom
@@ -74,7 +74,7 @@ fn actDeriv(out: f32, x: f32, kind: i32) -> f32 {
 }
 
 // Evaluate fractal at given UV for bloom sampling. `full` adds the Lyapunov veins (base eval only).
-fn evalFractal(uv: vec2<f32>, resolution: vec2<f32>, time: f32, zoom: f32, colorSpeed: f32, iterations: i32, mutation: f32, full: bool) -> vec3<f32> {
+fn evalFractal(uv: vec2<f32>, resolution: vec2<f32>, time: f32, zoom: f32, colorSpeed: f32, iterations: i32, mutation: f32, full: bool, bass: f32) -> vec3<f32> {
   let aspect = resolution.x / resolution.y;
   let zoomAnim = zoom * (1.0 + 0.2 * sin(time * 0.1));
   let scale = 2.5 / zoomAnim;
@@ -89,9 +89,11 @@ fn evalFractal(uv: vec2<f32>, resolution: vec2<f32>, time: f32, zoom: f32, color
   var sumZ = vec2<f32>(0.0);
   var tang = vec2<f32>(1.0, 0.0);
   var lyap = 0.0;
+  var zP1 = z;
   for (iter = 0; iter < iterations; iter++) {
     let activationType = (iter / 10) % 4;
     let zPrev = z;
+    zP1 = z;
     z = neuralLayer(z, juliaC, activationType);
     let d = length(z - vec2<f32>(0.5, 0.0));
     // ── Idea 2: remember which activation layer fired at the closest approach
@@ -137,6 +139,20 @@ fn evalFractal(uv: vec2<f32>, resolution: vec2<f32>, time: f32, zoom: f32, color
     let isoD = abs(fract(lam * 6.0 + 0.5) - 0.5);
     let vein = (1.0 - smoothstep(0.0, 0.09, isoD)) * (1.0 - smoothstep(0.2, 1.0, lam));
     col += vec3<f32>(0.35, 0.6, 0.95) * vein * 0.8;
+    // ── Idea 4: forward-pass wavefront. A band sweeps through the Lyapunov levels
+    // (signal propagating layer to layer through the sensitivity field); bass only
+    // raises its brightness, the phase is time alone.
+    let wf = fract(lam * 1.5 - time * 0.25);
+    let wd = min(wf, 1.0 - wf) * 9.0;
+    let wave = exp(-wd * wd) * (1.0 - smoothstep(0.2, 1.0, lam));
+    col += vec3<f32>(0.9, 0.85, 0.6) * wave * (0.35 + 0.9 * bass);
+    // ── Idea 5: output-layer residual activity. Where the last layer still moves the
+    // state (|z_n - z_n-1| large) the network has not settled: those neurons glow
+    // warm, with a fine banding on the residual like a firing-rate readout.
+    let resid = length(z - zP1);
+    let act = smoothstep(0.004, 0.06, resid) * select(1.0, 0.0, escaped);
+    let rate = 0.5 + 0.5 * cos(resid * 150.0);
+    col = mix(col, col * vec3<f32>(1.2, 0.62, 0.35) + vec3<f32>(0.25, 0.08, 0.0), act * rate * 0.7);
   }
   return col;
 }
@@ -155,7 +171,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mutation = mix(0.0, 0.5, u.zoom_params.w);
 
   // Base fractal
-  var col = evalFractal(uv, resolution, t, zoom, colorSpeed, iterations, mutation, true);
+  let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+  var col = evalFractal(uv, resolution, t, zoom, colorSpeed, iterations, mutation, true, bass);
 
   // === HDR BLOOM KERNEL ===
   let bloomRadius = mix(0.005, 0.03, u.zoom_params.x);
@@ -169,7 +186,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let radius = bloomRadius * (1.0 + f32(i % 3) * 0.5);
     let offset = vec2<f32>(cos(angle), sin(angle)) * radius;
     let sampleUV = clamp(uv + offset, vec2<f32>(0.0), vec2<f32>(1.0));
-    let neighbor = evalFractal(sampleUV, resolution, t, zoom, colorSpeed, iterations / 2, mutation, false);
+    let neighbor = evalFractal(sampleUV, resolution, t, zoom, colorSpeed, iterations / 2, mutation, false, 0.0);
     let neighborMax = max(neighbor.r, max(neighbor.g, neighbor.b));
     let neighborExposure = max(0.0, neighborMax - 0.6);
     let weight = exp(-f32(i % 3) * 0.5);

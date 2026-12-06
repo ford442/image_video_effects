@@ -1,13 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════
 //  ink-dispersion-guided
 //  Category: advanced-hybrid
-//  Features: depth-guided-filtering, ink-halftone, mouse-driven
+//  Features: depth-guided-filtering, ink-halftone, mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> wet spread, treble -> wick reach)
 //  Complexity: High
 //  Chunks From: ink_dispersion_alpha (halftone dots, edge ink), conv-guided-filter-depth (guided filter, mouse aperture)
 //  Created: 2026-04-18
 //  By: Agent CB-6 — Alpha & Post-Process Enhancer
-//  Upgraded: 2026-11-01, 2026-11-22
-//  Ideas: edge-tangent halftone screen (45° grid turns to follow contours where the guided image has structure); guide-variance dot feathering (crisp dots at depth/image edges, wet blotted dots in smooth regions); perspective screen pitch (guide depth scales the halftone pitch: near coarse, far fine, strength = depth_influence); depth-silhouette ink contour (guide variance promoted to an ink outline at depth discontinuities)
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
+//  Ideas: edge-tangent halftone screen (45° grid turns to follow contours where the guided image has structure); guide-variance dot feathering (crisp dots at depth/image edges, wet blotted dots in smooth regions); perspective screen pitch (guide depth scales the halftone pitch: near coarse, far fine, strength = depth_influence); depth-silhouette ink contour (guide variance promoted to an ink outline at depth discontinuities); coffee-ring wet dots (blotted dots carry pigment to a dark rim; bass swells the wet spread); capillary wick (ink lines bleed a fibrous grey feather into the paper beside them; treble extends the reach)
 //  A packing: display RGBA (ink colour, ink coverage)
 // ═══════════════════════════════════════════════════════════════════
 //  Depth-Guided Ink Halftone
@@ -156,7 +156,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // IDEA 2: feather by guide variance + gradient. Crisp where the guide/image has an
     // edge, soft wet blots in smooth regions (more ink spreads more).
     let sharp = clamp(edge / (edgeThresh * 2.0) + sqrt(max(varGuide, 0.0)) * 8.0, 0.0, 1.0);
-    let feather = mix(0.22, 0.03, sharp) * (0.6 + 0.8 * inkDensity);
+    let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+    let feather = mix(0.22, 0.03, sharp) * (0.6 + 0.8 * inkDensity) * (1.0 + 0.5 * audio.x * (1.0 - sharp));
     let isDot = 1.0 - smoothstep(dotRadius - feather, dotRadius + feather, dist);
 
     var finalColor = quantColor;
@@ -170,9 +171,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (isDot > 0.02) {
         let dot_coverage = smoothstep(0.0, 0.7, 1.0 - luma);
         let dot_alpha = dot_coverage * inkDensity * 0.85 * isDot;
-        finalColor = mix(finalColor, finalColor * 0.7, isDot * 0.8);
+        // ── Idea 5: coffee-ring wet dots ─────────────────────────────────────
+        // Where Idea 2 leaves a dot wet (low `sharp`), evaporation drags pigment to the
+        // contact line: a dark ring just inside the dot edge, a paler core.
+        let wet = 1.0 - sharp;
+        let ringW = max(feather * 1.5, 0.06);
+        let ring = smoothstep(dotRadius - 2.0 * ringW, dotRadius - 0.5 * ringW, dist) * isDot * wet;
+        let coreK = mix(0.7, 0.82, wet) - 0.3 * ring * (0.5 + inkDensity);
+        finalColor = mix(finalColor, finalColor * coreK, isDot * 0.8);
         ink_alpha = max(ink_alpha, dot_alpha);
     }
+    // ── Idea 6: capillary wick ─────────────────────────────────────────────
+    // Just under the ink-line threshold the Sobel magnitude marks paper right beside a
+    // line; wet ink wicks into it along the fibres: a soft grey feather broken by a static
+    // fibre hash (elongated cells). Treble pushes the reach (lower start), bounded.
+    let wickLo = edgeThresh * mix(0.25, 0.12, audio.z);
+    let fibre = hash12_(floor(pix * vec2<f32>(0.5, 0.17)) + vec2<f32>(11.0, 3.0));
+    let wick = smoothstep(wickLo, edgeThresh, edge) * (1.0 - isEdge) * mix(0.45, 1.0, fibre) * inkDensity;
+    finalColor = mix(finalColor, vec3<f32>(0.08, 0.08, 0.11), wick * 0.85);
+    ink_alpha = max(ink_alpha, wick * 0.5);
     // ── Idea 4: depth-silhouette ink contour ───────────────────────────────
     // varGuide (the guide's local variance, already computed for the filter and the dot
     // feather) is large exactly where the window straddles a depth discontinuity. Promoted to a
@@ -194,7 +211,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (mousePos.x >= 0.0) {
         let dVec = uv - mousePos;
         let d = length(dVec);
-        let vignette = smoothstep(0.8, 0.2, d * 0.5);
+        // Rescue 2026-12-06: reversed smoothstep edges are undefined in WGSL; same falloff, defined
+        let vignette = 1.0 - smoothstep(0.2, 0.8, d * 0.5);
         finalColor = finalColor * vignette;
         ink_alpha = mix(ink_alpha, min(1.0, ink_alpha * 1.2), vignette * 0.5);
     }

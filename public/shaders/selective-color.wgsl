@@ -3,10 +3,12 @@
 //  Category: image
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-16, 2026-11-09
+//  Upgraded: 2026-10-16, 2026-11-09, 2026-12-06
 //  Ideas: hue window around the pointer sample; mask contour on the island edge;
 //         chroma-plane hue + saturation window with a 5-tap key (luminance independent);
-//         mono-stock density-weighted grain (§12.2A) only in the removed-colour field
+//         mono-stock density-weighted grain (§12.2A) only in the removed-colour field;
+//         hand-tint wash (soft misregistered chroma brush over the sharp mono luma, bass widens it);
+//         split-toned mono stock (cool shadows / warm highlights, treble lifts the grain hiss)
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -181,8 +183,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let satWindow = mix(0.6, 1.0, smoothstep(0.15, 0.5, lenC / max(lenK, 1e-3)));
   let chromaGate = smoothstep(0.74, 0.97, cosSim) * smoothstep(0.015, 0.07, lenC) * satWindow;
   let hueGate = mix(rgbGate, chromaGate, smoothstep(0.03, 0.10, lenK));
-  let selective = mix(grayVec, caColor, mix(0.25, 1.0, hueGate));
-  let desatColor = mix(caColor, grayVec, desatStrength);
+  // Audio (plasmaBuffer[0] only): bass widens the colourist's brush, treble lifts the grain. Bounded.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  // ── Idea 6: split-toned mono stock ──
+  // Everything that loses colour lands on a toned silver print, not neutral gray: shadows
+  // lean to a cool selenium blue-black, highlights to a warm paper sepia. Luma preserved.
+  let toneT = clamp(gray, 0.0, 1.0);
+  let toneTint = mix(vec3<f32>(-0.03, -0.004, 0.05), vec3<f32>(0.055, 0.012, -0.055), smoothstep(0.2, 0.8, toneT));
+  let tonedGray = max(grayVec + toneTint * (4.0 * toneT * (1.0 - toneT) + 0.3), vec3<f32>(0.0));
+  // ── Idea 5: hand-tint wash ──
+  // Inside the islands the colour is a colourist's wash over the mono print: chroma comes from
+  // a soft 4-tap brush on a slightly misregistered plate, luma stays the sharp photo, so the
+  // tint softly overruns fine edges. Brush width follows Edge Softness; bass widens it.
+  let brush = 0.006 + softness * 0.12 + 0.006 * audio.x;
+  let plate = uv + vec2<f32>(0.003, -0.002);
+  let washRGB = (textureSampleLevel(readTexture, u_sampler, plate + vec2<f32>(brush, brush * aspect), 0.0).rgb
+               + textureSampleLevel(readTexture, u_sampler, plate + vec2<f32>(-brush, brush * aspect), 0.0).rgb
+               + textureSampleLevel(readTexture, u_sampler, plate + vec2<f32>(brush, -brush * aspect), 0.0).rgb
+               + textureSampleLevel(readTexture, u_sampler, plate - vec2<f32>(brush, brush * aspect), 0.0).rgb) * 0.25;
+  let washChroma = washRGB - vec3<f32>(dot(washRGB, vec3<f32>(0.299, 0.587, 0.114)));
+  let caChroma = caColor - vec3<f32>(dot(caColor, vec3<f32>(0.299, 0.587, 0.114)));
+  let tinted = max(caColor + (washChroma - caChroma) * 0.6, vec3<f32>(0.0));
+  let selective = mix(tonedGray, tinted, mix(0.25, 1.0, hueGate));
+  let desatColor = mix(caColor, tonedGray, desatStrength);
   var finalRGB = mix(desatColor, selective, combinedMask);
   // Idea 4 — mono-stock grain (§12.2A density-weighted grain) in the removed-colour field only.
   // Film grain peaks in the midtones and vanishes in clear base and dense shadow; it runs at
@@ -193,7 +216,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let filmFrame = floor(time * 24.0);
   let grainNoise = hash12(vec2<f32>(global_id.xy) + vec2<f32>(filmFrame * 13.7, filmFrame * 7.1)) - 0.5;
   let removedColour = (1.0 - combinedMask) * desatStrength;
-  finalRGB += vec3<f32>(grainNoise) * 0.14 * grainDensity * removedColour;
+  finalRGB += vec3<f32>(grainNoise) * 0.14 * (1.0 + 0.6 * audio.z) * grainDensity * removedColour;
   // Idea 2 — mask contour.
   finalRGB = mix(finalRGB, finalRGB * vec3<f32>(0.32, 0.30, 0.27), boundary * 0.85);
   let edgeTint = vec3<f32>(1.0, 0.92, 0.75) * edgeMag * combinedMask * 0.4;
