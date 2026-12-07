@@ -1917,7 +1917,7 @@
     "id": "chroma-threads-gabor",
     "name": "Chroma Threads Gabor",
     "url": "shaders/chroma-threads-gabor.wgsl",
-    "description": "Horizontal vibrating threads over the photo, each tinted from three Gabor kernel responses, that shiver near the pointer row. Each thread is a plied cord: shaded as a cylinder lit from above, with a slanted ply twist along it, and its weight follows the photo's tone (highlights fatten the thread, shadows thin it).",
+    "description": "Horizontal vibrating threads over the photo, each tinted from three Gabor kernel responses, that shiver near the pointer row. Each thread is a plied cord: shaded as a cylinder lit from above, with a slanted ply twist along it, and its weight follows the photo's tone (highlights fatten the thread, shadows thin it). Threads the pointer has just left keep ringing like plucked strings and settle as the vibration dies away.",
     "tags": [
       "chroma-threads",
       "gabor-texture-analysis",
@@ -1927,7 +1927,8 @@
       "chroma-threads",
       "gabor-texture-analysis",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4140,14 +4141,15 @@
     "id": "double-exposure-hdr",
     "name": "Double Exposure HDR",
     "url": "shaders/double-exposure-hdr.wgsl",
-    "description": "Ghostly double exposure blending combined with HDR bloom chain. The image overlays a zoomed/rotated version of itself, then luminous halos form around bright overlap regions with ACES tone mapping. Mouse sets the pivot point.",
+    "description": "Ghostly double exposure blending combined with HDR bloom chain. The image overlays a zoomed/rotated version of itself, then luminous halos form around bright overlap regions with ACES tone mapping. Mouse sets the pivot point. Moving the pinned plate drags its bright overlaps across the emulsion, leaving a short warm light trail.",
     "features": [
       "mouse-driven",
       "HDR",
       "bloom",
       "tone-mapping",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -5045,7 +5047,7 @@
     "id": "fractal-noise-dissolve-nlm",
     "name": "Fractal Noise Dissolve Nlm",
     "url": "shaders/fractal-noise-dissolve-nlm.wgsl",
-    "description": "Fractal-noise erosion around the pointer. Unique patches burn on a wider front, repetitive patches on a tighter one. The survivor keeps the NLM residual; the hole keeps ash under the burn.",
+    "description": "Fractal-noise erosion around the pointer. Unique patches burn on a wider front, repetitive patches on a tighter one. The survivor keeps the NLM residual; the hole keeps ash under the burn. The sheet scorches brown just ahead of the front, and char left behind by a moving front glows in spots as it cools from orange to dull red.",
     "tags": [
       "fractal-dissolve",
       "non-local-means",
@@ -5057,7 +5059,8 @@
       "self-similarity-map",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -7656,7 +7659,7 @@
     "id": "interactive-rgb-split-explosion",
     "name": "Interactive Rgb Split Explosion",
     "url": "shaders/interactive-rgb-split-explosion.wgsl",
-    "description": "Falloff-gated RGB split around the pointer, with a radial split along the same vector and a brighter lip at the edge of the falloff.",
+    "description": "Falloff-gated RGB split around the pointer, with a radial split along the same vector and a brighter lip at the edge of the falloff. Each wavelength lags the pointer by its own delay, so a moving pointer fans the red and blue splits apart along its path before they settle back together.",
     "tags": [
       "mouse-driven",
       "chromatic",
@@ -7669,7 +7672,8 @@
       "prism",
       "ripple",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -9366,7 +9370,7 @@
     "id": "spec-spherical-harmonics-light",
     "name": "Spherical Harmonics Light",
     "url": "shaders/spec-spherical-harmonics-light.wgsl",
-    "description": "Spherical harmonics lighting derived from image content. Computes SH coefficients from local image samples and applies them to depth-derived normals for realistic ambient lighting.",
+    "description": "Spherical harmonics lighting derived from image content. Computes SH coefficients from local image samples and applies them to depth-derived normals for realistic ambient lighting. Like a real-time light probe, the lighting lets go of a bright environment over a moment when it moves away, so moving highlights leave a soft lit wake.",
     "tags": [
       "spherical-harmonics",
       "SH-lighting",
@@ -9380,7 +9384,8 @@
       "depth-aware",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

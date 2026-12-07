@@ -1729,7 +1729,7 @@
     "id": "nano-assembler",
     "name": "Nano Assembler",
     "url": "shaders/nano-assembler.wgsl",
-    "description": "Photo rebuilt as a grid of nanobots. Mouse scatter is ballistic along the radial; docking bonds weld shared cell edges as assembly rises.",
+    "description": "Photo rebuilt as a grid of nanobots. Mouse scatter is ballistic along the radial; docking bonds weld shared cell edges as assembly rises. Bots the pointer flings need a moment to re-dock, so the scattered zone trails a moving pointer and closes up behind it at the Rebuild Speed.",
     "params": [
       {
         "id": "assembly_progress",
@@ -1763,7 +1763,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "simulation",
@@ -3605,7 +3606,7 @@
     "id": "sim-volumetric-fake",
     "name": "Volumetric Fake (God Rays)",
     "url": "shaders/sim-volumetric-fake.wgsl",
-    "description": "Fast approximation of volumetric lighting. Radial blur from light source with depth-based scattering.",
+    "description": "Fast approximation of volumetric lighting. Radial blur from light source with depth-based scattering. Dust motes catching the shaft glint and fade instead of flickering.",
     "features": [
       "simulation",
       "fake-volumetrics",
@@ -3613,7 +3614,8 @@
       "god-rays",
       "randomization-safe",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {

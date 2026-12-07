@@ -2,11 +2,12 @@
   "id": "rgb-ripple-waves",
   "name": "RGB Ripple Waves",
   "url": "shaders/rgb-ripple-waves.wgsl",
-  "description": "Separates RGB channels into distinct ripple waves emanating from the mouse cursor.",
+  "description": "Separates RGB channels into distinct ripple waves emanating from the mouse cursor. When the cursor moves, red, green and blue ring centres follow it at their own dispersive speeds, so the rings fan apart in colour and re-converge at rest.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

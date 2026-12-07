@@ -5,9 +5,11 @@
 //            depth-aware, aces-tone-map, ign-dither, blackbody-temperature,
 //            split-tone, hue-preserve-clamp, vignette
 //  Complexity: Medium
-//  Upgraded: 2026-07-12 (retry), 2026-11-01
-//  Ideas: FLIR isotherms on the heat scalar; detail unsharp of the 5-tap blur (§12.2A)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-07-12 (retry), 2026-11-01, 2026-12-07
+//  Ideas: FLIR isotherms on the heat scalar; detail unsharp of the 5-tap blur (§12.2A); bolometer thermal lag; spot-meter reticle
+//  A packing: state — r = lagged scene signal (the bolometer's own temperature, ~0..1.5), g,b = 0,
+//             a = -230 - 0.99*fract(t/8) (band (-231,-230] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGB + heat/iso alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -103,7 +105,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let n = fbm(uv * res * 0.04 + vec2<f32>(time * drift, -time * drift * 0.6), 4) - 0.5;
     // ── Idea 2: detail unsharp (§12.2A). Thermal Blur still only mixes the box.
     let detail = l - boxLuma;
-    let heat = clamp((blurredLuma + detail * 0.85 + n * sensorNoise) * sensitivity, 0.0, 1.0);
+    // ── Idea 3: bolometer thermal lag — an uncooled microbolometer pixel is a small thermal mass, so its temperature
+    // follows the scene with a first-order time constant (tau 0.12 s, real time). Moving hot things leave a fading warm
+    // smear and freshly exposed cool areas read warm for a moment. Only the scene signal lags: sensor (read-out) noise is
+    // electronic and is added after. C holds last frame's lagged scene signal (state, not colour).
+    let sceneNow = blurredLuma + detail * 0.85;
+    let clock = fract(time / 8.0) * 8.0;
+    let prevS = textureLoad(dataTextureC, pixel, 0);
+    let inBand = prevS.a <= -230.0 && prevS.a > -231.0;
+    let prevClock = clamp(-230.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let lagK = select(0.0, exp(-dtS / 0.12) * 0.85, inBand && dtS > 0.0 && dtS <= 0.5);
+    let scene = sceneNow + (clamp(prevS.r, -0.5, 1.5) - sceneNow) * lagK;
+    let heat = clamp((scene + n * sensorNoise) * sensitivity, 0.0, 1.0);
 
     var thermalColor = thermal_gradient(pow(max(heat, 0.0), mix(1.5, 0.55, colorRange)));
     let bb = blackbody(heat);
@@ -122,12 +136,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let vig = vignette(uv, 0.35);
     color = acesToneMap(color * (1.0 + bass * 0.2) * depthFade * vig);
     color = huePreserveClamp(color);
+    // ── Idea 4: spot-meter reticle — the FLIR centre-spot crosshair, here at the pointer: a thin cross with a gap and
+    // an open box, inked black on hot ground and white on cool ground.
+    let mPx = u.zoom_config.yz * res;
+    let dPx = abs(vec2<f32>(pixel) + 0.5 - mPx);
+    let crossArm = (dPx.x < 0.75 && dPx.y > 3.0 && dPx.y < 11.0) || (dPx.y < 0.75 && dPx.x > 3.0 && dPx.x < 11.0);
+    let boxEdge = max(dPx.x, dPx.y);
+    let onBox = boxEdge > 6.25 && boxEdge < 7.25 && min(dPx.x, dPx.y) > 3.0;
+    if (crossArm || onBox) {
+        color = mix(color, vec3<f32>(select(1.0, 0.05, heat > 0.6)), 0.85);
+    }
     color += (ign(vec2<f32>(global_id.xy)) - 0.5) / 255.0;
 
     let alpha = clamp(base.a * 0.4 + heat * 0.4 + iso * 0.2 + bass * 0.05, 0.1, 1.0);
     let outDepth = clamp(depth + heat * 0.04, 0.0, 1.0);
 
     textureStore(writeTexture, pixel, vec4<f32>(color, alpha));
-    textureStore(dataTextureA, pixel, vec4<f32>(color, alpha));
+    textureStore(dataTextureA, pixel, vec4<f32>(scene, 0.0, 0.0, -230.0 - 0.99 * (clock / 8.0)));
     textureStore(writeDepthTexture, pixel, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
 }

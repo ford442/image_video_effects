@@ -4,9 +4,10 @@
 //  Features: blue-noise, pointillism, stochastic-sampling, mouse-driven,
 //            audio-reactive, click-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-02
-//  Ideas: dark-cell packing (jitter shrinks with ink); neighbor occupancy skip; void push; stacked pigment
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-02, 2026-12-07
+//  Ideas: dark-cell packing (jitter shrinks with ink); neighbor occupancy skip; void push; stacked pigment; wet-ink bleed; coffee-ring rim
+//  A packing: state — r = held dot coverage (wet ink), g = clock (time mod 8 s), b = 0, a = -214.5 (band (-215,-214] tag).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA (alpha = coverage).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -124,6 +125,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dotColor = localColor + chromaticShift.xyx * colorVar + trebleShift;
 
     var outColor = mix(paperColor, dotColor, combinedMask);
+    // ── Idea 6: coffee-ring rim — drying ink migrates to the dot edge, so each dot's rim reads darker than its centre
+    let rimBand = smoothstep(dotSize * 0.7, dotSize * 0.95, dist) * dotMask;
+    outColor = outColor * (1.0 - rimBand * 0.07);
     // ── Idea 2: stacked pigment — where the two dots overlap, the ink goes darker
     let overlap = dotMask * dotMask2;
     outColor = mix(outColor, outColor * vec3<f32>(0.42, 0.38, 0.36), overlap * 0.8);
@@ -134,9 +138,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let mapped = acesToneMap(clamp(outColor, vec3<f32>(0.0), vec3<f32>(4.0)));
     let alpha = clamp(combinedMask * 0.75 + mouseInfluence * 0.15 + localSample.a * 0.1 + 0.08, 0.0, 1.0);
-    let outCol = vec4<f32>(mapped, alpha);
+    // ── Idea 5: wet-ink bleed — the ink is wet: where a dot has just lifted (jitter drift, a dot jumping across its cell at
+    // the blue-noise wrap, a released pointer, a retracting splatter) the paper keeps a faint stain that dries off in real
+    // time (tau 0.2 s). Coverage is the held state; only the deficit (held - now) is drawn, after ACES, toward the cell ink.
+    let coverNow = clamp(combinedMask, 0.0, 1.0);
+    let prevS = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let dtS = fract((clock - prevS.g) / 8.0) * 8.0;
+    let validS = prevS.a <= -214.0 && prevS.a > -215.0 && dtS > 0.0 && dtS <= 0.5;
+    let heldCover = max(coverNow, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.2), validS));
+    let wet = heldCover - coverNow;
+    var wetMapped = mapped;
+    if (wet > 0.002) {
+        let inkDisplay = acesToneMap(clamp(dotColor, vec3<f32>(0.0), vec3<f32>(4.0)));
+        wetMapped = mix(mapped, inkDisplay, wet * 0.35);
+    }
+    let outCol = vec4<f32>(wetMapped, alpha);
     textureStore(writeTexture, gid.xy, outCol);
-    textureStore(dataTextureA, gid.xy, outCol);
+    textureStore(dataTextureA, gid.xy, vec4<f32>(heldCover, clock, 0.0, -214.5));
     let depth_in = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth_in, 0.0, 0.0, 0.0));
 }

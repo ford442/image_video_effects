@@ -1713,7 +1713,7 @@
     "name": "Engraving Stipple",
     "category": "artistic",
     "url": "shaders/engraving-stipple.wgsl",
-    "description": "Copperplate-inspired engraving with continuously traveling hatch runners, held-pointer burin pressure, click-engraved impact rings, ink pooling, and depth-shaped line width.",
+    "description": "Copperplate-inspired engraving with continuously traveling hatch runners, held-pointer burin pressure, click-engraved impact rings, ink pooling, and depth-shaped line width. Where the burin passes, the freshly cut copper flashes bright and dulls within a moment.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -1721,7 +1721,8 @@
       "line-art",
       "depth-aware",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "engraving",
@@ -2172,7 +2173,7 @@
     "name": "Halftone Reveal",
     "category": "artistic",
     "url": "shaders/halftone-reveal.wgsl",
-    "description": "CMYK halftone reveal with stipple patterns, per-channel rotated screening, dot-gain simulation, moiré overlap, paper texture, and depth-controlled perspective dot sizing.",
+    "description": "CMYK halftone reveal with stipple patterns, per-channel rotated screening, dot-gain simulation, moiré overlap, paper texture, and depth-controlled perspective dot sizing. Where the loupe has just passed, the wet screened ink lingers for a moment before soaking back into the photo, and the black plate prints slightly out of register.",
     "params": [
       {
         "name": "Dot Size",
@@ -2206,7 +2207,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "halftone",
@@ -4195,7 +4197,7 @@
     "id": "radiating-displacement",
     "name": "Radiating Displacement",
     "url": "shaders/radiating-displacement.wgsl",
-    "description": "Rippling displacement waves emanate only from strong colours; neutrals stay sharp. Mouse-click to seed ripples.",
+    "description": "Rippling displacement waves emanate only from strong colours; neutrals stay sharp. Mouse-click to seed ripples. A fast-moving cursor now pushes a bow wave ahead of it, and the displacement rings down viscously over a quarter second instead of snapping off.",
     "params": [
       {
         "id": "speed",
@@ -4233,7 +4235,8 @@
       "colour-masking",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4293,13 +4296,14 @@
     "name": "Rain",
     "category": "artistic",
     "url": "shaders/rain.wgsl",
-    "description": "Upgraded rain with gravity-accelerated streak physics, chromatic droplet lensing, HDR bloom on light sources, fog layers, and splash particles. Bass drives intensity, mouse creates wind gusts, depth controls droplet perspective. 2026-11-21: drops fall downward at size-dependent terminal velocities with exposure-length tails, each streak refracts the photo through a water-cylinder lens (Snell), and the mist follows Beer-Lambert extinction on scene depth.",
+    "description": "Upgraded rain with gravity-accelerated streak physics, chromatic droplet lensing, HDR bloom on light sources, fog layers, and splash particles. Bass drives intensity, mouse creates wind gusts, depth controls droplet perspective. 2026-11-21: drops fall downward at size-dependent terminal velocities with exposure-length tails, each streak refracts the photo through a water-cylinder lens (Snell), and the mist follows Beer-Lambert extinction on scene depth. Running drops carry a round bead at their head and leave a darker wet track that dries within a moment.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
       "atmospheric",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "rain",
@@ -4584,13 +4588,14 @@
     "name": "Rotoscope Ink",
     "category": "artistic",
     "url": "shaders/rotoscope-ink.wgsl",
-    "description": "Upgraded rotoscope ink with temporal edge detection, brushstroke-tapered outlines following motion vectors, paint-bucket bleed, film grain, and chromatic separation on fast edges. Bass drives jitter, mouse paints strokes, depth controls parallax.",
+    "description": "Upgraded rotoscope ink with temporal edge detection, brushstroke-tapered outlines following motion vectors, paint-bucket bleed, film grain, and chromatic separation on fast edges. Bass drives jitter, mouse paints strokes, depth controls parallax. Like a light table, the previous drawing shows through faintly in blue pencil as the ink line moves on.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
       "edge-stylization",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "rotoscope",
@@ -4687,7 +4692,7 @@
     "id": "spec-blue-noise-stipple",
     "name": "Blue Noise Stipple",
     "url": "shaders/spec-blue-noise-stipple.wgsl",
-    "description": "Blue-noise pointillism with golden tertiary dots, treble chromatic crawl, held densification, and capped ink-splatter click fronts.",
+    "description": "Blue-noise pointillism with golden tertiary dots, treble chromatic crawl, held densification, and capped ink-splatter click fronts. The ink is wet: where a dot has just lifted, a faint stain dries off the paper, and each dot dries with a slightly darker coffee-ring rim.",
     "tags": [
       "pointillism",
       "blue-noise",
@@ -4704,7 +4709,8 @@
       "audio-reactive",
       "click-reactive",
       "fast-motion",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5305,7 +5311,7 @@
     "name": "Thermal Vision",
     "category": "artistic",
     "url": "shaders/thermal-vision.wgsl",
-    "description": "Heat-signature camera with FBM sensor noise, audio-reactive sensitivity, depth-aware fade, ACES tone mapping, IGN dither, blackbody temperature, split-tone, hue-preserve clamp and vignette.",
+    "description": "Heat-signature camera with FBM sensor noise, audio-reactive sensitivity, depth-aware fade, ACES tone mapping, IGN dither, blackbody temperature, split-tone, hue-preserve clamp and vignette. The bolometer lags the scene like a real thermal camera, so moving hot things leave a fading warm smear, and a spot-meter reticle follows the pointer.",
     "workgroup_size": [
       16,
       16,
@@ -5359,7 +5365,8 @@
       "blackbody-temperature",
       "split-tone",
       "hue-preserve-clamp",
-      "vignette"
+      "vignette",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -5419,11 +5426,12 @@
     "id": "voronoi",
     "name": "Voronoi Tessellation",
     "url": "shaders/voronoi.wgsl",
-    "description": "Animated Voronoi reconstruction (simplified feature detection).",
+    "description": "Animated Voronoi reconstruction (simplified feature detection). Treble glints on the cell walls cool off instead of blinking out, and small bright nodes mark where three cells meet.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "geometric",

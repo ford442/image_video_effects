@@ -2,7 +2,7 @@
   "id": "velvet-vortex",
   "name": "Velvet Vortex",
   "url": "shaders/velvet-vortex.wgsl",
-  "description": "A spiraling, velvety distortion that swirls video content around the mouse cursor.",
+  "description": "A spiraling, velvety distortion that swirls video content around the mouse cursor. Pile laid down by the vortex stays flat for a moment after it moves on, leaving a lighter, cooler track that recovers.",
   "params": [
     {
       "id": "radius",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

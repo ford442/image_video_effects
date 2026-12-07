@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-27
-//  Ideas: Euclidean spot; neighbour pooling; ragged rims; pointer stretch; edge swell
-//  A packing: ACES display RGBA (premultiplied by dot-coverage alpha)
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: Euclidean spot; neighbour pooling; ragged rims; pointer stretch; edge swell; blanket recovery wake
+//  A packing: ACES display RGBA (premultiplied by dot-coverage alpha), except texel (0,0) = state:
+//             (lagged pointer x, y, 0, -205 - 0.99*fract(t/8)) (band (-206,-205] tag + frame clock). C read at (0,0) only.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -51,6 +52,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let contrast = max(0.5 + zp.z * 2.0, 0.001);
   let edgeSharpnessFactor = max(mix(2.0, 0.1, zp.w), 0.001);
 
+  // ── Idea 6: blanket recovery wake — the offset blanket takes a moment to recover after pressure, so dots the pointer
+  // just swelled stay fat and shrink back as it moves on. A lagged pointer trails the live one (tau 0.25 s, exact
+  // exponential step in real time); every thread reads the same texel, so the lag is uniform and deterministic.
+  let prevS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -205.0 && prevS.a > -206.0;
+  let prevClock = clamp(-205.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let lagMouse = select(mouse, mouse + (clamp(prevS.xy, vec2<f32>(-0.5), vec2<f32>(1.5)) - mouse) * exp(-dtS / 0.25), validS);
+
   let aspectUV = vec2<f32>(uv.x * aspect, uv.y);
   let scale = vec2<f32>(density, density);
   let gridUV = aspectUV * scale;
@@ -73,7 +85,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let sampleUV = clamp(vec2<f32>(cellCenterUV.x / aspect, cellCenterUV.y), vec2<f32>(0.0), vec2<f32>(1.0));
       let col = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
       let l = dot(col, vec3<f32>(0.299, 0.587, 0.114));
-      let infl = smoothstep(influenceRadius, 0.0, length((sampleUV - mouse) * vec2<f32>(aspect, 1.0)));
+      let infl = max(smoothstep(influenceRadius, 0.0, length((sampleUV - mouse) * vec2<f32>(aspect, 1.0))),
+                     0.85 * smoothstep(influenceRadius, 0.0, length((sampleUV - lagMouse) * vec2<f32>(aspect, 1.0))));
       var radius = clamp(l * 0.5 * (1.0 + infl * 0.8), 0.0, 0.6);
       if (dx == 0 && dy == 0) {
         // ── Idea: edge swell. The center dot grows where the photo changes beside it.
@@ -142,5 +155,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   textureStore(writeTexture, coords, vec4<f32>(finalColor * alpha, alpha));
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coords, vec4<f32>(finalColor * alpha, alpha));
+  if (global_id.x == 0u && global_id.y == 0u) {
+    textureStore(dataTextureA, coords, vec4<f32>(lagMouse, 0.0, -205.0 - 0.99 * (clock / 8.0)));
+  } else {
+    textureStore(dataTextureA, coords, vec4<f32>(finalColor * alpha, alpha));
+  }
 }

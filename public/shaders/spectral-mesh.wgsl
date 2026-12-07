@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-16, 2026-11-15
-//  Ideas: junction beads at wire crossings; grating fringe along the wire normal; edge-weighted wire gauge; recessed cell faces
-//  A packing: A stores (line, triLine, pull, alpha); C is not read as color
+//  Upgraded: 2026-10-16, 2026-11-15, 2026-12-07
+//  Ideas: junction beads at wire crossings; grating fringe along the wire normal; edge-weighted wire gauge; recessed cell faces; wire phosphor persistence; strain-tuned grating redshift
+//  A packing: A stores (held line, triLine, pull, -223 - 0.99*fract(t/8)) — r is the wire emission held with real-time decay,
+//             a is the band (-224,-223] tag + frame clock. C (previous A) is read at the same texel as that state, never as color.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -94,7 +95,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let triLine = max(triA, triB);
 
   let baseColor = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
-  let waveParam = colorShift + sampleUV.x * 0.5 + time * 0.04 + audio.y * 0.2 + gradMag;
+  // ── Idea 6: strain-tuned grating redshift ──────────────────────
+  // Where the pointer pulls and stretches the mesh, the grating period grows and the diffracted
+  // colour slides toward longer wavelengths (relative shift, only inside the pull zone).
+  let strain = pull * u.zoom_params.y * 0.12;
+  let waveParam = colorShift + sampleUV.x * 0.5 + time * 0.04 + audio.y * 0.2 + gradMag + strain;
   let spectral = spectralWavelength(fract(waveParam));
 
   let glow = line * (0.12 + 0.28 * audio.z) + triLine * (0.06 + 0.14 * audio.x);
@@ -131,7 +136,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let depthOut = clamp(mix(depth, 0.20 + line * 0.75 + pull * 0.15, 0.28), 0.0, 1.0);
 
+  // ── Idea 5: wire phosphor persistence ──────────────────────────
+  // The wires are the emissive layer. Each texel holds its wire emission and lets it decay in real
+  // time (tau 0.12 s); only the deficit (held - now) is drawn, in the wire's own spectral colour,
+  // after ACES, so wobbling/pulled wires leave a short afterglow and a still mesh is unchanged.
+  let coordC = vec2<i32>(gid.xy);
+  let prevS = textureLoad(dataTextureC, coordC, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -223.0 && prevS.a > -224.0;
+  let prevClock = clamp(-223.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let decayedLine = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.12), inBand && dtS <= 0.5);
+  let heldLine = max(line, decayedLine);
+  let wireTrail = clamp(heldLine - line, 0.0, 1.0) * 0.25;
+  finalColor = min(finalColor + spectral * wireTrail, vec3<f32>(1.0));
+
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(line, triLine, pull, finalAlpha));
+  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(heldLine, triLine, pull, -223.0 - 0.99 * (clock / 8.0)));
 }

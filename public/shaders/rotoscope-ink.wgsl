@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, edge-stylization
 //  Complexity: High
-//  Upgraded: 2026-09-08, 2026-11-02
-//  Ideas: edge-magnitude ink weight; cel hold-flats; double weight; cel boil
-//  A packing: telemetry RGBA (outline, motion, mouse, alpha)
+//  Upgraded: 2026-09-08, 2026-11-02, 2026-12-07
+//  Ideas: edge-magnitude ink weight; cel hold-flats; double weight; cel boil; light-table onion skin
+//  A packing: r = held traced ink line (onion skin), g = motionStrength, b = mouseMask (telemetry),
+//             a = -239 - 0.99*fract(t/8) (band (-240,-239] tag + frame clock). C (previous A) is read at the same texel.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -116,6 +117,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   finalColor = finalColor + filmGrain;
   finalColor = acesToneMap(clamp(finalColor * 1.05, vec3<f32>(0.0), vec3<f32>(4.0)));
 
+  // ── Idea 5: light-table onion skin — a rotoscope animator traces on a light table and still sees the previous drawing
+  // through the paper in blue pencil. The traced ink line is held per texel and fades in real time (tau 0.15 s); only
+  // the deficit (held - now) is drawn, after ACES, as a faint blue-pencil line. No photo colour is ever reused.
+  let coord = vec2<i32>(gid.xy);
+  let clock = fract(time / 8.0) * 8.0;
+  let lineNow = clamp(max(taperedLine, dryBrush) * inkDensity, 0.0, 1.0);
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let inBand = prevS.a <= -239.0 && prevS.a > -240.0;
+  let prevClock = clamp(-239.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.15), validS);
+  let heldLine = max(lineNow, decayed);
+  let onion = clamp(heldLine - lineNow, 0.0, 1.0) * 0.3;
+  finalColor = mix(finalColor, vec3<f32>(0.30, 0.45, 0.78), onion);
+
   let outlineConfidence = clamp(taperedLine + motionStrength * 0.5 + bleedEdge * 0.3, 0.0, 1.0);
   let finalAlpha = clamp(outlineConfidence * motionStrength * depth + src.a * 0.12 + bleedEdge * 0.15, 0.07, 0.95);
 
@@ -123,5 +140,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(outlineConfidence, motionStrength, mouseMask, finalAlpha));
+  textureStore(dataTextureA, coord, vec4<f32>(heldLine, motionStrength, mouseMask, -239.0 - 0.99 * (clock / 8.0)));
 }

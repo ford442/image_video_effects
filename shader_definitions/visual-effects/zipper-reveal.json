@@ -3,7 +3,7 @@
   "name": "Zipper Reveal",
   "category": "visual-effects",
   "url": "shaders/zipper-reveal.wgsl",
-  "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position.",
+  "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position. The pull tab hangs from the slider and swings on its pivot when the pointer jerks the zipper, settling back under gravity.",
   "params": [
     {
       "id": "zipper_width",
@@ -50,7 +50,8 @@
     "mouse-driven",
     "audio-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "zipper",

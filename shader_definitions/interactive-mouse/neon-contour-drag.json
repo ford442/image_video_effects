@@ -2,7 +2,7 @@
   "id": "neon-contour-drag",
   "name": "Neon Wake",
   "url": "shaders/neon-contour-drag.wgsl",
-  "description": "Dual-scale neon contour detection with held warp boost, contour runners, hue conveyor ribbons, capped click edge rings, and three-band audio.",
+  "description": "Dual-scale neon contour detection with held warp boost, contour runners, hue conveyor ribbons, capped click edge rings, and three-band audio. The tube light lingers as ionised-gas afterglow, so contour runners leave tails and a moving pointer leaves a neon wake.",
   "params": [
     {
       "id": "edgeStrength",
@@ -41,7 +41,8 @@
     "upgraded-rgba",
     "depth-aware",
     "click-reactive",
-    "fast-motion"
+    "fast-motion",
+    "temporal"
   ],
   "tags": [
     "filter",

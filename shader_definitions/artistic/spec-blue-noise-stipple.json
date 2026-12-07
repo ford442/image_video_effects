@@ -2,7 +2,7 @@
   "id": "spec-blue-noise-stipple",
   "name": "Blue Noise Stipple",
   "url": "shaders/spec-blue-noise-stipple.wgsl",
-  "description": "Blue-noise pointillism with golden tertiary dots, treble chromatic crawl, held densification, and capped ink-splatter click fronts.",
+  "description": "Blue-noise pointillism with golden tertiary dots, treble chromatic crawl, held densification, and capped ink-splatter click fronts. The ink is wet: where a dot has just lifted, a faint stain dries off the paper, and each dot dries with a slightly darker coffee-ring rim.",
   "tags": [
     "pointillism",
     "blue-noise",
@@ -19,7 +19,8 @@
     "audio-reactive",
     "click-reactive",
     "fast-motion",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

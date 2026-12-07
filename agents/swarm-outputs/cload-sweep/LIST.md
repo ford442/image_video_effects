@@ -243,46 +243,46 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 235 | bayer-dither-interactive.wgsl | 148 | retro-glitch | 11 | PR open | #1802 |
 | 236 | x-ray-reveal.wgsl | 146 | interactive-mouse | 11 | PR open | #1802 |
 | 237 | rain.wgsl | 146 | artistic | 11 | PR open | #1802 |
-| 238 | neon-contour-drag.wgsl | 146 | interactive-mouse | 12 | todo | |
-| 239 | dynamic-halftone.wgsl | 146 | interactive-mouse | 12 | todo | |
-| 240 | pp-bloom.wgsl | 145 | post-processing | 12 | todo | |
-| 241 | chroma-threads-gabor.wgsl | 145 | advanced-hybrid | 12 | todo | |
-| 242 | velvet-vortex.wgsl | 144 | interactive-mouse | 12 | todo | |
-| 243 | posterize-neon-edges.wgsl | 144 | image | 12 | todo | |
-| 244 | conv-guided-filter-depth.wgsl | 144 | image | 12 | todo | |
-| 245 | parallax-shift.wgsl | 143 | distortion | 12 | todo | |
-| 246 | origami-fold.wgsl | 143 | interactive-mouse | 12 | todo | |
-| 247 | fractal-noise-dissolve-nlm.wgsl | 143 | advanced-hybrid | 12 | todo | |
-| 248 | spec-blue-noise-stipple.wgsl | 142 | artistic | 12 | todo | |
-| 249 | plastic-bricks.wgsl | 141 | image | 12 | todo | |
-| 250 | hyb-iridescent-fbm-glow.wgsl | 141 | hybrid | 12 | todo | |
-| 251 | tilt-shift.wgsl | 140 | image | 12 | todo | |
-| 252 | zipper-reveal.wgsl | 139 | visual-effects | 12 | todo | |
-| 253 | quantum-cursor.wgsl | 139 | interactive-mouse | 12 | todo | |
-| 254 | interactive-ripple.wgsl | 139 | interactive-mouse | 12 | todo | |
-| 255 | cross-spec-alpha-spectral-bloom.wgsl | 139 | visual-effects | 12 | todo | |
-| 256 | entropy-grid.wgsl | 138 | interactive-mouse | 12 | todo | |
-| 257 | spectral-mesh.wgsl | 137 | image | 12 | todo | |
-| 258 | warp_drive.wgsl | 136 | visual-effects | 13 | todo | |
-| 259 | volumetric-god-rays.wgsl | 136 | interactive-mouse | 13 | todo | |
-| 260 | spec-spherical-harmonics-light.wgsl | 136 | advanced-hybrid | 13 | todo | |
-| 261 | pixel-sort-radial.wgsl | 136 | interactive-mouse | 13 | todo | |
-| 262 | breathing-kaleidoscope.wgsl | 136 | visual-effects | 13 | todo | |
-| 263 | double-exposure-hdr.wgsl | 135 | advanced-hybrid | 13 | todo | |
-| 264 | thermal-vision.wgsl | 133 | artistic | 13 | todo | |
-| 265 | sim-volumetric-fake.wgsl | 133 | simulation | 13 | todo | |
-| 266 | halftone-reveal.wgsl | 133 | artistic | 13 | todo | |
-| 267 | hyb-hex-voronoi-distort.wgsl | 131 | hybrid | 13 | todo | |
-| 268 | engraving-stipple.wgsl | 131 | artistic | 13 | todo | |
-| 269 | pp-ssao.wgsl | 130 | post-processing | 13 | todo | |
-| 270 | hybrid-noise-kaleidoscope.wgsl | 130 | hybrid | 13 | todo | |
-| 271 | polka-wave.wgsl | 128 | image | 13 | todo | |
-| 272 | sonar-pulse.wgsl | 127 | interactive-mouse | 13 | todo | |
-| 273 | rotoscope-ink.wgsl | 127 | artistic | 13 | todo | |
-| 274 | nano-assembler.wgsl | 125 | simulation | 13 | todo | |
-| 275 | interactive-rgb-split-explosion.wgsl | 125 | advanced-hybrid | 13 | todo | |
-| 276 | radiating-displacement.wgsl | 123 | artistic | 13 | todo | |
-| 277 | rgb-ripple-waves.wgsl | 121 | interactive-mouse | 13 | todo | |
+| 238 | neon-contour-drag.wgsl | 146 | interactive-mouse | 12 | PR open | #1803 |
+| 239 | dynamic-halftone.wgsl | 146 | interactive-mouse | 12 | PR open | #1803 |
+| 240 | pp-bloom.wgsl | 145 | post-processing | 12 | PR open | #1803 |
+| 241 | chroma-threads-gabor.wgsl | 145 | advanced-hybrid | 12 | PR open | #1803 |
+| 242 | velvet-vortex.wgsl | 144 | interactive-mouse | 12 | PR open | #1803 |
+| 243 | posterize-neon-edges.wgsl | 144 | image | 12 | PR open | #1803 |
+| 244 | conv-guided-filter-depth.wgsl | 144 | image | 12 | PR open | #1803 |
+| 245 | parallax-shift.wgsl | 143 | distortion | 12 | PR open | #1803 |
+| 246 | origami-fold.wgsl | 143 | interactive-mouse | 12 | PR open | #1803 |
+| 247 | fractal-noise-dissolve-nlm.wgsl | 143 | advanced-hybrid | 12 | PR open | #1803 |
+| 248 | spec-blue-noise-stipple.wgsl | 142 | artistic | 12 | PR open | #1803 |
+| 249 | plastic-bricks.wgsl | 141 | image | 12 | PR open | #1803 |
+| 250 | hyb-iridescent-fbm-glow.wgsl | 141 | hybrid | 12 | PR open | #1803 |
+| 251 | tilt-shift.wgsl | 140 | image | 12 | PR open | #1803 |
+| 252 | zipper-reveal.wgsl | 139 | visual-effects | 12 | PR open | #1803 |
+| 253 | quantum-cursor.wgsl | 139 | interactive-mouse | 12 | PR open | #1803 |
+| 254 | interactive-ripple.wgsl | 139 | interactive-mouse | 12 | PR open | #1803 |
+| 255 | cross-spec-alpha-spectral-bloom.wgsl | 139 | visual-effects | 12 | PR open | #1803 |
+| 256 | entropy-grid.wgsl | 138 | interactive-mouse | 12 | PR open | #1803 |
+| 257 | spectral-mesh.wgsl | 137 | image | 12 | PR open | #1803 |
+| 258 | warp_drive.wgsl | 136 | visual-effects | 13 | PR open | #1804 |
+| 259 | volumetric-god-rays.wgsl | 136 | interactive-mouse | 13 | PR open | #1804 |
+| 260 | spec-spherical-harmonics-light.wgsl | 136 | advanced-hybrid | 13 | PR open | #1804 |
+| 261 | pixel-sort-radial.wgsl | 136 | interactive-mouse | 13 | PR open | #1804 |
+| 262 | breathing-kaleidoscope.wgsl | 136 | visual-effects | 13 | PR open | #1804 |
+| 263 | double-exposure-hdr.wgsl | 135 | advanced-hybrid | 13 | PR open | #1804 |
+| 264 | thermal-vision.wgsl | 133 | artistic | 13 | PR open | #1804 |
+| 265 | sim-volumetric-fake.wgsl | 133 | simulation | 13 | PR open | #1804 |
+| 266 | halftone-reveal.wgsl | 133 | artistic | 13 | PR open | #1804 |
+| 267 | hyb-hex-voronoi-distort.wgsl | 131 | hybrid | 13 | PR open | #1804 |
+| 268 | engraving-stipple.wgsl | 131 | artistic | 13 | PR open | #1804 |
+| 269 | pp-ssao.wgsl | 130 | post-processing | 13 | PR open | #1804 |
+| 270 | hybrid-noise-kaleidoscope.wgsl | 130 | hybrid | 13 | PR open | #1804 |
+| 271 | polka-wave.wgsl | 128 | image | 13 | PR open | #1804 |
+| 272 | sonar-pulse.wgsl | 127 | interactive-mouse | 13 | PR open | #1804 |
+| 273 | rotoscope-ink.wgsl | 127 | artistic | 13 | PR open | #1804 |
+| 274 | nano-assembler.wgsl | 125 | simulation | 13 | PR open | #1804 |
+| 275 | interactive-rgb-split-explosion.wgsl | 125 | advanced-hybrid | 13 | PR open | #1804 |
+| 276 | radiating-displacement.wgsl | 123 | artistic | 13 | PR open | #1804 |
+| 277 | rgb-ripple-waves.wgsl | 121 | interactive-mouse | 13 | PR open | #1804 |
 | 278 | chromatographic-separation.wgsl | 120 | artistic | 14 | todo | |
 | 279 | poincare-tiling-map.wgsl | 116 | simulation | — | excluded — intermediate pass: graph node 1/2 of poincare-tiling (layer node reads dataC) | |
 | 280 | neon-flashlight.wgsl | 108 | interactive-mouse | 14 | todo | |

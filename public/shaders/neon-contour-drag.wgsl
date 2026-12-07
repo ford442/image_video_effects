@@ -3,9 +3,11 @@
 //  Category: lighting-effects
 //  Physics: Emissive edges with UV warp and alpha occlusion
 //  Alpha: Core edge = 0.3, Glow = 0.0 (additive)
-//  Upgraded: 2026-11-02
-//  Ideas: edge-tangent glow streaks; bass core pulse; drag shear; glass wall
-//  A packing: ACES display RGBA (C unread)
+//  Upgraded: 2026-11-02, 2026-12-07
+//  Ideas: edge-tangent glow streaks; bass core pulse; drag shear; glass wall; neon gas afterglow wake
+//  A packing: rgb = held tube light (display space, the trace-free ACES colour or its decaying peak),
+//             a = -204 - 0.99*fract(t/8) (band (-205,-204] tag + frame clock). C (previous A) read at the same texel.
+//             writeTexture = ACES display RGB + emissive alpha.
 // ═══════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -138,9 +140,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let display = aces(clamp(emission, vec3<f32>(0.0), vec3<f32>(12.0)));
     let coord = vec2<i32>(global_id.xy);
 
-    textureStore(writeTexture, coord, vec4<f32>(display, finalAlpha));
+    // ── Idea 5: neon gas afterglow wake — ionised gas keeps glowing for a moment after the drive moves on. A holds the
+    // tube light per channel (display space); it decays in real time (tau 0.15 s) and only the deficit (held - now) is
+    // added, after ACES, on writeTexture only. Runners leave tails and a moving pointer leaves a neon wake; a steady
+    // contour has held == now, so nothing is added.
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -204.0 && prevS.a > -205.0;
+    let prevClock = clamp(-204.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let decayed = select(vec3<f32>(0.0), clamp(prevS.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * exp(-dtS / 0.15), validS);
+    let heldLight = max(display, decayed);
+    let wakeRGB = min(display + (heldLight - display) * 0.5, vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(wakeRGB, finalAlpha));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(display, finalAlpha));
+    textureStore(dataTextureA, coord, vec4<f32>(heldLight, -204.0 - 0.99 * (clock / 8.0)));
 }

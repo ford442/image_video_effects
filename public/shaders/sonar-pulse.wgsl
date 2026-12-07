@@ -4,9 +4,10 @@
 //  Features: mouse-driven, audio-reactive, chromatic-echo, depth-attenuation, interference, click-pings, upgraded-rgba
 //  Complexity: High
 //  Chunks From: sonar-pulse, bass_env, depth-aware-fog
-//  Upgraded: 2026-05-31, 2026-10-27
-//  Ideas: deep-water dispersion (§12.2D); cylindrical spreading
-//  A packing: ACES display RGBA (C not read)
+//  Upgraded: 2026-05-31, 2026-10-27, 2026-12-07
+//  Ideas: deep-water dispersion (§12.2D); cylindrical spreading; PPI phosphor afterglow
+//  A packing: state — r = held pulse energy (PPI phosphor), g = b = 0, a = -238 - 0.99*fract(t/8) (band (-239,-238] tag +
+//             frame clock). C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -121,7 +122,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(luminance * 0.35 + totalPulse * 0.45 + beatMask * 0.2, 0.0, 1.0);
   finalColor = aces(max(finalColor, vec3<f32>(0.0)));
 
-  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
+  // ── Idea 3: PPI phosphor afterglow — a sonar scope's long-persistence phosphor keeps the swept echo ring green for a
+  // moment after the pulse has passed. The pulse energy is held per texel and decays in real time (tau 0.15 s); only
+  // the deficit (held - now) is drawn, after ACES, so the photo is never reused and a zero C changes nothing.
+  let coord = vec2<i32>(global_id.xy);
+  let clock = fract(time / 8.0) * 8.0;
+  let pulseNow = clamp(totalPulse, 0.0, 1.5);
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let inBand = prevS.a <= -238.0 && prevS.a > -239.0;
+  let prevClock = clamp(-238.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let decayed = select(0.0, clamp(prevS.r, 0.0, 1.5) * exp(-dtS / 0.15), validS);
+  let heldPulse = max(pulseNow, decayed);
+  let afterglow = clamp(heldPulse - pulseNow, 0.0, 1.0) * 0.3 * depthAtten;
+  let scopeColor = min(finalColor + sonarGreen * afterglow, vec3<f32>(1.0));
+
+  textureStore(writeTexture, coord, vec4<f32>(scopeColor, alpha));
+  textureStore(dataTextureA, coord, vec4<f32>(heldPulse, 0.0, 0.0, -238.0 - 0.99 * (clock / 8.0)));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

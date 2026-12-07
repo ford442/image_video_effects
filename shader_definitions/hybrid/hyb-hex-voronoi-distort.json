@@ -4,7 +4,7 @@
   "category": "hybrid",
   "type": "compute",
   "url": "shaders/hyb-hex-voronoi-distort.wgsl",
-  "description": "Hexagonal grid mosaic distortion blended with animated 2D Voronoi cells. Samples the input image through distorted hex centers while preserving the original alpha channel.",
+  "description": "Hexagonal grid mosaic distortion blended with animated 2D Voronoi cells. Samples the input image through distorted hex centers while preserving the original alpha channel. Drifting crack seams leave cooling dull-red embers behind them, and the hex tiles carry a faint grout line.",
   "features": [
     "hybrid",
     "hex-grid",
@@ -14,7 +14,8 @@
     "randomization-safe",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "hybrid",

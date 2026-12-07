@@ -6,9 +6,10 @@
 //  Chunks From: interactive-ripple
 //  Created: 2026-05-31
 //  By: 4-Agent Shader Upgrade Swarm
-//  Upgraded: 2026-10-26
-//  Ideas: traveling ring window; trough caustic focus
-//  A packing: raw — offset.xy, ripple height, alpha. ACES on display only.
+//  Upgraded: 2026-10-26, 2026-12-07
+//  Ideas: traveling ring window; trough caustic focus; whitecap foam persistence; capillary ripples ahead of the ring front
+//  A packing: state — r = held whitecap foam (0..1), g = ripple height, b = 0, a = -220 - 0.99*fract(t/8)
+//             (band (-221,-220] tag + frame clock). C (previous A) is read at the same texel. ACES on display only.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -77,7 +78,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ring = exp(-abs(dist - ringRadius) * (4.5 + damping));
     let envelope = exp(-age * damping) * exp(-dist * (3.0 + damping)) * mix(0.5, 1.0, ring);
     let phase = dist * waveCount * 8.0 - age * waveSpeed * 6.0;
-    let wave = sin(phase) * envelope;
+    var wave = sin(phase) * envelope;
+    // ── Idea 4: capillary ripples ahead of the ring front ──────────
+    // Short capillary waves outrun the gravity ring: a faint, fine-pitched
+    // fringe just outside the front, dying within a few wavelengths.
+    let ahead = dist - ringRadius;
+    if (ahead > 0.0 && ahead < 0.12) {
+      wave += sin(dist * waveCount * 24.0 - age * waveSpeed * 22.0) * exp(-ahead * 28.0) * exp(-age * damping) * 0.6;
+    }
 
     let dispersionFreq = waveCount * (1.0 + treble * 0.5);
     let waveDisp = sin(phase * 1.3 + age * 2.0) * envelope * 0.35;
@@ -130,10 +138,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   finalColor = acesToneMap(max(finalColor, vec3<f32>(0.0)) * 1.1);
 
+  // ── Idea 3: whitecap foam persistence ───────────────────────────
+  // Crests that break (pointer packet, click rings, the traveling packet's
+  // peak) shed foam; the foam outlives the crest and drains in real time
+  // (tau 0.3 s). Only the deficit (held - now) is drawn, after ACES, as a
+  // laced white film, so a crest never doubles and a calm surface is untouched.
+  let coord = vec2<i32>(gid.xy);
+  let foamNow = max(smoothstep(0.55, 1.0, rippleHeight), smoothstep(0.8, 1.0, packet) * 0.6);
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -220.0 && prevS.a > -221.0;
+  let prevClock = clamp(-220.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtF = fract((clock - prevClock) / 8.0) * 8.0;
+  let validF = inBand && dtF <= 0.5;
+  let foamPrev = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtF / 0.3), validF);
+  let foamHeld = max(foamNow, foamPrev);
+  let foamTrail = foamHeld - foamNow;
+  if (foamTrail > 0.002) {
+    let lace = 0.55 + 0.45 * sin(sampleUV.x * 173.0 + sin(sampleUV.y * 151.0) * 2.3);
+    finalColor = mix(finalColor, vec3<f32>(0.93, 0.97, 1.0), clamp(foamTrail * lace * 0.35, 0.0, 0.35));
+  }
+
   let finalAlpha = clamp(rippleHeight * dispersionIntensity * depth * 2.5 + 0.55 + caustic * 0.3, 0.06, 0.98);
   let outDepth = clamp(mix(depth, 0.2 + rippleHeight * 0.15, 0.3), 0.0, 1.0);
 
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(totalOffset.x, totalOffset.y, rippleHeight, finalAlpha));
+  textureStore(dataTextureA, coord, vec4<f32>(foamHeld, rippleHeight, 0.0, -220.0 - 0.99 * (clock / 8.0)));
 }

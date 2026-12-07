@@ -2,7 +2,7 @@
   "id": "spec-spherical-harmonics-light",
   "name": "Spherical Harmonics Light",
   "url": "shaders/spec-spherical-harmonics-light.wgsl",
-  "description": "Spherical harmonics lighting derived from image content. Computes SH coefficients from local image samples and applies them to depth-derived normals for realistic ambient lighting.",
+  "description": "Spherical harmonics lighting derived from image content. Computes SH coefficients from local image samples and applies them to depth-derived normals for realistic ambient lighting. Like a real-time light probe, the lighting lets go of a bright environment over a moment when it moves away, so moving highlights leave a soft lit wake.",
   "tags": [
     "spherical-harmonics",
     "SH-lighting",
@@ -16,7 +16,8 @@
     "depth-aware",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

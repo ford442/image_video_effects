@@ -2,7 +2,7 @@
   "id": "volumetric-god-rays",
   "name": "Volumetric God Rays",
   "url": "shaders/volumetric-god-rays.wgsl",
-  "description": "Ray-marched volumetric lighting with Mie scattering phase function, dust particle scatter, chromatic dispersion at shaft edges, ACES tone mapping, HDR bloom, and atmospheric haze. Bass drives dust density, mouse positions the light source, depth controls shaft occlusion and extinction.",
+  "description": "Ray-marched volumetric lighting with Mie scattering phase function, dust particle scatter, chromatic dispersion at shaft edges, ACES tone mapping, HDR bloom, and atmospheric haze. Bass drives dust density, mouse positions the light source, depth controls shaft occlusion and extinction. Dust motes drift through the shaft and flash as they tumble, each glint lingering for a moment as it fades.",
   "params": [
     {
       "id": "density",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "audio-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

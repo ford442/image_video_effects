@@ -3,9 +3,11 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: overlap-only bloom knee; pivot-locked second plate; latent shadow-silhouette emulsion keying; halation & core bleach (§12.2A)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-12-07
+//  Ideas: overlap-only bloom knee; pivot-locked second plate; latent shadow-silhouette emulsion keying; halation & core bleach (§12.2A); plate-drag light trail
+//  A packing: state — r = held light emission (bloom + halation + pointer glow + click flash), g = b = 0,
+//             a = -229 - 0.99*fract(t/8) (band (-230,-229] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGB + HEAD alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -113,6 +115,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mouseGlow = smoothstep(0.2, 0.0, mouseDist) * mouseDown * 2.0;
     hdrColor += vec3<f32>(mouseGlow * 0.5, mouseGlow * 0.3, mouseGlow * 0.1);
 
+    var flashSum = 0.0;
     let rippleCount = min(u32(u.config.y), 50u);
     for (var i = 0u; i < rippleCount; i = i + 1u) {
         let ripple = u.ripples[i];
@@ -121,14 +124,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let live = f32(age < 0.5 && rDist < 0.1);
         let flash = smoothstep(0.1, 0.0, rDist) * max(0.0, 1.0 - age * 2.0) * live;
         hdrColor += vec3<f32>(flash * 2.0, flash * 1.5, flash);
+        flashSum += flash;
     }
 
     let ldrColor = toneMapACES(max(hdrColor, vec3<f32>(0.0)) * 1.25);
     let energy = clamp(overlapKnee + halation * 0.3 + treble * 0.08, 0.0, 1.0);
     let alpha = clamp(c1.a * 0.3 + energy * 0.55 + opacity * 0.2, 0.0, 1.0);
-    let outColor = vec4<f32>(ldrColor, alpha);
 
-    textureStore(dataTextureA, coord, outColor);
+    // ── Idea 5: plate-drag light trail — moving the pinned plate during the exposure drags its bright overlaps across
+    // the emulsion: the light emission (bloom + halation + pointer glow + click flash) is held and fades in real time
+    // (tau 0.2 s); only the deficit (held - now) is drawn, after ACES, as a warm streak. A still pivot adds nothing.
+    let emission = bloom + halation * vec3<f32>(1.0, 0.36, 0.12) + vec3<f32>(0.5, 0.3, 0.1) * mouseGlow + vec3<f32>(2.0, 1.5, 1.0) * flashSum;
+    let emitNow = clamp(dot(emission, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 2.0);
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -229.0 && prevS.a > -230.0;
+    let prevClock = clamp(-229.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 2.0) * exp(-dtS / 0.2), inBand && dtS <= 0.5);
+    let heldEmit = max(emitNow, decayed);
+    let trail = (1.0 - exp(-(heldEmit - emitNow) * 1.2)) * 0.6;
+    let shown = min(ldrColor + vec3<f32>(1.0, 0.72, 0.45) * trail, vec3<f32>(1.0));
+    let outColor = vec4<f32>(shown, alpha);
+
+    textureStore(dataTextureA, coord, vec4<f32>(heldEmit, 0.0, 0.0, -229.0 - 0.99 * (clock / 8.0)));
     textureStore(writeTexture, coord, outColor);
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
