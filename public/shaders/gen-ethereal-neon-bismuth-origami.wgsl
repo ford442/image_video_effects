@@ -2,7 +2,7 @@
 // Ethereal Neon-Bismuth Origami
 // Category: generative
 // Features: audio-reactive, mouse-driven, upgraded-rgba
-// Upgraded: 2026-11-10, 2026-11-22
+// Upgraded: 2026-11-10, 2026-11-22, 2026-12-07
 // Ideas: (1) hopper-crystal oxide terraces — stepped film thickness along
 //        the hit depth gives bismuth's banded staircase iridescence;
 //        (2) origami crease glow — normal discontinuity between neighbouring
@@ -13,7 +13,13 @@
 //        (§12.2E) that darkens the recesses and thins the oxide film there;
 //        rescues: pixel-centred uv (the centre row sat in the fold plane);
 //        true rotation in the KIFS loop (HEAD sheared — see the loop comment).
-// A packing: ACES display RGBA
+//        2026-12-07: neon crease persistence (C read: a fold that turns away
+//        leaves its ionised crease line glowing and fading); mountain / valley
+//        fold colouring (valley creases glow electric blue).
+// A packing: A.rg = ACES+gamma display RG without the crease persistence trail (writeTexture adds it);
+//            A.b = frame clock (wall time mod 8 s, for the real-time fade);
+//            A.a = -47 - 0.99*E, E = held crease intensity 0..1 (band (-48,-47] = this shader's history).
+//            writeTexture alpha = coverage (unchanged).
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
@@ -195,6 +201,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     var col = vec3<f32>(0.0);
+    var creaseNow = 0.0;   // Idea 3: crease glow intensity at this pixel, 0..1
 
     if (t < 10.0) {
         // We hit the surface
@@ -256,7 +263,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let tang = normalize(cross(n, vec3<f32>(0.0, 1.0, 0.0001)));
         let n2 = getNormal(p + tang * 0.03, time, mouse_pos, unfold);
         let crease = clamp((1.0 - dot(n, n2)) * 6.0, 0.0, 1.0);
-        col = col + vec3<f32>(1.0, 0.3, 0.85) * crease * 0.8 * (1.0 + 0.5 * treble);
+        // ── Idea 4 (2026-12-07): mountain / valley fold colouring. Origami crease patterns
+        // mark mountain and valley folds. Stepping along the tangent, the normal turns
+        // toward the step on a convex (mountain) fold and away from it on a concave
+        // (valley) fold: mountains keep the magenta neon, valleys glow electric blue.
+        let valley = smoothstep(0.0, -0.02, dot(n2 - n, tang));
+        let creaseCol = mix(vec3<f32>(1.0, 0.3, 0.85), vec3<f32>(0.25, 0.55, 1.0), valley);
+        col = col + creaseCol * crease * 0.8 * (1.0 + 0.5 * treble);
+        creaseNow = crease;
 
     }
 
@@ -270,7 +284,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let hit = select(0.0, 1.0, t < 10.0);
     let alpha = clamp(hit + glow * 0.04, 0.0, 1.0);
     let outC = vec4<f32>(col, alpha);
-    textureStore(writeTexture, id.xy, vec4<f32>(acesToneMap(outC.rgb), outC.a));
-    textureStore(dataTextureA, id.xy, outC);
+
+    // ── Idea 3 (2026-12-07): neon crease persistence (THE READ). The crease glow is a gas-discharge
+    // line: when a fold turns away the ionised line keeps glowing and fades. Last frame's held crease
+    // intensity E lives in A.a (band (-48,-47]; zero C and other effects read E = 0) at this texel —
+    // the folds turn well under a pixel per frame at 60 fps. E = max(crease, E_prev x exp(-dt/0.12 s)); only a strong
+    // deficit E - crease glows (display-space tint toward violet, pinker while fresh) after the tone map,
+    // written to writeTexture only, so a resting crease adds nothing and A stays trail-free. Gain < 1: bounded.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+    // Real-time fade (coordinator): exp(-dt / 0.12 s) (about x0.87 per 60 fps frame), dt from the frame clock
+    // in A.b, so a 10 fps device shows one faint ghost instead of six stepped ghost lines.
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtFade = fract((u.config.x - prevC.b) / 8.0) * 8.0;
+    let ePrev = select(0.0, clamp((-47.0 - prevC.a) / 0.99, 0.0, 1.0), prevC.a <= -47.0 && prevC.a > -48.0 && dtFade <= 0.5);
+    let eHeld = max(creaseNow, ePrev * exp(-dtFade / 0.12));
+    let trail = smoothstep(0.25, 0.9, eHeld - creaseNow);
+    let trailCol = mix(vec3<f32>(0.45, 0.15, 0.95), vec3<f32>(1.0, 0.35, 0.9), trail);
+    let shown = mix(acesToneMap(outC.rgb), trailCol, trail * 0.4);
+    textureStore(writeTexture, id.xy, vec4<f32>(shown, outC.a));
+    textureStore(dataTextureA, id.xy, vec4<f32>(outC.rg, clockNow, -47.0 - 0.99 * eHeld));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(select(0.0, 1.0 - t / 10.0, t < 10.0), 0.0, 0.0, 0.0));
 }

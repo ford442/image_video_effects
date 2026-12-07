@@ -2,14 +2,15 @@
   "id": "quantum-foam-bilateral",
   "name": "Quantum Foam Bilateral",
   "url": "shaders/quantum-foam-bilateral.wgsl",
-  "description": "Quantum foam chromatic parallax diffusion with edge-preserving bilateral smoothing. Cell boundaries and emissive edges remain crisp while foam interiors are dreamily smoothed.",
+  "description": "Quantum foam chromatic parallax diffusion with edge-preserving bilateral smoothing. Cell boundaries and emissive edges remain crisp while foam interiors are dreamily smoothed. The bilateral now also weighs last frame as one more range-gated tap, so the foam sparkle settles while a still photo stays sharp and moving content is not ghosted, and narrow foam necks dim like Casimir gaps.",
   "features": [
     "advanced-hybrid",
     "quantum-foam",
     "bilateral-filter",
     "edge-preserving",
     "randomization-safe",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

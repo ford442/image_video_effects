@@ -6,9 +6,10 @@
 //  Chunks From: gen-neural-fractal.wgsl, alpha-hdr-bloom-chain.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-23 — Generative Abstract Enhancer
-//  Upgraded: 2026-10-31, 2026-12-06
-//  Ideas: smooth iteration count on swish-layer escapes (§12.2 E); activation-layer fingerprint tints the closest-approach glow; Lyapunov sensitivity contours (tangent vector carried through the layers; iso-lines of the finite-time exponent as thin HDR lines); forward-pass wavefront through the Lyapunov levels (bass-brightened); output-layer residual activity glow (unsettled neurons, firing-rate banding)
-//  A packing: raw HDR (A.rgb = hdrFinal, A.a = exposure); writeTexture = ACES display
+//  Upgraded: 2026-10-31, 2026-12-06, 2026-12-07
+//  Ideas: smooth iteration count on swish-layer escapes (§12.2 E); activation-layer fingerprint tints the closest-approach glow; Lyapunov sensitivity contours (tangent vector carried through the layers; iso-lines of the finite-time exponent as thin HDR lines); forward-pass wavefront through the Lyapunov levels (bass-brightened); output-layer residual activity glow (unsettled neurons, firing-rate banding); refractory afterhyperpolarisation (C read: the wavefront's held activation, real-time decay; the part that just passed leaves a cool, dimmed refractory wake); synaptic sparks (white-hot points where the wavefront crosses a Lyapunov vein)
+//  A packing: A = state, not colour (nothing else reads it): (held wavefront activation W, frame clock = time mod 8 s,
+//             exposure, tag -68.5 in (-69,-68]); C reads it back. writeTexture = ACES display (alpha = exposure + 0.1, unchanged)
 // ═══════════════════════════════════════════════════════════════════
 //  Neural network weight visualization fractals with HDR bloom
 //  chain. Iteration traps produce bright values that bloom across
@@ -18,6 +19,9 @@
 #include "_prelude.wgsl"
 
 // ═══ CHUNK: sigmoid (from gen-neural-fractal.wgsl) ═══
+// Idea 6 / 7: the base evaluation exports its forward-pass wavefront activation (0..1, before the bass gain).
+var<private> g_wave: f32 = 0.0;
+
 fn sigmoid(x: f32) -> f32 {
   return 1.0 / (1.0 + exp(-x));
 }
@@ -146,6 +150,10 @@ fn evalFractal(uv: vec2<f32>, resolution: vec2<f32>, time: f32, zoom: f32, color
     let wd = min(wf, 1.0 - wf) * 9.0;
     let wave = exp(-wd * wd) * (1.0 - smoothstep(0.2, 1.0, lam));
     col += vec3<f32>(0.9, 0.85, 0.6) * wave * (0.35 + 0.9 * bass);
+    g_wave = wave;
+    // ── Idea 7: synaptic sparks. Where the forward pass (Idea 4) crosses a sensitivity
+    // vein (Idea 3) the signal fires a synapse: a small white-hot HDR point at the crossing.
+    col += vec3<f32>(1.0, 0.95, 0.85) * vein * wave * 1.6;
     // ── Idea 5: output-layer residual activity. Where the last layer still moves the
     // state (|z_n - z_n-1| large) the network has not settled: those neurons glow
     // warm, with a fine banding on the residual like a firing-rate readout.
@@ -233,7 +241,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let maxChannel = max(hdrFinal.r, max(hdrFinal.g, hdrFinal.b));
   let exposure = max(0.0, maxChannel - 1.0);
 
-  textureStore(dataTextureA, coord, vec4<f32>(hdrFinal, exposure));
-  textureStore(writeTexture, coord, vec4<f32>(finalColor, exposure + 0.1));
+  // ── Idea 6: refractory afterhyperpolarisation (THE READ) ─────────────────
+  // A neuron the forward pass (Idea 4) has just fired undershoots its resting level and stays
+  // refractory for a moment. C holds last frame's wavefront activation W at this texel (A.r, with a
+  // frame clock in A.g), so W = max(wave, W_prev * exp(-dt / 0.35 s)) decays in REAL time. Only the
+  // deficit W - wave (the pulse that has just passed) is drawn, as a cool, dimmed wake behind the
+  // wavefront, in display space, on writeTexture only. Zero C / another effect's C (tag outside
+  // (-69,-68]) / a stale clock read as W_prev = 0: frame 1 is HEAD, nothing to fade in. It only
+  // darkens, with gain < 1: it cannot run away, and no colour is reused, so nothing smears.
+  let prevW = textureLoad(dataTextureC, coord, 0);
+  let clockNow = t - 8.0 * floor(t / 8.0);
+  let dtW = fract((t - prevW.g) / 8.0) * 8.0;
+  let wOk = prevW.a <= -68.0 && prevW.a > -69.0 && dtW <= 0.5;
+  let wHeld = max(g_wave, select(0.0, clamp(prevW.r, 0.0, 1.0), wOk) * exp(-dtW / 0.35));
+  let ahp = smoothstep(0.05, 0.6, wHeld - g_wave);
+  let shown = finalColor * (1.0 - 0.4 * ahp) + vec3<f32>(0.02, 0.05, 0.16) * ahp;
+
+  textureStore(dataTextureA, coord, vec4<f32>(wHeld, clockNow, exposure, -68.5));
+  textureStore(writeTexture, coord, vec4<f32>(shown, exposure + 0.1));
   textureStore(writeDepthTexture, coord, vec4<f32>(0.0, 0.0, 0.0, 0.0));
 }

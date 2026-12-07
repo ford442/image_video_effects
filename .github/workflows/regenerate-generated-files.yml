@@ -1,0 +1,114 @@
+name: Regenerate generated files
+
+# Pull requests do not commit the catalog's generated files (scripts/lib/botOwnedFiles.mjs:
+# public/shader-lists/*.json, both shader-id-aliases.json copies, README catalog-counts
+# sections, reports/thumbnail_coverage.md). Every new-shader PR used to rewrite the same lines
+# of them, so any two such PRs conflicted. This job rebuilds them on main after each merge and
+# commits the result, and marks shader_plans/queue.json items completed once their shader lands.
+#
+# The push uses GITHUB_TOKEN, which does not trigger other workflows (no CI loop). If main is
+# ever protected, allow github-actions to push to it, or this job's push fails.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'shader_definitions/**'
+      - 'public/shaders/**'
+      - 'public/shader-lists/**'
+      - 'public/shader-id-aliases.json'
+      - 'src/utils/shader-id-aliases.json'
+      - 'public/thumbnails/**'
+      - 'reports/thumbnail_*'
+      - 'shader_plans/queue.json'
+      - 'README.md'
+      - 'scripts/generate_shader_lists.js'
+      - 'scripts/generate-shader-id-aliases.mjs'
+      - 'scripts/build-unified-manifest.ts'
+      - 'scripts/sync-readme-catalog-counts.mjs'
+      - 'scripts/catalog-count-utils.mjs'
+      - 'scripts/check-thumbnail-coverage.js'
+      - 'scripts/queue.mjs'
+      - 'scripts/lib/**'
+      - '.github/workflows/regenerate-generated-files.yml'
+  schedule:
+    - cron: '41 4 * * *' # daily safety net
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer push supersedes an older run: each run rebuilds from the current tip of main.
+concurrency:
+  group: regenerate-generated-files
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: "skip"
+
+      - name: Regenerate, commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Relative same-origin URLs, as committed (deploy builds set these, this job must not).
+          unset SHADER_LIST_BASE_URL REACT_APP_SHADER_BASE_URL SHADER_BASE_URL || true
+
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet --no-tags --depth=1 origin main
+            git reset --quiet --hard origin/main
+
+            node scripts/generate_shader_lists.js > /tmp/lists.log      # lists + both alias maps
+            npm run --silent build:manifest > /tmp/manifest.log         # README catalog-counts sections
+            # Coverage vs the pre-regeneration tip; violations are the PR check's job, not this one's.
+            node scripts/check-thumbnail-coverage.js --base-ref HEAD > /tmp/coverage.log 2>&1 || true
+            node scripts/queue.mjs complete-landed --local || echo '::warning::shader_plans/queue.json not updated (see above)'
+
+            git add -A -- public/shader-lists public/shader-id-aliases.json src/utils/shader-id-aliases.json \
+              reports/thumbnail_coverage.md shader_plans/queue.json
+            # README: stage only if the change is confined to catalog-counts sections.
+            if ! git diff --quiet -- README.md; then
+              node --input-type=module -e "
+                import fs from 'node:fs';
+                import { showAt, stripReadmeCounts } from './scripts/lib/botOwnedFiles.mjs';
+                const same = stripReadmeCounts(showAt('HEAD', 'README.md')) === stripReadmeCounts(fs.readFileSync('README.md', 'utf8'));
+                process.exit(same ? 0 : 1);
+              " && git add README.md || { echo '::warning::README changed outside catalog-counts sections; not committing it'; git checkout -- README.md; }
+            fi
+
+            if git diff --cached --quiet; then
+              echo "Generated files already match main ($(git rev-parse --short HEAD))."
+              exit 0
+            fi
+            git diff --cached --stat
+            git commit --quiet -m "chore(generated): rebuild catalog lists, aliases, README counts, thumbnail coverage
+
+          Regenerated on main by .github/workflows/regenerate-generated-files.yml
+          from $(git rev-parse --short HEAD). Pull requests do not commit these files."
+            if git push --quiet origin HEAD:main; then
+              echo "Pushed $(git rev-parse --short HEAD)."
+              exit 0
+            fi
+            echo "main moved during regeneration; retrying ($attempt/5)"
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push regenerated files after 5 attempts"
+          exit 1

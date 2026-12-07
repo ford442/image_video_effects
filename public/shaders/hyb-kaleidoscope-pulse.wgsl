@@ -4,8 +4,8 @@
 //  Features: kaleidoscope, radial-pulse, image-remix, upgraded-rgba,
 //            depth-aware, aces-tone-map, domain-warp, ign-dither,
 //            sdf-primitives, strange-attractor, chromatic-split
-//  Upgraded: 2026-11-21, 2026-12-06
-//  Ideas: mirror-bounce fold-count material (§12.2E); object-cell twist (§12.2E); eyepiece stop; pulse in the mirror groove
+//  Upgraded: 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: mirror-bounce fold-count material (§12.2E); object-cell twist (§12.2E); eyepiece stop; pulse in the mirror groove; mirror dust; scalloped cap
 //  Rescue: wedge count snapped to an integer (a fractional count left an angular seam on the left axis)
 //  A packing: none (A/B not written, C not read); display RGBA in writeTexture
 // ═══════════════════════════════════════════════════════════════════
@@ -158,6 +158,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mirrorSeam = (1.0 - smoothstep(0.0, 1.5 * pxUV, kf.w)) * smoothstep(0.02, 0.10, length(kf.xy));
     let mirrorGain = mirrorTint * (1.0 - 0.20 * effectMix * mirrorSeam);
     outRGB = outRGB * mirrorGain;
+    // ── Idea: mirror dust. A speck in the folded cell is repeated by every wedge.
+    let dust = smoothstep(0.985, 0.998, hash21(floor(kf.xy * 70.0))) * effectMix;
+    outRGB = outRGB * (1.0 - dust * 0.7);
 
     // Radial pulse with SDF star primitive blended in via smooth-min.
     let pulse = rdPulse(centered, time, pulseSpeed, pulseWidth);
@@ -185,6 +188,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let rim = smoothstep(0.40, 0.46, rad) * (1.0 - smoothstep(0.46, 0.50, rad));
     outRGB = mix(outRGB, outRGB * tube, effectMix);
     outRGB = outRGB + vec3<f32>(0.85, 0.90, 0.95) * rim * effectMix * 0.35;
+    // ── Idea: scalloped cap. Just outside the circular stop, bright on the wedge axes.
+    let petal = 0.5 + 0.5 * cos(atan2(centered.y, centered.x) * segments);
+    let cap = smoothstep(0.505, 0.485, rad) * (1.0 - smoothstep(0.485, 0.455, rad));
+    outRGB = outRGB + vec3<f32>(0.75, 0.82, 0.9) * cap * petal * effectMix * 0.55;
 
     let luma = dot(outRGB, vec3<f32>(0.2126, 0.7152, 0.0722));
     let alpha = mix(src.a, clamp(luma * 0.7 + combinedPulse * 0.45 + depth * 0.15, 0.0, 1.0), effectMix);

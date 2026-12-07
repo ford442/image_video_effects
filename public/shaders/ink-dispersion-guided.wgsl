@@ -6,9 +6,10 @@
 //  Chunks From: ink_dispersion_alpha (halftone dots, edge ink), conv-guided-filter-depth (guided filter, mouse aperture)
 //  Created: 2026-04-18
 //  By: Agent CB-6 — Alpha & Post-Process Enhancer
-//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
-//  Ideas: edge-tangent halftone screen (45° grid turns to follow contours where the guided image has structure); guide-variance dot feathering (crisp dots at depth/image edges, wet blotted dots in smooth regions); perspective screen pitch (guide depth scales the halftone pitch: near coarse, far fine, strength = depth_influence); depth-silhouette ink contour (guide variance promoted to an ink outline at depth discontinuities); coffee-ring wet dots (blotted dots carry pigment to a dark rim; bass swells the wet spread); capillary wick (ink lines bleed a fibrous grey feather into the paper beside them; treble extends the reach); screen plate off the key line; verso show-through
-//  A packing: ACES display RGBA (ink colour, ink coverage)
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06, 2026-12-07
+//  Ideas: edge-tangent halftone screen (45° grid turns to follow contours where the guided image has structure); guide-variance dot feathering (crisp dots at depth/image edges, wet blotted dots in smooth regions); perspective screen pitch (guide depth scales the halftone pitch: near coarse, far fine, strength = depth_influence); depth-silhouette ink contour (guide variance promoted to an ink outline at depth discontinuities); coffee-ring wet dots (blotted dots carry pigment to a dark rim; bass swells the wet spread); capillary wick (ink lines bleed a fibrous grey feather into the paper beside them; treble extends the reach); screen plate off the key line; verso show-through; wet-ink dry-down (C read: ink newly laid where coverage rose over last frame lands dark and glossy and dries lighter in real time, ~0.45 s); dot gain (halftone dots spread into the paper, midtones most)
+//  A packing: A = state, not colour: (ink coverage, wetness W 0..1, frame clock = time mod 8 s, tag -61.5); C reads it back.
+//             writeTexture = ACES display RGBA (ink colour, ink coverage) unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 //  Depth-Guided Ink Halftone
 //  Applies a depth-guided edge-preserving filter to the input, then
@@ -167,7 +168,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let gridCenter = floor(gridPos) + vec2<f32>(0.5);
     let dist = length(gridPos - gridCenter);
     let quantColor = floor(color * levels) / vec3<f32>(levels);
-    let dotRadius = (1.0 - luma) * 0.7;
+    let dotRadius0 = (1.0 - luma) * 0.7;
+    // ── Idea 10: dot gain ───────────────────────────────────────────────────
+    // Printed dots spread as the ink soaks into the paper fibres: the classic midtone-peaked gain (zero for
+    // an empty or a full cell, most at 50% cover); heavier ink spreads more.
+    let dotRadius = dotRadius0 + 0.3 * dotRadius0 * (1.0 - dotRadius0 / 0.7) * (0.5 + inkDensity);
     // IDEA 2: feather by guide variance + gradient. Crisp where the guide/image has an
     // edge, soft wet blots in smooth regions (more ink spreads more).
     let sharp = clamp(edge / (edgeThresh * 2.0) + sqrt(max(varGuide, 0.0)) * 8.0, 0.0, 1.0);
@@ -245,7 +250,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     finalColor = clamp(finalColor * depthBoost, vec3<f32>(0.0), vec3<f32>(1.0));
 
     let display = aces(finalColor);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, ink_alpha));
+
+    // ── Idea 9: wet-ink dry-down (THE READ) ─────────────────────────────────
+    // Fresh ink on paper is darker and a little glossy while wet and dries lighter (printers' dry-down).
+    // Wherever the ink coverage rose over last frame's (a dot grows, a line moves in under video, the
+    // pointer or a ripple moves the guided filter) the new ink lands wet; wetness W then dries in REAL time
+    // (exp(-dt / 0.45 s), dt from the frame clock in A.b). A holds state, not colour: (coverage, W, clock,
+    // tag -61.5). A still photo lays no new ink, so it stays exactly HEAD; zero C / another effect's C
+    // (tag outside (-62,-61]) / a stale clock read as "nothing laid, dry": frame 1 is HEAD, no fade-in.
+    let prevInk = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtInk = fract((time - prevInk.b) / 8.0) * 8.0;
+    let inkOk = prevInk.a <= -61.0 && prevInk.a > -62.0 && dtInk <= 0.5;
+    let laid = select(0.0, max(ink_alpha - clamp(prevInk.r, 0.0, 1.0), 0.0), inkOk);
+    let wetW = max(smoothstep(0.04, 0.25, laid), select(0.0, clamp(prevInk.g, 0.0, 1.0), inkOk) * exp(-dtInk / 0.45));
+    // Wet ink: darker and a touch cooler (the pigment film is still saturated), plus a faint gloss on the
+    // wet film's lit side. Weighted by how much ink is there.
+    let wetK = wetW * clamp(ink_alpha, 0.0, 1.0);
+    let shown = clamp(display * (1.0 - 0.3 * wetK) * mix(vec3<f32>(1.0), vec3<f32>(0.92, 0.95, 1.05), wetK)
+                      + vec3<f32>(0.05) * wetK * hash12_(pix * 0.5 + vec2<f32>(7.0)), vec3<f32>(0.0), vec3<f32>(1.0));
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(shown, ink_alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(ink_alpha, 0.0, 0.0, ink_alpha));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(display, ink_alpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(ink_alpha, wetW, clockNow, -61.5));
 }

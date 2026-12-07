@@ -57,10 +57,17 @@ Scheduled task creates: `shader_plans/YYYY-MM-DD_shader-name.md`
 - If rejected → Update status to "rejected", remove file
 
 ### 3. Evening - Implement
-- Check `queue.json` for oldest "approved" plan
-- Implement that shader only
-- Update status to "completed"
-- Remove from queue or archive
+- **Claim first**, before writing code: `node scripts/queue.mjs claim --agent=<name> --branch=<branch>`
+  takes the oldest available plan (or `claim <slug>` for a specific one), marks it
+  `in_progress` and pushes that change to `main`. If another agent holds it, the claim is
+  refused: pick another (`node scripts/queue.mjs list`). Claims older than 72 h are treated as
+  abandoned; `node scripts/queue.mjs release <slug>` hands one back.
+- Branch from fresh `main` (`git fetch origin main && git switch -c <branch> origin/main`) and
+  implement that shader only: one shader per PR.
+- Do **not** edit `queue.json` in the PR. After the PR merges,
+  `.github/workflows/regenerate-generated-files.yml` marks the item `completed` once
+  `shader_definitions/<category>/<shader_id>.json` exists on `main` (`shader_id` defaults to
+  `gen-<slug>`; `claim --shader-id=<id>` overrides it).
 
 ## queue.json Structure
 
@@ -100,12 +107,15 @@ Scheduled task creates: `shader_plans/YYYY-MM-DD_shader-name.md`
 
 - `pending_review` - Just created, needs review
 - `approved` - Ready to implement
-- `in_progress` - Currently being implemented
+- `in_progress` - Claimed by an agent (`claimed_by`, `claimed_at`, `shader_id`, optional `claim_branch`)
 - `completed` - Shader implemented and merged
 - `rejected` - Won't be implemented
 - `hold` - Paused, implement later
 
 ## Rules
+
+0. **Claim before building** (above). CI checks that `queue.json` parses and has no duplicate
+   open items (`node scripts/queue.mjs validate`).
 
 1. **FIFO Order**: Implement oldest `approved` plan first
 2. **No Skipping**: Can't implement plan N+1 before plan N is done

@@ -2,13 +2,14 @@
   "id": "galaxy-sim",
   "name": "Galaxy Simulation",
   "url": "shaders/galaxy.wgsl",
-  "description": "Audio-reactive spiral galaxy with breathing arms, diffraction-spike stars, mouse-parallax center, and silence-driven reverse flow. Dust lanes trace the inner edge of each arm; young blue stars and pink HII knots cluster along the arms. A round orange bulge sits at the centre, and a faint spur continues each arm past mid-radius.",
+  "description": "Audio-reactive spiral galaxy with breathing arms, diffraction-spike stars, mouse-parallax center, and silence-driven reverse flow. Dust lanes trace the inner edge of each arm; young blue stars and pink HII knots cluster along the arms. A round orange bulge sits at the centre, and a faint spur continues each arm past mid-radius. Pink star-forming glow lingers behind each arm as it turns, and a yellow stellar bar runs through the core.",
   "features": [
     "depth-aware",
     "upgraded-rgba",
     "animated",
     "audio-reactive",
-    "mouse-driven"
+    "mouse-driven",
+    "temporal"
   ],
   "tags": [
     "procedural",

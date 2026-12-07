@@ -3,10 +3,11 @@
 //  Category: distortion
 //  Features: mouse-driven, chromatic-aberration, upgraded-rgba, audio-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-11-09, 2026-11-22, 2026-11-29
-//  Ideas: radial chromatic (R/B at different k1); mustache k3 r^6 Brown term; held-pointer decentred optical axis; tangential astigmatism smear; cat's-eye mechanical vignette; Cauchy lateral colour (§12.2F); radial coma tails; longitudinal (axial) colour fringing; back-element ghost (§12.2F lens-flare ghosts)
+//  Upgraded: 2026-09-08, 2026-11-09, 2026-11-22, 2026-11-29, 2026-12-07
+//  Ideas: radial chromatic (R/B at different k1); mustache k3 r^6 Brown term; held-pointer decentred optical axis; tangential astigmatism smear; cat's-eye mechanical vignette; Cauchy lateral colour (§12.2F); radial coma tails; longitudinal (axial) colour fringing; back-element ghost (§12.2F lens-flare ghosts); shift-element glide (C read: the decentred axis eases to the pointer and home again in real time, 0.12 s); Petzval field curvature (corners defocus with field radius^2)
 //  Rescue (2026-11-29): sample at pixel centres (gid/res softened the frame even at lens identity)
-//  A packing: ACES display RGBA
+//  A packing: A = (lens axis xy, frame clock = time mod 64, tag -42.5) = shift-element glide state (Idea 5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = lens transmission), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -111,7 +112,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // decentred element), so the barrel, fringes and vignette all re-centre on the pointer.
   // Gated on mouse down: the idle pointer parks at the frame centre anyway.
   let held = u.zoom_config.w > 0.5;
-  let center = select(vec2<f32>(0.5), clamp(u.zoom_config.yz, vec2<f32>(0.1), vec2<f32>(0.9)), held);
+  let axisTarget = select(vec2<f32>(0.5), clamp(u.zoom_config.yz, vec2<f32>(0.1), vec2<f32>(0.9)), held);
+  // ── Idea 5: shift-element glide (THE READ) ──────────────────────────
+  // The decentring element is real glass sliding in its mount: it has mass. Instead of
+  // teleporting to the pointer on press (and snapping home on release) the axis eases toward
+  // its target with a 0.12 s time constant. C holds the axis this lens used last frame
+  // (A = axis.xy, frame clock = time mod 64, tag -42.5; every texel holds the same state), so
+  // the glide runs in real time (dt from the clock) whatever the frame rate. A zero C, a
+  // foreign picture (tag outside (-43,-42]), a stale clock or an axis outside the shift range
+  // starts the lens at its target: no glide, no fade-in. No colour is ever reused: nothing
+  // smears, and the approach (gain < 1 toward a clamped target) cannot run away.
+  let prevAxis = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let clockNow = u.config.x - 64.0 * floor(u.config.x / 64.0);
+  var axisDt = clockNow - prevAxis.z;
+  if (axisDt < 0.0) { axisDt = axisDt + 64.0; }
+  let axisValid = prevAxis.w > -43.0 && prevAxis.w <= -42.0 && axisDt <= 1.0
+                && all(prevAxis.xy >= vec2<f32>(0.1)) && all(prevAxis.xy <= vec2<f32>(0.9));
+  let center = select(axisTarget, mix(prevAxis.xy, axisTarget, 1.0 - exp(-axisDt / 0.12)), axisValid);
   let k1 = (u.zoom_params.x - 0.5) * 2.0;
   let k2 = (u.zoom_params.y - 0.5) * 2.0;
   let anamorphic = 1.0 + u.zoom_params.z * 2.0;
@@ -180,7 +197,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     disc += textureSampleLevel(readTexture, u_sampler, clamp(uvG + corner * axialStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rb;
   }
   let axial = (disc * 0.25 - baseColor.rb) * clamp(dispersion * 40.0, 0.0, 1.0);
-  let sampled = max(lensImage + vec3<f32>(axial.x, 0.0, axial.y), vec3<f32>(0.0));
+  var sampled = max(lensImage + vec3<f32>(axial.x, 0.0, axial.y), vec3<f32>(0.0));
+
+  // ── Idea 6: Petzval field curvature ─────────────────────────────────
+  // An uncorrected lens focuses onto a curved (Petzval) surface, so a flat sensor sees the
+  // field defocus with radius^2: the centre stays sharp, the corners go soft. Radial-symmetric
+  // disc blur (unlike the tangential astigmatism and the radial coma above), measured from the
+  // optical axis (so it follows the decentred lens), deeper with Lens Curvature. A 3-tap
+  // triangle plus the centre, only in the outer field (r^2 > 0.16) where it reads, feathered in; skipped
+  // where the blur would be under half a texel.
+  let petzR = 0.016 * fieldR2 * 2.0 * (0.5 + u.zoom_params.y);
+  if (fieldR2 > 0.16 && petzR * resolution.y > 0.5) {
+    var petz = vec3<f32>(0.0);
+    var pDir = vec2<f32>(0.0, 1.0);
+    for (var k = 0; k < 3; k = k + 1) {
+      petz += textureSampleLevel(readTexture, u_sampler, clamp(uvG + pDir * vec2<f32>(aspectInv, 1.0) * petzR, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+      pDir = vec2<f32>(-0.5 * pDir.x - 0.8660254 * pDir.y, 0.8660254 * pDir.x - 0.5 * pDir.y);
+    }
+    sampled = mix(sampled, (petz + baseColor) * 0.25 + (sampled - baseColor) * 0.5, clamp((fieldR2 - 0.16) * 4.0, 0.0, 1.0) * 0.8);
+  }
 
   // Spectral tint derived from displacement magnitude via wavelength mapping
   let wavelength = mix(520.0, 680.0, clamp(displacementMag * 20.0, 0.0, 1.0));
@@ -277,5 +312,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let outColor = vec4<f32>(acesToneMap(color), alpha);
   textureStore(writeTexture, global_id.xy, outColor);
   textureStore(writeDepthTexture, global_id.xy, vec4(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, global_id.xy, outColor);
+  // A carries the glide state (Idea 5), not colour: nothing but this shader reads it.
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(center, clockNow, -42.5));
 }

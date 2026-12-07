@@ -2,7 +2,7 @@
   "id": "volumetric-rainbow-clouds",
   "name": "Volumetric Rainbow Clouds (Pass 1)",
   "url": "shaders/volumetric-rainbow-clouds.wgsl",
-  "description": "Generates 3D noise clouds with normals, lighting, and depth-aware rainbow coloring for a volumetric prismatic effect. The three cloud slabs shear past each other at their own speeds, and bass fires lightning flashes inside the cloud where it is dense.",
+  "description": "Generates 3D noise clouds with normals, lighting, and depth-aware rainbow coloring for a volumetric prismatic effect. The three cloud slabs shear past each other at their own speeds, and bass fires lightning flashes inside the cloud where it is dense. Cloud condenses at once but evaporates slowly, so a thinning patch lingers as a pale wisp, and thin cloud shows glory rings around the point opposite the light.",
   "params": [
     {
       "id": "scale",
@@ -39,7 +39,8 @@
     "depth",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

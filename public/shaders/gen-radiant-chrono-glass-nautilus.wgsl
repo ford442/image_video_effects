@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29
-//  Ideas: logarithmic chamber septa; birefringent growth lamellae; siphuncle plasma conduit; chamber-sequential plasma tide; septal suture scallops; nacre growth striae; clockwork escapement ticking; chrono-glass shatter; escapement recoil ring-down; ratchet-toothed septa advancing one tooth per tick; cameral liquid level with meniscus; septal neck; body chamber
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29, 2026-12-07
+//  Ideas: logarithmic chamber septa; birefringent growth lamellae; siphuncle plasma conduit; chamber-sequential plasma tide; septal suture scallops; nacre growth striae; clockwork escapement ticking; chrono-glass shatter; escapement recoil ring-down; ratchet-toothed septa advancing one tooth per tick; cameral liquid level with meniscus; septal neck; body chamber; plasma recombination afterglow (C read: the ionised chamber plasma left behind by each escapement drop recombines over ~0.12 s as a violet ghost, real-time); pallet-drop plasma surge (the chamber plasma surges for ~80 ms after each escapement landing)
+//  A packing: A = state, not colour: (held plasma glow G 0..1, frame clock = time mod 8 s, 0, tag -60.5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = glass coverage), unchanged semantics; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -169,6 +170,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var d = 0.0;
     var id = 0.0;
     var glow = 0.0;
+    // ── Idea 11: pallet-drop plasma surge ──────────────────────────────────
+    // The escapement drop is a mechanical shock through the shell: it jolts the cameral gas and the plasma
+    // discharge surges for ~80 ms after each landing (beatF restarts at 0 on the beat), then relaxes. The
+    // surge is what the recombination afterglow (Idea 10) then lets fade, so every tick reads as a breath.
+    let surge = 1.0 + 0.6 * exp(-12.0 * fract(u.config.x * 4.0));
 
     for (var i = 0; i < 100; i++) {
         let p = ro + rd * t;
@@ -179,7 +185,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         t += d;
         if (id == 2.0) {
             let body = smoothstep(1.2, 2.2, length(p.xy));
-            glow += 0.01 / (0.01 + d * d) * u.zoom_params.y * chamberTide(g_chamber) * (0.25 + 0.75 * cameralWet(g_chamber, p.y)) * (1.0 - 0.8 * body); // Plasma Bloom (liquid-filled part only: Idea 9). Body chamber stays dim.
+            glow += 0.01 / (0.01 + d * d) * surge * u.zoom_params.y * chamberTide(g_chamber) * (0.25 + 0.75 * cameralWet(g_chamber, p.y)) * (1.0 - 0.8 * body); // Plasma Bloom (liquid-filled part only: Idea 9). Body chamber stays dim.
         }
     }
 
@@ -245,9 +251,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(select(0.0, 0.3, hit) + fresnel * 0.5 + glow * 0.15, 0.0, 1.0);
     let out = vec4<f32>(acesToneMap(col * 1.1), alpha);
 
+    // ── Idea 10: plasma recombination afterglow (THE READ) ──────────────────
+    // The chamber plasma is an ionised gas: when the escapement drop throws its chamber onward, the gas left
+    // behind does not go dark at once, it recombines over a fraction of a second. A holds the plasma glow
+    // (a subject quantity, not colour) per pixel with a frame clock, so the fade runs in REAL time
+    // (exp(-dt / 0.12 s)) at any frame rate. Only the deficit (held - now) is drawn, as a violet-blue ghost
+    // added in display space after ACES, on writeTexture only. Zero C / another effect's C (tag outside
+    // (-61,-60]) / a stale clock hold nothing: frame 1 is the HEAD picture. Gain < 1, bounded.
+    let gNow = 1.0 - exp(-glow * 0.12);
+    let prevG = textureLoad(dataTextureC, coord, 0);
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtG = fract((u.config.x - prevG.g) / 8.0) * 8.0;
+    let gOk = prevG.a <= -60.0 && prevG.a > -61.0 && dtG <= 0.5;
+    let gHeld = max(gNow, select(0.0, clamp(prevG.r, 0.0, 1.0), gOk) * exp(-dtG / 0.12));
+    let recomb = gHeld - gNow;
+    let shown = min(out.rgb + vec3<f32>(0.45, 0.35, 1.0) * recomb * 0.6, vec3<f32>(1.0));
+
     // Depth: ray-march hit distance (near = closer)
     let depth = select(0.0, clamp(1.0 - t / 10.0, 0.0, 1.0), hit);
-    textureStore(writeTexture, coord, out);
+    textureStore(writeTexture, coord, vec4<f32>(shown, out.a));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, out);
+    textureStore(dataTextureA, coord, vec4<f32>(gHeld, clockNow, 0.0, -60.5));
 }

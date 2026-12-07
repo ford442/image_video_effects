@@ -5,8 +5,8 @@
 //  Complexity: Very High
 //  Chunks From: particle_dreams_alpha (layer accumulation, flow noise), alpha-hdr-bloom-chain (HDR bloom, ACES tone map)
 //  Created: 2026-04-18
-//  Upgraded: 2026-10-25, 2026-12-06
-//  Ideas: energy-conserving bloom (§12.2F); hollow vortex eye; layer parallax; pupil rim
+//  Upgraded: 2026-10-25, 2026-12-06, 2026-12-07
+//  Ideas: energy-conserving bloom (§12.2F); hollow vortex eye; layer parallax; pupil rim; dream motes; six-blade bloom
 //  A packing: raw HDR rgb + exposure (C is not read)
 // ═══════════════════════════════════════════════════════════════════
 //  Particle Dreams with HDR Bloom Chain
@@ -125,7 +125,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let neighbor = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
         let neighborMax = max(neighbor.r, max(neighbor.g, neighbor.b));
         let neighborExposure = max(0.0, neighborMax - 0.88);
-        let weight = exp(-f32(i % 4) * 0.5);
+        // ── Idea: six-blade bloom. The disc is the same 16 taps; a six-fold
+        // aperture weights them. Radius still sets the reach.
+        let blade = 0.72 + 0.28 * cos(angle * 6.0);
+        let weight = exp(-f32(i % 4) * 0.5) * blade;
         bloom += neighbor * neighborExposure * weight;
         bloomWeight += neighborExposure * weight;
     }
@@ -150,6 +153,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pupilDist = length(uv - zoom_center);
     let iris = smoothstep(0.03, 0.07, pupilDist) * (1.0 - smoothstep(0.07, 0.14, pupilDist));
     hdrColor = hdrColor + chromaticColor * iris * 0.45;
+    // ── Idea: dream motes. Specks ride the layer flow clock and stay out of the pupil.
+    let moteField = noise(uv * 42.0 + vec2<f32>(time * 0.15, -time * 0.11));
+    let mote = smoothstep(0.86, 0.96, moteField);
+    let pupilOpen = smoothstep(0.02, 0.09, pupilDist);
+    hdrColor = hdrColor + vec3<f32>(1.0, 0.94, 0.82) * mote * bloomIntensity * 0.55 * pupilOpen;
 
     // Mouse bloom boost
     let mouseDist = length(uv - mousePos);

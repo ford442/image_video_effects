@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, voronoi, shatter, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-31, 2026-12-06
-//  Ideas: crown-glass bow (§12.2B); dark lead with inner rim; age patina; facet relief; bottle-green thick edge
+//  Upgraded: 2026-10-31, 2026-12-06, 2026-12-07
+//  Ideas: crown-glass bow (§12.2B); dark lead with inner rim; age patina; facet relief; bottle-green thick edge; pontil bullseye; reamy streaks
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -152,6 +152,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Shatter Strength still owns that thickness. The lead stays dark.
   let thick = smoothstep(edgeThickness * 7.0, edgeThickness * 1.5, distToEdge) * (1.0 - lead);
   color = mix(color, color * vec3<f32>(0.55, 0.78, 0.5), thick * shatterStrength * 0.7);
+
+  // ── Idea: pontil bullseye. The punty left a thicker green disc at the pane centre.
+  let bull = exp(-distToCenter * distToCenter / 0.0012) * shatterStrength;
+  color = mix(color, color * vec3<f32>(0.42, 0.58, 0.4), bull * 0.7);
+
+  // ── Idea: reamy streaks. Wavy lines in the glass, not in the sampled photo.
+  let ream = sin(dot((uv - cellCenter) * vec2<f32>(aspect, 1.0), vec2<f32>(16.0, 2.4)) + cellIndex * 2.0);
+  let reamy = smoothstep(0.55, 0.95, ream) * glassOpacity * (1.0 - lead);
+  color = color + vec3<f32>(0.55, 0.75, 0.6) * reamy * 0.18;
 
   // Mouse proximity brightens cells
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));

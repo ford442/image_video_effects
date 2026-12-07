@@ -1,7 +1,8 @@
 #include "_prelude.wgsl"
-//  Upgraded: 2026-10-17, 2026-11-22, 2026-11-29
-//  Ideas: slice drift at foreground and background speeds; focal sheet on the focus plane; light-facing rim glint (edge specular gated by the silhouette normal against the orbiting light); focal-plane iso-depth contour (the sheet traces where the swept focal plane cuts the scene); longitudinal chromatic aberration on defocused slices; focus breathing with the focal sweep
-//  A packing: display RGBA on writeTexture only
+//  Upgraded: 2026-10-17, 2026-11-22, 2026-11-29, 2026-12-07
+//  Ideas: slice drift at foreground and background speeds; focal sheet on the focus plane; light-facing rim glint (edge specular gated by the silhouette normal against the orbiting light); focal-plane iso-depth contour (the sheet traces where the swept focal plane cuts the scene); longitudinal chromatic aberration on defocused slices; focus breathing with the focal sweep; focal-scan sonar echoes (C read: per-pixel age since the swept focal plane crossed it, sub-frame exact and real-time; two fading ghost contours trail the scan line); depth-of-field dust motes (sharp on the focal plane, soft discs off it)
+//  A packing: writeTexture = ACES display RGBA (+ wake). A = state, not colour: r = seconds since the focal plane crossed this pixel (capped 1), g = frame clock
+//             (time mod 8 s), b = 0, a = -56.5 tag (C.a in (-57,-56] = ours). Nothing else reads this A.
 //  Rescue (2026-11-29): normal taps used nearest sampling at gid/res (texel boundaries), striping the relief by row and column — now integer loads; treble/mids multiplied absolute time (ring phase re-randomised on any level change) — they now offset the phase
 //  Rescue: HEAD read its light / ambient / normal / DOF / camera tunables from extraBuffer[0..4], which the engine owns
 //          (bass, mid, treble, reserved, historyHead): silence meant ambient = 0 and light = 0, so the photo was black
@@ -226,7 +227,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let specular = min(pow(max(nrm.w * 10.0, 0.0), 16.0), 1.5) * light_strength * rim;
 
     let ambient = AMBIENT;
-    let lit_color = final_color * (ambient + diffuse) + vec3<f32>(specular);
+    var lit_color = final_color * (ambient + diffuse) + vec3<f32>(specular);
+
+    // ── Idea 8: depth-of-field dust motes ─────────────────────────
+    // The zoom is a volume of air; dust in it catches the orbiting light. Three mote layers at fixed
+    // depths drift with their slice speed. A mote on the focal plane is a sharp point; off it, it opens
+    // into a faint soft disc (circle of confusion: radius grows with the focus gap, brightness falls
+    // with its area). One hashed candidate per cell per layer.
+    let aspectV = vec2<f32>(resolution.x / resolution.y, 1.0);
+    var motes = 0.0;
+    for (var m: i32 = 0; m < 3; m = m + 1) {
+        let md = 0.2 + 0.3 * f32(m);
+        let ms = mix(u.zoom_params.x, u.zoom_params.y, md);
+        let mp = (parallax_uv * (1.0 + md * 0.6) + vec2<f32>(time * ms * 0.015, time * ms * 0.006)) * aspectV * (6.0 + 4.0 * f32(m));
+        let cell = floor(mp);
+        let mh = fract(sin(vec3<f32>(dot(cell, vec2<f32>(127.1, 311.7)), dot(cell, vec2<f32>(269.5, 183.3)),
+                                     dot(cell, vec2<f32>(41.3, 97.1)) + f32(m) * 17.0)) * 43758.5453);
+        if (mh.z > 0.6) {
+            let r = 0.045 + abs(md - focal_depth) * 0.2;
+            let dm = length(mp - (cell + vec2<f32>(0.2) + 0.6 * mh.xy));
+            let k = 0.045 / r;
+            motes = motes + (1.0 - smoothstep(r * 0.6, r, dm)) * k * k;
+        }
+    }
+    lit_color = lit_color + vec3<f32>(1.0, 0.95, 0.85) * motes * 0.9 * light_strength;
 
     // Fog
     let fogged_color = calculate_fog(final_depth, lit_color);
@@ -249,6 +273,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let spectral = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.094, 4.188) + clockRings * 3.0 + time * 0.8 + mids * 2.0);
 
     let finalRGB = acesToneMap(fogged_color + spectral * (abs(clockRings) * 0.1 + clickFront * 0.25));
-    textureStore(writeTexture, vec2<u32>(global_id.xy), vec4<f32>(finalRGB, alpha));
+
+    // ── Idea 7: focal-scan sonar echoes (THE READ) ──────────────
+    // The swept focal plane is a depth scanner: Idea 4 lights where it cuts the scene NOW. Like a sonar
+    // sweep, its last positions return as fading echoes. A holds state, not colour: the age since the
+    // plane crossed this pixel and a frame clock, so everything runs in REAL time (dt from the clock).
+    // The echoes are added in display space after ACES; a still sweep, a zero C, another effect's C
+    // (tag) or a stale clock add nothing.
+    // A pixel is "crossed" when the focal plane passed its depth between last frame and this one: the
+    // sign of (depth - focal) flips against the analytic previous focal depth at the real dt. That marks
+    // a continuous band whatever the frame rate, never one stripe per frame.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtScan = fract((time - prevC.g) / 8.0) * 8.0;
+    let oursScan = prevC.a <= -56.0 && prevC.a > -57.0 && dtScan <= 0.5;
+    let focalPrev = ping_pong((zoom_time - dtScan) * u.zoom_params.x);
+    let crossed = oursScan && (final_depth - focal_depth) * (final_depth - focalPrev) <= 0.0
+                  && abs(focal_depth - focalPrev) > 1e-5;
+    // Age since the plane crossed this pixel, sub-frame exact: the crossing sits at the fraction of the
+    // step where the focal depth equalled this depth. A held age (not colour) in A.r, capped at 1 s.
+    let crossAge = dtScan * clamp(abs(final_depth - focal_depth) / max(abs(focal_depth - focalPrev), 1e-5), 0.0, 1.0);
+    let ageHeld = select(1.0, min(clamp(prevC.r, 0.0, 1.0) + dtScan, 1.0), oursScan);
+    let scanAge = select(ageHeld, crossAge, crossed);
+    // Two sonar echoes trail the live contour at fixed ages (80 ms, 160 ms), each fainter: ghost contours
+    // of where the plane just was. Moves with the sweep at any frame rate; never a filled wash.
+    let e1 = (scanAge - 0.08) / 0.016;
+    let e2 = (scanAge - 0.16) / 0.016;
+    let wake = exp(-e1 * e1) * 0.6 + exp(-e2 * e2) * 0.3;
+    let shownRGB = min(finalRGB + vec3<f32>(0.25, 0.85, 0.95) * wake * 0.25, vec3<f32>(1.0));
+    textureStore(writeTexture, vec2<u32>(global_id.xy), vec4<f32>(shownRGB, alpha));
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(scanAge, clockNow, 0.0, -56.5));
     textureStore(writeDepthTexture, vec2<u32>(global_id.xy), vec4<f32>(final_depth, 0.0, 0.0, 0.0));
 }

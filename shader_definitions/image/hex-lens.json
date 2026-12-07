@@ -3,7 +3,7 @@
   "name": "Hex Lens Interactive",
   "category": "image",
   "url": "shaders/hex-lens.wgsl",
-  "description": "Honeycomb microlenses with hexagonal bokeh, aperture diffraction starbursts and FBM warp. Each cell is a domed lenslet: Snell refraction through the cap with Cauchy per-channel dispersion fringes that grow toward the rim, a focal hot-spot at the cell centre and cos⁴ rim falloff. Luminance ACES tone map; audio-reactive rotation and shimmer.",
+  "description": "Honeycomb microlenses with hexagonal bokeh, aperture diffraction starbursts and FBM warp. Each cell is a domed lenslet: Snell refraction through the cap with Cauchy per-channel dispersion fringes that grow toward the rim, a focal hot-spot at the cell centre and cos⁴ rim falloff. Luminance ACES tone map; audio-reactive rotation and shimmer. Lenslets relax back viscoelastically after the pointer leaves, and a Shack-Hartmann spot in each cell shifts with the photo's local gradient.",
   "params": [
     {
       "id": "tile_size",
@@ -44,7 +44,8 @@
     "diffraction-patterns",
     "snell-refraction",
     "cauchy-dispersion",
-    "aces"
+    "aces",
+    "temporal"
   ],
   "tags": [
     "hex",

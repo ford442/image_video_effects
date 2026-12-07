@@ -3,9 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15, 2026-12-06
-//  Ideas: hermite noise on the existing warp; junction bulbs; hypha-axis pulse; three-tap crevice AO (§12.2E); rhizomorph cords (one line in five is a thick melanised cord with a wet rind); foxfire (steady 525 nm self-emission on the fine hyphae, slow per-hypha breathing, scaled by Glow Intensity). REPAIR: held pointer now pulls at the point on the pointer's camera ray (it was a fixed world point at z = 0, dead after a few seconds); z colour ramp is periodic (the sawtooth cut a hard blue/green seam at every plane z = 5k); Subsurface Scattering was a dead slider (max change 5/255), now wrap diffuse
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-15, 2026-12-06, 2026-12-07
+//  Ideas: hermite noise on the existing warp; junction bulbs; hypha-axis pulse; three-tap crevice AO (§12.2E); rhizomorph cords (one line in five is a thick melanised cord with a wet rind); foxfire (steady 525 nm self-emission on the fine hyphae, slow per-hypha breathing, scaled by Glow Intensity). REPAIR: held pointer now pulls at the point on the pointer's camera ray (it was a fixed world point at z = 0, dead after a few seconds); z colour ramp is periodic (the sawtooth cut a hard blue/green seam at every plane z = 5k); Subsurface Scattering was a dead slider (max change 5/255), now wrap diffuse; luciferin afterglow (C read: a hypha the treble pulse just lit keeps a fading teal glow, reprojected through the real-dt camera move, real-time 0.25 s); drifting spore dust (pale motes in the void, parallax with the camera sway)
+//  A packing: A = state, not colour: (held pulse emission E, hit distance t (999 on a miss), frame clock = time mod 8 s,
+//             tag -70.5); C reads it back (same texel for the clock, reprojected texel for E). writeTexture = ACES display
+//             RGBA (alpha = hit coverage) and depth are unchanged.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -177,6 +179,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let lineH = gLineH;
 
     var col = vec3<f32>(0.02, 0.01, 0.05);
+    var emitNow = 0.0;   // Idea 7: this pixel's hypha-axis pulse emission (0 on a miss)
 
     if (d < 0.001) {
         let n = getNormal(p);
@@ -197,6 +200,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let useY = nAbs.y < nAbs.x && nAbs.y <= nAbs.z;
         let axisCoord = select(select(p.z, p.y, useY), p.x, useX);
         let emit = pow(max(sin(axisCoord * 10.0 - u.config.x * 5.0), 0.0), 4.0) * treble * u.zoom_params.y;
+        emitNow = emit;
 
         // soft hypha weights: which tube family (and so which cord / fine hypha) owns this surface point
         let wl = exp2(-max(lineD, vec3<f32>(0.0)) * 60.0);
@@ -227,11 +231,65 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let fog = 1.0 - exp(-0.05 * t);
     col = mix(col, vec3<f32>(0.02, 0.01, 0.05), fog);
     let hit = d < 0.001;
+
+    // ── Idea 8: drifting spore dust ───────────────────────────────────
+    // A fruiting colony sheds spores: faint pale motes hang in the dark void. Two hashed screen layers whose
+    // offset follows the camera's own sway (nearer layer moves more), drifting slowly down; each layer hangs at a
+    // depth, so a mote shows over the void and over hyphae behind it, never over a nearer hypha.
+    var spores = 0.0;
+    for (var L = 0; L < 2; L = L + 1) {
+        let k = 9.0 + 7.0 * f32(L);
+        let sp = uv * k + ro.xy * (0.9 - 0.4 * f32(L)) + vec2<f32>(0.0, u.config.x * 0.04 * (1.0 + f32(L)));
+        let cellS = floor(sp);
+        let hS = hash33(vec3<f32>(cellS, 5.0 + f32(L)));
+        if (hS.z > 0.55) {
+            let dS = length(fract(sp) - vec2<f32>(0.5) - (hS.xy - vec2<f32>(0.5)) * 0.6);
+            // the layer hangs at depth 0.45 / 0.85 units: a mote shows only in front of whatever the ray hit
+            let inFront = select(1.0, smoothstep(0.25 + 0.4 * f32(L), 0.45 + 0.4 * f32(L), t), hit);
+            spores = spores + (1.0 - smoothstep(0.03, 0.1, dS)) * (0.6 + 0.4 * sin(u.config.x * 1.3 + 6.28318 * hS.x)) * inFront;
+        }
+    }
+    col = col + vec3<f32>(0.55, 0.85, 0.65) * spores * 0.35;
     let alpha = clamp(select(0.04, 0.62, hit) * (1.0 - fog * 0.45), 0.02, 1.0);
     let mapped = aces(max(col, vec3<f32>(0.0)));
     let outColor = vec4<f32>(mapped, alpha);
-    textureStore(writeTexture, vec2<i32>(id.xy), outColor);
-    textureStore(dataTextureA, vec2<i32>(id.xy), outColor);
+
+    // ── Idea 7: luciferin afterglow (THE READ) ────────────────────────
+    // The treble pulse (Idea 3) is a chemical flash: luciferin keeps glowing for a moment after the excitation front
+    // has passed. The held emission E lives in A (state, not colour). The camera flies forward, so last frame's value
+    // for this hypha point is fetched by REPROJECTING the hit into the previous camera (time - dt, dt from the frame
+    // clock that every texel of A carries), with a same-surface gate on the stored hit distance. E = max(E_now,
+    // E_prev * exp(-dt / 0.25 s)) in real time; only the deficit E - E_now glows (teal, after the tone map, on
+    // writeTexture only). Zero C, another effect's C (tag outside (-71,-70]), a stale clock, a miss or a disoccluded
+    // point hold nothing: frame 1 is HEAD. Gain < 1, clamped: bounded.
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let cSelf = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+    let dtG = fract((u.config.x - cSelf.z) / 8.0) * 8.0;
+    var eHeld = emitNow;
+    if (hit && cSelf.w <= -70.0 && cSelf.w > -71.0 && dtG <= 0.5) {
+        let tp = (u.config.x - dtG) * 0.5;
+        let roP = vec3<f32>(sin(tp) * 2.0, cos(tp * 0.5) * 2.0, tp * 2.0);
+        let cwP = normalize(vec3<f32>(sin(tp * 0.7), cos(tp * 0.3), 1.0));
+        let cuP = normalize(cross(cwP, vec3<f32>(0.0, 1.0, 0.0)));
+        let cvP = normalize(cross(cuP, cwP));
+        let q = p - roP;
+        let zq = dot(q, cwP);
+        if (zq > 0.05) {
+            let pixP = vec2<f32>(dot(q, cuP), dot(q, cvP)) / zq * resolution.y + 0.5 * resolution;
+            let ip = vec2<i32>(floor(pixP + vec2<f32>(0.5)));
+            if (all(ip >= vec2<i32>(0)) && all(vec2<f32>(ip) < resolution)) {
+                let cP = textureLoad(dataTextureC, ip, 0);
+                let distP = length(q);
+                if (cP.w <= -70.0 && cP.w > -71.0 && abs(cP.y - distP) < 0.1 * distP) {
+                    eHeld = max(emitNow, clamp(cP.x, 0.0, 4.0) * exp(-dtG / 0.25));
+                }
+            }
+        }
+    }
+    let glowTrail = clamp(eHeld - emitNow, 0.0, 2.0) * (1.0 - fog);
+    let shown = min(mapped + vec3<f32>(0.15, 0.9, 0.7) * glowTrail * 0.6, vec3<f32>(1.0));
+    textureStore(writeTexture, vec2<i32>(id.xy), vec4<f32>(shown, alpha));
+    textureStore(dataTextureA, vec2<i32>(id.xy), vec4<f32>(eHeld, select(999.0, t, hit), clockNow, -70.5));
     let depthOut = select(1.0, clamp(t / 20.0, 0.0, 1.0), hit);
     textureStore(writeDepthTexture, vec2<i32>(id.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
 }

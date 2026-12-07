@@ -2,7 +2,7 @@
   "id": "gen-quasicrystal-iridescence",
   "name": "Gen Quasicrystal Iridescence",
   "url": "shaders/gen-quasicrystal-iridescence.wgsl",
-  "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams.",
+  "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams. A pressed film now heals slowly: dragging the pointer leaves a thinned trough that climbs back from black film through the interference colours, and flat Fibonacci terraces are stepped at golden-ratio heights like an STM topograph.",
   "tags": [
     "generative",
     "quasicrystal",
@@ -16,7 +16,8 @@
     "spectral",
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

@@ -2,10 +2,11 @@
 //  Particle Dreams RGBA
 //  Category: artistic
 //  Features: rgba, alpha-trails, temporal-feedback, mouse-attraction, audio-reactive
-//  Upgraded: 2026-06-28, 2026-11-01
+//  Upgraded: 2026-06-28, 2026-11-01, 2026-12-07
 //  By: Codex
-//  Ideas (2026-11): zoom-layer ghosts reach the picture with a birth/death window (the layered colour was computed and never used); per-layer hue shift (slider z, saved as Color Shift, was multiplied by zero); depth-parallax zoom
-//  A packing: none - HEAD writes no A and reads no C. ACES display on writeTexture.
+//  Ideas (2026-11): zoom-layer ghosts reach the picture with a birth/death window (the layered colour was computed and never used); per-layer hue shift (slider z, saved as Color Shift, was multiplied by zero); depth-parallax zoom; dream motes (sparse glowing particles on a log-polar grid drift outward with the tunnel, growing as they fly); warp comet tails (C read: each mote's glow, kept in A.a, is read one 60 fps step back along its own outward flight and held with a warming per-channel lag)
+//  A packing: A.rgb = ACES display colour without the comet tails (writeTexture adds them); A.a = -38 - held mote glow (0..1),
+//             band (-39,-38] = this shader's history (zero C / other effects read as no glow). writeTexture alpha = volumetric alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -277,8 +278,49 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let _e284 = calculateVolumetricAlpha(0.5, fogDensity_1, viewDotNormal_1, normalizedWeight);
     let fog = exp(((-(baseDepth) * fogDensity_1) * 3.0));
     let fogColor = vec3<f32>(0.02, 0.05, 0.1);
-    let outColor = mix(finalColor, fogColor, (1.0 - fog));
-    textureStore(writeTexture, vec2<u32>(gid.xy), vec4<f32>(acesToneMap(max(outColor, vec3<f32>(0.0))), _e284));
+    var outColor = mix(finalColor, fogColor, (1.0 - fog));
+
+    // ── Idea 4 (2026-12-07): dream motes ──────────────────────────────────
+    // The effect is called Particle Dreams but had no particles. Sparse glowing motes sit on a
+    // log-polar grid around the zoom centre (aspect-corrected); the grid's radial coordinate scrolls
+    // at the tunnel's pace, so each mote flies outward, speeding up and growing as it goes (equal
+    // steps in log r), in front of the fog. One hash + one exp per pixel; hue follows Color Shift.
+    let ar = resolution.x / max(resolution.y, 1.0);
+    let fromC = (uv - zoom_center) * vec2<f32>(ar, 1.0);
+    let rr = max(length(fromC), 1e-4);
+    let flight = 0.25 + 0.6 * 0.5 * (u.zoom_params.x + u.zoom_params.y);   // d(log r)/dt
+    let lp = vec2<f32>((log(rr) - time * flight) * 7.0, (atan2(fromC.y, fromC.x) / 6.2831853 + 0.5) * 44.0);
+    let mc = floor(lp);
+    let mh = hash21_(mc + vec2<f32>(7.0, 113.0));
+    let mpos = mc + 0.3 + 0.4 * vec2<f32>(fract(mh * 37.1), fract(mh * 91.7));
+    let md = lp - mpos;
+    let moteGlow = step(0.86, mh) * exp(-dot(md, md) * 22.0) * smoothstep(0.03, 0.12, rr);
+    let moteHue = hueRotate(vec3<f32>(1.0, 0.82, 0.55), color_shift_eval * 3.14159265 + mh * 9.0);
+    outColor = outColor + max(moteHue, vec3<f32>(0.0)) * moteGlow * 0.9;
+    let display = acesToneMap(max(outColor, vec3<f32>(0.0)));
+
+    // ── Idea 5 (2026-12-07): warp comet tails (THE READ, §12.9 I per-channel lag) ──
+    // A mote racing out of the tunnel leaves a short comet tail. Last frame's held mote glow is
+    // read from A.a where this pixel's mote sat one 60 fps step earlier: one flight step INWARD,
+    // c + (uv - c) * exp(-flight / 60) (clamped). It is held x0.88 per frame with max(), and only
+    // the deficit (held - now) is drawn, so a mote never brightens itself; the tail warms from
+    // white-gold to amber as it fades. Only the mote field has history: the photo and the zoom
+    // layers never trail, so a still image stays sharp. Zero C or another effect's C (a outside
+    // (-39, -38]) reads as no glow; gain < 1, so the field is bounded.
+    let uvPrev = zoom_center + (uv - zoom_center) * exp(-flight / 60.0);
+    let pcoord = clamp(vec2<i32>(floor(uvPrev * resolution)), vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1));
+    let prevA = textureLoad(dataTextureC, pcoord, 0).a;
+    let prevGlow = select(0.0, -prevA - 38.0, prevA <= -38.0 && prevA > -39.0);
+    let heldGlow = max(moteGlow, min(prevGlow, 1.0) * 0.88);
+    // The tail is drawn only behind a live mote of this pixel's own log-polar cell (inward of it,
+    // within its width), so at low frame rates, where a mote jumps further than one 60 fps step,
+    // its older positions do not linger as a dotted line across the tunnel.
+    let tailMask = step(0.86, mh) * (1.0 - smoothstep(-0.05, 0.05, md.x)) * exp(-md.y * md.y * 22.0);
+    let tail = (heldGlow - moteGlow) * tailMask;
+    let tailCol = vec3<f32>(1.0, 0.86, 0.62) * mix(vec3<f32>(0.55, 0.45, 0.3), vec3<f32>(1.0), tail);
+    let shown = min(display + tailCol * tail * 1.3, vec3<f32>(1.0));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(display, -38.0 - min(heldGlow, 1.0) * 0.999));
+    textureStore(writeTexture, vec2<u32>(gid.xy), vec4<f32>(shown, _e284));
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
     return;
 }

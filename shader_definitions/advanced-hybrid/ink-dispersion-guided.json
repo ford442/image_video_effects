@@ -2,8 +2,9 @@
   "id": "ink-dispersion-guided",
   "name": "Ink Dispersion Guided",
   "url": "shaders/ink-dispersion-guided.wgsl",
-  "description": "Depth-guided edge-preserving filter combined with ink-style halftone rendering. The guided filter smooths based on depth boundaries, then the result is rendered as ink dots with paper texture. The dot pitch follows depth (near coarse, far fine) and depth discontinuities get a thin ink silhouette contour. Wet blotted dots dry with a dark coffee-ring rim (bass swells the wet spread) and ink lines wick a fibrous grey feather into the paper beside them (treble extends the reach). The halftone plate sits a fraction of a cell off the key line, and thin paper shows a warm ghost of the sheet flipped left-right.",
+  "description": "Depth-guided edge-preserving filter combined with ink-style halftone rendering. The guided filter smooths based on depth boundaries, then the result is rendered as ink dots with paper texture. The dot pitch follows depth (near coarse, far fine) and depth discontinuities get a thin ink silhouette contour. Wet blotted dots dry with a dark coffee-ring rim (bass swells the wet spread) and ink lines wick a fibrous grey feather into the paper beside them (treble extends the reach). The halftone plate sits a fraction of a cell off the key line, and thin paper shows a warm ghost of the sheet flipped left-right. Halftone dots spread into the paper with a midtone dot gain, and ink newly laid where the picture changes lands dark and wet, then dries lighter over half a second.",
   "features": [
+    "temporal",
     "advanced-hybrid",
     "depth-guided-filter",
     "ink-halftone",

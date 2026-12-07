@@ -3,11 +3,15 @@
 //  Category: generative
 //  Features: generative, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-31
+//  Upgraded: 2026-10-31, 2026-12-07
 //  Ideas: over-relaxed sphere tracing (§12.2E); gravity-well star as soft inverse-square
 //         emitter, light + in-scatter (§12.2F); march-step occlusion (promoted loop counter);
-//         two-faced sheet material (gyroid sign, fold-count analog §12.2E)
-//  A packing: ACES display RGBA (new: HEAD wrote nothing to A)
+//         two-faced sheet material (gyroid sign, fold-count analog §12.2E);
+//         phosphorescent pulse wake (C read: a passing energy pulse leaves the stardust strand glowing
+//         faint green-white, held per pixel on the same surface, fading in real time);
+//         cosmological redshift of far sheets (deep sheets drift red, near ones stay blue-cyan)
+//  A packing: A = state, not colour (nothing else reads it): (held pulse P, frame clock = time mod 8 s,
+//             depth, tag -69.5 in (-70,-69]); C reads it back. writeTexture = ACES display RGBA (unchanged packing)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -183,6 +187,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Shading
     var col = vec3<f32>(0.05, 0.0, 0.1); // Base space color
     var depth = 0.0;
+    var pulseNow = 0.0;          // Idea 5: this pixel's pulse level on the hit surface
     let star_col = vec3<f32>(1.0, 0.2, 0.8);
 
     if (hit) {
@@ -208,6 +213,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let phase_src = select(p.z, length(p - mouse_grav), grav_strength > 0.0);
         let pulse = sin(phase_src * 10.0 - u.config.x * pulse_speed * 5.0) * 0.5 + 0.5;
         let pulse_color = vec3<f32>(0.1, 0.8, 0.9) * pulse * (1.0 + bass);
+        pulseNow = pulse;
 
         // ── Idea 2: the well is a star — soft inverse-square point light + glow ──
         let to_star = mouse_grav - p;
@@ -219,6 +225,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         col = baseCol * (diff + star_on * star_att * 0.06 * star_diff) * ao + pulse_color * ao + mouse_glow;
         depth = clamp(1.0 - t / 10.0, 0.0, 1.0);
+
+        // ── Idea 6: cosmological redshift of far sheets ──
+        // Light from the deep sheets of the lattice arrives reddened; near sheets keep
+        // their blue-cyan. A depth cue along the ray (t), no extra cost.
+        col = col * mix(vec3<f32>(1.0), vec3<f32>(1.2, 0.85, 0.65), smoothstep(3.0, 8.0, t) * 0.6);
     }
 
     // Add bloom
@@ -232,7 +243,22 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col = aces_tonemap(max(col, vec3<f32>(0.0)));
     let outRGBA = vec4<f32>(col, alpha);
 
-    textureStore(writeTexture, coords, outRGBA);
-    textureStore(dataTextureA, coords, outRGBA);
+    // ── Idea 5: phosphorescent pulse wake (THE READ) ──
+    // Stardust is phosphorescent: when an energy pulse has passed along a strand, the strand keeps
+    // a faint green-white glow that fades. C holds last frame's pulse level P at this texel on the
+    // same surface (A = (P, clock, depth, tag)), so P = max(pulse, P_prev * exp(-dt / 0.4 s)) decays
+    // in REAL time. Only the deficit P - pulse (the pulse that just moved on) glows, added after the
+    // tone map on writeTexture only. A miss, a different surface (depth jump), zero C, another
+    // effect's C (tag outside (-70,-69]) or a stale clock read P_prev = 0: frame 1 is HEAD.
+    let prevP = textureLoad(dataTextureC, coords, 0);
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtP = fract((u.config.x - prevP.g) / 8.0) * 8.0;
+    let pOk = hit && prevP.a <= -69.0 && prevP.a > -70.0 && dtP <= 0.5 && abs(prevP.b - depth) < 0.02;
+    let pHeld = max(pulseNow, select(0.0, clamp(prevP.r, 0.0, 1.0), pOk) * exp(-dtP / 0.4));
+    let wake = smoothstep(0.1, 0.7, pHeld - pulseNow);
+    let shown = min(col + vec3<f32>(0.35, 0.6, 0.4) * wake * 0.35, vec3<f32>(1.0));
+
+    textureStore(writeTexture, coords, vec4<f32>(shown, alpha));
+    textureStore(dataTextureA, coords, vec4<f32>(select(0.0, pHeld, hit), clockNow, depth, -69.5));
     textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

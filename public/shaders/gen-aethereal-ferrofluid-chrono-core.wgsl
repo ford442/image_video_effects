@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
-//  Ideas: Rosensweig needle sharpening; chrono clock ring; seam-routed bioluminescence; tip bulbs on the needles; equatorial current sheet between the ticks; escapement field hand (needles stand tallest under the lit hour); strike droplet pinch-off from the lit tick; studio softbox reflections in the black fluid; labyrinth ridges along the Voronoi seams; a wetting meniscus where each tick meets the fluid
-//  A packing: ACES display RGBA, a = coverage (hit) / seam halo (background); C unread
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-07
+//  Ideas: Rosensweig needle sharpening; chrono clock ring; seam-routed bioluminescence; tip bulbs on the needles; equatorial current sheet between the ticks; escapement field hand (needles stand tallest under the lit hour); strike droplet pinch-off from the lit tick; studio softbox reflections in the black fluid; labyrinth ridges along the Voronoi seams; a wetting meniscus where each tick meets the fluid; strike-ember trail (warm C history kept as a cooling amber ember); magnetic remanence (needles under the last hour relax slowly)
+//  A packing: ACES display RGBA, a = coverage (hit) / seam halo (background); C read back as display colour (warm history only, for the ember)
 //  Fix (2026-11-28): the picture was upside down and the pointer mirrored in
 //       Generative mode.
 // ═══════════════════════════════════════════════════════════════════
@@ -139,6 +139,8 @@ struct Clock {
     hand: vec3<f32>,    // Idea 1: direction of the strongest field
     dropPos: vec3<f32>, // Idea 2: pinched-off bead
     dropRad: f32,
+    prevHand: vec3<f32>, // Idea 12: where the hand pointed before the last snap
+    remanence: f32,      // Idea 12: how much of that lobe is left
 };
 
 fn makeClock(time: f32) -> Clock {
@@ -157,6 +159,17 @@ fn makeClock(time: f32) -> Clock {
     ck.hand = vec3<f32>(cos(handAngle), 0.45, sin(handAngle)) / 1.0966;
     ck.dropPos = vec3<f32>(cos(hourAngle), 0.0, sin(hourAngle)) * dropR;
     ck.dropRad = (0.06 + mag * 0.07) * (0.5 + 0.5 * flight);
+    // ── Idea 12 (2026-12-07): magnetic remanence ────────────────────────
+    // After the snap the old hour's needles relax back over the hour instead
+    // of dropping at once (viscous relaxation of the magnetised fluid).
+    // The relaxation starts when the hand leaves an hour (snap at 0.72) and
+    // runs on into the next hour, so it is continuous across the boundary.
+    let leaving = st.z >= 0.72;
+    let age = select(st.z + 0.28, st.z - 0.72, leaving);
+    let prevAngle = select(st.x - 1.0, st.x, leaving) * TAU / 12.0;
+    ck.prevHand = vec3<f32>(cos(prevAngle), 0.45, sin(prevAngle)) / 1.0966;
+    ck.remanence = exp(-age * 3.0) * (0.55 + mag * 0.45)
+        * select(1.0 - smoothstep(0.55, 0.72, st.z), 1.0, leaving);
     return ck;
 }
 
@@ -187,7 +200,9 @@ fn map(p: vec3<f32>, time: f32, au: Audio, ck: Clock) -> MapHit {
     // The magnet is the clock's hand. Needles inside its lobe stand taller
     // and sharper, so the fluid itself keeps time.
     let facing = max(dot(p / radius, ck.hand), 0.0);
-    let lobe = facing * facing * facing * facing;
+    let facingPrev = max(dot(p / radius, ck.prevHand), 0.0);
+    let fp2 = facingPrev * facingPrev;
+    let lobe = max(facing * facing * facing * facing, fp2 * fp2 * ck.remanence);
 
     // Idea 1: Rosensweig needles — the field sharpens the rounded cell domes
     // into needles. Exponent and height grow with magnetic strength × (1 + bass).
@@ -419,9 +434,46 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         alpha = clamp(minSeamGlow * bioluminescence_intensity * 0.3, 0.0, 0.6);
     }
 
-    let display = acesToneMap(max(col, vec3<f32>(0.0)));
+    var display = acesToneMap(max(col, vec3<f32>(0.0)));
 
     let store_coord = vec2<i32>(global_id.xy);
+
+    // ── Idea 11 (2026-12-07): strike-ember trail ─────────────────────────
+    // The pinched-off droplet is a hot bead in flight: where it (or the
+    // struck tick) has just been, a cooling amber ember is left behind.
+    // A holds ACES display colour, so C is used in display space. Only warm
+    // history counts; the ember keeps HOW BRIGHT that pixel was (×0.9 per
+    // frame) and shows it in ember amber, and only where it is brighter than
+    // this frame — a static pixel can never be lifted (its ember is 0.9× its
+    // own luma), a zero C adds nothing, and a foreign C that is not warm is
+    // ignored; anything warm decays ×0.9 per frame (bounded).
+    let cMax = vec2<i32>(resolution) - vec2<i32>(1);
+    let prev = textureLoad(dataTextureC, clamp(store_coord, vec2<i32>(0), cMax), 0);
+    let LW = vec3<f32>(0.2126, 0.7152, 0.0722);
+    // The ember only lives along this hour's flight line (lit tick → furthest
+    // reach of the bead): distance from the view ray to that segment.
+    let flightDir = normalize(vec3<f32>(ck.dropPos.x, 0.0, ck.dropPos.z) + vec3<f32>(1e-5, 0.0, 0.0));
+    let w0 = ro - flightDir * 1.3;
+    let bq = dot(rd, flightDir);
+    let dq = dot(rd, w0);
+    let eq = dot(flightDir, w0);
+    let den = max(1.0 - bq * bq, 1e-4);
+    let sSeg = clamp((eq - bq * dq) / den, 0.0, 1.9);
+    let tRay = max(bq * sSeg - dq, 0.0);
+    let lineDist = length(w0 + rd * tRay - flightDir * sSeg);
+    let nearFlight = 1.0 - smoothstep(0.18, 0.45, lineDist);
+    let warm = smoothstep(0.10, 0.25, prev.r - prev.b) * step(prev.b, prev.g) * step(prev.g, prev.r) * nearFlight;
+    let emberL = dot(prev.rgb, LW) * 0.9 * warm;
+    let gain = emberL - dot(display, LW);
+    if (gain > 0.004) {
+        // ember amber, normalised to luma 1, reddening as it cools
+        let cooling = saturate(emberL * 1.6);
+        let amber = mix(vec3<f32>(1.0, 0.36, 0.08) / 0.4651, vec3<f32>(1.0, 0.62, 0.25) / 0.6823, cooling);
+        let ember = min(amber * emberL, vec3<f32>(1.0));
+        display = max(display, mix(display, ember, smoothstep(0.004, 0.06, gain)));
+        alpha = max(alpha, saturate(emberL * 1.5));
+    }
+
     textureStore(writeTexture, store_coord, vec4<f32>(display, alpha));
     textureStore(writeDepthTexture, store_coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, store_coord, vec4<f32>(display, alpha));

@@ -2,9 +2,10 @@
 //  Infinite Zoom with Möbius Transformations
 //  Category: distortion
 //  Features: mathematical, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
-//  Ideas: mouse as Möbius pole; log-polar seam wrap; conformal lattice etching (hex lattice lines carried through the Möbius map); pole-proximity chromatic stretch; zoom-level aerial recession; Möbius orbit trap (§12.2E); log branch cut; isometric circle; annulus seam
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: mouse as Möbius pole; log-polar seam wrap; conformal lattice etching (hex lattice lines carried through the Möbius map); pole-proximity chromatic stretch; zoom-level aerial recession; Möbius orbit trap (§12.2E); log branch cut; isometric circle; annulus seam; Möbius flow streaks (C read: the etched lattice and isometric circle leave a fading long-exposure trail along the flow); Möbius fixed points (the map's attracting sink and repelling source marked on screen)
+//  A packing: A.rgb = ACES display RGB without the flow streaks (writeTexture adds them); A.a = -22 - 0.49·E, E = held line
+//             strength 0..0.99 (C.a in (-22.5, -22] = ours). writeTexture alpha = HEAD's physics alpha, unchanged.
 // ═══════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -94,6 +95,13 @@ fn modular_j_invariant_approx(z: vec2<f32>) -> f32 {
 // ═══════════════════════════════════════════════════════════════
 // Utility Functions
 // ═══════════════════════════════════════════════════════════════
+
+fn complex_sqrt(w: vec2<f32>) -> vec2<f32> {
+    let r = length(w);
+    let re = sqrt(max(0.5 * (r + w.x), 0.0));
+    let im = sqrt(max(0.5 * (r - w.x), 0.0));
+    return vec2<f32>(re, select(im, -im, w.y < 0.0));
+}
 
 fn ping_pong(a: f32) -> f32 {
     return 1.0 - abs(fract(a * 0.5) * 2.0 - 1.0);
@@ -235,7 +243,8 @@ fn apply_mobius_zoom_alpha(uv: vec2<f32>, zoom_time: f32) -> vec4<f32> {
     // of the pulled-back coordinate, so the Möbius warp is visible as a bent
     // grid that keeps right angles (mids brighten the engraving).
     let ld = min(min(lattice_coord.x, 1.0 - lattice_coord.x), min(lattice_coord.y, 1.0 - lattice_coord.y));
-    let etch = (1.0 - smoothstep(0.0, 0.035, ld)) * (0.10 + mids_g * 0.25);
+    let etchLine = 1.0 - smoothstep(0.0, 0.035, ld);
+    let etch = etchLine * (0.10 + mids_g * 0.25);
     var rgb = tex_color.rgb + vec3<f32>(0.85, 0.9, 1.0) * etch;
 
     // Idea 2 — zoom-level aerial recession: each log-polar wrap level is a
@@ -257,12 +266,35 @@ fn apply_mobius_zoom_alpha(uv: vec2<f32>, zoom_time: f32) -> vec4<f32> {
     let iso = complex_abs(complex_mul(c, z0) + d);
     let isoRing = exp(-abs(iso - 1.0) * 14.0) * (0.35 + param_a);
     rgb = rgb + vec3<f32>(0.75, 0.86, 1.0) * isoRing * 0.22;
+    // Idea 10 (store): line strength of the moving overlay layer, for next frame's flow streaks.
+    // Stored with a soft, wider profile than the engraved line, so successive frames' copies
+    // overlap into one continuous streak instead of a ladder of thin repeats.
+    let lineSoft = 1.0 - smoothstep(0.0, 0.11, ld);
+    lineE = clamp(lineSoft * lineSoft + 0.5 * isoRing, 0.0, 0.99);
     // ── Idea (2026-11-30): annulus seam. The circular boundary of the log-polar tile,
     // the partner of the angular branch cut. wrappedR lives in [1, 4).
     let logWrapped = log(max(wrappedR, 1e-4));
     let seamR = min(abs(logWrapped), abs(logWrapped - log(4.0)));
     let annulusSeam = exp(-seamR * 36.0);
     rgb = mix(rgb, rgb * vec3<f32>(0.78, 0.82, 0.9), annulusSeam * 0.55);
+    // ── Idea 11 (2026-12-07): Möbius fixed points. Every Möbius map other than the identity
+    // holds one or two points still: the roots of c·z² + (d − a)·z − b = 0. At one the
+    // multiplier |f'| = |ad − bc| / |c·z + d|² is below 1 (the flow sinks into it, warm), at the
+    // other above 1 (the flow springs from it, cool). They ride the pointer pole and the
+    // rotation, and the flow streaks (Idea 10) converge on the sink and leave the source.
+    let dma = d - a;
+    let sq = complex_sqrt(complex_mul(dma, dma) + 4.0 * complex_mul(b, c));
+    let det = complex_abs(complex_mul(a, d) - complex_mul(b, c));
+    let aspect = u.config.z / max(u.config.w, 1.0);
+    for (var k = 0; k < 2; k = k + 1) {
+        let fp = complex_div(-dma + sq * (1.0 - 2.0 * f32(k)), 2.0 * c);
+        let mult = det / max(dot(complex_mul(c, fp) + d, complex_mul(c, fp) + d), 1e-4);
+        let dz = (z0 - fp) * vec2<f32>(aspect, 1.0);
+        let r = length(dz);
+        let mark = exp(-r * r * 400.0) * 0.9 + exp(-abs(r - 0.17) * 70.0) * 0.5;
+        let tint = select(vec3<f32>(0.45, 0.72, 1.0), vec3<f32>(1.0, 0.72, 0.35), mult < 1.0);
+        rgb = rgb + tint * mark * (0.8 + 0.6 * treble_g);
+    }
     tex_color = vec4<f32>(rgb, tex_color.a);
 
     // Calculate alpha with physics
@@ -276,6 +308,7 @@ var<private> cycle: f32;
 var<private> bass_g: f32;
 var<private> mids_g: f32;
 var<private> treble_g: f32;
+var<private> lineE: f32;   // Idea 10: overlay line strength at this pixel (set in apply_mobius_zoom_alpha)
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -303,8 +336,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let base_depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, transformed_uv, 0.0).r;
     let final_depth = mix(base_depth, depth_variation, 0.2);
     let pixel = vec2<i32>(global_id.xy);
-    let outColor = vec4<f32>(acesToneMap(color.rgb), color.a);
-    textureStore(writeTexture, pixel, outColor);
-    textureStore(dataTextureA, pixel, outColor);
+    let clean = acesToneMap(color.rgb);
+
+    // ── Idea 10 (2026-12-07): Möbius flow streaks (THE READ, §12.9 I motion-masked history).
+    // The etched lattice and the isometric circle are lines the Möbius flow carries across the
+    // picture; a long exposure of a moving grid draws the flow. Last frame's line strength E sits
+    // in C.a (band (-22.5, -22]; zero C, another effect's alpha and other bands read E = 0). It is
+    // held ×0.75 per frame and only the DEFICIT glows (held − now), so a line at rest adds nothing,
+    // a still photo is never blended with history, and the loop is bounded. Display space, after
+    // ACES; A keeps the streak-free colour so a streak cannot feed itself.
+    let prevC = textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0);
+    let ePrev = select(0.0, (-prevC.a - 22.0) / 0.49, prevC.a <= -22.0 && prevC.a > -22.5);
+    let eHeld = max(lineE, min(ePrev, 0.99) * 0.75);
+    let streak = (eHeld - lineE) * (0.07 + 0.12 * mids_g);
+    let shown = min(clean + vec3<f32>(0.82, 0.88, 1.0) * streak, vec3<f32>(1.0));
+
+    textureStore(writeTexture, pixel, vec4<f32>(shown, color.a));
+    textureStore(dataTextureA, pixel, vec4<f32>(clean, -22.0 - 0.49 * eHeld));
     textureStore(writeDepthTexture, pixel, vec4<f32>(final_depth, 0.0, 0.0, 0.0));
 }

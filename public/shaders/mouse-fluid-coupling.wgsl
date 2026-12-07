@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, fluid-simulation, temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-26, 2026-12-06
-//  Ideas: speed-thinning (§12.2C); Kármán street; vorticity confinement; film rim
+//  Upgraded: 2026-10-26, 2026-12-06, 2026-12-07
+//  Ideas: speed-thinning (§12.2C); Kármán street; vorticity confinement; film rim; contact line; streamwise draft
 //  A packing: raw vel.xy, packed pointer, density
 // ═══════════════════════════════════════════════════════════════════
 //  The mouse drags a viscous fluid over the image. Fluid thickness
@@ -116,6 +116,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let shedding = smoothstep(0.05, 0.22, mouseSpeed);
   vel = vel + vec2<f32>(-wakeDir.y, wakeDir.x) * streetPhase * streetMask * vortexStrength * shedding * 0.15;
 
+  // ── Idea: streamwise draft. A steady tail behind the pointer, along its heading.
+  // The street stays the cross-wake. Stir Radius scales the draft. Still when parked.
+  let draft = smoothstep(0.0, 0.02, along) * exp(-along * 1.3) * exp(-across * across * 90.0);
+  vel = vel + wakeDir * draft * mouseRadius * shedding * 0.8;
+
   // ── Idea 3: vorticity confinement ───────────────────────────────
   // The grid damps the small eddies. Curl of the stored velocity, then
   // a push along the gradient of |curl|, puts them back. Vortex Strength
@@ -179,6 +184,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let dB = loadC(pix + vec2<i32>(0, 1), dims).w;
   let dT = loadC(pix + vec2<i32>(0, -1), dims).w;
   let rim = smoothstep(0.004, 0.03, length(vec2<f32>(dR - dL, dB - dT)));
+  // ── Idea: contact line. A dark band on the inner shoulder of the rim.
+  let gradLen = length(vec2<f32>(dR - dL, dB - dT));
+  let contact = smoothstep(0.001, 0.01, gradLen) * (1.0 - smoothstep(0.02, 0.055, gradLen));
+  outColor = outColor * (1.0 - contact * (0.35 + colorShift * 0.65));
   outColor = outColor + vec3<f32>(0.75, 0.9, 1.0) * rim * colorShift * dens * 0.45;
 
   textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(vel, packMouse(mousePos), dens));

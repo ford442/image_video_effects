@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29, 2026-11-30
-//  Ideas: shepherd-ring traffic lanes around the cursor attractor; quorum-front ignition where synchronized nanite cohorts flip into amber pulse bands; Kuramoto nanite sync flashes; lattice self-assembly docking; Beer-Lambert face dust; Henyey-Greenstein backlit dust silver-lining from a hidden beacon star; flash relay across shared Voronoi faces; wind bow and lee around the cursor; nanite corona shell; docking weld; ion wake
-//  A packing: ACES display RGBA + semantic alpha (C not read)
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: shepherd-ring traffic lanes around the cursor attractor; quorum-front ignition where synchronized nanite cohorts flip into amber pulse bands; Kuramoto nanite sync flashes; lattice self-assembly docking; Beer-Lambert face dust; Henyey-Greenstein backlit dust silver-lining from a hidden beacon star; flash relay across shared Voronoi faces; wind bow and lee around the cursor; nanite corona shell; docking weld; ion wake; sync-flash afterimage (C read, per-channel lag); beacon-star occultation
+//  A packing: ACES display RGBA + semantic alpha; C read back as display colour (sync-flash afterimage)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -297,6 +297,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
         t += dt;
     }
+    // ── Idea 13 (2026-12-07): beacon-star occultation ──
+    // The HG silver lining has a source: the beacon star itself, seen along beaconDir as a small hot disc + halo.
+    // The march's own transmittance extinguishes it, so the drifting face-dust sheets occult and uncover it.
+    let beaconCos = dot(rd, beaconDir);
+    let beaconDisc = smoothstep(0.99955, 0.99985, beaconCos);
+    let beaconHalo = exp((beaconCos - 1.0) * 900.0) * 0.6;
+    col += vec3<f32>(1.0, 0.86, 0.62) * (beaconDisc * 2.5 + beaconHalo) * trans * (1.0 + bass * 0.5);
+
     // (Ray length stays HEAD's: 60 steps x <= 0.1, so t <= 6 — the march ends just past the z = 0 lattice plane.)
 
     let coverage = min(density_sum + (1.0 - trans) * 0.35, 1.0);
@@ -313,9 +321,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Alpha: accumulated nebula opacity (emission + dust) over the cosmic void, never flat 1.0
     let alpha = clamp(coverage + length(bg), 0.0, 1.0);
-    let out = vec4<f32>(acesToneMap(col * 1.1), alpha);
-
+    var disp = acesToneMap(col * 1.1);
     let coord = vec2<i32>(global_id.xy);
+
+    // ── Idea 12 (2026-12-07): sync-flash afterimage (THE READ, §12.9 I per-channel lag) ──
+    // A Kuramoto cohort flashes in a sweeping wave; each flash is a hot white-cyan core that dies in a beat. Where last
+    // frame's display colour (A = ACES display, so C is the same space) was a cyan/white flash that is now FADING
+    // (prev brighter than now), the fall is slowed per channel — red lets go first (0.60), blue last (0.92) — so the
+    // wave leaves a short blue-shifted afterimage. Output stays between now and max(prev, now): never darkens, gain < 1,
+    // and a steady or static frame (prev == now) is untouched, so nothing smears. A lead gate drops history far
+    // brighter than this frame (a foreign picture left in C after a slot switch); zero C adds nothing. Static camera,
+    // slow drift: same-pixel read. Lag is per frame (frame-rate bound).
+    let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1)), 0);
+    let prevL = dot(prevC.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let nowL = dot(disp, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let fading = smoothstep(0.004, 0.03, prevL - nowL) * (1.0 - smoothstep(0.03, 0.06, prevL - nowL));
+    let flashy = fading * smoothstep(-0.02, 0.06, prevC.b - prevC.r);
+    disp = mix(disp, max(prevC.rgb, disp), vec3<f32>(0.60, 0.82, 0.92) * flashy);
+    let out = vec4<f32>(disp, alpha);
+
     textureStore(writeTexture, coord, out);
     textureStore(writeDepthTexture, coord, vec4<f32>(hitDepth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, coord, out);

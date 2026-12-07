@@ -3,15 +3,17 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, semantic-alpha
 //  Complexity: Medium-High
-//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29
+//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29, 2026-12-07
 //  Ideas: facet tilt Fresnel + light flash; conchoidal ribs; stress-line crack branching;
 //         wedge-scaled Cauchy dispersion (§12.2F); light-piping crack halo with energy taken from the facet (§12.2F);
 //         chamfered shard edges (mirrored interior in a ground bevel, key-lit along the true wall normal);
-//         impact star at the pointer (jittered radial cracks + chord rings, each web piece refracting on its own)
+//         impact star at the pointer (jittered radial cracks + chord rings, each web piece refracting on its own);
+//         fractoluminescent afterglow (crack light that just went dark keeps glowing and cools to blue, C read);
+//         Hertzian cone crack (bright closed ring around the crushed impact point, the cone plug refracting as one piece)
 //  Fix: mouse-proximity shatter zone aspect-corrected (round on wide screens)
 //  Fix (2026-11-29): source depth sampled by uv (the depth texture is canvas-sized, textureLoad at working
 //       coords read a crop below render scale 1); crack groove now adds depth (0 = near)
-//  A packing: ACES display RGBA (C not read)
+//  A packing: ACES display RGBA (C read back as the same display colour, crack band only)
 // ═══════════════════════════════════════════════════════════════════
 //  Voronoi cell decomposition gives each fragment an independent
 //  refraction vector and chromatic offset, making the image look
@@ -219,6 +221,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let aspectV = vec2<f32>(dims.x / max(dims.y, 1.0), 1.0);
     let impact = impactStar((uv - mouse) * aspectV, max(1.0 / dims.y, 0.0011));
 
+    // ── Idea 9: Hertzian cone crack. A point load punches a cone-shaped fracture into the glass; seen
+    // face-on it is a closed ring just outside the crushed powder, and the cone plug inside it is one
+    // piece that tilts as a whole (its lookup moves together, so the ring is a refraction step too).
+    let qc = (uv - mouse) * aspectV;
+    let coneR = length(qc);
+    let conePx = max(1.0 / dims.y, 0.0011);
+    let coneRad = 0.034;
+    let coneD = abs(coneR - coneRad);
+    let coneLine = 1.0 - smoothstep(conePx * 0.4, conePx * 1.5, coneD);
+    let coneHalo = exp(-coneD / (conePx * 4.0)) * 0.45;
+    let conePlug = 1.0 - smoothstep(coneRad - conePx, coneRad + conePx, coneR);
+    let coneDir = qc / max(coneR, 1e-4);
+
     let vor = voronoi(uv * cellScale);
     let cell     = vor.cell;     // unique hash per cell
     let edgeDist = vor.edge;     // closeness to cell boundary
@@ -249,7 +264,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mirrorOff = vor.wallN * (2.0 * max(bevelW - vor.wall, 0.0) * bevelOn / cellScale);
 
     let baseUV = uv + refVec * refStr + radial * ribAmt * refStr * 0.04
-               + impact.piece * refStr * 0.55 * impact.zone - mirrorOff;
+               + impact.piece * refStr * 0.55 * impact.zone - mirrorOff
+               + vec2<f32>(0.6, -0.8) * refStr * 0.35 * conePlug;
 
     // Chromatic aberration: sample R/G/B at slightly offset UVs
     // Idea 4: wedge-scaled Cauchy dispersion (§12.2F). refVec is the facet's slope, i.e. the
@@ -348,11 +364,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let crush = 1.0 - smoothstep(0.004, 0.022, mouseDist);
     let starMask = clamp(max(impact.line, crush * 0.7 * impact.zone) * edgeGlow * 1.45, 0.0, 1.0);
     col = mix(col, crackTint * impact.glint, starMask);
+    // Idea 9 composite: the cone wall is lit on the side facing the sweeping key light
+    let coneLit = 0.55 + 0.45 * dot(coneDir, normalize(lightL.xy + vec2<f32>(1e-4, 0.0)));
+    let coneMask = clamp((coneLine + coneHalo * (1.0 - coneLine)) * coneLit * edgeGlow * 1.3, 0.0, 1.0);
+    col = mix(col, crackTint * (0.85 + 0.25 * impact.glint), coneMask);
 
     // Semantic alpha: source coverage, cracks (incl. branches) raise it
-    let alpha = clamp(a + (edgeMask + branchMask * 0.5) * 0.5 + piped * 0.1 + starMask * 0.3, 0.0, 1.0);
+    let alpha = clamp(a + (edgeMask + branchMask * 0.5) * 0.5 + piped * 0.1 + max(starMask, coneMask) * 0.3, 0.0, 1.0);
 
-    let display  = aces(clamp(col, vec3<f32>(0.0), vec3<f32>(1.5)));
+    var display  = aces(clamp(col, vec3<f32>(0.0), vec3<f32>(1.5)));
+
+    // ── Idea 8: fractoluminescent afterglow — THE C READ. Fresh fracture emits a brief blue-white
+    // glow that fades. Where last frame held bright, near-neutral crack light that is gone now (the
+    // impact star swept on with the pointer, a glint pulse dimming, bass-rescaled walls), the old
+    // line keeps glowing and cools toward blue. Gated to the crack neighbourhood, so shard interiors
+    // and a still photo stay sharp; max() cannot darken, zero C does nothing, gain < 1 per frame.
+    let prev = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0);
+    let pc = clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let pMax = max(pc.r, max(pc.g, pc.b));
+    let pMin = min(pc.r, min(pc.g, pc.b));
+    let neutral = 1.0 - smoothstep(0.08, 0.22, pMax - pMin);
+    let crackBand = max(nearCrack, 1.0 - smoothstep(0.24, 0.31, mouseDist)) * smoothstep(0.0, 0.3, edgeGlow);
+    let glowGate = smoothstep(0.55, 0.8, pMax) * neutral * crackBand;
+    display = max(display, pc * vec3<f32>(0.70, 0.82, 0.95) * glowGate);
     let outColor = vec4<f32>(display, alpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(dataTextureA, coord, outColor);

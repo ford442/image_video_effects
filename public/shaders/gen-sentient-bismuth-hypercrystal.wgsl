@@ -3,9 +3,13 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: face-local hopper ledges; twin-plane interference glints
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: face-local hopper ledges; twin-plane interference glints; fresh-cleave oxidation
+//         (C read: newly exposed crystal starts bright silver and grows its oxide film over ~1 s);
+//         synaptic ledge pulse
+//  A packing: A.rgb = ACES display RGB (unchanged); A.a = oxide clock, band (-45,-44]: hit pixels
+//         store -44 - 0.9*fract(birth/4) (birth = time the film started growing), background -44.95.
+//         writeTexture alpha = HEAD's semantic alpha, unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -195,6 +199,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     var col = vec3<f32>(0.0);
+    let pix = vec2<i32>(global_id.xy);
+
+    // ── Idea 3: fresh-cleave oxidation (THE READ) ───────────────────────
+    // Bismuth is silver when freshly cleaved; its rainbow is a growing oxide film. C holds, per
+    // pixel, when the film on the surface seen there started growing. A pixel that was background
+    // last frame is newly exposed crystal: its clock restarts. The age saturates at 2 s (re-stamped,
+    // so the 4 s wrap never fires); a zero/foreign C reads as fully oxidised = HEAD's look.
+    let prevTag = textureLoad(dataTextureC, clamp(pix, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0).a;
+    let prevIsBg = prevTag < -44.92 && prevTag > -45.0;
+    let prevIsHit = prevTag <= -44.0 && prevTag >= -44.92;
+    let tNow = fract(time / 4.0) * 4.0;
+    let prevBirth = (-44.0 - prevTag) / 0.9 * 4.0;
+    var oxideAge = 2.0;
+    if (prevIsBg) { oxideAge = 0.0; }
+    if (prevIsHit) { oxideAge = min(fract((tNow - prevBirth) / 4.0 + 1.0) * 4.0, 2.0); }
+    let oxide = smoothstep(0.0, 0.9, oxideAge);
+    let fresh = 1.0 - smoothstep(0.0, 0.5, oxide);
 
     if (hit) {
         let n = getNormal(p, time, audio_val, mouse_pos);
@@ -215,7 +236,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let film_thickness = ndotv * 0.55 + facetTerm + hopperBand
             + audio_val * 0.25 + sin(p.x * 2.0 + p.y * 3.0 + p.z * 1.5 + time) * 0.1
             + clamp(hitD, -0.05, 0.05) * 0.02;
-        let irid_col = palette(film_thickness * iridescence_strength);
+        // Thin film on young metal: thickness (and so the interference order) grows with oxide.
+        let irid_col = palette(film_thickness * (0.25 + 0.75 * oxide) * iridescence_strength);
 
         // Fresnel
         let fresnel = pow(1.0 - max(dot(n, v), 0.0), 5.0);
@@ -247,6 +269,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let twin_film = palette((film_thickness + 0.28) * iridescence_strength);
         col += twin_film * twin * (0.18 + 0.45 * fresnel + 0.35 * spec);
 
+        // Idea 3 (cont.): bare metal shows through where the film has not grown yet.
+        let bareMetal = vec3<f32>(0.86, 0.80, 0.82) * (diff + amb + 0.25) + vec3<f32>(1.2) * spec;
+        col = mix(col, bareMetal, fresh * 0.85);
+
+        // ── Idea 4: synaptic ledge pulse ─────────────────────────────────
+        // The "sentient" crystal fires: a gold pulse runs outward ledge ring by ledge ring, each
+        // hopper step lighting just after the one inside it; bass (gated by Audio React) drives it.
+        let ringIdx = floor(max(abs(face.x), abs(face.y)) * 4.0);
+        let pulse = exp(-10.0 * fract(0.6 * time - 0.22 * ringIdx));
+        col += vec3<f32>(1.0, 0.78, 0.38) * ledge * pulse * 0.6
+             * (0.5 + 0.8 * plasmaBuffer[0].x * audio_react);
+
         // Fake SSS or ambient occlusion based on step count
         let ao = 1.0 - f32(steps_taken) / f32(MAX_STEPS);
         col *= ao;
@@ -272,8 +306,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(select(0.12, 0.42, hit) + luma * 0.45 + f32(hit) * 0.15, 0.08, 0.96);
     let depth = select(0.0, clamp(1.0 - dO / MAX_DIST, 0.0, 1.0), hit);
     let outCol = vec4<f32>(col, alpha);
-    let pix = vec2<i32>(global_id.xy);
     textureStore(writeTexture, pix, outCol);
     textureStore(writeDepthTexture, pix, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, pix, outCol);
+    // Idea 3 clock: a surviving hit keeps its birth (re-stamped once past 2 s); a new hit starts now.
+    let birth = fract((tNow - oxideAge) / 4.0 + 1.0) * 4.0;
+    let tag = select(-44.95, -44.0 - 0.9 * fract(birth / 4.0), hit);
+    textureStore(dataTextureA, pix, vec4<f32>(col, tag));
 }

@@ -6,9 +6,10 @@
 //  Complexity: High
 //  Upgrades: canonical math, branchless band mixing, textureLoad depth,
 //            domain-warped FBM displacement, audio-reactive color palette
-//  Upgraded: 2026-11-09, 2026-11-29
-//  Ideas: band-seam ghost echo; warp-stretched scanline pitch; scan-head trailing phosphor wake; horizontal blanking; aperture grille on the lit crest
-//  A packing: ACES display RGBA (C not read)
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-12-07
+//  Ideas: band-seam ghost echo; warp-stretched scanline pitch; scan-head trailing phosphor wake; horizontal blanking; aperture grille on the lit crest; P22 phosphor decay of torn lines (C read: where a jittered line was, its phosphor keeps glowing, red longest, blue shortest, in real time); beam-current spot growth (bright lines fatten, dark lines thin)
+//  A packing: A = phosphor state, not colour: rgb = held torn picture H (display, trace-free), a = -62 - 0.99*fract(t/8)
+//             (band (-63,-62] tag + frame clock); C reads it back (Idea 6). writeTexture = display RGBA + alpha as before.
 
 #include "_prelude.wgsl"
 
@@ -126,7 +127,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let roll = time * mix(0.2, 2.5, chromaticMix);
   let linePhase = (warped.y + roll + fbmPerturb) * lines;
   let scan = sin(linePhase) * 0.5 + 0.5;
-  let scanBoost = 0.65 + 0.75 * scan;
 
   // Branchless 3-band weights
   let bandT = uv01.y * 3.0;
@@ -186,8 +186,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ghostUV = warped + totalOffset + vec2<f32>(ghostShift * 2.5 + sign(ghostShift) * 0.004 * scanIntensity, 0.0);
   let ghost = textureSampleLevel(readTexture, u_sampler, ghostUV, 0.0).rgb;
 
+  let pic = mix(vec3<f32>(r, g, b), ghost, seamW * 0.42 * (0.4 + scanIntensity));
+
+  // ── Idea 7: beam-current spot growth ───────────────────────────
+  // The beam spot grows with beam current: in the highlights the scanline
+  // crests fatten and the gaps close, in the shadows the lines stay thin.
+  let picL = clamp(luma(pic), 0.0, 1.0);
+  let spotScan = pow(scan, mix(3.0, 0.3, picL));
+  let scanBoost = 0.65 + 0.75 * mix(scan, spotScan, scanIntensity);
+
   // HDR scan processing
-  var color = toLinear(mix(vec3<f32>(r, g, b), ghost, seamW * 0.42 * (0.4 + scanIntensity))) * scanBoost;
+  var color = toLinear(pic) * scanBoost;
   color = color * (1.0 + headWake * 0.45 * scanIntensity * (1.0 + bass * 0.5));
 
   // Film grain
@@ -242,8 +251,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let effectStrength = scanIntensity + bandDistort * 0.3 + length(totalOffset) * 10.0;
   let alpha = saturate(effectStrength);
 
-  let outC = vec4<f32>(toSrgb(color), alpha);
+  // ── Idea 6: P22 phosphor decay of torn lines (THE READ) ──────────
+  // When a line jitters or tears sideways, the phosphor where the picture
+  // WAS keeps glowing for tens of ms (P22: red slowest, blue fastest; tau 0.2 / 0.15 / 0.06 s). C holds
+  // last frame's held torn picture H (trace-free) and a frame clock in the
+  // band tag, so the decay runs in real time. Only the deficit H - picture
+  // glows, after the tone map: a still picture adds nothing, a zero / foreign
+  // C (tag outside (-63,-62]) or a stale clock starts from the picture now.
+  let prevP = textureLoad(dataTextureC, pixel, 0);
+  let clockNow = fract(time / 8.0);
+  let clockPrev = (-62.0 - prevP.a) / 0.99;
+  let dtP = fract(clockNow - clockPrev + 1.0) * 8.0;
+  let pOk = prevP.a <= -62.0 && prevP.a > -63.0 && dtP > 0.0 && dtP <= 0.5;
+  let picD = clamp(pic, vec3<f32>(0.0), vec3<f32>(1.0));
+  let decayP = exp(-vec3<f32>(dtP) / vec3<f32>(0.2, 0.15, 0.06));
+  let heldP = select(picD, max(picD, clamp(prevP.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * decayP), pOk);
+  let deficit = heldP - picD;
+  let glowP = smoothstep(vec3<f32>(0.01), vec3<f32>(0.12), deficit) * deficit;
+  let phosphor = glowP * vec3<f32>(1.0, 0.85, 0.7) * (1.0 + 1.5 * scanIntensity) * (0.55 + 0.45 * vignette);
+
+  let outC = vec4<f32>(min(toSrgb(color) + phosphor, vec3<f32>(1.0)), alpha);
   textureStore(writeTexture, pixel, outC);
-  textureStore(dataTextureA, pixel, outC);
+  textureStore(dataTextureA, pixel, vec4<f32>(heldP, -62.0 - 0.99 * clockNow));
   textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
