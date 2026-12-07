@@ -35,7 +35,13 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunks 1–3 (#1786, #1787, #1788): merged into main 2026-12-07
 - chunk 4: PR open #1790 (opus/cload-sweep-4); gates: rg 17/17 ≥1; precommit 17/17; naga-wasm 17/17; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11; ledger 17; vitest 2215; tc 0; lint 0/100; build OK
   coordinator fixes: origami real-time fade (A.b clock); temporal-rgb-ghost halo 4->2 taps (1.33/1.36 -> 1.24)
-- next action: chunk 5 (LIST rows 91+, next 20 eligible) from fresh origin/main as opus/cload-sweep-5
+- chunk 4 MISSED rows 91–93 (frozen as chunk 4): gen-radiant-chrono-glass-nautilus, ink-dispersion-guided, scan-distort-gpt52.
+  Added to #1790 (branch merged origin/main 74a15b1 first). Forks c4f10 (nautilus, ink; bands (-61,-60]/(-62,-61]) and
+  c4f11 (scan-distort; (-63,-62]) launched; addendum in chunk-4/COMMON.md; defs <S>/chunk4x-defs.txt; HEAD copies in headsrc4.
+  After they report: commit, coordinator review (coord4x), gates, PR retitle to files 61–80 of 267, LIST rows 91–93.
+- chunk 5 prepared (rows 94–114, 20 files, files 81–100): <S>/chunk5.txt, chunk5-defs.txt (galaxy → galaxy-sim.json),
+  headsrc5/ from origin/main 74a15b1, <S>/COMMON5.md draft (bands (-65,-64]..(-84,-83]). Branch opus/cload-sweep-5 not yet created.
+- next action: finish chunk-4 extras, then branch opus/cload-sweep-5 from fresh origin/main, copy COMMON5 → chunk-5/COMMON.md, launch c5f1–c5f10
 
 ## Chunk 1 per-file status
 | file | fork | status |

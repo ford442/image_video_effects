@@ -130,3 +130,16 @@ lockfile, shared generated files: shader lists, search index, reports/, src/cont
 Per file: C-read idea (+ coord form, packing space), other idea(s), rescues (with HEAD proof), A packing, diff-vs-HEAD px %, meanL
 before→after, frame N vs N-1 behaviour, zero-C/SEEDC result, T0=600+loud result, timing ratio (+control), gates 4/4, open calls.
 Or: "excluded — no native read: <why>".
+
+## ADDENDUM — chunk 4 extras (LIST rows 91–93; missed in the first pass, added to PR #1790)
+The branch `opus/cload-sweep-4` now contains origin/main (merged; chunks 1–3 merged). HEAD copies of these three are from
+that main, in `<S>/headsrc4/` (+ `copy-` controls). Defaults: `<S>/chunk4x-defs.txt`.
+| fork | files | A.a bands (one per file) | scratch dir |
+|---|---|---|---|
+| f10 | gen-radiant-chrono-glass-nautilus, ink-dispersion-guided | (-61,-60] / (-62,-61] | `<S>/c4f10/` |
+| f11 | scan-distort-gpt52 | (-63,-62] | `<S>/c4f11/` |
+- ink-dispersion-guided was upgraded on main on 2026-12-06 (cursor/batch-71): keep every one of those ideas verbatim.
+- Lesson from the chunk-4 coordinator review: per-frame holds (×0.8) gave six stepped ghost copies at the 10 fps step
+  (origami, 37.5 % px). Use a frame clock in a spare A channel + exp(-dt/τ) wherever a channel is free; pick τ so the
+  10 fps step still shows the idea (τ = 0.0747 s, the exact ×0.8@60, vanished at 10 fps; 0.12 s worked).
+- Cost: the coordinator trimmed a 4-tap ring to 2 taps to get from 1.33x to 1.24x. Budget ≤ 1.25x on your own timing.
