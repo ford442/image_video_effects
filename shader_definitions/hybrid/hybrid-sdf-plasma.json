@@ -2,7 +2,7 @@
   "id": "hybrid-sdf-plasma",
   "name": "Hybrid SDF Plasma Field",
   "url": "shaders/hybrid-sdf-plasma.wgsl",
-  "description": "Sobel ink outlines and a 45-degree halftone screen over a posterized photo, with paper-tooth ink and a pointer spotlight. Updated 2026-11-22: the black key plate (outlines and dots) now prints slightly off the colour plate, dots get a denser ink rim, and posterize spans the full range so highlights reach paper white. Updated 2026-12-06: dots slur into short ovals along the paper-feed direction (bass shakes the press harder) and the key plate prints lighter just below heavy dark areas, like press ghosting (mid deepens it)",
+  "description": "Sobel ink outlines and a 45-degree halftone screen over a posterized photo, with paper-tooth ink and a pointer spotlight. Updated 2026-11-22: the black key plate (outlines and dots) now prints slightly off the colour plate, dots get a denser ink rim, and posterize spans the full range so highlights reach paper white. Updated 2026-12-06: dots slur into short ovals along the paper-feed direction (bass shakes the press harder) and the key plate prints lighter just below heavy dark areas, like press ghosting (mid deepens it). A fainter second hit of each dot sits down the feed, and wet highlights pick up static scum. Paper grain no longer crawls with uptime.",
   "features": [
     "hybrid",
     "ink-edge",

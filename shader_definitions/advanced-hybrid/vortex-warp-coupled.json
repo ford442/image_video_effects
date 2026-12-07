@@ -2,7 +2,7 @@
   "id": "vortex-warp-coupled",
   "name": "Vortex Warp Coupled",
   "url": "shaders/vortex-warp-coupled.wgsl",
-  "description": "Cursor twirl coupled to a viscous dye/velocity field: motion dye wake, vorticity confinement, dye meniscus lens. Rankine funnel depression shades and magnifies the core (bass deepens it); azimuthal streamline smear along the rotation (mids lengthen it).",
+  "description": "Cursor twirl coupled to a viscous dye/velocity field: motion dye wake, vorticity confinement, dye meniscus lens. Rankine funnel depression shades and magnifies the core (bass deepens it); azimuthal streamline smear along the rotation (mids lengthen it). The shear at the funnel rim rolls into Kelvin-Helmholtz scallops, and thicker dye veers the photo carry off the surface current. Display is ACES; the stored field stays velocity and dye.",
   "tags": [
     "vortex-warp",
     "fluid-simulation",
@@ -14,7 +14,8 @@
     "fluid-simulation",
     "mouse-driven",
     "temporal",
-    "audio-reactive"
+    "audio-reactive",
+    "upgraded-rgba"
   ],
   "params": [
     {
