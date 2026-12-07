@@ -23,7 +23,13 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   brightness gate compares C with the current frame (crystal-refraction / neuro-lace pattern)
 - chunk 3: branch opus/cload-sweep-3 from origin/main acb0cb2 (LIST rows 51–70); COMMON in chunk-3/; HEAD copies in <S>/headsrc3/;
   forks c3f1–c3f10 launched (2 files each, A.a free bands per fork listed in chunk-3/COMMON.md)
-- next action: wait for chunk-3 forks; commit each pair on arrival; then coordinator review (coord3/)
+- chunk 3: PR #1788 open (opus/cload-sweep-3) — 20 gated; review in chunk-3/COORDINATOR_REVIEW.md; timing all ≤1.26
+  coordinator fixes: hyperbolic-dreamweaver-julia read rewritten (generic body mix -> dream-thread afterimage); pixel-explode band -> (-41,-40]
+- A.a bands used in chunk 3: (-21,-20] f1 (tesseract -20..-20.49, neon -20.5..-20.99), (-23,-22] f2, (-25,-24] f3, (-27,-26] f4,
+  (-29,-28] f5 loom, (-31,-30] f6, (-33,-32] f7 dispersion, (-35,-34] f8, (-37,-36] f9 bismuth (A.w), (-39,-38] particle_dreams, (-41,-40] pixel-explode
+  -> chunk 4 forks: use (-43,-42] .. (-61,-60] (two per fork pair: fork N gets (-41-2N, -40-2N]) or split a band in halves per file
+- LESSON (chunk 3): the loom's real-time decay (frame clock in a spare A channel) beats per-frame k when a channel is free
+- next action: chunk 4 (LIST rows 71–90) from fresh origin/main as opus/cload-sweep-4
 
 ## Chunk 1 per-file status
 | file | fork | status |

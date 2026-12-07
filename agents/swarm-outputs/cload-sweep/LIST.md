@@ -56,26 +56,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 48 | gen-koch-snowflake-storm.wgsl | 316 | generative | 2 | PR open | #1787 |
 | 49 | temporal-frequency-decomposition.wgsl | 315 | post-processing | 2 | PR open | #1787 |
 | 50 | conv-structure-tensor-flow.wgsl | 315 | image | 2 | PR open | #1787 |
-| 51 | tesseract-fold.wgsl | 314 | image | 3 | todo | |
-| 52 | gen-neon-plasma-chrono-bloom.wgsl | 314 | generative | 3 | todo | |
-| 53 | infinite-zoom.wgsl | 310 | distortion | 3 | todo | |
-| 54 | gen-acoustic-obsidian-resonator.wgsl | 309 | generative | 3 | todo | |
-| 55 | hybrid-spectral-decomposed.wgsl | 308 | advanced-hybrid | 3 | todo | |
-| 56 | gen-prismatic-quantum-glass-chrysalis-engine.wgsl | 308 | generative | 3 | todo | |
-| 57 | neural-raymarcher.wgsl | 306 | advanced-hybrid | 3 | todo | |
-| 58 | gen-raptor-mini-flow.wgsl | 304 | advanced-hybrid | 3 | todo | |
-| 59 | chromatic-focus.wgsl | 304 | artistic | 3 | todo | |
-| 60 | gen-luminescent-singularity-loom.wgsl | 303 | generative | 3 | todo | |
-| 61 | audio-voronoi-gabor.wgsl | 301 | advanced-hybrid | 3 | todo | |
-| 62 | magnetic-chroma.wgsl | 298 | image | 3 | todo | |
-| 63 | audio-reactive-rgb-dispersion.wgsl | 297 | post-processing | 3 | todo | |
-| 64 | voronoi-dynamics.wgsl | 296 | artistic | 3 | todo | |
-| 65 | spatio-temporal-3d-conv.wgsl | 295 | post-processing | 3 | todo | |
-| 66 | hyperbolic-dreamweaver-julia.wgsl | 292 | advanced-hybrid | 3 | todo | |
-| 67 | gen-bismuth-quantum-reef.wgsl | 286 | generative | 3 | todo | |
-| 68 | audio-reactive-pyramid.wgsl | 285 | post-processing | 3 | todo | |
-| 69 | particle_dreams_alpha.wgsl | 284 | artistic | 3 | todo | |
-| 70 | pixel-explode.wgsl | 282 | interactive-mouse | 3 | todo | |
+| 51 | tesseract-fold.wgsl | 314 | image | 3 | PR open | #1788 |
+| 52 | gen-neon-plasma-chrono-bloom.wgsl | 314 | generative | 3 | PR open | #1788 |
+| 53 | infinite-zoom.wgsl | 310 | distortion | 3 | PR open | #1788 |
+| 54 | gen-acoustic-obsidian-resonator.wgsl | 309 | generative | 3 | PR open | #1788 |
+| 55 | hybrid-spectral-decomposed.wgsl | 308 | advanced-hybrid | 3 | PR open | #1788 |
+| 56 | gen-prismatic-quantum-glass-chrysalis-engine.wgsl | 308 | generative | 3 | PR open | #1788 |
+| 57 | neural-raymarcher.wgsl | 306 | advanced-hybrid | 3 | PR open | #1788 |
+| 58 | gen-raptor-mini-flow.wgsl | 304 | advanced-hybrid | 3 | PR open | #1788 |
+| 59 | chromatic-focus.wgsl | 304 | artistic | 3 | PR open | #1788 |
+| 60 | gen-luminescent-singularity-loom.wgsl | 303 | generative | 3 | PR open | #1788 |
+| 61 | audio-voronoi-gabor.wgsl | 301 | advanced-hybrid | 3 | PR open | #1788 |
+| 62 | magnetic-chroma.wgsl | 298 | image | 3 | PR open | #1788 |
+| 63 | audio-reactive-rgb-dispersion.wgsl | 297 | post-processing | 3 | PR open | #1788 |
+| 64 | voronoi-dynamics.wgsl | 296 | artistic | 3 | PR open | #1788 |
+| 65 | spatio-temporal-3d-conv.wgsl | 295 | post-processing | 3 | PR open | #1788 |
+| 66 | hyperbolic-dreamweaver-julia.wgsl | 292 | advanced-hybrid | 3 | PR open | #1788 |
+| 67 | gen-bismuth-quantum-reef.wgsl | 286 | generative | 3 | PR open | #1788 |
+| 68 | audio-reactive-pyramid.wgsl | 285 | post-processing | 3 | PR open | #1788 |
+| 69 | particle_dreams_alpha.wgsl | 284 | artistic | 3 | PR open | #1788 |
+| 70 | pixel-explode.wgsl | 282 | interactive-mouse | 3 | PR open | #1788 |
 | 71 | radial-rgb.wgsl | 281 | distortion | 4 | todo | |
 | 72 | quantum-foam-pass1.wgsl | 280 | simulation | — | excluded — intermediate pass: Tier-B pass 1/3 of quantum-foam (nextShader quantum-foam-pass2) | |
 | 73 | gen-neuro-kinetic-bloom.wgsl | 280 | generative | 4 | todo | |
