@@ -7,9 +7,10 @@
 //  Complexity: High
 //  Chunks From: chromatic-focus
 //  Created: 2026-05-31
-//  Upgraded: 2026-10-05, 2026-11-01
-//  Ideas: highlight bokeh discs with rim ring; cat's-eye vignetting; bokeh fringing (longitudinal CA); depth-driven circle of confusion; spherical-aberration rim bias
-//  A packing: mask (focusMask, blurMask, spectralSpread*40, alpha) — no reader
+//  Upgraded: 2026-10-05, 2026-11-01, 2026-12-07
+//  Ideas: highlight bokeh discs with rim ring; cat's-eye vignetting; bokeh fringing (longitudinal CA); depth-driven circle of confusion; spherical-aberration rim bias; rack-focus lag (C read: the displayed focus mask kept in A.x pulls toward the new subject over a few frames, §12.9 I motion-masked); Petzval swirl (off-axis bokeh squeezed radially into a swirl round the frame centre)
+//  A packing: mask (displayed rack-lagged focusMask, its blurMask, spectralSpread*40, alpha); C read back as that mask record
+//             (z = this frame's spectralSpread*40 and w in HEAD's alpha range validate it) — no other reader
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -135,7 +136,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let centered = (uv - mouse) * vec2<f32>(aspect, 1.0);
   let dist = length(centered);
-  let focusMask = 1.0 - smoothstep(focusRadius, focusRadius + 0.12, dist);
+  let focusTarget = 1.0 - smoothstep(focusRadius, focusRadius + 0.12, dist);
+
+  // ── Idea 6 (2026-12-07): rack-focus lag (THE READ, §12.9 I motion-masked history) ──
+  // A real lens cannot jump focus: when the subject changes (the cursor moves, bass breathes the
+  // focus radius) the focus pulls over a few frames, the old subject softening as the new one
+  // sharpens. C.x is last frame's DISPLAYED focus mask (A is a mask record, not colour); it moves
+  // 22 % of the way to this frame's target per frame (~0.2 s to settle at 60 fps). With a still
+  // cursor the steady state is exactly the target, so a still photo stays as sharp as HEAD.
+  // History counts only when C.z equals this frame's spectralSpread*40 (f16-tolerant) and C.w lies
+  // in HEAD's alpha range: a zero C (first frame, slot switch) or another effect's picture is
+  // ignored and the target is used at once — no fade-in. Convex mix of two [0,1] masks: bounded.
+  let prevMask = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+  let maskValid = abs(prevMask.z - spectralSpread * 40.0) < 0.002 && prevMask.w > 0.059 && prevMask.w < 0.981;
+  let focusMask = select(focusTarget, mix(clamp(prevMask.x, 0.0, 1.0), focusTarget, 0.22), maskValid);
   let blurMask = 1.0 - focusMask;
   let t = time * animSpeed;
 
@@ -167,6 +181,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // highlights dominate and bloom into discs, and a second rim ring of 6 taps
   // sits at the aperture edge (coord 1.0) with rim brightening (soap-bubble).
   let blurRadius = aperture * (1.0 + blurMask * 2.0) * cocScale;
+
+  // ── Idea 7 (2026-12-07): Petzval swirl ──
+  // A Petzval portrait lens has strong field curvature and astigmatism: off axis the bokeh disc is
+  // squeezed along the radius from the frame centre, so the out-of-focus background swirls round
+  // the middle of the frame. Each tap offset keeps its tangential part and loses up to 55 % of its
+  // radial part (aspect-corrected), growing from the centre outwards.
+  let fromCentre = (uv - vec2<f32>(0.5)) * vec2<f32>(aspect, 1.0);
+  let rCentre = length(fromCentre);
+  let radialDir = fromCentre / max(rCentre, 1e-4);
+  let petzval = 0.55 * smoothstep(0.1, 0.7, rCentre) * blurMask;
+  let radialDirUv = radialDir / vec2<f32>(aspect, 1.0);
   let angleStep = 6.28318 / 6.0;
   var coreAccum = vec3<f32>(0.0);
   var coreWeight = 0.0;
@@ -177,7 +202,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ringCoord = select(0.667, 1.0, isRim);
     let angle = f32(i % 6) * angleStep + t * 0.7 + select(0.0, angleStep * 0.5, isRim);
     let dir = vec2<f32>(cos(angle), sin(angle));
-    let c = sampleColor(uv + dir * blurRadius * ringCoord * 1.5);
+    let tapOff = dir * blurRadius * ringCoord * 1.5;
+    // Idea 7: remove part of the tap's radial component (uv space; aspect-corrected direction)
+    let radialPart = dot(tapOff * vec2<f32>(aspect, 1.0), radialDir);
+    let c = sampleColor(uv + tapOff - radialDirUv * radialPart * petzval);
     let tapLuma = dot(c, vec3<f32>(0.299, 0.587, 0.114));
     // Idea 1: highlight weighting (~1 for mid-tones, up to 7 for highlights)
     var w = 1.0 + 6.0 * pow(clamp(tapLuma, 0.0, 1.0), 4.0) * blurMask;

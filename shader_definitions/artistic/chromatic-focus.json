@@ -3,7 +3,7 @@
   "name": "Chromatic Focus",
   "category": "artistic",
   "url": "shaders/chromatic-focus.wgsl",
-  "description": "Breathing spectral focus keeps the cursor region crisp while the outer image blooms into chromatic bokeh. The circle of confusion grows with the depth gap to the cursor's focus plane, discs go bright-edged behind it and soft in front, highlights swell into rimmed cat's-eye discs, and fringes are keyed to depth. OkLab split-tone, thin-film halo, ACES.",
+  "description": "Breathing spectral focus keeps the cursor region crisp while the outer image blooms into chromatic bokeh. The circle of confusion grows with the depth gap to the cursor's focus plane, discs go bright-edged behind it and soft in front, highlights swell into rimmed cat's-eye discs, and fringes are keyed to depth. OkLab split-tone, thin-film halo, ACES. Focus racks rather than jumps: when the cursor or the bass moves the focus, last frame's focus mask pulls toward the new subject over a few frames, and off-axis bokeh swirls round the frame centre like an old Petzval portrait lens.",
   "features": [
     "mouse-driven",
     "audio-reactive",
@@ -13,7 +13,8 @@
     "split-tone",
     "aces-tone-map",
     "volumetric-haze",
-    "iridescent-halo"
+    "iridescent-halo",
+    "temporal"
   ],
   "tags": [
     "focus",
