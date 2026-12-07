@@ -2,6 +2,7 @@
   "id": "gravity-lens",
   "name": "Gravity Lens",
   "url": "shaders/gravity-lens.wgsl",
+  "description": "Light from a moving picture reaches the inverted counter-image inside the Einstein ring a moment late, so that image lags behind, and the spinning hole's shadow flattens into a D on the side whose glow is brighter.",
   "params": [
     {
       "id": "mass",
@@ -36,7 +37,8 @@
     "mouse-driven",
     "audio-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",
