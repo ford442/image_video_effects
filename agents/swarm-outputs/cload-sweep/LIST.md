@@ -16,26 +16,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 8 | parallax_depth_layers.wgsl | 433 | artistic | — | excluded — open PR #1785 (opus/batch-43) | |
 | 9 | gen-quantum-mycelial-neural-web.wgsl | 431 | generative | — | excluded — open PR #1785 (opus/batch-43) | |
 | 10 | gen-sentient-quantum-chrono-leviathan-moth.wgsl | 430 | generative | — | excluded — open PR #1785 (opus/batch-43) | |
-| 11 | gen-aethereal-ferrofluid-chrono-core.wgsl | 428 | generative | 1 | todo | |
-| 12 | fabric-zipper.wgsl | 377 | interactive-mouse | 1 | todo | |
-| 13 | complex-exponent-warp.wgsl | 376 | distortion | 1 | todo | |
-| 14 | gen-cyber-organic-void-mycelium-pulsar.wgsl | 374 | generative | 1 | todo | |
-| 15 | gen-photonic-crystal-brain.wgsl | 372 | generative | 1 | todo | |
-| 16 | gen-crystalline-nebula-weaver-forge.wgsl | 372 | generative | 1 | todo | |
-| 17 | gen-astral-plasma-accretion-forge.wgsl | 370 | generative | 1 | todo | |
-| 18 | gen-stellar-plasma-ouroboros.wgsl | 368 | generative | 1 | todo | |
-| 19 | soft-vignette-bloom.wgsl | 367 | post-processing | 1 | todo | |
-| 20 | crystalline-shatter.wgsl | 365 | image | 1 | todo | |
-| 21 | gen-magnetic-storm.wgsl | 354 | generative | 1 | todo | |
-| 22 | vhs-chroma-bleed.wgsl | 353 | image | 1 | todo | |
-| 23 | gen-fractal-neuro-mycelium-lattice.wgsl | 353 | generative | 1 | todo | |
-| 24 | tornado-vortex.wgsl | 352 | generative | 1 | todo | |
-| 25 | neural-raymarcher-gabor.wgsl | 352 | advanced-hybrid | 1 | todo | |
-| 26 | poincare-tile.wgsl | 351 | artistic | 1 | todo | |
-| 27 | gen-singularity-forge-blackbody.wgsl | 348 | advanced-hybrid | 1 | todo | |
-| 28 | gen-radiant-quantum-crystalline-forge.wgsl | 348 | generative | 1 | todo | |
-| 29 | gen-biomechanical-hive-julia.wgsl | 344 | advanced-hybrid | 1 | todo | |
-| 30 | spec-cooperative-edge-linking.wgsl | 343 | image | 1 | todo | |
+| 11 | gen-aethereal-ferrofluid-chrono-core.wgsl | 428 | generative | 1 | PR open | #1786 |
+| 12 | fabric-zipper.wgsl | 377 | interactive-mouse | 1 | PR open | #1786 |
+| 13 | complex-exponent-warp.wgsl | 376 | distortion | 1 | PR open | #1786 |
+| 14 | gen-cyber-organic-void-mycelium-pulsar.wgsl | 374 | generative | 1 | PR open | #1786 |
+| 15 | gen-photonic-crystal-brain.wgsl | 372 | generative | 1 | PR open | #1786 |
+| 16 | gen-crystalline-nebula-weaver-forge.wgsl | 372 | generative | 1 | PR open | #1786 |
+| 17 | gen-astral-plasma-accretion-forge.wgsl | 370 | generative | 1 | PR open | #1786 |
+| 18 | gen-stellar-plasma-ouroboros.wgsl | 368 | generative | 1 | PR open | #1786 |
+| 19 | soft-vignette-bloom.wgsl | 367 | post-processing | 1 | PR open | #1786 |
+| 20 | crystalline-shatter.wgsl | 365 | image | 1 | PR open | #1786 |
+| 21 | gen-magnetic-storm.wgsl | 354 | generative | 1 | PR open | #1786 |
+| 22 | vhs-chroma-bleed.wgsl | 353 | image | 1 | PR open | #1786 |
+| 23 | gen-fractal-neuro-mycelium-lattice.wgsl | 353 | generative | 1 | PR open | #1786 |
+| 24 | tornado-vortex.wgsl | 352 | generative | 1 | PR open | #1786 |
+| 25 | neural-raymarcher-gabor.wgsl | 352 | advanced-hybrid | 1 | PR open | #1786 |
+| 26 | poincare-tile.wgsl | 351 | artistic | 1 | PR open | #1786 |
+| 27 | gen-singularity-forge-blackbody.wgsl | 348 | advanced-hybrid | 1 | PR open | #1786 |
+| 28 | gen-radiant-quantum-crystalline-forge.wgsl | 348 | generative | 1 | PR open | #1786 |
+| 29 | gen-biomechanical-hive-julia.wgsl | 344 | advanced-hybrid | 1 | PR open | #1786 |
+| 30 | spec-cooperative-edge-linking.wgsl | 343 | image | 1 | PR open | #1786 |
 | 31 | gen-neon-lotus.wgsl | 343 | generative | 2 | todo | |
 | 32 | gen-quantum-resonance-lattice.wgsl | 337 | generative | 2 | todo | |
 | 33 | hyb-chromatic-circuit.wgsl | 336 | hybrid | 2 | todo | |
