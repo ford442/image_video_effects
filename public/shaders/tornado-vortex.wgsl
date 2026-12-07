@@ -365,9 +365,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (h < 0.62 && abs(p.x) < 0.45) {
     let gx = i32(global_id.x);
     let gy = i32(global_id.y);
-    let below = textureLoad(dataTextureC, vec2<i32>(gx, max(gy - 1, 0)), 0).rgb;
-    let warm = smoothstep(0.01, 0.05, below.r - below.b) * smoothstep(0.04, 0.14, below.r);
-    color = max(color, below * vec3<f32>(0.92, 0.9, 0.86) * warm);
+    // updraft step ~1.5 storage rows per frame (debris rises faster than the funnel turns); the two
+    // rows are averaged so odd and even rows mix (a whole-row step leaves interlace combing)
+    // the rising air also swirls with the funnel: a +-1 texel sideways sway per row breaks the plume
+    // into wisps instead of a solid column
+    let sway = i32(round(sin(f32(gy) * 0.21 + f32(gx) * 0.05) * 1.2));
+    let cx = clamp(gx + sway, 0, i32(u.config.z) - 1);
+    let below = 0.5 * (textureLoad(dataTextureC, vec2<i32>(cx, max(gy - 1, 0)), 0).rgb
+                     + textureLoad(dataTextureC, vec2<i32>(cx, max(gy - 2, 0)), 0).rgb);
+    let warm = smoothstep(0.004, 0.03, below.r - below.b) * smoothstep(0.03, 0.10, below.r);
+    let held = below * vec3<f32>(0.95, 0.93, 0.88);
+    // lead gate: a wisp is a little brighter than the sky it rises into; history far brighter than
+    // this frame is not debris (another effect left in C after a slot switch) and is dropped at once
+    let lead = dot(held - color, vec3<f32>(0.2126, 0.7152, 0.0722));
+    // feathered column around the funnel foot (no hard box edge)
+    // thins out with height, so plumes taper into wisps instead of stacking into columns
+    let region = (1.0 - smoothstep(0.12, 0.55, h)) * (1.0 - smoothstep(0.30, 0.45, abs(p.x)));
+    color = mix(color, max(color, held), 0.75 * warm * region * (1.0 - smoothstep(0.08, 0.16, lead)));
   }
 
   // Coverage alpha (funnel wall and shell, ropes, debris, dust) plus bloom weight

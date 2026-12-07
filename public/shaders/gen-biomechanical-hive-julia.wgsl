@@ -377,7 +377,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let pc = clamp(pix, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1));
       let prev = textureLoad(dataTextureC, pc, 0);
       let prevL = dot(clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), lw);
-      let hot = smoothstep(0.18, 0.5, prevL);
+      // History is ours only if it was a hive hit: this shader writes alpha
+      // 0.35..0.95 on hits and 1.0 on fog, so a zero C (a = 0) or another
+      // effect's opaque picture (a = 1) is rejected outright.
+      let ours = step(0.3, prev.a) * step(prev.a, 0.96);
+      let hot = smoothstep(0.18, 0.5, prevL) * ours;
       let tint = mix(coreHue, vec3<f32>(1.0), 0.35);
       let tintN = tint / max(dot(tint, lw), 0.2);
       let deficit = max(prevL * 0.95 * hot - dot(outRGB, lw), 0.0);
