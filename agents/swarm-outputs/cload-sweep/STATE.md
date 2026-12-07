@@ -83,3 +83,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 13: f4 pair committed (thermal-vision, sim-volumetric-fake) — coordinator-checked fork report; thermal-vision re-time; full review pending rest.sh
 - chunk 13: f3 pair committed (breathing-kaleidoscope, double-exposure-hdr) — coordinator-checked fork report; full review pending rest.sh
 - chunk 13: f2 pair committed (spec-spherical-harmonics-light, pixel-sort-radial) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f1 pair committed (warp_drive, volumetric-god-rays) — coordinator-checked fork report; full review pending rest.sh
