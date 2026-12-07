@@ -1,0 +1,3 @@
+# NOTES fork B (SwiftShader harness, no visual-QA claim)
+complex-exponent-warp: Ideas 8 (trap phosphor, C read) + 9 (branch-point eye). Diff vs HEAD 3.4% px (>4/255), meanL 0.310→0.311; Idea 8 alone 2.0%. Zero-C 1-frame render fine; t=600 loud audio/all sliders max: meanL 0.273 = HEAD. Timing 0.92x (noisy box). Gates 4/4. Eye shape is bent by the FBM pre-warp (intended: it lives in warped z). `temporal` feature added.
+gen-cyber-organic-void-mycelium-pulsar: streaming beads + phosphor wake (C read). Diff vs HEAD 8.8% px, meanL 0.234→0.240; wake alone 3.9%. t=600 loud: meanL 0.333→0.338 (bounded). Timing ≈ control (0.92 vs ctrl 0.82–1.0, noisy). Gates 4/4. Open call: depthOut = 1 - t/MAX writes near=1 (app convention 0=near), HEAD fact left as is.
