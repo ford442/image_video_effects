@@ -2,9 +2,9 @@
 //  aurora-rift-2-pass1
 //  Category: lighting-effects
 //  Features: multi-pass-1, volumetric, curl-flow, audio-reactive, depth-aware
-//  Upgraded: 2026-10-18
-//  Ideas: Birkeland plasma vortex tubes, ionospheric substorm flash bursts, multi-scale layer diffusion coupling, omega band, picket fence
-//  A packing: volumetric data [RGB=aurora color, A=density] for Pass 2 compositor
+//  Upgraded: 2026-10-18, 2026-12-06
+//  Ideas: Birkeland plasma vortex tubes, ionospheric substorm flash bursts, multi-scale layer diffusion coupling, omega band, picket fence, black aurora, westward travelling surge
+//  A packing (raw field, no ACES by design: pass 2 always follows in the slot and tone-maps): volumetric data [RGB=aurora color, A=density] for Pass 2 compositor
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -42,12 +42,25 @@ fn noise4d(p: vec4<f32>) -> f32 {
     return sum * 2.0 - 1.0;
 }
 
+fn valueNoise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
 fn fbm(p: vec2<f32>, time: f32, octaves: i32) -> f32 {
     var sum = 0.0;
     var amp = 0.5;
     var freq = 1.0;
     for (var i: i32 = 0; i < octaves; i = i + 1) {
-        sum = sum + amp * (hash2(p * freq + time * 0.1) - 0.5);
+        // Rescue 2026-12-06: was raw hash2 (white noise), so curlNoise's /0.02 finite
+        // difference turned the whole field into per-pixel confetti once pass 2 could see it.
+        sum = sum + amp * (valueNoise(p * freq + time * 0.1) - 0.5);
         freq = freq * 2.0;
         amp = amp * 0.5;
     }
@@ -209,6 +222,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     auroraColor += substormGlow;
 
     var density = pattern * (1.0 + border * 2.5) + length(substormGlow) * 0.5;
+
+    // ── Idea 6: black aurora ────────────────────────────────────────────
+    // Dark anti-aurora voids: elongated east-west holes drift through the
+    // diffuse glow where downward currents empty the flux tube.
+    let voidN = valueNoise(vec2<f32>(uv.x * 2.2 - time * 0.05, uv.y * 6.5) + totalWarp * 0.5);
+    let blackVoid = smoothstep(0.62, 0.74, voidN);
+    density *= 1.0 - 0.85 * blackVoid;
+    auroraColor *= 1.0 - 0.6 * blackVoid;
+
+    // ── Idea 7: westward travelling surge ───────────────────────────────
+    // The substorm bulge runs west along the arc as a bright fold; treble
+    // sharpens its leading edge.
+    let surgeX = 1.15 - fract(time * 0.045) * 1.3;
+    let surgeD = uv.x - surgeX;
+    let surge = exp(-surgeD * surgeD * 40.0) * smoothstep(0.75, 0.3, uv.y) * smoothstep(0.1, 0.3, uv.y)
+              * (1.0 + smoothstep(0.0, -0.04, surgeD) * treble);
+    density += surge * 0.9;
+    auroraColor = mix(auroraColor, vec3<f32>(0.75, 1.0, 0.85), clamp(surge * 0.5, 0.0, 1.0));
 
     // IDEA 3: Multi-scale layer diffusion coupling
     // diffRate actively diffuses density and blends temporal state from dataTextureC

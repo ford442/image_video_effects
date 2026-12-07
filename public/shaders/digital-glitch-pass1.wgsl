@@ -3,9 +3,10 @@
 //  Category: retro-glitch
 //  Features: audio-reactive, mouse-driven
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: macroblock motion carry; Schmitt-trigger scan tear
-//  A packing: raw (displacedUV.xy, intensity, blockSeed). No ACES on A.
+//  Upgraded: 2026-10-18, 2026-12-06
+//  Ideas: macroblock motion carry; Schmitt-trigger scan tear; dropped-DCT flat macroblocks; vertical hold roll
+//  A packing: raw (displacedUV.xy, intensity, blockSeed). No ACES on A or writeTexture by design:
+//  pass 2 always follows in the slot, reads this field from C and overwrites writeTexture with ACES.
 // ═══════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -123,32 +124,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let errorSpread = clamp(u.zoom_params.z, 0.0, 1.0);
   let decayRate = clamp(u.zoom_params.w, 0.0, 1.0);
 
-  var smoothMouse = mouse;
-  let hasSpring = arrayLength(&extraBuffer) > 138u;
-  if (hasSpring) {
-    smoothMouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-  }
-  if (global_id.x == 0u && global_id.y == 0u && hasSpring) {
-    var springPos = smoothMouse;
-    var springVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[138] <= 0.5) {
-      springPos = mouse;
-      springVel = vec2<f32>(0.0);
-    } else {
-      let dt = clamp(time - extraBuffer[137], 0.001, 0.05);
-      let omega = 10.0;
-      let accel = (mouse - springPos) * (omega * omega) - springVel * (2.0 * omega);
-      springVel += accel * dt;
-      springPos += springVel * dt;
-    }
-    extraBuffer[133] = springPos.x;
-    extraBuffer[134] = springPos.y;
-    extraBuffer[135] = springVel.x;
-    extraBuffer[136] = springVel.y;
-    extraBuffer[137] = time;
-    extraBuffer[138] = 1.0;
-    smoothMouse = springPos;
-  }
+  // Rescue 2026-12-06: the extraBuffer[133..138] mouse spring is dead state (the engine
+  // zeroes that range every frame) and only texel (0,0) wrote it while every other texel
+  // read it, so the mouse hot-spot raced towards (0,0). Use the pointer directly.
+  let smoothMouse = mouse;
 
   let mouseDist = distance(uv, smoothMouse);
   let mouseInfluence = smoothstep(0.35, 0.0, mouseDist);
@@ -183,6 +162,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let prevDisp = prevField.rg - uv;
   let carry = errorSpread * (1.0 - decayRate * 0.7);
   displacedUV = clamp(displacedUV + prevDisp * carry, vec2<f32>(0.0), vec2<f32>(1.0));
+
+  // ── Idea 3: dropped-DCT flat macroblocks ───────────────────────────
+  // A block whose coefficients were lost keeps only its DC term: the whole
+  // macroblock samples one texel and turns into a flat tile.
+  let dctLost = step(1.0 - effectiveIntensity * (0.18 + bass * 0.1), hash21(blockCoord + vec2<f32>(31.0, floor(time * 4.0))));
+  let blockCentre = (blockCoord + 0.5) / blockSize + vec2<f32>(xShift, yShift);
+  displacedUV = mix(displacedUV, clamp(blockCentre, vec2<f32>(0.0), vec2<f32>(1.0)), dctLost);
+
+  // ── Idea 4: vertical hold roll ──────────────────────────────────────
+  // Lost V-sync: a band of the picture slips vertically and rolls down the
+  // screen; the band's edges show as hard frame seams.
+  let rollY = fract(time * (0.07 + errorSpread * 0.08));
+  let rollBand = smoothstep(0.0, 0.03, uv.y - rollY + 0.22) * smoothstep(0.0, 0.03, rollY - uv.y);
+  let rollShift = rollBand * effectiveIntensity * (0.12 + mids * 0.08);
+  displacedUV.y = fract(displacedUV.y + rollShift);
 
   let row = floor(uv.y * blockSize);
   let scanSeed = hash21(vec2<f32>(row, floor(time * 10.0)));

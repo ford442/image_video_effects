@@ -5,7 +5,9 @@
 //  Complexity: Medium
 //  Upgraded: 2026-10-18
 //  Ideas: airglow limb; Rayleigh reddening
-//  A packing: A echoes volumetric (aurora color, density). Display ACES is writeTexture only.
+//  A packing: does not write A (2026-12-06 rescue: its echo overwrote pass 1's field every frame,
+//  so C stayed all zeros and the aurora never reached this pass). C = pass 1's field from last frame.
+//  Display ACES is writeTexture only.
 //  upgraded-rgba
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -196,8 +198,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let finalCol = mix(srcCol, clamp(dithered, vec3<f32>(0.0), vec3<f32>(1.0)), 0.35 + cover * 0.65);
     let finalAlpha = clamp(0.22 + cover * 0.58 + limb * 0.28, 0.0, 1.0);
 
-    // Volumetric handoff, not the graded picture — pass 1 reads this next frame.
-    textureStore(dataTextureA, coord, vec4<f32>(auroraColor, density));
+    // Rescue 2026-12-06: no A write. Pass 1 runs first in the same slot and its A is the
+    // field (C next frame); re-storing C here overwrote it and the chain latched at zero.
     textureStore(writeTexture, coord, vec4<f32>(finalCol, finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
