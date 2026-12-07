@@ -3,9 +3,9 @@
 //  Category: distortion
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-09, 2026-11-29
-//  Ideas: anchored span rank sort (per-line hashed span phase, pixel takes the k-th luma of its span); FFT-banded span length (column band's bin lengthens its drips); span-end channel slip (R/B tear along sortDir at the bright end); long-stride sort lines (hashed 3-px bands sort at stride 4); melt drips (hashed lines run bright ends on into protected darks, exponential tail, §12.2B dropout bursts)
-//  A packing: edgeDir.xy*0.5+0.5, edgeMag, threshold mask (C unread)
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-12-07
+//  Ideas: anchored span rank sort (per-line hashed span phase, pixel takes the k-th luma of its span); FFT-banded span length (column band's bin lengthens its drips); span-end channel slip (R/B tear along sortDir at the bright end); long-stride sort lines (hashed 3-px bands sort at stride 4); melt drips (hashed lines run bright ends on into protected darks, exponential tail, §12.2B dropout bursts); sticky threshold release (C read: held sort coverage, spans that fall out of the interval keep sorting and relax back); hue-keyed sort lines (a hashed fifth of the line bands rank their spans by hue instead of luma)
+//  A packing: edgeDir.xy*0.5+0.5, edgeMag, A.a = -58 - 0.98*H (H = held sort coverage 0..1, band (-59,-58]); C.a read back as H
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -18,6 +18,19 @@ fn hash12(p: vec2<f32>) -> f32 {
     var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
     p3 = p3 + dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
+}
+
+// Idea 7: hue as a sort key (0..1 around the wheel); greys (low chroma) fall back to luma.
+fn sortKey(c: vec3<f32>, byHue: bool) -> f32 {
+    let l = luminance(c);
+    if (!byHue) { return l; }
+    let mx = max(c.r, max(c.g, c.b));
+    let mn = min(c.r, min(c.g, c.b));
+    let d = mx - mn;
+    if (d < 0.06) { return l; }
+    var h = (c.g - c.b) / d;
+    if (mx == c.g) { h = 2.0 + (c.b - c.r) / d; } else if (mx == c.b) { h = 4.0 + (c.r - c.g) / d; }
+    return fract(h / 6.0);
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -56,7 +69,7 @@ fn edgeDirection(grad: vec2<f32>) -> vec2<f32> {
 // (HEAD did one bubble pass, then returned the sample nearest its own luma = identity.)
 // Returns rgb + position-in-span t (0 = dark end, 1 = bright end). `stride` > 1 spreads the
 // same number of samples further apart (pixels sharing a residue share one longer span).
-fn spanSort(uv: vec2<f32>, resolution: vec2<f32>, sortDir: vec2<f32>, spanLen: i32, stride: f32) -> vec4<f32> {
+fn spanSort(uv: vec2<f32>, resolution: vec2<f32>, sortDir: vec2<f32>, spanLen: i32, stride: f32, byHue: bool) -> vec4<f32> {
     let pix = uv * resolution;
     let along = dot(pix, sortDir);
     let across = dot(pix, vec2<f32>(-sortDir.y, sortDir.x));
@@ -72,7 +85,7 @@ fn spanSort(uv: vec2<f32>, resolution: vec2<f32>, sortDir: vec2<f32>, spanLen: i
         let p = pix + sortDir * (start + f32(i) * stride - along);
         let c = textureSampleLevel(readTexture, u_sampler, clamp(p / resolution, vec2<f32>(0.0), vec2<f32>(0.999)), 0.0).rgb;
         cols[i] = c;
-        lums[i] = luminance(c) + f32(i) * 1e-5; // strict order for ties
+        lums[i] = sortKey(c, byHue) + f32(i) * 1e-5; // strict order for ties
     }
     var result = cols[pos];
     for (var i: i32 = 0; i < n; i = i + 1) {
@@ -191,13 +204,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // further along the axis, so some intervals run far longer than their neighbours.
     let longLine = !angular && hash12(vec2<f32>(floor(sortLine / 3.0), 91.0)) < 0.3 + bass * 0.2;
     let stride = select(1.0, 4.0, longLine);
-    if (mask) {
+    // ── Idea 7: hue-keyed sort lines — a hashed fifth of the 5-px line bands rank their span
+    // by hue instead of luma, so colours run in wheel order across the interval.
+    let hueLine = !angular && hash12(vec2<f32>(floor(sortLine / 5.0), 37.0)) < 0.2;
+
+    // ── Idea 6: sticky threshold release (THE READ) ──────────────────────────────
+    // When the interval edge moves (pointer height, ripples, a video source) spans pop in and
+    // out along it. Here a span that has just dropped out keeps sorting and relaxes back to the
+    // photo: the held coverage H lives in A.a as -58 - 0.98 H (band (-59,-58]); zero C or another
+    // effect's alpha reads H = 0. H = max(mask, H_prev * 0.9) -> bounded, and a static mask
+    // gives H = mask, i.e. exactly HEAD (a still photo never smears). A releasing pixel blends
+    // toward its sorted span by sqrt(H), so it stays visibly sorted for most of its ~10-frame relax.
+    let prevA = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0).a;
+    let prevHeld = select(0.0, clamp((-58.0 - prevA) / 0.98, 0.0, 1.0), prevA <= -58.0 && prevA > -59.0);
+    let heldMask = max(maskSmooth, prevHeld * 0.9);
+    let releasing = heldMask - maskSmooth > 0.01;
+    if (mask || releasing) {
         let iWindowSize = i32(clamp(windowSize * (1.0 + blockVoice * 0.8 + bass * 0.3), 2.0, 32.0));
         let flowStrength = (currentLuma - effectiveThreshold) / (1.0 - effectiveThreshold + 0.001);
         if (flowStrength > 0.5 && edgeInfluence > 0.5) {
             outputColor = flowSort(sortUV, resolution, sortDir, flowStrength * 50.0, effectiveThreshold);
         } else {
-            let sorted = spanSort(sortUV, resolution, sortDir, iWindowSize, stride);
+            let sorted = spanSort(sortUV, resolution, sortDir, iWindowSize, stride, hueLine);
             outputColor = sorted.rgb;
             tSpan = sorted.w;
             // IDEA 3: span-end channel slip — at the bright end of each span the R and B
@@ -209,8 +237,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             outputColor = vec3<f32>(mix(outputColor.r, rS, slipAmt), outputColor.g, mix(outputColor.b, bS, slipAmt));
         }
         let noise = fract(sin(dot(sortUV * currentTime, vec2<f32>(12.9898, 78.233))) * 43758.5453);
-        let glitchAmount = (currentLuma - effectiveThreshold) * 0.1 * noise * (1.0 + treble * 0.5 + blockVoice * 0.3);
-        outputColor = mix(currentColor, outputColor, maskSmooth);
+        let glitchAmount = max(currentLuma - effectiveThreshold, 0.0) * 0.1 * noise * (1.0 + treble * 0.5 + blockVoice * 0.3);
+        outputColor = mix(currentColor, outputColor, select(maskSmooth, sqrt(heldMask), releasing));
         outputColor = outputColor + vec3<f32>(glitchAmount * 0.2);
     } else {
         outputColor = currentColor;
@@ -243,11 +271,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     outputColor = clamp(outputColor, vec3<f32>(0.0), vec3<f32>(4.0));
 
     // Semantic alpha: opaque picture, sorted coverage reads as full; untouched areas 0.85.
-    let alpha = clamp(0.85 + max(maskSmooth, drip) * 0.15 + edgeMag * 0.05, 0.0, 1.0);
+    let alpha = clamp(0.85 + max(heldMask, drip) * 0.15 + edgeMag * 0.05, 0.0, 1.0);
     let displayRgb = acesToneMap(outputColor);
 
     textureStore(writeTexture, coord, vec4<f32>(displayRgb, alpha));
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(edgeDir * 0.5 + 0.5, edgeMag, maskSmooth));
+    textureStore(dataTextureA, coord, vec4<f32>(edgeDir * 0.5 + 0.5, edgeMag, -58.0 - 0.98 * heldMask));
 }
