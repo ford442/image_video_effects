@@ -3,9 +3,9 @@
 //  Category: artistic
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: Low
-//  Upgraded: 2026-09-08, 2026-11-02
-//  Ideas: per-channel grain; highlight cyan-green XPro crossover; density-weighted grain (§12.2A); shadow teal
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-11-02, 2026-12-07
+//  Ideas: per-channel grain; highlight cyan-green XPro crossover; density-weighted grain (§12.2A); shadow teal; dye-layer development lag; edge-fog light piping
+//  A packing: rgb = lagged dye-image densities (pre-grain, 0..1); a = tag/clock -150 - 0.99*fract(t/8) (band (-151,-150]); C reads it back
 // ═══════════════════════════════════════════════════════════════════
 //  zoom_params: x=contrast, y=color_skew, z=grain, w=vignette
 
@@ -129,6 +129,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     g = clamp(g + shadowTeal * 0.05, 0.0, 1.0);
     b = clamp(b + shadowTeal * 0.28, 0.0, 1.0);
 
+    // ── Idea 3: dye-layer development lag — the three emulsion layers form dye at different rates:
+    // the bottom cyan-forming layer (red record) trails moving content most, the magenta layer less, the
+    // top yellow layer not at all. Held per texel in C as dye densities (pre-grain, so grain is never
+    // smeared); real-time decay, validity tag in A.a, history clamped near the live dye so a cut snaps.
+    let prevDye = textureLoad(dataTextureC, coord, 0);
+    let tNow8 = fract(time / 8.0) * 8.0;
+    let tagPos = -150.0 - prevDye.a;
+    var dyeK = vec3<f32>(0.0);
+    if (tagPos >= 0.0 && tagPos < 0.995) {
+        let dtDye = fract((tNow8 - (tagPos / 0.99) * 8.0) / 8.0) * 8.0;
+        if (dtDye <= 0.5) {
+            dyeK = exp(-dtDye / vec3<f32>(0.10, 0.05, 0.0001));
+        }
+    }
+    let liveDye = vec3<f32>(r, g, b);
+    let heldDye = clamp(prevDye.rgb, liveDye - vec3<f32>(0.3), liveDye + vec3<f32>(0.3));
+    let dye = clamp(mix(liveDye, heldDye, dyeK), vec3<f32>(0.0), vec3<f32>(1.0));
+    r = dye.r;
+    g = dye.g;
+    b = dye.b;
+
+    // ── Idea 4: edge-fog light piping — stray light pipes along the film base from the rebate and fogs the
+    // long edges of the frame warm orange-magenta, strongest at the border, gone a few percent in.
+    let edgeDist = min(uv.x, 1.0 - uv.x);
+    let edgeFog = (1.0 - smoothstep(0.0, 0.07, edgeDist)) * (0.7 + 0.3 * sin(uv.y * 9.0 + 1.3));
+    r = clamp(r + edgeFog * 0.10, 0.0, 1.0);
+    g = clamp(g + edgeFog * 0.035, 0.0, 1.0);
+    b = clamp(b + edgeFog * 0.02, 0.0, 1.0);
+
     // Film grain (denser with treble) — per-channel stock
     let grainAmt  = (u.zoom_params.z * 0.08 + treble * 0.04) * (1.0 + regionVoice * 0.3);
     let grainSeed = uv * 3791.3 + vec2<f32>(fract(time * 0.1), fract(time * 0.17 + 0.3));
@@ -166,6 +195,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let packed = vec4<f32>(acesToneMap(finalRGB), alpha);
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeTexture, coord, packed);
-    textureStore(dataTextureA, coord, packed);
+    textureStore(dataTextureA, coord, vec4<f32>(dye, -150.0 - 0.99 * fract(time / 8.0)));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

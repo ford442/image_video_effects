@@ -2,9 +2,10 @@
 //  Parallax Glow Compositor (Pass 2 of 2, after volumetric-depth-zoom)
 //  Category: interactive-mouse
 //  Features: multi-pass, volumetric, depth, composite, audio-reactive, mouse-driven
-//  Upgraded: 2026-11-08
-//  Ideas: energy-conserving bloom (§12.2F); Cauchy dispersion about the zoom centre (§12.2F); depth-guarded fringe taps
-//  A packing: display RGBA on writeTexture only (pass stage — A/B not written, as before)
+//  Upgraded: 2026-11-08, 2026-12-07
+//  Ideas: energy-conserving bloom (§12.2F); Cauchy dispersion about the zoom centre (§12.2F); depth-guarded fringe taps; bloom afterglow; radial zoom-streak bloom
+//  A packing: writeTexture = ACES display RGBA (alpha/depth semantics as before); dataTextureA = state:
+//    rgb = held bloom light (ACES display, 0..1), a = -180 - 0.99*fract(t/8) (band tag + clock)
 //  Rescue: sliders now match their saved names (HEAD read x,y as layer speeds of a discarded loop, w as fog, z never); bounds guard; bass-as-uv-offset; flat-depth edge glow.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -118,6 +119,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Per-pixel rotation (interleaved gradient noise): 8 taps stamp visible discs at a large radius;
     // rotating the pattern per pixel turns that into fine grain. No effect on the mean.
     let jitter = 6.2831853 * fract(52.9829189 * fract(dot(vec2<f32>(gid.xy), vec2<f32>(0.06711056, 0.00583715))));
+    // ── Idea 5: radial zoom-streak bloom ──────────────────────────────
+    // Glare in a zoom smears along the radius from the optical axis: the same 8 taps are stretched
+    // into an ellipse along that radial direction, up to x(1 + 2.5|v|) at the frame edge, round at the axis.
+    let vPx = v * resolution;
+    let radialDir = vPx / max(length(vPx), 0.0001);
+    let streak = 2.5 * length(v);
     var spread = brightExtract(c0.rgb, bloomThreshold);
     let core = spread;
     var wSum = 1.0;
@@ -125,7 +132,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let fk = f32(k);
         let ang = fk * 2.39996323 + jitter;
         let rr = sqrt((fk + 0.5) / 8.0) * radiusPx;
-        let tuv = clamp(uv + vec2<f32>(cos(ang), sin(ang)) * rr * ps, lo, hi);
+        let off = vec2<f32>(cos(ang), sin(ang)) * rr;
+        let tuv = clamp(uv + (off + radialDir * dot(off, radialDir) * streak) * ps, lo, hi);
         let w = 1.0 - 0.6 * (rr / max(radiusPx, 0.0001));
         spread += brightExtract(textureSampleLevel(readTexture, u_sampler, tuv, 0.0).rgb, bloomThreshold) * w;
         wSum += w;
@@ -156,6 +164,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let volAlpha = calculateVolumetricAlpha(baseDepth, fogDensity, viewDotNormal_1, clamp(c0.a, 0.0, 1.0));
     let alpha = clamp(max(volAlpha, luma3(spread * moved) * 2.0), 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(acesToneMap(outColor), alpha));
+    // ── Idea 4: bloom afterglow (C read) ─────────────────────────────────
+    // Glare decays rather than vanishing the instant its source moves: hold the bloom light this pass
+    // adds (ACES display, behind the haze) with a real-time 0.2 s decay and draw only the deficit
+    // (held - now), screened in display space after ACES. A still source with steady audio has no
+    // deficit; moving highlights, a re-aimed streak axis or a bass release leave a fading glow.
+    let tNow = fract(u.config.x / 8.0) * 8.0;
+    let prevC = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let tagPos = -180.0 - prevC.a;
+    let prevClock = tagPos / 0.99 * 8.0;
+    let dtC = fract((tNow - prevClock) / 8.0) * 8.0;
+    let histOk = tagPos >= 0.0 && tagPos < 0.995 && dtC <= 0.5;
+    let keep = select(0.0, exp(-dtC / 0.2), histOk);
+    let glowNow = acesToneMap((spread * moved + spread * max(scatterGain - 1.8, 0.0) * 0.5) * fog);
+    let glowHeld = max(glowNow, clamp(prevC.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * keep);
+    let display = acesToneMap(outColor);
+    let afterglow = (glowHeld - glowNow) * 0.8;
+    let shown = display + (vec3<f32>(1.0) - display) * afterglow;
+
+    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(shown, alpha));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(glowHeld, -180.0 - 0.99 * fract(u.config.x / 8.0)));
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
 }

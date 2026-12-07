@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, click-reactive, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-28, 2026-10-27
-//  Ideas: dash-noise texture (row-aligned dropout streaks); tracking knob on mouse X + held auto-track lock; AGC lift in the band; adjacent-track slip; overscan blanking
-//  A packing: ACES display RGB + source alpha (no C read)
+//  Upgraded: 2026-09-28, 2026-10-27, 2026-12-07
+//  Ideas: dash-noise texture (row-aligned dropout streaks); tracking knob on mouse X + held auto-track lock; AGC lift in the band; adjacent-track slip; overscan blanking; AGC recovery tail (C read); dropout compensator (1H substitution)
+//  A packing: state — r = held AGC amount, g = clock (time mod 8 s), b = 0, a = tag -156.5 (band (-157,-156]); C read per texel
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -124,7 +124,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let dashSignal = (brightDash - darkDash) * dashEnds;                      // -1 dark, +1 bright, 0 clean
     let dashGate = max(bandGate, clickDamage);
     // Dark dashes cut the picture to near-black (the old column dropouts, now row-shaped).
-    color = mix(color, vec3<f32>(0.05), darkDash * dashEnds * dashGate);
+    // ── Idea 6: dropout compensator (1H substitution) ───────────────
+    // A real deck hides a lost-carrier dropout by repeating the previous scan
+    // line from its 1H delay line, so a dark dash is part-filled with the
+    // line above (dimmed, no chroma bleed) instead of going flat black.
+    let dropout = darkDash * dashEnds * dashGate;
+    var dropFill = vec3<f32>(0.05);
+    if (dropout > 0.0) {
+      let lineAbove = textureSampleLevel(readTexture, u_sampler, vec2<f32>(sampleUV.x, max(sampleUV.y - 1.0 / resolution.y, 0.0)), 0.0).rgb;
+      dropFill = mix(vec3<f32>(0.05), lineAbove * 0.85, 0.6);
+    }
+    color = mix(color, dropFill, dropout);
 
     // Tape hiss / grain — dashes carry the band noise, fine grain fills between them
     let n = rand(uv + vec2<f32>(time, time));
@@ -160,10 +170,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Semantic alpha: the tape carries the source's transparency.
     let alpha = clamp(srcAlpha, 0.0, 1.0);
 
-    let finalRGBA = vec4<f32>(acesToneMap(max(color, vec3<f32>(0.0))), alpha);
+    var disp = acesToneMap(max(color, vec3<f32>(0.0)));
+
+    // ── Idea 5: AGC recovery tail (C read) ──────────────────────────
+    // The deck's AGC detector does not snap back when the damaged band leaves a
+    // line: it discharges over ~0.35 s, so the lines the band just left stay
+    // milky and chroma-drained for a moment. State (A.r) is the held AGC amount,
+    // decayed in real time; only the deficit (held − now) is drawn, after ACES,
+    // with the same shape as the live AGC. A still band leaves no tail.
+    let prevState = textureLoad(dataTextureC, coords, 0);
+    let clock = time - floor(time / 8.0) * 8.0;
+    let dtTail = fract((clock - prevState.g) / 8.0) * 8.0;
+    let tagOk = prevState.a > -157.0 && prevState.a <= -156.0;
+    let histOk = tagOk && dtTail > 0.0 && dtTail <= 0.5;
+    let agcPrev = select(0.0, clamp(prevState.r, 0.0, 1.0) * exp(-dtTail / 0.35), histOk);
+    let agcHeld = max(agc, agcPrev);
+    let tail = clamp(agcHeld - agc, 0.0, 1.0);
+    let dispLuma = dot(disp, vec3<f32>(0.299, 0.587, 0.114));
+    disp = mix(disp, vec3<f32>(dispLuma), tail * 0.65);
+    disp = clamp(disp * (1.0 - tail * 0.22) + vec3<f32>(tail * 0.16), vec3<f32>(0.0), vec3<f32>(1.0));
+
+    let finalRGBA = vec4<f32>(disp, alpha);
 
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, sampleUV, 0.0).r;
     textureStore(writeTexture, coords, finalRGBA);
-    textureStore(dataTextureA, global_id.xy, finalRGBA);
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(agcHeld, clock, 0.0, -156.5));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(d, 0.0, 0.0, 0.0));
 }

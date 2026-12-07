@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, glitch, upgraded-rgba, audio-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-11-19
-//  Ideas: registration jump; hinged shear; split lip
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-23, 2026-11-19, 2026-12-07
+//  Ideas: registration jump; hinged shear; split lip; dimensional hysteresis; slip-tear lip
+//  A packing: state (held side, packed pointer x*4095*4096 + y*4095, held seam speed, -154 - 0.99*fract(t/8));
+//             C is that state from last frame (band (-155,-154], real-time decay)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -148,12 +149,43 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let isNormal = select(0.0, 1.0, d < 0.0);
     var finalColor = mix(glitchColor, normalColor, isNormal);
+
+    // Last frame's state (C). Valid only for this shader's band and a real-time gap of 0..0.5 s.
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    let nowClock = fract(time / 8.0) * 8.0;
+    let prevClock = clamp((-154.0 - prevC.a) / 0.99, 0.0, 1.0) * 8.0;
+    let dtC = fract((nowClock - prevClock) / 8.0) * 8.0;
+    let stateValid = prevC.a <= -154.0 && prevC.a > -155.0 && dtC > 0.0 && dtC <= 0.5;
+    // ── Idea 4: dimensional hysteresis ────────────────────────────
+    // Texels the seam has just swept keep showing the dimension they came
+    // from, then let go (real-time tau 0.25 s): a torn sliver of the old side
+    // trails the moving cut. A still seam leaves nothing behind.
+    var heldSide = isNormal;
+    if (stateValid) {
+        heldSide = isNormal + (clamp(prevC.r, 0.0, 1.0) - isNormal) * exp(-dtC / 0.25);
+    }
+    let otherColor = mix(normalColor, glitchColor, isNormal);
+    finalColor = mix(finalColor, otherColor, clamp(abs(heldSide - isNormal), 0.0, 1.0) * 0.85);
+    // ── Idea 5: slip-tear lip ─────────────────────────────────────
+    // The seam's speed along its own normal (pointer from last frame) tears
+    // the lip wider and brighter; it closes back over tau 0.2 s at rest.
+    let mClamped = clamp(mouse, vec2<f32>(0.0), vec2<f32>(1.0));
+    let packedMouse = round(mClamped.x * 4095.0) * 4096.0 + round(mClamped.y * 4095.0);
+    var heldSpeed = 0.0;
+    if (stateValid) {
+        let pk = max(prevC.g, 0.0);
+        let pxi = floor(pk / 4096.0);
+        let prevMouse = vec2<f32>(pxi, pk - pxi * 4096.0) / 4095.0;
+        let v = (mClamped - prevMouse) / dtC;
+        let seamSpeed = min(abs(dot(vec2<f32>(v.x * aspect, v.y), normal)), 3.0);
+        heldSpeed = max(seamSpeed, clamp(prevC.b, 0.0, 3.0) * exp(-dtC / 0.2));
+    }
     // ── Idea 3: split lip ─────────────────────────────────────────
     // Dark gap, bright shoulders, on the same cut the gray band marked.
-    let gap = 0.0035 + glitch_amt * 0.012 + clickDamage * 0.02;
+    let gap = 0.0035 + glitch_amt * 0.012 + clickDamage * 0.02 + heldSpeed * 0.008;
     let lip = exp(-abs(d) / max(gap, 0.001));
     let core = exp(-abs(d) / max(gap * 0.28, 0.0004));
-    let lipRGB = vec3<f32>(0.78, 0.86, 1.0) * lip * (0.42 + treble * 0.3) * (1.0 - core);
+    let lipRGB = vec3<f32>(0.78, 0.86, 1.0) * lip * (0.42 + treble * 0.3) * (1.0 + heldSpeed * 0.5) * (1.0 - core);
     let lipAlpha = clamp(finalColor.a * (1.0 - core * 0.25) + lip * 0.3, 0.0, 1.0);
     finalColor = vec4<f32>(finalColor.rgb * (1.0 - core * 0.7) + lipRGB, lipAlpha);
     let peak = max(max(finalColor.r, finalColor.g), finalColor.b);
@@ -166,5 +198,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     textureStore(writeTexture, coord, finalColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0, 0, 0));
-    textureStore(dataTextureA, coord, finalColor);
+    textureStore(dataTextureA, coord, vec4<f32>(heldSide, packedMouse, heldSpeed, -154.0 - 0.99 * fract(time / 8.0)));
 }

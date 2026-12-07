@@ -2,7 +2,7 @@
   "id": "vaporwave-horizon",
   "name": "Vaporwave Horizon",
   "url": "shaders/vaporwave-horizon.wgsl",
-  "description": "Transforms the image into a retro-futuristic landscape with a mouse-controlled horizon and grid.",
+  "description": "Transforms the image into a retro-futuristic landscape with a mouse-controlled horizon and grid. The scrolling neon grid leaves a brief phosphor trail like a vector display, and the wet floor breaks the sun's reflection into a shimmering column of glints.",
   "params": [
     {
       "id": "gridSpeed",
@@ -38,7 +38,8 @@
     "image",
     "upgraded-rgba",
     "audio-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "filter",

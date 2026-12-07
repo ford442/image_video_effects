@@ -3,7 +3,7 @@
   "name": "Iso Hills v2",
   "category": "artistic",
   "url": "shaders/iso-hills.wgsl",
-  "description": "Topographic terrain rendering with fBm-generated hills, hydraulic erosion, contour hachures, and depth-based atmospheric haze. Mouse drops carve water channels; bass triggers rainfall.",
+  "description": "Topographic terrain rendering with fBm-generated hills, hydraulic erosion, contour hachures, and depth-based atmospheric haze. Mouse drops carve water channels; bass triggers rainfall. Retreating snow lingers before it melts, and fresh mouse carves fill with water that drains away.",
   "params": [
     {
       "name": "Contour Steps",
@@ -39,7 +39,8 @@
     "audio-reactive",
     "mouse-driven",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "stylized",

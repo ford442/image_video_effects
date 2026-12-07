@@ -2,7 +2,7 @@
   "id": "cursor-aura-explosion",
   "name": "Cursor Aura Explosion",
   "url": "shaders/cursor-aura-explosion.wgsl",
-  "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added. A fainter second bow with the colour order reversed sits outside the ring with a darker band between the two, and sundogs flank the ring on the horizon. A faint parhelic circle runs through the sundogs across the frame and an upper tangent arc sits on top of the ring. Bass swells the halo, mids answer in the second bow, treble glitters the ice.",
+  "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added. A fainter second bow with the colour order reversed sits outside the ring with a darker band between the two, and sundogs flank the ring on the horizon. Where the bright ring has just been, the eye keeps a fading ghost in the complementary colours, and a small diffraction corona of coloured rings, red outermost, circles the core.",
   "tags": [
     "mouse-driven",
     "chromatic-aberration",
@@ -14,8 +14,8 @@
     "chromatic-aberration",
     "prism",
     "glow",
-    "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

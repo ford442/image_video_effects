@@ -1,7 +1,7 @@
 {
   "id": "neon-topology",
   "url": "shaders/neon-topology.wgsl",
-  "description": "Renders the image as a glowing 3D topographic map.",
+  "description": "Renders the image as a glowing 3D topographic map. Contours leave a brief neon phosphor persistence as they sweep, and a bass-raised tide line floods the low ground.",
   "params": [
     {
       "id": "density",
@@ -36,7 +36,8 @@
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "vfx",

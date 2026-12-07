@@ -3,9 +3,9 @@
 //  Category: simulation
 //  Features: simulation, procedural, volumetric, spiral-galaxy, audio-reactive, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-25
-//  Ideas: trailing dust lane; core blackbody (§12.2F)
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-10-25, 2026-12-07
+//  Ideas: trailing dust lane; core blackbody (§12.2F); core-flare light echo; HII star-forming knots
+//  A packing: uniform state (bass EMA, flare energy, flare age s, tag+clock -147 - 0.99*fract(t/8)); C = previous A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -147,6 +147,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let opticalDepth = clamp(integratedDensity + bulge * 0.6 + stars.r * 0.3, 0.0, 1.0);
   var galaxyColor = vec3<f32>(r, g, b);
+
+  // ── Idea 4: HII star-forming knots ──
+  // Pink H-alpha knots strung along the arm crests, outside the bulge.
+  let knotN = valueNoise2D(p * 9.0 + vec2<f32>(3.7, 11.2));
+  let knots = smoothstep(0.72, 0.9, knotN) * smoothstep(0.08, 0.3, armDensity) * (1.0 - bulge);
+  galaxyColor += vec3<f32>(1.0, 0.32, 0.5) * knots * 0.4;
   galaxyColor += vec3<f32>(1.05, 0.9, 0.7) * bulge * bulge * (0.12 + bass * 0.4);
 
   // ── Idea: trailing dust lane ──
@@ -161,12 +167,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let texColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
   let opacity = clamp(u.zoom_params.w, 0.0, 1.0);
   let cover = clamp(opticalDepth * (1.0 - dustLane * 0.35) * opacity, 0.0, 1.0);
-  let finalRGB = aces(max(mix(texColor.rgb, galaxyColor, cover), vec3<f32>(0.0)));
+  var finalRGB = aces(max(mix(texColor.rgb, galaxyColor, cover), vec3<f32>(0.0)));
+
+  // ── Idea 3: core-flare light echo ──
+  // A bass kick flares the core; its light sweeps outward and lights the dust as an
+  // expanding ring (a light echo). Uniform state from ONE previous-frame texel:
+  // (bass EMA, flare energy, flare age in s, tag+clock in (-148,-147]).
+  let st = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clk = fract(time / 8.0);
+  let prevClk = (-147.0 - st.w) / 0.99;
+  let dtE = fract(clk - prevClk) * 8.0;
+  let okE = st.w > -148.0 && st.w <= -147.0 && dtE <= 0.5;
+  let bassEma = select(bass, mix(bass, st.x, exp(-dtE / 0.25)), okE);
+  let onset = max(bass - select(bass, st.x, okE), 0.0);
+  let ageP = select(99.0, st.z + dtE, okE);
+  let eP = select(0.0, st.y, okE);
+  let restart = onset > 0.08 && onset > eP * exp(-ageP / 0.9);
+  let flareE = select(eP, min(onset, 1.0), restart);
+  let flareAge = select(min(ageP, 99.0), 0.0, restart);
+  let ringR = 0.9 * flareAge;
+  let ringW = 0.06 + 0.1 * flareAge;
+  let ringProfile = exp(-pow((rG - ringR) / ringW, 2.0));
+  let echo = flareE * exp(-flareAge / 0.9) * ringProfile
+           * clamp(dustScattering * 1.5 + integratedDensity * 0.6 + halo * 2.5, 0.0, 1.0) * opacity * 1.5
+           * smoothstep(0.04, 0.22, rG);
+  finalRGB = clamp(finalRGB + vec3<f32>(0.75, 0.86, 1.0) * echo * (1.0 - finalRGB * 0.5), vec3<f32>(0.0), vec3<f32>(1.0));
   let finalAlpha = mix(texColor.a, cover, 0.85);
 
   let coord = vec2<i32>(global_id.xy);
   textureStore(writeTexture, coord, vec4<f32>(finalRGB, finalAlpha));
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(finalRGB, finalAlpha));
+  textureStore(dataTextureA, coord, vec4<f32>(bassEma, flareE, flareAge, -147.0 - 0.99 * clk));
 }

@@ -4,9 +4,9 @@
 //  Features: audio-reactive, mouse-driven, depth-aware, upgraded-rgba
 //  Complexity: High
 //  Chunks From: iso-hills
-//  Upgraded: 2026-05-30, 2026-11-19
-//  Ideas: index contours; fall-line ticks on the index
-//  A packing: raw relief (smoothHeight, contour, shade, alpha)
+//  Upgraded: 2026-05-30, 2026-11-19, 2026-12-07
+//  Ideas: index contours; fall-line ticks on the index; snowpack hysteresis; draining floodwater in fresh carves
+//  A packing: STATE (heldSnow, heldWater, 0, tagclock), tagclock = -177 - 0.99*fract(time/8) (band (-178,-177])
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -96,6 +96,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let wave = sin(d * 40.0 - t * 6.0) * exp(-d * 6.0 - t * 1.5);
     height = height - wave * 0.06 * smoothness;
   }
+  var dropWater = 0.0;
+  for (var i: u32 = 0u; i < rippleCount; i = i + 1u) {
+    let r = u.ripples[i];
+    let t = time - r.z;
+    if (t >= 0.0 && t < 3.0) {
+      let d = length(uv - r.xy);
+      dropWater = dropWater + max(sin(d * 40.0 - t * 6.0), 0.0) * exp(-d * 6.0 - t * 1.5);
+    }
+  }
   let mouseDist = length(uv - mousePos);
   let mouseCarve = smoothstep(0.2, 0.0, mouseDist) * 0.1 * mouseDown;
   height = height - mouseCarve;
@@ -156,7 +165,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let outDepth = clamp(depth + smoothHeight * 0.03, 0.0, 1.0);
 
-  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesColor, alpha));
+  // ── History: C is last frame's A in this slot (tag band (-178,-177] + 8 s clock) ──
+  let tNow8 = fract(time / 8.0);
+  let tagclock = -177.0 - 0.99 * tNow8;
+  let prev = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let tagPos = -177.0 - prev.a;
+  let stepDt = fract(tNow8 - tagPos / 0.99) * 8.0;
+  let histOk = (tagPos >= 0.0) && (tagPos < 0.995) && (stepDt <= 0.5);
+
+  // ── Idea 3: snowpack hysteresis (C read) ──────────────────────────
+  // Snow falls fast and melts slowly: when the drifting, rain-eroded snow line retreats, the cover
+  // lingers (tau 1.5 s). Only the held deficit is painted, after ACES, as shaded snow.
+  let snowNow = smoothstep(0.78, 0.95, smoothHeight);
+  let heldSnow = max(snowNow, select(0.0, clamp(prev.r, 0.0, 1.0), histOk) * exp(-stepDt / 1.5));
+  let snowLit = acesTone(snow * mix(0.3, 1.0, shade) * 1.15);
+  var outColor = mix(acesColor, snowLit, (heldSnow - snowNow) * 0.7 * (1.0 - haze));
+
+  // ── Idea 4: draining floodwater in fresh carves (C read) ──────────
+  // Pressing carves a channel and drops ring the terrain; water fills the cut and drains away
+  // (tau 0.8 s) once the carve moves on: a blue film with a sky glint on the held deficit.
+  let carveNow = clamp(mouseCarve * 10.0 + dropWater, 0.0, 1.0);
+  let heldWater = max(carveNow, select(0.0, clamp(prev.g, 0.0, 1.0), histOk) * exp(-stepDt / 0.8));
+  let waterFilm = (heldWater - carveNow) * 0.6;
+  let waterColor = vec3<f32>(0.16, 0.34, 0.52) + vec3<f32>(0.55, 0.6, 0.65) * pow(shade, 8.0) * 0.5;
+  outColor = mix(outColor, waterColor, waterFilm);
+
+  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(outColor, alpha));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(smoothHeight, contour, shade, alpha));
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldSnow, heldWater, 0.0, tagclock));
 }

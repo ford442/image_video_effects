@@ -2,9 +2,10 @@
 //  poly-art
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-27
-//  Ideas: facet edges; flat shading; detail-sized cells; lit bevel on the crease
-//  A packing: ACES display RGBA. C is not read.
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: facet edges; flat shading; detail-sized cells; lit bevel on the crease; re-cut facet glint; facet tumble
+//  A packing: state — r = held re-cut glint (0..1), gb = this texel's Voronoi cell id, a = -170 - 0.99*fract(t/8)
+//             (band (-171,-170] tag + frame clock). C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -118,8 +119,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Idea 2: per-facet flat-shading — a hashed pseudo-normal per cell, lit
   // from a fixed direction, gives each facet its own fixed brightness the
   // way real low-poly art is flat-shaded per triangle instead of textured.
+  // ── Idea 5: re-cut facet glint — when the lattice re-cuts under the moving pointer (or moving footage), the
+  // freshly cleaved facet flashes like a new crystal face and the flash dies in real time (tau 0.15 s).
+  let pix = vec2<i32>(global_id.xy);
+  let prevS = textureLoad(dataTextureC, pix, 0);
+  let clock = fract(u.config.x / 8.0) * 8.0;
+  let prevTag = -170.0 - prevS.a;
+  let inBand = prevS.a <= -170.0 && prevS.a > -171.0;
+  let dtS = fract((clock - clamp(prevTag, 0.0, 0.99) / 0.99 * 8.0) / 8.0) * 8.0;
+  let validS = inBand && dtS <= 0.5;
+  // The cleave is struck where the pointer works the lattice: the event fades out away from it.
+  let recut = select(0.0, 1.0 - smoothstep(0.05, 0.3, dist), validS && any(abs(prevS.gb - m_id) > vec2<f32>(0.5)));
+  let held = max(recut, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.15), validS));
+
   let cellHash = hash22(m_id);
-  let facetNormal = normalize(vec3<f32>((cellHash - vec2<f32>(0.5)) * 0.7, 1.0));
+  // ── Idea 6: facet tumble — a re-cut facet starts tilted and settles flat as the glint decays, so its flat shade
+  // swings once and rests (state from A, not colour).
+  let tumble = (hash22(m_id + vec2<f32>(7.3, 2.9)) - vec2<f32>(0.5)) * 0.8 * held;
+  let facetNormal = normalize(vec3<f32>((cellHash - vec2<f32>(0.5)) * 0.7 + tumble, 1.0));
   let lightDir = normalize(vec3<f32>(0.35, 0.55, 0.75));
   let facetShade = clamp(dot(facetNormal, lightDir), 0.0, 1.0);
   // Bass adds a subtle shared pulse to the facet lighting, like a beat-lit gem.
@@ -153,9 +170,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       color = vec4<f32>(mix(color.rgb, min(color.rgb * 1.45, vec3<f32>(1.35)), bevel * 0.75), color.a);
   }
 
-  let display = vec4<f32>(aces(max(color.rgb, vec3<f32>(0.0))), color.a);
-  textureStore(writeTexture, vec2<i32>(global_id.xy), display);
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+  var display = vec4<f32>(aces(max(color.rgb, vec3<f32>(0.0))), color.a);
+  // Idea 5 glint drawn in display space on the light-facing facets only.
+  let spark = smoothstep(0.7, 0.95, facetShade);
+  display = vec4<f32>(min(display.rgb + vec3<f32>(1.0, 0.97, 0.9) * held * 0.3 * spark, vec3<f32>(1.0)), display.a);
+  textureStore(writeTexture, pix, display);
+  textureStore(dataTextureA, pix, vec4<f32>(held, m_id, -170.0 - 0.99 * (clock / 8.0)));
 
   // Pass depth
   var d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

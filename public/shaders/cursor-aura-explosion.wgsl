@@ -1,13 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════
 //  cursor-aura-explosion
 //  Category: advanced-hybrid
-//  Features: mouse-driven, chromatic-aberration, prism, glow, audio-reactive, upgraded-rgba
+//  Features: mouse-driven, chromatic-aberration, prism, glow, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
-//  Ideas: limb dispersion; core spends the photo; secondary bow with Alexander's dark band; sundogs on the ring; (2026-12-07) parhelic circle through the cursor and both sundogs; upper tangent arc on the top of the ring
-//  Audio: bass swells the whole halo (every feature sits on the radius), mids answer in the second bow and its dark band, treble glitters the ice features (sundog tails, parhelic circle, tangent arc). All bounded offsets; silence is the picture without them.
+//  Ideas: limb dispersion; core spends the photo; secondary bow with Alexander's dark band; sundogs on the ring; retinal afterimage of the bow; droplet corona around the core
 //  REPAIR: prism swirl built in aspect-corrected space (was radial instead of tangential off the axes on wide frames); texel-centre uv
-//  A packing: ACES display RGBA
+//  A packing: STATE (r = held bow strength, g = held bow hue, b = clock = time mod 8 s, a = tag -158.5, band (-159,-158]);
+//             writeTexture = ACES display RGBA with HEAD's coverage alpha. C (previous A) is read for the afterimage.
 // ═══════════════════════════════════════════════════════════════════
 //  A glowing cursor aura that acts as a chromatic prism.
 //  Inside the aura radius, R/G/B channels separate by pseudo-
@@ -19,26 +19,6 @@
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
-}
-
-// Copied verbatim from _std/_std_hash.wgsl (pcg2d, u32ToUnit, hash21): the ice glitter cells.
-fn pcg2d(v_in: vec2<u32>) -> vec2<u32> {
-  var v = v_in * 1664525u + 1013904223u;
-  v.x += v.y * 1664525u;
-  v.y += v.x * 1664525u;
-  v = v ^ (v >> vec2<u32>(16u));
-  v.x += v.y * 1664525u;
-  v.y += v.x * 1664525u;
-  v = v ^ (v >> vec2<u32>(16u));
-  return v;
-}
-
-fn u32ToUnit(x: u32) -> f32 {
-  return f32(x >> 8u) * (1.0 / 16777216.0);
-}
-
-fn hash21(p: vec2<f32>) -> f32 {
-  return u32ToUnit(pcg2d(bitcast<vec2<u32>>(p)).x);
 }
 
 // REPAIR: the swirl is built in aspect-corrected space and mapped back to uv. HEAD took the
@@ -53,6 +33,14 @@ fn prismDisplace(uv: vec2<f32>, mousePos: vec2<f32>, wavelengthOffset: f32, stre
   return uv + perpendicular * deflection / vec2<f32>(aspect, 1.0);
 }
 
+fn spectral(h: f32) -> vec3<f32> {
+  return vec3<f32>(
+    0.5 + 0.5 * cos(6.28318 * (h + 0.0)),
+    0.5 + 0.5 * cos(6.28318 * (h + 0.33)),
+    0.5 + 0.5 * cos(6.28318 * (h + 0.67))
+  );
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let resolution = u.config.zw;
@@ -62,9 +50,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;  // REPAIR: texel centre
   let aspect = resolution.x / resolution.y;
   let time = u.config.x;
-  let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
-  let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
-  let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
 
   let radius = u.zoom_params.x * 0.5;
   let intensity = u.zoom_params.y;
@@ -78,12 +63,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mouseCorrected = vec2<f32>(mousePos.x * aspect, mousePos.y);
   let dist = distance(uvCorrected, mouseCorrected);
 
-  // Audio (bass): the halo swells on the kick. A bounded offset on the breathing radius, gated so a
-  // Radius of 0 stays an empty aura. The disc, the ring, both bows, the sundogs and the tangent arc
-  // all sit on currentRadius, so the whole halo moves together. The ring hues below subtract `swell`
-  // again, so a kick moves the rings without recolouring them (bass is a position offset only).
-  let swell = 0.04 * bass * smoothstep(0.02, 0.08, radius);
-  let currentRadius = radius + sin(time * 3.0) * 0.02 + swell;
+  let currentRadius = radius + sin(time * 3.0) * 0.02;
   let mask = 1.0 - smoothstep(currentRadius, currentRadius + 0.05, dist);
 
   // ── Idea 1: limb dispersion. The rim throws colour; the core keeps a smaller split.
@@ -138,7 +118,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var rgb = mix(baseColor.rgb, insideRgb, mask);
 
   let ring = smoothstep(currentRadius - 0.01, currentRadius, dist) * smoothstep(currentRadius + 0.01, currentRadius, dist);
-  let ringHue = fract((dist - swell) * 5.0 + time * 0.5);
+  let ringHue = fract(dist * 5.0 + time * 0.5);
   let ringColor = vec3<f32>(
     0.5 + 0.5 * cos(6.28318 * (ringHue + 0.0)),
     0.5 + 0.5 * cos(6.28318 * (ringHue + 0.33)),
@@ -154,16 +134,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bowGate = smoothstep(0.02, 0.06, bowR);
   let bow2R = bowR * 1.24;
   let alexander = smoothstep(bowR + 0.012, bowR + 0.03, dist) * (1.0 - smoothstep(bow2R - 0.03, bow2R - 0.006, dist));
-  // Audio (mids): the second bow answers the body of the sound: it brightens and its dark band deepens.
-  rgb = rgb * (1.0 - 0.30 * (1.0 + 0.8 * mids) * mix(0.4, 1.0, intensity) * alexander * bowGate);
+  rgb = rgb * (1.0 - 0.30 * mix(0.4, 1.0, intensity) * alexander * bowGate);
   let ring2 = smoothstep(bow2R - 0.008, bow2R, dist) * smoothstep(bow2R + 0.008, bow2R, dist);
-  let ringHue2 = fract(time * 0.5 + (bowR - swell) * 5.0 + 0.5 - (dist - bow2R) * 5.0);
+  let ringHue2 = fract(time * 0.5 + bowR * 5.0 + 0.5 - (dist - bow2R) * 5.0);
   let ringColor2 = vec3<f32>(
     0.5 + 0.5 * cos(6.28318 * (ringHue2 + 0.0)),
     0.5 + 0.5 * cos(6.28318 * (ringHue2 + 0.33)),
     0.5 + 0.5 * cos(6.28318 * (ringHue2 + 0.67))
   );
-  rgb = rgb + ringColor2 * ring2 * intensity * 0.7 * (1.0 + 1.0 * mids) * bowGate;
+  rgb = rgb + ringColor2 * ring2 * intensity * 0.7 * bowGate;
 
   // ── Idea 4: sundogs. At the two horizontal points of the ring sit the bright parhelia of an
   // ice halo: a white core on the ring and a tail running outward along the horizon that goes
@@ -175,35 +154,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     * exp(-0.5 * sdAcross * sdAcross / (sdSigma * sdSigma));
   let sdColor = mix(vec3<f32>(1.0, 0.28, 0.14), vec3<f32>(0.55, 0.78, 1.0), smoothstep(0.0, 0.12, sdOut));
   let sdCore = exp(-(sdOut * sdOut + sdAcross * sdAcross) / (0.014 * 0.014));
-  // Audio (treble): ice-crystal glitter. Fine hash cells (about 2 px at 384) twinkle on a slow
-  // per-cell phase (0.4 Hz each, no per-frame re-roll) and multiply the three ice features below
-  // (sundog tails, parhelic circle, tangent arc). At treble 0 the multiplier is exactly 1.
-  let twinkle = pow(0.5 + 0.5 * sin(time * 2.4 + 6.28318 * hash21(floor(uvCorrected * 170.0))), 10.0);
-  let glitter = 1.0 + 2.5 * treble * twinkle;
-  let sundog = (sdColor * sdTail * 1.7 * glitter + vec3<f32>(1.0, 0.95, 0.88) * sdCore * 1.3) * intensity * bowGate;
+  let sundog = (sdColor * sdTail * 1.7 + vec3<f32>(1.0, 0.95, 0.88) * sdCore * 1.3) * intensity * bowGate;
   rgb = rgb + sundog;
-
-  // ── Idea 5: parhelic circle. The faint white horizontal band a real sundog display draws through
-  // the sun and both sundogs and on across the sky: the line the Idea 4 tails are strung on. Weaker
-  // inside the ring, fading with distance from the cursor. Sits at the cursor's height, so the
-  // pointer moves it.
-  let parDx = abs(uvCorrected.x - mouseCorrected.x);
-  let parInside = mix(0.35, 1.0, smoothstep(bowR * 0.9, bowR * 1.1, parDx));
-  let parhelic = exp(-0.5 * sdAcross * sdAcross / (0.006 * 0.006)) * exp(-parDx / 0.55) * parInside * bowGate;
-  rgb = rgb + vec3<f32>(1.0, 0.97, 0.92) * parhelic * 0.40 * intensity * glitter;
-
-  // ── Idea 6: upper tangent arc. The bright wings that sit on top of a 22 degree halo: a parabola
-  // y = R + 1.2 x^2 / R tangent to the ring at its top point (image rows grow downward, so "up" is
-  // the smaller uv.y), sharp on its inner (red) edge, tailing outward to blue-white, wings gone by
-  // |x| = R. It sits on currentRadius, so Radius and the bass swell move it.
-  let arcX = uvCorrected.x - mouseCorrected.x;
-  let arcUp = mouseCorrected.y - uvCorrected.y;
-  let arcR = max(bowR, 0.05);
-  let arcD = arcUp - (arcR + 1.2 * arcX * arcX / arcR);
-  let arcWing = 1.0 - smoothstep(0.35 * arcR, arcR, abs(arcX));
-  let arcProfile = smoothstep(-0.007, 0.002, arcD) * exp(-max(arcD, 0.0) / 0.020) * arcWing;
-  let arcColor = mix(vec3<f32>(1.0, 0.30, 0.16), vec3<f32>(0.55, 0.78, 1.0), smoothstep(0.0, 0.06, arcD));
-  rgb = rgb + arcColor * arcProfile * 0.9 * intensity * bowGate * glitter;
 
   // ── Idea 2: the core spends the photo, then the existing glow is added.
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));
@@ -212,14 +164,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   rgb = mix(rgb, vec3<f32>(photoLuma) * 0.42, clamp(core * 0.9, 0.0, 0.72));
   rgb = rgb + vec3<f32>(0.5, 0.3, 0.8) * core * prismStrength * 8.0;
 
+  // ── Idea 6: droplet corona around the core. Cloud droplets diffract the bright core into tight
+  // coloured rings (a Fraunhofer corona): ring radius scales with wavelength, so red sits outermost
+  // and blue innermost, and the second order is wider and fainter.
+  if (mouseDist < 0.17) {
+    let coronaR = vec3<f32>(0.066, 0.056, 0.046);
+    let cd1 = (vec3<f32>(mouseDist) - coronaR) / 0.011;
+    let cd2 = (vec3<f32>(mouseDist) - coronaR * 1.85) / 0.016;
+    let corona = exp(-cd1 * cd1) + 0.4 * exp(-cd2 * cd2);
+    rgb = rgb + corona * 0.32 * mix(0.4, 1.0, intensity) * bowGate;
+  }
+
   let totalDisp = length(rUV - gUV) + length(gUV - bUV);
   let alpha = clamp(baseColor.a * (1.0 - mask) + mask * (0.25 + totalDisp * 4.0) + ring * intensity
-    + (ring2 * 0.5 + max(sundog.r, max(sundog.g, sundog.b)) * 0.4 + arcProfile * 0.3) * bowGate + parhelic * 0.25, 0.0, 1.0);
-  let display = acesToneMap(max(rgb, vec3<f32>(0.0)));
+    + (ring2 * 0.5 + max(sundog.r, max(sundog.g, sundog.b)) * 0.4) * bowGate, 0.0, 1.0);
+  var display = acesToneMap(max(rgb, vec3<f32>(0.0)));
   let coord = vec2<i32>(global_id.xy);
-  let outColor = vec4<f32>(display, alpha);
-  textureStore(writeTexture, coord, outColor);
-  textureStore(dataTextureA, coord, outColor);
+
+  // ── Idea 5: retinal afterimage of the bow. The ring is a bright, saturated spectral band, and
+  // where it has just been (the breathing radius moves it every frame, a moving cursor more) the
+  // eye keeps a dim ghost in the COMPLEMENTARY hue. A holds the raw ring strength and its hue as
+  // state; it fades in real time (tau 0.22 s) and only the part that has left (held - now) is drawn,
+  // after ACES, so a still frame and an empty C add nothing.
+  let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let dtA = fract((clock - prevC.b) / 8.0) * 8.0;
+  let validC = prevC.a <= -158.0 && prevC.a > -159.0 && dtA > 0.0 && dtA <= 0.5;
+  let heldRing = select(0.0, prevC.r * exp(-dtA / 0.22), validC);
+  let ghost = max(heldRing - ring, 0.0);
+  let heldHue = select(ringHue, prevC.g, heldRing > ring);
+  display = clamp(display + (vec3<f32>(1.0) - spectral(heldHue)) * ghost * 0.45 * mix(0.4, 1.0, intensity), vec3<f32>(0.0), vec3<f32>(1.0));
+
+  textureStore(writeTexture, coord, vec4<f32>(display, alpha));
+  textureStore(dataTextureA, coord, vec4<f32>(max(ring, heldRing), heldHue, clock, -158.5));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));

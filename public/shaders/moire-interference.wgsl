@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: [mouse-driven, audio-reactive, upgraded-rgba]
 //  Complexity: Medium
-//  Upgraded: 2026-07-31, 2026-11-01
-//  Ideas: beat-gated displacement; beat contrast
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-07-31, 2026-11-01, 2026-12-07
+//  Ideas: beat-gated displacement; beat contrast; fringe afterimage; white-light chromatic fringes
+//  A packing: state (held null depth, clock = time mod 8 s, 0, -155.5); C is that state from last frame
 //  Upgraded: 2026-07-31 (Batch 21 - swarm)
 //    - Removed dead `dir` variable; depth write alpha normalized to 0.0.
 //    - Mouse emitter is eased through a critically-damped spring
@@ -137,6 +137,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // The moiré is the slow envelope between the two carriers. It scales the
   // existing warp so the bands, not the carrier, move the photo.
   let beat = abs(cos((d1 - d2) * freq * 0.5));
+  // ── Idea 4: white-light chromatic fringes
+  // Fringe spacing scales with wavelength, so the beat envelope is taken per
+  // channel at freq x (0.95, 1, 1.05): away from the zero-order band the nulls
+  // split into soft colour fringes, as a white-light moire does.
+  let beatR = abs(cos((d1 - d2) * freq * 0.5 * 0.95));
+  let beatB = abs(cos((d1 - d2) * freq * 0.5 * 1.05));
   let moireGate = mix(0.35, 1.0, beat);
   let displacement = vec2<f32>(cos(interference * 3.14), sin(interference * 3.14)) * strength * moireGate;
 
@@ -152,8 +158,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var color = vec3<f32>(r, g, b);
   // ── Idea 2: beat contrast
   // The same envelope darkens the nulls, so the fringes read when distortion is small.
-  color = color * (0.76 + 0.24 * beat);
+  color = color * (vec3<f32>(0.76) + 0.24 * vec3<f32>(beatR, beat, beatB));
   color = acesToneMap(max(color, vec3<f32>(0.0)));
+
+  // ── Idea 3: fringe afterimage (C read)
+  // The eye adapts to the high-contrast bands: when they move (pointer drag,
+  // a bass hit changing freq, a click emitter) the old dark nulls linger as a
+  // pale complementary ghost, decaying in real time (tau 0.25 s). beat has no
+  // time term, so a still field at steady audio is untouched.
+  let nullNow = 1.0 - beat;
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let nowClock = fract(time / 8.0) * 8.0;
+  let dtC = fract((nowClock - prevC.g) / 8.0) * 8.0;
+  let stateValid = prevC.a <= -155.0 && prevC.a > -156.0 && dtC > 0.0 && dtC <= 0.5;
+  var heldNull = nullNow;
+  if (stateValid) {
+    heldNull = max(nullNow, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.25));
+  }
+  let ghost = max(heldNull - nullNow, 0.0) * 0.2;
+  color = mix(color, vec3<f32>(1.0) - 0.55 * color, ghost);
 
   // Depth pass-through
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
@@ -166,5 +189,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, coord, vec4<f32>(color, finalAlpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(color, finalAlpha));
+  textureStore(dataTextureA, coord, vec4<f32>(heldNull, nowClock, 0.0, -155.5));
 }
