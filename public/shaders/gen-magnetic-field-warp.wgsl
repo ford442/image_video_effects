@@ -191,8 +191,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea 6: Faraday rotation ────────────────────────────────────────
     // Polarised light crossing magnetised plasma has its plane rotated by RM·λ² (rotation measure
     // ∝ |B| along the path): red turns further than blue, so the cos² polariser fringes split into
-    // colour bands where the field is strong. λ² for (650, 530, 450) nm, normalised to green.
-    let faraday = bNorm * 1.4 * vec3<f32>(1.504, 1.0, 0.721);
+    // colour bands where the field is strong. λ² for (650, 530, 450) nm, normalised to green; only the
+    // dispersion RELATIVE to green is applied (coordinator), so the green fringes stay where HEAD draws
+    // them and the field shows as a red/blue split, not a repainted frame.
+    let faraday = bNorm * 0.6 * (vec3<f32>(1.504, 1.0, 0.721) - vec3<f32>(1.0));
     let polCos = cos(vec3<f32>(bAngle + 1.5707963 - polariser) + faraday);
     let polarisation = 0.45 + 0.55 * polCos * polCos;
     let synchrotron = synchrotronColor(nuC) * emissivity * polarisation * 2.2
