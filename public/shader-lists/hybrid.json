@@ -86,7 +86,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-hex-voronoi-distort.wgsl",
-    "description": "Hexagonal grid mosaic distortion blended with animated 2D Voronoi cells. Samples the input image through distorted hex centers while preserving the original alpha channel.",
+    "description": "Hexagonal grid mosaic distortion blended with animated 2D Voronoi cells. Samples the input image through distorted hex centers while preserving the original alpha channel. Drifting crack seams leave cooling dull-red embers behind them, and the hex tiles carry a faint grout line.",
     "features": [
       "hybrid",
       "hex-grid",
@@ -96,7 +96,8 @@
       "randomization-safe",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "hybrid",
@@ -162,7 +163,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-iridescent-fbm-glow.wgsl",
-    "description": "Domain-warped FBM drives a thin-film iridescent glow with audio reactivity, depth-aware fog, ACES tone mapping, IGN dither, chromatic aberration, Fresnel rim and OkLab mixing.",
+    "description": "Domain-warped FBM drives a thin-film iridescent glow with audio reactivity, depth-aware fog, ACES tone mapping, IGN dither, chromatic aberration, Fresnel rim and OkLab mixing. Bright interference fringes keep glowing briefly in their own colour as the film drifts, and the film drains thicker toward the bottom so its colours stack in faint horizontal bands.",
     "features": [
       "upgraded-rgba",
       "hybrid",
@@ -177,7 +178,8 @@
       "chromatic-aberration",
       "fresnel-rim",
       "oklab-mix",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "hybrid",
@@ -819,7 +821,7 @@
     "id": "hybrid-noise-kaleidoscope",
     "name": "Hybrid Noise Kaleidoscope",
     "url": "shaders/hybrid-noise-kaleidoscope.wgsl",
-    "description": "Domain-warped FBM noise fed through kaleidoscope symmetry with dynamic hue shifting and RGB channel splits",
+    "description": "Domain-warped FBM noise fed through kaleidoscope symmetry with dynamic hue shifting and RGB channel splits. A glint of light runs out along each mirror joint and leaves a short fading comet tail behind it.",
     "features": [
       "hybrid",
       "fbm-noise",
@@ -829,7 +831,8 @@
       "randomization-safe",
       "upgraded-rgba",
       "audio-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -1058,7 +1061,7 @@
     "id": "hybrid-spectral-sorting",
     "name": "Hybrid Spectral Sorting",
     "url": "shaders/hybrid-spectral-sorting.wgsl",
-    "description": "Audio-reactive pixel sorting with frequency-based color shifts and displacement based on spectral analysis",
+    "description": "Audio-reactive pixel sorting with frequency-based color shifts and displacement based on spectral analysis. Like analyser peak markers, a bright cap under each band holds its recent energy peak and slowly falls back.",
     "features": [
       "mouse-driven",
       "hybrid",
@@ -1067,7 +1070,8 @@
       "audio-reactive",
       "hue-shift",
       "randomization-safe",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

@@ -650,7 +650,7 @@
     "id": "chroma-lens",
     "name": "Chroma Lens",
     "url": "shaders/chroma-lens.wgsl",
-    "description": "Held magnifying lens whose edge dispersion is sampled across seven wavelengths for continuous rainbow fringes, with astigmatic edge blur (tangential smear plus a shorter radial one), rim runners, audio response and click-launched glass fronts.",
+    "description": "Held magnifying lens whose edge dispersion is sampled across seven wavelengths for continuous rainbow fringes, with astigmatic edge blur (tangential smear plus a shorter radial one), rim runners, audio response and click-launched glass fronts. Moving the glass leaves its burning-glass focal spot glowing ember-orange as it cools, and a few dust specks ride on the lens.",
     "params": [
       {
         "id": "magnification",
@@ -686,7 +686,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -821,7 +822,7 @@
     "id": "chromatic-shockwave",
     "name": "Chromatic Shockwave",
     "url": "shaders/chromatic-shockwave.wgsl",
-    "description": "Continuous chromatic ripples emanating from the mouse.",
+    "description": "Continuous chromatic ripples emanating from the mouse. Each crest leaves a short warm post-shock wake that cools in real time, and a knife-edge schlieren shading lights one flank of every ring.",
     "params": [
       {
         "id": "speed",
@@ -860,7 +861,8 @@
       "chromatic-aberration",
       "audio-reactive",
       "click-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -1138,7 +1140,7 @@
     "id": "cross-stitch",
     "name": "Cross Stitch Reveal",
     "url": "shaders/cross-stitch.wgsl",
-    "description": "Cross-stitch of the photo on Aida cloth. Dark cells are half-stitches, full stitches knot where the threads cross, and the cell corners are needle holes. The pointer unravels the cloth.",
+    "description": "Cross-stitch of the photo on Aida cloth. Dark cells are half-stitches, full stitches knot where the threads cross, and the cell corners are needle holes. The pointer unravels the cloth. Cloth the pointer just unravelled stays loose in a short wake behind it until it is re-stitched.",
     "params": [
       {
         "id": "scale",
@@ -1173,7 +1175,8 @@
       "mouse-driven",
       "geometry",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -1364,7 +1367,7 @@
     "id": "cursor-aura",
     "name": "Cursor Aura",
     "url": "shaders/cursor-aura.wgsl",
-    "description": "Soft coloured disc around the pointer. The photo under the core darkens, and the feather bleaches toward the glow hue.",
+    "description": "Soft coloured disc around the pointer. The photo under the core darkens, and the feather bleaches toward the glow hue. Moving the pointer leaves a fading comet in the aura’s own hue, and a faint secondary halo ring sits outside the disc.",
     "params": [
       {
         "id": "size",
@@ -1399,7 +1402,8 @@
       "mouse-driven",
       "glow",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2067,7 +2071,7 @@
     "id": "data-stream",
     "name": "Digital Stream",
     "url": "shaders/data-stream.wgsl",
-    "description": "Falling matrix strips. Each cell is brightest at its leading edge, and Turbulence drops whole columns for a moment.",
+    "description": "Falling matrix strips. Each cell is brightest at its leading edge, and Turbulence drops whole columns for a moment. The glyphs are phosphor: bright runs leave short fading tails as they fall, and lit characters burn white at the head before they fade.",
     "workgroup_size": [
       16,
       16,
@@ -2115,7 +2119,8 @@
       "click-reactive",
       "held-drag",
       "spring-cursor",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "tags": [
       "digital",
@@ -2133,7 +2138,7 @@
     "id": "digital-compression",
     "name": "Digital Compression",
     "url": "shaders/digital-compression.wgsl",
-    "description": "YUV block crush with a spring focus window, held widen, capped ripples, and block-edge geometry. Bit Crush quantizes the detail inside each block, and Artifacts add mosquito grain on the block edge. ACES tone map. A stores the focus diagnostic, not colour.",
+    "description": "YUV block crush with a spring focus window, held widen, capped ripples, and block-edge geometry. Bit Crush quantizes the detail inside each block, and Artifacts add mosquito grain on the block edge. ACES tone map. A stores the focus diagnostic, not colour. Blocks the focus window uncovers refine over a few frames like an encoder catching up, and busy crushed blocks show their faint DCT basis pattern.",
     "workgroup_size": [
       16,
       16,
@@ -2182,7 +2187,8 @@
       "click-reactive",
       "held-drag",
       "spring-cursor",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2550,7 +2556,7 @@
     "id": "dynamic-halftone",
     "name": "Dynamic Halftone",
     "url": "shaders/dynamic-halftone.wgsl",
-    "description": "Halftone dots that swell, pool and rag under the pointer, stretch toward it, and grow where the photo changes.",
+    "description": "Halftone dots that swell, pool and rag under the pointer, stretch toward it, and grow where the photo changes. Like an offset blanket recovering from pressure, dots the pointer just swelled stay fat for a moment and shrink back behind it.",
     "params": [
       {
         "id": "density",
@@ -2591,7 +2597,8 @@
       "upgraded-rgba",
       "aces-tone-map",
       "three-band-audio",
-      "halftone"
+      "halftone",
+      "temporal"
     ],
     "tags": [
       "halftone",
@@ -2785,7 +2792,7 @@
     "id": "entropy-grid",
     "name": "Entropy Grid",
     "url": "shaders/entropy-grid.wgsl",
-    "description": "Scrambles the image into a chaotic grid using domain-warped FBM, Voronoi cellular ridges, and Clifford strange-attractor chaos. Mouse restores order (or creates chaos) with audio-reactive entropy.",
+    "description": "Scrambles the image into a chaotic grid using domain-warped FBM, Voronoi cellular ridges, and Clifford strange-attractor chaos. Mouse restores order (or creates chaos) with audio-reactive entropy. Disorder left behind by a moving pointer relaxes cell by cell, so scrambled cells trail the cursor and pop back into order in a random sequence.",
     "params": [
       {
         "id": "gridSize",
@@ -2820,7 +2827,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2992,11 +3000,12 @@
     "id": "flux-core",
     "name": "Flux Core",
     "url": "shaders/flux-core.wgsl",
-    "description": "Energy arcs emit from the cursor, connecting to bright areas in the image.",
+    "description": "Energy arcs emit from the cursor, connecting to bright areas in the image. Each strike leaves its ionized channel glowing violet as it cools, and the next stroke prefers that still-hot path.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -3044,9 +3053,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Mouse-driven focal pixelation: sharp focus disc, pixelated fringe with a Bayer-style 2x2 chroma zipper, highlight-weighted hex bokeh, FBM domain warp, depth-aware fog, IGN dither, and semantic alpha for slot-chain compositing.",
+    "description": "Mouse-driven focal pixelation: sharp focus disc, pixelated fringe with a Bayer-style 2x2 chroma zipper, highlight-weighted hex bokeh, FBM domain warp, depth-aware fog, IGN dither, and semantic alpha for slot-chain compositing. The focus point now follows the pointer through an autofocus servo, easing in over a fraction of a second, and the sharp disc narrows while the lens is still hunting.",
     "workgroup_size": [
       16,
       16,
@@ -3103,7 +3113,7 @@
     "id": "foil-impression",
     "name": "Foil Impression",
     "url": "shaders/foil-impression.wgsl",
-    "description": "Embossed metallic foil with brushed streaks along the relief, crinkle at the press, a catchlight stretched along the brush, and paper showing where the emboss is too steep for the die.",
+    "description": "Embossed metallic foil with brushed streaks along the relief, crinkle at the press, a catchlight stretched along the brush, and paper showing where the emboss is too steep for the die. The board keeps the die impression for a moment after the press moves on, and a few pinholes show where the foil failed to transfer.",
     "params": [
       {
         "id": "pressure_radius",
@@ -3142,7 +3152,8 @@
       "click-reactive",
       "psychedelic-color",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3433,7 +3444,7 @@
     "id": "hex-mosaic",
     "name": "Hexagon Mosaic",
     "url": "shaders/hex-mosaic.wgsl",
-    "description": "Hexagonal glass-tile mosaic that reveals the clear image around the mouse cursor. Beveled tiles with grout seams shimmer with audio-reactive glints, bass boosts saturation, clicks send light ripples across the tiles, and holding the mouse down magnifies the mosaic under the cursor.",
+    "description": "Hexagonal glass-tile mosaic that reveals the clear image around the mouse cursor. Beveled tiles with grout seams shimmer with audio-reactive glints, bass boosts saturation, clicks send light ripples across the tiles, and holding the mouse down magnifies the mosaic under the cursor. Panes the cursor swings aside close back with inertia, so the clear window trails the pointer for a moment, and each hand-blown pane is a touch thicker or thinner than its neighbours.",
     "params": [
       {
         "id": "tile-size",
@@ -3474,7 +3485,8 @@
       "click-ripples",
       "glass-tiles",
       "vignette-grain",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4630,7 +4642,7 @@
     "name": "Interactive Ripple",
     "category": "interactive-mouse",
     "url": "shaders/interactive-ripple.wgsl",
-    "description": "Analytic Huygens wavelet field with interference lattices, traveling crest packets, held-pointer pressure, click ripples, and thin-film spectral color; it is not a stateful PDE solver.",
+    "description": "Analytic Huygens wavelet field with interference lattices, traveling crest packets, held-pointer pressure, click ripples, and thin-film spectral color; it is not a stateful PDE solver. Breaking crests shed whitecap foam that drains away after the crest has passed, and fine capillary ripples run just ahead of each click ring.",
     "params": [
       {
         "id": "amplitude",
@@ -4670,7 +4682,8 @@
       "click-reactive",
       "held-pointer",
       "psychedelic-color",
-      "analytic-wave-field"
+      "analytic-wave-field",
+      "temporal"
     ],
     "tags": [
       "ripple",
@@ -4755,7 +4768,7 @@
     "id": "interactive-voronoi-web",
     "name": "Voronoi Web",
     "url": "shaders/interactive-voronoi-web.wgsl",
-    "description": "Dynamic voronoi web connected to the cursor.",
+    "description": "Dynamic voronoi web connected to the cursor. Fired strands keep a short calcium-indicator glow after each pulse passes.",
     "params": [
       {
         "id": "thickness",
@@ -4790,7 +4803,8 @@
       "mouse-driven",
       "voronoi",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4801,11 +4815,12 @@
     "id": "kaleido-portal-interactive",
     "url": "shaders/kaleido-portal-interactive.wgsl",
     "icon": "circle",
-    "description": "A circular portal that reveals a kaleidoscopic view of the video, controlled by the mouse.",
+    "description": "A circular portal that reveals a kaleidoscopic view of the video, controlled by the mouse. Where the portal has just been, its glowing lip leaves a brief cool afterglow, and the view darkens slightly toward the rim like a tunnel throat.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4959,14 +4974,15 @@
     "id": "kimi-spotlight",
     "name": "Kimi Spotlight",
     "url": "shaders/kimi_spotlight.wgsl",
-    "description": "Flashlight effect that reveals full color under the beam while surroundings are desaturated and darkened. Audio-reactive spotlight size pulses with bass.",
+    "description": "Flashlight effect that reveals full color under the beam while surroundings are desaturated and darkened. Audio-reactive spotlight size pulses with bass. A swept beam leaves a fading afterimage of what it lit, and the dark surround takes on a cool rod-vision cast.",
     "features": [
       "mouse-driven",
       "interactive",
       "spotlight",
       "reveal",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -6093,6 +6109,7 @@
     "id": "magnetic-rgb",
     "name": "Magnetic RGB",
     "url": "shaders/magnetic-rgb.wgsl",
+    "description": "Filings keep a little remanent magnetisation, lingering briefly where the magnet has just been, and pick up red and blue paint at the bar's two poles.",
     "params": [
       {
         "id": "strength",
@@ -6126,7 +6143,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -6312,12 +6330,13 @@
     "name": "Moiré Interference",
     "url": "shaders/moire-interference.wgsl",
     "icon": "wifi",
-    "description": "Interference between a centre emitter and a sprung pointer. The beat between the two carriers gates the displacement and darkens the fringe nulls.",
+    "description": "Interference between a centre emitter and a sprung pointer. The beat between the two carriers gates the displacement and darkens the fringe nulls. White light splits the fringe nulls into soft colour bands, and when the fringes move the old dark bands linger briefly as a pale afterimage.",
     "features": [
       "mouse-driven",
       "upgraded-rgba",
       "audio-reactive",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "params": [
       {
@@ -6523,9 +6542,10 @@
       "mouse-driven",
       "chromatic-aberration",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
-    "description": "The mouse drives a smooth displacement field with spectral tinting via mix and alpha translucency blending. Click ripples launch shockwaves. Audio-reactive bass pulses the entire field.",
+    "description": "The mouse drives a smooth displacement field with spectral tinting via mix and alpha translucency blending. Click ripples launch shockwaves. Audio-reactive bass pulses the entire field. A faint reversed second-order spectrum rings the pointer, and its prism light leaves a short spectral comet trail as it moves.",
     "params": [
       {
         "id": "prismStrength",
@@ -6835,9 +6855,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "The pointer sets the Julia constant and the photo is the palette. A distance rim traces the boundary, and the palette also follows the argument of z so the arms pick different colours.",
+    "description": "The pointer sets the Julia constant and the photo is the palette. A distance rim traces the boundary, and the palette also follows the argument of z so the arms pick different colours. As the constant morphs, the filaments leave fading violet ghosts along their path, and faint equipotential lines wrap the set from outside.",
     "params": [
       {
         "id": "zoom",
@@ -7147,9 +7168,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Mouse controls polarization angle and birefringence over the image. Creates interference fringes, Malus-law filtering, and moiré patterns. Click ripples spawn polarization vortices.",
+    "description": "Mouse controls polarization angle and birefringence over the image. Creates interference fringes, Malus-law filtering, and moiré patterns. Click ripples spawn polarization vortices. Like a liquid-crystal cell, the retardation takes a moment to switch, so after a pointer move the fringes flow and settle instead of jumping, and high-order fringes far from the pointer wash out toward a pale high-order white.",
     "params": [
       {
         "id": "polarizationAngle",
@@ -7438,7 +7460,7 @@
     "id": "neon-contour-drag",
     "name": "Neon Wake",
     "url": "shaders/neon-contour-drag.wgsl",
-    "description": "Dual-scale neon contour detection with held warp boost, contour runners, hue conveyor ribbons, capped click edge rings, and three-band audio.",
+    "description": "Dual-scale neon contour detection with held warp boost, contour runners, hue conveyor ribbons, capped click edge rings, and three-band audio. The tube light lingers as ionised-gas afterglow, so contour runners leave tails and a moving pointer leaves a neon wake.",
     "params": [
       {
         "id": "edgeStrength",
@@ -7477,7 +7499,8 @@
       "upgraded-rgba",
       "depth-aware",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -8211,7 +8234,7 @@
     "name": "Origami Fold",
     "category": "interactive-mouse",
     "url": "shaders/origami-fold.wgsl",
-    "description": "One crease through the pointer, mountain or valley. Valley creases sink and mountain creases catch a ridge light, and the open half takes a short cast shadow beside the fold.",
+    "description": "One crease through the pointer, mountain or valley. Valley creases sink and mountain creases catch a ridge light, and the open half takes a short cast shadow beside the fold. The paper remembers its creases: a moving fold leaves a faint score line that relaxes back as it goes.",
     "params": [
       {
         "id": "foldSpeed",
@@ -8256,7 +8279,8 @@
       "depth-aware",
       "semantic-alpha",
       "chromatic-edge",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "origami",
@@ -8439,7 +8463,7 @@
     "id": "parallax-glow-compositor",
     "name": "Parallax Glow Compositor (Pass 2)",
     "url": "shaders/parallax-glow-compositor.wgsl",
-    "description": "Compositor that applies chromatic aberration, volumetric glow, and depth-aware compositing for volumetric zooms.",
+    "description": "Compositor that applies chromatic aberration, volumetric glow, and depth-aware compositing for volumetric zooms. Bloom light lingers as a short afterglow when highlights move or the bass releases, and the glow streaks radially from the zoom centre.",
     "params": [
       {
         "id": "glowRadius",
@@ -8476,7 +8500,8 @@
       "depth",
       "composite",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -8758,7 +8783,7 @@
     "id": "pixel-focus",
     "name": "Pixel Focus",
     "url": "shaders/pixel-focus.wgsl",
-    "description": "Applies a mosaic effect everywhere except for a clear focus area around the mouse. Audio-reactive density adds rhythmic pulse to pixelation. Mosaic cells keep their own luma but share chroma across 2x2 Bayer quads (CFA zipper), and the Aberration slider is Cauchy-dispersed lateral chromatic aberration radiating from the pointer (the lens axis).",
+    "description": "Applies a mosaic effect everywhere except for a clear focus area around the mouse. Audio-reactive density adds rhythmic pulse to pixelation. Mosaic cells keep their own luma but share chroma across 2x2 Bayer quads (CFA zipper), and the Aberration slider is Cauchy-dispersed lateral chromatic aberration radiating from the pointer (the lens axis). Cells the focus pool or a click ring has just left stay sharp for a moment before re-binning into the mosaic, and large mosaic cells show dark screen-door gaps between them.",
     "params": [
       {
         "id": "mosaicSize",
@@ -8793,7 +8818,8 @@
       "mouse-driven",
       "audio-reactive",
       "filter",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -8954,7 +8980,7 @@
     "id": "pixel-sort-radial",
     "name": "Radial Pixel Stretch",
     "url": "shaders/pixel-sort-radial.wgsl",
-    "description": "Kinetic radial pixel sorting with luminance gates, traveling radial runners, held stretch pressure, click fronts, chromatic separation, and spectral color.",
+    "description": "Kinetic radial pixel sorting with luminance gates, traveling radial runners, held stretch pressure, click fronts, chromatic separation, and spectral color. Sorted runs relax back to the photo instead of snapping off when the pointer moves on or the breathing rim shrinks.",
     "params": [
       {
         "id": "stretch",
@@ -8993,7 +9019,8 @@
       "held-pointer",
       "click-reactive",
       "psychedelic-color",
-      "display-history"
+      "display-history",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9171,7 +9198,7 @@
     "id": "poly-art",
     "name": "Poly Art",
     "url": "shaders/poly-art.wgsl",
-    "description": "Low-poly Voronoi of the photo. Facets shrink where the picture is busy, the pointer tightens the grid, and the crease facing the light picks up a bevel.",
+    "description": "Low-poly Voronoi of the photo. Facets shrink where the picture is busy, the pointer tightens the grid, and the crease facing the light picks up a bevel. Facets freshly re-cut under the moving pointer flash like new-cleaved crystal and tumble back flat as the glint fades.",
     "params": [
       {
         "id": "size",
@@ -9205,7 +9232,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9488,7 +9516,7 @@
     "id": "quantum-cursor",
     "name": "Quantum Cursor",
     "url": "shaders/quantum-cursor.wgsl",
-    "description": "Mosaic field around the pointer. The boundary steps to the block pitch, and bright pixels collapse back toward the photo as Chaos falls.",
+    "description": "Mosaic field around the pointer. The boundary steps to the block pitch, and bright pixels collapse back toward the photo as Chaos falls. A few blocks tunnel past the field edge, and where the cursor has just left, the mosaic collapses back to the photo over a moment instead of at once.",
     "params": [
       {
         "id": "radius",
@@ -9523,7 +9551,8 @@
       "mouse-driven",
       "distortion",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "mouse-driven",
@@ -9710,7 +9739,7 @@
     "id": "quantum-superposition",
     "name": "Quantum Superposition",
     "url": "shaders/quantum-superposition.wgsl",
-    "description": "Image vibrates between states, stabilizing when observed (mouse hover).",
+    "description": "Image vibrates between states, stabilizing when observed (mouse hover). A region the observer just left stays collapsed for a moment (a quantum Zeno trail), and superposed blocks beat bright and dark with the interference cross-term.",
     "params": [
       {
         "id": "chaos_speed",
@@ -9745,7 +9774,8 @@
       "mouse-driven",
       "glitch",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9763,7 +9793,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -9798,7 +9829,7 @@
     "supportsDepth": true,
     "updated": true,
     "url": "shaders/quantum-tunnel-interactive.wgsl",
-    "description": "Interactive radial distortion with chromatic aberration, pulsing effects, and audio-reactive glow.",
+    "description": "Interactive radial distortion with chromatic aberration, pulsing effects, and audio-reactive glow. The tunnel mouth leaves a brief blue phosphor afterglow as it swings, and fast pulses Doppler-tint the rushing walls blue and the far throat red.",
     "tags": [
       "filter",
       "image-processing",
@@ -10076,7 +10107,7 @@
     "id": "reactive-glass-grid",
     "name": "Reactive Glass Grid",
     "url": "shaders/reactive-glass-grid.wgsl",
-    "description": "A grid of refractive glass tiles that light up and distort based on mouse proximity.",
+    "description": "A grid of refractive glass tiles that light up and distort based on mouse proximity. Pressed panes relax back over a fraction of a second, flashing faint stress-colour fringes as they settle.",
     "params": [
       {
         "id": "tile_size",
@@ -10110,7 +10141,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -10235,7 +10267,7 @@
     "id": "refractive-bubbles",
     "name": "Refractive Bubbles",
     "url": "shaders/refractive-bubbles.wgsl",
-    "description": "Glass bubbles orbiting the cursor that bend the background: each core shows a small inverted ball-lens image of the scene, the walls show thin-film colour where their thickness changes, and overlapping bubbles share a bright contact wall.",
+    "description": "Glass bubbles orbiting the cursor that bend the background: each core shows a small inverted ball-lens image of the scene, the walls show thin-film colour where their thickness changes, and overlapping bubbles share a bright contact wall. Each bubble's specular glint leaves a brief cool-white streak as it sweeps past, and the ball lens focuses a soft caustic spot onto the scene beside its shadow side.",
     "params": [
       {
         "id": "size",
@@ -10269,7 +10301,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -10448,11 +10481,12 @@
     "id": "rgb-ripple-waves",
     "name": "RGB Ripple Waves",
     "url": "shaders/rgb-ripple-waves.wgsl",
-    "description": "Separates RGB channels into distinct ripple waves emanating from the mouse cursor.",
+    "description": "Separates RGB channels into distinct ripple waves emanating from the mouse cursor. When the cursor moves, red, green and blue ring centres follow it at their own dispersive speeds, so the rings fan apart in colour and re-converge at rest.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -11247,7 +11281,7 @@
     "id": "sonar-pulse",
     "name": "Sonar Pulse",
     "url": "shaders/sonar-pulse.wgsl",
-    "description": "Radial sonar waves from the cursor that distort and scan the image, with a secondary beat, chromatic echo, and click pings. Long waves outrun short ones, and the pulse falls off as a cylindrical wave.",
+    "description": "Radial sonar waves from the cursor that distort and scan the image, with a secondary beat, chromatic echo, and click pings. Long waves outrun short ones, and the pulse falls off as a cylindrical wave. The scope phosphor keeps each swept ring glowing green for a moment after it passes.",
     "params": [
       {
         "id": "speed",
@@ -11285,7 +11319,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -11674,14 +11709,15 @@
     "id": "split-dimension",
     "name": "Split Dimension",
     "url": "shaders/split-dimension.wgsl",
-    "description": "Splits the screen into normal and glitched-negative dimensions with a spring-weighted mouse seam and click-triggered fractures.",
+    "description": "Splits the screen into normal and glitched-negative dimensions with a spring-weighted mouse seam and click-triggered fractures. Where the seam has just swept, a sliver of the old dimension lingers and lets go, and a fast-dragged seam tears its lip wider and brighter.",
     "features": [
       "mouse-driven",
       "glitch",
       "upgraded-rgba",
       "audio-reactive",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -12224,7 +12260,7 @@
     "id": "vaporwave-horizon",
     "name": "Vaporwave Horizon",
     "url": "shaders/vaporwave-horizon.wgsl",
-    "description": "Transforms the image into a retro-futuristic landscape with a mouse-controlled horizon and grid.",
+    "description": "Transforms the image into a retro-futuristic landscape with a mouse-controlled horizon and grid. The scrolling neon grid leaves a brief phosphor trail like a vector display, and the wet floor breaks the sun's reflection into a shimmering column of glints.",
     "params": [
       {
         "id": "gridSpeed",
@@ -12260,7 +12296,8 @@
       "image",
       "upgraded-rgba",
       "audio-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -12325,7 +12362,7 @@
     "id": "velvet-vortex",
     "name": "Velvet Vortex",
     "url": "shaders/velvet-vortex.wgsl",
-    "description": "A spiraling, velvety distortion that swirls video content around the mouse cursor.",
+    "description": "A spiraling, velvety distortion that swirls video content around the mouse cursor. Pile laid down by the vortex stays flat for a moment after it moves on, leaving a lighter, cooler track that recovers.",
     "params": [
       {
         "id": "radius",
@@ -12360,7 +12397,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -12525,7 +12563,7 @@
     "id": "vhs-tracking-mouse",
     "name": "VHS Tracking",
     "url": "shaders/vhs-tracking-mouse.wgsl",
-    "description": "A horizontal tracking-noise band at mouse height with wobble, RGB split and treble flashes; clicks tear the tape. The band's noise is row-aligned dash dropouts (bright/dark streaks along scan lines), mouse X is the tracking knob (off-centre widens the band, lengthens the dashes, slips the picture onto the adjacent track, and opens a black overscan bar on the side the head left) and holding the button auto-tracks the band down to a lock line over about a second. Inside the band the AGC lifts blacks and drains chroma. Audio-reactive intensity.",
+    "description": "A horizontal tracking-noise band at mouse height with wobble, RGB split and treble flashes; clicks tear the tape. The band's noise is row-aligned dash dropouts (bright/dark streaks along scan lines), mouse X is the tracking knob (off-centre widens the band, lengthens the dashes, slips the picture onto the adjacent track, and opens a black overscan bar on the side the head left) and holding the button auto-tracks the band down to a lock line over about a second. Inside the band the AGC lifts blacks and drains chroma. Audio-reactive intensity. When the band moves on, the deck's AGC recovers over about a third of a second, so the lines it just left stay milky for a moment, and dark dropouts are part-filled with the scan line above, as a real dropout compensator does.",
     "params": [
       {
         "id": "barHeight",
@@ -12564,7 +12602,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "click-reactive"
+      "click-reactive",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -12579,7 +12618,7 @@
     "id": "virtual-lens",
     "name": "Virtual Lens",
     "url": "shaders/virtual-lens.wgsl",
-    "description": "A virtual magnifying glass focused on whatever is under the cursor: magnified content at other depths falls out of focus, and the glass reflects a mirrored, softened view of the surroundings toward its rim. Spectral tint, double-glass inner ring and Fresnel/depth-aware alpha.",
+    "description": "A virtual magnifying glass focused on whatever is under the cursor: magnified content at other depths falls out of focus, and the glass reflects a mirrored, softened view of the surroundings toward its rim. Spectral tint, double-glass inner ring and Fresnel/depth-aware alpha. The glass now has a hand-held lag, trailing the cursor briefly, and its focus eases to the new depth under the lens.",
     "params": [
       {
         "id": "mag",
@@ -12615,7 +12654,8 @@
       "chromatic-aberration",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -12678,7 +12718,7 @@
     "id": "volumetric-god-rays",
     "name": "Volumetric God Rays",
     "url": "shaders/volumetric-god-rays.wgsl",
-    "description": "Ray-marched volumetric lighting with Mie scattering phase function, dust particle scatter, chromatic dispersion at shaft edges, ACES tone mapping, HDR bloom, and atmospheric haze. Bass drives dust density, mouse positions the light source, depth controls shaft occlusion and extinction.",
+    "description": "Ray-marched volumetric lighting with Mie scattering phase function, dust particle scatter, chromatic dispersion at shaft edges, ACES tone mapping, HDR bloom, and atmospheric haze. Bass drives dust density, mouse positions the light source, depth controls shaft occlusion and extinction. Dust motes drift through the shaft and flash as they tumble, each glint lingering for a moment as it fades.",
     "params": [
       {
         "id": "density",
@@ -12713,7 +12753,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -13009,7 +13050,7 @@
     "id": "x-ray-reveal",
     "name": "X-Ray Reveal",
     "url": "shaders/x-ray-reveal.wgsl",
-    "description": "A collimated x-ray lens: inverted plate, bone window, penumbra, crosshair, and quantum mottle. The anode side of the field is darker, and a fine vertical anti-scatter grid sits on the plate.",
+    "description": "A collimated x-ray lens: inverted plate, bone window, penumbra, crosshair, and quantum mottle. The anode side of the field is darker, and a fine vertical anti-scatter grid sits on the plate. Like a fluoroscopy intensifier, the plate lags behind a moving field and fades out where it just was, while a still field integrates frames and its mottle settles.",
     "params": [
       {
         "id": "lens_size",
@@ -13057,7 +13098,8 @@
       "click-reactive",
       "upgraded-rgba",
       "audio-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",
