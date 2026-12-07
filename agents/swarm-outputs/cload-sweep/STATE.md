@@ -43,7 +43,6 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   Timing ≤1.28 (gravity-lens). Coordinator fix: magnetic-field-warp Faraday relative-to-green, gain 0.6.
 - chunk 7: branch opus/cload-sweep-7 from origin/main 1d0bfe9 (LIST rows 135–154: 20 files; triage clean: no C refs, no chains, none in registry);
   COMMON in chunk-7/; HEAD copies in <S>/headsrc7/; bands (-105,-104]..(-124,-123]; forks c7f1–c7f10 launched
-- next action: collect c7f1–c7f10, commit each pair on arrival, coordinator review coord7, gates, PR; then chunk 8 (setup_chunk.py 8 7 -124)
 - chunk 7: f2 pair committed (encaustic-wax-blackbody, tone-histogram)
 - chunk 7: f8 pair committed (gen-abyssal-ferrofluid-singularity, paper-cutout)
 - chunk 7: f1 pair committed (fractal-noise-dissolve [re-time: fork 1.73@384], holographic_interference)
@@ -54,3 +53,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 7: f7 pair committed (gen-solar-wind-ribbons, temporal-slit-scan [RESCUE: ring holds own output (frame.ts:221 copies blitReadTex) -> HEAD left 2/3 black on 8-layer ring; live refresh 0.35/frame])
 - chunk 7: f6 pair committed (liquid-volumetric-zoom, hyb-kaleidoscope-pulse [faint global lift 2-3/255])
 - chunk 7: f5 pair committed (conv-fractal-kernel [subtle focus pull], reality-tear); all 20 files committed
+- chunk 7: PR open #1796 (opus/cload-sweep-7, origin/main 1d0bfe9 unchanged); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
+  dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.28 (fractal-noise-dissolve).
+  Rescue: temporal-slit-scan (history ring holds own output). No coordinator code fixes.
+- next action: chunk 8 from fresh origin/main as opus/cload-sweep-8: copy LIST/STATE from opus/cload-sweep-7; `python3 <S>/../setup_chunk.py 8 7 -124`
+  (script at /tmp/claude-0/s/348013241724/setup_chunk.py; copy _std/_compositor/_output dirs into headsrc8)
