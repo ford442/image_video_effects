@@ -5,13 +5,15 @@
 //            equipotential-surfaces, dielectric-polarization, corona-discharge,
 //            click-spark-charges, held-charge, fft-band-arcs, treble-sparkle
 //  Complexity: Very High
-//  Upgraded: 2026-08-23, 2026-11-02, 2026-12-06
-//  Ideas: electrode discs; dielectric polarization; potential-sign tint; primary lines of force
+//  Upgraded: 2026-08-23, 2026-11-02, 2026-12-06, 2026-12-07
+//  Ideas: electrode discs; dielectric polarization; potential-sign tint; primary lines of force; Debye dielectric relaxation (C read: the probe charge's position and strength ease in real time, so the field lags a moving pointer and ramps on press/release and on audio swings); grass-seed field alignment (short seeds in oil line up with E)
 //
 //  A packing CHOICE: field diagnostics (not display duplicate).
 //    R = potential (scaled), G = field magnitude, B = edge+spark mix,
 //    A = dielectric/corona energy. Display writeTexture is ACES-tonemapped;
 //    A stores raw diagnostics (never tonemapped). B unused. No extraBuffer writes.
+//    EXCEPT texel (0,0) (2026-12-07): probe-charge relaxation state (eased x, eased y,
+//    eased charge q, tag/clock = -99 - 0.99*fract(t/8), band (-100,-99]); C reads it back.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -116,9 +118,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
   }
 
+  // ── Idea 5: Debye dielectric relaxation (THE READ) ──────────────────
+  // The medium is a dielectric: its polarisation follows a moved or re-charged probe with a
+  // relaxation time, so the whole field pattern lags a moving pointer and eases after a press
+  // (0.25 probe -> 1.15 held charge ramps instead of jumping); bass/treble swings of the probe
+  // charge are smoothed the same way. The state is the same for every pixel, so ONE texel holds
+  // it: C(0,0) = (eased x, eased y, eased q, -99 - 0.99*fract(t/8)). Real time (dt from that
+  // clock); zero C / another effect's C (tag outside (-100,-99]) / a stale clock / values out of
+  // range start the probe at its target: no glide, no fade-in. No colour is reused.
+  let probePrev = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clockFr = fract(time / 8.0);
+  let prevFr = (-99.0 - probePrev.a) / 0.99;
+  let dtProbe = fract(clockFr - prevFr) * 8.0;
+  let probeOk = probePrev.a <= -99.0 && probePrev.a > -100.0 && dtProbe <= 0.5
+              && all(probePrev.xy >= vec2<f32>(-0.5)) && all(probePrev.xy <= vec2<f32>(1.5))
+              && probePrev.z >= 0.0 && probePrev.z <= 4.0;
+  let probePos = select(mouse_uv, mix(probePrev.xy, mouse_uv, 1.0 - exp(-dtProbe / 0.15)), probeOk);
+  let tauQ = select(0.3, 0.12, mouseCharge > probePrev.z);
+  let probeQ = select(mouseCharge, mix(probePrev.z, mouseCharge, 1.0 - exp(-dtProbe / tauQ)), probeOk);
+
   let charges = vec4<f32>(q1, q2, 0.0, 0.0);
-  let pot = potentialAt(uv, charges, mouseCharge, mouse_uv) + sparkCharge;
-  let eField = fieldAt(uv, charges, mouseCharge, mouse_uv) + sparkField;
+  let pot = potentialAt(uv, charges, probeQ, probePos) + sparkCharge;
+  let eField = fieldAt(uv, charges, probeQ, probePos) + sparkField;
   let fieldMag = length(eField);
 
   let equipotential = abs(sin(pot * field_density * 8.0));
@@ -159,7 +180,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // The 1/r wells are point charges. A metal cap stops the zebra at the electrode.
   let disc1 = smoothstep(0.018, 0.0, length(uv - vec2<f32>(0.35, 0.5)));
   let disc2 = smoothstep(0.018, 0.0, length(uv - vec2<f32>(0.65, 0.5)));
-  let disc3 = smoothstep(0.016, 0.0, dist) * (0.4 + held * 0.6);
+  // The probe electrode sits where the (relaxing) probe charge is.
+  let disc3 = smoothstep(0.016, 0.0, distance(uv * vec2<f32>(aspect, 1.0), probePos * vec2<f32>(aspect, 1.0))) * (0.4 + held * 0.6);
   let electrode = max(disc1, max(disc2, disc3));
   let field_contrib = field_contrib_raw * (1.0 - electrode);
   // ── Idea: primary lines of force ──
@@ -183,7 +205,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let gradLen = max(length(vec2<f32>(sx, sy)), 1e-4);
   let align = abs(dot(vec2<f32>(sx, sy), eField)) / max(gradLen * max(fieldMag, 1e-4), 1e-4);
   let polar = align * final_edge * clamp(fieldMag * 0.12, 0.0, 1.0);
-  let final_rgb = result + glow + dielectric_shift + coronaBloom * 0.65 + bandArcs * edge_color * (1.0 - electrode)
+  // ── Idea 6: grass-seed field alignment ───────────────────────────────
+  // The classic way to see a field: grass seeds floating in oil turn along E. One hashed seed per
+  // cell (40 per frame height), a short thin capsule along the local field direction, pale straw.
+  // Faded where |E| is too weak to align them and on the electrodes. No texture taps.
+  let gp = uv * vec2<f32>(aspect, 1.0) * 40.0;
+  let seedCell = floor(gp);
+  let seedLocal = gp - (seedCell + 0.5 + (vec2<f32>(hash12(seedCell + 7.1), hash12(seedCell + 13.7)) - 0.5) * 0.4);
+  let seedDir = normalize(vec2<f32>(eField.x / max(aspect, 1e-3), eField.y) + vec2<f32>(1e-5, 0.0));
+  let seedAlong = abs(dot(seedLocal, seedDir));
+  let seedPerp = abs(dot(seedLocal, vec2<f32>(-seedDir.y, seedDir.x)));
+  let seedOn = step(0.3, hash12(seedCell + 3.3));
+  let seed = seedOn * (1.0 - smoothstep(0.26, 0.34, seedAlong)) * (1.0 - smoothstep(0.05, 0.11, seedPerp))
+           * smoothstep(0.4, 1.5, fieldMag) * (1.0 - electrode);
+
+  let final_rgb = result + glow + vec3<f32>(0.85, 0.8, 0.6) * seed * 0.4 + dielectric_shift + coronaBloom * 0.65 + bandArcs * edge_color * (1.0 - electrode)
     + dielectric * polar * 0.55
     + vec3<f32>(0.82, 0.9, 1.0) * electrode * (0.35 + glow_multiplier * 0.2)
     + polColor * primary * (0.5 + glow_multiplier * 0.28);
@@ -203,5 +239,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let diagG = clamp(fieldMag * 0.12, 0.0, 1.0);
   let diagB = clamp(final_edge + spark * 0.5 + sparkle, 0.0, 1.0);
   let diagA = clamp(dielectricDisplacement + coronaCore * 0.4 + sparkCharge * 0.2, 0.0, 1.0);
-  textureStore(dataTextureA, coord, vec4<f32>(diagR, diagG, diagB, diagA));
+  // Texel (0,0) carries the probe relaxation state instead (Idea 5); nothing else reads A.
+  let probeState = vec4<f32>(probePos, probeQ, -99.0 - 0.99 * clockFr);
+  textureStore(dataTextureA, coord, select(vec4<f32>(diagR, diagG, diagB, diagA), probeState, all(coord == vec2<i32>(0, 0))));
 }
