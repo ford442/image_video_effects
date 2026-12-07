@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
-//  Ideas: warp-thread helices along the loom axis; weft shuttle bead at flow speed; chrono-petal clock face; temporal gear-tooth rims; 2nd pass (2026-10-25): soft inverse-square shuttle lamp lights the petals it passes (§12.2F); warp-thread pluck wave where the shuttle crosses (§12.1 device artifact); shed around the shuttle; heddle ring at the fell. HEAD fix: upside-down view.
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29, 2026-12-07
+//  Ideas: warp-thread helices along the loom axis; weft shuttle bead at flow speed; chrono-petal clock face; temporal gear-tooth rims; 2nd pass (2026-10-25): soft inverse-square shuttle lamp lights the petals it passes (§12.2F); warp-thread pluck wave where the shuttle crosses (§12.1 device artifact); shed around the shuttle; heddle ring at the fell. HEAD fix: upside-down view.; phosphorescent petal afterglow (C read: petals the shuttle lamp passes are photo-charged and keep a fading green-white glow after it leaves, real time 1 s, same-surface depth gate); plain-weave cloth on the clock rim (warp/weft over-under floats)
+//  A packing: A = state, not colour: (held lamp charge Q, frame clock = time mod 8 s, ray distance t, tag -64.5); C reads it back.
+//             writeTexture = ACES display RGBA (unchanged packing); depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -175,6 +176,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var hit = false;
     var steps_taken: i32 = 0;
     var mat = 1.0;
+    var lampNow = 0.0;   // Idea 9: shuttle-lamp exposure on the hit surface
 
     for (var i = 0; i < MAX_STEPS; i++) {
         let p = ro + rd * t;
@@ -220,11 +222,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let lamp = 1.0 / (dot(toShuttle, toShuttle) + 0.6);
         let lampDif = clamp(dot(n, normalize(toShuttle + vec3<f32>(1e-4))), 0.0, 1.0) * 0.6 + 0.4;
         col += (vec3<f32>(1.0, 0.8, 0.5) * 0.7 + baseCol * 0.3) * lamp * lampDif * 0.6 * (0.4 + 0.6 * glowAmt) * (1.0 + audioBass * 0.5);
+        let lampE = clamp(lamp * lampDif * 0.8, 0.0, 1.0);
+        lampNow = lampE * lampE;   // the charge is local: only the brightly lit patch charges
 
         if (mat > 4.5) {
             col += vec3<f32>(0.75, 0.55, 0.22) * (0.85 + audioBass);
         } else if (mat > 3.5) {
-            col += vec3<f32>(0.5, 0.8, 1.0) * (0.8 + audioBass);
+            // ── Idea 10: plain-weave cloth on the clock rim ─────────────
+            // The clock ring is the woven fell: warp floats (cool) and weft floats (warm)
+            // alternate over/under in a checker fixed to the twisting cloth.
+            let pt = vec2<f32>(p.xy * rot2D(p.z * 0.2 + flowTime * 0.5));
+            // Soft-edged floats (no hard sign()): the checker stays anti-aliased as the cloth twists.
+            let weave = clamp(sin(atan2(pt.y, pt.x) * 24.0) * sin(p.z * 20.0) * 2.5, -1.0, 1.0);
+            let floatCol = mix(vec3<f32>(1.0, 0.78, 0.5), vec3<f32>(0.5, 0.8, 1.0), weave * 0.5 + 0.5);
+            col += floatCol * (0.8 + audioBass) * (0.9 + 0.1 * weave);
         } else if (mat > 2.5) {
             col += vec3<f32>(1.0, 0.92, 0.75) * (1.2 + audioBass);
         } else if (mat > 1.5) {
@@ -242,7 +253,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let mapped = acesToneMap(col * 1.15);
     let alpha = clamp(select(0.04, 0.72, hit) + glow * 0.08 + weftGlow * 0.35, 0.0, 1.0);
     let depth = clamp(1.0 - t / MAX_DIST, 0.0, 1.0);
-    textureStore(writeTexture, id.xy, vec4<f32>(mapped, alpha));
+
+    // ── Idea 9: phosphorescent petal afterglow (THE READ) ───────────
+    // The flora is luminescent: the shuttle lamp photo-charges the petals and threads it
+    // passes, and they keep glowing green-white for a moment after it has gone. C holds this
+    // pixel's held charge Q, a frame clock and the ray distance (A = state, never colour):
+    // Q = max(now, Q_prev*exp(-dt/1.0 s)) in real time, kept only on the same surface (|t - t_prev|
+    // small, so the twisting petals do not drag charge across silhouettes). Only the afterglow
+    // deficit Q - now is drawn, after ACES, on writeTexture. Zero C, another effect's C (tag
+    // outside (-65,-64]) or a stale clock hold nothing: frame 1 = HEAD.
+    let prevQ = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtQ = fract((u.config.x - prevQ.g) / 8.0) * 8.0;
+    let okQ = prevQ.a <= -64.0 && prevQ.a > -65.0 && dtQ <= 0.5 && hit && abs(prevQ.b - t) < 0.12;
+    let heldQ = max(lampNow, select(0.0, clamp(prevQ.r, 0.0, 1.0), okQ) * exp(-dtQ / 1.0));
+    let afterglow = heldQ - lampNow;
+    let shown = mix(mapped, vec3<f32>(0.35, 1.0, 0.62), clamp(afterglow * 1.2 * (0.4 + 0.6 * min(glowAmt, 1.5)), 0.0, 0.75));
+    textureStore(writeTexture, id.xy, vec4<f32>(shown, alpha));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, id.xy, vec4<f32>(mapped, alpha));
+    textureStore(dataTextureA, id.xy, vec4<f32>(heldQ, clockNow, select(-1.0, t, hit), -64.5));
 }
