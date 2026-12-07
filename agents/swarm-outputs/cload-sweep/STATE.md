@@ -35,5 +35,5 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | poincare-tile.wgsl | f8 | forked (relaunch) |
 | gen-singularity-forge-blackbody.wgsl | f9 | forked (relaunch) |
 | gen-radiant-quantum-crystalline-forge.wgsl | f9 | forked (relaunch) |
-| gen-biomechanical-hive-julia.wgsl | f10 | forked (relaunch) |
-| spec-cooperative-edge-linking.wgsl | f10 | forked (relaunch) |
+| gen-biomechanical-hive-julia.wgsl | f10 | fork done (luciferin afterglow, reprojected; haemolymph feed lines) — awaiting coord review + re-time |
+| spec-cooperative-edge-linking.wgsl | f10 | fork done (event-camera contour events; junction nodes) — awaiting coord review |
