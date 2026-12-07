@@ -59,3 +59,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 8: branch opus/cload-sweep-8 from origin/main 1d0bfe9 (LIST rows 155–175: 20 files; triage clean); COMMON in chunk-8/;
   HEAD copies in <S>/headsrc8/; bands (-125,-124]..(-144,-143]; forks c8f1–c8f10 launched
 - next action: collect c8f1–c8f10, commit each pair on arrival, coordinator review coord8, gates, PR; then chunk 9 (setup_chunk.py 9 8 -144)
+- chunk 8: f6 pair committed (knitted-fabric, interactive-rgb-split [both re-time])
