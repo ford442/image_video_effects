@@ -5,7 +5,7 @@
 //  Complexity: Medium
 //  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29, 2026-12-07
 //  Ideas: breathing lace wave (bass-driven thickness swell travelling down the flight axis); bioluminescent depth fog (step-count-lit haze); held-mouse neuron bloom (camera-borne pull node with glow); re-entrant synaptic vortex loops; myelin-like conduction bead trains; cybernetic grid scanning line; data corruption block glitches; scan-lit lace with trailing wake (the grid scan line lights the strands it sweeps); saltatory conduction with refractory tail (beads hop between myelin internodes); neurite filigree (a finer gyroid traces a thread network on the membrane, lit by the bead trains); fenestrated membrane (Beer-Lambert see-through windows between threads show the next lace layer, §12.2F); Hebbian potentiation trace (C read: bead excitation kept in A.a, reprojected into last frame's camera, leaves a fading gold glow on strands a spike just crossed); rainbow-hologram highlights (glints split into a spectrum by vertical reflection angle)
-//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -12 - (bead excitation E, 0..2) = Hebbian trace history (C.a in [-14.1, -11.99] = ours). writeTexture alpha = fogged lace coverage raised by node glow, unchanged.
+//  A packing: A.rgb = ACES display RGB without the gold Hebbian trace (writeTexture rgb adds it); A.a = -12 - (bead excitation E, 0..2) = Hebbian trace history (C.a in [-14.1, -11.99] = ours). writeTexture alpha = fogged lace coverage raised by node glow, unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -343,8 +343,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // alphas and their negative keys all read as E = 0). The hit point is reprojected into last
     // frame's dolly camera (one 60 fps step back), so the trace stays on the strand while the
     // lace streams past. Deficit form: only the light the strand has lost glows, so a resting
-    // train adds nothing and the loop cannot grow (E <= 2, decays x0.9 per frame).
+    // train adds nothing and the loop cannot grow (E <= 2, decays x0.8 per frame). A keeps the
+    // trace-free colour (the gold goes to writeTexture only), so the surface gate compares like with
+    // like and a mis-reprojected tap cannot validate itself at low frame rates.
     var eNow = 0.0;
+    let cleanCol = outCol;
     if (hit) {
         let roPrev = ro + vec3<f32>(0.0, 0.0, u.zoom_params.z * 0.5 / 60.0);
         let v = p - roPrev;
@@ -356,16 +359,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // so its history is dropped instead of ghosting the silhouette.
         let lumW = vec3<f32>(0.2126, 0.7152, 0.0722);
         let lumRatio = abs(log((dot(prevC.rgb, lumW) + 0.03) / (dot(outCol, lumW) + 0.03)));
-        let sameSurf = 1.0 - smoothstep(0.25, 0.6, lumRatio);
+        let sameSurf = 1.0 - smoothstep(0.15, 0.4, lumRatio);
         let ePrev = select(0.0, -prevC.a - 12.0, prevC.a < -11.99 && prevC.a > -14.1 && v.z > 0.05) * sameSurf;
-        eNow = max(beadExcite, min(ePrev, 2.0) * 0.9);
-        let trace = (eNow - beadExcite) * (1.0 - fog) * (0.22 + 0.35 * mids);
+        eNow = max(beadExcite, min(ePrev, 2.0) * 0.8);
+        let trace = (eNow - beadExcite) * (1.0 - fog) * (0.4 + 0.5 * mids);
         outCol = min(outCol + vec3<f32>(1.0, 0.78, 0.32) * trace, vec3<f32>(1.0));
     }
     let rgba = vec4<f32>(outCol, alpha);
 
     let depth = select(1.0, clamp(t / MAX_DIST, 0.0, 1.0), hit);
     textureStore(writeTexture, id.xy, rgba);
-    textureStore(dataTextureA, id.xy, vec4<f32>(outCol, -12.0 - eNow));
+    textureStore(dataTextureA, id.xy, vec4<f32>(cleanCol, -12.0 - eNow));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
