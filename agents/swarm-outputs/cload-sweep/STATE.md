@@ -75,3 +75,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 9: branch opus/cload-sweep-9 from origin/main a706f06 (LIST rows 176–196: 20 files; triage clean); COMMON in chunk-9/;
   HEAD copies in <S>/headsrc9/; bands (-145,-144]..(-164,-163]; forks c9f1–c9f10 launched
 - next action: collect c9f1–c9f10, commit each pair on arrival, coordinator review coord9, gates, PR; then chunk 10 (setup_chunk.py 10 9 -164)
+- chunk 9: f10 pair committed (refractive-bubbles, gen-aetherial-chromatic-tesseract)

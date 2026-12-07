@@ -2,7 +2,7 @@
   "id": "refractive-bubbles",
   "name": "Refractive Bubbles",
   "url": "shaders/refractive-bubbles.wgsl",
-  "description": "Glass bubbles orbiting the cursor that bend the background: each core shows a small inverted ball-lens image of the scene, the walls show thin-film colour where their thickness changes, and overlapping bubbles share a bright contact wall.",
+  "description": "Glass bubbles orbiting the cursor that bend the background: each core shows a small inverted ball-lens image of the scene, the walls show thin-film colour where their thickness changes, and overlapping bubbles share a bright contact wall. Each bubble's specular glint leaves a brief cool-white streak as it sweeps past, and the ball lens focuses a soft caustic spot onto the scene beside its shadow side.",
   "params": [
     {
       "id": "size",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",
