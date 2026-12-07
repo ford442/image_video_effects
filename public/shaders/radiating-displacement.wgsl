@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: spatial radiate from mouse; phase-split RGB of the same wave; cylindrical spread; saturation-proportional amplitude
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-12-07
+//  Ideas: spatial radiate from mouse; phase-split RGB of the same wave; cylindrical spread; saturation-proportional amplitude; viscous ring-down; bow push of a moving source
+//  A packing: state — rg = held displacement (uv × 64; texel (0,0) = previous pointer uv), b = clock (time mod 8 s),
+//             a = -242.5 tag. C (previous A) is read at the same texel and at (0,0). writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -67,8 +68,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let satScale = smoothstep(satThresh, min(satThresh + 0.4, 0.98), hsv.y);
     var displacement = vec2<f32>(0.0);
     // Radial wave from the cursor. Neutrals are dropped again below.
+    // ── Idea 3: viscous ring-down ──────────────────────────────────
+    // The surface does not snap flat: each spot keeps its last displacement
+    // and relaxes in real time (tau 0.25 s). Where the held vector is longer
+    // than the live one it is used instead, so crests and the bow push below
+    // trail a relaxing wake. Geometry only: the live photo is re-sampled.
+    let clock = fract(time / 8.0) * 8.0;
+    let ptrS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let dtP = fract((clock - ptrS.b) / 8.0) * 8.0;
+    let validP = ptrS.a > -243.0 && ptrS.a <= -242.0 && dtP > 0.0 && dtP <= 0.5;
+    let ptrVel = select(vec2<f32>(0.0), (mouse - clamp(ptrS.rg, vec2<f32>(0.0), vec2<f32>(1.0))) / max(dtP, 0.001), validP);
+    var heldWave = vec2<f32>(0.0);
     if (!isNeutral) {
-        displacement += waveDisplacement(uv, mouse, time, speed, strength, radius, 0.0) * satScale;
+        var wave = waveDisplacement(uv, mouse, time, speed, strength, radius, 0.0) * satScale;
+        // ── Idea 4: bow push of a moving source ───────────────────
+        // A moving cursor shoves the coloured surface aside like a hull,
+        // in proportion to its speed; the ring-down turns that into a wake.
+        let toPix = uv - mouse;
+        let dP = length(toPix);
+        let push = toPix / max(dP, 0.0001) * exp(-dP * dP / 0.006)
+                 * min(length(ptrVel) * 1.5, 1.0) * strength * 0.03 * satScale;
+        wave += push;
+        let prevS = textureLoad(dataTextureC, pixel, 0);
+        let dtS = fract((clock - prevS.b) / 8.0) * 8.0;
+        let validS = prevS.a > -243.0 && prevS.a <= -242.0 && dtS > 0.0 && dtS <= 0.5
+                     && (pixel.x != 0 || pixel.y != 0);
+        let decayed = clamp(prevS.rg / 64.0, vec2<f32>(-0.05), vec2<f32>(0.05)) * exp(-dtS / 0.25);
+        let useHeld = validS && dot(decayed, decayed) > dot(wave, wave);
+        heldWave = select(wave, decayed, useHeld);
+        displacement += heldWave;
     }
 
     let rippleCount = min(u32(u.config.y), 50u);
@@ -118,6 +146,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let outD = textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(uv + disp, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     textureStore(writeTexture, pixel, outCol);
-    textureStore(dataTextureA, pixel, outCol);
+    let isPtr = pixel.x == 0 && pixel.y == 0;
+    let stateOut = select(vec4<f32>(heldWave * 64.0, clock, -242.5), vec4<f32>(mouse, clock, -242.5), isPtr);
+    textureStore(dataTextureA, pixel, stateOut);
     textureStore(writeDepthTexture, pixel, vec4<f32>(outD, 0.0, 0.0, 0.0));
 }
