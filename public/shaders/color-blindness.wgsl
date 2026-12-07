@@ -3,9 +3,9 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Low
-//  Upgraded: 2026-09-06, 2026-11-15
-//  Ideas: continuous type mix; confusion-axis assist from unused param; luminance restore; type-aligned confusion hatch
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-06, 2026-11-15, 2026-12-07
+//  Ideas: continuous type mix; confusion-axis assist from unused param; luminance restore; type-aligned confusion hatch; seam wipe wake; lost-colour fringe
+//  A packing: ACES display RGBA; texel (0,0) holds seam state (r = held seam x, g = clock t mod 8 s, a = tag in (-249,-248])
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -68,8 +68,42 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let simL = dot(simulated, vec3<f32>(0.2126, 0.7152, 0.0722));
   simulated = clamp(simulated * (srcL / max(simL, 1e-3)), vec3<f32>(0.0), vec3<f32>(1.0));
 
-  let showOriginal = splitMode && (uv.x < u.zoom_config.y);
+  // ── Idea 3: seam wipe wake ──────────────────────────────────────
+  // The divider is a comparison wiper. Its held position chases the pointer
+  // (tau 0.12 s, real time); the strip it just swept ramps between the two
+  // views instead of flipping, with a faint ghost divider. State: C texel (0,0).
+  let seamX = u.zoom_config.y;
+  let clock = u.config.x - floor(u.config.x / 8.0) * 8.0;
+  let st = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  var dtS = clock - st.g;
+  dtS = select(dtS, dtS + 8.0, dtS < 0.0);
+  let stValid = st.a <= -248.0 && st.a > -249.0 && dtS <= 0.5;
+  let heldX = select(seamX, seamX + (clamp(st.r, -0.2, 1.2) - seamX) * exp(-dtS / 0.12), stValid);
+  let wakeW = abs(heldX - seamX);
+  let showOriginal = splitMode && (uv.x < seamX);
   var finalColor = select(simulated, color, showOriginal);
+  // Uniform branch: the wake costs nothing while the divider is still.
+  if (splitMode && wakeW > 0.002) {
+    let wakeLo = min(heldX, seamX);
+    if (uv.x >= wakeLo && uv.x <= wakeLo + wakeW) {
+      // 1 at the held edge (wipe done), 0 at the live seam (old view still showing).
+      let caughtUp = 1.0 - clamp(abs(uv.x - heldX) / wakeW, 0.0, 1.0);
+      // Swept strip: blend back toward the view it showed before the wiper passed.
+      let wasOriginal = select(simulated, color, !showOriginal);
+      finalColor = mix(wasOriginal, finalColor, smoothstep(0.0, 1.0, caughtUp));
+    }
+    let ghost = smoothstep(0.004, 0.0, abs(uv.x - heldX)) * min(wakeW * 12.0, 0.5);
+    finalColor = clamp(finalColor + ghost * 0.35, vec3<f32>(0.0), vec3<f32>(1.0));
+  }
+
+  // ── Idea 4: lost-colour fringe ──────────────────────────────────
+  // A thin band on the simulated side of the seam adds back the colour the
+  // deficiency removes, so the comparison edge shows what is lost.
+  let fringeD = uv.x - seamX;
+  if (splitMode && fringeD >= 0.0 && fringeD < 0.03) {
+    finalColor = clamp(finalColor + max(color - simulated, vec3<f32>(0.0)) * smoothstep(0.03, 0.0, fringeD) * 1.2,
+                       vec3<f32>(0.0), vec3<f32>(1.0));
+  }
 
   let seamDist = abs(uv.x - u.zoom_config.y);
   let seam = select(0.0, smoothstep(0.004, 0.0, seamDist) * mids, splitMode);
@@ -92,6 +126,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, outCol);
-  textureStore(dataTextureA, coord, outCol);
+  var aOut = outCol;
+  if (gid.x == 0u && gid.y == 0u) {
+    aOut = vec4<f32>(heldX, clock, 0.0, -248.0 - 0.99 * fract(u.config.x / 8.0));
+  }
+  textureStore(dataTextureA, coord, aOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
