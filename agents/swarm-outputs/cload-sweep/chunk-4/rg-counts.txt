@@ -1,0 +1,17 @@
+radial-rgb 1
+gen-neuro-kinetic-bloom 1
+gen-sentient-bismuth-hypercrystal 1
+anamorphic-flare 1
+hex-lens 1
+gen-ethereal-neon-bismuth-origami 1
+tone-histogram-apply 1
+temporal-rgb-ghost 1
+anisotropic-kuwahara-nlm 1
+gen-bismuth-citadel-crystal 2
+temporal-feedback-zoom-tracer 1
+gen-molten-planetary-core 1
+audio-voronoi-displacement 1
+temporal-decay-multiresolution 1
+volumetric-depth-zoom 1
+gen-symbiotic-cyber-mycelium 2
+pixel-sort-glitch 1

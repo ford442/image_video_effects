@@ -335,7 +335,7 @@
     "id": "anisotropic-kuwahara-nlm",
     "name": "Anisotropic Kuwahara + NLM",
     "url": "shaders/anisotropic-kuwahara-nlm.wgsl",
-    "description": "Painterly anisotropic Kuwahara filter enhanced with Non-Local Means patch-similarity denoising. Structure tensor guides brush stroke direction while NLM preserves edges and creates an importance map.",
+    "description": "Painterly anisotropic Kuwahara filter enhanced with Non-Local Means patch-similarity denoising. Structure tensor guides brush stroke direction while NLM preserves edges and creates an importance map. Cursor-swirled strokes relax back like wet paint (last frame's stroke field is held), and the canvas weave shows through where the paint is thin.",
     "tags": [
       "painterly",
       "kuwahara",
@@ -350,7 +350,8 @@
       "upgraded-rgba",
       "depth-aware",
       "mouse-driven",
-      "randomization-safe"
+      "randomization-safe",
+      "temporal"
     ],
     "params": [
       {
@@ -632,9 +633,10 @@
     "id": "audio-voronoi-displacement",
     "name": "Audio Voronoi Displacement",
     "url": "shaders/audio-voronoi-displacement.wgsl",
-    "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept.",
+    "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept. Domes inflate at once on a bass hit and relax slowly after it, and each dome focuses the light into a soft caustic spot.",
     "features": [
       "mouse-driven",
+      "temporal",
       "advanced-hybrid",
       "voronoi",
       "audio-fft",
@@ -5632,7 +5634,7 @@
     "id": "gen-bismuth-citadel-crystal",
     "name": "Gen Bismuth Citadel Crystal",
     "url": "shaders/gen-bismuth-citadel-crystal.wgsl",
-    "description": "Gen Bismuth Citadel Crystal",
+    "description": "Gen Bismuth Citadel Crystal. The cursor is a torch: faces it plays over temper to a thicker oxide that trails off the rising citadel and cools in a few seconds, and fine hopper growth lines stripe each tread.",
     "tags": [
       "raymarching",
       "crystal-growth",

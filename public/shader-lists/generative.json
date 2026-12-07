@@ -11451,7 +11451,7 @@
       16,
       1
     ],
-    "description": "A hyper-dimensional realm where geometric crystal shards, reminiscent of bismuth hopper crystals, continuously fold and unfold like ethereal neon origami floating in a dark expanse. Each cube facet carries concentric hopper stair-steps, recesses between shards are occluded and thin-film oxide thins inside them; bass breathes the unfold and treble lifts the crease neon.",
+    "description": "A hyper-dimensional realm where geometric crystal shards, reminiscent of bismuth hopper crystals, continuously fold and unfold like ethereal neon origami floating in a dark expanse. Each cube facet carries concentric hopper stair-steps, recesses between shards are occluded and thin-film oxide thins inside them; bass breathes the unfold and treble lifts the crease neon. Valley folds glow electric blue against magenta mountain folds, and a crease that turns away leaves a fading violet neon afterglow.",
     "features": [
       "Fractal Origami Folding",
       "Dynamic Unfolding",
@@ -11460,7 +11460,8 @@
       "Glass Refraction Illusion",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "origami",
@@ -21320,7 +21321,7 @@
       "sphere",
       "abstract"
     ],
-    "description": "A rocky planet's iron-nickel heart: convection cells churn in slow blackbody glow. Bass erupts mantle plumes, treble cracks the crust in magma seams, mouse tilts the view.",
+    "description": "A rocky planet's iron-nickel heart: convection cells churn in slow blackbody glow. Bass erupts mantle plumes, treble cracks the crust in magma seams, mouse tilts the view. When the drive drops, swollen plume heads and torn cracks quench from orange to deep red instead of vanishing, and faint dipole field lines of the core's dynamo loop through space beside the limb.",
     "workgroup_size": [
       16,
       16,
@@ -21333,6 +21334,7 @@
     "url": "shaders/gen-molten-planetary-core.wgsl",
     "features": [
       "audio-reactive",
+      "temporal",
       "mouse-driven",
       "upgraded-rgba"
     ],
@@ -23007,7 +23009,7 @@
       "raymarching",
       "volumetric"
     ],
-    "description": "A vast, deep-sea garden of biomechanical, neon-veined flora that dynamically uncoils and pulses with quantum energy, its tendrils whipping and synchronizing to the rhythm of sound. Additional structure adds myelin pearling instability and synaptic bouton crowns at branch terminals. Boutons flash and shed an expanding vesicle shell when the saltatory spike arrives, and a violet astrocyte haze glows around the tissue. The trunks are myelinated, with pale sleeves and bare glowing nodes of Ranvier where the spike lands, and each releasing bouton lights the tissue around it.",
+    "description": "A vast, deep-sea garden of biomechanical, neon-veined flora that dynamically uncoils and pulses with quantum energy, its tendrils whipping and synchronizing to the rhythm of sound. Additional structure adds myelin pearling instability and synaptic bouton crowns at branch terminals. Boutons flash and shed an expanding vesicle shell when the saltatory spike arrives, and a violet astrocyte haze glows around the tissue. The trunks are myelinated, with pale sleeves and bare glowing nodes of Ranvier where the spike lands, and each releasing bouton lights the tissue around it. A node the spike has just left keeps a fading teal afterdepolarisation glow, and each myelin sleeve shows its Schwann cell nucleus as a lavender bulge mid-sleeve.",
     "workgroup_size": [
       16,
       16,
@@ -23072,7 +23074,8 @@
       "vesicle-release-burst",
       "astrocyte-haze",
       "myelin-nodes-of-ranvier",
-      "synaptic-flash-light"
+      "synaptic-flash-light",
+      "temporal"
     ]
   },
   {
@@ -28281,6 +28284,7 @@
     "name": "Sentient Bismuth Hypercrystal",
     "category": "generative",
     "url": "/shaders/gen-sentient-bismuth-hypercrystal.wgsl",
+    "description": "A raymarched bismuth hopper crystal whose newly exposed faces flash bare silver and grow their rainbow oxide film over about a second, while gold pulses run outward ledge by ledge in time with the bass.",
     "params": [
       {
         "id": "growth",
@@ -28326,7 +28330,8 @@
       "temporal-feedback",
       "generated-depth",
       "semantic-alpha",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "workgroup_size": [
       16,
@@ -30574,7 +30579,7 @@
       "neon",
       "sdf"
     ],
-    "description": "A mesmerizing descent into a synthetic fungal network where glowing bioluminescent fibers transmit digital pulses between pulsating data-nodes. It bridges the gap between organic growth algorithms and rigid, luminous cybernetic aesthetics.",
+    "description": "A mesmerizing descent into a synthetic fungal network where glowing bioluminescent fibers transmit digital pulses between pulsating data-nodes. It bridges the gap between organic growth algorithms and rigid, luminous cybernetic aesthetics. Each data packet drags a fading cytoplasmic afterglow along its fibre, and amber clamp connections hook beside the septa.",
     "url": "/shaders/gen-symbiotic-cyber-mycelium.wgsl",
     "workgroup_size": [
       16,
@@ -30622,7 +30627,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {

@@ -2295,9 +2295,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence. In Horizontal and Vertical modes a few hashed line bands sort over four times the span; some lines let bright run ends drip on into the protected darks with a fading tail (horizontally in Angular mode).",
+    "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence. In Horizontal and Vertical modes a few hashed line bands sort over four times the span; some lines let bright run ends drip on into the protected darks with a fading tail (horizontally in Angular mode). When the sort interval moves, spans that fall out of it keep sorting for a moment and relax back to the photo, and a few line bands sort their spans by hue instead of brightness.",
     "params": [
       {
         "id": "threshold",
@@ -2651,7 +2652,7 @@
     "id": "radial-rgb",
     "name": "Radial RGB",
     "url": "shaders/radial-rgb.wgsl",
-    "description": "Brown-model lens with radial chromatic aberration, Cauchy lateral colour (R/B magnify differently even with no distortion), tangential astigmatism smear, radial coma tails on highlights and a cat's-eye vignette; hold to decentre the optical axis onto the pointer. Red and blue focus on slightly different planes, fringing bright edges magenta and green, and bright sources near the axis throw a soft inverted back-element ghost.",
+    "description": "Brown-model lens with radial chromatic aberration, Cauchy lateral colour (R/B magnify differently even with no distortion), tangential astigmatism smear, radial coma tails on highlights and a cat's-eye vignette; hold to decentre the optical axis onto the pointer. Red and blue focus on slightly different planes, fringing bright edges magenta and green, and bright sources near the axis throw a soft inverted back-element ghost. Pressing or releasing makes the decentred lens element glide to its new axis instead of jumping, and the corners soften with Petzval field curvature.",
     "params": [
       {
         "id": "k1",
@@ -2690,7 +2691,8 @@
       "mouse-driven",
       "chromatic-aberration",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "lens",

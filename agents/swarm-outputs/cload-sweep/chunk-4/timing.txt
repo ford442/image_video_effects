@@ -1,0 +1,34 @@
+radial-rgb 256 1.00 1.02 1.17 
+radial-rgb 384 1.00 1.00 1.20 
+gen-neuro-kinetic-bloom 256 1.00 1.02 1.06 
+gen-neuro-kinetic-bloom 384 1.00 0.97 1.01 
+gen-sentient-bismuth-hypercrystal 256 1.00 1.02 0.90 
+gen-sentient-bismuth-hypercrystal 384 1.00 1.01 0.92 
+anamorphic-flare 256 1.00 1.04 1.10 
+anamorphic-flare 384 1.00 0.95 1.11 
+hex-lens 256 1.00 1.01 1.19 
+hex-lens 384 1.00 0.97 1.04 
+gen-ethereal-neon-bismuth-origami 256 1.00 0.96 1.04 
+gen-ethereal-neon-bismuth-origami 384 1.00 1.03 1.05 
+tone-histogram-apply 256 1.00 0.98 1.04 
+tone-histogram-apply 384 1.00 1.00 1.02 
+temporal-rgb-ghost 256 1.00 1.08 1.33 (before fix; after: 1.00 1.00 1.24) 
+temporal-rgb-ghost 384 1.00 1.03 1.36 (before fix; after: 1.00 1.04 1.24) 
+anisotropic-kuwahara-nlm 256 1.00 0.96 1.01 
+anisotropic-kuwahara-nlm 384 1.00 1.02 0.93 
+gen-bismuth-citadel-crystal 256 1.00 1.01 0.98 
+gen-bismuth-citadel-crystal 384 1.00 0.98 0.97 
+temporal-feedback-zoom-tracer 256 1.00 1.04 1.24 
+temporal-feedback-zoom-tracer 384 1.00 1.00 1.10 
+gen-molten-planetary-core 256 1.00 1.02 1.08 
+gen-molten-planetary-core 384 1.00 1.01 1.09 
+audio-voronoi-displacement 256 1.00 1.03 1.12 
+audio-voronoi-displacement 384 1.00 0.98 1.14 
+temporal-decay-multiresolution 256 1.00 1.01 1.17 
+temporal-decay-multiresolution 384 1.00 1.00 1.15 
+volumetric-depth-zoom 256 1.00 1.04 1.23 
+volumetric-depth-zoom 384 1.00 0.96 1.24 
+gen-symbiotic-cyber-mycelium 256 1.00 1.02 0.96 
+gen-symbiotic-cyber-mycelium 384 1.00 1.01 0.97 
+pixel-sort-glitch 256 1.00 0.98 1.07 
+pixel-sort-glitch 384 1.00 1.00 1.08 
