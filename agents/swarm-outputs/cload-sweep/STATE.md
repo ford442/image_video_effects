@@ -60,5 +60,5 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | crystal-refraction.wgsl | f8 | forked |
 | crystal-mosaic.wgsl | f9 | fork done (lingering glints, state A.a in (-3,-2]; came shadows) — awaiting coord review |
 | gen-koch-snowflake-storm.wgsl | f9 | fork done (spindrift plumes, A.a in (-5,-4]; tumbling-plate glints) — awaiting coord review + RE-TIME (near cap) |
-| temporal-frequency-decomposition.wgsl | f10 | forked |
-| conv-structure-tensor-flow.wgsl | f10 | forked |
+| temporal-frequency-decomposition.wgsl | f10 | fork done (analyser peak-hold, A.a<0; isochrone contours) — awaiting coord review |
+| conv-structure-tensor-flow.wgsl | f10 | fork done (IBFV dye advection; Shi–Tomasi corner pins) — CHECK still-photo smear (read 69% px; fine texture −5%) |

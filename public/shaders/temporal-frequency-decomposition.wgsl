@@ -3,10 +3,13 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-08-02 (Algorithmist — swarm b26), 2026-09-21, 2026-11-22, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-08-02 (Algorithmist — swarm b26), 2026-09-21, 2026-11-22, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: Hann-windowed DFT; DFT phase -> glow hue; DC-detrended DFT; Parseval spectral-purity gate;
-//         per-channel spectrum tint; second-harmonic coefficient; zero-crossing tick
-//  A packing: display RGBA (A = writeTexture). The ring holds this shader's OUTPUTS, so the analysis sees its own glow.
+//         per-channel spectrum tint; second-harmonic coefficient; zero-crossing tick; analyser peak-hold (tone level
+//         held in A.a, falling ×0.92/frame); isochrone contours (lines of equal DFT phase)
+//  A packing: A.rgb = writeTexture rgb (display). A.a = −(held tone level) − 1e-4 (≤ 0; C.a < 0 marks this shader's own
+//             history). writeTexture alpha keeps HEAD's coverage recipe clamp(E·2.5 + BaseBlend·0.3 + bass·0.2), E now
+//             including the held level. The ring holds this shader's OUTPUTS (writeTexture), so the analysis sees its own glow.
 //  Rescue (2026-11-22): static pixels leaked into the response (DC is inside the Hann mainlobe at the default frequency, so a still
 //    bright background glowed and the lens lit it into a blob) — fixed by Idea 3; per-region FFT voices read plasmaBuffer[1..8], which the
 //    engine never writes — now read from the real FFT bins extraBuffer[5..132]; the lens's pow(e, 1 − 0.25·lens) made a self-sustaining
@@ -243,9 +246,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Scalar energy level for glow brightness
   let energy = (magnitude.r + magnitude.g + magnitude.b) / 3.0;
 
+  // ── Idea 8 (2026-12-07): analyser peak-hold (THE C READ) ──────────
+  // A spectrum analyser holds a tone's level after it stops and lets it fall slowly. Only a TONE is
+  // held (energy × a strict purity gate, set at the store): broadband change — a scene cut,
+  // a slot switch, the ring filling up — is not held, so the HEAD flash on those stays 8 frames long.
+  // The held level lives in A.a as a negative number; C.a < 0 is therefore "our own history", and a
+  // zero C (a = 0) or any other effect's picture (a ≥ 0) holds nothing. It falls ×0.92 per frame
+  // (gain < 1, bounded). Only the LEVEL is held — hue and tint come from this frame — so nothing of
+  // the photo in C is ghosted; the held glow re-enters the ring as a monotone fall, which the
+  // DC-detrended, purity-gated DFT rejects as a tone (no loop).
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let heldE = select(0.0, clamp(-prevC.a - 1e-4, 0.0, 1.0) * 0.92, prevC.a < 0.0);
+  let energyHeld = max(energy, heldE);
+
 
   // ── Lens focus: sharpen response, widen glow inside the lens ─────
-  var energyFocused = energy * (1.0 + lensMask * 0.8);
+  var energyFocused = energyHeld * (1.0 + lensMask * 0.8);
   // Rescue (2026-11-22): HEAD used pow(e, 1 − 0.25·lens). The ring holds this shader's own
   // OUTPUT, and x^0.75 has unbounded small-signal gain, so a disc that crossed the lens left a
   // self-sustaining glow ghost (a limit cycle) long after it had left the 8-frame window.
@@ -299,17 +315,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let glowOctave = mix(glowHueRgb, glowHueRgb * vec3<f32>(0.62, 0.84, 1.0), harmLive * glowTone);
   // ── Idea (2026-11-30): zero-crossing tick. Phase ±1/4 is the axis crossing of the tone.
   let tick = exp(-abs(abs(phase) - 0.25) * 40.0) * smoothstep(0.03, 0.09, energy) * glowTone;
-  let glowMarked = mix(glowOctave, vec3<f32>(dot(glowOctave, LUMA)), tick * 0.85);
+  let glowTicked = mix(glowOctave, vec3<f32>(dot(glowOctave, LUMA)), tick * 0.85);
+  // ── Idea 9 (2026-12-07): isochrone contours ──────────────────────
+  // Optical mapping of cardiac waves draws isochrones — lines of equal oscillation phase. Thin dark
+  // lines where the DFT phase crosses a multiple of 1/8 cycle (the ±1/4 crossings are the white tick
+  // above, so they are skipped): a travelling wave shows its wavefronts marching across the glow.
+  // Only on clean tones with energy, where the phase is meaningful; a darken-mix, so no loop gain.
+  let ph8 = phase * 8.0;
+  let isoD = abs(ph8 - round(ph8));
+  let isoOdd = abs(round(ph8)) % 2.0;          // 0 at multiples of 1/4 (tick), 1 at odd eighths
+  let iso = (1.0 - smoothstep(0.06, 0.16, isoD)) * smoothstep(0.03, 0.09, energy) * glowTone * max(isoOdd, 0.0);
+  let glowMarked = glowTicked * (1.0 - 0.6 * iso);
   let tickAdd = vec3<f32>(0.85, 0.92, 1.0) * tick * 0.12 * min(drive, 1.4);
   let glowColor = aces(max(glowMarked * spectrumTint * energyFocused * drive + tickAdd, vec3<f32>(0.0)));
 
   // Composite: base + glow
   let base   = current.rgb * baseBlend;
   let output = base + glowColor;
-  let alpha = clamp(energy * 2.5 + baseBlend * 0.3 + bass * 0.2, 0.0, 1.0);
+  let alpha = clamp(energyHeld * 2.5 + baseBlend * 0.3 + bass * 0.2, 0.0, 1.0);
   let finalOut = vec4<f32>(output, alpha);
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, finalOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalOut);
+  // Idea 8 (store): the held tone level for next frame — this frame's clean-tone energy or the falling hold.
+  // Strict purity: a real tone scores ~1; a step through the window (scene cut, slot switch, ring
+  // filling) scores mid-range and passes glowTone, so it would extend HEAD's 8-frame flash — not held.
+  let holdLevel = max(energy * smoothstep(0.7, 0.95, purity), heldE);
+  textureStore(dataTextureA, coord, vec4<f32>(output, -holdLevel - 1e-4));
 }
