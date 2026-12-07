@@ -3,9 +3,11 @@
 //  Category: advanced-hybrid
 //  Features: gravitational-lensing, electromagnetic-fields, chromatic, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-09-11, 2026-11-01
-//  Ideas: photon ring halo; frame-drag hue shear; lensed counter-image inside the Einstein ring; gravitational redshift toward the well
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-11, 2026-11-01, 2026-12-07
+//  Ideas: photon ring halo; frame-drag hue shear; lensed counter-image inside the Einstein ring; gravitational redshift toward the well; photon-sphere ring-down; n=2 photon subring
+//  A packing: state, read back as C next frame — r held photon-ring intensity, g frame clock (time mod 8 s),
+//             b pointer (x on even columns, y on odd; read at texels (0,0)/(1,0)), a band tag -126.5
+//             (band (-127,-126]). writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -65,6 +67,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var finalColor = vec3<f32>(0.0);
   var finalAlpha = 1.0;
   var distortionMag = 0.0;
+  var ringNow = 0.0;
+
+  // Last frame's state (C = previous A): frame clock, band tag, and the pointer at texels (0,0)/(1,0).
+  let c00 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let c10 = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+  let clockNow = time - floor(time / 8.0) * 8.0;
+  let dtM = fract((time - c00.g) / 8.0) * 8.0;
+  let mouseOk = c00.a <= -126.0 && c00.a > -127.0 && dtM > 0.0 && dtM <= 0.5
+    && c00.b >= 0.0 && c10.b >= 0.0 && mouse.x >= 0.0 && mouse.y >= 0.0;
+  var mouseVelC = vec2<f32>(0.0);
+  if (mouseOk) {
+    mouseVelC = (mouse - vec2<f32>(c00.b, c10.b)) / dtM;
+    let vLen = length(mouseVelC);
+    if (vLen > 8.0) { mouseVelC = mouseVelC * (8.0 / vLen); }
+  }
 
   if (dist > radius) {
     let distSurface = dist - radius;
@@ -77,16 +94,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let shift = vec2<f32>(shift_aspect.x / aspect, shift_aspect.y);
     let sample_uv_center = uv - shift;
 
-    let hasMouseBuf = arrayLength(&extraBuffer) > 134u;
-    var prevMouse = mouse;
-    if (hasMouseBuf) {
-      prevMouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-      if (gid.x == 0u && gid.y == 0u) {
-        extraBuffer[133] = mouse.x;
-        extraBuffer[134] = mouse.y;
-      }
-    }
-    let mouseVel = (mouse - prevMouse) * 60.0;
+    // RESCUE (2026-12-07): HEAD kept the previous mouse in extraBuffer[133..134], which the host
+    // zeroes every frame while thread (0,0) rewrote it mid-dispatch, so each workgroup saw either 0
+    // or the current mouse: the magnetic hue swirl strobed in tiles. The previous mouse now comes
+    // from last frame's A (texels (0,0) and (1,0), see the packing) over the real frame gap.
+    let mouseVel = mouseVelC;
     let mouseDown = u.zoom_config.w;
 
     let eField = electricField(uv, mouse, chargeStrength);
@@ -159,6 +171,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ringDist = abs(dist - einsteinR);
     let photonRing = exp(-ringDist * ringDist * 800.0) * strength * (0.6 + mouseDown * 0.4);
     finalColor = finalColor + vec3<f32>(1.0, 0.92, 0.75) * photonRing;
+    // ── Idea 6: n=2 photon subring. Light that loops the photon sphere once more before escaping
+    // forms a second, exponentially thinner and dimmer ring just inside the first (the photon-ring
+    // substructure); a thin, faint copy hugging the inner side of the critical curve.
+    let subDist = dist - einsteinR * 0.955;
+    let subRing = exp(-subDist * subDist * 6000.0) * strength * 0.35 * (0.6 + mouseDown * 0.4);
+    finalColor = finalColor + vec3<f32>(1.0, 0.86, 0.62) * subRing;
+    ringNow = photonRing + subRing;
 
     let streamUV = uv + fieldDir * hash12(uv * 100.0 + time * 0.5) * 0.02;
     let streamNoise = hash12(streamUV * 200.0 + fieldMag * 10.0);
@@ -177,9 +196,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     finalAlpha = 1.0 - edge * 0.3;
   }
 
+  // ── Idea 5: photon-sphere ring-down. Photons orbiting at the photon sphere leak out over a few
+  // orbits, so when the well moves (or the button is released) the old photon ring does not vanish:
+  // it rings down. The ring intensity is held per texel in A and decays in real time (tau 0.2 s,
+  // from the frame clock in A.g); only the held-minus-now deficit is drawn, after ACES, and never
+  // inside the shadow. History counts only with our band tag and a gap of at most 0.5 s.
+  let prevC = textureLoad(dataTextureC, pixel, 0);
+  let dtC = fract((time - prevC.g) / 8.0) * 8.0;
+  let validC = prevC.a <= -126.0 && prevC.a > -127.0 && dtC <= 0.5;
+  let heldPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.2), validC);
+  let ringHeld = clamp(max(ringNow, heldPrev), 0.0, 1.0);
+  let ringDown = clamp(ringHeld - ringNow, 0.0, 1.0) * smoothstep(radius, radius * 1.12, dist);
+
   let displayRgb = acesToneMap(finalColor);
-  textureStore(writeTexture, pixel, vec4<f32>(displayRgb, finalAlpha));
-  textureStore(dataTextureA, pixel, vec4<f32>(displayRgb, finalAlpha));
+  let shownRgb = clamp(displayRgb + vec3<f32>(1.0, 0.9, 0.7) * ringDown * 0.75, vec3<f32>(0.0), vec3<f32>(1.0));
+  textureStore(writeTexture, pixel, vec4<f32>(shownRgb, finalAlpha));
+  let mouseCh = select(mouse.y, mouse.x, (pixel.x & 1) == 0);
+  textureStore(dataTextureA, pixel, vec4<f32>(ringHeld, clockNow, mouseCh, -126.5));
 
   let depth = textureLoad(readDepthTexture, pixel, 0).r;
   let depthMod = 1.0 - distortionMag * 0.1;

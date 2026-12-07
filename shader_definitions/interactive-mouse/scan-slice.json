@@ -2,7 +2,7 @@
   "id": "scan-slice",
   "name": "Scan Slice",
   "url": "shaders/scan-slice.wgsl",
-  "description": "A spring-weighted mouse selects a bank of vertical slices; click stamps add temporary slices while independent audio bins color their chromatic edges.",
+  "description": "A spring-weighted mouse selects a bank of vertical slices; click stamps add temporary slices while independent audio bins color their chromatic edges. The scanner lamp's bright line leaves a brief cyan phosphor wake where a slice has just moved on, and each recorded slice carries the faint horizontal streaks of its line sensor.",
   "params": [
     {
       "id": "width",
@@ -38,7 +38,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "filter",

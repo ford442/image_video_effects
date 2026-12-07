@@ -2,10 +2,12 @@
   "id": "biomimetic-scales",
   "name": "Biomimetic Scales",
   "url": "shaders/biomimetic-scales.wgsl",
+  "description": "Scales the pointer lifts settle back slowly instead of dropping at once, and one row along the flank carries the dark pores of a lateral line.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

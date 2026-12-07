@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-27, 2026-11-22
-//  Ideas: strain-thinned yarn; two-ply twist; heather; purl rows; lint in the gaps; round-yarn tube shading + Fresnel-Schlick fibre sheen (§12.2F); loop-over-loop cast shadow
-//  A packing: ACES display RGBA; B keeps the documented material masks (yarn, pull/ridge, shimmer, alpha)
+//  Upgraded: 2026-10-27, 2026-11-22, 2026-12-07
+//  Ideas: strain-thinned yarn; two-ply twist; heather; purl rows; lint in the gaps; round-yarn tube shading + Fresnel-Schlick fibre sheen (§12.2F); loop-over-loop cast shadow; stretch bagging (wool creep recovery); slub yarn
+//  A packing: STATE (r held strain, g clock = time mod 8 s, b 0, a tag -134.5); C reads it back. writeTexture is ACES display RGBA;
+//             B keeps the documented material masks (yarn, pull/ridge, shimmer, alpha)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -84,8 +85,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Idea 1: strain. Where the cursor pulls (and where a pluck wave passes)
   // the stitches are stretched, so the yarn thins and the gaps between loops
   // open onto the dark backing.
-  let strain = clamp(pullMask * pullStrength * 1.6 + clickRidge * 0.35, 0.0, 0.85);
-  let yarnWidth = 1.0 - strain * 0.55;
+  let strainNow = clamp(pullMask * pullStrength * 1.6 + clickRidge * 0.35, 0.0, 0.85);
+  // ── Idea 8: stretch bagging (wool creep recovery). Knitted wool does not snap back
+  // when the pull moves on: the stretched loops recover over ~0.6 s, so the opened
+  // gaps linger behind the pointer and a pluck ring leaves a relaxing band. C holds
+  // last frame's strain (state, not colour); it decays in real time and is trusted
+  // only with our tag and a frame gap <= 0.5 s. max() never thins the current pull,
+  // so a still pointer (or a zero / foreign C) renders exactly as before.
+  let pix = vec2<i32>(global_id.xy);
+  let prevS = textureLoad(dataTextureC, pix, 0);
+  let clock = time - floor(time / 8.0) * 8.0;
+  let dtS = fract((clock - prevS.g) / 8.0) * 8.0;
+  let validS = prevS.a > -135.0 && prevS.a <= -134.0 && dtS <= 0.5;
+  let heldS = select(0.0, clamp(prevS.r, 0.0, 0.85) * exp(-dtS / 0.6), validS);
+  let strain = max(strainNow, heldS);
+  // ── Idea 9: slub yarn. Hand-spun yarn thickens and thins from stitch to stitch.
+  let slub = 1.0 + (hash12(cellId * 0.73 + vec2<f32>(3.1, 7.7)) - 0.5) * 0.22;
+  let yarnWidth = (1.0 - strain * 0.55) * slub;
   let topYarn = smoothstep(0.38 * yarnWidth, 0.0, abs(local.y - loopArc));
   let underYarn = smoothstep(0.34 * yarnWidth, 0.0, abs(local.y - underArc));
   let crossover = smoothstep(0.24, 0.0, abs(local.x)) * smoothstep(0.65, 0.05, abs(local.y));
@@ -170,8 +186,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let display = vec4<f32>(aces(max(finalColor, vec3<f32>(0.0)) * 0.8), finalAlpha);
   textureStore(writeTexture, vec2<i32>(global_id.xy), display);
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-  // A is the host's primary feedback/output owner; keep display color there and
-  // move the diagnostic material masks to B.
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+  // A carries the stretch-bagging state (Idea 8); the diagnostic material masks stay in B.
+  textureStore(dataTextureA, pix, vec4<f32>(strain, clock, 0.0, -134.5));
   textureStore(dataTextureB, vec2<i32>(global_id.xy), vec4<f32>(yarnMask, max(pullMask, clickRidge), shimmer, finalAlpha));
 }

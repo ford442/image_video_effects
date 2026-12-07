@@ -11,7 +11,7 @@
     "cosmic",
     "abstract"
   ],
-  "description": "Magnetised plasma ribbons stream like coronal mass ejections caught mid-flight. Bass swells ribbon width, treble brightens edges, mouse steers the aurora curtain.",
+  "description": "Magnetised plasma ribbons stream like coronal mass ejections caught mid-flight. Bass swells ribbon width, treble brightens edges, mouse steers the aurora curtain. Moving sheets now leave an oxygen afterglow: a green-line wake that fades in about a second and a dimmer, slower crimson red-line wake behind it.",
   "workgroup_size": [
     16,
     16,
@@ -24,6 +24,7 @@
   "url": "shaders/gen-solar-wind-ribbons.wgsl",
   "features": [
     "audio-reactive",
+    "temporal",
     "mouse-driven",
     "upgraded-rgba"
   ],

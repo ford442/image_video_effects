@@ -179,7 +179,7 @@
     "name": "Chrono Luma Slit Scan",
     "url": "shaders/chrono-luma-slit-scan.wgsl",
     "category": "post-processing",
-    "description": "Luminance slit-scan with horizontal/vertical scan runners, a raised-cosine shutter between frames, and a short smear along the slit's travel. Thin isochrone contours mark where the chosen age crosses a whole frame, and the sweeping scan bands open windows onto the oldest stored frame; each runner now drags a fading wake behind it, and dark regions read as a long exposure that integrates the span of frames instead of a single frozen one. Holding the pointer drops a crosshair of slits onto it that opens onto the oldest frame, so dragging scans through time, and a focal-plane curtain ages the rows down the picture so moving verticals lean. Output is ACES display colour; history reads are decoded with the exact ACES inverse so the ring does not compound the tone curve.",
+    "description": "Luminance slit-scan with horizontal/vertical scan runners, a raised-cosine shutter between frames, and a short smear along the slit's travel. Thin isochrone contours mark where the chosen age crosses a whole frame, and the sweeping scan bands open windows onto the oldest stored frame; each runner now drags a fading wake behind it, and dark regions read as a long exposure that integrates the span of frames instead of a single frozen one. Holding the pointer drops a crosshair of slits onto it that opens onto the oldest frame, so dragging scans through time, and a focal-plane curtain ages the rows down the picture so moving verticals lean. Output is ACES display colour; history reads are decoded with the exact ACES inverse so the ring does not compound the tone curve. Dragging the held crosshair leaves a swath that keeps looking into the past and closes over a moment, reaching further back the faster you drag.",
     "tags": [
       "temporal",
       "slit-scan",
@@ -1473,7 +1473,7 @@
     "id": "temporal-slit-scan",
     "name": "Temporal Slit Scan",
     "url": "shaders/temporal-slit-scan.wgsl",
-    "description": "Classic slit-scan time-smear: each column (or row) samples a different point in the 8-frame history ring. One edge shows the current frame, the opposite edge shows 7 frames ago. Creates the flowing painterly time-smear of Radiohead's Street Spirit video on any motion.",
+    "description": "Classic slit-scan time-smear: each column (or row) samples a different point in the 8-frame history ring. One edge shows the current frame, the opposite edge shows 7 frames ago. Creates the flowing painterly time-smear of Radiohead's Street Spirit video on any motion. Moving highlights now drag long-exposure light trails that outlive the history ring, moving subjects split into Harris-shutter colour fringes, and every slit column keeps refreshing from the live frame so old columns no longer freeze or stay black.",
     "tags": [
       "temporal",
       "slit-scan",
@@ -1595,12 +1595,13 @@
     "name": "Tone Histogram v2",
     "category": "post-processing",
     "url": "shaders/tone-histogram.wgsl",
-    "description": "Single-pass local adaptive histogram equalization with film-like tonal curves, split-tone shadows/highlights, grain texture, and depth-driven haze removal. Bass stretches histogram dynamically. Grain amplitude follows film density (midtone-peaked) and a Wallis local-brightness pull with an edge-aware regional mean settles dark/bright regions toward mid-grey as Stretch Amount rises; Haze Removal now removes far-field haze (airlight inversion) instead of adding it. Shoulder Strength is now a film shoulder that rolls highlights off (exponential knee, 0 = no shoulder) instead of a near-invisible lift, and the colour difference follows the local tone gain (hue-preserving) as Stretch Amount rises. Holding the pointer now dodges or burns the metered region in stops toward middle grey with a range-weighted feather (a printer's dodging card, not a flat brighten), and the adaptive stretch rolls into soft knees instead of clipping highlights and shadows flat.",
+    "description": "Single-pass local adaptive histogram equalization with film-like tonal curves, split-tone shadows/highlights, grain texture, and depth-driven haze removal. Bass stretches histogram dynamically. Grain amplitude follows film density (midtone-peaked) and a Wallis local-brightness pull with an edge-aware regional mean settles dark/bright regions toward mid-grey as Stretch Amount rises; Haze Removal now removes far-field haze (airlight inversion) instead of adding it. Shoulder Strength is now a film shoulder that rolls highlights off (exponential knee, 0 = no shoulder) instead of a near-invisible lift, and the colour difference follows the local tone gain (hue-preserving) as Stretch Amount rises. Holding the pointer now dodges or burns the metered region in stops toward middle grey with a range-weighted feather (a printer's dodging card, not a flat brighten), and the adaptive stretch rolls into soft knees instead of clipping highlights and shadows flat. The spot meter now has needle inertia, so moving the pointer to a new tone glides the stretch and dodge/burn there in about a quarter second, and bright highlights pick up a faint warm emulsion-halation fringe on their darker side.",
     "features": [
       "audio-reactive",
       "mouse-driven",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "tone",

@@ -16,8 +16,11 @@
 //  Upgraded: 2026-11-22 — Rescue: the view spring lived in extraBuffer[133..134], which the
 //            host zeroes every frame, so mouse.x never steered the print (viewPos read 0);
 //            now stateless (viewPos = mouse.x).
-//  Ideas: depth parallax per lens; cylindrical lens ridge specular; click holo flashes; vertical view tilt; print grain; cylinder-lens magnification (each lenticule magnifies its own slice); adjacent-view crosstalk ghost (neighbour view bleeds in at the lenticule seam)
-//  A packing: display RGBA (ACES colour, semantic alpha); B = (strip, moire, viewAngle, semantic alpha)
+//  Ideas: depth parallax per lens; cylindrical lens ridge specular; click holo flashes; vertical view tilt; print grain; cylinder-lens magnification (each lenticule magnifies its own slice); adjacent-view crosstalk ghost (neighbour view bleeds in at the lenticule seam); ridge glint afterglow; diffraction trail hue drift
+//  Upgraded: 2026-12-07
+//  A packing: rgb = display colour (ACES, trace-free); a = state tag in band (-124,-123]: -123 - 0.999*held glint
+//             (texel (0,0): -123 - 0.999*fract(time/8) frame clock). writeTexture keeps semantic alpha.
+//             C = previous A (ridge glint afterglow). B = (strip, moire, viewAngle, semantic alpha)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -159,6 +162,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let viewDir = normalize(vec3<f32>(viewAngle * 0.8, tiltPhase, 1.0));
     let lensSpec = pow(max(dot(reflect(-viewDir, lensN), vec3<f32>(0.0, 0.0, 1.0)), 0.0), 48.0);
     col += holo * lensSpec * (0.12 + beat * 0.15);
+    // Broad glint lobe: the raw quantity the afterglow holds (Idea 6).
+    let glintLobe = pow(max(dot(reflect(-viewDir, lensN), vec3<f32>(0.0, 0.0, 1.0)), 0.0), 12.0);
 
     // Subtle vignette for print feel
     let vign = smoothstep(0.72, 0.38, length(uv - 0.5));
@@ -175,15 +180,47 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Semantic alpha — higher on strong holographic bands
     let semantic_alpha = clamp(0.68 + moireMask * 0.55, 0.55, 1.0);
 
-    textureStore(writeTexture, global_id.xy, vec4<f32>(col, semantic_alpha));
+    // ── Idea 6: ridge glint afterglow ────────────────────────────────
+    // When the print is rocked, the lens ridge glint sweeps across each
+    // lenticule and leaves a brief bright streak, as a foil flash does on the
+    // eye. A.a holds the glint lobe (tagged in band (-124,-123]); texel (0,0)
+    // holds a frame clock, so the streak fades in real time (tau 0.18 s).
+    // Only the deficit (held - now) is drawn, so a still view adds nothing.
+    let gid = vec2<i32>(global_id.xy);
+    let prevA = textureLoad(dataTextureC, gid, 0).a;
+    let clockA = textureLoad(dataTextureC, vec2<i32>(0, 0), 0).a;
+    let prevClock = (-123.0 - clockA) / 0.999 * 8.0;
+    let dtGlint = fract((time - prevClock) / 8.0) * 8.0;
+    let glintValid = prevA > -124.0 && prevA <= -123.0 && clockA > -124.0 && clockA <= -123.0 && dtGlint <= 0.5;
+    let heldPrev = select(0.0, clamp((-123.0 - prevA) / 0.999, 0.0, 1.0) * exp(-dtGlint / 0.18), glintValid);
+    let heldGlint = max(glintLobe, heldPrev);
+    let trail = max(heldGlint - glintLobe, 0.0);
+    // ── Idea 7: diffraction trail hue drift ──────────────────────────
+    // An older streak has walked further through the foil's rainbow: the trail
+    // takes the holo palette shifted by its age (1 - trail / held).
+    var shown = col;
+    if (trail > 0.002) {
+        let trailAge = 1.0 - trail / max(heldGlint, 1e-4);
+        let tHue = hue + 0.08 + 0.3 * trailAge;
+        let trailTint = vec3<f32>(
+            0.5 + 0.5 * sin(tHue * 6.28318),
+            0.5 + 0.5 * sin(tHue * 6.28318 + 2.094),
+            0.5 + 0.5 * sin(tHue * 6.28318 + 4.188)
+        );
+        shown = clamp(col + trailTint * trail * (0.45 + beat * 0.25), vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+
+    textureStore(writeTexture, global_id.xy, vec4<f32>(shown, semantic_alpha));
 
     // Depth from holographic energy (click flashes lift the foil too)
     let d = clamp(0.28 + moireMask * 0.5 + clickFlash * 0.15, 0.0, 0.94);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(d, 0.0, 0.0, 0.0));
 
-    // A-slot = DISPLAY color — chained slots read C (= prev A) expecting
-    // color, so masks must NOT live here.
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(col, semantic_alpha));
+    // A-slot rgb = DISPLAY color (trace-free) — masks must NOT live here;
+    // A.a is the glint-afterglow state (see Idea 6).
+    // rgb stays the trace-free display colour; a carries the glint state.
+    let stateA = select(-123.0 - 0.999 * heldGlint, -123.0 - 0.999 * fract(time / 8.0), all(gid == vec2<i32>(0, 0)));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(col, stateA));
 
     // B-slot = debug/mask quad — write-only storage, fine for masks.
     textureStore(dataTextureB, global_id.xy, vec4<f32>(strip, moire, viewAngle, semantic_alpha));

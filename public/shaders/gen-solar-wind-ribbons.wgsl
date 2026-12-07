@@ -4,10 +4,11 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-05-30
-//  Upgraded: 2026-09-15, 2026-11-15, 2026-12-06
-//  Ideas: Parker spiral IMF lag in ribbonCentre; Kelvin-Helmholtz scallops on the sheet edge; field-aligned flux-tube striations (nearest-segment s + signed side promoted from the min-distance search, faded where a far branch of the sheet competes); reconnection flare where two ribbons cross (pairwise mask overlap); sector polarity; Alfven packet
+//  Upgraded: 2026-09-15, 2026-11-15, 2026-12-06, 2026-12-07
+//  Ideas: Parker spiral IMF lag in ribbonCentre; Kelvin-Helmholtz scallops on the sheet edge; field-aligned flux-tube striations (nearest-segment s + signed side promoted from the min-distance search, faded where a far branch of the sheet competes); reconnection flare where two ribbons cross (pairwise mask overlap); sector polarity; Alfven packet; oxygen green-line afterglow (dataTextureC); quenched red-line afterglow
 //  Rescue: nearest-SEGMENT distance on a rolling window of centres (HEAD took the nearest of 64 points, so thin ribbons rendered as beads; 68 ribbonCentre calls per ribbon instead of 128)
-//  A packing: ACES display RGBA
+//  A packing: r = held green-line excitation, g = held red-line excitation, b = clock (time mod 8 s), a = tag -116.5 in
+//             (-117,-116]; writeTexture keeps ACES display RGBA (C = previous A, read at the same texel)
 // ═══════════════════════════════════════════════════════════════════
 //  Streaming ribbons of magnetised plasma — coronal mass ejection
 //  caught mid-flight, woven into curtains of aurora.
@@ -18,6 +19,11 @@
 // Tuning gains for the 2026-11-15 ideas (1.0 = shipped look).
 const STRI_GAIN: f32 = 1.0;    // Idea 1: flux-tube striations
 const FLARE_GAIN: f32 = 1.0;   // Idea 2: reconnection flare
+// Auroral afterglow (2026-12-07): real-time lifetimes (s) and display gains of the two oxygen lines.
+const GREEN_TAU: f32 = 0.7;    // O(1S) 557.7 nm radiative lifetime ~0.7 s
+const RED_TAU: f32 = 2.2;      // O(1D) 630 nm: far longer-lived (shortened for the screen)
+const GREEN_GAIN: f32 = 0.30;
+const RED_GAIN: f32 = 0.22;
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let a = 2.51;
@@ -185,12 +191,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col += vec3<f32>(0.3, 0.6, 1.0) * streak;
 
   let mapped = acesToneMap(col * 1.05);
-  let luma = dot(mapped, vec3<f32>(0.299, 0.587, 0.114));
+
+  // ── Idea: oxygen green-line afterglow (dataTextureC) ──
+  // Aurora is atomic oxygen relaxing: the 557.7 nm green line keeps glowing ~0.7 s after the electrons that
+  // excited it have moved on. A holds the ribbon-core excitation (sum of core masks) with a real-time
+  // exp(-dt/tau) hold; only the deficit (held - now) is drawn, so where a ribbon still is nothing changes and
+  // the glow appears only in the wake of a sheet that has moved. Display space, after ACES.
+  let excite = clamp(sumM, 0.0, 1.0);
+  let clock = t - floor(t / 8.0) * 8.0;
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let dtC = fract((clock - prevC.b) / 8.0) * 8.0;
+  let validC = prevC.a <= -116.0 && prevC.a > -117.0 && dtC <= 0.5;
+  let heldG = max(excite, select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / GREEN_TAU), validC));
+  // ── Idea: quenched red-line afterglow ──
+  // The 630 nm red line lives far longer but is collisionally quenched where the plasma is dense, so it is
+  // only re-excited by the strong core of a sheet (excite^2) and lingers as a slow, dim crimson wake behind
+  // the green one.
+  let heldR = max(excite * excite, select(0.0, clamp(prevC.g, 0.0, 1.0) * exp(-dtC / RED_TAU), validC));
+  let glowW = mix(0.6, 1.4, u.zoom_params.w);
+  let afterglow = vec3<f32>(0.32, 1.0, 0.48) * (heldG - excite) * GREEN_GAIN * glowW
+                + vec3<f32>(1.0, 0.22, 0.16) * max(heldR - max(heldG, excite * excite), 0.0) * RED_GAIN * glowW;
+  let shown = min(mapped + afterglow, vec3<f32>(1.0));
+
+  let luma = dot(shown, vec3<f32>(0.299, 0.587, 0.114));
   let alpha = clamp(luma * 0.9 + streak * 0.1, 0.0, 1.0);
   let depth = clamp(1.0 - length(p) * 0.4, 0.0, 1.0);
-  let finalColor = vec4<f32>(mapped, alpha);
+  let finalColor = vec4<f32>(shown, alpha);
 
   textureStore(writeTexture,      coord, finalColor);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA,      coord, finalColor);
+  textureStore(dataTextureA,      coord, vec4<f32>(heldG, heldR, clock, -116.5));
 }

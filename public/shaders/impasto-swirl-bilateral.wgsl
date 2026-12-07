@@ -7,9 +7,10 @@
 //  Chunks From: impasto-swirl, conv-bilateral-dream
 //  Created: 2026-04-18
 //  By: Agent CB-26
-//  Upgraded: 2026-11-01
-//  Ideas: halftone dot screen twists around the cursor; impasto dome shading on each dot
-//  A packing: none (A not written)
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: halftone dot screen twists around the cursor; impasto dome shading on each dot; slumping impasto relief (C read: a raised dot the swirl moves off slumps and levels out in real time, 0.4 s, leaving a soft trough); wet-ink stroke sheen (the edge strokes' light-facing flank glints)
+//  A packing: A = state, not colour: (held dot relief D 0..1, frame clock = time mod 8 s, 0, tag -95.5); C reads it back.
+//             writeTexture = display RGBA (no ACES), alpha = ink alpha (unchanged); depth pass-through
 // ═══════════════════════════════════════════════════════════════════
 //  Edge-preserving bilateral smoothing meets physical impasto
 //  dot/halftone texture. Creates a painted-canvas look where smooth
@@ -168,7 +169,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let lineDensity = inkDensity * 0.9 + 0.05;
         inkAlpha = lineDensity;
         finalColor = mix(finalColor, vec3<f32>(0.02, 0.02, 0.04), isEdge * inkDensity);
+        // ── Idea 4: wet-ink stroke sheen ─────────────────────────────────
+        // The edge strokes are thick wet ink: the flank facing the upper-left light (the dot domes'
+        // light) glints. The flank side comes from the Sobel gradient already computed. No taps.
+        // (HEAD's `edge` is |gx + gy|, not the gradient length: normalise the Sobel vector itself.)
+        let gVec = vec2<f32>(gx.x, gy.x);
+        let gDir = gVec / max(length(gVec), 1e-4);
+        let sheen = smoothstep(0.6, 0.95, dot(gDir, vec2<f32>(-0.7071, -0.7071)));
+        finalColor = finalColor + vec3<f32>(0.78, 0.8, 0.85) * sheen * 0.24 * inkDensity;
     }
+    // ── Idea 3: slumping impasto relief (THE READ) ──────────────────────
+    // Thick paint does not vanish when the twisting dot screen moves off it: the raised dot that was
+    // here slumps and levels out over ~0.4 s, a soft trough where it stood. The held relief D (this
+    // texel) = max(dot now, D_prev * exp(-dt / 0.4 s)), real time (frame clock in A.g); only the
+    // slumping part D - now is drawn, as a shadowed trough on writeTexture. A holds the scalar, never
+    // colour, so a still screen is exactly HEAD. Zero / foreign C (tag outside (-96,-95]) or a stale
+    // clock reads as flat paint: no fade-in, nothing to latch.
+    let dotNow = (1.0 - smoothstep(dotRadius - 0.12, dotRadius, distDot)) * step(0.02, dotRadius) * (0.3 + 0.7 * inkDensity);
+    let prevRelief = textureLoad(dataTextureC, coord, 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let reliefDt = fract((time - prevRelief.g) / 8.0) * 8.0;
+    let reliefOk = prevRelief.a > -96.0 && prevRelief.a <= -95.0 && reliefDt <= 0.5;
+    let reliefHeld = max(dotNow, select(0.0, clamp(prevRelief.r, 0.0, 1.0), reliefOk) * exp(-reliefDt / 0.4));
+    let slump = smoothstep(0.05, 0.6, reliefHeld - dotNow);
+
     if (isDot > 0.5) {
         let dotCoverage = smoothstep(0.0, 0.7, 1.0 - lumaSmooth);
         let dotAlpha = dotCoverage * inkDensity * 0.85;
@@ -182,6 +206,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (inkAlpha < 0.01) {
         inkAlpha = mix(0.15, 0.45, lumaSmooth * inkDensity);
     }
+
+    // Idea 3: the slumping paint sits in a trough: shaded by its own relief, a touch of the dot's
+    // darkening left behind. Added before the vignette and the hue shift so it belongs to the paint.
+    finalColor = finalColor * (1.0 - 0.32 * slump);
 
     // Paper texture
     let paperTex = 0.95 + 0.05 * hash12(uv * time * 0.001 + vec2<f32>(100.0));
@@ -203,6 +231,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     textureStore(writeTexture, coord, vec4<f32>(finalColor, inkAlpha));
+    textureStore(dataTextureA, coord, vec4<f32>(reliefHeld, clockNow, 0.0, -95.5));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));

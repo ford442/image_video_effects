@@ -9,7 +9,7 @@
     "strange-attractor",
     "domain-warp"
   ],
-  "description": "Charged particles warped by a magnetic field with domain-warped FBM turbulence, curl-noise vortices and Clifford attractor modulation. Synchrotron emission is Doppler-beamed by gyration phase, and the image is combed along the field lines.",
+  "description": "Charged particles warped by a magnetic field with domain-warped FBM turbulence, curl-noise vortices and Clifford attractor modulation. Synchrotron emission is Doppler-beamed by gyration phase, and the image is combed along the field lines. Where the field weakens, the electrons it energised keep glowing and fade toward ember red as they cool, and Faraday rotation splits the polarisation fringes into colour.",
   "workgroup_size": [
     16,
     16,
@@ -25,7 +25,8 @@
     "mouse-driven",
     "upgraded-rgba",
     "click-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "params": [
     {

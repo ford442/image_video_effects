@@ -2,11 +2,12 @@
   "id": "interactive-rgb-split",
   "name": "Interactive RGB Split",
   "url": "shaders/interactive-rgb-split.wgsl",
-  "description": "Smooth alpha-channel translucency blending driven by a single displacement field. Spectral tint via mix, depth-aware compositing, and audio-reactive bass response. Radial mode grows its lateral colour with a Brown–Conrady r³ profile about the pointer, and each channel integrates a spectral band so fringes are continuous gradients instead of three hard ghosts.",
+  "description": "Smooth alpha-channel translucency blending driven by a single displacement field. Spectral tint via mix, depth-aware compositing, and audio-reactive bass response. Radial mode grows its lateral colour with a Brown–Conrady r³ profile about the pointer, and each channel integrates a spectral band so fringes are continuous gradients instead of three hard ghosts. The lens element under the pointer has mass: the optical axis glides after the pointer, and while it lags the decentred element drags a red/blue colour wake that closes as it settles.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

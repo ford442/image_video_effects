@@ -4,7 +4,7 @@
 //  Features: mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> slur, mid -> ghosting)
 //  Complexity: Medium
 //  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06, 2026-12-07
-//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it); print doubling along the feed; highlight scum from the paper tooth; form-roller ink memory (C read: where the last sheet's key plate was heavier, the rollers' excess ink film prints a faint ghost of it that is worked off in ~0.15 s); ink-fountain key zones (fixed density bands across the sheet)
+//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it); print doubling along the feed; highlight scum from the paper tooth; hickeys; fountain streaks; form-roller ink memory (C read); ink-fountain key zones
 //  A packing: writeTexture = display RGBA (alpha = ink coverage); no ACES (print output is display-referred, <= 1)
 //             A = state, not colour: (held key-plate coverage H, frame clock = time mod 8 s, 0, tag -65.5); C reads it back
 //  Rescue 2026-11-22: posterize was floor(c*L)/L, which never reaches white (flat 0.97 -> 0.86 at L=7, Glow=0 -> {0,0.5}); now floor(c*L)/(L-1)
@@ -242,6 +242,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let _e262 = ink_alpha;
         ink_alpha = mix(_e260, min(1.0, (_e262 * 1.2)), (vignette * 0.5));
     }
+    // ── Idea 10: hickeys. A speck on the blanket refuses ink and shows the plate.
+    let hickeyCell = floor(vec2<f32>(global_id.xy) / 9.0);
+    let hickeyH = hash12_(hickeyCell + vec2<f32>(2.0, 19.0));
+    let hickeyLocal = fract(vec2<f32>(global_id.xy) / 9.0) - vec2<f32>(0.5);
+    let hickey = step(0.94, hickeyH) * exp(-dot(hickeyLocal, hickeyLocal) * 12.0);
+    let hickeyMask = clamp(hickey, 0.0, 1.0);
+    finalColor = mix(finalColor, color, hickeyMask);
+    ink_alpha = ink_alpha * (1.0 - hickeyMask);
+    // ── Idea 11: fountain streaks. Dampener bands along the feed lighten ink
+    // that actually printed. Bare paper (no dot, no line) stays put.
+    let damp = 0.5 + 0.5 * sin(uv.x * 46.0 + 1.7);
+    let printed = max(dotCov, lineWeight) * (1.0 - hickeyMask);
+    let dampAmt = smoothstep(0.78, 0.96, damp) * printed;
+    finalColor = mix(finalColor, mix(finalColor, vec3<f32>(0.93, 0.94, 0.91), 0.55), dampAmt);
     // ── Idea 10: form-roller ink memory (THE READ) ──────────────────────
     // The form rollers still carry the last sheet's ink film: where the previous impression's key
     // plate (dots + outline) was heavier than this one's, the excess film prints a faint ghost of it,

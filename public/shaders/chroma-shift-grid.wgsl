@@ -4,8 +4,8 @@
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-05-17, 2026-10-31, 2026-12-06, 2026-12-07
-//  Ideas: Cauchy channel split (§12.2F); pointer-local gain; cell phase sweep; rim-weighted split; grout; lenticular ribs; stuck cells
-//  A packing: ACES display RGBA
+//  Ideas: Cauchy channel split (§12.2F); pointer-local gain; cell phase sweep; rim-weighted split; grout; lenticular ribs; stuck cells; pointer wake; finger-press dimple
+//  A packing: STATE (r = held pointer wake, g = clock time mod 8 s, b = held press, a = tag -120.5); writeTexture = ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -98,7 +98,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // both amounts rise; nothing else is added.
   let aspect = resolution.x / max(resolution.y, 1.0);
   let mouse = u.zoom_config.yz;
-  let pointer = exp(-dot((uv - mouse) * vec2<f32>(aspect, 1.0), (uv - mouse) * vec2<f32>(aspect, 1.0)) * 10.0);
+  let pointerNow = exp(-dot((uv - mouse) * vec2<f32>(aspect, 1.0), (uv - mouse) * vec2<f32>(aspect, 1.0)) * 10.0);
+
+  // ── Idea 8: pointer wake (lens memory) ──────────────────────────
+  // C holds last frame's STATE (see A packing). Cells the pointer has
+  // crossed keep their raised gain and relax in real time.
+  let prevS = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let dtS = fract((time - prevS.g) / 8.0) * 8.0;
+  let validS = prevS.a > -121.0 && prevS.a <= -120.0 && dtS <= 0.5;
+  let heldWake = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.45), validS);
+  let pointer = max(pointerNow, heldWake);
+
+  // ── Idea 9: finger-press dimple ─────────────────────────────────
+  // A pressed finger bows the cells under it the other way (barrel).
+  // The press eases in and out through C so it never snaps.
+  let pressNow = step(0.5, u.zoom_config.w);
+  let heldPress = select(pressNow, clamp(prevS.b, 0.0, 1.0), validS);
+  let pressEase = mix(pressNow, heldPress, exp(-dtS / 0.12));
+  let dimple = pressEase * pointerNow;
 
   let gridSize = 16.0;
   let gridUV = floor(uv * gridSize);
@@ -130,7 +147,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // edge, which is the bow the slider names.
   let dist = length(localUV);
   let nd = dist * gridSize * 2.0;
-  let k = distortStr * 0.45 * (1.0 + energy) * (1.0 + pointer * 0.85);
+  let k = distortStr * 0.45 * (1.0 + energy) * (1.0 + pointer * 0.85) * (1.0 - dimple * 1.8);
   let factor = 1.0 + k * nd * nd;
   let distortedUV = cellCenter + localUV * factor;
 
@@ -197,5 +214,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let outRgb = aces(max(color, vec3<f32>(0.0)));
   let outCol = vec4<f32>(outRgb, finalAlpha);
   textureStore(writeTexture, global_id.xy, outCol);
-  textureStore(dataTextureA, global_id.xy, outCol);
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(pointer, fract(time / 8.0) * 8.0, pressEase, -120.5));
 }

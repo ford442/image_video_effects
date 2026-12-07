@@ -4,8 +4,9 @@
 //  Features: dimensional-slice, guided-filter, depth-aware, edge-preserving, mouse-driven, upgraded-rgba
 //  Complexity: Very High
 //  Upgraded: 2026-11-21, 2026-12-06, 2026-12-07
-//  Ideas: depth-snapped rift edge; aberration along the rift normal; variance-adaptive epsilon; occlusion lip; far-side parallax; rift core haze
-//  A packing: ACES display RGBA
+//  Ideas: depth-snapped rift edge; aberration along the rift normal; variance-adaptive epsilon; occlusion lip; far-side parallax; rift core haze; rift scar afterglow; healing seam aberration
+//  A packing: state (r = held rift coverage, g = frame clock time mod 8 s, b = 0, a = -122.5 tag, band (-123,-122]);
+//             C = previous A (rift scar afterglow). writeTexture = ACES display RGBA (alpha unchanged).
 //  Chunks From: dimension-slicer, conv-guided-filter-depth
 //  Created: 2026-04-18
 // ═══════════════════════════════════════════════════════════════════
@@ -188,10 +189,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lip = edge * smoothstep(0.0, 0.01, -pRot.x);
   finalColor = mix(finalColor, finalColor * vec3<f32>(0.12, 0.16, 0.22), lip);
 
-  let display = aces(max(finalColor, vec3<f32>(0.0)));
+  var display = aces(max(finalColor, vec3<f32>(0.0)));
+
+  // ── Idea 5: rift scar afterglow ──────────────────────────────────
+  // A holds the slab coverage, not colour. When the pointer drags the rift,
+  // the ground it just left keeps a cooling scar for ~0.2 s (real time) before
+  // space knits back. Only the deficit (held - now) is drawn, so a still
+  // pointer leaves the picture exactly as before. C must carry this shader's
+  // tag and a fresh clock, or it is ignored (first frame, slot switch).
+  let gid = vec2<i32>(global_id.xy);
+  let prevC = textureLoad(dataTextureC, gid, 0);
+  let dtScar = fract((time - prevC.g) / 8.0) * 8.0;
+  let scarValid = prevC.a > -123.0 && prevC.a <= -122.0 && dtScar <= 0.5;
+  let heldPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtScar / 0.2), scarValid);
+  let held = max(inSlice, heldPrev);
+  let scar = max(held - inSlice, 0.0);
+  if (scar > 0.004) {
+    // ── Idea 6: healing seam aberration ─────────────────────────────
+    // The vacated ground still carries the rift's chromatic split along its
+    // own axis (Aberration x riftDir), shrinking with the scar.
+    let riftAxis = normalize(vec2<f32>(cos(angle) / max(aspect, 1e-3), sin(angle)) + vec2<f32>(1e-5, 0.0));
+    let seamStep = riftAxis * (0.004 + aberration * 0.6) * scar;
+    let sr = textureSampleLevel(readTexture, u_sampler, clamp(uv + seamStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let sb = textureSampleLevel(readTexture, u_sampler, clamp(uv - seamStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+    // Relative split only: the R/B offset from the unshifted source, so a neutral
+    // wake stays neutral and the shadow/haze already in display is kept.
+    let splitDelta = aces(max(vec3<f32>(sr, srcPx.g, sb), vec3<f32>(0.0))) - aces(max(srcPx.rgb, vec3<f32>(0.0)));
+    display = display + splitDelta * clamp(scar * 1.5, 0.0, 1.0);
+    display = clamp(display + vec3<f32>(0.35, 0.65, 1.0) * scar * 0.35, vec3<f32>(0.0), vec3<f32>(1.0));
+  }
+
   let alpha = clamp(srcPx.a * mix(0.92, 1.0, inSlice) + clamp(confidence, 0.0, 1.0) * inSlice * 0.08 + edge * 0.25, 0.0, 1.0);
   let outColor = vec4<f32>(display, alpha);
   textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depthC, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+  textureStore(dataTextureA, gid, vec4<f32>(held, fract(time / 8.0) * 8.0, 0.0, -122.5));
 }

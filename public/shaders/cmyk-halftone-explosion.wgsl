@@ -1,10 +1,14 @@
 // ═══════════════════════════════════════════════════════════════════
 //  CMYK Halftone Explosion
 //  Category: advanced-hybrid
-//  Features: mouse-driven, chromatic, prism, print-simulation, upgraded-rgba
+//  Features: mouse-driven, chromatic, prism, print-simulation, upgraded-rgba, audio-reactive
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: black plate holds registration; shock-stretched halftone dots; dot gain; wet trap
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: black plate holds registration; shock-stretched halftone dots; dot gain; wet trap; wet-ink doubling; ink mottle
+//  A packing: STATE (C = last frame's A): rgb = held wet C/M/Y plate coverage,
+//             a = -109 - 0.99 * fract(time / 8) (validity band (-110,-109] + frame clock).
+//             writeTexture keeps ACES display RGBA + HEAD alpha.
+//  Ideas: black plate holds registration; shock-stretched halftone dots; dot gain; wet trap; yellow feed slur; tack picks in heavy black
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  CMYK halftone dots are spectrally separated near the mouse via
@@ -24,6 +28,10 @@ fn rgb2cmyk(rgb: vec3<f32>) -> vec4<f32> {
   let m = (1.0 - rgb.g - k) / (1.0 - k);
   let y = (1.0 - rgb.b - k) / (1.0 - k);
   return vec4<f32>(c, m, y, k);
+}
+
+fn hash21(p: vec2<f32>) -> f32 {
+  return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 fn rotate(v: vec2<f32>, a: f32) -> vec2<f32> {
@@ -77,9 +85,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Parameters
   let density = 50.0 + u.zoom_params.x * 150.0;
-  let baseAngle = u.zoom_params.y * 3.14159;
-  let spread = u.zoom_params.z * 0.05;
-  let prismStrength = mix(0.02, 0.12, u.zoom_params.w);
+  // Bass adds spread, treble turns the screens a few degrees, mids scale the prism.
+  // Silence leaves the slider values. None of them multiply absolute time.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  let baseAngle = u.zoom_params.y * 3.14159 + audio.z * 0.06;
+  let spread = u.zoom_params.z * 0.05 + audio.x * 0.004;
+  let prismStrength = mix(0.02, 0.12, u.zoom_params.w) * (1.0 + audio.y * 0.35);
   let dispersion = 2.0;
 
   // Mouse interaction angles
@@ -156,13 +167,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let finalC = screenDot(uv, angC, offC, cmyk.x, density, aspect, shockDir, stretch, shockLen);
   let finalM = screenDot(uv, angM, offM, cmyk.y, density, aspect, shockDir, stretch, shockLen);
-  let finalY = screenDot(uv, angY, offY, cmyk.z, density, aspect, shockDir, stretch, shockLen);
+  // ── Idea: yellow feed slur. Quiet frames keep C, M, and K round. Yellow is a
+  // short oval down the sheet. A real shock still stretches it along the shock,
+  // using whichever stretch is larger.
+  let yDir = select(vec2<f32>(0.0, 1.0), shockDir, shockLen > 0.002);
+  let yStretch = max(stretch, 1.14);
+  let yLen = max(shockLen, 0.01);
+  let finalY = screenDot(uv, angY, offY, cmyk.z, density, aspect, yDir, yStretch, yLen);
   let finalK = screenDot(uv, angK, offK, cmyk.w, density, aspect, shockDir, stretch, shockLen);
 
   // ── Idea: wet trap. Ink already down refuses the next plate, so overlaps open.
   let trapM = finalM * (1.0 - 0.42 * finalC);
   let trapY = finalY * (1.0 - 0.42 * max(finalC, trapM));
-  let trapK = finalK * (1.0 - 0.55 * max(finalC, max(trapM, trapY)));
+  var trapK = finalK * (1.0 - 0.55 * max(finalC, max(trapM, trapY)));
+  // ── Idea: tack picks. Sparse pinholes where the black is heavy.
+  let pickH = fract(sin(dot(floor(uv * density), vec2<f32>(127.1, 311.7))) * 43758.5453);
+  let pick = step(0.97, pickH) * smoothstep(0.35, 0.75, trapK);
+  trapK = trapK * (1.0 - pick);
 
   // Composite Subtractive
   var color = vec3<f32>(1.0);
@@ -171,7 +192,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let yColor = vec3<f32>(1.0, 1.0, 0.0);
   let kColor = vec3<f32>(0.0, 0.0, 0.0);
 
-  let inkDarkness = 0.7;
+  // ── Idea 6: ink mottle. A solid ink film never lies perfectly even: a slow
+  // blotchy density variation across the sheet (value noise, ~25 blotches across).
+  let mp = uv * vec2<f32>(aspect, 1.0) * 24.0;
+  let mi = floor(mp);
+  let mf = fract(mp);
+  let ms = mf * mf * (3.0 - 2.0 * mf);
+  let mottle = mix(mix(hash21(mi), hash21(mi + vec2<f32>(1.0, 0.0)), ms.x),
+                   mix(hash21(mi + vec2<f32>(0.0, 1.0)), hash21(mi + vec2<f32>(1.0, 1.0)), ms.x), ms.y);
+  let inkDarkness = 0.7 * (0.84 + 0.3 * mottle);
   let mixC = mix(vec3<f32>(1.0), cColor, finalC * inkDarkness);
   let mixM = mix(vec3<f32>(1.0), mColor, trapM * inkDarkness);
   let mixY = mix(vec3<f32>(1.0), yColor, trapY * inkDarkness);
@@ -190,10 +219,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(inkCover * 0.72 + (1.0 - exp(-totalDisp * 6.0)) * 0.35 + glow * 0.4, 0.0, 1.0);
   let display = acesToneMap(max(color, vec3<f32>(0.0)));
   let coord = vec2<i32>(global_id.xy);
-  let outColor = vec4<f32>(display, alpha);
+
+  // ── Idea 5: wet-ink doubling (reads dataTextureC). Ink stays wet for a
+  // moment: when a plate's dots move (prism, shock, angle), the wet film
+  // they left still prints a faint second impression, as on a press with
+  // doubling. A.rgb holds the C/M/Y coverage; only the deficit (held - now)
+  // is drawn, so a still plate adds nothing. Real-time drying, tau 0.1 s.
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let clk = fract(time / 8.0);
+  let dtW = fract(clk - (-109.0 - prevS.a) / 0.99) * 8.0;
+  let validW = prevS.a > -110.0 && prevS.a <= -109.0 && dtW <= 0.5;
+  let nowInk = vec3<f32>(finalC, trapM, trapY);
+  let heldInk = select(vec3<f32>(0.0), clamp(prevS.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * exp(-dtW / 0.1), validW);
+  let wet = max(heldInk - nowInk, vec3<f32>(0.0)) * 0.3 * inkDarkness;
+  let doubled = display * mix(vec3<f32>(1.0), cColor, wet.x) * mix(vec3<f32>(1.0), mColor, wet.y)
+              * mix(vec3<f32>(1.0), yColor, wet.z);
+  let outColor = vec4<f32>(doubled, alpha);
 
   textureStore(writeTexture, coord, outColor);
-  textureStore(dataTextureA, coord, outColor);
+  textureStore(dataTextureA, coord, vec4<f32>(max(nowInk, heldInk), -109.0 - 0.99 * clk));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));

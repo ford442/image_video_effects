@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-07T06:44:36.949627",
+  "timestamp": "2026-12-07T08:34:19.503490",
   "naga_bin": "/root/.cargo/bin/naga",
   "naga_available": false,
   "total": 20,
@@ -13,7 +13,7 @@
   "prelude_violations": 0,
   "results": [
     {
-      "file": "public/shaders/astral-kaleidoscope-julia.wgsl",
+      "file": "public/shaders/biomimetic-scales.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -30,7 +30,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/blueprint-reveal-guided.wgsl",
+      "file": "public/shaders/breathing-kaleidoscope-morph.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -47,7 +47,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/galaxy.wgsl",
+      "file": "public/shaders/chromatic-swirl.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -64,7 +64,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-bioluminescent-mycelial-nexus.wgsl",
+      "file": "public/shaders/chrono-luma-slit-scan.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -81,7 +81,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-ethereal-chrono-flora-loom.wgsl",
+      "file": "public/shaders/cyber-halftone-scanner.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -98,7 +98,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-neural-fractal-hdr.wgsl",
+      "file": "public/shaders/fiber-optic-weave.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -115,7 +115,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-quasicrystal-iridescence.wgsl",
+      "file": "public/shaders/gen-harmonic-ferrofluid-kinetics.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -132,7 +132,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-stellar-mycelium-overdrive.wgsl",
+      "file": "public/shaders/gravity-well-em.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -149,7 +149,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/hybrid-sdf-plasma.wgsl",
+      "file": "public/shaders/gravity-well.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -166,7 +166,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/lighthouse-reveal.wgsl",
+      "file": "public/shaders/hybrid-chromatic-liquid.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -183,7 +183,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/luma-slice-interactive.wgsl",
+      "file": "public/shaders/interactive-rgb-split.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -200,7 +200,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/luma-topography.wgsl",
+      "file": "public/shaders/knitted-fabric.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -217,7 +217,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/quantum-foam-bilateral.wgsl",
+      "file": "public/shaders/neon-contour-interactive.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -234,7 +234,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/quantum-fractal.wgsl",
+      "file": "public/shaders/pixel-stretch-interactive.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -251,7 +251,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/scanline-sorting.wgsl",
+      "file": "public/shaders/quantized-ripples.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -268,7 +268,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/selective-color.wgsl",
+      "file": "public/shaders/radial-hex-lens.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -285,7 +285,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/spec-hypercube-projection.wgsl",
+      "file": "public/shaders/rainbow-cloud.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -302,7 +302,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/spec-importance-sampled-bokeh.wgsl",
+      "file": "public/shaders/scan-slice.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -319,7 +319,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/volumetric-rainbow-clouds.wgsl",
+      "file": "public/shaders/speed-lines-focus.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -336,7 +336,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/vortex-prism.wgsl",
+      "file": "public/shaders/steampunk-gear-lens.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,

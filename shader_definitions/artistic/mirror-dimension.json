@@ -2,11 +2,12 @@
   "id": "mirror-dimension",
   "name": "Mirror Dimension",
   "url": "shaders/mirror-dimension.wgsl",
-  "description": "A rotating kaleidoscope that fractures reality. Mouse moves the center of symmetry. Every mirror line is bevelled, each bounce dims and greens the image like a back-silvered glass tube, the bead chamber turns against the mirrors, and each segment pulses to its own spectrum bin.",
+  "description": "A rotating kaleidoscope that fractures reality. Mouse moves the center of symmetry. Every mirror line is bevelled, each bounce dims and greens the image like a back-silvered glass tube, the bead chamber turns against the mirrors, and each segment pulses to its own spectrum bin. The turning seams leave a fading shadow behind them, and the view falls off through a round eyepiece.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

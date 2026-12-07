@@ -3,9 +3,11 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05, 2026-10-26, 2026-12-06
-//  Ideas: bidirectional RK2 streamlines; filings clump; held luma-signed pole; contrast pile; cancellation seam; Bloch wall; Barkhausen twitch
-//  A packing: ACES display RGBA (same as writeTexture; C is not read)
+//  Upgraded: 2026-10-05, 2026-10-26, 2026-12-06, 2026-12-07
+//  Ideas: bidirectional RK2 streamlines; filings clump; held luma-signed pole; contrast pile; cancellation seam; Bloch wall; Barkhausen twitch; remanent filings print; needle grains
+//  A packing: STATE (C = last frame's A): r = held filings coverage (remanence), g = 0,
+//             b = frame clock (time mod 8 s), a = -108.5 validity tag (band (-109,-108]).
+//             writeTexture keeps ACES display RGBA + HEAD alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -158,6 +160,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pile = smoothstep(0.08, 0.32, length(grad)) * disc;
   filament = min(filament + pile * 0.45, 1.0);
 
+  // ── Idea 9: needle grains ───────────────────────────────────────
+  // Filings are short iron needles lying along B: break the band into
+  // field-aligned grains (cells stretched along fieldDir, thin across it).
+  let gp = uv * vec2(aspect, 1.0) * 320.0;
+  let gCell = floor(vec2(dot(gp, fieldDir) / 5.0, dot(gp, vec2(-fieldDir.y, fieldDir.x)) / 1.6));
+  let needle = smoothstep(0.3, 0.55, hash21(gCell));
+  filament = filament * mix(0.4, 1.0, needle);
+
   // ── Idea: cancellation seam ────────────────────────────────────
   // Where the image gradient opposes the pointer term, the filament breaks.
   let mouseDelta = vec2(diff.x * aspect, diff.y);
@@ -193,9 +203,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let noise = hash21(uv * 400.0) * 0.03;
   let alpha = clamp(filament * depth * 2.0 + bloom * depth * 3.0 + cap * disc * 0.5 + wall * 0.45 + noise, 0.0, 1.0);
-  let outCol = vec4(tonemapped, alpha);
 
-  textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
-  textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), outCol);
+  // ── Idea 8: remanent filings print (reads dataTextureC) ────────
+  // Iron filings do not vanish when the magnet moves on: the pattern they
+  // formed stays on the paper and is slowly shaken loose. A.r holds the
+  // filings coverage; only the deficit (held - now) is drawn, so a still
+  // magnet shows nothing extra. Real-time decay, tau 0.35 s.
+  let coord = vec2<i32>(global_id.xy);
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let dtR = fract((time - prevS.b) / 8.0) * 8.0;
+  let validR = prevS.a > -109.0 && prevS.a <= -108.0 && dtR <= 0.5;
+  let heldR = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtR / 0.35), validR);
+  let remanent = max(heldR - filament, 0.0);
+  let display = mix(tonemapped, vec3(0.13, 0.11, 0.09), remanent * 0.55);
+  let outCol = vec4(display, alpha);
+
+  textureStore(writeTexture, coord, outCol);
+  textureStore(writeDepthTexture, coord, vec4(depth, 0.0, 0.0, 0.0));
+  textureStore(dataTextureA, coord, vec4(max(filament, heldR), 0.0, fract(time / 8.0) * 8.0, -108.5));
 }
