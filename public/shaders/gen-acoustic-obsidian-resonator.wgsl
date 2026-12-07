@@ -2,10 +2,15 @@
 // Acoustic Obsidian Resonator
 // Category: generative
 // Features: raymarched, audio-reactive, mouse-driven, upgraded-rgba
-// Upgraded: 2026-11-15, 2026-11-29
+// Upgraded: 2026-11-15, 2026-11-29, 2026-12-07
 // Ideas: conchoidal fracture scars (native); gold schiller sheen + convex-edge wear (§12.2E SDF curvature); molten
-//        golden cores as Planckian emitters inside every cavity (§12.2F blackbody); Chladni resonance figures in gold dust
-// A packing: display RGBA — ACES display RGB + semantic coverage alpha (A = same display RGBA; nothing reads C)
+//        golden cores as Planckian emitters inside every cavity (§12.2F blackbody); Chladni resonance figures in gold dust;
+//        resonant ring-down (C read: after a bass hit the gold and the melt keep ringing and cool, decaying with the
+//        resonator's Q instead of snapping off); snowflake
+//        spherulites (white cristobalite rosettes on the faces)
+// A packing: A.rgb = ACES display RGB without the ring-down light (writeTexture adds it); A.a = -22.5 - 0.49·D, D = the
+//            resonator's held bass drive 0..0.99, same at every pixel (C.a in (-23, -22.5] = ours; zero C / other effects
+//            read D = 0). writeTexture = ACES(HDR + ring-down), alpha = HEAD's semantic coverage alpha, unchanged.
 // Identity: tall obsidian monoliths with an octahedral cavity, domain-repeated and rotating; bass swells the
 //           cavity and lights gold emissive, mids crack the surface, a held pointer pulls the lattice.
 // Orientation: Generative present shows storage row 0 at the screen bottom, so the pointer maps with 1 - mouse.y.
@@ -163,6 +168,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = vec3<f32>(0.0);
     var depth = 1.0;
     var alpha = 0.0;
+    var goldGeom = 0.0;   // Idea 5: gold-emissive weight of this hit, without the bass drive
     let time = u.config.x;
 
     // ── Idea 3: molten golden core (§12.2F blackbody) ────────────────
@@ -213,6 +219,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         // HEAD's shading, unchanged: dark glass + gold emissive where the march was cheap.
         col = mix(vec3<f32>(0.02), emissive_gold, smoothstep(0.8, 1.0, ao)) * ao;
+        goldGeom = smoothstep(0.8, 1.0, ao) * ao;   // Idea 5: where the gold emissive sits (geometry only)
 
         // Rescue 1: HEAD was black at silence (idle meanL 0.008) — the only shading input was the
         // step count, so with no bass the monoliths were invisible. Obsidian is a high-gloss glass
@@ -277,6 +284,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                    * (1.0 - smoothstep(3.8, 4.0, abs(lp.y)));
         if (onFace > 0.0) {
             let across = select(lp.x, lp.z, ax > az);
+            // ── Idea 6 (2026-12-07): snowflake spherulites. Obsidian devitrifies into white
+            // cristobalite rosettes: radiating fibre bundles grown from a seed, a few per face.
+            // One candidate per 0.45-unit cell of the face (hashed by monolith), petal-edged by
+            // |cos 3θ| (six fibre lobes); matte, so lit like the dust by what lights the face.
+            let sp = vec2<f32>(across, lp.y) * 2.2;
+            let sc = floor(sp);
+            let sh = hash33(vec3<f32>(sc, dot(floor(q), vec3<f32>(1.0, 57.0, 113.0))));
+            if (sh.z > 0.45) {
+                let dv = sp - (sc + vec2<f32>(0.25) + 0.5 * sh.xy);
+                let rad = 0.17 + 0.17 * sh.x;
+                let dd = length(dv);
+                if (dd < rad) {
+                    let edge = rad * (0.6 + 0.4 * abs(cos(3.0 * atan2(dv.y, dv.x) + 6.2831853 * sh.y)));
+                    let spot = (1.0 - smoothstep(edge * 0.55, edge, dd)) * (0.75 + 0.25 * (1.0 - dd / rad));
+                    let lit = 0.22 + 1.3 * min(dot(col, vec3<f32>(0.299, 0.587, 0.114)), 0.45);
+                    col = mix(col, vec3<f32>(0.80, 0.80, 0.76) * lit, spot * onFace * 0.8);
+                }
+            }
             let plate = (vec2<f32>(across, lp.y) * 0.5 + vec2<f32>(0.5)) * 3.14159265;
             let cellPhase = fract(dot(floor(q), vec3<f32>(0.3183, 0.7071, 0.1618)));
             let pitch = 1.0 + 2.5 * cellPhase + time * 0.07 + 2.5 * mids;
@@ -301,9 +326,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col += core;
     alpha = max(alpha, clamp(dot(core, vec3<f32>(0.299, 0.587, 0.114)) * 1.5, 0.0, 1.0));
 
-    let mapped = acesToneMap(col);
-    let out_color = vec4<f32>(mapped, alpha);
-    textureStore(writeTexture, id.xy, out_color);
+    // ── Idea 5 (2026-12-07): resonant ring-down (THE READ, §12.9 I).
+    // A struck resonator keeps ringing after the drive stops: its stored energy decays with the
+    // plate's Q. HEAD's gold emissive (bass × 2 where the march was cheap) and the molten cores
+    // follow the bass instantly. The resonator's held drive D lives in C.a (band (-23, -22.5];
+    // zero C, another effect's alpha and other bands read D = 0): D = max(bass, D_prev × 0.88).
+    // Only the excess D − bass rings, on the geometry visible NOW (gold faces + cores), so a
+    // steady drive adds nothing, nothing is smeared across moving geometry, and the loop is
+    // bounded (D ≤ 0.99). The ringing melt is redder than the driven one: it is cooling.
+    let prevC = textureLoad(dataTextureC, clamp(vec2<i32>(id.xy), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1)), 0);
+    let dPrev = select(0.0, (-prevC.a - 22.5) / 0.49, prevC.a <= -22.5 && prevC.a > -23.0);
+    let bassNow = clamp(plasmaBuffer[0].x, 0.0, 0.99);
+    let dHeld = max(bassNow, min(dPrev, 0.99) * 0.88);
+    let ringAmp = dHeld - bassNow;
+    let ringHDR = (vec3<f32>(1.0, 0.8, 0.2) * 2.0 * goldGeom + core * 0.8) * vec3<f32>(1.0, 0.72, 0.42) * ringAmp;
+
+    let mapped = acesToneMap(col);                 // A: the driven picture only
+    let shown = acesToneMap(col + ringHDR);        // screen: plus the ring-down light
+    textureStore(writeTexture, id.xy, vec4<f32>(shown, alpha));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, id.xy, out_color);
+    textureStore(dataTextureA, id.xy, vec4<f32>(mapped, -22.5 - 0.49 * dHeld));
 }

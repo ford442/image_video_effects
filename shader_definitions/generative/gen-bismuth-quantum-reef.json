@@ -5,7 +5,7 @@
   "category": "generative",
   "url": "shaders/gen-bismuth-quantum-reef.wgsl",
   "workgroup_size": [16, 16, 1],
-  "description": "A mesmerizing, infinite landscape of shifting iridescent geometric crystals that evolve like a digital, extraterrestrial coral reef.",
+  "description": "A mesmerizing, infinite landscape of shifting iridescent geometric crystals that evolve like a digital, extraterrestrial coral reef. Heat-tint quench: where the gravity well pulls or a melt drip lands, a face burns back to bare silver and, as it cools over the following frames, its oxide re-grows through straw, bronze, purple and blue before the rainbow zoning returns; each hopper riser carries a thin polished lip.",
   "tags": ["3d", "raymarching", "fractal", "crystal", "iridescent", "bismuth"],
   "params": [
     {
@@ -45,7 +45,7 @@
       "mapping": "zoom_params.w"
     }
   ],
-  "features": ["raymarching", "audio-reactive", "mouse-driven", "upgraded-rgba"],
+  "features": ["raymarching", "audio-reactive", "mouse-driven", "upgraded-rgba", "temporal"],
   "x-meta": {
     "upgrade": {
       "params": [

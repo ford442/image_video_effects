@@ -4,7 +4,7 @@
     "name": "Audio Reactive Pyramid",
     "url": "shaders/audio-reactive-pyramid.wgsl",
     "category": "post-processing",
-    "description": "Three-level Laplacian-style sharpening pyramid whose band intensities are driven by matching FFT frequency bands: coarse detail by bass bins (0–12), mid detail by mid bins (13–50), fine detail by treble bins (51–127). A small silence floor from the gain sliders keeps it a gentle detail enhancer without audio. Depth-routed bands: with a depth map, near subjects take the fine-detail boost while distant areas get gentle coarse softening (aerial perspective); a flat or missing depth map falls back to the plain pyramid. Per-band chroma split: added coarse-band halos lean warm and added fine-band edges lean cool, leaving flat neutral areas neutral. Compatible with the ford442/flac_player FFT wire format (128 bins in extraBuffer[5..132]). Fine-band gain is quieter where the blur is isotropic, and the reconstruction is clamped to the local range of the original and the coarse blur so the pyramid does not ring. Each band's blur scale slides with that band's own spectral centroid (higher pitch inside a band means finer detail; neutral at silence and for a flat spectrum), and on oriented edges the fine band takes the dominant across-edge response instead of the horizontal/vertical average, so axis-aligned edges are no longer boosted at half strength. The added fine detail is cored so sub-threshold texture and noise are not amplified, and the coarse/mid boost is weighted toward the midtones (clarity-style), easing off in deep shadows and near-white highlights.",
+    "description": "Three-level Laplacian-style sharpening pyramid whose band intensities are driven by matching FFT frequency bands: coarse detail by bass bins (0–12), mid detail by mid bins (13–50), fine detail by treble bins (51–127). A small silence floor from the gain sliders keeps it a gentle detail enhancer without audio. Depth-routed bands: with a depth map, near subjects take the fine-detail boost while distant areas get gentle coarse softening (aerial perspective); a flat or missing depth map falls back to the plain pyramid. Per-band chroma split: added coarse-band halos lean warm and added fine-band edges lean cool, leaving flat neutral areas neutral. Compatible with the ford442/flac_player FFT wire format (128 bins in extraBuffer[5..132]). Fine-band gain is quieter where the blur is isotropic, and the reconstruction is clamped to the local range of the original and the coarse blur so the pyramid does not ring. Each band's blur scale slides with that band's own spectral centroid (higher pitch inside a band means finer detail; neutral at silence and for a flat spectrum), and on oriented edges the fine band takes the dominant across-edge response instead of the horizontal/vertical average, so axis-aligned edges are no longer boosted at half strength. The added fine detail is cored so sub-threshold texture and noise are not amplified, and the coarse/mid boost is weighted toward the midtones (clarity-style), easing off in deep shadows and near-white highlights. The detail a beat adds now rings out over a fraction of a second like a compressor release instead of snapping off (history is clamped to the current local range and dropped on motion), and the fine boost is contrast-adaptive: soft edges take more of it than already-crisp ones.",
     "tags": [
       "audio-reactive",
       "sharpening",
@@ -17,7 +17,8 @@
     "features": [
       "audio-reactive",
       "fft-bins",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -59,7 +60,7 @@
     "name": "Audio Reactive RGB Dispersion",
     "url": "shaders/audio-reactive-rgb-dispersion.wgsl",
     "category": "post-processing",
-    "description": "RGB dispersion driven by the live 128-bin FFT: the spectral centroid steers direction and width, spectral spread turns two crisp fringes into a rainbow smear on broadband sound, and bass pushes a radial lens-like split while treble slides it sideways. Interior wavelength taps follow a Cauchy curve, and the falloff prefers local contrast along the dispersion axis. Blue also defocuses into the dark side of clipped highlights (longitudinal CA, purple fringing), the bass-driven radial split grows as r^3 like a real lens (corners fringe more than the centre), and the fringe is the same pixel size in every direction on non-square canvases. A tonal (peaky) spectrum adds a monochrome emission-line echo at the peak bin's wavelength, and mid-heavy sound turns the red/blue split into an achromat's green/magenta secondary spectrum. Passthrough grade, no filmic curve.",
+    "description": "RGB dispersion driven by the live 128-bin FFT: the spectral centroid steers direction and width, spectral spread turns two crisp fringes into a rainbow smear on broadband sound, and bass pushes a radial lens-like split while treble slides it sideways. Interior wavelength taps follow a Cauchy curve, and the falloff prefers local contrast along the dispersion axis. Blue also defocuses into the dark side of clipped highlights (longitudinal CA, purple fringing), the bass-driven radial split grows as r^3 like a real lens (corners fringe more than the centre), and the fringe is the same pixel size in every direction on non-square canvases. A tonal (peaky) spectrum adds a monochrome emission-line echo at the peak bin's wavelength, and mid-heavy sound turns the red/blue split into an achromat's green/magenta secondary spectrum. Passthrough grade, no filmic curve. After a kick the red/blue fringe rings down instead of snapping back: red lingers longest and blue settles first while green stays anchored, and toward the corners the purple highlight fringe turns cyan-green (spherochromatism).",
     "tags": [
       "audio-reactive",
       "chromatic-aberration",
@@ -71,7 +72,8 @@
     ],
     "features": [
       "audio-reactive",
-      "fft-bins"
+      "fft-bins",
+      "temporal"
     ],
     "params": [
       {
@@ -934,7 +936,7 @@
     "name": "Spatio-Temporal 3D Convolution",
     "url": "shaders/spatio-temporal-3d-conv.wgsl",
     "category": "post-processing",
-    "description": "3×3×T spatio-temporal convolution using the history ring buffer. A Gaussian spatial kernel is applied at each of T past frames and blended with temporal weights. Param 3 selects the operation mode: Temporal Noise Reduction (averages frames to kill flicker), Motion Blur (exponential frame accumulation), or Temporal Sharpening (subtracts the temporal mean to amplify transient changes). Motion Blur integrates in linear light (bright streaks keep their brightness, like a shutter); Temporal Sharpening cores residuals below the estimated noise floor so sensor noise is not amplified. Sharpening also rolls its overshoot off inside a soft envelope around the live pixels, Motion Blur lets moving highlights keep their streak like a long exposure, and the output takes an ACES filmic curve (brighter midtones, softer highlights).",
+    "description": "3×3×T spatio-temporal convolution using the history ring buffer. A Gaussian spatial kernel is applied at each of T past frames and blended with temporal weights. Param 3 selects the operation mode: Temporal Noise Reduction (averages frames to kill flicker), Motion Blur (exponential frame accumulation), or Temporal Sharpening (subtracts the temporal mean to amplify transient changes). Motion Blur integrates in linear light (bright streaks keep their brightness, like a shutter); Temporal Sharpening cores residuals below the estimated noise floor so sensor noise is not amplified. Sharpening also rolls its overshoot off inside a soft envelope around the live pixels, Motion Blur lets moving highlights keep their streak like a long exposure, and the output takes an ACES filmic curve (brighter midtones, softer highlights). In Denoise mode the live 3x3 is now edge-aware (bilateral), and one exact copy of the previous output is kept as a recursive history clamped to the live neighbourhood, like a real-time video denoiser: sensor noise keeps averaging over many frames while anything that moves is clamped away instead of ghosting.",
     "tags": [
       "temporal",
       "convolution",

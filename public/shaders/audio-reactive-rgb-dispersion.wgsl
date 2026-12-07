@@ -5,9 +5,10 @@
 //  Complexity: Medium
 //  Created: 2026-05-23
 //  By: copilot / P6 audio bridge
-//  Upgraded: 2026-10-05, 2026-11-01, 2026-11-22, 2026-11-30
-//  Ideas: bandwidth rainbow (spectral spread → 5-tap wavelength smear); lateral vs transverse CA by band balance; Cauchy tap spacing (§12.2F); edge-weighted falloff; highlight-gated blue defocus (longitudinal CA / purple fringing); r³ lateral CA profile (Brown–Conrady k₁, §12.2B); emission-line ghost (a peaky spectrum's dominant bin images as a monochrome copy at its wavelength); secondary spectrum (mid-heavy sound splits green against magenta, an achromat's residual CA)
-//  A packing: display RGBA (passthrough grade, no ACES)
+//  Upgraded: 2026-10-05, 2026-11-01, 2026-11-22, 2026-11-30, 2026-12-07
+//  Ideas: bandwidth rainbow (spectral spread → 5-tap wavelength smear); lateral vs transverse CA by band balance; Cauchy tap spacing (§12.2F); edge-weighted falloff; highlight-gated blue defocus (longitudinal CA / purple fringing); r³ lateral CA profile (Brown–Conrady k₁, §12.2B); emission-line ghost (a peaky spectrum's dominant bin images as a monochrome copy at its wavelength); secondary spectrum (mid-heavy sound splits green against magenta, an achromat's residual CA); chromatic ring-down (C read, §12.9 I per-channel lag: after a transient the red fringe lingers longest, blue settles first, green anchor never held); spherochromatism (the purple-fringe halo turns cyan-green toward the corners)
+//  A packing: display RGB (passthrough grade, no ACES) incl. the ring-down hold; A.a = -32.5 history tag
+//             (writeTexture alpha = input alpha, unchanged). C read back as last frame's display colour.
 //
 //  Chromatic (RGB) dispersion whose offset magnitudes and direction are
 //  driven by the spectral centroid computed from the live FFT bin array.
@@ -255,6 +256,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   }
   let fringeGate = smoothstep(0.6, 0.9, reachL) * smoothstep(0.35, 0.75, reachL - luma(anchor.rgb));
   smeared.b = mix(smeared.b, wideB / wideW, fringeGate);
+  // ── Idea 10 (2026-12-07): spherochromatism. The blue focus of a real lens also
+  // shifts with the zone of the aperture used, so off-axis the longitudinal-CA halo
+  // is no longer purple: part of the halo's blue excess lifts green too, turning it
+  // cyan-green toward the corners (radialDist 0.5 -> 1.3). On-axis: unchanged.
+  let haloExcess = max(wideB / wideW - centreB, 0.0) * fringeGate;
+  smeared.g = smeared.g + haloExcess * 0.6 * smoothstep(0.5, 1.3, radialDist);
 
   // ── Idea 2026-11-30 A: emission-line ghost ─────────────────────────────
   // A prism images a line source as a monochrome copy of the scene at that
@@ -285,7 +292,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   smeared = vec3<f32>(mix(smeared.r, anchor.r, 0.5 * secAmt), mix(smeared.g, greenT, secAmt), mix(smeared.b, anchor.b, 0.5 * secAmt));
 
   let dispersed = vec4<f32>(smeared, anchor.a);      // semantic alpha = input alpha
-  let output    = mix(dispersed, anchor, u.zoom_params.w);
+  var output    = mix(dispersed, anchor, u.zoom_params.w);
+
+  // ── Idea 9 (2026-12-07): chromatic ring-down (THE READ, §12.9 I per-channel lag).
+  // A transient (a kick) throws the R/B fringe wide; when the sound drops the
+  // fringe does not snap back at once: red, the slowest light, settles last, blue
+  // first. C is last frame's display colour at this pixel; its R/B fringe (its
+  // distance from this frame's undisplaced anchor) is held x0.93 (R) / x0.86 (B)
+  // per frame wherever it is wider than this frame's fringe. Green is the stable
+  // anchor of the split and is never held, so it doubles as the validity test: if
+  // C's green differs, the picture under the pixel changed (video, a slot switch)
+  // and history is dropped. C.a must carry this shader's tag (-32.5), so a zero C
+  // or another effect's picture is ignored. Steady sound on a still photo: the
+  // fringe is already at its held size, nothing changes (no smear).
+  let prevC   = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let ours    = select(0.0, 1.0, prevC.a > -33.0 && prevC.a <= -32.0);
+  let sameImg = ours * (1.0 - smoothstep(0.01, 0.03, abs(prevC.g - output.g)));
+  let fNow    = output.rb - anchor.rb;
+  let fHeld   = clamp(prevC.rb - anchor.rb, vec2<f32>(-0.3), vec2<f32>(0.3)) * vec2<f32>(0.93, 0.86) * sameImg;
+  let fOut    = select(fNow, fHeld, abs(fHeld) > abs(fNow));
+  output = vec4<f32>(clamp(anchor.r + fOut.x, 0.0, 1.0), output.g, clamp(anchor.b + fOut.y, 0.0, 1.0), output.a);
 
   textureStore(writeTexture, global_id.xy, output);
 
@@ -293,5 +319,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 1.0));
 
-  textureStore(dataTextureA, global_id.xy, output);
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(output.rgb, -32.5));
 }

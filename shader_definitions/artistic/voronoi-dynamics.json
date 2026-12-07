@@ -2,7 +2,7 @@
   "id": "voronoi-dynamics",
   "name": "Voronoi Bubbles",
   "url": "shaders/voronoi-dynamics.wgsl",
-  "description": "Dynamic Voronoi cells with bubble physics, iridescent edges, and interactive centroids. The black film drains thinner toward the top of each cell, and a coloured Newton ring sits just inward of that band.",
+  "description": "Dynamic Voronoi cells with bubble physics, iridescent edges, and interactive centroids. The black film drains thinner toward the top of each cell, and a coloured Newton ring sits just inward of that band. A border that sweeps over the film leaves a fading wake of freshly drawn film in its interference hue (strongest behind the pointer bubble), and each bubble faintly magnifies the photo beneath it like a shallow dome.",
   "params": [
     {
       "id": "centroidCount",
@@ -39,7 +39,8 @@
     "physics",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "geometric",
