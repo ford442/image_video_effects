@@ -1,9 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Chrono Luma Slit Scan
 //  Category: post-processing
-//  Upgraded: 2026-10-04, 2026-11-15, 2026-11-22
-//  Ideas: isochrone contour lines at integer-age seams; scan-runner windows onto the oldest frame; slit-travel smear; raised-cosine shutter; runner wake (scan-beam persistence); long-exposure integration
-//  A packing: display RGBA
+//  Features: temporal, history-ring, audio-reactive, mouse-driven, click-reactive, upgraded-rgba
+//  Upgraded: 2026-10-04, 2026-11-15, 2026-11-22, 2026-12-07
+//  Ideas: isochrone contour lines at integer-age seams; scan-runner windows onto the oldest frame; slit-travel smear; raised-cosine shutter; runner wake (scan-beam persistence); long-exposure integration;
+//         (2026-12-07) hand slit: while the pointer is held a crosshair of slits follows it and opens onto the oldest frame, so dragging scans through time;
+//         focal-plane curtain: rows are exposed in sequence, so the age ramps down the picture and moving verticals lean
+//  A packing: ACES display RGBA. The history ring holds the presented (ACES) frame, so every ring read is decoded
+//             with the exact ACES inverse before it is mixed; the live frame is never decoded.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -11,6 +15,22 @@
 
 #include "_prelude.wgsl"
 @group(0) @binding(13) var historyTexture: texture_2d_array<f32>;
+
+fn aces(x: vec3<f32>) -> vec3<f32> {
+  return clamp((x * (2.51 * x + vec3<f32>(0.03))) / (x * (2.43 * x + vec3<f32>(0.59)) + vec3<f32>(0.14)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Exact inverse of the catalog ACES fit on [0, 0.98]: y (2.43 x^2 + 0.59 x + 0.14) = 2.51 x^2 + 0.03 x
+// is a quadratic in x; the positive root is (B + sqrt(B^2 - 4AC)) / (-2A) with A = 2.43y - 2.51 < 0,
+// B = 0.59y - 0.03, C = 0.14y. Without it the ring feeds ACES back through ACES: a static mid-grey
+// climbs to about 0.73 and the shadows collapse, whatever the source looks like.
+fn acesInverse(y: vec3<f32>) -> vec3<f32> {
+  let yc = clamp(y, vec3<f32>(0.0), vec3<f32>(0.98));
+  let A = 2.43 * yc - vec3<f32>(2.51);
+  let B = 0.59 * yc - vec3<f32>(0.03);
+  let C = 0.14 * yc;
+  return (B + sqrt(max(B * B - 4.0 * A * C, vec3<f32>(0.0)))) / (-2.0 * A);
+}
 
 // ── History ring read (#1307) ────────────────────────────────────
 // Every ring read goes through here. Ages clamp to the oldest layer the ring
@@ -22,7 +42,8 @@ fn frameAt(uv: vec2<f32>, head: u32, depth: u32, age: u32, current: vec4<f32>) -
   let a = min(age, depth - 1u);
   if (a == 0u) { return current; }
   let layer = (head + depth - a) % depth;
-  return textureSampleLevel(historyTexture, u_sampler, uv, i32(layer), 0.0);
+  let ring = textureSampleLevel(historyTexture, u_sampler, uv, i32(layer), 0.0);
+  return vec4<f32>(acesInverse(ring.rgb), ring.a);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -43,7 +64,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let spread = spreadBase * mix(1.0, 0.55, held * exp(-dot(uv - mouse, uv - mouse) * 8.0));
   let warpAmt    = u.zoom_params.y * 0.04 * (1.0 + mids * 0.5 + treble * 0.25);
   let lumaGamma  = 0.1 + u.zoom_params.z * 0.9;
-  let origBlend  = u.zoom_params.w;
+  // Floor: the ring only ever re-reads its own output, so at Original Blend = 0 nothing live ever
+  // enters it and HEAD fades to black (meanL 0.05 after 60 frames, 0.12 at 0.02). 0.04 keeps it fed.
+  let origBlend  = max(u.zoom_params.w, 0.04);
 
   let historyHead = u32(extraBuffer[4]);
 
@@ -53,6 +76,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let slitBandH = pow(max(0.0, sin(uv.y * 48.0 - time * (14.0 + bass * 6.0))), 14.0);
   let slitBandV = pow(max(0.0, sin(uv.x * 52.0 - time * (18.0 + treble * 8.0))), 12.0);
   let scanRunner = slitBandH * 0.5 + slitBandV * 0.5;
+  // ── Idea (2026-12-07): hand slit. While the pointer is held, a crosshair of two thin slits (one
+  // vertical, one horizontal, widths in picture-height units) follows it and opens onto the oldest
+  // frame exactly like the sweeping runners do; dragging scans through time. Off-canvas (-1,-1) = none.
+  let handOn = held * select(0.0, 1.0, mouse.x >= 0.0 && mouse.y >= 0.0);
+  let hdx = (uv.x - mouse.x) * (res.x / res.y) / 0.014;
+  let hdy = (uv.y - mouse.y) / 0.014;
+  let handSlit = max(exp(-hdx * hdx), exp(-hdy * hdy)) * handOn;
 
   let lumaMapped = pow(clamp(luma, 0.0, 1.0), lumaGamma);
   let lumaAdjusted = clamp(lumaMapped + scanRunner * 0.08, 0.0, 1.0);
@@ -71,7 +101,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Idea 2 — runner time-windows: inside the sweeping scan bands the age jumps to the
   // oldest frame the ring holds, so the runners scan old time across the picture.
   let windowOpen = step(1.5, f32(reach));
-  let bandGate = smoothstep(0.3, 0.75, scanRunner) * windowOpen;
+  let bandGate = max(smoothstep(0.3, 0.75, scanRunner), handSlit) * windowOpen;
   // ── Idea 1: runner wake (scan-beam persistence) ─────────────────
   // A scanning beam keeps a decaying trace behind it. Each runner's phase (the same phase that
   // drives slitBandH / slitBandV) gives d = 0 at the beam and d -> 1 just behind it (the runners
@@ -82,7 +112,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let dV = fract((uv.x * 52.0 - time * (18.0 + treble * 8.0) - 1.5707963) / 6.2831853);
   let wake = exp(-5.0 * (1.0 - max(dH, dV)));
   let windowGate = max(bandGate, 0.6 * wake * windowOpen);
-  let ageFlt  = mix(ageLuma, f32(max(reach, 1u)) - 0.001, windowGate);
+  // ── Idea (2026-12-07): focal-plane curtain. A slit camera exposes its frame row by row; the age
+  // gets a top-to-bottom ramp (up to 2.4 frames at full Temporal Spread), so lower rows come from
+  // older frames and a moving vertical edge leans. It rides the luma age only (not the windows, not
+  // the long-exposure gate), changes nothing on a static scene, and stays inside the ring.
+  let curtain = uv.y * 2.4 * spread * windowOpen;
+  let ageBase = min(ageLuma + curtain, f32(max(reach, 1u)) - 0.001);
+  let ageFlt  = mix(ageBase, f32(max(reach, 1u)) - 0.001, windowGate);
   let age     = clamp(u32(ageFlt), 1u, max(reach, 1u));
   let ageFrac = fract(ageFlt);
 
@@ -136,9 +172,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let seamDist = min(ageFrac, 1.0 - ageFrac);
   let iso = (1.0 - smoothstep(0.0, 0.07, seamDist)) * step(2.5, f32(maxAge)) * (1.0 - windowGate) * (1.0 - origBlend);
   output = vec4<f32>(output.rgb * (1.0 - iso * 0.45) + vec3<f32>(0.10, 0.11, 0.13) * iso * (0.6 + treble * 0.4), output.a);
+  // ACES on the display write only. No light is added here on purpose: the history ring holds this
+  // frame, so anything injected per frame would be re-read at ~0.9 gain and pile up (a 150-frame
+  // static scene went from meanL 0.42 to 0.62 with a lamp on the runners).
   let motionD  = length(slitColor.rgb - current.rgb);
   let alpha    = clamp(0.6 + motionD * 2.0 + bass * 0.2 + scanRunner * 0.1, 0.0, 1.0);
-  let finalOut = vec4<f32>(output.rgb, alpha);
+  let finalOut = vec4<f32>(aces(max(output.rgb, vec3<f32>(0.0))), alpha);
 
   textureStore(writeTexture, coord, finalOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));

@@ -18528,7 +18528,7 @@
       "history": []
     },
     "infinite-spiral-zoom": {
-      "hash": "cd6a320f365ed331",
+      "hash": "465df959188aa63a",
       "history": [
         {
           "event": "upgraded",
@@ -18537,6 +18537,14 @@
           "prev_hash": "a7139361d2da4369",
           "commit": "561dd256",
           "note": "2026-10-27 cursor/batch-15 polar, fractal, and perspective (grok) — docs/agents/swarm-outputs/grok-2026-10-27-batch-15/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "465df959188aa63a",
+          "prev_hash": "cd6a320f365ed331",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
@@ -22188,7 +22196,7 @@
       ]
     },
     "chrono-luma-slit-scan": {
-      "hash": "8fe57a981de8c9fd",
+      "hash": "163d6f2b2dea1495",
       "history": [
         {
           "event": "upgraded",
@@ -22213,6 +22221,14 @@
           "prev_hash": "62b16c3259a03282",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "163d6f2b2dea1495",
+          "prev_hash": "8fe57a981de8c9fd",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
@@ -23990,7 +24006,7 @@
       ]
     },
     "rd-on-video-pass2": {
-      "hash": "b030ba5846ef1b67",
+      "hash": "3c844c2ea5b8a3a6",
       "history": [
         {
           "event": "upgraded",
@@ -24007,11 +24023,19 @@
           "prev_hash": "149d805b9964a02a",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "3c844c2ea5b8a3a6",
+          "prev_hash": "b030ba5846ef1b67",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
     "rd-on-video-pass3": {
-      "hash": "49e43c5e343fc3eb",
+      "hash": "90aab16c3ad48785",
       "history": [
         {
           "event": "upgraded",
@@ -24028,6 +24052,14 @@
           "prev_hash": "9310f89ea696e844",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "90aab16c3ad48785",
+          "prev_hash": "49e43c5e343fc3eb",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
