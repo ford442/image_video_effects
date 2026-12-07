@@ -2,7 +2,7 @@
   "id": "hyperbolic-dreamweaver-julia",
   "name": "Hyperbolic Dreamweaver Julia",
   "url": "shaders/hyperbolic-dreamweaver-julia.wgsl",
-  "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog. The Julia skin keeps a short surface history, which calms the shimmer of its fine threads as the shape morphs, and faint contour circles equally spaced in hyperbolic distance crowd toward the rim and drift with the disk.",
+  "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog. As the shape morphs, a thread that slips off leaves a pale afterimage that fades on the skin, and faint contour circles equally spaced in hyperbolic distance crowd toward the rim and drift with the disk.",
   "tags": [
     "hyperbolic-geometry",
     "quaternion-julia",

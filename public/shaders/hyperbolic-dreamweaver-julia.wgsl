@@ -9,9 +9,9 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Raymarches a 4D quaternion Julia set through hyperbolic Poincaré
 //  Upgraded: 2026-09-11, 2026-11-01, 2026-11-29, 2026-12-07
-//  Ideas: photo albedo on Julia hit; horocycle fog; hyperboloid-perspective rays (Poincare disk compresses toward the rim); Snell refraction of the photo with Cauchy-split RGB; warp-and-weft orbit-trap threads (§12.2E); closest-approach dream halo; temporal resolve of the Julia skin (C read: hit-tagged surface history halves the sub-pixel shimmer of the morphing threads); hyperbolic distance contours (circles equally spaced in hyperbolic distance, crowding toward the rim and drifting with the disk's isometry)
+//  Ideas: photo albedo on Julia hit; horocycle fog; hyperboloid-perspective rays (Poincare disk compresses toward the rim); Snell refraction of the photo with Cauchy-split RGB; warp-and-weft orbit-trap threads (§12.2E); closest-approach dream halo; dream-thread afterimage (C read: last frame's thread coverage held in A.a; a pale trace lingers where a thread just slipped off); hyperbolic distance contours (circles equally spaced in hyperbolic distance, crowding toward the rim and drifting with the disk's isometry)
 //  Rescue (2026-11-29): the camera spread was ~4x the pixel position with no aspect correction, so the Julia body was a speck and all four sliders moved under 2% of pixels (FRAMING); the distance estimate overshot from far outside the set, so the body had vanished by Zoom 0.9 (Zoom now scales the camera spread, identical at the default); bass multiplied absolute time, so the drift teleported under audio (it now scales the drift amplitude)
-//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -34.75 where the ray hit the Julia body (C.a in (-34.9,-34.6) = our surface history), else the writeTexture alpha (coverage / fog / halo)
+//  A packing: A.rgb = ACES display RGB without the thread afterimage (writeTexture rgb adds it); A.a = -34.5 - 0.4 W where the ray hit the Julia body (W = held thread coverage 0..1, band [-34.9,-34.5]), else the writeTexture alpha (coverage / fog / halo)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -214,6 +214,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var col = vec3<f32>(0.0);
     var alpha = 0.0;
 
+    var weaveNow = 0.0;                    // Idea 7: thread coverage at this hit, 0..1
+    var threadTint = vec3<f32>(0.0);
     if (hit) {
         let p = ro + rd * t_dist;
         let e = vec2<f32>(0.001, 0.0);
@@ -251,6 +253,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         // Faded where the march needed many steps (grazing, crumbled parts), where veins would be confetti.
         let weave = clamp(max(warp, weft), 0.0, 1.0) * smoothstep(0.35, 0.75, ao);
         col = mix(col, threadCol * (0.45 + diff * 0.9), weave * 0.8);
+        weaveNow = weave;              // Idea 7: thread coverage this frame
+        threadTint = threadCol;
         alpha = 1.0;
     } else {
         let hyperDist = hyperbolicDist(centered);
@@ -298,25 +302,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let finalAlpha = max(mix(hFog * 0.35, 1.0, alpha), halo * 0.85) * edgeThreshold;
     let outCol = vec4<f32>(finalColor, finalAlpha);
 
-    // ── Idea 7: temporal resolve of the Julia skin (THE READ) ───────
-    // The body turns ~0.1 rad/s (well under a pixel per frame) while its fine skin (orbit-trap threads,
-    // crumbled relief) aliases into frame-to-frame shimmer as the c-orbit morphs. A raymarcher's native
-    // fix is a recursive surface history: where this ray hit the body AND last frame's A says it hit the
-    // body here too (A.a = -34.75, kept out of writeTexture), the display colour is blended with it,
-    // halving the shimmer. Display space (A is ACES display). The tag keeps background, fog, halo,
-    // a zero C and another effect left in C out; gain 0.45 < 1, so a fast mouse orbit leaves at most a
-    // few-frame trail inside the body (0.45^n).
+    // ── Idea 7: dream-thread afterimage (THE READ) ───────────────────
+    // The warp-and-weft threads (Idea 5) slide over the body as the c-orbit morphs, like threads pulled
+    // through a loom while you dream. Where a thread has just slipped off, a pale afterimage of it
+    // lingers on the skin and fades. Last frame's thread coverage W lives in A.a as -34.5 - 0.4 W
+    // (band [-34.9, -34.5], only where the ray hit the body; kept out of writeTexture). Held x0.82 per
+    // frame with max(): only the deficit (held - now) glows, so a resting thread adds nothing, a zero
+    // C or another effect's C (outside the band) adds nothing, and gain < 1 keeps it bounded.
+    // Same texel (the body turns well under a pixel per frame). Added in display space after ACES.
     var shown = outCol;
     var histTag = finalAlpha;
     if (hit && edgeThreshold > 0.5) {
         let prev = textureLoad(dataTextureC, coord, 0);
-        if (prev.a > -34.9 && prev.a < -34.6) {
-            shown = vec4<f32>(mix(outCol.rgb, prev.rgb, 0.45), outCol.a);
-        }
-        histTag = -34.75;
+        let ours = prev.a < -34.49 && prev.a > -34.91;
+        let wPrev = select(0.0, clamp((-34.5 - prev.a) / 0.4, 0.0, 1.0), ours);
+        let wHeld = max(weaveNow, wPrev * 0.82);
+        let ghost = (wHeld - weaveNow) * (0.55 + 0.45 * (1.0 - lodFactor));
+        shown = vec4<f32>(min(outCol.rgb + mix(vec3<f32>(0.9, 0.92, 1.0), threadTint, 0.35) * ghost * 0.45, vec3<f32>(1.0)), outCol.a);
+        histTag = -34.5 - 0.4 * wHeld;
     }
     textureStore(writeTexture, gid.xy, shown);
-    textureStore(dataTextureA, gid.xy, vec4<f32>(shown.rgb, histTag));
+    textureStore(dataTextureA, gid.xy, vec4<f32>(outCol.rgb, histTag));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     let depthMod = 1.0 + hyperbolicDist(centered) * 0.1 * (1.0 - lodFactor);
