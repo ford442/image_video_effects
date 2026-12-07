@@ -18924,13 +18924,14 @@
     "name": "Liquid-Metal Chrono-Flora",
     "category": "generative",
     "url": "shaders/gen-liquid-metal-chrono-flora.wgsl",
-    "description": "A hyper-fluid, metallic botanical structure that continuously blossoms and folds in upon itself, seemingly driven by temporal anomalies and magnetic forces.",
+    "description": "A hyper-fluid, metallic botanical structure that continuously blossoms and folds in upon itself, seemingly driven by temporal anomalies and magnetic forces. Folds the metal has just left keep a violet chrono afterglow that bleeds off in a quarter second, and gold pollen drifts outward behind the bloom.",
     "features": [
       "audio-reactive",
       "mouse-driven",
       "sdf",
       "temporal-glow",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "organic",

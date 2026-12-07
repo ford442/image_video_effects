@@ -4492,14 +4492,15 @@
     "id": "engraving-stipple-blue-noise",
     "name": "Engraving Stipple Blue Noise",
     "url": "shaders/engraving-stipple-blue-noise.wgsl",
-    "description": "Traditional copper-plate engraving stipple fused with blue-noise dithered pointillism. Golden-ratio low-discrepancy sequences create perceptually optimal dot distributions. Mouse acts as raking light revealing engraved depth.",
+    "description": "Traditional copper-plate engraving stipple fused with blue-noise dithered pointillism. Golden-ratio low-discrepancy sequences create perceptually optimal dot distributions. Mouse acts as raking light revealing engraved depth. Ink wiped from a dot lingers briefly as plate tone, and a bevelled platemark frames the print.",
     "features": [
       "mouse-driven",
       "blue-noise",
       "pointillism",
       "stipple",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

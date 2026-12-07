@@ -650,7 +650,7 @@
     "id": "chroma-lens",
     "name": "Chroma Lens",
     "url": "shaders/chroma-lens.wgsl",
-    "description": "Held magnifying lens whose edge dispersion is sampled across seven wavelengths for continuous rainbow fringes, with astigmatic edge blur (tangential smear plus a shorter radial one), rim runners, audio response and click-launched glass fronts.",
+    "description": "Held magnifying lens whose edge dispersion is sampled across seven wavelengths for continuous rainbow fringes, with astigmatic edge blur (tangential smear plus a shorter radial one), rim runners, audio response and click-launched glass fronts. Moving the glass leaves its burning-glass focal spot glowing ember-orange as it cools, and a few dust specks ride on the lens.",
     "params": [
       {
         "id": "magnification",
@@ -686,7 +686,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -821,7 +822,7 @@
     "id": "chromatic-shockwave",
     "name": "Chromatic Shockwave",
     "url": "shaders/chromatic-shockwave.wgsl",
-    "description": "Continuous chromatic ripples emanating from the mouse.",
+    "description": "Continuous chromatic ripples emanating from the mouse. Each crest leaves a short warm post-shock wake that cools in real time, and a knife-edge schlieren shading lights one flank of every ring.",
     "params": [
       {
         "id": "speed",
@@ -860,7 +861,8 @@
       "chromatic-aberration",
       "audio-reactive",
       "click-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -1364,7 +1366,7 @@
     "id": "cursor-aura",
     "name": "Cursor Aura",
     "url": "shaders/cursor-aura.wgsl",
-    "description": "Soft coloured disc around the pointer. The photo under the core darkens, and the feather bleaches toward the glow hue.",
+    "description": "Soft coloured disc around the pointer. The photo under the core darkens, and the feather bleaches toward the glow hue. Moving the pointer leaves a fading comet in the aura’s own hue, and a faint secondary halo ring sits outside the disc.",
     "params": [
       {
         "id": "size",
@@ -1399,7 +1401,8 @@
       "mouse-driven",
       "glow",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3044,9 +3047,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Mouse-driven focal pixelation: sharp focus disc, pixelated fringe with a Bayer-style 2x2 chroma zipper, highlight-weighted hex bokeh, FBM domain warp, depth-aware fog, IGN dither, and semantic alpha for slot-chain compositing.",
+    "description": "Mouse-driven focal pixelation: sharp focus disc, pixelated fringe with a Bayer-style 2x2 chroma zipper, highlight-weighted hex bokeh, FBM domain warp, depth-aware fog, IGN dither, and semantic alpha for slot-chain compositing. The focus point now follows the pointer through an autofocus servo, easing in over a fraction of a second, and the sharp disc narrows while the lens is still hunting.",
     "workgroup_size": [
       16,
       16,
@@ -3103,7 +3107,7 @@
     "id": "foil-impression",
     "name": "Foil Impression",
     "url": "shaders/foil-impression.wgsl",
-    "description": "Embossed metallic foil with brushed streaks along the relief, crinkle at the press, a catchlight stretched along the brush, and paper showing where the emboss is too steep for the die.",
+    "description": "Embossed metallic foil with brushed streaks along the relief, crinkle at the press, a catchlight stretched along the brush, and paper showing where the emboss is too steep for the die. The board keeps the die impression for a moment after the press moves on, and a few pinholes show where the foil failed to transfer.",
     "params": [
       {
         "id": "pressure_radius",
@@ -3142,7 +3146,8 @@
       "click-reactive",
       "psychedelic-color",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4961,14 +4966,15 @@
     "id": "kimi-spotlight",
     "name": "Kimi Spotlight",
     "url": "shaders/kimi_spotlight.wgsl",
-    "description": "Flashlight effect that reveals full color under the beam while surroundings are desaturated and darkened. Audio-reactive spotlight size pulses with bass.",
+    "description": "Flashlight effect that reveals full color under the beam while surroundings are desaturated and darkened. Audio-reactive spotlight size pulses with bass. A swept beam leaves a fading afterimage of what it lit, and the dark surround takes on a cool rod-vision cast.",
     "features": [
       "mouse-driven",
       "interactive",
       "spotlight",
       "reveal",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -6526,9 +6532,10 @@
       "mouse-driven",
       "chromatic-aberration",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
-    "description": "The mouse drives a smooth displacement field with spectral tinting via mix and alpha translucency blending. Click ripples launch shockwaves. Audio-reactive bass pulses the entire field.",
+    "description": "The mouse drives a smooth displacement field with spectral tinting via mix and alpha translucency blending. Click ripples launch shockwaves. Audio-reactive bass pulses the entire field. A faint reversed second-order spectrum rings the pointer, and its prism light leaves a short spectral comet trail as it moves.",
     "params": [
       {
         "id": "prismStrength",
@@ -8444,7 +8451,7 @@
     "id": "parallax-glow-compositor",
     "name": "Parallax Glow Compositor (Pass 2)",
     "url": "shaders/parallax-glow-compositor.wgsl",
-    "description": "Compositor that applies chromatic aberration, volumetric glow, and depth-aware compositing for volumetric zooms.",
+    "description": "Compositor that applies chromatic aberration, volumetric glow, and depth-aware compositing for volumetric zooms. Bloom light lingers as a short afterglow when highlights move or the bass releases, and the glow streaks radially from the zoom centre.",
     "params": [
       {
         "id": "glowRadius",
@@ -8481,7 +8488,8 @@
       "depth",
       "composite",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -8763,7 +8771,7 @@
     "id": "pixel-focus",
     "name": "Pixel Focus",
     "url": "shaders/pixel-focus.wgsl",
-    "description": "Applies a mosaic effect everywhere except for a clear focus area around the mouse. Audio-reactive density adds rhythmic pulse to pixelation. Mosaic cells keep their own luma but share chroma across 2x2 Bayer quads (CFA zipper), and the Aberration slider is Cauchy-dispersed lateral chromatic aberration radiating from the pointer (the lens axis).",
+    "description": "Applies a mosaic effect everywhere except for a clear focus area around the mouse. Audio-reactive density adds rhythmic pulse to pixelation. Mosaic cells keep their own luma but share chroma across 2x2 Bayer quads (CFA zipper), and the Aberration slider is Cauchy-dispersed lateral chromatic aberration radiating from the pointer (the lens axis). Cells the focus pool or a click ring has just left stay sharp for a moment before re-binning into the mosaic, and large mosaic cells show dark screen-door gaps between them.",
     "params": [
       {
         "id": "mosaicSize",
@@ -8798,7 +8806,8 @@
       "mouse-driven",
       "audio-reactive",
       "filter",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9176,7 +9185,7 @@
     "id": "poly-art",
     "name": "Poly Art",
     "url": "shaders/poly-art.wgsl",
-    "description": "Low-poly Voronoi of the photo. Facets shrink where the picture is busy, the pointer tightens the grid, and the crease facing the light picks up a bevel.",
+    "description": "Low-poly Voronoi of the photo. Facets shrink where the picture is busy, the pointer tightens the grid, and the crease facing the light picks up a bevel. Facets freshly re-cut under the moving pointer flash like new-cleaved crystal and tumble back flat as the glint fades.",
     "params": [
       {
         "id": "size",
@@ -9210,7 +9219,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9768,7 +9778,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -9803,7 +9814,7 @@
     "supportsDepth": true,
     "updated": true,
     "url": "shaders/quantum-tunnel-interactive.wgsl",
-    "description": "Interactive radial distortion with chromatic aberration, pulsing effects, and audio-reactive glow.",
+    "description": "Interactive radial distortion with chromatic aberration, pulsing effects, and audio-reactive glow. The tunnel mouth leaves a brief blue phosphor afterglow as it swings, and fast pulses Doppler-tint the rushing walls blue and the far throat red.",
     "tags": [
       "filter",
       "image-processing",
@@ -12588,7 +12599,7 @@
     "id": "virtual-lens",
     "name": "Virtual Lens",
     "url": "shaders/virtual-lens.wgsl",
-    "description": "A virtual magnifying glass focused on whatever is under the cursor: magnified content at other depths falls out of focus, and the glass reflects a mirrored, softened view of the surroundings toward its rim. Spectral tint, double-glass inner ring and Fresnel/depth-aware alpha.",
+    "description": "A virtual magnifying glass focused on whatever is under the cursor: magnified content at other depths falls out of focus, and the glass reflects a mirrored, softened view of the surroundings toward its rim. Spectral tint, double-glass inner ring and Fresnel/depth-aware alpha. The glass now has a hand-held lag, trailing the cursor briefly, and its focus eases to the new depth under the lens.",
     "params": [
       {
         "id": "mag",
@@ -12624,7 +12635,8 @@
       "chromatic-aberration",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

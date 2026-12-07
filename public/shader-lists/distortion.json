@@ -3,13 +3,14 @@
     "id": "black-hole",
     "name": "Gravitational Lensing",
     "url": "shaders/black-hole.wgsl",
-    "description": "Stylized gravitational-lensing distortion with held-pointer pull, orbiting horizon runners, inward light packets, audio modulation, and bounded click fronts. A photon-orbit caustic rings the horizon, and light there reddens.",
+    "description": "Stylized gravitational-lensing distortion with held-pointer pull, orbiting horizon runners, inward light packets, audio modulation, and bounded click fronts. A photon-orbit caustic rings the horizon, and light there reddens. The accretion disk is Doppler-beamed, bright and blue on the approaching side and dim and red on the receding side, and where the hole has just moved away a frozen-star afterimage fades out through red.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "click-reactive",
       "fast-motion",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
