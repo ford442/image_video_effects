@@ -2765,7 +2765,7 @@
     "id": "scan-distort-gpt52",
     "name": "Scan Distort Matrix gpt52",
     "url": "shaders/scan-distort-gpt52.wgsl",
-    "description": "High-density scanlines with smooth multi-band jitter, opposing scan heads, diagonal tear conveyors, held-pointer band pulling, bounded click shocks, curvature, domain-warped FBM, and audio-reactive chromatic grading.",
+    "description": "High-density scanlines with smooth multi-band jitter, opposing scan heads, diagonal tear conveyors, held-pointer band pulling, bounded click shocks, curvature, domain-warped FBM, and audio-reactive chromatic grading. Where a line tears or jitters sideways, the phosphor it left keeps glowing for a moment, warm red lingering longest, and bright lines fatten as the beam spot grows.",
     "updated": true,
     "params": [
       {
@@ -2807,7 +2807,8 @@
       "palette",
       "continuous-motion",
       "bounded-click-ripples",
-      "held-drag"
+      "held-drag",
+      "temporal"
     ],
     "tags": [
       "filter",

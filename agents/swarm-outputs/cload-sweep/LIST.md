@@ -96,9 +96,9 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 88 | volumetric-depth-zoom.wgsl | 254 | interactive-mouse | 4 | PR open | #1790 |
 | 89 | gen-symbiotic-cyber-mycelium.wgsl | 254 | generative | 4 | PR open | #1790 |
 | 90 | pixel-sort-glitch.wgsl | 253 | distortion | 4 | PR open | #1790 |
-| 91 | gen-radiant-chrono-glass-nautilus.wgsl | 253 | generative | 4 | todo | |
-| 92 | ink-dispersion-guided.wgsl | 251 | advanced-hybrid | 4 | todo | |
-| 93 | scan-distort-gpt52.wgsl | 249 | distortion | 4 | todo | |
+| 91 | gen-radiant-chrono-glass-nautilus.wgsl | 253 | generative | 4 | PR open | #1790 |
+| 92 | ink-dispersion-guided.wgsl | 251 | advanced-hybrid | 4 | PR open | #1790 |
+| 93 | scan-distort-gpt52.wgsl | 249 | distortion | 4 | PR open | #1790 |
 | 94 | gen-ethereal-chrono-flora-loom.wgsl | 248 | generative | 5 | todo | |
 | 95 | hybrid-sdf-plasma.wgsl | 247 | hybrid | 5 | todo | |
 | 96 | spec-hypercube-projection.wgsl | 246 | geometric | 5 | todo | |

@@ -15,3 +15,6 @@ temporal-decay-multiresolution 1
 volumetric-depth-zoom 1
 gen-symbiotic-cyber-mycelium 2
 pixel-sort-glitch 1
+gen-radiant-chrono-glass-nautilus 1
+ink-dispersion-guided 1
+scan-distort-gpt52 1

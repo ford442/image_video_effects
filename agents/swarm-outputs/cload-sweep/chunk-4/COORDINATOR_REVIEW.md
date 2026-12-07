@@ -1,6 +1,6 @@
-# Coordinator review — opus/cload-sweep-4 (LIST rows 71–90, files 61–77 of 267)
+# Coordinator review — opus/cload-sweep-4 (LIST rows 71–93, files 61–80 of 267)
 
-Rows 72 (quantum-foam-pass1), 83 (sph-fluid-force) and 87 (anisotropic-kuwahara) were excluded when the list was frozen, so this chunk has 17 files.
+Rows 72 (quantum-foam-pass1), 83 (sph-fluid-force) and 87 (anisotropic-kuwahara) were excluded when the list was frozen, so this chunk has 20 files. Rows 91–93 were missed in the first pass and added later (forks f10 and f11, on top of a merge of origin/main 74a15b1); see "Extras" at the end.
 
 **Method.** This is the same review as chunks 2 and 3. Every file was rendered at HEAD and at NEW (SwiftShader, 256²) with `agents/mr_render.mjs`, at the saved defaults, mouse 0.5,0.5 and audio 0.3,0.2,0.1:
 - frames 40 vs 39 at a 0.1 s step;
@@ -148,3 +148,24 @@ Seed vs no-seed at frame 3 (NEW): 0.0% for origami, citadel and mycelium.
    - gen-symbiotic-cyber-mycelium: bass changes the lattice density but not cellSpaceEye, so the geometry jumps with bass;
    - gen-sentient-bismuth-hypercrystal: the "TAA" reads readTexture, not history.
 7. **Stale thumbnails** for all 17 files: `npm run thumbs:generate -- --stale`.
+
+## Extras — rows 91–93 (added after the first review)
+
+Reviewed with the same method; HEAD is origin/main 74a15b1 (ink-dispersion-guided includes cursor/batch-71's 2026-12-06 upgrade, kept verbatim).
+
+| # | file | C-read idea | other idea | rescue | verdict |
+|---|---|---|---|---|---|
+| 91 | gen-radiant-chrono-glass-nautilus | plasma recombination afterglow: held glow in A (state), real-time τ 0.12 s, deficit drawn violet-blue after ACES | pallet-drop plasma surge (replaces a planned tooth-tip flash that could not show at defaults) | none | PASS |
+| 92 | ink-dispersion-guided | wet-ink dry-down: newly laid ink is darker and glossy, wetness dries in real time (τ 0.45 s); A = (coverage, wetness, clock, tag) | dot gain | none | PASS. 0% on a still photo by design (needs a changing picture) |
+| 93 | scan-distort-gpt52 | P22 phosphor decay of torn lines: per-channel real-time hold (τ 0.2/0.15/0.06 s) of the pre-scanline picture, thresholded deficit as a warm tint | beam-current spot growth | fork: first version too weak (0.8% px) | PASS |
+
+| file | @40 | N-1 vs N (HEAD → NEW) | frame 1 | foreign seed f3 | T600 loud meanL (HEAD → NEW) | timing 256² | timing 384² |
+|---|---|---|---|---|---|---|---|
+| gen-radiant-chrono-glass-nautilus | 42.8% (landing frame) | 99.5 → 99.5 | 0.0% | 24.1% | 0.441 → 0.448 | 1.00 1.01 1.01 | 1.00 1.04 0.99 |
+| ink-dispersion-guided | 35.8% (dot gain) | 0.0 → 0.0 | 35.8% | 35.8% | 0.385 → 0.375 | 1.00 1.03 1.08 | 1.00 1.01 1.03 |
+| scan-distort-gpt52 | 13.9% | 85.0 → 84.8 | 12.8% | 13.9% | 0.604 → 0.601 | 1.00 1.02 1.12 | 1.00 0.99 1.11 |
+
+- The nautilus's seeded frame 3 vs NEW frame 3 without the seed: 0.0% (the gap is the afterglow warming up, not latching).
+- Fork-measured isolated reads: nautilus 15.0% / 14.2% px at 60 / 10 fps; ink 4.1% / 1.2% with a moving disc; scan-distort 2.2% / 1.5%.
+- Gates for the extras: rg 3/3 ≥1, precommit 3/3, naga-wasm 3/3, dead sliders and extraBuffer PASS, verify:shaders:fix 11/11, 3 ledger entries.
+- Open calls (HEAD behaviour): the nautilus's septum colouring is never the nearest surface at defaults (dead), and its ticks are time-locked, so landing frames dominate diffs; scan-distort-gpt52 has a double gamma (toSrgb after ACES, then the present blit) and its 1000+ line raster aliases at small sizes. Stale thumbnails for these three too.

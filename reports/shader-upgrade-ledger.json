@@ -1987,7 +1987,7 @@
       ]
     },
     "ink-dispersion-guided": {
-      "hash": "bda1f28b0eb3d9b1",
+      "hash": "4554fe1a2ce389ca",
       "history": [
         {
           "event": "upgraded",
@@ -2020,6 +2020,14 @@
           "prev_hash": "3861a8341cbc4699",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:50:52.768Z",
+          "hash": "4554fe1a2ce389ca",
+          "prev_hash": "bda1f28b0eb3d9b1",
+          "commit": "1d6602f",
+          "note": "2026-12-07 opus/cload-sweep-4 — dataTextureC read sweep chunk 4 extras (rows 91–93) — agents/swarm-outputs/cload-sweep/chunk-4/"
         }
       ]
     },
@@ -5497,7 +5505,7 @@
       ]
     },
     "scan-distort-gpt52": {
-      "hash": "690a1bab72f8912b",
+      "hash": "818b90635e217735",
       "history": [
         {
           "event": "upgraded",
@@ -5514,6 +5522,14 @@
           "prev_hash": "84699159eeec5641",
           "commit": "cca4e644",
           "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:50:52.768Z",
+          "hash": "818b90635e217735",
+          "prev_hash": "690a1bab72f8912b",
+          "commit": "1d6602f",
+          "note": "2026-12-07 opus/cload-sweep-4 — dataTextureC read sweep chunk 4 extras (rows 91–93) — agents/swarm-outputs/cload-sweep/chunk-4/"
         }
       ]
     },
@@ -12462,7 +12478,7 @@
       ]
     },
     "gen-radiant-chrono-glass-nautilus": {
-      "hash": "2efac96d25e93a58",
+      "hash": "189ca904cead9bb3",
       "history": [
         {
           "event": "upgraded",
@@ -12487,6 +12503,14 @@
           "prev_hash": "505b269a20611f68",
           "commit": "cca4e644",
           "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:50:52.768Z",
+          "hash": "189ca904cead9bb3",
+          "prev_hash": "2efac96d25e93a58",
+          "commit": "1d6602f",
+          "note": "2026-12-07 opus/cload-sweep-4 — dataTextureC read sweep chunk 4 extras (rows 91–93) — agents/swarm-outputs/cload-sweep/chunk-4/"
         }
       ]
     },

@@ -32,3 +32,9 @@ gen-symbiotic-cyber-mycelium 256 1.00 1.02 0.96
 gen-symbiotic-cyber-mycelium 384 1.00 1.01 0.97 
 pixel-sort-glitch 256 1.00 0.98 1.07 
 pixel-sort-glitch 384 1.00 1.00 1.08 
+gen-radiant-chrono-glass-nautilus 256 1.00 1.01 1.01 
+gen-radiant-chrono-glass-nautilus 384 1.00 1.04 0.99 
+ink-dispersion-guided 256 1.00 1.03 1.08 
+ink-dispersion-guided 384 1.00 1.01 1.03 
+scan-distort-gpt52 256 1.00 1.02 1.12 
+scan-distort-gpt52 384 1.00 0.99 1.11 
