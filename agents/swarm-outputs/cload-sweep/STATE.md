@@ -101,3 +101,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 10: f7 pair committed (kimi_spotlight RESCUE — extraBuffer spring race moved to C; iso-hills) — coordinator-checked fork report; full review pending rest.sh
 - chunk 10: f9 pair committed (kintsugi-repair, parallax-glow-compositor) — coordinator-checked fork report; full review pending rest.sh
 - chunk 10: f4 pair committed (poly-art, mouse-chromatic-explosion) — all 20 chunk-10 files in; coordinator review next
+- chunk 10: coordinator review done (20/20 PASS, kimi_spotlight rescue, black-hole fix); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
