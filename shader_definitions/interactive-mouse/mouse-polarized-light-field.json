@@ -5,9 +5,10 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
-  "description": "Mouse controls polarization angle and birefringence over the image. Creates interference fringes, Malus-law filtering, and moiré patterns. Click ripples spawn polarization vortices.",
+  "description": "Mouse controls polarization angle and birefringence over the image. Creates interference fringes, Malus-law filtering, and moiré patterns. Click ripples spawn polarization vortices. Like a liquid-crystal cell, the retardation takes a moment to switch, so after a pointer move the fringes flow and settle instead of jumping, and high-order fringes far from the pointer wash out toward a pale high-order white.",
   "params": [
     {
       "id": "polarizationAngle",
