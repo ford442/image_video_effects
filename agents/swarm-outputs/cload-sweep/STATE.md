@@ -58,7 +58,6 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   Rescue: temporal-slit-scan (history ring holds own output). No coordinator code fixes.
 - chunk 8: branch opus/cload-sweep-8 from origin/main 1d0bfe9 (LIST rows 155–175: 20 files; triage clean); COMMON in chunk-8/;
   HEAD copies in <S>/headsrc8/; bands (-125,-124]..(-144,-143]; forks c8f1–c8f10 launched
-- next action: collect c8f1–c8f10, commit each pair on arrival, coordinator review coord8, gates, PR; then chunk 9 (setup_chunk.py 9 8 -144)
 - chunk 8: f6 pair committed (knitted-fabric, interactive-rgb-split [both re-time])
 - chunk 8: f4 pair committed (scan-slice, steampunk-gear-lens [re-time: fork 1.31–1.60@256, trim = lateral colour taps])
 - chunk 8: f3 pair committed (quantized-ripples, fiber-optic-weave)
@@ -70,3 +69,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 8: f1 pair committed (breathing-kaleidoscope-morph, radial-hex-lens)
 - chunk 8: f5 pair committed (pixel-stretch-interactive, speed-lines-focus [RESCUE: extraBuffer[133..137] spring race -> torn bands; state now in C (0,0)/(1,0)]); all 20 committed
 - chunks 6–7 (#1795, #1796): merged into main 2026-12-07; opus/cload-sweep-8 merged origin/main a706f06
+- chunk 8: PR open #1798 (opus/cload-sweep-8, merged origin/main a706f06); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
+  dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.29 (gravity-well-em).
+  Rescues: gravity-well-em, speed-lines-focus (extraBuffer[133..] state race). No coordinator code fixes.
+- next action: chunk 9 from fresh origin/main as opus/cload-sweep-9: copy LIST/STATE from opus/cload-sweep-8;
+  `python3 /tmp/claude-0/s/348013241724/setup_chunk.py 9 8 -144`; replace _std/_compositor/_output files in headsrc9 with the dirs
