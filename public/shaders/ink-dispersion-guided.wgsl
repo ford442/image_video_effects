@@ -1,14 +1,14 @@
 // ═══════════════════════════════════════════════════════════════════
 //  ink-dispersion-guided
 //  Category: advanced-hybrid
-//  Features: depth-guided-filtering, ink-halftone, mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> wet spread, treble -> wick reach)
+//  Features: depth-guided-filtering, ink-halftone, mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> wet spread, treble -> wick reach), upgraded-rgba
 //  Complexity: High
 //  Chunks From: ink_dispersion_alpha (halftone dots, edge ink), conv-guided-filter-depth (guided filter, mouse aperture)
 //  Created: 2026-04-18
 //  By: Agent CB-6 — Alpha & Post-Process Enhancer
 //  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
-//  Ideas: edge-tangent halftone screen (45° grid turns to follow contours where the guided image has structure); guide-variance dot feathering (crisp dots at depth/image edges, wet blotted dots in smooth regions); perspective screen pitch (guide depth scales the halftone pitch: near coarse, far fine, strength = depth_influence); depth-silhouette ink contour (guide variance promoted to an ink outline at depth discontinuities); coffee-ring wet dots (blotted dots carry pigment to a dark rim; bass swells the wet spread); capillary wick (ink lines bleed a fibrous grey feather into the paper beside them; treble extends the reach)
-//  A packing: display RGBA (ink colour, ink coverage)
+//  Ideas: edge-tangent halftone screen (45° grid turns to follow contours where the guided image has structure); guide-variance dot feathering (crisp dots at depth/image edges, wet blotted dots in smooth regions); perspective screen pitch (guide depth scales the halftone pitch: near coarse, far fine, strength = depth_influence); depth-silhouette ink contour (guide variance promoted to an ink outline at depth discontinuities); coffee-ring wet dots (blotted dots carry pigment to a dark rim; bass swells the wet spread); capillary wick (ink lines bleed a fibrous grey feather into the paper beside them; treble extends the reach); screen plate off the key line; verso show-through
+//  A packing: ACES display RGBA (ink colour, ink coverage)
 // ═══════════════════════════════════════════════════════════════════
 //  Depth-Guided Ink Halftone
 //  Applies a depth-guided edge-preserving filter to the input, then
@@ -22,6 +22,17 @@
 
 fn getLuma(color: vec3<f32>) -> f32 {
     return dot(color, vec3<f32>(0.299, 0.587, 0.114));
+}
+
+// Narkowicz ACES. Display ink only; coverage stays in alpha.
+fn aces(x_in: vec3<f32>) -> vec3<f32> {
+  let x = max(x_in, vec3<f32>(0.0));
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn hash12_(p: vec2<f32>) -> f32 {
@@ -148,7 +159,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // is constant; at a depth step the screen shifts phase, which the silhouette contour hides.
     let pitchK = clamp(depthInfluence * 1.6, 0.0, 1.0);
     let pitch = dotSize * mix(1.0, mix(0.7, 1.3, clamp(guide, 0.0, 1.0)), pitchK);
-    let gridPos = vec2<f32>(cs * pix.x + sn * pix.y, -sn * pix.x + cs * pix.y) / vec2<f32>(pitch);
+    // ── Idea 7: screen plate off the key ───────────────────────────────
+    // The halftone is a separate plate from the contour ink. A fraction of
+    // a cell up-left, so the dots no longer sit on the line. Contours,
+    // wick, and silhouette are not shifted.
+    let gridPos = vec2<f32>(cs * pix.x + sn * pix.y, -sn * pix.x + cs * pix.y) / vec2<f32>(pitch) + vec2<f32>(-0.40, 0.26);
     let gridCenter = floor(gridPos) + vec2<f32>(0.5);
     let dist = length(gridPos - gridCenter);
     let quantColor = floor(color * levels) / vec3<f32>(levels);
@@ -199,6 +214,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let silW = silhouette * (0.45 + 0.5 * inkDensity);
     finalColor = mix(finalColor, vec3<f32>(0.02, 0.02, 0.04), silW);
     ink_alpha = max(ink_alpha, silW * (inkDensity * 0.9 + 0.35));
+    // ── Idea 8: verso show-through ─────────────────────────────────────
+    // Thin paper. The other side of the sheet is this picture flipped
+    // left-right: dark ink there warms the paper here, and heavy ink on
+    // this side hides it. Strength rides Ink Density.
+    let versoL = getLuma(textureSampleLevel(readTexture, u_sampler, clamp(vec2<f32>(1.0 - uv.x, uv.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb);
+    let show = (1.0 - versoL) * (1.0 - ink_alpha) * (0.15 + 0.55 * inkDensity);
+    finalColor = mix(finalColor, finalColor * vec3<f32>(0.78, 0.70, 0.58), clamp(show, 0.0, 1.0));
     if (ink_alpha < 0.01) {
         ink_alpha = mix(0.15, 0.45, luma * inkDensity);
     }
@@ -222,7 +244,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let depthBoost = 1.0 + depth * 0.3;
     finalColor = clamp(finalColor * depthBoost, vec3<f32>(0.0), vec3<f32>(1.0));
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, ink_alpha));
+    let display = aces(finalColor);
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, ink_alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(ink_alpha, 0.0, 0.0, ink_alpha));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, ink_alpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(display, ink_alpha));
 }

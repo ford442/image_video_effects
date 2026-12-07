@@ -1899,7 +1899,7 @@
       ]
     },
     "ink-dispersion-guided": {
-      "hash": "3861a8341cbc4699",
+      "hash": "bda1f28b0eb3d9b1",
       "history": [
         {
           "event": "upgraded",
@@ -1924,6 +1924,14 @@
           "prev_hash": "8cd9bea37d122ad6",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "bda1f28b0eb3d9b1",
+          "prev_hash": "3861a8341cbc4699",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -5456,7 +5464,7 @@
       ]
     },
     "vortex-pass1": {
-      "hash": "9ff5e1ed1ce77658",
+      "hash": "71439efff7a2b3e7",
       "history": [
         {
           "event": "upgraded",
@@ -5473,6 +5481,14 @@
           "prev_hash": "b0bab03494aceb5e",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "71439efff7a2b3e7",
+          "prev_hash": "9ff5e1ed1ce77658",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -15368,7 +15384,7 @@
       ]
     },
     "alucinate": {
-      "hash": "0a687ca168f40b65",
+      "hash": "73d89f30438f2dec",
       "history": [
         {
           "event": "upgraded",
@@ -15393,6 +15409,14 @@
           "prev_hash": "46e1c274da0df282",
           "commit": "8fdfebb5",
           "note": "sonnet/batch-56: native C use and named ideas on ten dense generative and distortion shaders"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "73d89f30438f2dec",
+          "prev_hash": "0a687ca168f40b65",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -22542,7 +22566,7 @@
       ]
     },
     "temporal-layered-time-stamps": {
-      "hash": "c524569ff73ecbd1",
+      "hash": "06367b5746f337c8",
       "history": [
         {
           "event": "upgraded",
@@ -22559,6 +22583,14 @@
           "prev_hash": "892b58841e731566",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 rescue: onion-outline feedback loop (ring holds own output) -> clean-luma ring in A/C"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "06367b5746f337c8",
+          "prev_hash": "c524569ff73ecbd1",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
