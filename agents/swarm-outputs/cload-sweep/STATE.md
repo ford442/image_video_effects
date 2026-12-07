@@ -29,8 +29,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | crystalline-shatter.wgsl | f5 | fork done (fractoluminescent afterglow; Hertzian cone) — awaiting coord review |
 | gen-magnetic-storm.wgsl | f6 | fork done (westward-surge afterglow; theta arc) — awaiting coord review |
 | vhs-chroma-bleed.wgsl | f6 | fork done (recursive chroma NR; luma streaking) — awaiting coord review |
-| gen-fractal-neuro-mycelium-lattice.wgsl | f7 | forked (relaunch) |
-| tornado-vortex.wgsl | f7 | forked (relaunch) |
+| gen-fractal-neuro-mycelium-lattice.wgsl | f7 | fork done (looming spike afterglow; volley field-potential haze) — awaiting coord review + re-time |
+| tornado-vortex.wgsl | f7 | fork done (wall-cloud base; lofted-debris wake) — C-read idea WEAK at defaults (0.1% px): coord review must strengthen or justify |
 | neural-raymarcher-gabor.wgsl | f8 | fork done (axonal calcium tail; integrate-and-fire somata; trace in A.a<0) — awaiting coord review + re-time |
 | poincare-tile.wgsl | f8 | fork done (isometry wake; tile-generation steps) — awaiting coord review |
 | gen-singularity-forge-blackbody.wgsl | f9 | fork done (synchrotron-cooling jet outflow, upstream read; Doppler-boosted photon ring) — awaiting coord review |
