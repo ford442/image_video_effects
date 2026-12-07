@@ -98,3 +98,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 10: f3 pair committed (neon-topology, quantum-tunnel-interactive) — coordinator-checked fork report; full review pending rest.sh
 - chunk 10: f5 pair committed (kaleido-scope, cursor-aura) — coordinator-checked fork report; full review pending rest.sh
 - chunk 10: f2 pair committed (chromatic-shockwave, chroma-lens) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f7 pair committed (kimi_spotlight RESCUE — extraBuffer spring race moved to C; iso-hills) — coordinator-checked fork report; full review pending rest.sh
