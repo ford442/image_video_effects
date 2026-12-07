@@ -2,9 +2,10 @@
 // Electrical arc reactor anchored to the cursor: fbm-perturbed lightning bolts
 // conduct through bright areas of the source image.
 // Features: electrical, arcs, glow, distortion, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-10
-//  Ideas: luma-gradient steering; forked branches; ionization contact tint
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-10, 2026-12-07
+//  Ideas: luma-gradient steering; forked branches; ionization contact tint; ionized channel afterglow; dart-leader restrike
+//  A packing: state — r = held arc emission (0..1), g = b = 0, a = -196 - 0.99*fract(t/8) (band (-197,-196] tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 
 #include "_prelude.wgsl"
 
@@ -91,9 +92,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let steer = dot(vec2<f32>(gx, gy), tangent) * (2.0 + u.zoom_params.y * 6.0);
     let bolt_path = abs(sin(angle * (10.0 + mids * 6.0) + angle_noise * 5.0 + steer));
 
+    // Previous frame's arc state (same texel). Valid only with this file's tag and a real-time gap <= 0.5 s.
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -196.0 && prevS.a > -197.0;
+    let prevClock = clamp(-196.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let heldPrev = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.1), inBand && dtS <= 0.5);
+
     // Sharpen the bolt — bass widens the arc so beats throw thicker lightning
     let arcSharp = mix(0.9, 0.98, u.zoom_params.x);
-    let boltEdge = arcSharp - bass * 0.08;
+    // ── Idea 5: dart-leader restrike — the next stroke prefers the still-ionized channel, so a hot path
+    // re-fires instead of jumping elsewhere (bounded: heldPrev <= 1 and decays).
+    let boltEdge = arcSharp - bass * 0.08 - 0.03 * heldPrev;
     let mainBolt = smoothstep(boltEdge, boltEdge + 0.03, bolt_path);
     // Idea 2: forked branches — a thinner, faster-flickering bolt that only
     // exists where the main arc is already near, so it reads as forking.
@@ -140,10 +151,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Alpha: electrical energy above the source plate
     let boltEnergy = bolt * attenuation + smoothstep(0.05, 0.0, dist);
     let alpha = clamp(baseColorSample.a + boltEnergy * (0.5 + bass * 0.5), 0.0, 1.0);
-    let outColor = vec4<f32>(acesToneMap(max(finalColor, vec3<f32>(0.0))), alpha);
+    let display = acesToneMap(max(finalColor, vec3<f32>(0.0)));
+
+    // ── Idea 4: ionized channel afterglow — where an arc just struck, the residual plasma channel keeps glowing
+    // and cools in real time (tau 0.1 s). Only the deficit (held - now) is drawn, after ACES, as a violet glow,
+    // so the live bolts and the photo are never smeared.
+    let arcNow = clamp(bolt * attenuation, 0.0, 1.0);
+    let heldArc = max(arcNow, heldPrev);
+    let afterglow = (heldArc - arcNow) * 0.22;
+    let glowRGB = min(display + vec3<f32>(0.55, 0.45, 1.0) * afterglow, vec3<f32>(1.0));
+    let outColor = vec4<f32>(glowRGB, alpha);
 
     textureStore(writeTexture, coord, outColor);
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(heldArc, 0.0, 0.0, -196.0 - 0.99 * (clock / 8.0)));
 
     // Pass through depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
