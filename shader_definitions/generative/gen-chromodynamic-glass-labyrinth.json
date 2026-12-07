@@ -4,7 +4,7 @@
   "type": "generative",
   "category": "generative",
   "url": "shaders/gen-chromodynamic-glass-labyrinth.wgsl",
-  "description": "A hyper-reflective, endlessly unfolding non-Euclidean maze of liquid glass that refracts a shifting spectrum of chromodynamic light with real dispersion and Fresnel mirrors. Red, green and blue charge filaments pulse along the frame edges inside the glass, bending and fringing with it, and polished cut edges flash where the surface curves.",
+  "description": "A hyper-reflective, endlessly unfolding non-Euclidean maze of liquid glass that refracts a shifting spectrum of chromodynamic light with real dispersion and Fresnel mirrors. Red, green and blue charge filaments pulse along the frame edges inside the glass, bending and fringing with it, and polished cut edges flash where the surface curves. Pulses along the charge tubes leave a brief afterglow of their own colour in the glass, and where the three tubes meet at each frame corner a white colour-singlet junction glints.",
   "workgroup_size": [
     16,
     16,
@@ -51,7 +51,8 @@
   "features": [
     "upgraded-rgba",
     "audio-reactive",
-    "mouse-driven"
+    "mouse-driven",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

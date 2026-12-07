@@ -3,8 +3,9 @@
   "name": "Quantum Mycelial Neural Web",
   "url": "shaders/gen-quantum-mycelial-neural-web.wgsl",
   "category": "generative",
-  "description": "An emergent, bioluminescent network of mycelial structures that pulses and evolves like a cosmic brain, bridging organic growth patterns with quantum probabilistic entanglement. A rounded colony of meandering hyphae surrounds the central axons; calcium waves creep out from fired crossings and the hyphae end in glowing growth tips.",
+  "description": "An emergent, bioluminescent network of mycelial structures that pulses and evolves like a cosmic brain, bridging organic growth patterns with quantum probabilistic entanglement. A rounded colony of meandering hyphae surrounds the central axons; calcium waves creep out from fired crossings and the hyphae end in glowing growth tips. Fired fibres keep a fading green indicator afterglow, and on the central axons the spike leaps node to node.",
   "features": [
+    "temporal",
     "volumetric-network",
     "bioluminescent-pulse",
     "curl-noise",

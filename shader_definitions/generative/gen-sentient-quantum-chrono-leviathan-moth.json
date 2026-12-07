@@ -10,7 +10,7 @@
     "mechanical",
     "audio-reactive"
   ],
-  "description": "A majestic, colossal cybernetic space moth floating through a deep-space nebula, its wings woven from crystalline threads of frozen time and quantum aether-plasma that softly pulse and ripple in sync with ambient cosmic acoustics, its glassy wings letting the nebula through and trailing chronophotograph wing ghosts.",
+  "description": "A majestic, colossal cybernetic space moth floating through a deep-space nebula, its wings woven from crystalline threads of frozen time and quantum aether-plasma that softly pulse and ripple in sync with ambient cosmic acoustics, its glassy wings letting the nebula through and trailing chronophotograph wing ghosts. Bright wing edges and shed sparks leave cooling scale-dust embers that drift aft, and the thorax wears a furry pile of hair-scales.",
   "workgroup_size": [
     16,
     16,
@@ -22,6 +22,7 @@
   "id": "gen-sentient-quantum-chrono-leviathan-moth",
   "url": "shaders/gen-sentient-quantum-chrono-leviathan-moth.wgsl",
   "features": [
+    "temporal",
     "audio-reactive",
     "mouse-driven",
     "upgraded-rgba",

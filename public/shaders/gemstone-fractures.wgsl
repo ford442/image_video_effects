@@ -3,8 +3,8 @@
 //  Category: distortion
 //  Features: voronoi shards, rotation, internal fractures, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
-//  Ideas: rutile silk needles; pointer-lit star asterism; rotation pleochroism; conchoidal shell ridges; total-internal-reflection rim; dispersive fire flashes; hexagonal growth colour zoning (Beer-Lambert, §12.2F); birefringent facet doubling; pavilion facets round an octagonal table that refract wedge by wedge and scintillate with the light (Snell vector refraction, §12.2F); feather flash (barbed internal cracks that reflect silver when the light is square to them)
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: rutile silk needles; pointer-lit star asterism; rotation pleochroism; conchoidal shell ridges; total-internal-reflection rim; dispersive fire flashes; hexagonal growth colour zoning (Beer-Lambert, §12.2F); birefringent facet doubling; pavilion facets round an octagonal table that refract wedge by wedge and scintillate with the light (Snell vector refraction, §12.2F); feather flash (barbed internal cracks that reflect silver when the light is square to them); phosphorescent afterglow (blue hold of last frame's flashes from dataTextureC, §12.9 I); included crystal with tension halo
 //  A packing: ACES display RGBA (rgb = shaded shard colour, a = transmission alpha)
 // ═══════════════════════════════════════════════════════════════
 // Simulates fractured gemstone with variable purity/transmission. Each
@@ -386,6 +386,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         color += silver * rib * (0.05 + 0.18 * featherGlow);
     }
 
+    // ── Idea 12: included crystal with tension halo ──────────────────────
+    // Some shards trapped a tiny prismatic crystal (garnet / zircon) while
+    // growing. It expanded more than its host and cracked a flat disc round
+    // itself: a dark hexagonal speck inside a bright halo ring that lights up
+    // when the light is square to the disc.
+    let incSeed = hash22(cell_id + vec2<f32>(71.3, 29.9));
+    if (incSeed.x < 0.35 + 0.3 * fractureDensity) {
+        let ip = pc - (incSeed - 0.5) * 0.5;
+        let ir = 0.022 + 0.02 * incSeed.y;
+        let ihex = max(abs(ip.x), max(abs(dot(ip, vec2<f32>(0.5, 0.8660254))),
+                                       abs(dot(ip, vec2<f32>(-0.5, 0.8660254)))));
+        let speck = 1.0 - smoothstep(ir - px, ir + px, ihex);
+        let haloR = ir * 3.2;
+        let haloD = length(ip * vec2<f32>(1.0, 1.0 + 0.6 * incSeed.y));
+        let halo = exp(-abs(haloD - haloR) / max(1.2 * px, ir * 0.35)) * smoothstep(ir, ir * 1.6, haloD);
+        let discLit = 0.35 + 0.65 * pow(abs(dot(Lc, vec2<f32>(cos(incSeed.y * 9.0), sin(incSeed.y * 9.0)))), 4.0);
+        color = color * (1.0 - 0.75 * speck) + vec3<f32>(0.18, 0.02, 0.03) * speck;
+        color += vec3<f32>(0.95, 0.92, 0.85) * halo * discLit * 0.55 * (1.0 - speck);
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // Idea 4 — total-internal-reflection rim. Light hitting the shard wall
     // past the critical angle (asin(1/ior)) reflects back inside, so a band
@@ -437,6 +457,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = color * fractureTint;
 
     color = acesToneMap(max(color, vec3<f32>(0.0)));
+
+    // ── Idea 11: phosphorescent afterglow (§12.9 I chroma-preserving decay)
+    // Some diamonds glow blue for a moment after strong light. C is last
+    // frame's A (ACES display colour), so the hold happens in display space:
+    // only last frame's bright flashes (star cores, fire, feather flash,
+    // glinting silk) are kept, decayed per channel (r x0.70, g x0.86, b x0.95: the blue lingers), and
+    // combined by max(). A static texel is never smeared (max(c, k c) = c),
+    // the gain stays below 1, and an all-zero or foreign C fades within ~0.4 s.
+    let prevA = textureLoad(dataTextureC, coord, 0);
+    let prevL = dot(prevA.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let glowMask = smoothstep(0.42, 0.75, prevL);
+    let afterglow = clamp(prevA.rgb * vec3<f32>(0.70, 0.86, 0.95), vec3<f32>(0.0), vec3<f32>(1.0)) * glowMask;
+    color = max(color, afterglow);
 
     // Alpha based on transmission
     let alpha = clamp(transmission * (1.0 - fractureLine) * (1.0 - feather * (0.2 + 0.25 * featherGlow)),

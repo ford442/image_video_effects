@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
-//  Ideas: scute growth annuli (chrono-drifting concentric keratin rings per hex scute); hawksbill tortoiseshell mottling with backlit amber keratin translucency gating the pocket glow; triradiate osteoderm sutures; magnetotactic plankton lanes; breath-bubble column rising from the nostrils; carapace clock-hand sweep with hour pips on the marginal rim; amber eyes with a nictitating-membrane blink; shear-lit dinoflagellate wake shed by each flipper stroke; keratin beak on the snout; hinged plastron on the belly
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: scute growth annuli (chrono-drifting concentric keratin rings per hex scute); hawksbill tortoiseshell mottling with backlit amber keratin translucency gating the pocket glow; triradiate osteoderm sutures; magnetotactic plankton lanes; breath-bubble column rising from the nostrils; carapace clock-hand sweep with hour pips on the marginal rim; amber eyes with a nictitating-membrane blink; shear-lit dinoflagellate wake shed by each flipper stroke; keratin beak on the snout; hinged plastron on the belly; dinoflagellate afterglow (sea-only blue persistence read from C); hour chime flaring the seams and struck pip
+//  A packing: ACES display RGBA in A (C = last frame's display colour, read in display space)
 //  Fix (2026-11-28): swims upright in the app again (a negated uv.y inverted
 //       it) and click rings land under the pointer; whole animal framed (flippers
 //       were cut off); scute ids snapped to the lattice (static on the shell).
@@ -375,7 +375,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let pipAng = abs(fract(shellAng / TAU * 12.0) - 0.5);
         let rimBand = exp(-pow((p.y - 0.15) * 7.0, 2.0));
         let pips = smoothstep(0.08, 0.02, pipAng) * rimBand;
-        let shellLit = shellCol + vec3<f32>(1.0, 0.82, 0.45) * (sweep * (0.45 + mids * audioReact * 0.4) * (1.0 - annuli * 0.3) + pips * 0.5);
+        // ── Idea 10: hour chime. Each time the hand crosses one of the twelve
+        // pips the seams ring with a flare that decays before the next hour,
+        // the pocket glow swells through the amber, and the struck pip burns hottest.
+        let hourPh = fract(time * 0.6 / TAU * 12.0);
+        let chime = exp(-hourPh * 5.0) * smoothstep(0.0, 0.03, hourPh);
+        let struck = pips * exp(-lag * 40.0);
+        let shellLit = shellCol + vec3<f32>(1.0, 0.82, 0.45) * (sweep * (0.45 + mids * audioReact * 0.4) * (1.0 - annuli * 0.3) + pips * 0.5)
+                     + (pocketHue.brg * seam * 1.6 + pocketHue * keratinWindow * 0.45 + vec3<f32>(1.0, 0.9, 0.6) * struck * 2.5) * chime;
 
         // Bubble glass: fresnel rim + spec, mostly clear.
         let bubbleCol = vec3<f32>(0.5, 0.95, 1.0) * (0.08 + fre * 1.4) + vec3<f32>(1.0) * spec * 1.2;
@@ -438,6 +445,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += mix(vec3<f32>(0.03, 0.3, 1.0), vec3<f32>(0.55, 0.9, 1.0), saturate(speck)) * wake;
 
     col = acesToneMap(col * (0.6 + brightness * 0.8)); // Brightness = exposure
+    // ── Idea 9: dinoflagellate afterglow. Real dinoflagellate flashes fade over
+    // a fraction of a second, so in the open sea the last frame's light (C, in
+    // display space: no HDR feedback) lingers if it was blue bioluminescence:
+    // max() leaves the static abyss untouched and only moving sparks, lanes and
+    // motes leave tails. Gain 0.9 < 1; zero C is a no-op; another effect's
+    // picture in C persists only where it is blue-dominant and fades in ~25 frames.
+    let prevC = textureLoad(dataTextureC, pixel, 0).rgb;
+    let bioMask = saturate((prevC.b - prevC.r) * 4.0) * select(1.0, 0.0, hit);
+    col = max(col, clamp(prevC, vec3<f32>(0.0), vec3<f32>(1.0)) * (0.9 * bioMask));
     // Semantic alpha: solid anatomy coverage when hit, glow density (motes/rings) in the sea
     let seaDensity = clamp(0.12 + motes * 0.6 + rippleGlow * 0.5 + planktonGlow * 0.45 + wake * 0.4, 0.0, 1.0);
     let bodyCoverage = clamp(0.8 + 0.2 * (1.0 - t / MAX_DIST), 0.0, 1.0);

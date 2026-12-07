@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-10-31, 2026-11-29
-//  Ideas: action-potential spikes along fibres; synaptic junction flares; axonal varicosities (radius swells into boutons that the spike lights as it passes); Fresnel-Schlick myelin sheath rim (E.F Fresnel-Schlick); entanglement phase-lock (Entanglement slider also locks the three axons' spike phases together); calcium waves (a slow green front creeps out along each fibre from a fired crossing and fades); growth tips (web hyphae taper and end in a breathing amber apex, the Spitzenkörper)
-//  A packing: ACES display RGBA (C unused)
+//  Upgraded: 2026-09-27, 2026-10-31, 2026-11-29, 2026-12-06
+//  Ideas: action-potential spikes along fibres; synaptic junction flares; axonal varicosities (radius swells into boutons that the spike lights as it passes); Fresnel-Schlick myelin sheath rim (E.F Fresnel-Schlick); entanglement phase-lock (Entanglement slider also locks the three axons' spike phases together); calcium waves (a slow green front creeps out along each fibre from a fired crossing and fades); growth tips (web hyphae taper and end in a breathing amber apex, the Spitzenkörper); GCaMP afterglow (fired fibres keep fluorescing from last frame's C and fade, green last: §12.9 I per-channel lag); saltatory conduction (central axons' spike leaps node to node between Nodes of Ranvier)
+//  A packing: ACES display RGBA (C = last frame's A, read as display colour for the afterglow)
 //  Rescue 2026-11-29: no domain repetition existed (three lone fibres) -> bounded colony of meandering hyphae around
 //  them; held-pointer attractor was mirrored in generative present; step-exhausted rays were shaded as hits
 // ═══════════════════════════════════════════════════════════════════
@@ -367,7 +367,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let seedOff = select(select(0.0, 17.0, hitRes.fibre > 0.5), 41.0, hitRes.fibre > 1.5)
             + seed;
         let axialP = hitRes.axial + seedOff * (1.0 - u.zoom_params.w) * 1.25;
-        let spikePhase = sin(axialP * 3.0 - time * pulse_speed * 2.5);
+        var spikePhase = sin(axialP * 3.0 - time * pulse_speed * 2.5);
+        // ── Idea 3: saltatory conduction. The central axons are myelinated: the
+        // spike is only regenerated at the Nodes of Ranvier, so it leaps node to node
+        // (phase quantised to the node it last reached) and each node rings bright.
+        if (hitRes.web < 0.5) {
+            let nodeK = 2.4;
+            let nodeA = (floor(hitRes.axial * nodeK) + 0.5) / nodeK;
+            let nodeP = sin((nodeA + seedOff * (1.0 - u.zoom_params.w) * 1.25) * 3.0 - time * pulse_speed * 2.5);
+            let ring = fract(hitRes.axial * nodeK) - 0.5;
+            let atNode = exp(-ring * ring * 60.0);
+            spikePhase = mix(nodeP, max(nodeP, spikePhase * 0.6), atNode) * (0.75 + 0.25 * atNode);
+            col += vec3<f32>(0.75, 0.9, 1.0) * atNode * 0.3 * bioluminescence;
+        }
         spike = pow(max(spikePhase, 0.0), 18.0 - treble * 8.0);
         col += vec3<f32>(0.55, 0.95, 1.0) * spike * bioluminescence * (1.6 + bass);
 
@@ -420,9 +432,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let glowA = clamp(glow * 0.012 * bioluminescence, 0.0, 0.6);
     let alpha = select(glowA + 0.02,
         clamp(0.55 + spike * 0.25 + flare * 0.2 + calcium * 0.2 + tipGlow * 0.25, 0.0, 1.0), hit);
-    let display = vec4<f32>(acesToneMap(max(col, vec3<f32>(0.0))), alpha);
+    var display = vec4<f32>(acesToneMap(max(col, vec3<f32>(0.0))), alpha);
 
     let coord = vec2<i32>(global_id.xy);
+    // ── Idea 4: GCaMP afterglow. A calcium indicator keeps fluorescing after the
+    // action potential has moved on. Last frame's display colour (C = A, already
+    // ACES) is held on fibre texels and decays per channel, green slowest, so a
+    // spike or a saltatory hop leaves a fading green-cyan wake. Peak-hold with
+    // k < 1: never brighter than the brighter of now / last frame, C = 0 gives
+    // exactly the current frame, and a foreign picture after a slot switch is gone
+    // within a few frames (only where it beats the current fibre colour).
+    if (hit) {
+        let prev = textureLoad(dataTextureC, coord, 0).rgb;
+        let held = clamp(prev, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.78, 0.93, 0.86);
+        display = vec4<f32>(max(display.rgb, held), display.a);
+    }
     let srcDepth = textureLoad(readDepthTexture, coord, 0).r;
     let depth = select(srcDepth, clamp(1.0 - t / max_d, 0.0, 1.0), hit);
     textureStore(writeTexture, coord, display);

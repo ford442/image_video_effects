@@ -1,9 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Symbiotic Bismuth-Crystal Dragon-Core
 //  Category: generative
-//  Features: audio-reactive, mouse-driven, raymarched, upgraded-rgba
+//  Features: audio-reactive, mouse-driven, raymarched, temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28, 2026-11-30
+//  Upgraded: 2026-09-27, 2026-11-21, 2026-11-28, 2026-11-30, 2026-12-06
 //  Ideas: ichor seep along the symbiotic crystal/sinew seam; peristaltic
 //         lub-dub heart-bolus travelling down the sinew artery; furnace
 //         underlight + heat haze from the artery through the labyrinth;
@@ -12,9 +12,11 @@
 //         semilunar heart valve on the artery mouth that parts on each lub-dub;
 //         the beating artery mirrored in the polished bismuth faces;
 //         hanging ichor beads on the underside of the seam;
-//         overlapping scale keels around the sinew
+//         overlapping scale keels around the sinew; cooling ichor (warm
+//         glow cools with a blackbody per-channel lag after each pulse, C read,
+//         12.9 I); temper colours (oxide film thickens near the furnace)
 //  A packing: ACES display RGBA (alpha = surface coverage x fog
-//             transmission + core haze); stateless, no C read
+//             transmission + core haze); C read back as display colour (Idea 10)
 //  Fix: camera sat inside the infinite sinew cylinder (every ray hit at
 //       step 0 -> flat gold wash); artery is now capped at world z=-2.5
 //       and bores a lumen through the crystal. Audio was extraBuffer[0].
@@ -334,7 +336,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             // ── Idea 4: oxide terraces (fold count as material, 12.2E). Each terrace carries a different
             // oxide-film thickness (= how many reflections it took); it offsets the iridescence phase,
             // iridescence_shift stays the global phase.
-            let oxide = g_fold * 0.11;
+            // ── Idea 11: temper colours. Heat thickens the oxide film, so terraces near the
+            // furnace run further through the temper sequence, and further again as a bolus passes.
+            let rrT = length(p.xy) / (zoom_level * breathe);
+            let temper = exp(-max(rrT - 0.3, 0.0) * 3.0) * (0.3 + 0.6 * g_bolus);
+            let oxide = g_fold * 0.11 + temper;
             let iri = palette(ndotv * 2.0 + u.config.x * 0.1 + iridescence_shift + oxide);
             let spec = pow(ndotv, 16.0);
             col = iri * (dif * 0.5 + 0.5) + spec * 0.5;
@@ -432,6 +438,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += vec3<f32>(0.1, 0.05, 0.2) * bass * 0.8 * (1.0 - min(t_dist/10.0, 1.0));
 
     col = acesToneMap(col);
+
+    // ── Idea 10: cooling ichor (§12.9 I per-channel lag). Molten gold and furnace-lit faces do
+    // not go dark the instant a lub-dub passes: last frame's display colour (C = A, ACES display
+    // RGB) cools with a blackbody lag -- blue first, red last -- so a fading pulse slides
+    // white -> orange -> deep red. Only warm history (red over blue) is kept; max() leaves a
+    // steady picture unchanged, every gain is < 1, and zero C is a no-op.
+    let prev = clamp(textureLoad(dataTextureC, pixel, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let warm = smoothstep(0.12, 0.4, prev.r - prev.b) * smoothstep(0.25, 0.55, prev.r);
+    col = max(col, prev * vec3<f32>(0.93, 0.84, 0.62) * warm);
     let coverage = select(0.0, 1.0 - fog_amt, hit);
     let alpha = clamp(0.1 + coverage * 0.9 + haze, 0.0, 1.0); // semantic alpha: surface x fog + haze
     let depth = select(0.0, clamp(1.0 - t_dist / 20.0, 0.0, 1.0), hit);

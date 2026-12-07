@@ -2,9 +2,9 @@
 // Ethereal Cyber-Aurora Mantis-Shrine
 // Category: generative
 // Features: mouse-driven, audio-reactive, upgraded-rgba
-// Upgraded: 2026-11-15, 2026-11-28, 2026-11-30
-// Ideas: aurora curtain sky fused to the lotus palette hue clock; chrome mantis mirrors the curtains (environment reflection); heartbeat ring travelling out of the heart along the filaments and washing the body; dew beads on the lotus; hem-lit ground mist; raptorial spines along the tibial foreleg; compound-eye facets and three ocelli on the head
-// A packing: ACES display RGBA (HEAD stored nothing in A; C is never read)
+// Upgraded: 2026-11-15, 2026-11-28, 2026-11-30, 2026-12-06
+// Ideas: aurora curtain sky fused to the lotus palette hue clock; chrome mantis mirrors the curtains (environment reflection); heartbeat ring travelling out of the heart along the filaments and washing the body; dew beads on the lotus; hem-lit ground mist; raptorial spines along the tibial foreleg; compound-eye facets and three ocelli on the head; bioluminescent pulse afterglow (heartbeat light lingers on the body from the previous frame); lotus vein conduits (petal veins flare as the heartbeat ring passes)
+// A packing: ACES display RGBA (alpha 1 on surfaces); C = previous A, read in display space by the pulse afterglow
 // Rescues: audio from plasmaBuffer[0].x (HEAD read dataTextureC(0,0), never written); upright camera (HEAD screen-y was world-down: mantis head-down, mist a ceiling); camera pitch clamped above the ground mist (HEAD white-out at the bottom edge); semantic alpha; m_scale / normalize guards
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
@@ -399,6 +399,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let seed = hash3(floor(bp)).x * 0.5 + 0.5;
             let bead = step(0.72, seed) * smoothstep(0.16, 0.02, length(fract(bp) - 0.5));
             col += vec3<f32>(0.85, 0.95, 1.0) * bead * (0.35 + spec * 1.4);
+            // ── Idea 9: lotus vein conduits. The filaments plug into the lotus, so each petal carries
+            // thin arched veins that glow faintly and flare as the heartbeat ring passes through them.
+            // Integer azimuth multiples only (sin/cos of 12a), so the atan seam is invisible.
+            let az = atan2(p.x, p.z);
+            let vr = length(p.xz);
+            let vein = abs(sin(az * 12.0 + sin(vr * 4.0 - time * 0.3) * 0.6));
+            let veinMask = smoothstep(0.3, 0.0, vein) * smoothstep(0.1, 0.4, vr);
+            let veinRing = beatRing(p, heartP, ringR, beatPhase, m_scale).x;
+            col += vec3<f32>(0.15, 0.95, 1.0) * veinMask * (0.7 + veinRing * beatAmp * 2.5);
         } else if (mat == 4.0) { // Heart/Filaments (Emissive)
             // Rescue 1: bass (plasmaBuffer[0].x), not the never-written C(0,0) texel.
             let intensity = u.zoom_params.w * (1.0 + bass * 2.0);
@@ -433,7 +442,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cover = select(clamp(glowLum * 1.6 + mist * 2.5, 0.0, 1.0), 1.0, hit);
     let alpha = clamp(0.18 + 0.82 * cover, 0.0, 1.0);
 
-    let outColor = vec4<f32>(mapped, alpha);
+    // ── Idea 8: bioluminescent pulse afterglow (C read). The heart light is living light: where the
+    // body was lit cyan last frame and is darker now, it holds 0.86 of the excess, so the heartbeat ring
+    // leaves a fading wake and the heart flash lingers. Display space (C = last A, ACES-mapped): the
+    // result stays <= max(cur, prev), so it cannot brighten or run away. Only opaque surface texels from
+    // last frame (alpha 1) count, so zero C (alpha 0) and the transparent sky/mist never feed back.
+    var shown = mapped;
+    if (hit) {
+        let prev = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+        let cyan = smoothstep(0.08, 0.3, min(prev.g, prev.b) - prev.r);
+        let gate = step(0.99, prev.a) * cyan;
+        shown = mapped + 0.86 * max(prev.rgb - mapped, vec3<f32>(0.0)) * gate;
+    }
+    let outColor = vec4<f32>(shown, alpha);
     textureStore(writeTexture, vec2<i32>(id.xy), outColor);
     textureStore(dataTextureA, vec2<i32>(id.xy), outColor);
     textureStore(writeDepthTexture, vec2<i32>(id.xy), vec4<f32>(select(0.0, 1.0 - clamp(d / MAX_DIST, 0.0, 1.0), d < MAX_DIST), 0.0, 0.0, 0.0));

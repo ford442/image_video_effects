@@ -3,14 +3,19 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30
+//  Upgraded: 2026-10-18, 2026-11-28, 2026-11-30, 2026-12-06
 //  Ideas: peristaltic leviathan armor segments; frozen-time wing lamellae; electroreceptor antenna arcs; trailing feather-wake vortices;
 //         Beer–Lambert membrane transmission (§12.2F: nebula seen through the crystalline wing, slant-path
 //         attenuated, tinted by the refraction offset HEAD computed and dropped);
 //         Marey chronophotograph wing ghosts (earlier flap phases traced as fading plates, Chrono Distortion sets exposure);
 //         imbricated wing scales; coiled proboscis ahead of the snout;
-//         an eyespot set into the scale field; a hair fringe on the wing margin
-//  A packing: ACES display RGBA
+//         an eyespot set into the scale field; a hair fringe on the wing margin;
+//         cooling scale-dust embers (bright wing edges / sparks that moved on stay in last frame's C over open space and
+//         cool blue-first through the blackbody, §12.9 I per-channel lag; in the wake plume C is re-read two texels fore
+//         so they drift aft); thoracic pile (hair-scale fur on the thorax)
+//  A packing: ACES display RGBA (C = last frame's A, read as display colour for the embers)
+//  Rescue 2026-12-06: flap phase was sin(time * (4 + bass*10)), an absolute time*audio rate that jumped
+//  the wings on every bass change; now sin(time*4 + bass*1.5) (identical when bass = 0)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -108,8 +113,7 @@ fn mothFrame(pos: vec3<f32>) -> vec3<f32> {
 }
 
 fn flapAt(time: f32, audio: f32) -> f32 {
-    let flapSpeed = 4.0 + audio * 10.0;
-    return sin(time * flapSpeed) * 0.5 * (1.0 + audio);
+    return sin(time * 4.0 + audio * 1.5) * 0.5 * (1.0 + audio);
 }
 
 // Moth frame -> wing frame (mirrored, flapped, offset from the body)
@@ -282,6 +286,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         t += d * 0.8;
     }
 
+    var plume = 0.0; // how much of this ray passes through the shed wake
     var glow = 0.0; // Plasma dust glow
     var wingTrans = 0.0;
     var wingTint = vec3<f32>(0.0);
@@ -314,6 +319,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let rib = pow(0.5 + 0.5 * sin(pm.z * 36.0), 6.0);
             col = mix(col, vec3<f32>(0.95, 0.72, 0.28), onProb * 0.85);
             col += vec3<f32>(1.0, 0.9, 0.55) * onProb * rib * (0.35 + bass * 0.35);
+            // ── Idea: thoracic pile. Moths are furry: the thorax (front half of the
+            // body, the part seen from above) wears a pile of fine hair-scales laid
+            // along the body axis, cream at the tips over the dark armour.
+            let thorax = smoothstep(0.0, 0.3, pm.z) * smoothstep(1.05, 0.8, pm.z) * smoothstep(-0.12, 0.1, pm.y) * (1.0 - onProb);
+            let strand = 0.5 + 0.5 * sin(atan2(pm.y, pm.x) * 64.0 + sin(pm.z * 9.0 + time * 0.7) * 1.4);
+            let tuft = pow(strand, 3.0) * (0.55 + 0.45 * sin(pm.z * 23.0 + pm.x * 11.0));
+            col = mix(col, vec3<f32>(0.32, 0.27, 0.22) + vec3<f32>(0.55, 0.5, 0.4) * tuft, thorax * 0.75);
         } else {
             // Wings: Crystalline and refractive
             let l = normalize(vec3<f32>(0.0, -1.0, 0.0));
@@ -391,6 +403,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         // Quantum Dust / Plasma trail behind the moth
         let trailMask = smoothstep(2.0, 0.0, length(vp.xy)) * smoothstep(-1.0, 5.0, vp.z);
+        plume += trailMask;
         let dustNoise = fbm(vp * 5.0 - vec3<f32>(0.0, 0.0, time * 5.0));
         var dustDens = smoothstep(0.6, 1.0, dustNoise) * trailMask;
 
@@ -419,10 +432,25 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Post-processing
     col = acesToneMap(col);
+    let pix = vec2<i32>(id.xy);
+    // ── Idea: cooling scale-dust embers. A beating moth sheds glowing scale dust:
+    // where last frame held a bright wing edge, fringe hair or spark that has since
+    // moved on, the open-space texel keeps it and lets it cool through the
+    // blackbody, blue first, then green (per-channel lag). Inside the shed wake the
+    // history is re-read two texels toward the moth's fore, so embers there also
+    // drift aft (+z). C = A is display colour (already ACES): peak-hold with k < 1
+    // cannot run away; static texels (prev = now) are unchanged; C = 0 (first frame /
+    // slot switch) gives exactly the current frame. Never drawn over the moth.
+    if (!hit) {
+        let inWake = smoothstep(4.0, 12.0, plume);
+        let srcPix = clamp(pix + vec2<i32>(0, i32(round(2.0 * inWake))), vec2<i32>(0), vec2<i32>(dim) - vec2<i32>(1));
+        let prev = clamp(textureLoad(dataTextureC, srcPix, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+        let hot = smoothstep(mix(0.5, 0.15, inWake), mix(0.9, 0.4, inWake), max(prev.r, max(prev.g, prev.b)));
+        col = max(col, prev * mix(vec3<f32>(0.72, 0.52, 0.32), vec3<f32>(0.88, 0.74, 0.55), inWake) * hot);
+    }
     // Nebula backdrop is part of the scene: HEAD's 0.16 miss alpha washed it out on light pages.
     let alpha = clamp(select(0.8, 0.92, hit) + length(vCol) * 0.1 + glow * 0.05 + length(ghost) * 0.1, 0.8, 1.0);
     let depth = select(0.0, clamp(1.0 - t / 20.0, 0.0, 1.0), hit);
-    let pix = vec2<i32>(id.xy);
     let outCol = vec4<f32>(col, alpha);
     textureStore(writeTexture, pix, outCol);
     textureStore(writeDepthTexture, pix, vec4<f32>(depth, 0.0, 0.0, 0.0));

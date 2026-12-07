@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-28, 2026-11-30
-//  Ideas: action-potential packets (hash-gated pulses run along each fiber into the glow); hyphal jitter (per-strand wandering offsets turn the grid into an organic web); cursor synapse firing (nodes near the pointer swell and fire); anastomosis bridges (hash-gated diagonal fusion hyphae join neighbouring nodes); septal cross-walls (chitin septa ring each strand, packets light them); apical tip growth (each bridge regrows tip-to-tip: glowing swollen Spitzenkorper apices leave both nodes, meet at the midpoint as a fusion bulb, then dissolve back); cytoplasmic streaming (organelles and vesicles flow inside the hyphal walls, direction hashed per strand, packets brighten them); calcium relay wave (a colony-wide Ca2+ front fires the lattice node by node, cyan-white cooling to violet); bio-metal ferrule collars (ridged steel couplings with copper seats where each hypha plugs into a node)
-//  A packing: ACES display RGBA, a = coverage (fogged hit) + glow; C unread
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: action-potential packets (hash-gated pulses run along each fiber into the glow); hyphal jitter (per-strand wandering offsets turn the grid into an organic web); cursor synapse firing (nodes near the pointer swell and fire); anastomosis bridges (hash-gated diagonal fusion hyphae join neighbouring nodes); septal cross-walls (chitin septa ring each strand, packets light them); apical tip growth (each bridge regrows tip-to-tip: glowing swollen Spitzenkorper apices leave both nodes, meet at the midpoint as a fusion bulb, then dissolve back); cytoplasmic streaming (organelles and vesicles flow inside the hyphal walls, direction hashed per strand, packets brighten them); calcium relay wave (a colony-wide Ca2+ front fires the lattice node by node, cyan-white cooling to violet); bio-metal ferrule collars (ridged steel couplings with copper seats where each hypha plugs into a node); refractory afterdischarge (bright pulses persist briefly from C while refractory, comet tails along the flight); spore drift (world-fixed parallax planes of glowing spores in the tunnel)
+//  A packing: ACES display RGBA, a = coverage (fogged hit) + glow; C read in display space (Idea 10)
 //  Rescue 2026-11-28: the pointer pull and synapse point were mirrored vertically in the app (generative present shows storage row 0 at the bottom)
 // ═══════════════════════════════════════════════════════════════════
 //  A flight down a twisting lattice of bio-metallic nodes and fibers.
@@ -433,11 +433,40 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                  * mix(0.35, 0.9, smoothstep(0.8, 4.5, t));
     col = mix(col, vec3<f32>(1.25, 0.66, 0.08), apexHalo);
 
+    // ── Idea 11: spore drift. The colony fruits: spores hang on three
+    // world-fixed depth planes ahead of the camera (so they stream past with the
+    // flight in parallax), each a soft dot in a hashed cell, hidden behind any
+    // hit strand, fogged with depth; treble makes them twinkle.
+    var spores = 0.0;
+    let planeGap = 0.9;
+    let plane0 = floor(ro.z / planeGap) + 1.0;
+    for (var k = 0; k < 3; k++) {
+        let zp = (plane0 + f32(k)) * planeGap;
+        let tp = (zp - ro.z) / rd.z;
+        let sp2 = (ro.xy + rd.xy * tp) * 2.2 + vec2<f32>(plane0 + f32(k)) * 7.31;
+        let sc = floor(sp2);
+        let sh = hash22(sc + 5.3);
+        let sOff = fract(sp2) - 0.25 - sh * 0.5 - 0.05 * vec2<f32>(sin(time * 0.7 + sh.x * TAU), cos(time * 0.6 + sh.y * TAU));
+        let dot0 = exp(-dot(sOff, sOff) * 260.0 / max(tp, 0.4));
+        let visible = select(1.0, step(tp, t), hit) * step(0.6, sh.x) * smoothstep(0.25, 0.7, tp) * exp(-tp * 0.25);
+        spores += dot0 * visible * (0.7 + 0.5 * sin(time * (3.0 + sh.y * 4.0) + sh.x * 40.0) * treble);
+    }
+    col += mix(c1, vec3<f32>(1.0, 0.95, 0.75), 0.6) * spores * (1.2 + 2.0 * glowIntens);
+
     // Fog for intense scale
     let fog = exp(-t * 0.1);
     col = mix(vec3<f32>(0.02, 0.02, 0.05), col, fog);
 
-    let display = acesToneMap(max(col, vec3<f32>(0.0)));
+    var display = acesToneMap(max(col, vec3<f32>(0.0)));
+    // ── Idea 10: refractory afterdischarge. A neuron that just fired stays
+    // faintly lit while refractory: only last frame's BRIGHT emissive pixels
+    // (packets, Ca2+ flash, synapse flare, amber apices) persist from C, read in
+    // display space (no HDR feedback). With the forward flight that draws short
+    // comet tails on pulses; the dim lattice never smears. Gain 0.8 < 1; zero C
+    // is a no-op; a foreign picture in C fades in ~20 frames.
+    let prevC = clamp(textureLoad(dataTextureC, vec2<i32>(id.xy), 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let prevLum = dot(prevC, vec3<f32>(0.299, 0.587, 0.114));
+    display = max(display, prevC * (0.8 * smoothstep(0.45, 0.75, prevLum)));
     let glowLum = dot(display, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(select(0.0, fog, hit) + glowLum * 0.6, 0.0, 1.0);
     let depth = select(0.0, clamp(1.0 - t / FAR, 0.0, 1.0), hit);
