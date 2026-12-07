@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-14, 2026-11-01
-//  Ideas: Larmor gyration of the sampling point (ω_c ∝ |B|, r_L ∝ 1/|B|); synchrotron emission tint (j ∝ B^1.75, ν_c ∝ γ²B, polarization ⊥ B); Doppler beaming of the synchrotron term by gyration phase; field-aligned comb (iron-filings smear along ±B)
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-09-14, 2026-11-01, 2026-12-07
+//  Ideas: Larmor gyration of the sampling point (ω_c ∝ |B|, r_L ∝ 1/|B|); synchrotron emission tint (j ∝ B^1.75, ν_c ∝ γ²B, polarization ⊥ B); Doppler beaming of the synchrotron term by gyration phase; field-aligned comb (iron-filings smear along ±B); synchrotron cooling afterglow (C read: emission the field left behind fades and reddens as the electrons cool, real time); Faraday rotation (the polariser fringes split into colour, rotation ∝ |B|·λ²)
+//  A packing: A = state, not colour: (held synchrotron emissivity E, held critical frequency ν_c, frame clock = time mod 8 s,
+//             tag -96.5 in (-97,-96]); C reads it back. writeTexture = ACES display RGBA (alpha = field energy), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -187,7 +188,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let nuC = clamp(bNorm * gamma2 * 0.55, 0.0, 1.0);
     let bAngle = atan2(field.y, field.x);
     let polariser = time * (0.15 + mids * 0.4);
-    let polCos = cos(bAngle + 1.5707963 - polariser);
+    // ── Idea 6: Faraday rotation ────────────────────────────────────────
+    // Polarised light crossing magnetised plasma has its plane rotated by RM·λ² (rotation measure
+    // ∝ |B| along the path): red turns further than blue, so the cos² polariser fringes split into
+    // colour bands where the field is strong. λ² for (650, 530, 450) nm, normalised to green.
+    let faraday = bNorm * 1.4 * vec3<f32>(1.504, 1.0, 0.721);
+    let polCos = cos(vec3<f32>(bAngle + 1.5707963 - polariser) + faraday);
     let polarisation = 0.45 + 0.55 * polCos * polCos;
     let synchrotron = synchrotronColor(nuC) * emissivity * polarisation * 2.2
                     + vec3<f32>(0.6, 0.9, 1.3) * alfvenEnergy * 0.8;
@@ -203,7 +209,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let finalColor = vec4<f32>(acesToneMap(mixed_rgb * (1.1 + bass * 0.15)), final_alpha);
     let outDepth = clamp(depth * (1.0 - energy * 0.15) + emissivity * 0.1, 0.0, 1.0);
 
-    textureStore(writeTexture, coords, finalColor);
-    textureStore(dataTextureA, coords, finalColor);
+    // ── Idea 5: synchrotron cooling afterglow (THE READ) ─────────────────
+    // Electrons that radiated in a strong field keep glowing after the field moves on, losing energy
+    // as they radiate (synchrotron cooling): the glow fades and its critical frequency drops, so it
+    // reddens. A holds state, not colour: last frame's held emissivity E and its ν_c, a frame clock
+    // (time mod 8 s) and the tag -96.5. E = max(emission now, E_prev·exp(-dt/0.5 s)) in REAL time.
+    // Only the deficit (E - now) glows, after ACES on writeTexture only. Zero C / another effect's C
+    // (tag outside (-97,-96]) / a stale clock hold nothing: frame 1 is HEAD. Gain < 1: bounded.
+    let prevSync = textureLoad(dataTextureC, coords, 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtSync = fract((time - prevSync.b) / 8.0) * 8.0;
+    let syncOk = prevSync.a <= -96.0 && prevSync.a > -97.0 && dtSync <= 0.5;
+    let coolK = exp(-dtSync / 0.5);
+    let ePrev = select(0.0, clamp(prevSync.r, 0.0, 1.0), syncOk) * coolK;
+    let nuPrev = select(0.0, clamp(prevSync.g, 0.0, 1.0), syncOk) * mix(0.6, 1.0, coolK);
+    // Held quantity = the field's own emissivity j ∝ B^1.75 (slow), not the beamed/polarised
+    // term, which flickers with the gyration phase every frame and would hold into a haze.
+    let emitNow = pow(bNorm, 1.75);
+    let eHeld = max(emitNow, ePrev);
+    let nuHeld = select(nuPrev, nuC, emitNow >= ePrev);
+    let cooling = smoothstep(0.04, 0.35, eHeld - emitNow) * eHeld;
+    let afterglow = acesToneMap(synchrotronColor(nuHeld * 0.7) * cooling * 1.6) * 0.7 * mix_factor;
+    textureStore(writeTexture, coords, vec4<f32>(min(finalColor.rgb + afterglow, vec3<f32>(1.0)), finalColor.a));
+    textureStore(dataTextureA, coords, vec4<f32>(eHeld, nuHeld, clockNow, -96.5));
     textureStore(writeDepthTexture, coords, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
 }
