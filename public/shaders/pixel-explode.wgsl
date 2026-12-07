@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-26 (prev 2026-10-05), 2026-11-29
-//  Ideas: tumbling shards; drop shadows of lifted tiles on the navy gap; bevelled tiles with true lift depth; throw stretch; corner chip; card tumble (printed face, slate back, side wall); torn-socket embers that cool away from the blast
-//  A packing: ACES display RGBA (unread — no C feedback)
+//  Upgraded: 2026-10-26 (prev 2026-10-05), 2026-11-29, 2026-12-07
+//  Ideas: tumbling shards; drop shadows of lifted tiles on the navy gap; bevelled tiles with true lift depth; throw stretch; corner chip; card tumble (printed face, slate back, side wall); torn-socket embers that cool away from the blast; residual heat (C read: each slot's blast heat, kept in A.a, cools with thermal inertia, so a crater the blast has left keeps glowing and reddening and fallen-back tiles still glow at their rims); heat shimmer (hot air over the crater wobbles the tiles' print)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -38 - held slot heat (0..1), band (-39,-38] = this
+//             shader's history (zero C / other effects read as no heat). writeTexture alpha = coverage vs gap, unchanged.
 //  Depth: 0 = near (resting tiles keep compressed source depth, lift pulls nearer, the gap is 1)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -214,9 +215,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
 
+    // ── Idea 9 (2026-12-07): heat shimmer — hot air rising off the crater refracts the print of the
+    // tiles above it: a small travelling sinusoid wobbles the texture lookup, scaled by the blast
+    // heat of this pixel's own slot (cold tiles are untouched).
+    let shimmerHeat = smoothstep(0.22, 1.0, home_heat) * smoothstep(0.0, 0.05, explosion_force);
+    let shimmer = vec2<f32>(sin(uv.y * 140.0 + time * 9.0 + home_hash * 6.0),
+                            sin(uv.x * 120.0 - time * 7.3 + uv.y * 30.0)) * 0.007 * shimmerHeat;
+    var tileRim = 0.0;   // Idea 8: bevel rim of the winning tile face, for the residual glow
+
     // Shade the winning tile once (2 texture taps per pixel, whatever the overlap).
     if (hit > 0.5) {
-        final_color = textureSampleLevel(readTexture, u_sampler, best_tex_uv, 0.0);
+        final_color = textureSampleLevel(readTexture, u_sampler, clamp(best_tex_uv + shimmer, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
         hit_depth   = textureSampleLevel(readDepthTexture, non_filtering_sampler, best_tex_uv, 0.0).r;
         final_color = vec4<f32>(final_color.rgb * (1.0 + best_str * 0.5), final_color.a);
 
@@ -234,6 +243,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let bevel = 1.0 - smoothstep(0.0, 0.12, edge);
         let lit   = select(-1.0, 1.0, best_local.x + best_local.y < 1.0);
         let bevel_gain = 1.0 + bevel * (0.35 * lit - 0.15) * (0.4 + hit_lift);
+        tileRim = bevel * (1.0 - best_side);
         // Idea 6: the side wall is the broken core of the tile, lit from one side.
         let wall = final_color.rgb * (0.42 + 0.18 * max(best_flip.y, 0.0)) + vec3<f32>(0.055, 0.04, 0.035);
         final_color = vec4<f32>(select(face * bevel_gain + vec3<f32>(best_crack), wall, best_side > 0.5), final_color.a);
@@ -259,11 +269,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 + treble * 0.3 * step(0.6, home_hash);
     // Each slot holds its own share of the heat, so the crater reads broken, not tiled.
     let share = 0.35 + 0.65 * fract(home_hash * 29.7);
-    let slotHeat = heat * share;
+    let slotHeatNow = heat * share;
+
+    // ── Idea 8 (2026-12-07): residual heat (THE READ) ─────────────────────────
+    // Struck material does not go cold the moment the blast moves on. Last frame's held heat of
+    // this pixel's slot is read from C.a (same pixel: a scalar field, nothing is advected, so the
+    // picture cannot smear) and cools x0.965 per frame; the slot shows the hotter of now and held.
+    // On the gap, a crater the pointer has left keeps glowing and reddens as it cools (the ember
+    // hue below already runs white-hot -> orange -> dull red with heat). On a tile that has fallen
+    // back into its socket, only the residual (held - now) glows, along the tile's bevel rim.
+    // Zero C or another effect's C (a outside (-39, -38]) reads as no heat; gain < 1 -> bounded.
+    let prevA = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0).a;
+    let prevHeat = select(0.0, -prevA - 38.0, prevA <= -38.0 && prevA > -39.0);
+    let slotHeat = max(slotHeatNow, min(prevHeat, 1.0) * 0.965);
+    let residual = slotHeat - slotHeatNow;
     let emberHue = mix(mix(vec3<f32>(0.45, 0.02, 0.0), vec3<f32>(1.15, 0.28, 0.02), smoothstep(0.1, 0.6, slotHeat)),
                        vec3<f32>(1.5, 0.8, 0.22), smoothstep(0.65, 0.98, slotHeat));
     let ember = isBg * slotHeat * (0.06 + 0.94 * rim * smoothstep(0.15, 0.75, tear)) * flicker;
     rgb = rgb + emberHue * ember * (1.0 - 0.5 * shade) * (1.0 + bass * 0.25);
+    rgb = rgb + emberHue * (hit * tileRim * residual * 1.6) * (0.85 + 0.15 * flicker);
     rgb = aces_tonemap(max(rgb, vec3<f32>(0.0)));
 
     // Idea 3: true lift depth (0 = near) — tiles carry their source depth pulled
@@ -278,5 +302,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     textureStore(writeTexture, vec2<i32>(gid.xy), fc);
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(gid.xy), fc);
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(rgb, -38.0 - min(slotHeat, 1.0) * 0.999));
 }
