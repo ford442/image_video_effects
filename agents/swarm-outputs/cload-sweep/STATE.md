@@ -72,5 +72,22 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 8: PR open #1798 (opus/cload-sweep-8, merged origin/main a706f06); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
   dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.29 (gravity-well-em).
   Rescues: gravity-well-em, speed-lines-focus (extraBuffer[133..] state race). No coordinator code fixes.
-- next action: chunk 9 from fresh origin/main as opus/cload-sweep-9: copy LIST/STATE from opus/cload-sweep-8;
-  `python3 /tmp/claude-0/s/348013241724/setup_chunk.py 9 8 -144`; replace _std/_compositor/_output files in headsrc9 with the dirs
+- chunk 9: branch opus/cload-sweep-9 from origin/main a706f06 (LIST rows 176–196: 20 files; triage clean); COMMON in chunk-9/;
+  HEAD copies in <S>/headsrc9/; bands (-145,-144]..(-164,-163]; forks c9f1–c9f10 launched
+- chunk 9: f10 pair committed (refractive-bubbles, gen-aetherial-chromatic-tesseract)
+- chunk 9: f9 pair committed (kaleido-portal-interactive [throat shading 21.8% px >4/255], digital-waves [RESCUE: extraBuffer spring race 0.5% px; state in C], re-time 1.29)
+- chunk 9: f1 pair committed (spectral-rain [flat-window wet film], mouse-julia-morph)
+- chunk 9: f7 pair committed (vhs-tracking-mouse, perspective-tilt [RE-TIME: fork 1.38@384; trim = gloss])
+- chunk 9: f8 pair committed (cursor-aura-explosion, mouse-polarized-light-field [Michel-Levy wash 28% px; both re-time])
+- chunk 9: f2 pair committed (hex-mosaic, galaxy-compute [beat-only echo, weak at defaults])
+- chunk 9: f6 pair committed (split-dimension [RE-TIME: fork 1.28–1.38@256], moire-interference [flat-window lift while moving])
+- chunk 9: f5 pair committed (velvet-scatter-bloom, vaporwave-horizon [re-time; fork trimmed 1.68->1.26])
+- chunk 9: f4 pair committed (film-cross-process [per-channel dye lag, moving-source only], bismuth-crystallizer)
+- chunk 9: f3 pair committed (cyber-grid-pulse [global lift meanL +0.021], neon-edge-diffusion); all 20 committed
+- chunk 8 (#1798): merged into main; opus/cload-sweep-9 merged origin/main 51cabea
+- chunk 9: PR open #1799 (opus/cload-sweep-9, merged origin/main 51cabea); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
+  dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.25 (digital-waves).
+  Rescue: digital-waves (extraBuffer spring race). No coordinator code fixes.
+- chunk 10: branch opus/cload-sweep-10 from origin/main 51cabea (LIST rows 197–216: 20 files; triage clean); COMMON in chunk-10/;
+  HEAD copies in <S>/headsrc10/; bands (-165,-164]..(-184,-183]; forks c10f1–c10f10 launched
+- next action: collect c10f1–c10f10, commit each pair on arrival, coordinator review coord10, gates, PR; then chunk 11 (setup_chunk.py 11 10 -184)
