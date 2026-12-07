@@ -2,11 +2,12 @@
   "id": "voronoi",
   "name": "Voronoi Tessellation",
   "url": "shaders/voronoi.wgsl",
-  "description": "Animated Voronoi reconstruction (simplified feature detection).",
+  "description": "Animated Voronoi reconstruction (simplified feature detection). Treble glints on the cell walls cool off instead of blinking out, and small bright nodes mark where three cells meet.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "geometric",

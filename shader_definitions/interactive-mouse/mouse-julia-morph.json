@@ -5,9 +5,10 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
-  "description": "The pointer sets the Julia constant and the photo is the palette. A distance rim traces the boundary, and the palette also follows the argument of z so the arms pick different colours.",
+  "description": "The pointer sets the Julia constant and the photo is the palette. A distance rim traces the boundary, and the palette also follows the argument of z so the arms pick different colours. As the constant morphs, the filaments leave fading violet ghosts along their path, and faint equipotential lines wrap the set from outside.",
   "params": [
     {
       "id": "zoom",

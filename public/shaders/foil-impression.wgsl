@@ -2,9 +2,9 @@
 //  foil-impression
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-27
-//  Ideas: brushed streaks along relief; crinkle at the press; anisotropic catchlight; foil skip on steep slopes
-//  A packing: ACES display RGBA. C is not read.
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: brushed streaks along relief; crinkle at the press; anisotropic catchlight; foil skip on steep slopes; die impression memory; foil pinholing
+//  A packing: state (held die press, clock = time mod 8 s, 0, tag -164.5); C read per texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -77,7 +77,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let age = max(time - event.z, 0.0);
     clickFront += exp(-age * 1.8) * exp(-abs(length((uv - event.xy) * vec2<f32>(aspect, 1.0)) - age * 0.35) * 64.0);
   }
-  let press_factor = smoothstep(radius, radius * 0.5, dist) * (0.55 + held * 0.9) + clickFront * 0.35;
+  let press_live = smoothstep(radius, radius * 0.5, dist) * (0.55 + held * 0.9) + clickFront * 0.35;
+
+  // ── Idea 5: die impression memory — after the die lifts, the board keeps the impression and relaxes back.
+  // Held press is state in A (not colour); real-time decay, validity tag in A.a, dt ≤ 0.5 s.
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let tNow8 = fract(time / 8.0) * 8.0;
+  var keep = 0.0;
+  if (prevC.a > -165.0 && prevC.a <= -164.0) {
+    let dtP = fract((tNow8 - prevC.g) / 8.0) * 8.0;
+    if (dtP > 0.0 && dtP <= 0.5) { keep = exp(-dtP / 0.45); }
+  }
+  let pressHeld = max(press_live, clamp(prevC.r, 0.0, 1.5) * keep);
+  let press_factor = press_live + (pressHeld - press_live) * 0.85;
 
   // 1. Generate Foil Normal
   // High frequency noise
@@ -117,7 +129,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pressedAlbedo = mix(foil_base, target_color, press_factor);
   // ── Idea: foil skip. Steep emboss slopes miss the die and show the paper.
   let steep = smoothstep(0.12, 0.55, 1.0 - image_normal.z);
-  let final_albedo = mix(pressedAlbedo, vec3<f32>(0.94, 0.91, 0.84), steep * (0.2 + 0.8 * press_factor));
+  var final_albedo = mix(pressedAlbedo, vec3<f32>(0.94, 0.91, 0.84), steep * (0.2 + 0.8 * press_factor));
+  // ── Idea 6: foil pinholing — sparse spots where the foil failed to transfer show the board beneath.
+  let pinCell = floor(vec2<f32>(coord) / 3.0);
+  let pinHole = step(0.9965, hash(pinCell + vec2<f32>(7.3, 1.9))) * (1.0 - press_factor);
+  final_albedo = mix(final_albedo, img_color * 0.55 + vec3<f32>(0.25, 0.23, 0.2), clamp(pinHole, 0.0, 1.0) * 0.8);
 
   // 5. Lighting
   let light_dir = normalize(vec3<f32>(0.5 + sin(time * 0.8) * 0.4, -0.5 + cos(time * 0.6) * 0.35, 1.0));
@@ -157,7 +173,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   col = aces(max(col, vec3<f32>(0.0)));
 
   textureStore(writeTexture, coord, vec4<f32>(col, img_color_sample.a));
-  textureStore(dataTextureA, coord, vec4<f32>(col, img_color_sample.a));
+  textureStore(dataTextureA, coord, vec4<f32>(pressHeld, tNow8, 0.0, -164.5));
 
   // Pass through depth
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

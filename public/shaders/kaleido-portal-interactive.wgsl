@@ -8,9 +8,9 @@
 //  Chunks From: kaleido-portal-interactive
 //  Created: 2026-05-30
 //  By: Copilot CLI
-//  Upgraded: 2026-07-30, 2026-11-20
-//  Ideas: portal lip; spin smear
-//  A packing: raw portal tuple (mask, border, segments/16, alpha); ACES on writeTexture only
+//  Upgraded: 2026-07-30, 2026-11-20, 2026-12-07
+//  Ideas: portal lip; spin smear; lip afterglow trail; throat shading
+//  A packing: state (held lip glow, clock = time mod 8 s, 0, tag -160.5); C = last frame's A; ACES on writeTexture only
 //  Spring center, click spin, and the soft-knee border glow stay.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -154,14 +154,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let spun = textureSampleLevel(readTexture, u_sampler, smearUV, 0.0);
     let smearMix = clamp(smear * 28.0, 0.0, 0.55);
     var finalColor = mix(base.rgb, spun.rgb, smearMix) + borderColor * borderGlow;
+
+    // ── Idea 4: throat shading ────────────────────────────────────
+    // Looking into the portal is looking down a short tunnel: the view
+    // darkens a little toward the rim, so the mandala reads as recessed.
+    let throat = smoothstep(radius * 0.35, radius, dist) * mask;
+    finalColor = finalColor * (1.0 - throat * 0.14);
     // Soft-knee border stays. Reinhard, then ACES on the display only.
     finalColor = finalColor / (1.0 + max(finalColor - vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(0.0, 0.0, 0.0)) * 0.3);
     finalColor = aces(max(finalColor, vec3<f32>(0.0)));
+
+    // ── Idea 3: lip afterglow trail ───────────────────────────────
+    // The glowing lip is hot glass: where the portal has just been, the
+    // ring keeps a fading cyan afterglow (real-time decay, tau 0.1 s).
+    // C holds last frame's state; only the deficit (held - now) is drawn,
+    // in display space after ACES. A foreign or stale C is ignored.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - floor(time / 8.0) * 8.0;
+    let dtC = fract((clockNow - prevC.g) / 8.0) * 8.0;
+    let validC = prevC.a <= -160.0 && prevC.a > -161.0 && dtC > 0.0 && dtC <= 0.5;
+    let lipNow = clamp(borderGlow / 1.5, 0.0, 1.0);
+    let heldPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.1), validC);
+    let lipHeld = max(lipNow, heldPrev);
+    let afterglow = lipHeld - lipNow;
+    finalColor = clamp(finalColor + borderColor * afterglow * 0.3, vec3<f32>(0.0), vec3<f32>(1.0));
 
     let finalAlpha = clamp(base.a * (1.0 - mask * 0.25) + border * (0.32 + bass * 0.16) + mask * 0.18 + lip * 0.12, 0.08, 1.0);
     let depth = clamp(textureSampleLevel(readDepthTexture, non_filtering_sampler, finalUV, 0.0).r + mask * 0.04, 0.0, 1.0);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, finalAlpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(mask, border, segments / 16.0, finalAlpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(lipHeld, clockNow, 0.0, -160.5));
 }

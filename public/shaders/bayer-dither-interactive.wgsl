@@ -3,9 +3,10 @@
 //  Category: retro-glitch
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-01
-//  Ideas: interleaved-gradient-noise assist; channel-rotated Bayer; error coring; tile seam
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-01, 2026-12-07
+//  Ideas: interleaved-gradient-noise assist; channel-rotated Bayer; error coring; tile seam; lens resolution settle
+//  A packing: state — r = held lens influence, g = clock (time mod 8 s), b = 0, a = -201.5 (band (-202,-201] tag).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA (alpha unchanged in meaning).
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -62,7 +63,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     levels = mix(levels, max(2.0, floor(bitDepthParam * 15.0) + 1.0), 0.5);
 
     let mouseDist = distance((uv - mouse) * vec2<f32>(aspect, 1.0), vec2<f32>(0.0));
-    let influence = smoothstep(0.5, 0.0, mouseDist);
+    let influenceNow = smoothstep(0.5, 0.0, mouseDist);
+    // ── Idea 3: lens resolution settle — the coarse-pixel lens does not snap back to fine dither when the
+    // pointer leaves: each texel's lens influence is held and relaxes in real time (tau 0.15 s), so the
+    // chunky zone re-resolves in a short wake behind the pointer. State only (never colour): a still pointer
+    // gives exactly HEAD's picture. History counts only with this file's tag and a frame gap <= 0.5 s.
+    let prevS = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clock = fract(u.config.x / 8.0) * 8.0;
+    let tagOk = prevS.a <= -201.0 && prevS.a > -202.0;
+    let dtS = fract((clock - clamp(prevS.g, 0.0, 8.0)) / 8.0) * 8.0;
+    let heldDecay = clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.15);
+    // Below 0.05 the zone counts as re-resolved (the dot-mask pitch would otherwise flip on a vanishing tail).
+    let heldPrev = select(0.0, heldDecay, tagOk && dtS <= 0.5 && heldDecay > 0.05);
+    let influence = max(influenceNow, heldPrev);
 
     let depth = clamp(textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r, 0.0, 1.0);
     let depthScale = mix(1.15, 0.75, depth);
@@ -144,5 +157,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outCol);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(influence, clock, 0.0, -201.5));
 }

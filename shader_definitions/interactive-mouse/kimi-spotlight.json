@@ -2,14 +2,15 @@
   "id": "kimi-spotlight",
   "name": "Kimi Spotlight",
   "url": "shaders/kimi_spotlight.wgsl",
-  "description": "Flashlight effect that reveals full color under the beam while surroundings are desaturated and darkened. Audio-reactive spotlight size pulses with bass.",
+  "description": "Flashlight effect that reveals full color under the beam while surroundings are desaturated and darkened. Audio-reactive spotlight size pulses with bass. A swept beam leaves a fading afterimage of what it lit, and the dark surround takes on a cool rod-vision cast.",
   "features": [
     "mouse-driven",
     "interactive",
     "spotlight",
     "reveal",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

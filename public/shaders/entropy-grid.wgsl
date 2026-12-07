@@ -3,9 +3,11 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, audio-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-05-23, 2026-10-31
-//  Ideas: cell-locked sample; grid-boundary cracks
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-23, 2026-10-31, 2026-12-07
+//  Ideas: cell-locked sample; grid-boundary cracks; entropy relaxation wake; staggered re-crystallisation
+//  A packing: state — r = held disorder (pointer influence, real-time relaxation), g = b = 0,
+//             a = -222 - 0.99*fract(t/8) (band (-223,-222] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -107,8 +109,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let offset = (vec2<f32>(warp, warp * PHI) * 0.12 + vec2<f32>(cellRidge) * 0.08 * reactiveChaos + attr * 0.06 * attrStrength) * (1.0 + bass);
 
-    var influence = smoothstep(radius, radius * 0.3, dist);
-    influence = select(influence, 1.0 - influence, invert);
+    var influenceNow = smoothstep(radius, radius * 0.3, dist);
+    influenceNow = select(influenceNow, 1.0 - influenceNow, invert);
+
+    // ── Idea 3: entropy relaxation wake ─────────────────────────────
+    // Disorder the pointer injects does not vanish the instant it moves on: each texel holds its
+    // disorder (state, never colour) and lets it relax in real time, so cells behind a moving pointer
+    // stay scrambled for a moment and then re-order. Valid only for this file's tag and dt <= 0.5 s.
+    let coordC = vec2<i32>(global_id.xy);
+    let prevS = textureLoad(dataTextureC, coordC, 0);
+    let clock = fract(t / 8.0) * 8.0;
+    let inBand = prevS.a <= -222.0 && prevS.a > -223.0;
+    let prevClock = clamp(-222.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    // ── Idea 4: staggered re-crystallisation ────────────────────────
+    // Order returns grain by grain: every cell relaxes at its own rate and snaps back once its held
+    // disorder is nearly gone, so cells pop back into place in a random order rather than one fade.
+    let tauCell = mix(0.12, 0.40, hash21(gridUV + vec2<f32>(7.31, 2.17)));
+    var relaxed = clamp(prevS.r, 0.0, 1.0) * exp(-dtS / tauCell);
+    relaxed = select(0.0, relaxed, inBand && dtS <= 0.5 && relaxed > 0.04);
+    let influence = max(influenceNow, relaxed);
 
     // ── Idea 1: cell-locked sample ──────────────────────────────────
     // Chaos 0 keeps the continuous warp. As chaos rises inside the
@@ -133,6 +153,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), finalColor);
-    textureStore(dataTextureA, global_id.xy, finalColor);
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(influence, 0.0, 0.0, -222.0 - 0.99 * (clock / 8.0)));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

@@ -2,7 +2,7 @@
   "id": "bismuth-crystallizer",
   "name": "Bismuth Crystallizer",
   "url": "shaders/bismuth-crystallizer.wgsl",
-  "description": "Generates geometric hopper crystal patterns with physical light transmission. Simulates bismuth crystals with thin-film interference iridescence, metallic Fresnel reflection, and oxide layer transmission.",
+  "description": "Generates geometric hopper crystal patterns with physical light transmission. Simulates bismuth crystals with thin-film interference iridescence, metallic Fresnel reflection, and oxide layer transmission. As the crystal turns or is dragged, metal bared behind each terrace lip flashes a fresh straw-gold oxide that fades as the film thickens, and fine growth bands run across each hopper face.",
   "params": [
     {
       "id": "steps",
@@ -42,7 +42,8 @@
     "alpha-transmission",
     "iridescence",
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "tags": [
     "crystal",

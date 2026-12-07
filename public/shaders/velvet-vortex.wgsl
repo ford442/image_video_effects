@@ -4,9 +4,10 @@
 //  Features: mouse-driven, vortex, velvet, audio-swirl, depth-pile, light-absorb, tactile-motion,
 //            click-shockwave, spring-glide, per-arm-spectrum
 //  Complexity: Medium
-//  Upgraded: 2026-10-26
-//  Ideas: nap sheen along the swirl tangent; speed-thinned radius (§12.2C)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-26, 2026-12-07
+//  Ideas: nap sheen along the swirl tangent; speed-thinned radius (§12.2C); crushed-pile track
+//  A packing: state — r = held pile crush (0..1), g = 0, b = 0, a = -208 - 0.99*fract(t/8) (band (-209,-208] tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -134,11 +135,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let nap = pow(clamp(across, 0.0, 1.0), 2.5) * softFactor * smoothstep(0.0, 0.02, dist);
     finalColor = finalColor * (1.0 - (1.0 - across) * softFactor * 0.35) + vec3<f32>(0.42, 0.28, 0.48) * nap * 0.22;
     finalColor = aces(max(finalColor, vec3<f32>(0.0)));
-    let alpha = clamp(baseColor.a * 0.45 + softFactor * 0.35 + nap * 0.2 + bass * 0.06, 0.08, 1.0);
-    let depthOut = clamp(textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r + softFactor * 0.05, 0.0, 1.0);
-    let finalPixel = vec4<f32>(finalColor, alpha);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), finalPixel);
+    // ── Idea 3: crushed-pile track ─────────────────────────────────
+    // Pile laid down by the vortex stays flat for a moment after the swirl
+    // moves on (or the pulse contracts), showing a lighter, cooler shading
+    // mark that recovers in real time (tau 0.3 s). A holds the crush as
+    // state; only the deficit (held - now) is drawn, after ACES.
+    let coord = vec2<i32>(global_id.xy);
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -208.0 && prevS.a > -209.0;
+    let prevClock = clamp(-208.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let crushNow = clamp(softFactor, 0.0, 1.0);
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.3), inBand && dtS <= 0.5);
+    let crushHeld = max(crushNow, decayed);
+    let track = clamp(crushHeld - crushNow, 0.0, 1.0);
+    let laidPile = clamp(finalColor * vec3<f32>(0.92, 0.9, 1.0) + vec3<f32>(0.15, 0.12, 0.19), vec3<f32>(0.0), vec3<f32>(1.0));
+    let trackColor = mix(finalColor, laidPile, track * 0.85);
+    let alpha = clamp(baseColor.a * 0.45 + softFactor * 0.35 + nap * 0.2 + bass * 0.06, 0.08, 1.0);
+    // Reuses the depth fetched above (same texel, same sampler).
+    let depthOut = clamp(depth + softFactor * 0.05, 0.0, 1.0);
+    let finalPixel = vec4<f32>(trackColor, alpha);
+
+    textureStore(writeTexture, coord, finalPixel);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), finalPixel);
+    textureStore(dataTextureA, coord, vec4<f32>(crushHeld, 0.0, 0.0, -208.0 - 0.99 * (clock / 8.0)));
 }

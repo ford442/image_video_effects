@@ -4,9 +4,11 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-05-30
-//  Upgraded: 2026-11-01
-//  Ideas: Beer-Lambert pillar (§12.2F); ionization rim
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: Beer-Lambert pillar (§12.2F); ionization rim; flare stars; recombination afterglow
+//  A packing: state — r = held ionization (Hα emission + flare-halo ionization), g = b = 0,
+//             a = -191 - 0.99*fract(t/8) (band (-192,-191] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = display RGBA (HEAD colour + recombination deficit), alpha = luma coverage.
 //  Clouds of stellar nursery gas lit from within: emission nebula
 //  colours, dark absorption pillars, and nascent star sparkle.
 //  Bass swells the pillars, treble ignites proto-star flares.
@@ -75,6 +77,25 @@ fn starField(uv: vec2<f32>, density: f32, treble: f32) -> f32 {
   return exp(-d * d / (size * size)) * (0.4 + h.y * 0.6);
 }
 
+// ── Idea 3 helper: flare stars — a quarter of the proto-stars are UV-Ceti-type flare stars: every ~3 s at their own
+// phase they brighten with a fast rise and an exponential decay (tau 0.15 s) and briefly ionize a small halo of gas.
+// Returns (core flare, halo ionization) for this cell; same cell layout as starField().
+fn flareStar(uv: vec2<f32>, density: f32, t: f32) -> vec2<f32> {
+  let cell = floor(uv * density);
+  let local = fract(uv * density);
+  let k = hash21(cell + vec2<f32>(7.3, 1.9));
+  if (k > 0.25) { return vec2<f32>(0.0); }
+  let h = hash22(cell);
+  let starPos = h * 0.8 + 0.1;
+  let d = length(local - starPos);
+  let phase = fract(t / 3.0 + k * 4.0) * 3.0;
+  let curve = smoothstep(0.0, 0.05, phase) * exp(-max(phase - 0.05, 0.0) / 0.15);
+  let edgeWin = smoothstep(0.0, 0.2, min(min(local.x, local.y), min(1.0 - local.x, 1.0 - local.y)));
+  let core = exp(-d * d / (0.05 * 0.05));
+  let halo = exp(-d * d / (0.24 * 0.24)) * edgeWin;
+  return vec2<f32>(core, halo) * curve;
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let a = 2.51;
   let b = 0.03;
@@ -135,6 +156,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let stars = starField(uv, starDens, treble);
   col += vec3<f32>(1.0, 0.95, 0.85) * stars * (1.0 + treble * 0.5);
 
+  // ── Idea 3: flare stars — white-hot flare on the star, Hα-pink ionization halo in the surrounding gas
+  let flare = flareStar(uv, starDens, t);
+  col += vec3<f32>(1.0, 0.92, 0.85) * flare.x * 1.6 + vec3<f32>(0.9, 0.22, 0.35) * flare.y * 0.35 * emission;
+
   // Deep space background
   let bgStars = starField(uv * 3.7 + vec2<f32>(13.3, 7.1), 20.0, 0.0) * 0.15;
   let spaceCol = vec3<f32>(0.01, 0.01, 0.04);
@@ -146,7 +171,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let depth = clamp(gas * 0.7 + 0.1, 0.0, 1.0);
 
   let finalColor = vec4<f32>(acesToneMap(col * 1.1), alpha);
-  textureStore(writeTexture,      coord, finalColor);
+
+  // ── Idea 4: recombination afterglow — ionized hydrogen keeps glowing in Hα while it recombines, longer than the
+  // ionizing flash. Held ionization decays in real time (tau 0.5 s, valid only for this file's tag and dt <= 0.5 s);
+  // only the deficit (held - now) is drawn, mixed toward Hα crimson in display space after ACES, on writeTexture only.
+  let ionNow = clamp(halpha * exp(-tau) * emission * 0.5 + flare.y * 1.5, 0.0, 2.0);
+  let clock = fract(t / 8.0) * 8.0;
+  let prevIon = textureLoad(dataTextureC, coord, 0);
+  let ionInBand = prevIon.a <= -191.0 && prevIon.a > -192.0;
+  let prevClock = clamp(-191.0 - prevIon.a, 0.0, 0.99) / 0.99 * 8.0;
+  let ionDt = fract((clock - prevClock) / 8.0) * 8.0;
+  let ionPrev = select(0.0, clamp(prevIon.r, 0.0, 2.0) * exp(-ionDt / 0.5), ionInBand && ionDt <= 0.5);
+  let heldIon = max(ionNow, ionPrev);
+  let recomb = clamp(heldIon - ionNow, 0.0, 1.0) * 0.9;
+  let glowRGB = mix(finalColor.rgb, vec3<f32>(0.85, 0.12, 0.22), recomb);
+
+  textureStore(writeTexture,      coord, vec4<f32>(glowRGB, alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA,      coord, finalColor);
+  textureStore(dataTextureA,      coord, vec4<f32>(heldIon, 0.0, 0.0, -191.0 - 0.99 * (clock / 8.0)));
 }

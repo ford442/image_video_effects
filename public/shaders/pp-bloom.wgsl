@@ -3,9 +3,11 @@
 //  Category: post-processing
 //  Features: audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-06, 2026-10-31
-//  Ideas: hue-preserving bright extract; horizontal anamorphic streak; energy-conserving composite (§12.2F); Cauchy fringe on the streak (§12.2F)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-06, 2026-10-31, 2026-12-07
+//  Ideas: hue-preserving bright extract; horizontal anamorphic streak; energy-conserving composite (§12.2F); Cauchy fringe on the streak (§12.2F); vidicon comet-tail lag
+//  A packing: state — rgb = held display-space bloom (acesToneMap of the bloom spread, 0..1), a = -206 - 0.99*fract(t/8)
+//             (band (-207,-206] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGB + translucency alpha (HEAD).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -136,10 +138,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let display = acesToneMap(hdr);
   let bloomLuma = luma(blurred + streak * streakMix);
   let alpha = clamp(original.a * 0.5 + bloomLuma * 0.8, 0.0, 1.0);
-  let outCol = vec4<f32>(display, alpha);
+
+  // ── Idea 5: vidicon comet-tail lag ──────────────────────────────
+  // A camera tube's photoconductor discharges slowly: a highlight that moves or dims leaves a decaying tail of its own
+  // glow. A holds the display-space bloom as state; it cools in real time (tau 0.18 s) and only the deficit
+  // (held - now) is drawn, after ACES. A still photo keeps a constant bloom, so it never smears.
+  let bloomNow = acesToneMap(spread);
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let clock = fract(u.config.x / 8.0) * 8.0;
+  let inBand = prevS.a <= -206.0 && prevS.a > -207.0;
+  let prevClock = clamp(-206.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let keep = select(0.0, exp(-dtS / 0.18), inBand && dtS <= 0.5);
+  let held = max(bloomNow, clamp(prevS.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * keep);
+  let tail = (held - bloomNow) * 0.35;
+  let outCol = vec4<f32>(min(display + tail, vec3<f32>(1.0)), alpha);
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, outCol);
-  textureStore(dataTextureA, coord, outCol);
+  textureStore(dataTextureA, coord, vec4<f32>(held, -206.0 - 0.99 * (clock / 8.0)));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

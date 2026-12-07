@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, paper-fold, mountain-valley, chromatic-edge, semantic-alpha, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-27
-//  Ideas: Kawasaki buckle; sheet print-through; valley sink and mountain ridge; cast shadow on the open half
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: Kawasaki buckle; sheet print-through; valley sink and mountain ridge; cast shadow on the open half; crease memory
+//  A packing: state — r = held crease mask, g = b = 0, a = -212 - 0.99*fract(t/8) (band (-213,-212] tag + frame clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGB + semantic alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -135,9 +136,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   finalColor = acesToneMap(finalColor * (1.0 + bass * 0.15));
 
+  // ── Idea 5: crease memory — scored paper remembers where it was folded. The crease mask is held as state
+  // (never colour) and relaxes in real time (tau 0.15 s); only the deficit (held - now) is drawn, after ACES, as a
+  // faint score line where the crease just was: dark for a valley, light for a mountain. A still fold adds nothing.
+  let coord = vec2<i32>(global_id.xy);
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let clock = fract(u.config.x / 8.0) * 8.0;
+  let inBand = prevS.a <= -212.0 && prevS.a > -213.0;
+  let prevClock = clamp(-212.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.15), inBand && dtS <= 0.5);
+  let heldCrease = max(creaseMask, decayed);
+  let scoreLine = clamp(heldCrease - creaseMask, 0.0, 1.0);
+  if (scoreLine > 0.001) {
+    let scoreTone = select(vec3<f32>(0.80, 0.74, 0.60), vec3<f32>(0.0), mountainValley);
+    finalColor = mix(finalColor, scoreTone, scoreLine * 0.22);
+  }
+
   let semantic_alpha = clamp(abs(dihedral) * foldAlpha * (0.5 + depth * 0.5), 0.2, 0.98);
 
-  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, semantic_alpha));
-  textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, semantic_alpha));
+  textureStore(writeTexture, coord, vec4<f32>(finalColor, semantic_alpha));
+  textureStore(dataTextureA, coord, vec4<f32>(heldCrease, 0.0, 0.0, -212.0 - 0.99 * (clock / 8.0)));
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth * layerOrder, 0.0, 0.0, 0.0));
 }

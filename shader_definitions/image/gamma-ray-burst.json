@@ -8,9 +8,10 @@
     "click-reactive",
     "audio-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
-  "description": "Stylized relativistic-jet visualization with bounded Doppler beaming, synchrotron-inspired emission, magnetic spirals, localized click bursts, chromatic aberration, and ACES tone mapping.",
+  "description": "Stylized relativistic-jet visualization with bounded Doppler beaming, synchrotron-inspired emission, magnetic spirals, localized click bursts, chromatic aberration, and ACES tone mapping. Moving emission leaves a fading afterglow that reddens as it cools, and the receding counter-jet is dimmer than the approaching lobe.",
   "params": [
     {
       "id": "intensity",

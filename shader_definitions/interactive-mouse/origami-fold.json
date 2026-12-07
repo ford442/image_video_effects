@@ -3,7 +3,7 @@
   "name": "Origami Fold",
   "category": "interactive-mouse",
   "url": "shaders/origami-fold.wgsl",
-  "description": "One crease through the pointer, mountain or valley. Valley creases sink and mountain creases catch a ridge light, and the open half takes a short cast shadow beside the fold.",
+  "description": "One crease through the pointer, mountain or valley. Valley creases sink and mountain creases catch a ridge light, and the open half takes a short cast shadow beside the fold. The paper remembers its creases: a moving fold leaves a faint score line that relaxes back as it goes.",
   "params": [
     {
       "id": "foldSpeed",
@@ -48,7 +48,8 @@
     "depth-aware",
     "semantic-alpha",
     "chromatic-edge",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "origami",

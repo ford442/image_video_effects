@@ -3,7 +3,7 @@
   "name": "Plastic Bricks",
   "category": "image",
   "url": "shaders/plastic-bricks.wgsl",
-  "description": "LEGO-style plastic bricks with microfacet BRDF, ambient occlusion in stud cavities, fingerprint smudges, and subsurface scattering. Bass drives assembly animation, mouse deconstructs bricks, depth controls stud perspective.",
+  "description": "LEGO-style plastic bricks with microfacet BRDF, ambient occlusion in stud cavities, fingerprint smudges, and subsurface scattering. Bass drives assembly animation, mouse deconstructs bricks, depth controls stud perspective. Bricks knocked loose by the pointer click back into place with a short lag, their seams closing behind the hand, and each stud casts a small soft shadow.",
   "params": [
     {
       "id": "density",
@@ -38,7 +38,8 @@
     "mouse-driven",
     "audio-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "plastic",

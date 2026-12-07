@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, chromatic-aberration, magnetic, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-27
-//  Ideas: dipole return path for the filings; filing density tracks |B|
-//  A packing: ACES display RGBA (C unread)
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: dipole return path for the filings; filing density tracks |B|; remanent filing trail; painted pole ends
+//  A packing: state — r = held filing intensity, g = 0, b = 0, a = -193 - 0.99*fract(t/8) (band (-194,-193] tag +
+//             frame clock). C (previous A) is read at the same texel. writeTexture = ACES display RGB + divergence alpha.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -133,7 +134,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Filings only appear inside the field's reach, brightest where it is strong.
     let filingMask = field * smoothstep(0.0, 0.15, strength);
     let filingColor = vec3<f32>(0.55, 0.6, 0.7); // cold iron sheen
-    outColor = outColor + filingColor * filing * filingMask * 0.7;
+    // ── Idea 5: painted pole ends ───────────────────────────────────
+    // A classroom bar magnet is painted red at N and blue at S. Filings
+    // that run off each end pick up that end's paint as a relative tint,
+    // so the sheen stays neutral on the waist of the bar.
+    let poleSide = clamp(mdot, -1.0, 1.0) * smoothstep(0.02, 0.12, dist);
+    let poleTint = vec3<f32>(0.16, -0.04, -0.12) * max(poleSide, 0.0) + vec3<f32>(-0.12, -0.02, 0.16) * max(-poleSide, 0.0);
+    let filingNow = filing * filingMask;
+    outColor = outColor + (filingColor + poleTint) * filingNow * 0.7;
 
     // Idea 3: semantic alpha from channel divergence — alpha now encodes how
     // far the R/G/B sample taps have actually separated (the magnet's local
@@ -141,9 +149,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let divergence = (length(realOffsetR - realOffsetG) + length(realOffsetG - realOffsetB) + length(realOffsetR - realOffsetB)) / 3.0;
     let alpha = clamp(divergence * 12.0 + filingMask * 0.3, 0.0, 1.0);
 
-    let display = aces_tonemap(max(outColor, vec3<f32>(0.0)));
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
+    var display = aces_tonemap(max(outColor, vec3<f32>(0.0)));
+
+    // ── Idea 4: remanent filing trail ───────────────────────────────
+    // Iron keeps a little magnetisation after the field moves on: the
+    // filings the magnet combed up linger and relax (tau 0.25 s, real
+    // time) instead of vanishing. Held intensity lives in A.r; only the
+    // deficit (held - now) is drawn, after ACES, so the photo never smears.
+    let coord = vec2<i32>(global_id.xy);
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(u.config.x / 8.0) * 8.0;
+    let inBand = prevS.a <= -193.0 && prevS.a > -194.0;
+    let prevClock = clamp(-193.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.25), validS);
+    let held = max(filingNow, decayed);
+    let remanent = clamp(held - filingNow, 0.0, 1.0);
+    display = min(display + filingColor * remanent * 0.4, vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(display, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(held, 0.0, 0.0, -193.0 - 0.99 * (clock / 8.0)));
 
     // Pass depth
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

@@ -4,9 +4,10 @@
 //  Features: advanced-convolution, rgba32float-exploiting, depth-aware, mouse-driven
 //  Convolution Type: guided-filter
 //  Complexity: High
-//  Upgraded: 2026-09-08, 2026-11-15
-//  Ideas: joint luma range on the depth guide; photo-edge hold when depth misses; spatial Gaussian window; variance-scaled epsilon; anti-halo clamp (§12.2A)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-11-15, 2026-12-07
+//  Ideas: joint luma range on the depth guide; photo-edge hold when depth misses; spatial Gaussian window; variance-scaled epsilon; anti-halo clamp (§12.2A); rack-focus pull with focus breathing; focus peaking
+//  A packing: state — every texel = (focus point x, y, 0, -210 - 0.99*fract(t/8)) (band (-211,-210] tag + clock).
+//             C is read at texel (0,0) only (uniform state). writeTexture = ACES display RGB + confidence alpha.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  RGBA32FLOAT EXPLOITATION:
@@ -37,13 +38,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let res = u.config.zw;
     if (f32(global_id.x) >= res.x || f32(global_id.y) >= res.y) { return; }
     
-    let uv = (vec2<f32>(global_id.xy) + 0.5) / res;
     let pixelSize = 1.0 / res;
     let time = u.config.x;
     let bass = plasmaBuffer[0].x;
     let mids = plasmaBuffer[0].y;
-    let mousePos = u.zoom_config.yz;
+    let pointer = u.zoom_config.yz;
     let mouseDown = u.zoom_config.w;
+    let pixel = vec2<i32>(global_id.xy);
+
+    // ── Idea 4: rack-focus pull with focus breathing — a focus pull is not instant: the plane of focus is racked to
+    // the pointer by a servo with an exact first-order lag (tau 0.15 s; uniform state, read from one C texel, accepted
+    // only with this file's tag and 0 < dt <= 0.5 s, otherwise it snaps). While the pull travels between depths the
+    // lens "breathes": magnification shifts with the depth still to cover, and settles back to 1 as focus lands.
+    let prevS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -210.0 && prevS.a > -211.0;
+    let prevClock = clamp(-210.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let prevFocus = select(pointer, clamp(prevS.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), validS);
+    let mousePos = select(pointer, pointer + (prevFocus - pointer) * exp(-dtS / 0.15), validS);
+    let depthToGo = textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(pointer, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r
+        - textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(mousePos, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let breath = clamp(1.0 + depthToGo * 0.15, 0.96, 1.04);
+    let uvRaw = (vec2<f32>(global_id.xy) + 0.5) / res;
+    let uv = select(uvRaw, vec2<f32>(0.5) + (uvRaw - vec2<f32>(0.5)) / breath, breath != 1.0);
     
     // Parameters
     let radiusBase = i32(mix(2.0, 8.0, u.zoom_params.x) * (1.0 + bass * 0.25));
@@ -76,7 +95,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     
     let original = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
     let centerLuma = dot(original.rgb, vec3<f32>(0.299, 0.587, 0.114));
-    let pixel = vec2<i32>(global_id.xy);
 
     var sumGuide = 0.0;
     var sumInput = vec3<f32>(0.0);
@@ -136,9 +154,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let keepPhoto = smoothstep(0.02, 0.14, abs(lumaN - centerLuma) - abs(depthN - guide));
     let mixed = mix(finalResult, original.rgb, keepPhoto * 0.5);
     let mapped = acesToneMap(mixed * (1.0 + mids * 0.2));
+    // ── Idea 5: focus peaking — a viewfinder outlines in-focus edges: inside the (racked) aperture the vertical luma step
+    // already fetched above lights a faint warm-white edge, after ACES, on writeTexture only.
+    let lumaE = dot(textureSampleLevel(readTexture, u_sampler, clamp(uv + vec2<f32>(pixelSize.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+    let edgeStep = length(vec2<f32>(lumaE - centerLuma, lumaN - centerLuma));
+    let peak = smoothstep(0.03, 0.12, edgeStep) * smoothstep(0.12, 0.4, mouseFactor);
+    let peaked = mix(mapped, vec3<f32>(1.0, 0.93, 0.82), peak * 0.25);
     let alpha = clamp(confidence + original.a * 0.2, 0.0, 1.0);
-    let packed = vec4<f32>(mapped, alpha);
-    textureStore(writeTexture, pixel, packed);
-    textureStore(dataTextureA, pixel, packed);
+    textureStore(writeTexture, pixel, vec4<f32>(peaked, alpha));
+    textureStore(dataTextureA, pixel, vec4<f32>(mousePos, 0.0, -210.0 - 0.99 * (clock / 8.0)));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

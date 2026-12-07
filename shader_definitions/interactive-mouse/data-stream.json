@@ -2,7 +2,7 @@
   "id": "data-stream",
   "name": "Digital Stream",
   "url": "shaders/data-stream.wgsl",
-  "description": "Falling matrix strips. Each cell is brightest at its leading edge, and Turbulence drops whole columns for a moment.",
+  "description": "Falling matrix strips. Each cell is brightest at its leading edge, and Turbulence drops whole columns for a moment. The glyphs are phosphor: bright runs leave short fading tails as they fall, and lit characters burn white at the head before they fade.",
   "workgroup_size": [
     16,
     16,
@@ -50,7 +50,8 @@
     "click-reactive",
     "held-drag",
     "spring-cursor",
-    "aces-tone-map"
+    "aces-tone-map",
+    "temporal"
   ],
   "tags": [
     "digital",

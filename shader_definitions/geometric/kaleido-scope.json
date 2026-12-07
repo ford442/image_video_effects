@@ -3,11 +3,12 @@
   "name": "Kaleido-Scope",
   "category": "geometric",
   "url": "shaders/kaleido-scope.wgsl",
-  "description": "Hyperbolic Poincaré-disk tessellation kaleidoscope with animated morphing between symmetry types, iridescent metallic boundaries, HDR specular vertices, and depth-driven stereoscopic chromatic aberration. Mirrors lose light per bounce; the object cell tumbles.",
+  "description": "Hyperbolic Poincaré-disk tessellation kaleidoscope with animated morphing between symmetry types, iridescent metallic boundaries, HDR specular vertices, and depth-driven stereoscopic chromatic aberration. Mirrors lose light per bounce; the object cell tumbles. Glints off the turning mirrors leave brief warm streaks, and specks of dust in the object cell are mirrored into every wedge.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

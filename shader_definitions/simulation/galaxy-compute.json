@@ -2,7 +2,7 @@
   "id": "galaxy-compute",
   "name": "Galaxy Compute",
   "url": "shaders/galaxy-compute.wgsl",
-  "description": "Volumetric spiral galaxy with logarithmic spiral SDF, procedural nebula clouds, Keplerian orbital mechanics, and stellar particle glow.",
+  "description": "Volumetric spiral galaxy with logarithmic spiral SDF, procedural nebula clouds, Keplerian orbital mechanics, and stellar particle glow. A bass kick flares the core and its light echo sweeps outward across the dust as an expanding ring, and pink star-forming knots dot the arm crests.",
   "params": [
     {
       "id": "gravity",
@@ -39,7 +39,8 @@
     "volumetric",
     "spiral-galaxy",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

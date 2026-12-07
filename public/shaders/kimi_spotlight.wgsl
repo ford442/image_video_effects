@@ -4,9 +4,10 @@
 //  Features: mouse-driven, interactive, spotlight, reveal, audio-reactive, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-05-10
-//  Upgraded: 2026-06-28 (alpha) / 2026-07-30 (Interactivist pass) / 2026-10-31
-//  Ideas: spring-damped beam; click light rings; soft inverse-square inside the gate (§12.2F); Airy rings on the hotspot (§12.2F)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-06-28 (alpha) / 2026-07-30 (Interactivist pass) / 2026-10-31, 2026-12-07
+//  Ideas: spring-damped beam; click light rings; soft inverse-square inside the gate (§12.2F); Airy rings on the hotspot (§12.2F); retinal persistence of the swept beam; Purkinje shift in the dark surround
+//  A packing: STATE (heldBeam, 0, 0, tagclock); texel (0,0) = (springPos.xy, 0, tagclock), texel (1,0) = (springVel.xy, 0, tagclock);
+//    tagclock = -176 - 0.99*fract(time/8) (band (-177,-176]); writeTexture keeps ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -42,42 +43,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let aspect = resolution.x / resolution.y;
     let p = vec2<f32>(uv.x * aspect, uv.y);
 
+    // ── History validity: C is last frame's A (tag band (-177,-176] + 8 s clock) ──
+    let tNow8 = fract(time / 8.0);
+    let tagclock = -176.0 - 0.99 * tNow8;
+    let cSpring0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let cSpring1 = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+    let tagPos = -176.0 - cSpring0.a;
+    let tagOk = (tagPos >= 0.0) && (tagPos < 0.995) && (abs(cSpring1.a - cSpring0.a) < 1e-4);
+    let stepDt = fract(tNow8 - tagPos / 0.99) * 8.0;
+    let springOk = tagOk && (stepDt <= 0.5);
+
     // ── Critically-damped spring: beam glides toward the cursor ──────
-    // extraBuffer map (persistent state lives in [133..255] ONLY):
-    //   [133..134] = spring position (uv), [135..136] = spring velocity,
-    //   [137] = last time, [138] = init flag. [0..4] reserved,
-    //   [5..132] engine FFT bins - untouched.
-    let hasState = (arrayLength(&extraBuffer) > 138u);
-    var spotCenter = vec2<f32>(0.5, 0.5);
-    if (hasState) {
-        if (extraBuffer[138] > 0.5) {
-            spotCenter = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-        }
-    }
-    let isWriter = ((global_id.x == 0u) && (global_id.y == 0u));
-    if (isWriter && hasState) {
-        let lastTime = extraBuffer[137];
-        let dt = clamp(time - lastTime, 0.0, 0.1);
-        var sPos = spotCenter;
-        var sVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-        if (extraBuffer[138] < 0.5) {
-            sVel = vec2<f32>(0.0, 0.0);
-        }
-        // Negative mouse sentinel = cursor inactive: glide back to center.
-        let springTarget = select(mouse, vec2<f32>(0.5, 0.5), mouse.x < 0.0);
+    // RESCUE: HEAD kept this state in extraBuffer[133..138], which the engine zeroes every frame and
+    // thread (0,0) rewrote mid-dispatch (torn, run-to-run different beam). The state now lives in
+    // C texels (0,0)/(1,0); every thread integrates the same previous-frame value (k = 36, c = 12).
+    // Negative mouse sentinel = cursor inactive: glide back to center.
+    let springTarget = select(mouse, vec2<f32>(0.5, 0.5), mouse.x < 0.0);
+    var sPos = springTarget;
+    var sVel = vec2<f32>(0.0, 0.0);
+    if (springOk) {
+        let dt = clamp(stepDt, 0.0, 0.1);
+        sPos = cSpring0.xy;
+        sVel = cSpring1.xy;
         // Critical damping: c = 2 * sqrt(k) = 12 for k = 36.
-        let stiffness = 36.0;
-        let damping = 12.0;
-        let accel = (springTarget - sPos) * stiffness - sVel * damping;
-        sVel = sVel + accel * dt;
-        sPos = sPos + sVel * dt;
-        extraBuffer[133] = sPos.x;
-        extraBuffer[134] = sPos.y;
-        extraBuffer[135] = sVel.x;
-        extraBuffer[136] = sVel.y;
-        extraBuffer[137] = time;
-        extraBuffer[138] = 1.0;
+        let accel = (springTarget - sPos) * 36.0 - sVel * 12.0;
+        sVel = clamp(sVel + accel * dt, vec2<f32>(-20.0), vec2<f32>(20.0));
+        sPos = clamp(sPos + sVel * dt, vec2<f32>(-0.5), vec2<f32>(1.5));
     }
+    let spotCenter = sPos;
 
     let mousePos = vec2<f32>(spotCenter.x * aspect, spotCenter.y);
 
@@ -103,7 +96,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let original = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
 
     let gray = dot(original.rgb, vec3<f32>(0.299, 0.587, 0.114));
-    let desaturated = vec3<f32>(gray) * 0.3;
+    // ── Idea 4: Purkinje shift in the dark surround ─────────────────
+    // Outside the beam the eye is on rods: reds sink first, blue-greens hold, the dark reads cool.
+    let scotopic = dot(original.rgb, vec3<f32>(0.10, 0.50, 0.40));
+    let desaturated = vec3<f32>(mix(gray, scotopic, 0.6)) * vec3<f32>(0.90, 0.97, 1.10) * 0.3;
 
     let luminance = dot(original.rgb, vec3<f32>(0.299, 0.587, 0.114));
     let saturated = mix(vec3<f32>(luminance), original.rgb, saturationBoost);
@@ -127,7 +123,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Rings locally lift the desaturated darkness (flash-reveal), while the
     // desaturate-outside / saturate-inside mix structure stays intact.
-    let reveal = clamp(spotBody + clickPulse + ringGlow * 0.85, 0.0, 1.0);
+    // ── Idea 3: retinal persistence of the swept beam (C read) ──────
+    // The eye keeps what the beam just lit: held coverage decays in real time (tau 0.3 s) and
+    // only its deficit re-reveals the live photo, so a still beam is unchanged and nothing smears.
+    let isState = (global_id.y == 0u) && (global_id.x < 2u);
+    let cPrev = textureLoad(dataTextureC, coords, 0);
+    let heldPrev = select(0.0, clamp(cPrev.r, 0.0, 1.0), springOk && !isState && (abs(cPrev.a - cSpring0.a) < 1e-4));
+    let heldBeam = max(spotBody, heldPrev * exp(-stepDt / 0.3));
+    let afterglow = (heldBeam - spotBody) * 0.6;
+    let reveal = clamp(spotBody + clickPulse + ringGlow * 0.85 + afterglow, 0.0, 1.0);
     var color = mix(desaturated * edgeDarkness, saturated, reveal);
     color = color + vec3<f32>(0.9, 0.95, 1.0) * ringGlow * 0.15;
 
@@ -157,6 +161,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let depthIn = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     let depth = clamp(depthIn + spotlight * 0.05, 0.0, 1.0);
     textureStore(writeTexture, coords, finalRGBA);
-    textureStore(dataTextureA, global_id.xy, finalRGBA);
+    var stateA = vec4<f32>(heldBeam, 0.0, 0.0, tagclock);
+    if (isState) {
+        stateA = select(vec4<f32>(sPos, 0.0, tagclock), vec4<f32>(sVel, 0.0, tagclock), global_id.x == 1u);
+    }
+    textureStore(dataTextureA, global_id.xy, stateA);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

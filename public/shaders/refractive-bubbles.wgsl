@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-04, 2026-11-20
-//  Ideas: ball-lens core; thin-film wall; contact walls; Snell rim (§12.2F); Airy disc on the specular (§12.2F)
-//  A packing: ACES display RGBA (alpha = transmission inside, edge proximity outside)
+//  Upgraded: 2026-10-04, 2026-11-20, 2026-12-07
+//  Ideas: ball-lens core; thin-film wall; contact walls; Snell rim (§12.2F); Airy disc on the specular (§12.2F); glint streak persistence; ball-lens caustic
+//  A packing: state (r = held glint, g = clock time mod 8 s, b = 0, a = tag -162.5); writeTexture keeps
+//             ACES display RGBA (alpha = transmission inside, edge proximity outside). C = last frame's state.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -51,6 +52,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var hits = 0;
     var hitA = vec2<f32>(0.0);
     var hitB = vec2<f32>(0.0);
+    // Ball-lens caustic accumulator (Idea 5).
+    var caustic = 0.0;
+    let lightXY = normalize(vec2<f32>(-0.5, -0.5));
 
     for (var i = 0; i < count; i++) {
         let fi = f32(i);
@@ -66,6 +70,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let dVec = (uv - bubblePos) * vec2<f32>(aspect, 1.0);
         let d = length(dVec);
         minBubbleDist = min(minBubbleDist, d);
+
+        // ── Idea 5: ball-lens caustic ─────────────────────────────────
+        // A glass sphere focuses the upper-left light into a bright spot on
+        // the scene just past its shadow side (focal distance ~ 1.5 radii).
+        let cDist = length(dVec + lightXY * size * 1.5);
+        let cR = size * 0.32;
+        caustic = caustic + exp(-(cDist * cDist) / (cR * cR));
 
         if (d < size) {
             // Sphere normal approximation
@@ -101,6 +112,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     var color = textureSampleLevel(readTexture, u_sampler, clamp(finalUV, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+    // Specular glint brightness this frame, for Idea 4.
+    var glintNow = 0.0;
 
     if (inBubble) {
         // View direction
@@ -135,6 +148,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let airyX = (1.0 - specBase) * 8.0;
         let ring = airyDisc(airyX) * smoothstep(0.2, 0.75, specBase);
         color = color + vec4<f32>(spec, spec, spec, 0.0) * 0.8 + vec4<f32>(ring, ring, ring, 0.0) * 0.28;
+        glintNow = spec * 0.8;
 
         // Fresnel edge enhancement
         let fresnelEdge = pow(length(bubbleNormal.xy), 3.0);
@@ -154,12 +168,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     } else {
         // Outside bubble — alpha encodes proximity to nearest bubble edge
         let edgeProx = clamp(1.0 - minBubbleDist / max(size, 0.001) * 0.5, 0.0, 1.0) * 0.2 + bass * 0.05;
-        color = vec4<f32>(color.rgb, clamp(edgeProx, 0.0, 1.0));
+        // Idea 5: the caustic lands on the scene outside the glass.
+        let cGain = (0.35 + refrStrength * 1.5) * min(caustic, 1.5);
+        color = vec4<f32>(color.rgb * (1.0 + cGain) + vec3<f32>(1.0, 0.96, 0.85) * cGain * 0.08, clamp(edgeProx, 0.0, 1.0));
     }
 
     color = vec4<f32>(aces(max(color.rgb, vec3<f32>(0.0)) * 0.8), color.a);
+
+    // ── Idea 4: glint streak persistence ─────────────────────────────
+    // The orbiting bubbles' specular glints are the brightest, fastest-moving
+    // parts. Each texel holds the glint it last carried and lets it fade in
+    // real time (τ 0.12 s), so a glint sweeping
+    // past leaves a short cool-white streak behind the bubble. Only the
+    // deficit (held − now) is drawn, after ACES; a still glint adds nothing.
+    let glint = clamp(glintNow, 0.0, 1.0);
+    let prev = textureLoad(dataTextureC, coord, 0);
+    let dt = fract((time - prev.g) / 8.0) * 8.0;
+    let valid = prev.a > -163.0 && prev.a <= -162.0 && dt <= 0.5;
+    let heldPrev = select(0.0, clamp(prev.r, 0.0, 1.0) * exp(-dt / 0.12), valid);
+    let heldGlint = max(glint, heldPrev);
+    let streak = heldGlint - glint;
+    color = vec4<f32>(min(color.rgb + vec3<f32>(0.85, 0.92, 1.0) * streak * 0.7, vec3<f32>(1.0)), color.a);
+
     let depthVal = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeTexture, coord, color);
     textureStore(writeDepthTexture, coord, vec4<f32>(depthVal, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, color);
+    textureStore(dataTextureA, coord, vec4<f32>(heldGlint, fract(time / 8.0) * 8.0, 0.0, -162.5));
 }

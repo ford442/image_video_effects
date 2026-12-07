@@ -4,9 +4,10 @@
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-05-10
-//  Upgraded: 2026-09-06, 2026-11-15
-//  Ideas: hexagonal CoC aperture; specular bloom only in defocus; cat's-eye optical vignetting; Airy ring on defocus specular (§12.2F)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-06, 2026-11-15, 2026-12-07
+//  Ideas: hexagonal CoC aperture; specular bloom only in defocus; cat's-eye optical vignetting; Airy ring on defocus specular (§12.2F); focus-ring rack lag; focus breathing
+//  A packing: state — every texel = (held focal-plane centre, held tilt angle, 0, -217 - 0.99*fract(t/8)) (band (-218,-217]
+//             tag + clock); C is read at texel (0,0) only. writeTexture = ACES display RGBA, alpha = focus confidence.
 //  Chunks From: scheimpflug-coc, aces-tonemap, chromatic-aberration
 // ═══════════════════════════════════════════════════════════════════
 
@@ -50,7 +51,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (global_id.x >= u32(u.config.z) || global_id.y >= u32(u.config.w)) { return; }
 
   let resolution = u.config.zw;
-  let uv = vec2<f32>(global_id.xy) / resolution;
 
   let bass = plasmaBuffer[0].x;
   let mids = plasmaBuffer[0].y;
@@ -60,10 +60,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let strength = u.zoom_params.x * 24.0 * (1.0 + bass * 0.15);
   let focusWidth = u.zoom_params.y * 0.25 + 0.04;
   let saturation = u.zoom_params.z * 2.2 * (1.0 + mids * 0.15);
-  let tiltAngle = (u.zoom_params.w - 0.5) * 1.2 + tiltOsc;
+  let tiltTarget = (u.zoom_params.w - 0.5) * 1.2 + tiltOsc;
 
-  // Mouse positions the focal plane
-  let focusCenter = u.zoom_config.z;
+  // ── Idea 5: focus-ring rack lag — the lens is focused by turning a ring, so the focal plane racks toward the
+  // pointer and settles (first-order, tau 0.15 s, real time) instead of jumping. The plane is uniform state: one texel.
+  let focusTarget = u.zoom_config.z;
+  let time = u.config.x;
+  let prevS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -217.0 && prevS.a > -218.0;
+  let prevClock = clamp(-217.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let keep = select(0.0, exp(-dtS / 0.15), validS);
+  let focusCenter = mix(focusTarget, clamp(prevS.r, -0.5, 1.5), keep);
+  let tiltAngle = mix(tiltTarget, clamp(prevS.g, -1.0, 1.0), keep);
+
+  // ── Idea 6: focus breathing — racking focus changes the lens's magnification a little; the frame scales about the
+  // centre while the focal plane is still travelling, and is exactly HEAD once it has settled.
+  let breathe = 1.0 + clamp((focusTarget - focusCenter) * 0.06, -0.03, 0.03);
+  let uv = vec2<f32>(0.5) + (vec2<f32>(global_id.xy) / resolution - vec2<f32>(0.5)) / breathe;
 
   // Depth controls local blur radius (shallow DOF)
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
@@ -136,5 +152,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), fc);
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), fc);
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(focusCenter, tiltAngle, 0.0, -217.0 - 0.99 * (clock / 8.0)));
 }

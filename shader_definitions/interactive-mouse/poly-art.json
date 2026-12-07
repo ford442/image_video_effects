@@ -2,7 +2,7 @@
   "id": "poly-art",
   "name": "Poly Art",
   "url": "shaders/poly-art.wgsl",
-  "description": "Low-poly Voronoi of the photo. Facets shrink where the picture is busy, the pointer tightens the grid, and the crease facing the light picks up a bevel.",
+  "description": "Low-poly Voronoi of the photo. Facets shrink where the picture is busy, the pointer tightens the grid, and the crease facing the light picks up a bevel. Facets freshly re-cut under the moving pointer flash like new-cleaved crystal and tumble back flat as the glint fades.",
   "params": [
     {
       "id": "size",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

@@ -5,9 +5,10 @@
 //            domain-warp, audio-reactive, aces-tone-map, ign-dither,
 //            depth-aware, chromatic-aberration, fresnel-rim, oklab-mix
 //  Complexity: Medium
-//  Upgraded: 2026-07-12, 2026-11-15
-//  Ideas: thin-film thickness; energy-conserving glow
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-07-12, 2026-11-15, 2026-12-07
+//  Ideas: thin-film thickness; energy-conserving glow; soap-film glow persistence; gravity drainage bands
+//  A packing: state — rgb = held film-glow light (0..1, per channel), a = -216 - 0.99*fract(t/8) (band (-217,-216] tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA (+ glow deficit), alpha as before.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -113,7 +114,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     );
     let warped = uv * fbmScale + 4.0 * q + vec2<f32>(time * 0.05);
     let noise = fbm(warped, octaves);
-    let thicknessNm = 160.0 + noise * 640.0 + time * shiftSpeed * 48.0;
+    // ── Idea 4: gravity drainage bands — a vertical film drains, so it is thicker toward the bottom and the
+    // interference colours stack in horizontal bands.
+    let drainNm = uv.y * uv.y * 24.0;
+    let thicknessNm = 160.0 + noise * 640.0 + time * shiftSpeed * 48.0 + drainNm;
     let cosT = clamp(0.25 + noise * 0.75, 0.08, 1.0);
     let ird = thinFilm(thicknessNm, cosT);
     let glowLayer = ird * noise * noise;
@@ -130,12 +134,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let paid = ca * (1.0 - spent);
     var outRGB = oklabMix(paid, paid + glow + rim, glowMix);
     outRGB = acesToneMap(max(outRGB, vec3<f32>(0.0)));
+    // ── Idea 3: soap-film glow persistence — the film's interference light is the emissive layer: where a bright fringe
+    // has just drifted or a bass pump has just released, it keeps glowing in its own colour and fades in real time
+    // (tau 0.4 s). Only the deficit (held - now) is drawn, after ACES; the photo is never stored, so nothing smears.
+    let lightNow = clamp(ird * noise * glowMix * 2.0 * (1.0 + bass * 0.5) * depthFog, vec3<f32>(0.0), vec3<f32>(1.0));
+    let prevS = textureLoad(dataTextureC, pixel, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -216.0 && prevS.a > -217.0;
+    let prevClock = clamp(-216.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let decayed = select(vec3<f32>(0.0), clamp(prevS.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * exp(-dtS / 0.4), validS);
+    let held = max(lightNow, decayed);
+    outRGB = min(outRGB + min(held - lightNow, vec3<f32>(0.12)) * 0.5, vec3<f32>(1.0));
     outRGB += (ign(vec2<f32>(global_id.xy)) - 0.5) / 255.0;
 
     let energy = length(glow) * 0.5;
     let alpha = clamp(src.a + energy * (1.0 - depth * 0.3), 0.0, 1.0);
 
     textureStore(writeTexture, pixel, vec4<f32>(outRGB, alpha));
-    textureStore(dataTextureA, pixel, vec4<f32>(outRGB, alpha));
+    textureStore(dataTextureA, pixel, vec4<f32>(held, -216.0 - 0.99 * (clock / 8.0)));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

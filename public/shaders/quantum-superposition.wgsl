@@ -12,11 +12,15 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 //  Mouse-stabilised glitch field; bass collapses the wavefunction
 //  into blocky chaos, mids widen the RGB split.
 //  Features: glitch, block-displacement, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-10
+//  Upgraded: 2026-11-10, 2026-12-07
 //  Ideas: (1) superposed ghost state — glitch blocks show two displaced
 //         eigenstates blended by a per-block interference phase;
 //         (2) decoherence fringe — interference bands ripple the image
 //         along the observation-radius boundary; (3) ACES display.
+//         (4) quantum Zeno trail; (5) interference cross-term
+//  A packing: state — r = held observation (1 − stability), g = b = 0,
+//             a = -190 - 0.99*fract(t/8) (band (-191,-190] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = display RGB + coherence alpha (unchanged).
 // ═══════════════════════════════════════════════════════════════
 
 fn hash13(p: vec3<f32>) -> f32 {
@@ -61,7 +65,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let stability = smoothstep(stabilityRadius, stabilityRadius + 0.2, dist);
 
     // If mouse is offscreen (-1.0), everything is unstable
-    let effectiveStability = select(stability, 1.0, mousePos.x < 0.0);
+    let liveStability = select(stability, 1.0, mousePos.x < 0.0);
+
+    // ── Idea 4: quantum Zeno trail — observation suppresses decoherence, and a region the observer just left stays
+    // collapsed for a moment. Held observation decays in real time (tau 0.35 s); a still pointer gives held == now.
+    let coord = vec2<i32>(global_id.xy);
+    let clock = fract(time / 8.0) * 8.0;
+    let observedNow = 1.0 - liveStability;
+    let prevObs = textureLoad(dataTextureC, coord, 0);
+    let obsInBand = prevObs.a <= -190.0 && prevObs.a > -191.0;
+    let prevClock = clamp(-190.0 - prevObs.a, 0.0, 0.99) / 0.99 * 8.0;
+    let obsDt = fract((clock - prevClock) / 8.0) * 8.0;
+    let heldPrev = select(0.0, clamp(prevObs.r, 0.0, 1.0) * exp(-obsDt / 0.35), obsInBand && obsDt <= 0.5);
+    let heldObservation = max(observedNow, heldPrev);
+    let effectiveStability = 1.0 - heldObservation;
 
     // Chaos time modulation
     let chaosTime = floor(time * chaosSpeed * audioReactivity);
@@ -103,7 +120,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let shift2 = (random2(blockUV.yx + vec2<f32>(chaosTime * 1.37 + 7.0)) - vec2<f32>(0.5)) * 0.1 * effectiveStability;
         let ghost = textureSampleLevel(readTexture, u_sampler, clamp(uv + shift2, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
         let psi = 0.5 + 0.5 * cos(rnd * 6.2831853 + time * chaosSpeed * 0.15);
-        let superposed = mix(vec3<f32>(r, g, b), ghost, psi * 0.5);
+        var superposed = mix(vec3<f32>(r, g, b), ghost, psi * 0.5);
+        // ── Idea 5: interference cross-term — observed intensity of a superposition carries 2*sqrt(w(1-w))*sqrt(I1*I2)*cos(phi),
+        // so the two eigenstates beat bright/dark across each block instead of a plain cross-fade.
+        let wMix = psi * 0.5;
+        let phiBeat = cos(rnd * 12.566 + (uv.x + uv.y) * blockSize * 3.14159);
+        superposed = max(superposed + 0.7 * sqrt(wMix * (1.0 - wMix)) * sqrt(max(vec3<f32>(r, g, b) * ghost, vec3<f32>(0.0))) * phiBeat, vec3<f32>(0.0));
 
         // Occasional color inversion
         if (rnd < 0.2) {
@@ -151,5 +173,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Idea 3: ACES on display RGB.
     let finalRGB = clamp((rawRGB * (2.51 * rawRGB + 0.03)) / (rawRGB * (2.43 * rawRGB + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(finalRGB), outColor.a));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(finalRGB, outColor.a));
+    textureStore(dataTextureA, coord, vec4<f32>(heldObservation, 0.0, 0.0, -190.0 - 0.99 * (clock / 8.0)));
 }
