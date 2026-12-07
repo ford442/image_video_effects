@@ -19,8 +19,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 |---|---|---|
 | gen-aethereal-ferrofluid-chrono-core.wgsl | f1 | forked (retry) |
 | fabric-zipper.wgsl | f1 | forked (retry) |
-| complex-exponent-warp.wgsl | f2 | forked (relaunch) |
-| gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | forked (relaunch) |
+| complex-exponent-warp.wgsl | f2 | fork done (echo of iterated map; phase hue) — awaiting coord review |
+| gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | fork done (sweep phosphor; tip glow) — awaiting coord review |
 | gen-photonic-crystal-brain.wgsl | f3 | forked (relaunch) |
 | gen-crystalline-nebula-weaver-forge.wgsl | f3 | forked (relaunch) |
 | gen-astral-plasma-accretion-forge.wgsl | f4 | forked (relaunch) |
