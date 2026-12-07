@@ -3,9 +3,11 @@
 //  Category: advanced-hybrid
 //  Features: chroma-threads, gabor-texture-analysis, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15, 2026-12-06
-//  Ideas: grain-following nudge; filament core; ply twist on a lit cord; weft weight follows the tone
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-15, 2026-12-06, 2026-12-07
+//  Ideas: grain-following nudge; filament core; ply twist on a lit cord; weft weight follows the tone; string ring-down
+//  A packing: state — r = held row vibration amplitude (row-uniform: every texel of a row stores the same value), g,b = 0,
+//             a = -207 - 0.99*fract(t/8) (band (-208,-207] tag + frame clock). C is read once per row at (0, y).
+//             writeTexture = ACES display RGBA (HEAD).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -80,7 +82,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let distX = uv.x - mousePos.x;
     let vibration = sin(distX * 20.0 + orient * 5.0 - time * 10.0) * exp(-abs(distX) * 5.0);
     let activeAmp = amp * (1.0 + mouseDown * 2.0);
-    let offset = vibration * influence * activeAmp;
+
+    // ── Idea 5: string ring-down ──
+    // The threads are plucked strings: a row the pointer has just left keeps ringing and its vibration dies away with
+    // the string's damping (tau 0.3 s, real time) instead of stopping dead. The amplitude is row-uniform, so A carries it
+    // per row and C is read once per row at (0, y). Geometry only: no colour is reused, so nothing can smear.
+    let ampNow = influence * activeAmp;
+    let prevS = textureLoad(dataTextureC, vec2<i32>(0, i32(gid.y)), 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -207.0 && prevS.a > -208.0;
+    let prevClock = clamp(-207.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let ringKeep = select(0.0, exp(-dtS / 0.3), inBand && dtS <= 0.5);
+    let heldAmp = max(ampNow, clamp(prevS.r, 0.0, 0.6) * ringKeep);
+    let offset = vibration * heldAmp;
 
     let offsetR = offset * (1.0 + split * 10.0);
     let offsetG = offset;
@@ -138,7 +153,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let outColor = vec4<f32>(display, alpha);
 
     textureStore(writeTexture, gid.xy, outColor);
-    textureStore(dataTextureA, gid.xy, outColor);
+    textureStore(dataTextureA, gid.xy, vec4<f32>(heldAmp, 0.0, 0.0, -207.0 - 0.99 * (clock / 8.0)));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(clamp(depth * 0.85 + core * mask * 0.15, 0.0, 1.0), 0.0, 0.0, 0.0));

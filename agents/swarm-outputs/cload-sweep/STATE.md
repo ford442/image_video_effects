@@ -83,3 +83,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 12: f6 pair committed (spec-blue-noise-stipple, plastic-bricks) — coordinator-checked fork report; plastic-bricks re-time; full review pending rest.sh
 - chunk 12: f9 pair committed (interactive-ripple, cross-spec-alpha-spectral-bloom) — coordinator-checked fork report; interactive-ripple re-time; full review pending rest.sh
 - chunk 12: f4 pair committed (conv-guided-filter-depth, parallax-shift) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f2 pair committed (pp-bloom, chroma-threads-gabor) — coordinator-checked fork report; full review pending rest.sh
