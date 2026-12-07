@@ -864,7 +864,7 @@
     "name": "Soft Vignette Bloom",
     "url": "shaders/soft-vignette-bloom.wgsl",
     "category": "post-processing",
-    "description": "Cinematic bloom pyramid, anamorphic streaks and superellipse vignette with lens flare, starburst and hex bokeh. The cursor racks focus to the depth beneath it; highlights gain red film halation and light up smudges of lens dirt. A faint ember of clipping highlights survives in the darkened border, and dispersed lens ghosts of the bright sources mirror across the optical axis.",
+    "description": "Cinematic bloom pyramid, anamorphic streaks and superellipse vignette with lens flare, starburst and hex bokeh. The cursor racks focus to the depth beneath it; highlights gain red film halation and light up smudges of lens dirt. A faint ember of clipping highlights survives in the darkened border, and dispersed lens ghosts of the bright sources mirror across the optical axis. Moving highlights drag short warm comet tails held over from the previous frame (pickup-tube lag), and veiling glare from a bright scene lifts the shadows.",
     "tags": [
       "bloom",
       "vignette",
@@ -881,6 +881,7 @@
       "anamorphic-streaks"
     ],
     "features": [
+      "temporal",
       "audio-reactive",
       "mouse-driven",
       "depth-aware",
@@ -1114,7 +1115,7 @@
     "id": "temporal-frequency-decomposition",
     "name": "Temporal Frequency Decomposition",
     "url": "shaders/temporal-frequency-decomposition.wgsl",
-    "description": "Discrete temporal Fourier analysis across the 8-frame history ring. Static pixels cancel to near-zero; pixels flickering or oscillating near the target frequency glow brightly. Reveals hidden temporal rhythms in video content. The window-weighted mean is removed before the transform (DC-detrended), so still content never leaks into the glow; the cursor lens, click pings and the 8 per-region audio voices (real FFT bins) are kept. A spectral-purity gate keeps clean tones saturated while broadband motion fades pale, and each tone is tinted toward the colour channels that are actually oscillating. A second-harmonic coefficient cools the glow where the octave is strong, and the glow ticks white on the tone's zero crossing.",
+    "description": "Discrete temporal Fourier analysis across the 8-frame history ring. Static pixels cancel to near-zero; pixels flickering or oscillating near the target frequency glow brightly. Reveals hidden temporal rhythms in video content. The window-weighted mean is removed before the transform (DC-detrended), so still content never leaks into the glow; the cursor lens, click pings and the 8 per-region audio voices (real FFT bins) are kept. A spectral-purity gate keeps clean tones saturated while broadband motion fades pale, and each tone is tinted toward the colour channels that are actually oscillating. A second-harmonic coefficient cools the glow where the octave is strong, and the glow ticks white on the tone's zero crossing. Like an analyser's peak-hold, a pure tone's level is kept in last frame's output and sags away after it stops, and dark isochrone lines trace equal oscillation phase across the glow.",
     "tags": [
       "temporal",
       "frequency",

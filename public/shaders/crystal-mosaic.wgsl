@@ -5,14 +5,16 @@
 //            crystal-refraction, caustics, rim-lighting, subsurface-scattering,
 //            upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-09, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-09-09, 2026-11-09, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: facet crease along u=v; lead came at triangle borders;
 //         chamfered tessera refraction with edge dispersion; chamfer faces lit by the cursor lamp;
 //         hand-set tesserae (per-tile rotation + tint jitter);
 //         tilted setting bed with gold-leaf smalti (whole pieces flash under the cursor lamp);
 //         andamento cuts (a tessera that straddles a drawn edge is split along it by a thin grout joint);
-//         seed bubble in each tessera; mortar lip beside the came
-//  A packing: ACES display RGBA
+//         seed bubble in each tessera; mortar lip beside the came;
+//         lingering glints (flashed tesserae fade as the lamp sweeps on, C read); came shadows under the cursor lamp
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(2 + glint energy), a per-tile flash state read
+//             back from C (only C.a in [−3, −2) is this shader's own); writeTexture alpha unchanged
 //  Rescue: rotation pivot / mouse-influence centre drifted off the tile (triCenter y, odd-row shift);
 //          "edge" mask was the tile core (chromatic split moved to the real chamfer); dead radial chromaticAberration() branch removed;
 //          per-frame hash sparkle strobe replaced by a smooth per-tile blink
@@ -241,6 +243,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let f4 = f1 * f1 * f1 * f1;
     let f16 = f4 * f4 * f4 * f4;
     let flash = f16 * f16 * f16 * f16;                                  // f1^64
+    // ── Idea 10: lingering glints (THE C READ) ──────────────────────────
+    // A piece flashes while its slope mirrors the lamp; when the lamp sweeps on, the pieces it passed
+    // keep a fading flash, so the sweep leaves a trail of glittering tesserae. The flash energy is a
+    // per-tile scalar kept in A.a as −(2 + energy) (a pixel never changes tile, the grid is fixed in uv).
+    // Only C.a in [−3, −2) is ours: zero C, another effect's picture (a ≥ 0) and other shaders' negative
+    // state tags (neural-raymarcher-gabor / poincare-tile use (−1, 0)) hold nothing. Held energy
+    // decays ×0.92 per frame (gain < 1, bounded, frame-rate bound); a still lamp keeps now ≥ held, so a
+    // still photo with a still pointer is unchanged.
+    let prevState = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).a;
+    let heldGlint = select(0.0, (-prevState - 2.0) * 0.92, prevState < -2.0 && prevState >= -3.0);
+    let glintE = max(flash * tileAmt, clamp(heldGlint, 0.0, 1.0));
     // crinkled leaf: the gold flash breaks into facets inside the piece (two crossed creases)
     let wr = abs(fract(vec2<f32>(u_frac * 2.3 + v_frac * 1.4 + tileH * 7.0,
                                  v_frac * 2.9 - u_frac * 1.1 + tileT * 5.0)) - vec2<f32>(0.5));
@@ -248,8 +261,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let flashCol = mix(vec3<f32>(1.0, 0.97, 0.92), vec3<f32>(1.0, 0.72, 0.28), gold);
     // screen-like: an already bright piece gains little, so highlights do not block up to white
     let headroom = 1.0 - 0.7 * clamp(dot(color, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
-    color = color + flashCol * flash * leaf * (1.0 - bevel * 0.5)
-          * (0.20 + 0.22 * gold) * (1.0 + treble * 0.6) * tileAmt * headroom;
+    color = color + flashCol * glintE * leaf * (1.0 - bevel * 0.5)
+          * (0.20 + 0.22 * gold) * (1.0 + treble * 0.6) * headroom;
 
     // ═══ SUBSURFACE SCATTERING GLOW ═══
     // Light penetrates thin crystal edges
@@ -273,6 +286,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Idea 1 (2026-09): facet crease — rhombus splits into two flat faces along u=v.
     let crease = 1.0 - smoothstep(0.0, 0.045, abs(u_frac - v_frac));
     color = color * (1.0 - crease * 0.28);
+
+    // ── Idea 11: came shadows under the cursor lamp ─────────────────────
+    // The lead came stands proud of the glass. On the side of a tile that faces away from the lamp the
+    // came throws a short soft shadow onto the tessera; the lower (farther) the lamp, the longer it is.
+    // dirIn points from the nearest border into the tile, so the lamp is behind that came when its
+    // direction points back toward the border.
+    let lampXY = lampVec.xy / max(length(lampVec.xy), 1e-4);
+    let behind = max(dot(lampXY, -dirIn), 0.0);
+    let shadowLen = clamp(0.05 * length(lampVec.xy) / 0.25, 0.0, 0.22);
+    let cameShadow = (1.0 - smoothstep(0.07, 0.07 + shadowLen + 0.01, borderDist)) * behind;
+    color = color * (1.0 - 0.5 * cameShadow * min(lampAmt, 1.0));
 
     // Idea 2 (2026-09): lead came — dark grout at triangle borders.
     let came = 1.0 - smoothstep(0.0, 0.07, borderDist);
@@ -312,6 +336,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outCol = vec4<f32>(mapped, alpha);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
-    textureStore(dataTextureA, global_id.xy, outCol);
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(mapped, -2.0 - glintE));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

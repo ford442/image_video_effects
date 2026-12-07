@@ -3,10 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-14, 2026-11-09, 2026-11-29
-//  Ideas: Koch self-similar offspring, where each flake buds 1/3-scale copies of itself at its three primary lobes (the Koch generator applied at flake scale, gated by Recursion Depth, pushed out by bass); 22-degree ice halo, a hexagonal-prism refraction ring around every flake with a sharp red inner edge fading to a diffuse blue outer skirt (Chromatic Dispersion + treble); parallax snowfall (3 drifting depth layers sheared by turbulence); rime feathers (6 dendrite ribs with barbs inside each flake, treble-lit); thundersnow flash (bass backlights an fbm cloud deck); Koch generator frost etch (the true Koch snowflake curve engraved in each flake, Recursion Depth adds generations continuously); parhelia (two spectral sun dogs on each halo with parhelic tails, bobbing with the flake's flutter)
+//  Upgraded: 2026-09-14, 2026-11-09, 2026-11-29, 2026-12-07
+//  Ideas: Koch self-similar offspring, where each flake buds 1/3-scale copies of itself at its three primary lobes (the Koch generator applied at flake scale, gated by Recursion Depth, pushed out by bass); 22-degree ice halo, a hexagonal-prism refraction ring around every flake with a sharp red inner edge fading to a diffuse blue outer skirt (Chromatic Dispersion + treble); parallax snowfall (3 drifting depth layers sheared by turbulence); rime feathers (6 dendrite ribs with barbs inside each flake, treble-lit); thundersnow flash (bass backlights an fbm cloud deck); Koch generator frost etch (the true Koch snowflake curve engraved in each flake, Recursion Depth adds generations continuously); parhelia (two spectral sun dogs on each halo with parhelic tails, bobbing with the flake's flutter); spindrift plumes (wind strips ice off the flake edges and blows it downwind, C read); tumbling-plate glints (a flake flashes as its flutter swings through the mirror angle)
 //  Rescue (2026-11-29): restored the 2026-11-09 storm-sky version that commit 9b5cd56e reverted; continuous glow where offspring meet parents; pointer and click gusts un-mirrored in y; halo pow(negative) removed; thunder flicker slowed below 3 Hz; snowfall counted in alpha
-//  A packing: ACES display RGBA in A
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(4 + spindrift density), read back from C
+//             (only C.a in [−5, −4) is this shader's own); writeTexture alpha unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -198,6 +199,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let offspringAmt = smoothstep(2.6, 3.4, recursionF);
   let childRecurse = max(recursions - 1, 1);
   let mouseAttract = 0.4 + 0.35 * mouseHeld;
+  var plateGlint = 0.0;
 
   for (var si = 0; si < snowCount; si = si + 1) {
     let sf = f32(si);
@@ -212,6 +214,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     minDist = min(minDist, d);
     normDist = min(normDist, d / size);
     rime = max(rime, rimeFeathers(local, size) * smoothstep(0.0, 0.03, -d));
+
+    // ── Idea 9: tumbling-plate glints ──
+    // A snow crystal is a thin hexagonal plate: as its flutter swings through the one angle that mirrors
+    // the storm light to the eye, the whole plate flashes. Each flake has its own mirror angle, so they
+    // flash one at a time; the flash is a smooth Gaussian in the spin angle (~0.5 s), never a hash.
+    let mirrorA = (hash21(vec2<f32>(sf, 3.7)) - 0.5) * 0.6;
+    let ga = (spin - mirrorA) / 0.06;
+    plateGlint = max(plateGlint, exp(-ga * ga) * smoothstep(0.0, 0.03, -d));
 
     // ── Idea 6: Koch generator frost etch inside the parent body ──
     let etchR = size * 0.8;
@@ -285,6 +295,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     inside
   );
   color += vec3<f32>(0.7, 0.9, 1.0) * rime * (0.35 + treble * 0.8);
+  color += vec3<f32>(0.85, 0.93, 1.0) * plateGlint * (0.55 + treble * 0.4);
 
   color = color + vec3<f32>(0.6, 0.75, 1.0) * glow * 1.5 * (1.0 + treble * 0.4);
 
@@ -301,6 +312,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   color = color + halo + vec3<f32>(0.5, 0.7, 1.0) * gustLight * 0.3;
 
+  // ── Idea 8: spindrift plumes (THE C READ) ──
+  // The storm wind strips ice crystals off the flake edges and blows them downwind as glittering
+  // plumes, like spindrift off a ridge. The plume is a density scalar carried in A.a as −(4 + density):
+  // it is read from C one wind step UPWIND (bilinear from four clamped textureLoads, so sub-texel steps
+  // advect smoothly), decays ×0.93 per frame and is max'ed with this frame's source (the flakes' rim).
+  // Wind: a steady westerly, dipping toward the ground (storage −y), its direction gusting with the
+  // existing turbulence warp; Turbulence sets its speed. Only C.a in [−5, −4) is ours, so zero C, another
+  // effect's picture and other shaders' state tags carry nothing. Gain < 1: bounded; frame-rate bound.
+  let gustA = -0.35 + (warp / max(turbStrength, 1e-3) - 0.5) * 0.9;
+  let windPx = vec2<f32>(cos(gustA), sin(gustA)) * (0.8 + 2.2 * turbStrength);
+  let upw = vec2<f32>(coord) - windPx;
+  let t0 = floor(upw);
+  let tf = upw - t0;
+  let cmax = vec2<i32>(dims) - vec2<i32>(1);
+  let i0 = clamp(vec2<i32>(t0), vec2<i32>(0), cmax);
+  let i1 = clamp(vec2<i32>(t0) + vec2<i32>(1), vec2<i32>(0), cmax);
+  let a00 = textureLoad(dataTextureC, i0, 0).a;
+  let a10 = textureLoad(dataTextureC, vec2<i32>(i1.x, i0.y), 0).a;
+  let a01 = textureLoad(dataTextureC, vec2<i32>(i0.x, i1.y), 0).a;
+  let a11 = textureLoad(dataTextureC, i1, 0).a;
+  let d00 = select(0.0, -a00 - 4.0, a00 < -4.0 && a00 >= -5.0);
+  let d10 = select(0.0, -a10 - 4.0, a10 < -4.0 && a10 >= -5.0);
+  let d01 = select(0.0, -a01 - 4.0, a01 < -4.0 && a01 >= -5.0);
+  let d11 = select(0.0, -a11 - 4.0, a11 < -4.0 && a11 >= -5.0);
+  let prevDrift = mix(mix(d00, d10, tf.x), mix(d01, d11, tf.x), tf.y);
+  let driftSrc = exp(-edge * 9.0) * 0.8;
+  let drift = clamp(max(driftSrc, prevDrift * 0.93), 0.0, 1.0);
+  color += vec3<f32>(0.72, 0.84, 1.0) * drift * (1.0 - inside) * (0.3 + treble * 0.2);
+
   // Single ACES pass on the display colour.
   let display = aces(color * 1.8);
 
@@ -312,5 +352,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let finalColor = vec4<f32>(display, alpha);
   textureStore(writeTexture, coord, finalColor);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalColor);
+  textureStore(dataTextureA, coord, vec4<f32>(display, -4.0 - drift));
 }

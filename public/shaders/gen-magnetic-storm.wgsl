@@ -3,13 +3,14 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: Alfvén kinks; auroral oval; whistler-chorus rising tones; plasmapause density step; reconnection X-point flares; radiation-belt drift band;
 //         Shue magnetopause with Kelvin–Helmholtz billows, magnetosheath and bow shock; substorm breakup surge on the oval;
-//         Birkeland current curtains on the oval edges; subauroral red (SAR) arc
+//         Birkeland current curtains on the oval edges; subauroral red (SAR) arc;
+//         westward-surge afterglow (green quenches, 630 nm red lingers; C read); transpolar (theta) arc across the polar cap
 //  Rescue (2026-11-29): pointer/click y was mirrored; atan2 seam across the oval (periodic theta noise);
 //         treble "sparkle" was a diagonal hatch (now a per-pixel twinkle)
-//  A packing: ACES display RGBA in A
+//  A packing: ACES display RGBA in A (read back from C as display colour by the surge afterglow)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -296,6 +297,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let sarMod = 0.7 + 0.3 * max(cos(theta), 0.0);
   col += vec3<f32>(0.72, 0.04, 0.08) * sar * sarMod * (0.32 + u.zoom_params.w * 0.5);
 
+  // ── Idea 12: transpolar (theta) arc ──
+  // Under a northward solar-wind field the polar cap inside the oval carries a sun-aligned arc that
+  // bridges day side to night side (the oval plus the arc reads as the letter θ). It drifts slowly
+  // dawn↔dusk; mids nudge it by a bounded offset; beaded along its length, Storm Power brightens it.
+  let capIn = smoothstep(oval_r + fold - 0.02, oval_r + fold - 0.09, pole_dist);
+  let arcY = (oval_r * 0.5) * sin(t * 0.07 + 1.3) + mids * 0.04;
+  let arcLine = exp(-abs(rel.y - arcY) * 110.0) + 0.2 * exp(-abs(rel.y - arcY) * 26.0);
+  let arcBeads = 0.55 + 0.45 * vnoise(vec2<f32>(rel.x * 16.0 - t * 0.5, arcY * 5.0));
+  col += vec3<f32>(0.5, 0.95, 0.62) * arcLine * arcBeads * capIn * (0.75 + u.zoom_params.w * 0.9) * (1.0 + bass * 0.3);
+
   // ── IDEA 5: reconnection X-point flares ──
   // Where the curl field and the pole's dipole cancel, |B| collapses to a null point (the pinched
   // "X" knots in the line pattern). Field lines reconnect there and fling plasma out along B as
@@ -338,6 +349,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Single ACES tonemap
   col = aces(col * 1.1);
+
+  // ── Idea 11: westward-surge afterglow (THE READ) ──
+  // When the substorm surge has passed, the aurora it lit does not go dark at once: oxygen 557.7 nm
+  // green (lifetime ~0.7 s) quenches first while 630 nm red (~110 s) lingers, so the surge leaves a
+  // reddening trail behind it round the oval and flickering rays leave embers. Display space (A and C
+  // are ACES display colour). Only aurora-hued history (green or red above blue — cyan field lines, white
+  // flares and another effect's picture in C are rejected) inside the auroral zone; per-channel decay < 1,
+  // capped near the current level and merged with max(): it can never darken or run away, zero C is a no-op
+  // and a still frame is unchanged.
+  let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0);
+  let auroraHue = smoothstep(0.05, 0.25, max(prevC.g, prevC.r) - prevC.b);
+  let auroraZone = smoothstep(0.2, 0.08, abs(radial - 0.02));
+  let afterglow = prevC.rgb * vec3<f32>(0.955, 0.84, 0.88) * (auroraHue * auroraZone);
+  col = max(col, min(afterglow, col * 1.35 + vec3<f32>(0.02)));
 
   // Alpha: field-line brightness + corona + aurora + shock, boosted while held
   let click_burst = 1.0 + held * 0.8;

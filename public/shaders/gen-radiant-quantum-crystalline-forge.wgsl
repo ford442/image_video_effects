@@ -3,12 +3,12 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-08, 2026-11-29
-//  Ideas: crystallographic twin facets; accretion weld seams; blackbody seam cooling; cleavage-plane glints; hammer-strike heat front with cooling tail; albite twin flash (§12.2E fold-count parity revives the twin facets); hammer spall sparks in a golden-angle fan (§12.2E golden-angle layout); cavity incandescence with quenched arrises (§12.2E SDF curvature)
+//  Upgraded: 2026-09-27, 2026-11-08, 2026-11-29, 2026-12-07
+//  Ideas: crystallographic twin facets; accretion weld seams; blackbody seam cooling; cleavage-plane glints; hammer-strike heat front with cooling tail; albite twin flash (§12.2E fold-count parity revives the twin facets); hammer spall sparks in a golden-angle fan (§12.2E golden-angle layout); cavity incandescence with quenched arrises (§12.2E SDF curvature); cooling spall streaks (C read, blackbody per-channel lag); temper-colour bands behind the strike front
 //  HEAD fixes (2026-11-29): weld seams covered ~80% of the body (min over six fold levels is ~0 everywhere) and painted it
 //         cream — only the three coarse fold levels make seams now; pointer well was mirrored vertically (generative
 //         present is y-up); Chromatic Aberration above ~2.2 sent negative colour into ACES
-//  A packing: ACES display RGBA
+//  A packing: ACES display RGBA (C read back as display colour for the cooling spall streaks)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -191,6 +191,27 @@ fn spall(ro: vec3<f32>, rd: vec3<f32>, tMax: f32, st: Strike, pxSize: f32) -> ve
     return vec4<f32>(acc, cover);
 }
 
+// ── Idea 10 helper: oxide temper chart of struck steel, 0 = just behind the front (straw)
+// through bronze and purple to 1 = blue. Piecewise-linear between four chart colours.
+fn temperColour(x: f32) -> vec3<f32> {
+    let straw = vec3<f32>(0.95, 0.82, 0.45);
+    let bronze = vec3<f32>(0.78, 0.45, 0.20);
+    let purple = vec3<f32>(0.52, 0.24, 0.62);
+    let blue = vec3<f32>(0.22, 0.38, 0.90);
+    let k = clamp(x, 0.0, 1.0) * 3.0;
+    return mix(mix(straw, bronze, clamp(k, 0.0, 1.0)), mix(purple, blue, clamp(k - 2.0, 0.0, 1.0)), clamp(k - 1.0, 0.0, 1.0));
+}
+
+// ── Idea 9 helper: 0..1 — how close this ray passes to the spall origin, relative to the
+// reach of the fan (same sphere test spall() uses to skip the loop).
+fn spallReach(ro: vec3<f32>, rd: vec3<f32>, st: Strike) -> f32 {
+    let origin = st.at + vec3<f32>(0.0, 0.0, -0.25 * st.massR);
+    let toO = origin - ro;
+    let along = dot(toO, rd);
+    let miss = sqrt(max(dot(toO, toO) - along * along, 0.0));
+    return 1.0 - smoothstep(1.2 * st.massR, 1.7 * st.massR, miss);
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let a = 2.51;
   let b = 0.03;
@@ -321,6 +342,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let axisAlign = max(abs(n.x), max(abs(n.y), abs(n.z)));
         let cleave = pow(axisAlign, 24.0) * pow(max(dot(n, h), 0.0), 160.0);
         col += vec3<f32>(0.9, 0.97, 1.0) * cleave * (2.5 + treble * 4.0);
+
+        // ── Idea 10: temper-colour bands behind the strike front. Struck steel that the heat
+        // front has crossed cools through the oxide temper chart — straw, bronze, purple, blue —
+        // in bands trailing the front (straw nearest it), lit by the key light so the facets keep
+        // their shape; fades with the blow envelope like the front itself.
+        let behind = strikeBlow.front - length(p - strikeBlow.at);
+        let tx = behind / (0.9 * strikeBlow.massR + 0.05);
+        if (tx > 0.0 && tx < 1.0 && strikeBlow.env > 0.0) {
+            let temperW = smoothstep(0.0, 0.06, tx) * (1.0 - smoothstep(0.75, 1.0, tx)) * strikeBlow.env;
+            col = mix(col, temperColour(tx) * (0.3 + 1.1 * diff) + spec * 0.6, 0.55 * temperW);
+        }
     }
 
     // Add fog
@@ -339,7 +371,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Alpha: crystal surface coverage + volumetric fog density + spark coverage, never flat 1.0
     let alpha = clamp(select(0.0, 0.4, hit) + surfFresnel * 0.4 + clamp(glow, 0.0, 1.0) * 0.4 + sparks.w * 0.8, 0.0, 1.0);
     // Rescue R5: clamp before ACES (the chroma tint mix extrapolates below zero at high settings)
-    let out = vec4<f32>(acesToneMap(max(col * 1.1, vec3<f32>(0.0))), alpha);
+    var disp = acesToneMap(max(col * 1.1, vec3<f32>(0.0)));
+
+    // ── Idea 9: cooling spall streaks (THE READ). Hot scale keeps glowing after it has flown
+    // on: inside this blow's spall reach, last frame's display colour (exact load) is held with
+    // a blackbody per-channel lag — blue goes first, red embers last — wherever that history is
+    // incandescent-warm (r over g over b). max() never darkens the present, so the steady
+    // crystal is untouched; zero C is a no-op and foreign (non-warm) history is rejected.
+    let reach = spallReach(ro, rd, strikeBlow) * select(1.0, 0.0, strikeBlow.ph >= 0.98);
+    if (reach > 0.0) {
+        let pc = clamp(vec2<i32>(global_id.xy), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+        let prev = clamp(textureLoad(dataTextureC, pc, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+        let warm = smoothstep(0.04, 0.2, prev.r - prev.g) * smoothstep(0.02, 0.15, prev.g - prev.b);
+        disp = max(disp, prev * vec3<f32>(0.90, 0.78, 0.58) * warm * reach);
+    }
+    let out = vec4<f32>(disp, alpha);
     let depth = select(0.0, clamp(1.0 - dO / MAX_DIST, 0.0, 1.0), hit);
     let coord = vec2<i32>(global_id.xy);
     textureStore(writeTexture, coord, out);

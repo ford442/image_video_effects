@@ -4,10 +4,10 @@
 //  Features: cooperative-workgroup, edge-linking, segmentation, mouse-driven,
 //            audio-reactive, upgraded-rgba, semantic-alpha
 //  Complexity: High
-//  Upgraded: 2026-11-09, 2026-11-29
-//  Ideas: gap bridging (link_radius enables diagonal + distance-2 links, 3→9 passes, bridge pixels drawn); chain-size confidence via workgroup atomic member count; per-chain strobe on its own hash(id) rhythm driven by mids; chain terminals (open-end nodes where linking stopped, 8-neighbour count == 1); held-pointer chain pick (atomic flag per root lights the whole linked chain); Canny hysteresis (faint ridge pixels survive only on a chain with a strong member); contrast-polarity shading (bright side lifted, dark side deepened)
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-12-07
+//  Ideas: gap bridging (link_radius enables diagonal + distance-2 links, 3→9 passes, bridge pixels drawn); chain-size confidence via workgroup atomic member count; per-chain strobe on its own hash(id) rhythm driven by mids; chain terminals (open-end nodes where linking stopped, 8-neighbour count == 1); held-pointer chain pick (atomic flag per root lights the whole linked chain); Canny hysteresis (faint ridge pixels survive only on a chain with a strong member); contrast-polarity shading (bright side lifted, dark side deepened); event-camera contour events (ON/OFF flashes where a kept edge appeared/vanished since the previous frame's field in C — §12.9 I motion mask); junction nodes (crossing number ≥ 3 in the 8-ring)
 //  Floor: race-free union-find (double buffer + pointer jump); Edge Glow also scales the chain colour in modes 0/1
-//  A packing: diagnostic (gradMag, chainId/256, isEdge = kept edge, alpha)
+//  A packing: diagnostic (gradMag, chainId/256, isEdge = kept edge, alpha); C read back as that field
 // ═══════════════════════════════════════════════════════════════════
 // Workgroup-Cooperative Edge Linking
 // After detecting edges, uses workgroup shared memory to trace edge
@@ -249,6 +249,22 @@ fn main(
     // Nodes mark where a strong chain stops; faint recovered ends are left to fade out.
     let isTerminal = isEdge == 1u && isStrong && nbr == 1u && interior;
 
+    // ── Idea 9: junction nodes. The other topological feature of a linked contour: where it branches.
+    // Crossing number = 0->1 transitions walking the 8-ring; a line (even a 2 px thick one) gives 2,
+    // a T / Y junction or a crossing gives >= 3. Interior strong pixels only (the ring is in-tile).
+    var crossings = 0u;
+    if (interior && isEdge == 1u && isStrong) {
+        var ringX = array<i32, 8>(-1, 0, 1, 1, 1, 0, -1, -1);
+        var ringY = array<i32, 8>(-1, -1, -1, 0, 1, 1, 1, 0);
+        var last = edgeFlags[u32(i32(ly) + ringY[7]) * 16u + u32(i32(lx) + ringX[7])];
+        for (var k = 0; k < 8; k = k + 1) {
+            let cur = edgeFlags[u32(i32(ly) + ringY[k]) * 16u + u32(i32(lx) + ringX[k])];
+            if (cur == 1u && last == 0u) { crossings += 1u; }
+            last = cur;
+        }
+    }
+    let isJunction = crossings >= 3u;
+
     let edgeIdHash = hash12(vec2<f32>(f32(myEdgeId % 16u), f32(myEdgeId / 16u)));
 
     // Idea 3 (per-chain strobe): every chain flickers on its own rhythm
@@ -326,14 +342,51 @@ fn main(
     // Idea 4: terminal nodes in the chain colour, pulsing with treble.
     let nodeCol = mix(vec3<f32>(1.0), edgeColor, 0.5) * (0.8 + treble * 0.8) * confGain;
     let termBoost = select(vec3<f32>(0.0), nodeCol, isTerminal);
-    let linRGB = clamp(outColor + mouseBoost + pickBoost + termBoost, vec3<f32>(0.0), vec3<f32>(16.0));
+    // Idea 9: junctions in the complementary chain hue, same treble pulse as the terminals.
+    let juncCol = mix(vec3<f32>(1.0), vec3<f32>(1.0) - edgeColor, 0.6) * (0.8 + treble * 0.8) * confGain;
+    let juncBoost = select(vec3<f32>(0.0), juncCol, isJunction);
+
+    // ── Idea 8: event-camera contour events (the C read). C is last frame's diagnostic field (this
+    // file's A packing): x = gradMag, z = kept edge. Like a dynamic-vision sensor, only CHANGES fire:
+    // ON = a kept edge that was not an edge last frame and whose gradient rose (warm flash), OFF = an
+    // edge that vanished and whose gradient fell (cool ghost where the contour just was). A still
+    // photo fires nothing and stays exactly as before. The field in A is unchanged, so there is no
+    // feedback loop; a zero or foreign C fires events for one frame at most.
+    let cPix = clamp(vec2<i32>(gid.xy), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+    let prevField = textureLoad(dataTextureC, cPix, 0);
+    // A foreign picture in C (slot switch) is not this field: z is exactly 0 or 1 and y * 256 is a
+    // whole chain id < 256 only in our own packing, so anything else fires no events.
+    let idF = prevField.y * 256.0;
+    let fieldOk = (prevField.z == 0.0 || prevField.z == 1.0) && idF >= 0.0 && idF < 256.0
+                  && abs(idF - round(idF)) < 1e-3;
+    let wasEdge = prevField.z > 0.5;
+    let dGrad = gradMag - prevField.x;
+    let evGate = 0.25 * edgeThreshold;
+    let onEvent = fieldOk && kept && !wasEdge && dGrad > evGate;
+    var offEvent = fieldOk && inBounds && !kept && wasEdge && dGrad < -evGate;
+    if (offEvent) {
+        // A contour is thin: if last frame's field is "edge" 3 px away in all four directions this is
+        // a filled region (a foreign picture), not a contour that moved away.
+        let hi = vec2<i32>(res) - vec2<i32>(1);
+        let filled = textureLoad(dataTextureC, clamp(cPix + vec2<i32>(3, 0), vec2<i32>(0), hi), 0).z > 0.5
+                  && textureLoad(dataTextureC, clamp(cPix - vec2<i32>(3, 0), vec2<i32>(0), hi), 0).z > 0.5
+                  && textureLoad(dataTextureC, clamp(cPix + vec2<i32>(0, 3), vec2<i32>(0), hi), 0).z > 0.5
+                  && textureLoad(dataTextureC, clamp(cPix - vec2<i32>(0, 3), vec2<i32>(0), hi), 0).z > 0.5;
+        offEvent = !filled;
+    }
+    let evStrength = clamp(abs(dGrad) / max(edgeThreshold, 1e-3), 0.0, 1.0) * (0.5 + 0.5 * clamp(u.zoom_params.w, 0.0, 1.0));
+    let eventBoost = select(vec3<f32>(0.0), vec3<f32>(1.0, 0.55, 0.2), onEvent) * evStrength
+                   + select(vec3<f32>(0.0), vec3<f32>(0.2, 0.5, 1.0), offEvent) * evStrength * 0.8;
+
+    let linRGB = clamp(outColor + mouseBoost + pickBoost + termBoost + juncBoost + eventBoost, vec3<f32>(0.0), vec3<f32>(16.0));
     let hot = smoothstep(0.7, 1.5, max(linRGB.r, max(linRGB.g, linRGB.b)));
     let finalRGB = mix(linRGB, acesToneMap(linRGB), hot);
 
     // Proper alpha computation — source alpha blended with edge presence,
     // scaled by chain confidence so fragments are also less opaque.
     let alpha = saturate(src.a * (0.3 + edgeMix * 0.7 * confGain + gradMag * 0.5
-                         + select(0.0, 0.3, isTerminal) + select(0.0, 0.3, picked)));
+                         + select(0.0, 0.3, isTerminal) + select(0.0, 0.3, picked)
+                         + select(0.0, 0.3, isJunction) + select(0.0, 0.3, onEvent || offEvent)));
 
     if (!inBounds) { return; }
     textureStore(writeTexture, gid.xy, vec4<f32>(finalRGB, alpha));
