@@ -200,16 +200,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // ── Idea 11: image-orthicon dark halo ───────────────────────────
   // An image orthicon redistributes secondary electrons around a bright highlight and
-  // draws a dark ring around it. Four live diagonal taps on a ring (aspect-correct, 2.5% of height):
-  // where the ring sees a highlight much brighter than this pixel, darken by up to 25%.
-  // Four diagonal taps; max of raw luma, graded once (ACES is monotonic).
-  var ringRaw = 0.0;
+  // draws a dark ring around it. Two live opposite-diagonal taps on a ring (aspect-correct,
+  // 2.5% of height; trimmed from four for cost by the coordinator): where the ring sees a
+  // highlight much brighter than this pixel, darken by up to 25%. Max of raw luma, graded
+  // once (ACES is monotonic).
   let rOff = vec2<f32>(res.y / res.x, 1.0) * 0.0177;
-  for (var k = 0; k < 4; k = k + 1) {
-    let sgn = vec2<f32>(select(-1.0, 1.0, (k & 1) == 0), select(-1.0, 1.0, k < 2));
-    let tuv = clamp(uv + sgn * rOff, vec2<f32>(0.0), vec2<f32>(1.0));
-    ringRaw = max(ringRaw, rgbToLuma(max(textureSampleLevel(readTexture, u_sampler, tuv, 0.0).rgb, vec3<f32>(0.0))));
-  }
+  let ringA = textureSampleLevel(readTexture, u_sampler, clamp(uv + rOff, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let ringB = textureSampleLevel(readTexture, u_sampler, clamp(uv - rOff, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  let ringRaw = max(rgbToLuma(max(ringA, vec3<f32>(0.0))), rgbToLuma(max(ringB, vec3<f32>(0.0))));
   let ringMax = acesToneMap(vec3<f32>(ringRaw)).x;
   let halo = smoothstep(0.6, 0.72, ringMax) * smoothstep(0.1, 0.3, ringMax - curL);
   let haloGain = 1.0 - 0.25 * halo * zp.z;
