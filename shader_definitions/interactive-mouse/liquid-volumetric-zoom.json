@@ -2,7 +2,7 @@
   "id": "liquid-volumetric-zoom",
   "name": "Liquid Volumetric Zoom",
   "url": "shaders/liquid-volumetric-zoom.wgsl",
-  "description": "Unified 3D fluid zoom that merges parallax, vortex dynamics, plasma flow and chromatic aberration into a single volumetric zoom.",
+  "description": "Unified 3D fluid zoom that merges parallax, vortex dynamics, plasma flow and chromatic aberration into a single volumetric zoom. Highlights of the zooming front layer now leave short radial zoom-burst streaks that fade in real time, and the liquid absorbs red first past mid-depth (warm near, cool far).",
   "params": [
     {
       "id": "fg_speed",
@@ -39,7 +39,8 @@
     "fluid",
     "single-pass-multilayer",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

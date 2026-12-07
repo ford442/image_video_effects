@@ -52,3 +52,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 7: f9 pair committed (chroma-shift-grid [re-time: fork 1.44/1.56@256 noisy], mouse-voronoi-mosaic)
 - chunk 7: f10 pair committed (dimension-slicer-guided, lenticular-holographic-shift [both re-time])
 - chunk 7: f7 pair committed (gen-solar-wind-ribbons, temporal-slit-scan [RESCUE: ring holds own output (frame.ts:221 copies blitReadTex) -> HEAD left 2/3 black on 8-layer ring; live refresh 0.35/frame])
+- chunk 7: f6 pair committed (liquid-volumetric-zoom, hyb-kaleidoscope-pulse [faint global lift 2-3/255])
