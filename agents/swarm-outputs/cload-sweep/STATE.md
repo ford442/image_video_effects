@@ -76,3 +76,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   `python3 /tmp/claude-0/s/348013241724/setup_chunk.py 9 8 -144`; replace _std/_compositor/_output files in headsrc9 with the dirs
 - chunk 14: started opus/cload-sweep-14 from origin/main 51cabea; LIST rows 278–285 (7 files, row 279 excluded at freeze) in progress; bands (-245,-244]..(-251,-250]; 4 forks launched
 - chunk 14: f4 file committed (venetian-blinds) — coordinator-checked fork report; full review pending rest.sh
+- chunk 14: f1 pair committed (chromatographic-separation, neon-flashlight) — coordinator-checked fork report; full review pending rest.sh
