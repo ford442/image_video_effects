@@ -2,7 +2,7 @@
   "id": "temporal-slit-scan",
   "name": "Temporal Slit Scan",
   "url": "shaders/temporal-slit-scan.wgsl",
-  "description": "Classic slit-scan time-smear: each column (or row) samples a different point in the 8-frame history ring. One edge shows the current frame, the opposite edge shows 7 frames ago. Creates the flowing painterly time-smear of Radiohead's Street Spirit video on any motion.",
+  "description": "Classic slit-scan time-smear: each column (or row) samples a different point in the 8-frame history ring. One edge shows the current frame, the opposite edge shows 7 frames ago. Creates the flowing painterly time-smear of Radiohead's Street Spirit video on any motion. Moving highlights now drag long-exposure light trails that outlive the history ring, moving subjects split into Harris-shutter colour fringes, and every slit column keeps refreshing from the live frame so old columns no longer freeze or stay black.",
   "tags": [
     "temporal",
     "slit-scan",
