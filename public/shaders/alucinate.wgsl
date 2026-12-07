@@ -5,8 +5,8 @@
 //  Complexity: Very High
 //  Upgraded by: Visualist Agent
 //  Date: 2026-05-03
-//  Upgraded: 2026-11-21, 2026-11-28, 2026-12-06
-//  Ideas: reaction-front luminescence (cells that jump between frames light a front that decays through C); conformal dilation tint (hue follows the map's log magnification); mirror-cell chirality (IFS fold count flips the chromatic offsets per mirror facet, §12.2E fold count as material); IFS orbit-trap filigree (veins from the inversion's fixed circle brighten the rainbow overlay, §12.2E orbit trap); Turing-cell lenslets (pattern gradient refracts the R/G/B taps with a +1/0/-1 dispersion spread); reaction pitch follows the photograph; inhibitor stain behind the front
+//  Upgraded: 2026-11-21, 2026-11-28, 2026-12-06, 2026-12-07
+//  Ideas: reaction-front luminescence (cells that jump between frames light a front that decays through C); conformal dilation tint (hue follows the map's log magnification); mirror-cell chirality (IFS fold count flips the chromatic offsets per mirror facet, §12.2E fold count as material); IFS orbit-trap filigree (veins from the inversion's fixed circle brighten the rainbow overlay, §12.2E orbit trap); Turing-cell lenslets (pattern gradient refracts the R/G/B taps with a +1/0/-1 dispersion spread); reaction pitch follows the photograph; inhibitor stain behind the front; activator core at the Turing peak; conformal caustic where magnification peaks
 //  A packing: raw field (a, b, |grad a|, front glow); this file reads a, b and front back; ACES on writeTexture only
 //  Rescues: click ripples used a half-rate clock against session-time ripple starts (picture replaced by rings)
 //  ACES: fitted exposure/contrast pair (see acesDisplay) so the high-key remix keeps its spread
@@ -235,6 +235,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // glowing, the remix cools and dims — the reagent left behind the light.
   let stain = smoothstep(0.34, 0.50, patternB) * (1.0 - front);
   color = mix(color, color * vec3<f32>(0.70, 0.80, 0.92), stain * 0.65);
+
+  // ── Idea 8: activator core. The centre of a Turing spot is hotter than the
+  // rim. High inhibitor still belongs to the stain above.
+  let core = smoothstep(0.62, 0.90, patternA) * (1.0 - stain);
+  color = color + hsv2rgb(vec3<f32>(fract(hue + 0.08), 0.45, 1.0)) * core * 0.22;
+
+  // ── Idea 9: conformal caustic. dilation is sin(log magnification) and already
+  // tints hue. Where that stretch peaks, a thin bright contour.
+  let caustic = smoothstep(0.82, 0.98, abs(dilation));
+  color = color + vec3<f32>(0.90, 0.95, 1.0) * caustic * 0.18;
 
   textureStore(writeTexture, coord, vec4<f32>(acesDisplay(color), finalAlpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));

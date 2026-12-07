@@ -1,9 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════
 //  ascii-decode
 //  Category: stylize
-//  Features: mouse-driven, upgraded-rgba, depth-aware
-//  Upgraded: 2026-11-01 (was 2026-03-22), 2026-12-06
-//  Ideas: falling column head; cell gutter; decode rim; stream tail with in-place glyph mutation; decode scramble halo (cells flip through wrong glyphs before they decode)
+//  Features: mouse-driven, upgraded-rgba, depth-aware, audio-reactive
+//  Upgraded: 2026-11-01 (was 2026-03-22), 2026-12-06, 2026-12-07
+//  Ideas: falling column head; cell gutter; decode rim; stream tail with in-place glyph mutation; decode scramble halo (cells flip through wrong glyphs before they decode); parity pip on odd glyphs; scan gap on every other pair of rows
 //  REPAIR: a head over a highlight no longer turns its block glyph into an empty cell (the shift wrapped 6 -> 0)
 //  A packing: ACES display RGBA (C holds a little matrix green)
 // ═══════════════════════════════════════════════════════════════════
@@ -107,16 +107,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ── Idea 1: falling column head ──────────────────────────────────
     // The column hash still chooses which columns rain. The highlight is a
-    // short run of cells falling down that column. Matrix Speed still sets
-    // the rate. A little of last frame's green holds behind the head.
-    let time = u.config.x * (1.0 + matrixSpeed * 5.0);
+    // short run of cells falling down that column. Matrix Speed offsets phase.
+    // A little of last frame's green holds behind the head.
+    // Rescue: Matrix Speed used to multiply absolute time. Default 0.5 keeps config.x * 3.5.
+    let time = u.config.x * 3.5 + (matrixSpeed - 0.5) * 22.0;
+    let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
     let colHash = fract(sin(cellID.x * 12.9898) * 43758.5453);
     let columnOn = step(0.9, colHash);
     let rows = max(resolution.y / gridSizeParam, 1.0);
     let headRow = fract(colHash + time * 0.15) * rows;
     let rowDelta = abs(cellID.y - headRow);
     let rowDist = min(rowDelta, abs(rows - rowDelta));
-    let head = smoothstep(2.4, 0.0, rowDist);
+    // Bass lengthens the head. Silence keeps the old 2.4-cell run.
+    let head = smoothstep(2.4 + audio.x * 5.0, 0.0, rowDist);
     if (columnOn > 0.5 && head > 0.35) {
         // REPAIR: HEAD wrapped 6 -> 0 here, so a head over a highlight became an empty cell.
         charIdx = min(charIdx + 1, 6);
@@ -142,7 +145,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // (stepped 4 Hz, per-cell phase and order) before they give way to the photo.
     // The window is measured at the cell centre, so a whole cell flips, not half a glyph.
     let cellDist = length((sampleUV - u.zoom_config.yz) * vec2<f32>(aspect, 1.0));
-    let scrambleP = 0.6 * (1.0 - smoothstep(0.0, 0.18, max(cellDist - decodeRadius, 0.0)));
+    // Treble widens the halo. Silence keeps the old probability.
+    let scrambleP = 0.6 * (1.0 - smoothstep(0.0, 0.18, max(cellDist - decodeRadius, 0.0))) * (1.0 + audio.z * 0.4);
     var scrambled = 0.0;
     if (scrambleP > 0.0) {
         let order = pcg3d(bitcast<vec3<u32>>(vec3<i32>(cellI, 91)));   // .x = which cells flip first, .y = their phase
@@ -163,7 +167,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let inkLum = max(max(lum, tail * 0.8), scrambled * 0.55);   // Ideas 4 and 5 light cells the photo leaves dark
     var matrixColor = vec3<f32>(0.0, 1.0, 0.2) * shape * inkLum * gutter;
     matrixColor += vec3<f32>(0.55, 1.0, 0.72) * shape * gutter * head * columnOn;
+    matrixColor += vec3<f32>(0.55, 1.0, 0.72) * shape * gutter * head * columnOn * audio.x;
+    matrixColor += vec3<f32>(0.0, 0.35, 0.08) * shape * gutter * tail * audio.y;
     matrixColor += vec3<f32>(0.55, 1.0, 0.72) * shape * gutter * scrambled * 0.3;
+    // ── Idea 6: parity pip. Odd glyph indices carry a corner mark.
+    let pip = step(0.5, f32(charIdx & 1)) * step(0.78, cellUV.x) * step(0.78, cellUV.y) * gutter;
+    matrixColor += vec3<f32>(0.4, 1.0, 0.55) * pip * inkLum;
+    // ── Idea 7: scan gap. Every other pair of cell rows is dimmer. Spatial.
+    let scan = 0.72 + 0.28 * step(0.5, fract(cellID.y * 0.25));
+    matrixColor *= scan;
+    // Mids lift every lit glyph. Silence is a multiply by 1.
+    matrixColor *= (1.0 + audio.y * 0.85);
 
     // Mouse Interaction
     var mousePos = u.zoom_config.yz;
