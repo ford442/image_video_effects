@@ -1753,7 +1753,7 @@
     "name": "Crystalline Shatter",
     "url": "shaders/crystalline-shatter.wgsl",
     "category": "image",
-    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer.",
+    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer. Crack light that has just gone dark keeps a brief blue fractoluminescent afterglow from the previous frame, and a Hertzian cone ring circles the crushed impact point.",
     "tags": [
       "crystal",
       "shatter",
@@ -1764,6 +1764,7 @@
       "mouse-driven"
     ],
     "features": [
+      "temporal",
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
@@ -4373,7 +4374,7 @@
     "id": "spec-cooperative-edge-linking",
     "name": "Cooperative Edge Linking",
     "url": "shaders/spec-cooperative-edge-linking.wgsl",
-    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects. Canny-style hysteresis keeps faint continuations of strong contours (Link Radius lowers the weak threshold), each edge is shaded lighter on its bright side and deeper on its dark side, and Edge Glow also scales chain colour.",
+    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects. Canny-style hysteresis keeps faint continuations of strong contours (Link Radius lowers the weak threshold), each edge is shaded lighter on its bright side and deeper on its dark side, and Edge Glow also scales chain colour. Like an event camera, contours that just appeared flash warm and contours that just moved away leave a cool ghost (compared with the previous frame; a still photo is unchanged), and branch points of each chain are marked with junction nodes.",
     "tags": [
       "edge-detection",
       "edge-linking",
@@ -4390,7 +4391,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {
@@ -4944,7 +4946,7 @@
     "name": "VHS Chroma Bleed",
     "category": "image",
     "url": "shaders/vhs-chroma-bleed.wgsl",
-    "description": "VHS tape aesthetic with authentic tape degradation: colour-under bandwidth (luma stays sharp while a 7-tap low-passed, delayed chroma plane spills colour past edges), cross-colour rainbow crawl on fine horizontal detail, and chroma loss in tracking-dropout rows with a ragged left edge. Keeps the time-varying chromatic aberration, tape tracking wobble and jitter, audio-reactive line dropouts, compression artifacts, analog warmth, saturation roll-off, noise bands, film grain (scaled by Noise Intensity), scanlines, CRT barrel distortion and vignette. Bass drives line dropouts, treble adds micro-glitch, the pointer nudges the jitter. Adds top-of-field flagging, a mistracking bar (sync tear, FM snow, colour loss) that rolls at the Jitter Amount rate, and oxide dropout comets patched by a line-delay dropout compensator.",
+    "description": "VHS tape aesthetic with authentic tape degradation: colour-under bandwidth (luma stays sharp while a 7-tap low-passed, delayed chroma plane spills colour past edges), cross-colour rainbow crawl on fine horizontal detail, and chroma loss in tracking-dropout rows with a ragged left edge. Keeps the time-varying chromatic aberration, tape tracking wobble and jitter, audio-reactive line dropouts, compression artifacts, analog warmth, saturation roll-off, noise bands, film grain (scaled by Noise Intensity), scanlines, CRT barrel distortion and vignette. Bass drives line dropouts, treble adds micro-glitch, the pointer nudges the jitter. Adds top-of-field flagging, a mistracking bar (sync tear, FM snow, colour loss) that rolls at the Jitter Amount rate, and oxide dropout comets patched by a line-delay dropout compensator. A field-recursive chroma noise reducer now settles chroma flicker in still areas and leaves lagging colour ghosts on slow motion (luma stays sharp), and bright objects drag a dark luma streak along the line behind them.",
     "tags": [
       "vhs",
       "retro",
