@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, lighting, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-17, 2026-11-21, 2026-12-06
-//  Ideas: spring-weighted light; click fill flashes; elevation contours; valley shade; Imhof sky-light hillshade (cartographic); hypsometric layer tint (cartographic); index contours every 5th (cartographic). REPAIR: the spring light kept its state in extraBuffer[133..138], which the engine zeroes every frame, so it never ran and the lamp was the raw pointer; the dead state is removed and the picture is pixel-identical
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-17, 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: spring-weighted light; click fill flashes; elevation contours; valley shade; Imhof sky-light hillshade (cartographic); hypsometric layer tint (cartographic); index contours every 5th (cartographic). REPAIR: the spring light kept its state in extraBuffer[133..138], which the engine zeroes every frame, so it never ran and the lamp was the raw pointer; the dead state is removed and the picture is pixel-identical; thermal inertia of sun-warmed slopes (C read: rock the lamp or a click flash heated keeps glowing dull red after the light moves on, real-time 0.6 s); Lehmann hachures (cartographic: fall-line strokes, darker where steeper)
+//  A packing: A = state, not colour: (held lit energy E, frame clock = time mod 8 s, 0, tag -81.5 in (-82,-81]); C reads it back.
+//             writeTexture = ACES display RGBA (+ heat glow), alpha unchanged; depth unchanged
 //  Batch-20 polish (2026-07-31): click fill-light flashes, depth-aware
 //    relief height. (Its critically-damped mouse-light spring was inert,
 //    see REPAIR above: the lamp is the raw pointer.)
@@ -202,7 +203,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let lineNo = floor(luma * bands + 0.5);
     let isIndex = select(0.0, 1.0, (u32(lineNo) % 5u) == 0u);
     let indexLine = (1.0 - smoothstep(0.0, 0.12, min(elev, 1.0 - elev))) * isIndex;
-    let ink = clamp(contour * (0.22 + relief01 * 0.4) + indexLine * INDEX_INK * (0.6 + relief01 * 0.6), 0.0, 0.95);
+    // ── Idea 7: Lehmann hachures ─────────────────────────────────────
+    // Before contours, maps showed relief with short strokes drawn down the fall line, darker
+    // and heavier where the slope is steeper (Lehmann's rule). One stroke per 6 px cell, its
+    // direction from the central-difference gradient of the four neighbour taps already fetched
+    // for the valley shade (no extra fetch); scaled by Relief Height, absent on flat ground.
+    let pixF = vec2<f32>(global_id.xy);
+    let hCell = floor(pixF / 6.0);
+    let hGrad = vec2<f32>(lumaRight - lumaLeft, lumaTop - lumaBot) * 0.5;
+    let hLen = length(hGrad);
+    let hDir = hGrad / max(hLen, 1e-6);
+    let hP = (pixF - (hCell * 6.0 + vec2<f32>(2.5))) / 6.0;
+    let across = abs(dot(hP, vec2<f32>(-hDir.y, hDir.x)));
+    let along = abs(dot(hP, hDir));
+    let stroke = (1.0 - smoothstep(0.06, 0.13, across)) * (1.0 - smoothstep(0.32, 0.42, along));
+    let hachure = stroke * smoothstep(0.002, 0.014, hLen) * relief01;
+    let ink = clamp(contour * (0.22 + relief01 * 0.4) + indexLine * INDEX_INK * (0.6 + relief01 * 0.6) + hachure * 0.6, 0.0, 0.95);
     let shaded = mix(creased, creased * vec3<f32>(0.18, 0.13, 0.08), ink);
     let display = aces(max(shaded, vec3<f32>(0.0)));
 
@@ -210,9 +226,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // flash energy + contour ink + original alpha
     let clickEnergy = (clickSpecular.r + clickDiffuse.r) * 0.25;
     let alpha = clamp(spec * atten * 0.6 + diff * atten * 0.3 + clickEnergy + contour * 0.12 + indexLine * 0.05 + colorSample.a * 0.15 + bass * 0.05, 0.0, 1.0);
-    let fc = vec4<f32>(display, alpha);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), fc);
+    // ── Idea 6: thermal inertia of sun-warmed slopes (THE READ) ──────
+    // Rock the lamp (or a click flash) has been heating keeps radiating after the light moves
+    // on. The held lit energy E lives in A (state, not colour): E = max(now, E_prev x
+    // exp(-dt / 0.6 s)), dt from the frame clock in A.y, so the cooling runs in real time. Only
+    // the deficit E - now glows (dull red-orange, after ACES, writeTexture only): a still lamp
+    // over a still photo changes nothing, and zero / foreign C (tag outside (-82,-81]) or a
+    // stale clock reads E_prev = 0, so frame 1 is HEAD. Gain < 1, clamped: bounded.
+    let prevHeat = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtHeat = fract((time - prevHeat.y) / 8.0) * 8.0;
+    let heatOk = prevHeat.w <= -81.0 && prevHeat.w > -82.0 && dtHeat <= 0.5;
+    let heatNow = clamp(dot(finalDiffuse + clickDiffuse * 0.8, vec3<f32>(0.3333)), 0.0, 4.0);
+    let heatPrev = select(0.0, clamp(prevHeat.x, 0.0, 4.0), heatOk);
+    let heatHeld = max(heatNow, heatPrev * exp(-dtHeat / 0.6));
+    let glow = smoothstep(0.06, 0.5, heatHeld - heatNow);
+    let shown = clamp(display + vec3<f32>(0.42, 0.1, 0.02) * glow, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(shown, alpha));
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), fc);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heatHeld, clockNow, 0.0, -81.5));
 }

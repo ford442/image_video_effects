@@ -458,7 +458,7 @@
     "id": "astral-kaleidoscope-julia",
     "name": "Astral Kaleidoscope Julia",
     "url": "shaders/astral-kaleidoscope-julia.wgsl",
-    "description": "A 4D quaternion Julia set ray-marched through a kaleidoscope fold. The fractal reflects the photo with Schlick Fresnel, and the mirror seams show a dark gap with a thin bevel.",
+    "description": "A 4D quaternion Julia set ray-marched through a kaleidoscope fold. The fractal reflects the photo with Schlick Fresnel, and the mirror seams show a dark gap with a thin bevel. A glowing filament that sweeps off a pixel leaves a short fading afterglow, and each mirror reflection dims and greens the fan sector by sector.",
     "tags": [
       "kaleidoscope",
       "quaternion-julia",
@@ -471,7 +471,8 @@
       "raymarching",
       "depth-aware",
       "upgraded-rgba",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "params": [
       {
@@ -1306,7 +1307,7 @@
     "id": "blueprint-reveal-guided",
     "name": "Blueprint Reveal + Guided Filter",
     "url": "shaders/blueprint-reveal-guided.wgsl",
-    "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image. A dashed construction circle with 15° ticks marks the reveal lens, the navy ground has cyanotype wash mottle, and bass adds pen pressure to the lines.",
+    "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image. A dashed construction circle with 15° ticks marks the reveal lens, the navy ground has cyanotype wash mottle, and bass adds pen pressure to the lines. Where the lens has just passed, the photo lingers as a fading Prussian-blue sun print, and the sheet carries soft fold creases.",
     "tags": [
       "blueprint",
       "guided-filter",
@@ -1323,7 +1324,8 @@
       "mouse-driven",
       "upgraded-rgba",
       "randomization-safe",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -5695,7 +5697,7 @@
     "id": "gen-neural-fractal-hdr",
     "name": "Gen Neural Fractal Hdr",
     "url": "shaders/gen-neural-fractal-hdr.wgsl",
-    "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding.",
+    "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding. Behind the wavefront the neurons it just fired sink into a cool, dimmed refractory wake, and white-hot synaptic sparks flash where it crosses a sensitivity vein.",
     "tags": [
       "generative",
       "neural-fractal",
@@ -5707,7 +5709,8 @@
       "neural-fractal",
       "HDR-bloom",
       "tone-mapped",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -5752,7 +5755,7 @@
     "id": "gen-quasicrystal-iridescence",
     "name": "Gen Quasicrystal Iridescence",
     "url": "shaders/gen-quasicrystal-iridescence.wgsl",
-    "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams.",
+    "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams. A pressed film now heals slowly: dragging the pointer leaves a thinned trough that climbs back from black film through the interference colours, and flat Fibonacci terraces are stepped at golden-ratio heights like an STM topograph.",
     "tags": [
       "generative",
       "quasicrystal",
@@ -5766,7 +5769,8 @@
       "spectral",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8792,14 +8796,15 @@
     "id": "quantum-foam-bilateral",
     "name": "Quantum Foam Bilateral",
     "url": "shaders/quantum-foam-bilateral.wgsl",
-    "description": "Quantum foam chromatic parallax diffusion with edge-preserving bilateral smoothing. Cell boundaries and emissive edges remain crisp while foam interiors are dreamily smoothed.",
+    "description": "Quantum foam chromatic parallax diffusion with edge-preserving bilateral smoothing. Cell boundaries and emissive edges remain crisp while foam interiors are dreamily smoothed. The bilateral now also weighs last frame as one more range-gated tap, so the foam sparkle settles while a still photo stays sharp and moving content is not ghosted, and narrow foam necks dim like Casimir gaps.",
     "features": [
       "advanced-hybrid",
       "quantum-foam",
       "bilateral-filter",
       "edge-preserving",
       "randomization-safe",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -9170,7 +9175,7 @@
     "id": "spec-importance-sampled-bokeh",
     "name": "Importance Sampled Bokeh",
     "url": "shaders/spec-importance-sampled-bokeh.wgsl",
-    "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution. Highlights are shaped by a 7-blade rounded iris and carry a bright spherical-aberration rim in front of the focal plane; the Airy profile is a true diffraction profile and each screen column follows its own audio band.",
+    "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution. Highlights are shaped by a 7-blade rounded iris and carry a bright spherical-aberration rim in front of the focal plane; the Airy profile is a true diffraction profile and each screen column follows its own audio band. Focus racks like a motorised lens, gliding through the scene to where you point, and defocused discs rim magenta in front of the focal plane and green behind it.",
     "tags": [
       "bokeh",
       "importance-sampling",
@@ -9187,7 +9192,8 @@
       "audio-reactive",
       "click-reactive",
       "HDR",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

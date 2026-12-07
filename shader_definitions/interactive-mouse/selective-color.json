@@ -2,7 +2,7 @@
   "id": "selective-color",
   "name": "Voronoi Multi-Focal Selective",
   "url": "shaders/selective-color.wgsl",
-  "description": "Voronoi multi-focal selective desaturation with chromatic aberration, fractal noise masking, polar sectors, SDF shapes, ripple propagation, and depth-aware edge detection. Removed colour lands on a split-toned print (cool shadows, warm highlights); islands carry a soft, slightly misregistered hand-tint wash. Bass widens the wash, treble lifts the grain.",
+  "description": "Voronoi multi-focal selective desaturation with chromatic aberration, fractal noise masking, polar sectors, SDF shapes, ripple propagation, and depth-aware edge detection. Removed colour lands on a split-toned print (cool shadows, warm highlights); islands carry a soft, slightly misregistered hand-tint wash. Bass widens the wash, treble lifts the grain. When the key hue or an island moves on, the tint wash lingers and lifts off the print over a third of a second, leaving a faint darker tide line as it dries.",
   "params": [
     {
       "id": "radius",

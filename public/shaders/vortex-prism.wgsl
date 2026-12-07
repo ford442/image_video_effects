@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-12-06
-//  Ideas: continuous 7-tap spectrum fan; Rankine core (smoothness = core radius); shear caustics; free-surface dimple; reversed secondary bow
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-05, 2026-12-06, 2026-12-07
+//  Ideas: continuous 7-tap spectrum fan; Rankine core (smoothness = core radius); shear caustics; free-surface dimple; reversed secondary bow; vortex inertia (C read: the eye drifts after the pointer and the swirl spins up and down with angular momentum, real time); dimple caustic ring (the free-surface dimple focuses light into a bright ring on the bed)
+//  A packing: A = vortex state, not colour: (eye centre xy, held twist, tag/clock = -78 - 0.99*fract(t/8));
+//             C reads it back (band (-79,-78]). writeTexture = ACES display RGBA (unchanged semantics); depth unchanged
 //
 //  Twisting vortex effect that separates colors prismatically with physical deformation.
 //
@@ -87,7 +88,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let audioBass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
 
     // Params — bass adds up to +30% twist
-    let twistAmount = (u.zoom_params.x - 0.5) * 20.0 * (1.0 + 0.3 * audioBass); // -10 to 10
+    let twistTarget = (u.zoom_params.x - 0.5) * 20.0 * (1.0 + 0.3 * audioBass); // -10 to 10
     let prismStrength = u.zoom_params.y * 0.1;
     let radius = mix(0.1, 1.5, u.zoom_params.z);
     let smoothness = u.zoom_params.w;
@@ -96,10 +97,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mouseY = u.zoom_config.z;
 
     // Center of vortex
-    var center = vec2<f32>(mouseX, mouseY);
+    var centerTarget = vec2<f32>(mouseX, mouseY);
     if (mouseX == 0.0 && mouseY == 0.0) {
-        center = vec2<f32>(0.5, 0.5);
+        centerTarget = vec2<f32>(0.5, 0.5);
     }
+
+    // ── Idea 6: vortex inertia (THE READ) ─────────────────────────────
+    // A vortex is a mass of turning fluid: its eye cannot teleport to the pointer and its swirl
+    // cannot change speed at once. C holds last frame's vortex state (every texel holds the same
+    // state; texel (0,0) is read): eye centre xy, held twist, and a tag whose fraction is a frame clock
+    // (A.a = -78 - 0.99*fract(t/8), band (-79,-78]). The eye eases toward the pointer (τ 0.15 s);
+    // the twist spins up toward its bass-driven target fast (τ 0.12 s) and spins down slowly
+    // (τ 0.45 s, angular momentum). Real time (dt from the clock), whatever the frame rate. Zero /
+    // foreign / stale C starts at the target: no fade-in. No colour is reused: nothing can smear,
+    // and each step is a convex move toward a clamped target (bounded).
+    // The state is uniform over the frame, so every texel reads the same texel (0,0): one cached
+    // fetch instead of a full-frame pass over C.
+    let prevV = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let tNow = u.config.x;
+    let clockFrac = fract(tNow / 8.0);
+    let prevFrac = (-78.0 - prevV.a) / 0.99;
+    let dtV = fract(clockFrac - prevFrac + 1.0) * 8.0;
+    let vOk = prevV.a <= -78.0 && prevV.a > -79.0 && dtV <= 0.5
+              && all(prevV.xy >= vec2<f32>(-0.5)) && all(prevV.xy <= vec2<f32>(1.5)) && abs(prevV.z) <= 13.0;
+    let center = select(centerTarget, mix(prevV.xy, centerTarget, 1.0 - exp(-dtV / 0.15)), vOk);
+    let spinTau = select(0.45, 0.12, abs(twistTarget) > abs(prevV.z));
+    let twistAmount = select(twistTarget, mix(prevV.z, twistTarget, 1.0 - exp(-dtV / spinTau)), vOk);
 
     // Aspect Ratio Correction
     let aspect = resolution.x / resolution.y;
@@ -131,6 +154,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ── Idea: free-surface dimple. The eye magnifies; outside the falloff nothing moves.
     d = d * (1.0 - 0.16 * falloff);
+
+    // ── Idea 7: dimple caustic ring ───────────────────────────────────
+    // The dimple is a lens: sunlight refracted by the concave eye spreads out (the eye's bed
+    // dims) and is thrown onto the steep vortex wall, where the surface slope turns over (a
+    // bright focus ring). Bed irradiance ~ area Jacobian of the dimple's radial map
+    // r' = r(1 - 0.16 f): (r'/r)(dr'/dr), < 1 in the magnifying eye, > 1 where f + r f' < 0 on the
+    // 1/r wall. From the falloff and its slope already computed: no extra taps.
+    let jac = (1.0 - 0.16 * falloff) * (1.0 - 0.16 * (falloff + dist * dProfile));
+    let dimpleGain = mix(1.0, clamp(jac, 0.75, 1.35), 0.6);
 
     // Calculate distortion magnitude
     let distortionMag = calculatePrismaticDistortion(falloff, twistAmount, prismStrength);
@@ -199,7 +231,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     );
 
     // Compose final color (Idea 3: caustic streaks added on top of the fan)
-    var color = vec4<f32>(fanColor + caustic * 0.35, avgAlpha);
+    var color = vec4<f32>((fanColor + caustic * 0.35) * dimpleGain, avgAlpha);
 
     // Add subtle glow at center with alpha
     if (dist < 0.05 * radius) {
@@ -211,7 +243,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let outColor = vec4<f32>(aces(max(color.rgb, vec3<f32>(0.0))), clamp(color.a, 0.0, 1.0));
     textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+    // A carries the vortex state (Idea 6), not colour: nothing but this shader reads it.
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(center, twistAmount, -78.0 - 0.99 * clockFrac));
 
     // Depth follows the twisted geometry (centre-wavelength path)
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvMid, 0.0).r;

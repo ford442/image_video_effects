@@ -3,13 +3,17 @@
 //  Category: image
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-16, 2026-11-09, 2026-12-06
+//  Upgraded: 2026-10-16, 2026-11-09, 2026-12-06, 2026-12-07
 //  Ideas: hue window around the pointer sample; mask contour on the island edge;
 //         chroma-plane hue + saturation window with a 5-tap key (luminance independent);
 //         mono-stock density-weighted grain (§12.2A) only in the removed-colour field;
 //         hand-tint wash (soft misregistered chroma brush over the sharp mono luma, bass widens it);
-//         split-toned mono stock (cool shadows / warm highlights, treble lifts the grain hiss)
-//  A packing: ACES display RGBA
+//         split-toned mono stock (cool shadows / warm highlights, treble lifts the grain hiss);
+//         hand-tint wash lingers (C read: island coverage and hue-window tint held in real time; the wash lifts off over ~0.35 s);
+//         watercolour tide line (a pigment rim where the lifting wash dries)
+//  A packing: A = state, not colour: (held island coverage H, frame clock = time mod 8 s, held hue-window tint K, tag -72.5);
+//             C reads it back.
+//             writeTexture = ACES display RGBA (unchanged packing); depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -204,9 +208,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let washChroma = washRGB - vec3<f32>(dot(washRGB, vec3<f32>(0.299, 0.587, 0.114)));
   let caChroma = caColor - vec3<f32>(dot(caColor, vec3<f32>(0.299, 0.587, 0.114)));
   let tinted = max(caColor + (washChroma - caChroma) * 0.6, vec3<f32>(0.0));
-  let selective = mix(tonedGray, tinted, mix(0.25, 1.0, hueGate));
+  // ── Idea 7: hand-tint wash lingers (THE READ) ──
+  // A colourist's dye does not vanish the instant the brush moves on: the wash lifts off the
+  // print over ~0.35 s. C holds last frame's wash state (not colour; tag -72.5, frame clock in
+  // A.y): the island coverage H (A.x) and the hue-window tint weight K (A.z), each held as
+  // max(now, prev * exp(-dt / 0.35 s)) in real time. When the pointer's key hue moves to other
+  // pixels, or an island drifts on, the tint lingers and lifts off instead of snapping to the
+  // print. The lingering wash is THIS frame's tint path (no colour is reused: a still frame
+  // cannot smear). Zero C / another effect's C / a stale clock -> held = now: frame 1 is HEAD.
+  let prevWash = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let clockNow = time - 8.0 * floor(time / 8.0);
+  let dtWash = fract((time - prevWash.y) / 8.0) * 8.0;
+  let washOk = prevWash.w <= -72.0 && prevWash.w > -73.0 && dtWash <= 0.5;
+  let washDecay = select(0.0, exp(-dtWash / 0.35), washOk);
+  let tintNow = mix(0.25, 1.0, hueGate);
+  let heldWash = max(combinedMask, clamp(prevWash.x, 0.0, 1.0) * washDecay);
+  let heldTint = max(tintNow, clamp(prevWash.z, 0.0, 1.0) * washDecay);
+  let lingerWash = max(heldWash * 0.75 - combinedMask, 0.0);
+  let lingerTint = max(heldTint * 0.75 - tintNow, 0.0);
+  let selective = mix(tonedGray, tinted, tintNow + lingerTint);
   let desatColor = mix(caColor, tonedGray, desatStrength);
-  var finalRGB = mix(desatColor, selective, combinedMask);
+  var finalRGB = mix(desatColor, selective, combinedMask + lingerWash);
+  // ── Idea 8: watercolour tide line ──
+  // As the lifted wash dries its pigment gathers at the drying edge: a thin darker rim on the
+  // fading band, tracing where the wash edge was a moment ago.
+  let linger = max(lingerWash, lingerTint * combinedMask);
+  let tide = smoothstep(0.06, 0.12, linger) * (1.0 - smoothstep(0.16, 0.28, linger));
+  finalRGB = finalRGB * mix(vec3<f32>(1.0), vec3<f32>(0.80, 0.76, 0.70), tide * 0.6);
   // Idea 4 — mono-stock grain (§12.2A density-weighted grain) in the removed-colour field only.
   // Film grain peaks in the midtones and vanishes in clear base and dense shadow; it runs at
   // film cadence (24 fps, the one place a quantised seed is native) and stays out of the
@@ -215,7 +243,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let grainDensity = sqrt(max(grainLuma * (1.0 - grainLuma), 0.0)) * 2.0;
   let filmFrame = floor(time * 24.0);
   let grainNoise = hash12(vec2<f32>(global_id.xy) + vec2<f32>(filmFrame * 13.7, filmFrame * 7.1)) - 0.5;
-  let removedColour = (1.0 - combinedMask) * desatStrength;
+  let removedColour = (1.0 - min(combinedMask + lingerWash, 1.0)) * desatStrength;
   finalRGB += vec3<f32>(grainNoise) * 0.14 * (1.0 + 0.6 * audio.z) * grainDensity * removedColour;
   // Idea 2 — mask contour.
   finalRGB = mix(finalRGB, finalRGB * vec3<f32>(0.32, 0.30, 0.27), boundary * 0.85);
@@ -226,7 +254,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pixel = vec2<i32>(global_id.xy);
 
   textureStore(writeTexture, pixel, finalColor);
-  textureStore(dataTextureA, pixel, finalColor);
+  textureStore(dataTextureA, pixel, vec4<f32>(heldWash, clockNow, heldTint, -72.5));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));

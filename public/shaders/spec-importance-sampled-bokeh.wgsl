@@ -3,9 +3,10 @@
 //  Category: advanced-hybrid
 //  Features: importance-sampling, bokeh, HDR, depth-aware, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-21, 2026-12-06
-//  Ideas: cat's eye; Airy disc (§12.2F); 7-blade rounded iris; spherical-aberration rim in front of the focal plane (depth-signed). REPAIR: Airy J1 series diverged past x ~ 3.2 (rim weight 0.52 vs true 0.017, A&S 9.4.4 / 9.4.6 now); dead focus spring in extraBuffer[133..138] removed (picture identical); dead plasmaBuffer[region + 1] voice replaced by per-column FFT bands
-//  A packing: linear bokeh RGB + importance alpha in A (C unread); ACES on writeTexture only
+//  Upgraded: 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: cat's eye; Airy disc (§12.2F); 7-blade rounded iris; spherical-aberration rim in front of the focal plane (depth-signed). REPAIR: Airy J1 series diverged past x ~ 3.2 (rim weight 0.52 vs true 0.017, A&S 9.4.4 / 9.4.6 now); dead focus spring in extraBuffer[133..138] removed (picture identical); dead plasmaBuffer[region + 1] voice replaced by per-column FFT bands; focus-motor slew (C read: the focus point eases to the pointer and the focal depth slews to the depth under it, in real time); longitudinal-colour bokeh fringing (magenta rims on discs in front of the focal plane, green behind)
+//  A packing: A = lens focus state, not colour: (focus point xy, focal depth, tag -82 - 0.99*fract(time/8) = band (-83,-82] + clock);
+//             C reads it back (Idea 5). writeTexture = ACES display RGB + importance alpha (unchanged); depth unchanged
 //  Chunks From: chunk-library (hash22)
 //  Created: 2026-04-18
 //  By: Agent 3C — Spectral Computation Pioneer
@@ -100,7 +101,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // reduced to the raw pointer). Same picture, no dead writes.
     let rawMouse = u.zoom_config.yz;
     let isMouseDown = u.zoom_config.w > 0.5;
-    let focusPos = clamp(rawMouse, vec2<f32>(-0.2), vec2<f32>(1.2));
+    let focusTarget = clamp(rawMouse, vec2<f32>(-0.2), vec2<f32>(1.2));
+
+    // ── Idea 5: focus-motor slew (THE READ) ─────────────────────────────
+    // A lens focus group is driven by a motor: it cannot jump. The focus point eases to the pointer (τ 0.15 s) and
+    // the focal DEPTH slews toward the depth under it (τ 0.25 s), so a pull across a depth edge racks through the
+    // scene instead of snapping. C holds last frame's lens state (every texel holds the same state; A is state,
+    // never colour, so nothing can smear). A.a = -82 - 0.99*fract(t/8) carries the tag (band (-83,-82]) and the
+    // clock, so the slew runs in real time. Zero / foreign / stale C, or a point outside the focus range, starts
+    // the lens at its target: frame 1 is HEAD, no fade-in; gain < 1 toward a clamped target cannot run away.
+    let lensPrev = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let lensOk = lensPrev.a <= -82.0 && lensPrev.a > -83.0;
+    let clockPrev = (-82.0 - lensPrev.a) / 0.99 * 8.0;
+    let lensDt = fract((time - clockPrev) / 8.0) * 8.0;
+    let lensValid = lensOk && lensDt <= 0.5 && all(lensPrev.xy >= vec2<f32>(-0.2)) && all(lensPrev.xy <= vec2<f32>(1.2))
+                  && lensPrev.z >= 0.0 && lensPrev.z <= 1.0;
+    let focusPos = select(focusTarget, mix(lensPrev.xy, focusTarget, 1.0 - exp(-lensDt / 0.15)), lensValid);
 
     let aspect = res.x / max(res.y, 1.0);
     let aspectVec = vec2<f32>(aspect, 1.0);
@@ -110,12 +126,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // The sampled scene depth now drives the advertised depth-of-field:
     // pixels matching the cursor's depth stay tighter near the focus pull.
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-    let focalDepth = textureSampleLevel(
+    let focalTarget = textureSampleLevel(
         readDepthTexture, non_filtering_sampler,
         clamp(focusPos, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0
     ).r;
+    let focalDepth = select(focalTarget, mix(lensPrev.z, focalTarget, 1.0 - exp(-lensDt / 0.25)), lensValid);
     let depthDefocus = smoothstep(0.015, 0.4, abs(depth - focalDepth));
     let frontness = smoothstep(0.03, 0.30, focalDepth - depth);
+    let behindness = smoothstep(0.03, 0.30, depth - focalDepth);
+    // Idea 6 tint, per pixel (the taps only scale it by their rim zone).
+    let locaTint = frontness * vec3<f32>(0.18, -0.15, 0.21) + behindness * vec3<f32>(-0.14, 0.12, -0.14);
     let focusRadiusScale = mix(1.0, mix(0.4, 1.35, depthDefocus), focusMask);
     let radius = baseRadius * focusRadiusScale;
 
@@ -193,6 +213,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let rSample = textureSampleLevel(readTexture, u_sampler, clamp(clampedUV + vec2<f32>(chromaShift, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
         let bSample = textureSampleLevel(readTexture, u_sampler, clamp(clampedUV - vec2<f32>(chromaShift, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
         shiftedColor = vec3<f32>(rSample, shiftedColor.g, bSample);
+        // ── Idea 6: longitudinal-colour bokeh fringing. Axial chromatic aberration focuses green and magenta at
+        // different depths, so the outer zone of a disc in FRONT of the focal plane rims magenta and one BEHIND
+        // it rims green (the classic "bokeh fringing"). Depth-signed, weighted to the disc's outer taps.
+        let rimZone = smoothstep(0.55, 1.0, r / max(radius, 0.0001));
+        shiftedColor *= vec3<f32>(1.0) + rimZone * locaTint;
 
         accumColor += shiftedColor * importance * brightnessBoost;
         accumWeight += importance;
@@ -212,6 +237,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Alpha stores average importance
     let importanceAlpha = clamp(accumWeight / f32(sampleCount), 0.0, 1.0);
     textureStore(writeTexture, gid.xy, vec4<f32>(display, importanceAlpha));
-    textureStore(dataTextureA, gid.xy, vec4<f32>(result, importanceAlpha));
+    // A carries the lens focus state (Idea 5), not colour: nothing but this shader reads it.
+    textureStore(dataTextureA, gid.xy, vec4<f32>(focusPos, focalDepth, -82.0 - 0.99 * fract(time / 8.0)));
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

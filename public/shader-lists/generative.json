@@ -4608,11 +4608,12 @@
         "step": 0.05
       }
     ],
-    "description": "A hyper-organic, pulsing network of luminous fungal threads that weave and branch through a dense, volumetric void, reacting dynamically to bass and treble frequencies. One line in five is a thick dark rhizomorph cord with a wet rind; the fine hyphae carry a steady green foxfire glow (Glow Intensity) that fills the shadow side, breathing slowly hypha by hypha. Subsurface Scattering wraps light past the terminator, and a held pointer pulls the lattice at its own screen position at any uptime.",
+    "description": "A hyper-organic, pulsing network of luminous fungal threads that weave and branch through a dense, volumetric void, reacting dynamically to bass and treble frequencies. One line in five is a thick dark rhizomorph cord with a wet rind; the fine hyphae carry a steady green foxfire glow (Glow Intensity) that fills the shadow side, breathing slowly hypha by hypha. Subsurface Scattering wraps light past the terminator, and a held pointer pulls the lattice at its own screen position at any uptime. A hypha the treble pulse has just lit keeps a fading teal luciferin afterglow as the camera flies on, and faint spores drift in the void.",
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -10857,7 +10858,7 @@
       16,
       1
     ],
-    "description": "A mesmerizing, luminescent botanical matrix that weaves organic fractal geometry with time-dilating quantum energy threads, invoking the feeling of an alien greenhouse frozen in a dimension of light. Warp-thread helices run the length of the loom, and a weft shuttle lays a bright arc at the flow speed.",
+    "description": "A mesmerizing, luminescent botanical matrix that weaves organic fractal geometry with time-dilating quantum energy threads, invoking the feeling of an alien greenhouse frozen in a dimension of light. Warp-thread helices run the length of the loom, and a weft shuttle lays a bright arc at the flow speed. Updated 2026-12-07: the luminescent flora is photo-charged by the shuttle lamp, so the petals and heddle it just passed keep a fading green-white glow, and the clock tube is woven in soft warp and weft floats.",
     "tags": [
       "organic",
       "botanical",
@@ -10868,7 +10869,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -29886,7 +29888,7 @@
       "sdf",
       "bioluminescent"
     ],
-    "description": "A hyper-organic network of glowing stardust mycelium that dynamically branches, pulses with cosmic energy, and responds to gravity wells.",
+    "description": "A hyper-organic network of glowing stardust mycelium that dynamically branches, pulses with cosmic energy, and responds to gravity wells. Each energy pulse leaves the stardust strands glowing a faint phosphorescent green as it moves on, and the deepest sheets of the lattice drift toward red.",
     "workgroup_size": [
       16,
       16,
@@ -29900,7 +29902,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

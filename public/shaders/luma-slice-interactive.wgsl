@@ -4,12 +4,14 @@
 //  Features: mouse-driven, glitch, audio-reactive, upgraded-rgba, semantic-alpha,
 //            mouse-down-surge, fbm-wobble, palette-fringe
 //  Complexity: Medium
-//  Upgraded: 2026-10-06, 2026-11-09, 2026-12-06
+//  Upgraded: 2026-10-06, 2026-11-09, 2026-12-06, 2026-12-07
 //  Ideas: luma parallax layers (bright strips in front travel further); cut-face bevel + cast shadow at slice seams;
 //         ragged tear seams (per-column hashed seam height, like torn paper strips); velocity smear
 //         (each strip streaks back along its own instantaneous slide velocity); stiction on weak strips;
-//         rebate light leak at the seam
-//  A packing: ACES display RGBA (C is never read)
+//         rebate light leak at the seam; leak fogging (C read: where the seam leak has shone the film stays fogged
+//         warm and clears in real time, 0.5 s, as the strips slide on); torn paper fibre edge (white core along each tear)
+//  A packing: A = state, not colour: (held leak exposure F 0..1, frame clock = time mod 8 s, 0, tag -77.5 in (-78,-77]);
+//             C reads it back (Idea 7). writeTexture = ACES display RGB + slice-coverage alpha (unchanged); depth pass-through
 //  History: created 2026-05-10; Phase A swarm 2026-05-23; kimi-swarm 2026-07-19
 // ═══════════════════════════════════════════════════════════════════
 
@@ -198,6 +200,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let leak = gap * smoothstep(0.12, 0.55, abs(dz) + abs(shear) * 6.0);
     rgb += vec3<f32>(1.05, 0.90, 0.62) * leak * 0.55;
 
+    // ── Idea 8: torn paper fibre edge. A torn strip shows its white paper core along the tear: a thin
+    // band at the top of each strip (the ragged seam, Idea 3) lifts toward paper white, broken by
+    // hashed fibres, as strongly as the strips are torn (intensity). No extra fetch.
+    // The band is a sixth of the strip (never wider than 1.5 px): at the default 105 strips a strip is only
+    // a few pixels tall. Fibres break the line (about 40 % of columns show the white core).
+    let fibreW = min(1.5 / resolution.y, sliceHeight / 6.0);
+    let fibre = (1.0 - smoothstep(0.0, fibreW, dy)) * step(0.5, sliceIndex)
+              * step(0.6, hash21(vec2<f32>(floor(uv.x * resolution.x), sliceIndex * 3.1)))
+              * smoothstep(0.05, 0.35, intensity);
+    rgb = mix(rgb, vec3<f32>(0.93, 0.91, 0.86), fibre * 0.6);
+
     // ── Highlight lift on strongly displaced bright strips ──────────
     let glowMask = smoothstep(0.55, 1.0, lumaOf(rgb)) * smoothstep(0.02, 0.2, abs(offset));
     rgb += rgb * glowMask * 0.22;
@@ -214,9 +227,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let current = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
     let alpha = clamp(current.a * (1.0 - 0.3 * shadow) + leak * 0.15, 0.0, 1.0);
 
-    textureStore(writeTexture, coords, vec4<f32>(finalColor, alpha));
+    // ── Idea 7: leak fogging (THE READ). The rebate leak (above) is light reaching the emulsion through an
+    // opened seam; where it has shone the film stays fogged a warm orange, and as the strips slide on the
+    // fogged patch is left behind and clears. C holds the held leak exposure F at this texel (A = (F, clock,
+    // 0, -77.5)); F = max(leak, F_prev * exp(-dt / 0.5 s)) in REAL time (dt from the clock). Only the
+    // deficit F - leak is drawn, as a warm lift in display space after ACES, on writeTexture only. A seam
+    // that stays put has F = leak: nothing. Zero / foreign C (tag outside (-78,-77]) / stale clock: F = leak.
+    let prevF = textureLoad(dataTextureC, coords, 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtF = fract((time - prevF.g) / 8.0) * 8.0;
+    let fOk = prevF.a <= -77.0 && prevF.a > -78.0 && dtF <= 0.5;
+    let leakNow = clamp(leak, 0.0, 1.0);
+    let fHeld = max(leakNow, select(0.0, clamp(prevF.r, 0.0, 1.0), fOk) * exp(-dtF / 0.5));
+    let fog = smoothstep(0.02, 0.3, fHeld - leakNow);
+    let shown = min(finalColor + vec3<f32>(0.42, 0.24, 0.08) * fog, vec3<f32>(1.0));
+    textureStore(writeTexture, coords, vec4<f32>(shown, alpha));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coords, vec4<f32>(finalColor, alpha));
+    textureStore(dataTextureA, coords, vec4<f32>(fHeld, clockNow, 0.0, -77.5));
 }

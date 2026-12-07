@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-02
-//  Ideas: Fresnel lens panel bands + group flash when a panel faces the viewer; depth-occluded shaft (shadow streaks); HG forward-scatter swing (beam brightest facing the viewer); Beer-Lambert mist extinction along the shaft
-//  A packing: ACES display RGB (straight) + beam/halo/flash coverage alpha; C is not read
+//  Upgraded: 2026-11-02, 2026-12-07
+//  Ideas: Fresnel lens panel bands + group flash when a panel faces the viewer; depth-occluded shaft (shadow streaks); HG forward-scatter swing (beam brightest facing the viewer); Beer-Lambert mist extinction along the shaft; scotopic afterimage (C read: the swept scene lingers colourless and blue-shifted for ~0.4 s behind the beam, Purkinje rod vision); drizzle glints in the shaft
+//  A packing: A = state, not colour: (held reveal R, frame clock = time mod 8 s, 0, tag -73.5); C reads it back.
+//             writeTexture = ACES display RGB (straight) + beam/halo/flash coverage alpha (unchanged); depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -203,8 +204,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let fogColor = mix(vec3<f32>(0.05, 0.07, 0.11), vec3<f32>(0.52, 0.62, 0.78), mist);
     let depthFog = 1.0 - exp(-max(depth, 0.02) * (0.85 + mids * 0.5));
     var hdr = texColor.rgb * visibility;
+    // ── Idea 5: scotopic afterimage (THE READ) ─────────────────────────
+    // A night watcher's eye keeps seeing the swept scene for a moment after the beam passes:
+    // rod vision takes over, colourless and blue-shifted (Purkinje), fading in ~0.4 s. C holds
+    // last frame's reveal R (state, not colour; tag -73.5, frame clock in A.y), held as
+    // R = max(mask, R_prev * exp(-dt / 0.4 s)) in real time. Only the deficit R - mask shows, as
+    // a dim cool luma lift of THIS frame's picture (no colour reused: nothing smears, and a still
+    // beam leaves nothing). Zero C / another effect's C / a stale clock -> R = mask: HEAD.
+    let revealNow = clamp(mask * revealPulse, 0.0, 1.0);
+    let prevEye = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtEye = fract((time - prevEye.y) / 8.0) * 8.0;
+    let eyeOk = prevEye.w <= -73.0 && prevEye.w > -74.0 && dtEye <= 0.5;
+    let heldReveal = max(revealNow, select(0.0, clamp(prevEye.x, 0.0, 1.0) * exp(-dtEye / 0.4), eyeOk));
+    let afterImg = max(heldReveal - revealNow, 0.0);
+    let rodLuma = dot(texColor.rgb, vec3<f32>(0.2, 0.7, 0.1));   // rods peak toward blue-green
+    hdr = hdr + vec3<f32>(0.55, 0.75, 1.0) * rodLuma * afterImg * 0.45 * (1.0 - ambient * 0.55);
     hdr = mix(hdr, fogColor, clamp(depthFog * (1.0 - mask) * 0.32, 0.0, 0.55));
     hdr = hdr + lampColor * shaft * (1.35 + bass * 1.1);
+    // ── Idea 6: drizzle glints in the shaft ────────────────────────────
+    // Drizzle drifting through the beam: each droplet the shaft catches throws a sharp
+    // forward-scattered glint (brighter as the beam swings toward the viewer). One hashed
+    // candidate per cell on a grid that drifts with the mist and falls; lit only in the shaft.
+    let dropP = vec2<f32>(uv.x * aspect, uv.y) * 22.0 + vec2<f32>(mistDrift.x * 18.0, time * 1.6);
+    let dropCell = floor(dropP);
+    let dropH = hash21(dropCell);
+    let dropPos = vec2<f32>(fract(dropH * 17.31), fract(dropH * 41.7)) * 0.7 + 0.15;
+    let dropD = length(fract(dropP) - dropPos);
+    let glint = step(0.8, dropH) * (1.0 - smoothstep(0.05, 0.16, dropD)) * sqrt(angle_mask) * radial_mask * shaftTrans;
+    hdr = hdr + lampColor * glint * 3.0 * min(swing, 2.0);
     hdr = hdr + lampColor * halo * 0.85;
     // Idea 1: the flash — lens glare at the lamp plus a brief lift of the whole scene
     let flashGlare = flash * (exp(-dist * 3.2) * 1.6 + 0.08);
@@ -222,7 +250,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outColor = vec4<f32>(finalRGB, finalAlpha);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldReveal, clockNow, 0.0, -73.5));
 
     // Depth pass-through
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
