@@ -2348,7 +2348,7 @@
       16,
       1
     ],
-    "description": "A hyper-dimensional, endlessly folding geometry that catches and refracts iridescent, liquid-light gradients, reacting to sound and gravity.",
+    "description": "A hyper-dimensional, endlessly folding geometry that catches and refracts iridescent, liquid-light gradients, reacting to sound and gravity. Its wireframe edges leave a warm, quickly fading trace as the folds rotate, and a thin cool seam marks where the first mirror fold meets itself.",
     "tags": [
       "geometric",
       "4d",
@@ -2397,7 +2397,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -18923,13 +18924,14 @@
     "name": "Liquid-Metal Chrono-Flora",
     "category": "generative",
     "url": "shaders/gen-liquid-metal-chrono-flora.wgsl",
-    "description": "A hyper-fluid, metallic botanical structure that continuously blossoms and folds in upon itself, seemingly driven by temporal anomalies and magnetic forces.",
+    "description": "A hyper-fluid, metallic botanical structure that continuously blossoms and folds in upon itself, seemingly driven by temporal anomalies and magnetic forces. Folds the metal has just left keep a violet chrono afterglow that bleeds off in a quarter second, and gold pollen drifts outward behind the bloom.",
     "features": [
       "audio-reactive",
       "mouse-driven",
       "sdf",
       "temporal-glow",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "organic",

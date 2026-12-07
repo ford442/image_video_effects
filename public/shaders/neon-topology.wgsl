@@ -9,9 +9,9 @@
 //    - Wired the mouse: lens bumps the depth field under the cursor.
 //    - Honest sliders: y = Height Scale (contour field), w = Glow Strength.
 //    - Click contour quakes: ripples[] drop decaying rings into the topology.
-//  Upgraded: 2026-09-11, 2026-11-02
-//  Ideas: slope hachures; hypsometric band fill; index gap; slope shade
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-11, 2026-11-02, 2026-12-07
+//  Ideas: slope hachures; hypsometric band fill; index gap; slope shade; vector-scope contour persistence; tide line
+//  A packing: state (r = held contour emission, g = frame clock time mod 8 s, b = 0, a = band tag -168.5); C = previous A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -147,9 +147,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea 2: slope shade ──
     // The hypsometric fill darkens where the depth gradient is steep.
     let slopeShade = 1.0 - clamp(gLen * 5.5, 0.0, 0.7);
-    let emission = neonColor * (indexedLine + phantomLine + quakeGlow * 0.6 + rim + hach) * intensity;
+    let emitStrength = (indexedLine + phantomLine + quakeGlow * 0.6 + rim + hach) * intensity;
+    let emission = neonColor * emitStrength;
     let hypoFill = hypo * between * 0.18 * intensity * slopeShade;
-    let final_color_raw = mix(bgGray + emission + hypoFill, vec3<f32>(0.1, 0.15, 0.25), haze);
+    var final_color_raw = mix(bgGray + emission + hypoFill, vec3<f32>(0.1, 0.15, 0.25), haze);
+    // ── Idea 6: tide line ──
+    // A survey datum: bass raises the sea level over the low ground, which takes a deep-water tint,
+    // and the shoreline contour is drawn as a bright cyan coastline.
+    let seaLevel = 0.08 + audioBass * 0.12 + 0.015 * sin(time * 0.5);
+    let underwater = smoothstep(seaLevel, seaLevel - 0.03, depth);
+    let shore = smoothstep(0.012, 0.0, abs(depth - seaLevel));
+    final_color_raw = mix(final_color_raw, final_color_raw * vec3<f32>(0.55, 0.75, 1.05), underwater * 0.35)
+                    + vec3<f32>(0.15, 0.6, 0.75) * shore * intensity * 0.5;
     let aa = 2.51; let bb = 0.03; let cc = 2.43; let dd = 0.59; let ee = 0.14;
     let final_color = clamp((final_color_raw * (aa * final_color_raw + bb)) / (final_color_raw * (cc * final_color_raw + dd) + ee), vec3<f32>(0.0), vec3<f32>(1.0));
 
@@ -158,7 +167,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let finalAlpha = clamp(mix(bgSample.a, 1.0, intensity * lineWithMajor * 0.7) * edgeMask
                            + phantomLine * 0.2 + quakeGlow * 0.3, 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(final_color), finalAlpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(final_color, finalAlpha));
+    // ── Idea 5: vector-scope contour persistence ──
+    // The map is traced like a vector display: where a contour moves (mouse lens, click quake, bass
+    // re-levelling), the phosphor it just left keeps glowing in the line's own neon hue and fades in
+    // real time. C holds the per-texel emission strength; only the deficit is drawn, after ACES.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = fract(time / 8.0) * 8.0;
+    let dtHold = fract((clockNow - prevC.g) / 8.0) * 8.0;
+    let holdValid = prevC.a > -169.0 && prevC.a <= -168.0 && dtHold <= 0.5;
+    let heldPrev = select(0.0, prevC.r * exp(-dtHold / 0.18), holdValid);
+    let heldEmit = max(emitStrength, heldPrev);
+    let trace = clamp(heldEmit - emitStrength, 0.0, 1.0);
+    let display = clamp(acesToneMap(final_color) + neonColor * trace * 0.35, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, finalAlpha));
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(min(heldEmit, 4.0), clockNow, 0.0, -168.5));
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

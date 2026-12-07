@@ -2,7 +2,7 @@
   "id": "hex-mosaic",
   "name": "Hexagon Mosaic",
   "url": "shaders/hex-mosaic.wgsl",
-  "description": "Hexagonal glass-tile mosaic that reveals the clear image around the mouse cursor. Beveled tiles with grout seams shimmer with audio-reactive glints, bass boosts saturation, clicks send light ripples across the tiles, and holding the mouse down magnifies the mosaic under the cursor.",
+  "description": "Hexagonal glass-tile mosaic that reveals the clear image around the mouse cursor. Beveled tiles with grout seams shimmer with audio-reactive glints, bass boosts saturation, clicks send light ripples across the tiles, and holding the mouse down magnifies the mosaic under the cursor. Panes the cursor swings aside close back with inertia, so the clear window trails the pointer for a moment, and each hand-blown pane is a touch thicker or thinner than its neighbours.",
   "params": [
     {
       "id": "tile-size",
@@ -43,7 +43,8 @@
     "click-ripples",
     "glass-tiles",
     "vignette-grain",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-04, 2026-11-21
-//  Ideas: 7-tap spectral dispersion (continuous rainbow fringes); astigmatic sagittal + tangential edge blur; Cauchy spacing (§12.2F); zonal spherical aberration
-//  A packing: pre-tone-map lens colour RGBA (C is not read back); writeTexture is ACES
+//  Upgraded: 2026-10-04, 2026-11-21, 2026-12-07
+//  Ideas: 7-tap spectral dispersion (continuous rainbow fringes); astigmatic sagittal + tangential edge blur; Cauchy spacing (§12.2F); zonal spherical aberration; burning-glass ember; dust on the glass
+//  A packing: r = held focal heat (C read back), g = clock (time mod 8 s)/8, b = 0, a = tag -167.5; writeTexture is ACES
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -130,7 +130,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         spectral = spectral + tap * w;
         weightSum = weightSum + w;
     }
-    let lensRGB = spectral / max(weightSum, vec3<f32>(0.0001));
+    var lensRGB = spectral / max(weightSum, vec3<f32>(0.0001));
+
+    // ── Idea 6: dust on the glass. Sparse soft specks in lens-local
+    // coordinates, so they travel with the glass rather than the image.
+    if (dist < activeRadius) {
+        let dustP = dVec / activeRadius * 5.0;
+        let dustCell = floor(dustP);
+        let dustH = fract(sin(dot(dustCell, vec2<f32>(127.1, 311.7))) * 43758.5453);
+        let dustO = vec2<f32>(fract(dustH * 7.31), fract(dustH * 13.17)) * 0.5 + 0.25;
+        let dustD = length(dustP - dustCell - dustO);
+        let speck = step(0.86, dustH) * smoothstep(0.3, 0.1, dustD);
+        lensRGB *= 1.0 - speck * mix(0.08, 0.14, fract(dustH * 3.7));
+    }
     let r = lensRGB.r;
     let g = lensRGB.g;
     let b = lensRGB.b;
@@ -156,8 +168,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Outside that, finalUV is original UV.
     // So this is seamless.
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces_tonemap(color.rgb), color.a));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), color);
+    // ── Idea 5: burning-glass ember. The magnifier's focal spot heats what
+    // lies under it; when the glass moves, the spot it left glows and cools.
+    // Per-texel held heat in A.r; only the deficit (held − now) is drawn.
+    let coord = vec2<i32>(global_id.xy);
+    let clock = time - floor(time / 8.0) * 8.0;
+    let insideLens = select(0.0, 1.0, dist < activeRadius);
+    let focusNow = clamp(u.zoom_params.x, 0.0, 1.0) * exp(-ndist * ndist * 30.0) * insideLens;
+    let maxCoord = vec2<i32>(resolution) - vec2<i32>(1);
+    let prevState = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), maxCoord), 0);
+    let prevDt = fract((clock - prevState.g * 8.0) / 8.0) * 8.0;
+    let emberValid = prevState.a > -168.0 && prevState.a <= -167.0 && prevDt > 0.0 && prevDt <= 0.5;
+    let prevHeat = select(0.0, clamp(prevState.r, 0.0, 1.0), emberValid);
+    let heldHeat = max(focusNow, prevHeat * exp(-prevDt / 0.25));
+    let ember = max(heldHeat - focusNow, 0.0) * 0.35;
+    let display = clamp(aces_tonemap(color.rgb) + ember * vec3<f32>(1.0, 0.45, 0.12), vec3<f32>(0.0), vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(display, color.a));
+    textureStore(dataTextureA, coord, vec4<f32>(heldHeat, clock / 8.0, 0.0, -167.5));
 
     // Passthrough Depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

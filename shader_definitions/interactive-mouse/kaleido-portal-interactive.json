@@ -2,11 +2,12 @@
   "id": "kaleido-portal-interactive",
   "url": "shaders/kaleido-portal-interactive.wgsl",
   "icon": "circle",
-  "description": "A circular portal that reveals a kaleidoscopic view of the video, controlled by the mouse.",
+  "description": "A circular portal that reveals a kaleidoscopic view of the video, controlled by the mouse. Where the portal has just been, its glowing lip leaves a brief cool afterglow, and the view darkens slightly toward the rim like a tunnel throat.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

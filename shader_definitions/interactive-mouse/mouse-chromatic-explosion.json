@@ -6,9 +6,10 @@
     "mouse-driven",
     "chromatic-aberration",
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
-  "description": "The mouse drives a smooth displacement field with spectral tinting via mix and alpha translucency blending. Click ripples launch shockwaves. Audio-reactive bass pulses the entire field.",
+  "description": "The mouse drives a smooth displacement field with spectral tinting via mix and alpha translucency blending. Click ripples launch shockwaves. Audio-reactive bass pulses the entire field. A faint reversed second-order spectrum rings the pointer, and its prism light leaves a short spectral comet trail as it moves.",
   "params": [
     {
       "id": "prismStrength",

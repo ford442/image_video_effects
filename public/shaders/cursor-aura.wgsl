@@ -10,9 +10,9 @@
 //    w 'Color Hue' now hue-rotates the glow color (was hidden pulse speed,
 //    default 0.5 lands exactly on the original blue). Added click aura
 //    rings, directional spectral edge shimmer.
-//  Upgraded: 2026-10-27
-//  Ideas: core spend under the disc; penumbra bleach in the feather
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: core spend under the disc; penumbra bleach in the feather; aura wake; outer halo ring
+//  A packing: state — r = held aura glow, g = clock (time mod 8 s), b = 0, a = tag -173.5 (band (-174,-173]); C read for the aura wake
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -147,17 +147,41 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
   }
 
+  // ── Idea 4: outer halo ring. A glow seen through haze carries a faint secondary ring
+  // well outside its edge, a little off the glow hue.
+  let haloR = currentRadius * 1.7 + 0.02;
+  let halo = smoothstep(0.018, 0.0, abs(dist - haloR));
+  let haloColor = auraGlowColor(u.zoom_params.w + 0.08) * halo * intensity * 0.12 * (1.0 + bassEnv * 0.5);
+
   // Ring alpha can exceed 1.0 pre-clamp — the final clamp handles it.
   let preFinal = mix(baseColor, insideBleach, mask) + ringColor
-               + vec4<f32>(auraFill + clickRings * intensity * 2.0, 0.0);
+               + vec4<f32>(auraFill + clickRings * intensity * 2.0 + haloColor, 0.0);
   let finalAlpha = clamp(preFinal.a, 0.0, 1.0);
-  let mapped = acesToneMap(preFinal.rgb);
+  var mapped = acesToneMap(preFinal.rgb);
+
+  // ── Idea 3: aura wake (C read). When the pointer moves, the glowing disc leaves a fading
+  // comet of its own hue behind it. The disc's glow (coverage × strength, bounded) is held in
+  // A.r, decays in real time (τ 0.25 s) and counts only with this file's tag and a gap ≤ 0.5 s.
+  // Only the deficit (held − now) is drawn, after ACES, in display space: a still pointer adds 0.
+  let glowNow = clamp(mask * min(glowStrength, 1.0), 0.0, 1.0);
+  let prevC = textureLoad(dataTextureC, texel, 0);
+  let tNow8 = fract(time / 8.0) * 8.0;
+  var keep = 0.0;
+  if (prevC.a <= -173.0 && prevC.a > -174.0) {
+    let dtW = fract((tNow8 - prevC.g) / 8.0) * 8.0;
+    if (dtW > 0.0 && dtW <= 0.5) {
+      keep = exp(-dtW / 0.25);
+    }
+  }
+  let glowHeld = max(glowNow, clamp(prevC.r, 0.0, 1.0) * keep);
+  let wake = glowHeld - glowNow;
+  mapped = clamp(mapped + glowColor * wake * 0.4, vec3<f32>(0.0), vec3<f32>(1.0));
   let finalColor = vec4<f32>(mapped, finalAlpha);
 
   // Depth read and mandatory writes
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   textureStore(writeTexture, texel, finalColor);
-  textureStore(dataTextureA, global_id.xy, finalColor);
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(glowHeld, tNow8, 0.0, -173.5));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

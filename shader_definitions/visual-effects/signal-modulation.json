@@ -2,7 +2,7 @@
   "id": "signal-modulation",
   "name": "Signal Modulation",
   "url": "shaders/signal-modulation.wgsl",
-  "description": "AM/FM carrier from a sprung origin. The trace excursion swells with the FFT band on that row, and zero-crossing ticks mark where the carrier crosses mid-line. Bands read extraBuffer FFT bins.",
+  "description": "AM/FM carrier from a sprung origin. The trace excursion swells with the FFT band on that row, and zero-crossing ticks mark where the carrier crosses mid-line. Bands read extraBuffer FFT bins. The trace now leaves a short phosphor afterglow as it moves, and steep flanks of the carrier are drawn dimmer than its crests, like a real scope beam.",
   "workgroup_size": [
     16,
     16,
@@ -17,7 +17,8 @@
     "spring-cursor",
     "aces-tone-map",
     "upgraded-rgba",
-    "spectral-bands"
+    "spectral-bands",
+    "temporal"
   ],
   "params": [
     {

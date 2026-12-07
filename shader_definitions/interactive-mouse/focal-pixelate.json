@@ -5,9 +5,10 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
-  "description": "Mouse-driven focal pixelation: sharp focus disc, pixelated fringe with a Bayer-style 2x2 chroma zipper, highlight-weighted hex bokeh, FBM domain warp, depth-aware fog, IGN dither, and semantic alpha for slot-chain compositing.",
+  "description": "Mouse-driven focal pixelation: sharp focus disc, pixelated fringe with a Bayer-style 2x2 chroma zipper, highlight-weighted hex bokeh, FBM domain warp, depth-aware fog, IGN dither, and semantic alpha for slot-chain compositing. The focus point now follows the pointer through an autofocus servo, easing in over a fraction of a second, and the sharp disc narrows while the lens is still hunting.",
   "workgroup_size": [16, 16, 1],
   "params": [
     {
