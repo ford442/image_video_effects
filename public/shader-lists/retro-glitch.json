@@ -66,12 +66,13 @@
     "name": "Bayer Dither Interactive",
     "category": "retro-glitch",
     "url": "shaders/bayer-dither-interactive.wgsl",
-    "description": "Ordered 8x8 Bayer dither with blue-noise modulation, gather-style error diffusion, retro 1-bit/4-bit/8-bit palette switching, CRT phosphor dot pitch, and chromatic aberration on dither edges.",
+    "description": "Ordered 8x8 Bayer dither with blue-noise modulation, gather-style error diffusion, retro 1-bit/4-bit/8-bit palette switching, CRT phosphor dot pitch, and chromatic aberration on dither edges. The coarse-pixel lens re-resolves to fine dither in a short wake behind the moving pointer instead of snapping back.",
     "features": [
       "mouse-driven",
       "retro-style",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -1098,7 +1099,7 @@
     "id": "halftone",
     "name": "Retro Halftone",
     "url": "shaders/halftone.wgsl",
-    "description": "Classic newspaper halftone dot pattern with adjustable scale, contrast, and color mode. Audio-reactive bass pulse modulates dot intensity.",
+    "description": "Classic newspaper halftone dot pattern with adjustable scale, contrast, and color mode. Audio-reactive bass pulse modulates dot intensity. When the screen re-lays, wet ink on the blanket prints a faint fading ghost of the old dots, and dust on the plate leaves the odd hickey.",
     "params": [
       {
         "id": "dotScale",
@@ -1146,7 +1147,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
