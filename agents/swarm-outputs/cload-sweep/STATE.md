@@ -44,3 +44,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 7: branch opus/cload-sweep-7 from origin/main 1d0bfe9 (LIST rows 135–154: 20 files; triage clean: no C refs, no chains, none in registry);
   COMMON in chunk-7/; HEAD copies in <S>/headsrc7/; bands (-105,-104]..(-124,-123]; forks c7f1–c7f10 launched
 - next action: collect c7f1–c7f10, commit each pair on arrival, coordinator review coord7, gates, PR; then chunk 8 (setup_chunk.py 8 7 -124)
+- chunk 7: f2 pair committed (encaustic-wax-blackbody, tone-histogram)
