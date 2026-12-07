@@ -15404,10 +15404,11 @@
     "type": "generative",
     "category": "generative",
     "url": "shaders/gen-harmonic-ferrofluid-kinetics.wgsl",
-    "description": "Raymarched ferrofluid spikes from an inverted Voronoi field, pinched at the crest, with a held magnetic mound, tip glints, and crevice occlusion.",
+    "description": "Raymarched ferrofluid spikes from an inverted Voronoi field, pinched at the crest, with a held magnetic mound, tip glints, and crevice occlusion. The magnetic mound rises and slumps with the oil's viscosity and trails a dragged pointer, and the spikes under it stand taller where the field concentrates.",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "workgroup_size": [
       16,

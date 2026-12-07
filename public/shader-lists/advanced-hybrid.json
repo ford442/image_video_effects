@@ -1428,7 +1428,7 @@
     "id": "breathing-kaleidoscope-morph",
     "name": "Breathing Kaleidoscope Morph",
     "url": "shaders/breathing-kaleidoscope-morph.wgsl",
-    "description": "A photo that breathes between plain and a mirror-tube kaleidoscope centred on the pointer (3-12 wedges), each wedge eroded or dilated differently. Cells lose light and warmth with every mirror bounce, toggle mapping facets the edges, and the bass pushes the breath in.",
+    "description": "A photo that breathes between plain and a mirror-tube kaleidoscope centred on the pointer (3-12 wedges), each wedge eroded or dilated differently. Cells lose light and warmth with every mirror bounce, toggle mapping facets the edges, and the bass pushes the breath in. As the tube turns or the pointer drags the apex, the glinting mirror seams leave short fading fans, and each bevelled edge splits into a thin blue and amber prism fringe.",
     "tags": [
       "kaleidoscope",
       "morphological",
@@ -1441,7 +1441,8 @@
       "morphological",
       "erosion-dilation",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -6517,7 +6518,7 @@
     "id": "gravity-well-em",
     "name": "Gravity Well Em",
     "url": "shaders/gravity-well-em.wgsl",
-    "description": "A gravitational well under the cursor: lensing with chromatic dispersion, a photon ring, frame-drag hue shear, a dimmer counter-image inside the Einstein ring, and gravitational redshift toward the core, with electromagnetic fields from the mouse.",
+    "description": "A gravitational well under the cursor: lensing with chromatic dispersion, a photon ring, frame-drag hue shear, a dimmer counter-image inside the Einstein ring, and gravitational redshift toward the core, with electromagnetic fields from the mouse. When the well moves or the button is released the photon ring rings down, leaving a fading arc where it was, and a thinner, fainter second photon ring hugs the inside of the first.",
     "tags": [
       "gravitational-lensing",
       "electromagnetic-fields",
@@ -6526,7 +6527,8 @@
     "features": [
       "gravitational-lensing",
       "electromagnetic-fields",
-      "chromatic"
+      "chromatic",
+      "temporal"
     ],
     "params": [
       {

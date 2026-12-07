@@ -117,11 +117,13 @@
   {
     "id": "chromatic-swirl",
     "url": "shaders/chromatic-swirl.wgsl",
+    "description": "The stirred fluid keeps turning after the pointer moves on, unwinding where the vortex has been with a faint blue in-scattered haze, and a released click spins down instead of snapping.",
     "icon": "cyclone",
     "features": [
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -1189,12 +1191,13 @@
     "id": "gravity-well",
     "name": "Gravity Well",
     "url": "shaders/gravity-well.wgsl",
-    "description": "Schwarzschild-inspired lensing with photon-sphere rings, gravitational redshift, and Doppler-bright accretion flow. The disk dims inside the innermost stable orbit and brightens on that lip, and higher-order lensing splits red from blue.",
+    "description": "Schwarzschild-inspired lensing with photon-sphere rings, gravitational redshift, and Doppler-bright accretion flow. The disk dims inside the innermost stable orbit and brightens on that lip, and higher-order lensing splits red from blue. Hot spots leave cooling gas glowing behind them as the disk turns or the hole is dragged, and after a bass flare the photon ring stays lit for a moment before fading.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -1464,11 +1467,12 @@
     "id": "interactive-rgb-split",
     "name": "Interactive RGB Split",
     "url": "shaders/interactive-rgb-split.wgsl",
-    "description": "Smooth alpha-channel translucency blending driven by a single displacement field. Spectral tint via mix, depth-aware compositing, and audio-reactive bass response. Radial mode grows its lateral colour with a Brown–Conrady r³ profile about the pointer, and each channel integrates a spectral band so fringes are continuous gradients instead of three hard ghosts.",
+    "description": "Smooth alpha-channel translucency blending driven by a single displacement field. Spectral tint via mix, depth-aware compositing, and audio-reactive bass response. Radial mode grows its lateral colour with a Brown–Conrady r³ profile about the pointer, and each channel integrates a spectral band so fringes are continuous gradients instead of three hard ghosts. The lens element under the pointer has mass: the optical axis glides after the pointer, and while it lags the decentred element drags a red/blue colour wake that closes as it settles.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
