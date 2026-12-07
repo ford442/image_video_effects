@@ -2,7 +2,7 @@
   "id": "paper-cutout",
   "name": "Paper Cutout",
   "url": "shaders/paper-cutout.wgsl",
-  "description": "Quantizes the image into hand-cut, slightly off-register paper layers lit from the pointer: taller stacks cast darker shadows, the lit core is a torn deckle, fibre shows in the shadow, and clicks punch emboss rings.",
+  "description": "Quantizes the image into hand-cut, slightly off-register paper layers lit from the pointer: taller stacks cast darker shadows, the lit core is a torn deckle, fibre shows in the shadow, and clicks punch emboss rings. Paper keeps the press for a moment, so a fading dent stays where a click ring rolled across the sheets, and the lamp at the pointer pools a little extra light on the paper beneath it.",
   "params": [
     {
       "id": "layers",
@@ -38,7 +38,8 @@
     "upgraded-rgba",
     "audio-reactive",
     "depth-aware",
-    "click-reactive"
+    "click-reactive",
+    "temporal"
   ],
   "tags": [
     "filter",
