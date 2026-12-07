@@ -47,7 +47,7 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 39 | cosmic-web-structure.wgsl | 328 | advanced-hybrid | 2 | todo | |
 | 40 | fractal-image-surf.wgsl | 323 | distortion | 2 | excluded — no native read (fork f5: foam-lace hold 0 % px; still photo has no moving foam) | |
 | 41 | gen-celestial-nanite-swarm-nebula.wgsl | 322 | generative | 2 | todo | |
-| 42 | gen-quantum-mycelium.wgsl | 321 | generative | 2 | todo | |
+| 42 | gen-quantum-mycelium.wgsl | 321 | generative | 2 | deferred — cost gate: HEAD rescues (speckle fbm, camera-in-geometry) needed for a meaningful read cost 1.98x HEAD; patch in chunk-2/ | |
 | 43 | vortex.wgsl | 320 | distortion | 2 | todo | |
 | 44 | multi-fractal-compositor.wgsl | 320 | advanced-hybrid | 2 | todo | |
 | 45 | gen-phyllotaxis-galaxy-spiral.wgsl | 319 | generative | 2 | todo | |

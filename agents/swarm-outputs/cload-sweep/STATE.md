@@ -53,8 +53,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | fork done (Hebbian potentiation trace, A.a=-12-E; rainbow-hologram highlights) — re-time |
 | cosmic-web-structure.wgsl | f5 | fork done (shock-heated wake; ICM X-ray halo) — read weak (0.5% px) |
 | fractal-image-surf.wgsl | f5 | excluded — no native read (foam-lace hold never wins on a still photo: 0% px at all settings) |
-| gen-celestial-nanite-swarm-nebula.wgsl | f6 | forked |
-| gen-quantum-mycelium.wgsl | f6 | forked |
+| gen-celestial-nanite-swarm-nebula.wgsl | f6 | fork done (sync-flash afterimage; beacon-star occultation) — awaiting coord review |
+| gen-quantum-mycelium.wgsl | f6 | deferred — HEAD needs 2 rescues (white-noise fbm speckle; camera inside threads) that cost 1.98x HEAD and repaint 100% px; fork work saved as chunk-2/deferred-gen-quantum-mycelium.patch; Noah call |
 | vortex.wgsl | f7 | fork done (dye-trace wake, upstream C read; entrained air bubbles) — awaiting coord review |
 | multi-fractal-compositor.wgsl | f7 | fork done (monitor-feedback zoom trails; inner-frame drop shadow) — awaiting coord review + re-time |
 | gen-phyllotaxis-galaxy-spiral.wgsl | f8 | forked |
