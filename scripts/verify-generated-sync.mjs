@@ -4,10 +4,14 @@
  * regeneration. Covers:
  *
  *   src/renderer/multipassRegistry.ts          scripts/buildMultipassRegistry.js
- *   public/shader-lists/*.json                  scripts/generate_shader_lists.js
- *   public/shader-id-aliases.json (+ src/utils copy)   (written by generate_shader_lists.js)
  *   src/types/ShaderDefinition.ts, src/contracts/shaderDefinition.validate.js
  *                                               scripts/generate-shader-definition-types.mjs
+ *
+ * Not compared: the bot-owned files in scripts/lib/botOwnedFiles.mjs (public/shader-lists/*.json,
+ * both shader-id-aliases.json copies). Pull requests leave them alone and
+ * .github/workflows/regenerate-generated-files.yml rebuilds them on main after each merge;
+ * pass --include-bot-owned to compare them too. They are still snapshotted and restored, since
+ * generate_shader_lists.js rewrites them.
  *
  * The generators write in place, so this snapshots the files, regenerates, compares, and always
  * restores the snapshot: running it never leaves the tree modified. Deliberately not covered:
@@ -22,10 +26,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generate as generateTypes } from './generate-shader-definition-types.mjs';
+import { isBotOwned } from './lib/botOwnedFiles.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LISTS_DIR = path.join(ROOT, 'public', 'shader-lists');
-const rel = (f) => path.relative(ROOT, f);
+const rel = (f) => path.relative(ROOT, f).split(path.sep).join('/');
+const INCLUDE_BOT_OWNED = process.argv.includes('--include-bot-owned');
 
 const FIXED = [
   'src/renderer/multipassRegistry.ts',
@@ -87,6 +93,7 @@ async function main() {
 
     const after = snapshot();
     for (const f of new Set([...before.keys(), ...after.keys()])) {
+      if (!INCLUDE_BOT_OWNED && isBotOwned(rel(f))) continue;
       const a = before.get(f) ?? null;
       const b = after.get(f) ?? null;
       if (normalize(a) !== normalize(b)) {
@@ -102,7 +109,7 @@ async function main() {
     console.error(`verify-generated-sync: ${stale.length} committed generated file(s) are out of date:\n`);
     console.error(stale.join('\n'));
     console.error(
-      '\nRegenerate and commit:\n' +
+      '\nRegenerate and commit (then `npm run generated:restore` to drop the bot-owned lists/aliases):\n' +
         '  node scripts/buildMultipassRegistry.js && node scripts/generate_shader_lists.js && \\\n' +
         '  node scripts/generate-shader-definition-types.mjs',
     );
