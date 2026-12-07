@@ -33,7 +33,7 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | tornado-vortex.wgsl | f7 | forked (relaunch) |
 | neural-raymarcher-gabor.wgsl | f8 | fork done (axonal calcium tail; integrate-and-fire somata; trace in A.a<0) — awaiting coord review + re-time |
 | poincare-tile.wgsl | f8 | fork done (isometry wake; tile-generation steps) — awaiting coord review |
-| gen-singularity-forge-blackbody.wgsl | f9 | forked (relaunch) |
-| gen-radiant-quantum-crystalline-forge.wgsl | f9 | forked (relaunch) |
+| gen-singularity-forge-blackbody.wgsl | f9 | fork done (synchrotron-cooling jet outflow, upstream read; Doppler-boosted photon ring) — awaiting coord review |
+| gen-radiant-quantum-crystalline-forge.wgsl | f9 | fork done (cooling spall streaks; temper-colour bands) — awaiting coord review + re-time |
 | gen-biomechanical-hive-julia.wgsl | f10 | fork done (luciferin afterglow, reprojected; haemolymph feed lines) — awaiting coord review + re-time |
 | spec-cooperative-edge-linking.wgsl | f10 | fork done (event-camera contour events; junction nodes) — awaiting coord review |
