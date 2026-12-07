@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-09, 2026-12-06
-//  Ideas: threshold run streak; sort-front tear; sorted-rank tint; blanking hold line; lagged chroma in the sorted run
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-09, 2026-12-06, 2026-12-07
+//  Ideas: threshold run streak; sort-front tear; sorted-rank tint; blanking hold line; lagged chroma in the sorted run; sort relax-back wake (C read: rows the scan band just left stay partly sorted and melt back to the picture in real time); CCD charge bloom along the run (sorted texels over the full-well level spill into their neighbours on the sort axis)
+//  A packing: A = state, not colour: (held band coverage B, frame clock = time mod 8 s, 0, tag -79.5 in (-80,-79]);
+//             C reads it back. writeTexture = ACES display RGBA + semantic alpha (unchanged); depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -78,6 +79,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
     let dist_to_scan = abs(coord_along - scan_pos);
     let band_t = 1.0 - smoothstep(0.0, max(scan_width, EPS), dist_to_scan);
 
+    // ── Idea 6: sort relax-back wake (THE READ) ─────────────────────
+    // A sort buffer does not snap back: rows the scan band has just left stay partly sorted and
+    // melt back into the unsorted picture. C holds last frame's band coverage at this texel,
+    // held as B = max(band_t, B_prev x exp(-dt / 0.6 s)) in REAL time (frame clock in A.g).
+    // The wake is the deficit B - band_t: zero wherever the band is now or has not been, so a
+    // still band (still pointer, Auto Speed 0) adds nothing and a still photo stays HEAD. Zero /
+    // foreign C (tag outside (-80,-79]) or a stale clock reads as "no band here": no fade-in.
+    let prevS = textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1)), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtS = fract((time - prevS.g) / 8.0) * 8.0;
+    let sOk = prevS.a <= -79.0 && prevS.a > -80.0 && dtS <= 0.5;
+    let bHeld = max(band_t, select(0.0, clamp(prevS.r, 0.0, 1.0), sOk) * exp(-dtS / 0.6));
+    let wake = clamp(bHeld - band_t, 0.0, 1.0);
+    let stateOut = vec4<f32>(bHeld, clockNow, 0.0, -79.5);
+
     // ── Mouse cursor boost ─────────────────────────────────────────
     let aspect = res.x / max(res.y, 1.0);
     let dMouse = length((uv - smoothMouse) * vec2<f32>(aspect, 1.0));
@@ -98,13 +114,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
     atomicStore(&s_active, 0u);
 
     // Vote on whether this tile needs sorting at all
+    // Bit 0: the band is in this tile (HEAD's vote). Bit 1 (Idea 6): only the wake is.
     if (band_t >= EPS && inside) {
-        atomicAdd(&s_active, 1u);
+        atomicOr(&s_active, 1u);
+    }
+    if (wake >= 0.02 && inside) {
+        atomicOr(&s_active, 2u);
     }
     workgroupBarrier();
 
     if (li == 0u) { s_flag = atomicLoad(&s_active); }
-    let tile_active = workgroupUniformLoad(&s_flag) > 0u;
+    let tile_flags = workgroupUniformLoad(&s_flag);
+    let tile_active = tile_flags > 0u;
+    let band_tile = (tile_flags & 1u) != 0u;
 
     // ── Early tile-wide exit: most tiles are outside the scan band ─
     if (!tile_active) {
@@ -112,7 +134,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
             let alpha = clamp(0.55 + cursorBoost * 0.2 + treble * 0.05, 0.0, 1.0);
             let finalColor = vec4<f32>(original.rgb, alpha);
             textureStore(writeTexture, pixel, finalColor);
-            textureStore(dataTextureA, pixel, finalColor);
+            textureStore(dataTextureA, pixel, stateOut);
             textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
         }
         return;
@@ -152,7 +174,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
     // Idea 3 — sorted-rank tint: cool at the dark end of the run, warm at the bright end
     let rank = f32(lane) / 15.0;
     let rankTint = mix(vec3<f32>(0.85, 0.95, 1.15), vec3<f32>(1.15, 1.0, 0.82), rank);
-    let sortMix = band_t * clamp(sort_strength * 0.05, 0.0, 1.0);
+    // Idea 6: the wake keeps sorting at up to 80%, fading with the held coverage.
+    let sortMix = max(band_t, wake * 0.8) * clamp(sort_strength * 0.05, 0.0, 1.0);
+    if (!band_tile) {
+        // A tile only the wake reaches: HEAD leaves it untouched (no grade, no tone map), so the
+        // relaxing sort is laid over exactly that picture and nothing else changes.
+        if (inside) {
+            let wakeColor = mix(original, sorted * mix(vec3<f32>(1.0), rankTint, 0.6), sortMix);
+            let alphaW = clamp(0.55 + cursorBoost * 0.2 + treble * 0.05, 0.0, 1.0);
+            textureStore(writeTexture, pixel, vec4<f32>(wakeColor, alphaW));
+            textureStore(dataTextureA, pixel, stateOut);
+            textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
+        }
+        return;
+    }
     color = mix(color, sorted * mix(vec3<f32>(1.0), rankTint, 0.6), sortMix);
 
     // ── Idea: lagged chroma. Blue comes from one lane back in the sorted
@@ -160,6 +195,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
     let lagLane = select(lane, lane - 1u, lane > 0u);
     let lagged = s_tile[base + lagLane * stride];
     color = vec3<f32>(color.r, color.g, mix(color.b, lagged.b, sortMix * 0.9));
+
+    // ── Idea 7: CCD charge bloom along the run ──────────────────────
+    // A CCD well that over-fills spills its charge into the next wells along the transfer
+    // direction. Sorted texels above the full-well level (luma 0.6) bleed into this one from
+    // both neighbours on the sort axis — shared-tile reads, no texture taps.
+    let nextLane = min(lane + 1u, 15u);
+    let sPrev = s_tile[base + lagLane * stride];
+    let sNext = s_tile[base + nextLane * stride];
+    let spill = sPrev * max(luma(sPrev) - 0.6, 0.0) + sNext * max(luma(sNext) - 0.6, 0.0);
+    color = color + spill * 1.5 * sortMix;
 
     // Idea 1 — threshold run streak: drag the brightest above-threshold texel along the sort axis
     let axis = mix(vec2<f32>(0.0, 1.0 / res.y), vec2<f32>(1.0 / res.x, 0.0), direction_toggle);
@@ -215,7 +260,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>,
 
     if (inside) {
         textureStore(writeTexture, pixel, finalColor);
-        textureStore(dataTextureA, pixel, finalColor);
+        // A carries the held band coverage (Idea 6), not colour: nothing but this shader reads it.
+        textureStore(dataTextureA, pixel, stateOut);
         textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
     }
 }

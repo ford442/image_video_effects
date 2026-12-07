@@ -32,58 +32,10 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 4: branch opus/cload-sweep-4 from origin/main acb0cb2 (LIST rows 71–90: 17 files; 72/83/87 excluded at freeze);
   COMMON in chunk-4/; HEAD copies in <S>/headsrc4/; forks c4f1–c4f9 launched (bands per file in chunk-4/COMMON.md)
 - chunk 4: all 9 forks done; all 17 files committed+pushed (last b3cc3e2); main has no overlap (checked vs acb0cb2..origin/main)
-- chunks 1–3 (#1786, #1787, #1788): merged into main 2026-12-07
+- chunks 1–4 (#1786, #1787, #1788, #1790): merged into main 2026-12-07
 - chunk 4: PR open #1790 (opus/cload-sweep-4); gates: rg 17/17 ≥1; precommit 17/17; naga-wasm 17/17; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11; ledger 17; vitest 2215; tc 0; lint 0/100; build OK
   coordinator fixes: origami real-time fade (A.b clock); temporal-rgb-ghost halo 4->2 taps (1.33/1.36 -> 1.24)
 - chunk 4 extras (rows 91–93) done: forks f10/f11, coordinator review (coord4/reviewx, timingx), gates all pass; in #1790 (now 20 files, files 61–80)
-- chunk 5 prepared (rows 94–114, 20 files, files 81–100): <S>/chunk5.txt, chunk5-defs.txt (galaxy → galaxy-sim.json),
-  headsrc5/ from origin/main 74a15b1, <S>/COMMON5.md draft (bands (-65,-64]..(-84,-83]). Branch opus/cload-sweep-5 not yet created.
-- next action: branch opus/cload-sweep-5 from fresh origin/main, copy COMMON5 → chunk-5/COMMON.md, launch c5f1–c5f10
-
-## Chunk 1 per-file status
-| file | fork | status |
-|---|---|---|
-| gen-aethereal-ferrofluid-chrono-core.wgsl | f1 | PR #1786 |
-| fabric-zipper.wgsl | f1 | PR #1786 |
-| complex-exponent-warp.wgsl | f2 | PR #1786 |
-| gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | PR #1786 |
-| gen-photonic-crystal-brain.wgsl | f3 | PR #1786 |
-| gen-crystalline-nebula-weaver-forge.wgsl | f3 | PR #1786 |
-| gen-astral-plasma-accretion-forge.wgsl | f4 | PR #1786 |
-| gen-stellar-plasma-ouroboros.wgsl | f4 | PR #1786 |
-| soft-vignette-bloom.wgsl | f5 | PR #1786 |
-| crystalline-shatter.wgsl | f5 | PR #1786 |
-| gen-magnetic-storm.wgsl | f6 | PR #1786 |
-| vhs-chroma-bleed.wgsl | f6 | PR #1786 |
-| gen-fractal-neuro-mycelium-lattice.wgsl | f7 | PR #1786 |
-| tornado-vortex.wgsl | f7 | PR #1786 |
-| neural-raymarcher-gabor.wgsl | f8 | PR #1786 |
-| poincare-tile.wgsl | f8 | PR #1786 |
-| gen-singularity-forge-blackbody.wgsl | f9 | PR #1786 |
-| gen-radiant-quantum-crystalline-forge.wgsl | f9 | PR #1786 |
-| gen-biomechanical-hive-julia.wgsl | f10 | PR #1786 |
-| spec-cooperative-edge-linking.wgsl | f10 | PR #1786 |
-
-## Chunk 2 per-file status
-| file | fork | status |
-|---|---|---|
-| gen-neon-lotus.wgsl | f1 | fork done (bead glint wake; receptacle thermogenesis) — CHECK: white foreign C lingers 12.9% px at f6; read 0% at defaults (static scene) |
-| gen-quantum-resonance-lattice.wgsl | f1 | fork done (spontaneous-emission flashes; radiative-decay afterglow) — CHECK brightness (+0.04 meanL, T600 +0.06) + re-time |
-| hyb-chromatic-circuit.wgsl | f2 | fork done (RC discharge tail, charge in A.a<0; thermal-relief spokes) — awaiting coord review |
-| gen-chrono-kinetic-fractal-engine.wgsl | f2 | fork done (pallet-strike afterglow, heat in A.a<0; perlage) — awaiting coord review; HEAD flat-pink camera-in-geometry at t≈3.9 (open call) |
-| tensor-flow-sculpting.wgsl | f3 | fork done (viscoplastic creep, warp field in A; craze whitening) — read weak on stills (video-visible); TIMING borderline 1.22–1.33: re-time/trim |
-| spec-quaternion-julia.wgsl | f3 | fork done (chronophotographic slice echo, A.a band [-5,-4] = koch band; 4D contour lines) — read weak |
-| crystal-illuminator.wgsl | f4 | fork done (phosphorescence after the lamp, A.a=-7-E; birefringent doubling) — CHECK read strength w/ moving lamp (51.9% px, +0.03 L) |
-| gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | fork done (Hebbian potentiation trace, A.a=-12-E; rainbow-hologram highlights) — re-time |
-| cosmic-web-structure.wgsl | f5 | fork done (shock-heated wake; ICM X-ray halo) — read weak (0.5% px) |
-| fractal-image-surf.wgsl | f5 | excluded — no native read (foam-lace hold never wins on a still photo: 0% px at all settings) |
-| gen-celestial-nanite-swarm-nebula.wgsl | f6 | fork done (sync-flash afterimage; beacon-star occultation) — awaiting coord review |
-| gen-quantum-mycelium.wgsl | f6 | deferred — HEAD needs 2 rescues (white-noise fbm speckle; camera inside threads) that cost 1.98x HEAD and repaint 100% px; fork work saved as chunk-2/deferred-gen-quantum-mycelium.patch; Noah call |
-| vortex.wgsl | f7 | fork done (dye-trace wake, upstream C read; entrained air bubbles) — awaiting coord review |
-| multi-fractal-compositor.wgsl | f7 | fork done (monitor-feedback zoom trails; inner-frame drop shadow) — awaiting coord review + re-time |
-| gen-phyllotaxis-galaxy-spiral.wgsl | f8 | fork done (supernova decline tail, A.a=alpha+2 tag; stellar bar) — awaiting coord review |
-| crystal-refraction.wgsl | f8 | fork done (scintillation; pinpoint inclusions + feather) — RE-TIME (1.24–1.28) |
-| crystal-mosaic.wgsl | f9 | fork done (lingering glints, state A.a in (-3,-2]; came shadows) — awaiting coord review |
-| gen-koch-snowflake-storm.wgsl | f9 | fork done (spindrift plumes, A.a in (-5,-4]; tumbling-plate glints) — awaiting coord review + RE-TIME (near cap) |
-| temporal-frequency-decomposition.wgsl | f10 | fork done (analyser peak-hold, A.a<0; isochrone contours) — awaiting coord review |
-| conv-structure-tensor-flow.wgsl | f10 | fork done (IBFV dye advection; Shi–Tomasi corner pins) — CHECK still-photo smear (read 69% px; fine texture −5%) |
+- chunk 5: PR open #1794 (opus/cload-sweep-5, merged origin/main aba5a8e); gates: rg 20/20 ≥1; precommit 20/20; naga 20/20; dead sliders PASS;
+  extraBuffer PASS; verify:shaders:fix 11/11; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.27 (galaxy). No coordinator code fixes.
+- next action: chunk 6 (LIST rows with chunk 6) from fresh origin/main as opus/cload-sweep-6; copy LIST/STATE from opus/cload-sweep-5 (superset)

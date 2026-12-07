@@ -1930,13 +1930,14 @@
     "id": "galaxy-sim",
     "name": "Galaxy Simulation",
     "url": "shaders/galaxy.wgsl",
-    "description": "Audio-reactive spiral galaxy with breathing arms, diffraction-spike stars, mouse-parallax center, and silence-driven reverse flow. Dust lanes trace the inner edge of each arm; young blue stars and pink HII knots cluster along the arms. A round orange bulge sits at the centre, and a faint spur continues each arm past mid-radius.",
+    "description": "Audio-reactive spiral galaxy with breathing arms, diffraction-spike stars, mouse-parallax center, and silence-driven reverse flow. Dust lanes trace the inner edge of each arm; young blue stars and pink HII knots cluster along the arms. A round orange bulge sits at the centre, and a faint spur continues each arm past mid-radius. Pink star-forming glow lingers behind each arm as it turns, and a yellow stellar bar runs through the core.",
     "features": [
       "depth-aware",
       "upgraded-rgba",
       "animated",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "tags": [
       "procedural",
@@ -4025,7 +4026,7 @@
     "id": "quantum-fractal",
     "name": "Quantum Fractal",
     "url": "shaders/quantum-fractal.wgsl",
-    "description": "Fractal quantum interference patterns.",
+    "description": "Fractal quantum interference patterns. Swept nodal lines leave a fading violet decoherence wake, and the probability field carries thin bright eigenstate shells.",
     "tags": [
       "filter",
       "image-processing",
@@ -4037,7 +4038,8 @@
       "audio-reactive",
       "audio-driven",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5459,7 +5461,7 @@
     "id": "vortex-prism",
     "name": "Vortex Prism",
     "url": "shaders/vortex-prism.wgsl",
-    "description": "Twists the image around the mouse cursor, fanning colors into smooth rainbow arcs like a prism. Smoothness sets a calm Rankine eye, shear caustics streak the outer band, and bass tightens the twist.",
+    "description": "Twists the image around the mouse cursor, fanning colors into smooth rainbow arcs like a prism. Smoothness sets a calm Rankine eye, shear caustics streak the outer band, and bass tightens the twist. The vortex has momentum: its eye drifts after the cursor and the swirl spins up and down smoothly with the bass, while the dimple dims the eye and throws light onto the vortex wall.",
     "params": [
       {
         "id": "twist",
@@ -5495,7 +5497,8 @@
       "distortion",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

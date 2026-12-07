@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: upgraded-rgba, depth-aware, audio-reactive, mouse-driven,
 //            procedural, animated
-//  Upgraded: 2026-05-02 (Tier-1 integration pass), 2026-11-19, 2026-11-30
-//  Ideas: arm dust lanes (Beer-Lambert extinction, §12.2F); arm-born stellar population + HII knots; de Vaucouleurs bulge; outer arm spur
-//  A packing: (density, armDensity, starBright, alpha) raw fields; ACES on display RGB only
+//  Upgraded: 2026-05-02 (Tier-1 integration pass), 2026-11-19, 2026-11-30, 2026-12-07
+//  Ideas: arm dust lanes (Beer-Lambert extinction, §12.2F); arm-born stellar population + HII knots; de Vaucouleurs bulge; outer arm spur; star-formation afterglow (C read: HII regions behind each passing arm crest glow pink and fade in real time); central stellar bar
+//  A packing: A = state, not colour: (galaxy-centre offset xy, held arm mask H, tag -83 - 0.99*fract(time/8) = band (-84,-83] + clock);
+//             C reads it back (Idea 5). Nothing else reads A (no chain). ACES on display RGB only
 //  CRITICAL FIX: replaced legacy u.config.yzw audio with plasmaBuffer
 //  Creative additions: bass-driven breathing arms, diffraction-spike stars,
 //                      reverse-flow during silence
@@ -175,6 +176,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let spurPhase = cos(spiralAngle * arms + 1.15);
     let spur = smoothstep(0.62, 1.0, spurPhase) * smoothstep(0.32, 0.55, radius) * radialFall * (1.0 - armCore);
     generatedColor = generatedColor + armColor * spur * dustTrans * 0.32;
+    // ── Idea 6: central stellar bar. Most spirals are barred (SBb): an elongated old-star bar runs through the
+    // bulge and turns with the arm pattern; the arms leave its ends. Old yellow light, behind the dust lanes.
+    let barAng = -bassRot;
+    let barDir = vec2<f32>(cos(barAng), sin(barAng));
+    let barP = screenP / max(breath, 0.001);
+    let barAlong = dot(barP, barDir) / 0.36;
+    let barAcross = (barP.x * barDir.y - barP.y * barDir.x) / 0.075;
+    let bar = exp(-(barAlong * barAlong * barAlong * barAlong + barAcross * barAcross));
+    generatedColor = generatedColor + vec3<f32>(1.0, 0.72, 0.42) * bar * dustTrans * 0.35;
     generatedColor = generatedColor + starTempColor * starBright;
     generatedColor = generatedColor + starTempColor * spike;
     generatedColor = generatedColor + vec3<f32>(1.0, 0.38, 0.6) * knot * 0.5;
@@ -195,6 +205,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Tone map
     generatedColor = acesToneMapping(generatedColor);
 
+    // ── Idea 5: star-formation afterglow behind the density wave (THE READ) ──────────────
+    // An arm is a density wave: gas compressed at its crest forms stars, and the HII regions they ionise keep
+    // glowing H-alpha pink after the crest has moved on, so pink star-forming patches trail every arm. H = the
+    // arm mask held in real time (exp(-dt / 1.2 s), clock in A.a); only the deficit H - armMask glows, added in
+    // display space after ACES and after the photo composite (alpha stays trail-free). C is reprojected for the pointer parallax: A.rg stores the galaxy-centre offset,
+    // and this texel's galaxy point sat at uv + 0.5 * (offPrev - offNow) last frame, so moving the pointer
+    // carries the glow with the galaxy instead of leaving ghost arms. Zero / foreign / stale C: H = armMask,
+    // no glow, no fade-in. max() with a gain < 1 is bounded.
+    let selfC = textureLoad(dataTextureC, coord, 0);
+    let res = vec2<i32>(resolution);
+    var prevC = selfC;
+    let offShift = (selfC.xy - centerOffset) * 0.5;
+    if (any(abs(offShift * resolution) > vec2<f32>(0.5))) {
+        prevC = textureLoad(dataTextureC, clamp(coord + vec2<i32>(round(offShift * resolution)), vec2<i32>(0), res - 1), 0);
+    }
+    let sfOk = prevC.a <= -83.0 && prevC.a > -84.0 && selfC.a <= -83.0 && selfC.a > -84.0;
+    let sfDt = fract((time - (-83.0 - prevC.a) / 0.99 * 8.0) / 8.0) * 8.0;
+    let sfValid = sfOk && sfDt <= 0.5;
+    let heldArm = max(armMask, select(0.0, clamp(prevC.b, 0.0, 1.0), sfValid) * exp(-sfDt / 1.2));
+    let sfGlow = clamp(heldArm - armMask, 0.0, 1.0) * smoothstep(0.08, 0.22, radius) * 0.8;
+
     let luma = dot(generatedColor, vec3<f32>(0.299, 0.587, 0.114));
     let presence = smoothstep(0.05, 0.2, luma);
     // The dust lane is an opaque absorber over lit disc, not a hole to the photo behind it: it
@@ -203,7 +234,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let litLuma = dot(baseColor * density * vignette, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = max(presence, lane * smoothstep(0.055, 0.14, litLuma));
 
-    let finalColor = mix(inputColor.rgb, generatedColor, alpha * opacity);
+    // The afterglow is light added on top (Idea 5): alpha and the composite stay trail-free.
+    let finalColor = min(mix(inputColor.rgb, generatedColor, alpha * opacity) + vec3<f32>(1.0, 0.38, 0.6) * sfGlow * 0.55 * opacity, vec3<f32>(1.0));
     let finalAlpha = max(inputColor.a, alpha * opacity);
 
     let generatedDepth = 1.0 - radius * 0.5;
@@ -212,6 +244,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     textureStore(writeTexture, coord, vec4<f32>(finalColor, finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(finalDepth, 0.0, 0.0, 0.0));
 
-    // Star density field for downstream multi-pass glow
-    textureStore(dataTextureA, coord, vec4<f32>(density, armDensity, starBright, alpha));
+    // A carries the star-formation state (Idea 5), not fields: nothing else reads this slot.
+    textureStore(dataTextureA, coord, vec4<f32>(centerOffset, heldArm, -83.0 - 0.99 * fract(time / 8.0)));
 }

@@ -2,7 +2,7 @@
   "id": "luma-topography",
   "name": "Luma Topography",
   "url": "shaders/luma-topography.wgsl",
-  "description": "Visualizes the image as a 3D terrain map where brightness determines height. The mouse controls a dynamic light source. Imhof sky-light hillshade keeps the relief readable away from the lamp, stepped hypsometric layer tints sit under the contour lines, and every fifth contour is a heavier index line.",
+  "description": "Visualizes the image as a 3D terrain map where brightness determines height. The mouse controls a dynamic light source. Imhof sky-light hillshade keeps the relief readable away from the lamp, stepped hypsometric layer tints sit under the contour lines, and every fifth contour is a heavier index line. Rock the lamp has warmed keeps glowing dull red for a moment after the light moves on, and Lehmann hachures stroke the steeper slopes.",
   "params": [
     {
       "id": "height",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "lighting",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",
