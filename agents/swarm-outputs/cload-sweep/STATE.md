@@ -77,3 +77,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 13: started opus/cload-sweep-13 from origin/main 51cabea; LIST rows 258–277 (20 files) in progress; bands (-225,-224]..(-244,-243]; 10 forks launched
 - chunk 13: f7 pair committed (hybrid-noise-kaleidoscope, polka-wave) — coordinator-checked fork report; full review pending rest.sh
 - chunk 13: f5 pair committed (halftone-reveal, hyb-hex-voronoi-distort) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f8 pair committed (sonar-pulse, rotoscope-ink) — coordinator-checked fork report; full review pending rest.sh
