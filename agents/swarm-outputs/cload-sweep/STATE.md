@@ -49,3 +49,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 7: f1 pair committed (fractal-noise-dissolve [re-time: fork 1.73@384], holographic_interference)
 - chunk 7: f3 pair committed (luma-magnetism, cmyk-halftone-explosion [re-time]); f4–f7,f9,f10 hit usage limit mid-work, resumed via SendMessage
 - chunk 7: f4 pair committed (particle-dreams-hdr [weak read ~1.8%px, re-time 384], mirror-dimension)
+- chunk 7: f9 pair committed (chroma-shift-grid [re-time: fork 1.44/1.56@256 noisy], mouse-voronoi-mosaic)
