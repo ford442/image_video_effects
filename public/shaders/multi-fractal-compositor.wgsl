@@ -3,9 +3,9 @@
 //  Category: advanced-hybrid
 //  Features: layered-zoom, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-11-22, 2026-11-29, 2026-11-30
-//  Ideas: staggered octave composite (the layer composite finally reaches the picture; Droste-style self-similar zoom, sin^2 birth/death windows); zoom dispersion (R/B taps at zoom*(1 -+ 0.018)); Droste spiral twist (rotation proportional to log2 of each layer's zoom: log-polar self-similarity); expanding annulus windows (each layer's composite weight is a ring that grows with its zoom phase); Droste fold crease; octave depth parallax; plate misregistration; ink bleed past the frame
-//  A packing: ACES display RGBA (C not read)
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: staggered octave composite (the layer composite finally reaches the picture; Droste-style self-similar zoom, sin^2 birth/death windows); zoom dispersion (R/B taps at zoom*(1 -+ 0.018)); Droste spiral twist (rotation proportional to log2 of each layer's zoom: log-polar self-similarity); expanding annulus windows (each layer's composite weight is a ring that grows with its zoom phase); Droste fold crease; octave depth parallax; plate misregistration; ink bleed past the frame; monitor-feedback zoom trails (C read one zoom step toward the centre, motion-masked); inner-frame drop shadow
+//  A packing: ACES display RGBA (alpha = volumetric alpha, always ~0.16..0.86); C read back as the same display colour
 //  Note: despite the name and JSON text this is a layered zoom tunnel of the input image, not a
 //  Mandelbrot/Julia/Newton blend; the identity is kept and the description now says so.
 // ═══════════════════════════════════════════════════════════════════
@@ -142,6 +142,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var creaseAcc: f32 = 0.0;
     var bleedAcc: vec3<f32> = vec3<f32>(0.0);
     var bleedW: f32 = 0.0;
+    var shadowAcc: f32 = 0.0;
 
     let _e4 = u.config.z;
     let _e8 = u.config.w;
@@ -209,6 +210,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let boxEdge = max(qFrame.x, qFrame.y) - halfFrame;
             let fold = exp(-abs(boxEdge) * 90.0) * layerWindow;
             creaseAcc = creaseAcc + fold;
+            // ── Idea 10 (2026-12-07): inner-frame drop shadow. Each nested picture sits inside the frame of
+            // the octave around it; lit from the upper left, the frame's top and left edges throw a soft
+            // shadow onto the picture inside: inside this box but outside the same box slid down-right.
+            let shadowOff = vec2<f32>(0.011, 0.014);
+            let qShadow = abs(flowUV - shadowOff - zoom_center);
+            let boxEdgeS = max(qShadow.x, qShadow.y) - halfFrame;
+            let insideBox = 1.0 - smoothstep(-0.003, 0.003, boxEdge);
+            let pastShadow = smoothstep(-0.008, 0.004, boxEdgeS);
+            shadowAcc = shadowAcc + insideBox * pastShadow * layerWindow;
             // Depth at the unshifted copy, then a parallax slide of the colour taps.
             let uvFlat = ping_pong_v2_(transformed);
             let sampleDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uvFlat, 0.0).x;
@@ -296,6 +306,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ghostPresence = ringWeight / max(ghostDensity, 0.0001) * 2.2;
     let layered = mix(chromaticColor, ghostColor, 0.55 * clamp(ghostPresence * 2.0, 0.0, 1.0));
     var finalColor = (layered + vec3<f32>(edgeGlow, (edgeGlow * 0.8), (edgeGlow * 0.6)));
+    finalColor = finalColor * (1.0 - 0.38 * clamp(shadowAcc, 0.0, 1.0));
     let crease = clamp(creaseAcc * 1.1, 0.0, 1.0);
     finalColor = mix(finalColor, finalColor * vec3<f32>(0.2, 0.15, 0.11), crease * 0.7);
     finalColor = finalColor + vec3<f32>(0.9, 0.82, 0.64) * crease * crease * 0.22;
@@ -312,7 +323,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fog = exp(((-(baseDepth) * fogDensity_1) * 3.0));
     let fogColor = vec3<f32>(0.02, 0.05, 0.1);
     let outColor = mix(finalColor, fogColor, (1.0 - fog));
-    let display = vec4<f32>(acesToneMap(max(outColor, vec3<f32>(0.0))), _e284);
+    var display = vec4<f32>(acesToneMap(max(outColor, vec3<f32>(0.0))), _e284);
+
+    // ── Idea 9 (2026-12-07): monitor-feedback zoom trails (the C read) ──
+    // A Droste tunnel's analogue ancestor is a camera pointed at its own monitor. Everything here flies out
+    // of the zoom centre, so last frame's picture is read one zoom step closer to the centre and folded in:
+    // each nested frame drags a short radial trail. Motion-masked against last frame at this pixel (with
+    // both layer speeds at 0 the frame is static and nothing is fed back); valid history only (this shader's
+    // alpha is always ~0.16..0.86, so a zero C and an opaque foreign picture are rejected outright); display
+    // space; k = 0.35 → loop gain < 1.
+    let pixC = vec2<i32>(gid.xy);
+    let maxC = vec2<i32>(resolution) - vec2<i32>(1);
+    let prevSame = textureLoad(dataTextureC, pixC, 0);
+    let uvC = (vec2<f32>(gid.xy) + 0.5) / resolution;
+    let inward = zoom_center + (uvC - zoom_center) / 1.02;
+    let prevIn = textureLoad(dataTextureC, clamp(vec2<i32>(floor(inward * resolution)), vec2<i32>(0), maxC), 0);
+    let trailValid = step(0.15, prevSame.a) * step(prevSame.a, 0.87) * step(0.15, prevIn.a) * step(prevIn.a, 0.87);
+    let dPrev = abs(display.rgb - prevSame.rgb);
+    let trailMotion = smoothstep(0.004, 0.04, max(dPrev.r, max(dPrev.g, dPrev.b)));
+    display = vec4<f32>(mix(display.rgb, prevIn.rgb, 0.35 * trailMotion * trailValid), display.a);
     textureStore(writeTexture, vec2<u32>(gid.xy), display);
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, vec2<i32>(gid.xy), display);

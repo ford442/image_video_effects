@@ -3523,11 +3523,12 @@
     "id": "vortex",
     "name": "Clean Vortex",
     "url": "shaders/vortex.wgsl",
-    "description": "Four drifting Lamb-Oseen whirlpools over the picture: streamline streaks, a refracting bathtub dimple with a cool caustic shoulder, shear billows, differential-rotation winding into spiral arms and light on each funnel wall.",
+    "description": "Four drifting Lamb-Oseen whirlpools over the picture: streamline streaks, a refracting bathtub dimple with a cool caustic shoulder, shear billows, differential-rotation winding into spiral arms and light on each funnel wall. Moving water now carries what it shows: last frame's picture is fetched one step upstream along the flow, so the winding arms leave a short fading dye trail (still areas stay sharp), and entrained air bubbles spiral down into each throat.",
     "features": [
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

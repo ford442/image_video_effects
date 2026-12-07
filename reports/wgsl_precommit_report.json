@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-07T02:19:08.068400",
-  "naga_bin": "/root/.cargo/bin/naga",
+  "timestamp": "2026-12-07T05:12:10.901284",
+  "naga_bin": "/home/runner/.cargo/bin/naga",
   "naga_available": false,
-  "total": 20,
-  "passed": 20,
+  "total": 18,
+  "passed": 18,
   "failed": 0,
   "skipped": 0,
   "workgroup_blocking": 0,
@@ -13,7 +13,7 @@
   "prelude_violations": 0,
   "results": [
     {
-      "file": "public/shaders/complex-exponent-warp.wgsl",
+      "file": "public/shaders/conv-structure-tensor-flow.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -30,7 +30,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/crystalline-shatter.wgsl",
+      "file": "public/shaders/cosmic-web-structure.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -47,7 +47,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/fabric-zipper.wgsl",
+      "file": "public/shaders/crystal-illuminator.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -64,7 +64,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-aethereal-ferrofluid-chrono-core.wgsl",
+      "file": "public/shaders/crystal-mosaic.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -81,7 +81,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-astral-plasma-accretion-forge.wgsl",
+      "file": "public/shaders/crystal-refraction.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -98,7 +98,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-biomechanical-hive-julia.wgsl",
+      "file": "public/shaders/gen-celestial-nanite-swarm-nebula.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -115,7 +115,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-crystalline-nebula-weaver-forge.wgsl",
+      "file": "public/shaders/gen-chrono-kinetic-fractal-engine.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -132,7 +132,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-cyber-organic-void-mycelium-pulsar.wgsl",
+      "file": "public/shaders/gen-koch-snowflake-storm.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -149,7 +149,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-fractal-neuro-mycelium-lattice.wgsl",
+      "file": "public/shaders/gen-neon-lotus.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -166,7 +166,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-magnetic-storm.wgsl",
+      "file": "public/shaders/gen-phyllotaxis-galaxy-spiral.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -183,7 +183,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-photonic-crystal-brain.wgsl",
+      "file": "public/shaders/gen-quantum-resonance-lattice.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -200,7 +200,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-radiant-quantum-crystalline-forge.wgsl",
+      "file": "public/shaders/gen-sentient-holographic-neuro-lace-matrix.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -217,7 +217,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-singularity-forge-blackbody.wgsl",
+      "file": "public/shaders/hyb-chromatic-circuit.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -234,7 +234,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/gen-stellar-plasma-ouroboros.wgsl",
+      "file": "public/shaders/multi-fractal-compositor.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -251,7 +251,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/neural-raymarcher-gabor.wgsl",
+      "file": "public/shaders/spec-quaternion-julia.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -268,7 +268,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/poincare-tile.wgsl",
+      "file": "public/shaders/temporal-frequency-decomposition.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -285,7 +285,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/soft-vignette-bloom.wgsl",
+      "file": "public/shaders/tensor-flow-sculpting.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,
@@ -302,41 +302,7 @@
       "ok": true
     },
     {
-      "file": "public/shaders/spec-cooperative-edge-linking.wgsl",
-      "skipped": false,
-      "skip_reason": null,
-      "naga_ok": null,
-      "naga_skipped": true,
-      "naga_error": null,
-      "bindgroup_status": "compatible",
-      "bindgroup_errors": [],
-      "workgroup_errors": [],
-      "workgroup_warnings": [],
-      "workgroup_grace": false,
-      "extrabuffer_violations": [],
-      "prelude_errors": [],
-      "prelude_warnings": [],
-      "ok": true
-    },
-    {
-      "file": "public/shaders/tornado-vortex.wgsl",
-      "skipped": false,
-      "skip_reason": null,
-      "naga_ok": null,
-      "naga_skipped": true,
-      "naga_error": null,
-      "bindgroup_status": "compatible",
-      "bindgroup_errors": [],
-      "workgroup_errors": [],
-      "workgroup_warnings": [],
-      "workgroup_grace": false,
-      "extrabuffer_violations": [],
-      "prelude_errors": [],
-      "prelude_warnings": [],
-      "ok": true
-    },
-    {
-      "file": "public/shaders/vhs-chroma-bleed.wgsl",
+      "file": "public/shaders/vortex.wgsl",
       "skipped": false,
       "skip_reason": null,
       "naga_ok": null,

@@ -11,8 +11,17 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - last gate results (chunk 1): rg 20/20 ≥1; precommit 20/20; naga-wasm 20/20; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11;
   vitest 238/238; typecheck 0; lint 0 err / 100 warn; build OK; timing all ≤1.20x (vhs trimmed from 1.36x)
 - NOTE: upgrades:record MUST use --ids=<chunk ids> (without it, it credits every unrecorded catalog change to the sweep)
+- A.a negative-key registry (history marker ranges in use; new forks pick a free band): (-1,0) neural-raymarcher-gabor, poincare-tile, hyb-chromatic-circuit, chrono-kinetic(heat); (-3,-2] crystal-mosaic; (-5,-4] koch-snowflake + spec-quaternion-julia; -7-E crystal-illuminator; -12-E neuro-lace; temporal-frequency-decomposition A.a<=0 (check)
 - NOTE: LIST.md/STATE.md also live on each later chunk branch (branched from main); on conflict take the newer copy
-- next action: chunk 2 (LIST rows 31–51 todo, chunk=2) on opus/cload-sweep-2 from fresh origin/main
+- chunk 2: branch opus/cload-sweep-2 from origin/main acb0cb2 (LIST rows 31–50); forks c2f1–c2f10 launched
+- all chunk-2 forks reported: 18 done, 1 excluded (fractal-image-surf), 1 deferred (gen-quantum-mycelium)
+- chunk 2: PR #1787 open (opus/cload-sweep-2) — 18 gated; coordinator review in chunk-2/COORDINATOR_REVIEW.md
+  gates: rg 18/18 ≥1; precommit 18/18; naga-wasm PASS; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11;
+  vitest 238/238 (2215); typecheck 0; lint 0 err / 100 warn; build OK; timing ≤1.29 except neuro-lace ~1.3 (1.28–1.35)
+- LESSON (chunk 2): reprojected / long holds smear at the harness's 10 fps step — always run the NOFB-isolated read at
+  BOTH 60 fps (tEnd 0.66) and 10 fps (tEnd 4.0) steps; holds ≥0.98/frame are too long; keep the trace out of A when a
+  brightness gate compares C with the current frame (crystal-refraction / neuro-lace pattern)
+- next action: chunk 3 (LIST rows 51–70) from fresh origin/main as opus/cload-sweep-3
 
 ## Chunk 1 per-file status
 | file | fork | status |
@@ -37,3 +46,27 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-radiant-quantum-crystalline-forge.wgsl | f9 | PR #1786 |
 | gen-biomechanical-hive-julia.wgsl | f10 | PR #1786 |
 | spec-cooperative-edge-linking.wgsl | f10 | PR #1786 |
+
+## Chunk 2 per-file status
+| file | fork | status |
+|---|---|---|
+| gen-neon-lotus.wgsl | f1 | fork done (bead glint wake; receptacle thermogenesis) — CHECK: white foreign C lingers 12.9% px at f6; read 0% at defaults (static scene) |
+| gen-quantum-resonance-lattice.wgsl | f1 | fork done (spontaneous-emission flashes; radiative-decay afterglow) — CHECK brightness (+0.04 meanL, T600 +0.06) + re-time |
+| hyb-chromatic-circuit.wgsl | f2 | fork done (RC discharge tail, charge in A.a<0; thermal-relief spokes) — awaiting coord review |
+| gen-chrono-kinetic-fractal-engine.wgsl | f2 | fork done (pallet-strike afterglow, heat in A.a<0; perlage) — awaiting coord review; HEAD flat-pink camera-in-geometry at t≈3.9 (open call) |
+| tensor-flow-sculpting.wgsl | f3 | fork done (viscoplastic creep, warp field in A; craze whitening) — read weak on stills (video-visible); TIMING borderline 1.22–1.33: re-time/trim |
+| spec-quaternion-julia.wgsl | f3 | fork done (chronophotographic slice echo, A.a band [-5,-4] = koch band; 4D contour lines) — read weak |
+| crystal-illuminator.wgsl | f4 | fork done (phosphorescence after the lamp, A.a=-7-E; birefringent doubling) — CHECK read strength w/ moving lamp (51.9% px, +0.03 L) |
+| gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | fork done (Hebbian potentiation trace, A.a=-12-E; rainbow-hologram highlights) — re-time |
+| cosmic-web-structure.wgsl | f5 | fork done (shock-heated wake; ICM X-ray halo) — read weak (0.5% px) |
+| fractal-image-surf.wgsl | f5 | excluded — no native read (foam-lace hold never wins on a still photo: 0% px at all settings) |
+| gen-celestial-nanite-swarm-nebula.wgsl | f6 | fork done (sync-flash afterimage; beacon-star occultation) — awaiting coord review |
+| gen-quantum-mycelium.wgsl | f6 | deferred — HEAD needs 2 rescues (white-noise fbm speckle; camera inside threads) that cost 1.98x HEAD and repaint 100% px; fork work saved as chunk-2/deferred-gen-quantum-mycelium.patch; Noah call |
+| vortex.wgsl | f7 | fork done (dye-trace wake, upstream C read; entrained air bubbles) — awaiting coord review |
+| multi-fractal-compositor.wgsl | f7 | fork done (monitor-feedback zoom trails; inner-frame drop shadow) — awaiting coord review + re-time |
+| gen-phyllotaxis-galaxy-spiral.wgsl | f8 | fork done (supernova decline tail, A.a=alpha+2 tag; stellar bar) — awaiting coord review |
+| crystal-refraction.wgsl | f8 | fork done (scintillation; pinpoint inclusions + feather) — RE-TIME (1.24–1.28) |
+| crystal-mosaic.wgsl | f9 | fork done (lingering glints, state A.a in (-3,-2]; came shadows) — awaiting coord review |
+| gen-koch-snowflake-storm.wgsl | f9 | fork done (spindrift plumes, A.a in (-5,-4]; tumbling-plate glints) — awaiting coord review + RE-TIME (near cap) |
+| temporal-frequency-decomposition.wgsl | f10 | fork done (analyser peak-hold, A.a<0; isochrone contours) — awaiting coord review |
+| conv-structure-tensor-flow.wgsl | f10 | fork done (IBFV dye advection; Shi–Tomasi corner pins) — CHECK still-photo smear (read 69% px; fine texture −5%) |

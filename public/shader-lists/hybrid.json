@@ -5,7 +5,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-chromatic-circuit.wgsl",
-    "description": "Opal-circuit style hex-grid trace edges, radial pulse glow, and chromatic aberration are layered over the input image while preserving alpha. Live nodes carry drilled via pads that grow with the number of traces landing on them, and each trace is lit as a raised copper ridge under solder mask. Every trace is a directed net whose packet runs from its driver pad to its receiver pad, which flashes on arrival; the open board between nets is flooded with a faint ground pour that keeps its clearance from every trace and pad, and some nets pass through a small soldered chip capacitor.",
+    "description": "Opal-circuit style hex-grid trace edges, radial pulse glow, and chromatic aberration are layered over the input image while preserving alpha. Live nodes carry drilled via pads that grow with the number of traces landing on them, and each trace is lit as a raised copper ridge under solder mask. Every trace is a directed net whose packet runs from its driver pad to its receiver pad, which flashes on arrival; the open board between nets is flooded with a faint ground pour that keeps its clearance from every trace and pad, and some nets pass through a small soldered chip capacitor. Behind each packet the charged line bleeds off as a fading glow, and ground vias are tied into the pour by thermal-relief spokes.",
     "features": [
       "hybrid",
       "hex-grid",
@@ -17,7 +17,8 @@
       "depth-aware",
       "randomization-safe",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "hybrid",

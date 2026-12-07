@@ -6,16 +6,19 @@
 //  Chunks From: chunk-library (hash22)
 //  Created: 2026-04-18
 //  By: Agent 3C — Spectral Computation Pioneer
-//  Upgraded: 2026-07-26 (Batch 16 — Optimizer pass), 2026-11-01, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-07-26 (Batch 16 — Optimizer pass), 2026-11-01, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: hyperplane slice drift (the 3-D cut slides through the 4-D set via w0); DE cone soft shadow;
 //         equipotential shells (§12.2E smooth iteration count); five-tap DE ambient occlusion (§12.2E step-count AO);
-//         real-axis orbit trap (§12.2E); neighbouring-slice ghost
+//         real-axis orbit trap (§12.2E); neighbouring-slice ghost; chronophotographic slice echo (retreating
+//         lobes leave a fading echo of the last cut, C read); fourth-dimension contour lines on the body
 //  Rescue (2026-11-29): the first march step overshot INTO the set (about half the default hit pixels were
 //    accepted at negative distance; the body vanished at Zoom 1) — steps are now bounded outside the
 //    bounding sphere; integer step-count hue gave rainbow salt-and-pepper — now the smooth escape count;
 //    a vertical drag pitched the view ray but not the camera (body left the frame); background alpha
 //    rose away from the body.
-//  A packing: raw HDR colour in A (no reader), ACES on writeTexture
+//  A packing: A.rgb = raw HDR colour (pre-ACES, same space as col), A.a = −4 − hit-ness: −5 on the body, decaying
+//         toward −4 on echoes, −4 elsewhere — C.a in [−5, −4] marks this shader's own frame (zero C / foreign pictures fail).
+//         ACES on writeTexture only; writeTexture alpha unchanged.
 // ═══════════════════════════════════════════════════════════════════
 //  4D Quaternion Julia Set Raymarched
 //  Raymarches a 4D quaternion Julia set projected into 3D and then
@@ -287,6 +290,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let axisSample = quaternionJuliaDE((p + n * 0.02) * zoom, c, iters, w0);
         let axisVein = exp(-g_axisTrap * 1.6) * (0.35 + 0.65 * colorCycles) * step(axisSample.x, 2.0);
         col = col + baseColor * axisVein * 0.28 * crease;
+
+        // ── Idea 8 (2026-12-07): fourth-dimension contour lines ─────────────
+        // How far the surface of the next cut (w0 + 0.06) lies from this point is the body's
+        // w-topography: thin lines at equal steps of it show where the body will swell or recede
+        // as the slice slides through the 4-D set. One DE at the surface point.
+        let nextCut = quaternionJuliaDE(p * zoom, c, iters, w0 + 0.06).x / zoom;
+        let wLevel = nextCut * 500.0;
+        let wLine = pow(1.0 - abs(fract(wLevel) - 0.5) * 2.0, 6.0) * (1.0 - smoothstep(2.5, 4.0, abs(wLevel)));
+        col = mix(col, col * 0.35 + glowColor * 0.55, wLine * 0.6 * crease);
         alpha = 1.0;
     } else {
         // Background: sample input image distorted, plus a faint halo of
@@ -319,11 +331,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         alpha = clamp(max(col.r, max(col.g, col.b)) * 2.5, 0.0, 1.0);
     }
 
+    // ── Idea 7 (2026-12-07): chronophotographic slice echo (THE READ) ──────────
+    // The body is one 3-D cut of a 4-D set sliding through w. Where a lobe has just retreated (this
+    // pixel misses the body now, but held body or echo last frame), the previous cut lingers as a fading
+    // echo, like Marey's chronophotographs of a figure in motion. A keeps raw HDR colour, the same space
+    // as col (no tone-map compounding); A.a carries −4 − hit-ness, so C.a in [−5, −4] is this shader's
+    // own body/echo and a zero C or any foreign picture is ignored. 0.94 per frame on both colour
+    // and hit-ness, cut below 0.05, max() with the background: bounded, never brighter than its source.
+    var hitMark = select(0.0, 1.0, hit);
+    if (!hit) {
+        let cMax = vec2<i32>(res) - vec2<i32>(1);
+        let prevA = textureLoad(dataTextureC, clamp(vec2<i32>(gid.xy), vec2<i32>(0), cMax), 0);
+        // Marker band [-5, -4]: a zero C, any display picture (a in 0..1) and NaN all fail the window.
+        let inBand = step(-5.0, prevA.a) * step(prevA.a, -4.0);
+        let prevHit = clamp(-4.0 - prevA.a, 0.0, 1.0) * inBand;
+        let echoW = prevHit * 0.94;
+        if (echoW > 0.05) {
+            let echoCol = max(prevA.rgb, vec3<f32>(0.0)) * 0.94;
+            col = max(col, echoCol);
+            hitMark = echoW;
+            alpha = max(alpha, clamp(max(echoCol.r, max(echoCol.g, echoCol.b)) * 2.5, 0.0, 1.0));
+        }
+    }
+
     // Blue-noise-ish dither to hide banding in the tonemapped gradients.
     let dither = (hash22(vec2<f32>(gid.xy) + vec2<f32>(fract(time), fract(time * 0.7))).x - 0.5) * (1.0 / 255.0);
     let display = toneMapACES(col) + vec3<f32>(dither);
     textureStore(writeTexture, gid.xy, vec4<f32>(display, alpha));
-    textureStore(dataTextureA, gid.xy, vec4<f32>(col, alpha));
+    textureStore(dataTextureA, gid.xy, vec4<f32>(col, -4.0 - hitMark));
     let depth_in = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth_in, 0.0, 0.0, 0.0));
 }

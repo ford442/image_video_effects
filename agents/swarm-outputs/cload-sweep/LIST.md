@@ -36,26 +36,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 28 | gen-radiant-quantum-crystalline-forge.wgsl | 348 | generative | 1 | PR open | #1786 |
 | 29 | gen-biomechanical-hive-julia.wgsl | 344 | advanced-hybrid | 1 | PR open | #1786 |
 | 30 | spec-cooperative-edge-linking.wgsl | 343 | image | 1 | PR open | #1786 |
-| 31 | gen-neon-lotus.wgsl | 343 | generative | 2 | todo | |
-| 32 | gen-quantum-resonance-lattice.wgsl | 337 | generative | 2 | todo | |
-| 33 | hyb-chromatic-circuit.wgsl | 336 | hybrid | 2 | todo | |
-| 34 | gen-chrono-kinetic-fractal-engine.wgsl | 335 | generative | 2 | todo | |
-| 35 | tensor-flow-sculpting.wgsl | 333 | image | 2 | todo | |
-| 36 | spec-quaternion-julia.wgsl | 329 | generative | 2 | todo | |
-| 37 | crystal-illuminator.wgsl | 329 | interactive-mouse | 2 | todo | |
-| 38 | gen-sentient-holographic-neuro-lace-matrix.wgsl | 328 | generative | 2 | todo | |
-| 39 | cosmic-web-structure.wgsl | 328 | advanced-hybrid | 2 | todo | |
-| 40 | fractal-image-surf.wgsl | 323 | distortion | 2 | todo | |
-| 41 | gen-celestial-nanite-swarm-nebula.wgsl | 322 | generative | 2 | todo | |
-| 42 | gen-quantum-mycelium.wgsl | 321 | generative | 2 | todo | |
-| 43 | vortex.wgsl | 320 | distortion | 2 | todo | |
-| 44 | multi-fractal-compositor.wgsl | 320 | advanced-hybrid | 2 | todo | |
-| 45 | gen-phyllotaxis-galaxy-spiral.wgsl | 319 | generative | 2 | todo | |
-| 46 | crystal-refraction.wgsl | 318 | interactive-mouse | 2 | todo | |
-| 47 | crystal-mosaic.wgsl | 317 | geometric | 2 | todo | |
-| 48 | gen-koch-snowflake-storm.wgsl | 316 | generative | 2 | todo | |
-| 49 | temporal-frequency-decomposition.wgsl | 315 | post-processing | 2 | todo | |
-| 50 | conv-structure-tensor-flow.wgsl | 315 | image | 2 | todo | |
+| 31 | gen-neon-lotus.wgsl | 343 | generative | 2 | PR open | #1787 |
+| 32 | gen-quantum-resonance-lattice.wgsl | 337 | generative | 2 | PR open | #1787 |
+| 33 | hyb-chromatic-circuit.wgsl | 336 | hybrid | 2 | PR open | #1787 |
+| 34 | gen-chrono-kinetic-fractal-engine.wgsl | 335 | generative | 2 | PR open | #1787 |
+| 35 | tensor-flow-sculpting.wgsl | 333 | image | 2 | PR open | #1787 |
+| 36 | spec-quaternion-julia.wgsl | 329 | generative | 2 | PR open | #1787 |
+| 37 | crystal-illuminator.wgsl | 329 | interactive-mouse | 2 | PR open | #1787 |
+| 38 | gen-sentient-holographic-neuro-lace-matrix.wgsl | 328 | generative | 2 | PR open | #1787 |
+| 39 | cosmic-web-structure.wgsl | 328 | advanced-hybrid | 2 | PR open | #1787 |
+| 40 | fractal-image-surf.wgsl | 323 | distortion | 2 | excluded — no native read (fork f5: foam-lace hold 0 % px; still photo has no moving foam) | |
+| 41 | gen-celestial-nanite-swarm-nebula.wgsl | 322 | generative | 2 | PR open | #1787 |
+| 42 | gen-quantum-mycelium.wgsl | 321 | generative | 2 | deferred — cost gate: HEAD rescues (speckle fbm, camera-in-geometry) needed for a meaningful read cost 1.98x HEAD; patch in chunk-2/ | |
+| 43 | vortex.wgsl | 320 | distortion | 2 | PR open | #1787 |
+| 44 | multi-fractal-compositor.wgsl | 320 | advanced-hybrid | 2 | PR open | #1787 |
+| 45 | gen-phyllotaxis-galaxy-spiral.wgsl | 319 | generative | 2 | PR open | #1787 |
+| 46 | crystal-refraction.wgsl | 318 | interactive-mouse | 2 | PR open | #1787 |
+| 47 | crystal-mosaic.wgsl | 317 | geometric | 2 | PR open | #1787 |
+| 48 | gen-koch-snowflake-storm.wgsl | 316 | generative | 2 | PR open | #1787 |
+| 49 | temporal-frequency-decomposition.wgsl | 315 | post-processing | 2 | PR open | #1787 |
+| 50 | conv-structure-tensor-flow.wgsl | 315 | image | 2 | PR open | #1787 |
 | 51 | tesseract-fold.wgsl | 314 | image | 3 | todo | |
 | 52 | gen-neon-plasma-chrono-bloom.wgsl | 314 | generative | 3 | todo | |
 | 53 | infinite-zoom.wgsl | 310 | distortion | 3 | todo | |

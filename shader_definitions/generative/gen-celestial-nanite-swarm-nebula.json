@@ -8,7 +8,7 @@
     "audio-reactive",
     "nanites"
   ],
-  "description": "A majestic, slowly churning nebula constructed entirely from trillions of glowing, synchronized nanites that dynamically self-assemble into intricate, shifting geometric constellations and colossal architectural megastructures in deep space.",
+  "description": "A majestic, slowly churning nebula constructed entirely from trillions of glowing, synchronized nanites that dynamically self-assemble into intricate, shifting geometric constellations and colossal architectural megastructures in deep space. Each synchronized flash wave now leaves a short blue-shifted afterimage, and the hidden beacon star behind the swarm shows as a small hot disc that drifting dust sheets occult.",
   "workgroup_size": [
     16,
     16,
@@ -22,7 +22,8 @@
   "features": [
     "upgraded-rgba",
     "audio-reactive",
-    "mouse-driven"
+    "mouse-driven",
+    "temporal"
   ],
   "params": [
     {
