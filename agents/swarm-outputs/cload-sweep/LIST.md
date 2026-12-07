@@ -99,27 +99,27 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 91 | gen-radiant-chrono-glass-nautilus.wgsl | 253 | generative | 4 | merged | #1790 |
 | 92 | ink-dispersion-guided.wgsl | 251 | advanced-hybrid | 4 | merged | #1790 |
 | 93 | scan-distort-gpt52.wgsl | 249 | distortion | 4 | merged | #1790 |
-| 94 | gen-ethereal-chrono-flora-loom.wgsl | 248 | generative | 5 | in progress | |
-| 95 | hybrid-sdf-plasma.wgsl | 247 | hybrid | 5 | in progress | |
-| 96 | spec-hypercube-projection.wgsl | 246 | geometric | 5 | in progress | |
-| 97 | blueprint-reveal-guided.wgsl | 245 | advanced-hybrid | 5 | in progress | |
-| 98 | gen-neural-fractal-hdr.wgsl | 239 | advanced-hybrid | 5 | in progress | |
-| 99 | gen-stellar-mycelium-overdrive.wgsl | 238 | generative | 5 | in progress | |
-| 100 | gen-bioluminescent-mycelial-nexus.wgsl | 237 | generative | 5 | in progress | |
-| 101 | volumetric-rainbow-clouds.wgsl | 234 | interactive-mouse | 5 | in progress | |
-| 102 | selective-color.wgsl | 233 | interactive-mouse | 5 | in progress | |
-| 103 | lighthouse-reveal.wgsl | 229 | interactive-mouse | 5 | in progress | |
-| 104 | gen-quasicrystal-iridescence.wgsl | 227 | advanced-hybrid | 5 | in progress | |
-| 105 | quantum-foam-bilateral.wgsl | 226 | advanced-hybrid | 5 | in progress | |
-| 106 | astral-kaleidoscope-julia.wgsl | 226 | advanced-hybrid | 5 | in progress | |
-| 107 | luma-slice-interactive.wgsl | 222 | interactive-mouse | 5 | in progress | |
+| 94 | gen-ethereal-chrono-flora-loom.wgsl | 248 | generative | 5 | PR open | TBD5 |
+| 95 | hybrid-sdf-plasma.wgsl | 247 | hybrid | 5 | PR open | TBD5 |
+| 96 | spec-hypercube-projection.wgsl | 246 | geometric | 5 | PR open | TBD5 |
+| 97 | blueprint-reveal-guided.wgsl | 245 | advanced-hybrid | 5 | PR open | TBD5 |
+| 98 | gen-neural-fractal-hdr.wgsl | 239 | advanced-hybrid | 5 | PR open | TBD5 |
+| 99 | gen-stellar-mycelium-overdrive.wgsl | 238 | generative | 5 | PR open | TBD5 |
+| 100 | gen-bioluminescent-mycelial-nexus.wgsl | 237 | generative | 5 | PR open | TBD5 |
+| 101 | volumetric-rainbow-clouds.wgsl | 234 | interactive-mouse | 5 | PR open | TBD5 |
+| 102 | selective-color.wgsl | 233 | interactive-mouse | 5 | PR open | TBD5 |
+| 103 | lighthouse-reveal.wgsl | 229 | interactive-mouse | 5 | PR open | TBD5 |
+| 104 | gen-quasicrystal-iridescence.wgsl | 227 | advanced-hybrid | 5 | PR open | TBD5 |
+| 105 | quantum-foam-bilateral.wgsl | 226 | advanced-hybrid | 5 | PR open | TBD5 |
+| 106 | astral-kaleidoscope-julia.wgsl | 226 | advanced-hybrid | 5 | PR open | TBD5 |
+| 107 | luma-slice-interactive.wgsl | 222 | interactive-mouse | 5 | PR open | TBD5 |
 | 108 | log-polar-droste.wgsl | 222 | distortion | — | excluded — not loaded: definition id log-polar-droste loads the graph entry -remap; standalone file is orphaned | |
-| 109 | vortex-prism.wgsl | 221 | artistic | 5 | in progress | |
-| 110 | scanline-sorting.wgsl | 221 | interactive-mouse | 5 | in progress | |
-| 111 | quantum-fractal.wgsl | 219 | artistic | 5 | in progress | |
-| 112 | luma-topography.wgsl | 218 | interactive-mouse | 5 | in progress | |
-| 113 | spec-importance-sampled-bokeh.wgsl | 217 | advanced-hybrid | 5 | in progress | |
-| 114 | galaxy.wgsl | 217 | artistic | 5 | in progress | |
+| 109 | vortex-prism.wgsl | 221 | artistic | 5 | PR open | TBD5 |
+| 110 | scanline-sorting.wgsl | 221 | interactive-mouse | 5 | PR open | TBD5 |
+| 111 | quantum-fractal.wgsl | 219 | artistic | 5 | PR open | TBD5 |
+| 112 | luma-topography.wgsl | 218 | interactive-mouse | 5 | PR open | TBD5 |
+| 113 | spec-importance-sampled-bokeh.wgsl | 217 | advanced-hybrid | 5 | PR open | TBD5 |
+| 114 | galaxy.wgsl | 217 | artistic | 5 | PR open | TBD5 |
 | 115 | honey-melt.wgsl | 216 | image | 6 | todo | |
 | 116 | gen-abyssal-geode-matrix.wgsl | 216 | generative | 6 | todo | |
 | 117 | pixel-tornado.wgsl | 215 | image | 6 | todo | |

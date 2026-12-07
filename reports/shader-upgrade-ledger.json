@@ -111,7 +111,7 @@
       ]
     },
     "astral-kaleidoscope-julia": {
-      "hash": "aa3de0f349b7a2f0",
+      "hash": "fca2b6c3127704d3",
       "history": [
         {
           "event": "upgraded",
@@ -128,6 +128,14 @@
           "prev_hash": "afd92bac75183401",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "fca2b6c3127704d3",
+          "prev_hash": "aa3de0f349b7a2f0",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -355,7 +363,7 @@
       ]
     },
     "blueprint-reveal-guided": {
-      "hash": "681eab9993bbe1ab",
+      "hash": "c17b9d65e710c2f5",
       "history": [
         {
           "event": "upgraded",
@@ -372,6 +380,14 @@
           "prev_hash": "c6447f89036f10db",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "c17b9d65e710c2f5",
+          "prev_hash": "681eab9993bbe1ab",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -1548,7 +1564,7 @@
       ]
     },
     "gen-neural-fractal-hdr": {
-      "hash": "d9c41def01c5d11a",
+      "hash": "9df9aa0cb53d62dd",
       "history": [
         {
           "event": "upgraded",
@@ -1565,11 +1581,19 @@
           "prev_hash": "615f700776e00576",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "9df9aa0cb53d62dd",
+          "prev_hash": "d9c41def01c5d11a",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
     "gen-quasicrystal-iridescence": {
-      "hash": "f53dc469017174e8",
+      "hash": "075c074cc102019d",
       "history": [
         {
           "event": "upgraded",
@@ -1586,6 +1610,14 @@
           "prev_hash": "f76b667724697fe3",
           "commit": "75d42167",
           "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "075c074cc102019d",
+          "prev_hash": "f53dc469017174e8",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -2439,7 +2471,7 @@
       ]
     },
     "quantum-foam-bilateral": {
-      "hash": "6043aff430144ccd",
+      "hash": "c7649b74a3e3b38f",
       "history": [
         {
           "event": "upgraded",
@@ -2448,6 +2480,14 @@
           "prev_hash": "88e01d3e4178700e",
           "commit": "a180916",
           "note": "2026-10-28 tensor and foam: coherence steering and depth detail; junctions and bubble walls; pair endpoints and pulses; flow dashes and quiet basins; depth-weighted and membrane-preserving diffusion"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "c7649b74a3e3b38f",
+          "prev_hash": "6043aff430144ccd",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -2533,7 +2573,7 @@
       ]
     },
     "spec-importance-sampled-bokeh": {
-      "hash": "3e8d35cbb514228c",
+      "hash": "9798f2f6637e7f14",
       "history": [
         {
           "event": "upgraded",
@@ -2550,6 +2590,14 @@
           "prev_hash": "500f36d4ceb24fa0",
           "commit": "75d42167",
           "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "9798f2f6637e7f14",
+          "prev_hash": "3e8d35cbb514228c",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -4195,7 +4243,7 @@
       ]
     },
     "quantum-fractal": {
-      "hash": "6f80585a4b79cf75",
+      "hash": "21beb99f83b2f73d",
       "history": [
         {
           "event": "upgraded",
@@ -4212,6 +4260,14 @@
           "prev_hash": "c53d97147ffb0e81",
           "commit": "75d42167",
           "note": "2026-12-06 cursor/batch-66 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-66/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "21beb99f83b2f73d",
+          "prev_hash": "6f80585a4b79cf75",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -4674,7 +4730,7 @@
       ]
     },
     "vortex-prism": {
-      "hash": "12d680eeea81a9b1",
+      "hash": "e8bfa32092797366",
       "history": [
         {
           "event": "upgraded",
@@ -4691,6 +4747,14 @@
           "prev_hash": "db7723bbf50aa4e7",
           "commit": "75d42167",
           "note": "2026-12-06 cursor/batch-66 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-66/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "e8bfa32092797366",
+          "prev_hash": "12d680eeea81a9b1",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -8495,7 +8559,7 @@
       ]
     },
     "gen-ethereal-chrono-flora-loom": {
-      "hash": "cc306fcdf21cdbb2",
+      "hash": "203bd5b48b83df0a",
       "history": [
         {
           "event": "upgraded",
@@ -8512,6 +8576,14 @@
           "prev_hash": "54ec52afeabdd2c3",
           "commit": "cca4e644",
           "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "203bd5b48b83df0a",
+          "prev_hash": "cc306fcdf21cdbb2",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -15418,7 +15490,7 @@
       ]
     },
     "spec-hypercube-projection": {
-      "hash": "ff521fc5e06979ac",
+      "hash": "90052aa100c4c8fa",
       "history": [
         {
           "event": "upgraded",
@@ -15443,6 +15515,14 @@
           "prev_hash": "351bda47ce8e2a1f",
           "commit": "cca4e644",
           "note": "2026-11-29 cursor/batch-62 (grok) — docs/agents/swarm-outputs/grok-2026-11-29-batch-62/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "90052aa100c4c8fa",
+          "prev_hash": "ff521fc5e06979ac",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -15799,7 +15879,7 @@
       ]
     },
     "hybrid-sdf-plasma": {
-      "hash": "0a73c2631261c85f",
+      "hash": "75a8128b6bffecaf",
       "history": [
         {
           "event": "upgraded",
@@ -15840,6 +15920,14 @@
           "prev_hash": "68f1769f65e704d1",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "75a8128b6bffecaf",
+          "prev_hash": "0a73c2631261c85f",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -19612,7 +19700,7 @@
       ]
     },
     "lighthouse-reveal": {
-      "hash": "3588f424d50567d6",
+      "hash": "fbd28cf6e953479c",
       "history": [
         {
           "event": "upgraded",
@@ -19621,6 +19709,14 @@
           "prev_hash": "2ad2c53aebcc0574",
           "commit": "d23a1501",
           "note": "2026-11-02 sonnet/batch-18 lens flare, light beam & aurora ten (Opus) — agents/swarm-outputs/claude-2026-11-02-sonnet-batch-18/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "fbd28cf6e953479c",
+          "prev_hash": "3588f424d50567d6",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -19769,7 +19865,7 @@
       ]
     },
     "luma-slice-interactive": {
-      "hash": "df48f1866f8ea4ed",
+      "hash": "b34963f4ff857782",
       "history": [
         {
           "event": "upgraded",
@@ -19794,11 +19890,19 @@
           "prev_hash": "5b29cba2fa9176b4",
           "commit": "75d42167",
           "note": "2026-12-06 cursor/batch-66 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-66/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "b34963f4ff857782",
+          "prev_hash": "df48f1866f8ea4ed",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
     "luma-topography": {
-      "hash": "894a7000a6f37b16",
+      "hash": "ffa754d0bdc53e4a",
       "history": [
         {
           "event": "upgraded",
@@ -19815,6 +19919,14 @@
           "prev_hash": "b16db0439dbcfaac",
           "commit": "75d42167",
           "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "ffa754d0bdc53e4a",
+          "prev_hash": "894a7000a6f37b16",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -21290,7 +21402,7 @@
       ]
     },
     "scanline-sorting": {
-      "hash": "1fedd2018db3691c",
+      "hash": "4cd747b8556dce90",
       "history": [
         {
           "event": "upgraded",
@@ -21307,6 +21419,14 @@
           "prev_hash": "aac0018fdd10faaa",
           "commit": "75d42167",
           "note": "2026-12-06 cursor/batch-66 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-66/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "4cd747b8556dce90",
+          "prev_hash": "1fedd2018db3691c",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -21337,7 +21457,7 @@
       ]
     },
     "selective-color": {
-      "hash": "046e29ffba9e2ff5",
+      "hash": "12b3b8a5eeb7f2db",
       "history": [
         {
           "event": "upgraded",
@@ -21362,6 +21482,14 @@
           "prev_hash": "7115531b98ba93ff",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "12b3b8a5eeb7f2db",
+          "prev_hash": "046e29ffba9e2ff5",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -21920,7 +22048,7 @@
       ]
     },
     "volumetric-rainbow-clouds": {
-      "hash": "5eab12ae87df0737",
+      "hash": "0e9cdd6238558437",
       "history": [
         {
           "event": "upgraded",
@@ -21937,6 +22065,14 @@
           "prev_hash": "899a8affe54eb074",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-53 depth/raymarch/volumetric ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-53"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "0e9cdd6238558437",
+          "prev_hash": "5eab12ae87df0737",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -26702,7 +26838,7 @@
       ]
     },
     "gen-stellar-mycelium-overdrive": {
-      "hash": "063f7be829255a65",
+      "hash": "1bb97a8e26ba3783",
       "history": [
         {
           "event": "added",
@@ -26710,6 +26846,14 @@
           "hash": "063f7be829255a65",
           "commit": "80f45b0d",
           "note": "2026-10-31 ecosystem ten — docs/agents/swarm-outputs/grok-2026-10-31-ecosystem-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "1bb97a8e26ba3783",
+          "prev_hash": "063f7be829255a65",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -26898,7 +27042,7 @@
       ]
     },
     "gen-bioluminescent-mycelial-nexus": {
-      "hash": "07a930569ab0f7d0",
+      "hash": "9f5e2c766181d1b6",
       "history": [
         {
           "event": "upgraded",
@@ -26914,6 +27058,14 @@
           "prev_hash": "54959f9cb5191ed8",
           "commit": "75d42167",
           "note": "2026-12-06 sonnet/batch-65: later-pass native ideas + rescues (notes: agents/swarm-outputs/claude-2026-12-06-sonnet-batch-65/)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "9f5e2c766181d1b6",
+          "prev_hash": "07a930569ab0f7d0",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     },
@@ -27072,6 +27224,18 @@
           "prev_hash": "da71150ab75f2316",
           "commit": "1754e71",
           "note": "2026-12-07 opus/cload-sweep-4 — dataTextureC read sweep chunk 4 (17 files) — agents/swarm-outputs/cload-sweep/chunk-4/"
+        }
+      ]
+    },
+    "galaxy": {
+      "hash": "2e13e2f302c3d40c",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-07T06:44:40.232Z",
+          "hash": "2e13e2f302c3d40c",
+          "commit": "26bed4f",
+          "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
         }
       ]
     }
