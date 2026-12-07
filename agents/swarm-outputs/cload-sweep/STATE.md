@@ -68,3 +68,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 8: f10 pair committed (neon-contour-interactive [glass idea 36% px >4/255, meanAbs 0.012], gen-harmonic-ferrofluid-kinetics)
 - chunk 8: f2 pair committed (gravity-well-em [RESCUE: extraBuffer[133..134] prev-mouse race -> tiled strobe; now from C], chrono-luma-slit-scan [ring-depth gated, no rescue needed])
 - chunk 8: f1 pair committed (breathing-kaleidoscope-morph, radial-hex-lens)
+- chunk 8: f5 pair committed (pixel-stretch-interactive, speed-lines-focus [RESCUE: extraBuffer[133..137] spring race -> torn bands; state now in C (0,0)/(1,0)]); all 20 committed
