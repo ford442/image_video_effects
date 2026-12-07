@@ -2,7 +2,7 @@
   "id": "gen-neural-fractal-hdr",
   "name": "Gen Neural Fractal Hdr",
   "url": "shaders/gen-neural-fractal-hdr.wgsl",
-  "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding.",
+  "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding. Behind the wavefront the neurons it just fired sink into a cool, dimmed refractory wake, and white-hot synaptic sparks flash where it crosses a sensitivity vein.",
   "tags": [
     "generative",
     "neural-fractal",
@@ -14,7 +14,8 @@
     "neural-fractal",
     "HDR-bloom",
     "tone-mapped",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "params": [
     {
