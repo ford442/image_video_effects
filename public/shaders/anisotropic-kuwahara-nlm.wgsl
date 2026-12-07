@@ -6,9 +6,9 @@
 //  Chunks From: anisotropic-kuwahara.wgsl, conv-non-local-means.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-10 — Image Processing & Artistry Enhancer
-//  Upgraded: 2026-11-01
-//  Ideas: NLM search window sheared along the flow; detail keeper restores grain on unique patches
-//  A packing: raw flow field (flow.xy, |flow|) — unchanged
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: NLM search window sheared along the flow; detail keeper restores grain on unique patches; wet-paint stroke relaxation (C read: last frame's stroke field held x0.8, so cursor-swirled strokes relax back like wet paint instead of snapping); canvas tooth through thin paint (linen weave shows where the paint is flat and thin)
+//  A packing: raw stroke field (flowUsed.xy, |flow|, -50.5 tag); C read back AS that field (band (-51,-50] = ours)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Hybrid Approach:
@@ -187,6 +187,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
+  // ── Idea 3: wet-paint stroke relaxation (THE READ) ───────────────
+  // Painted video needs coherent strokes. C is last frame's stroke field (A = flowUsed.xy, |flow|,
+  // tag -50.5) — read as a FIELD, never as colour. Stroke directions are axes, so the old one is
+  // flipped to agree with this frame's, then held x0.8: strokes the cursor vortex or a ripple swirled
+  // relax back to the image's own structure over a few frames, like wet paint, instead of snapping.
+  // A still photo + still cursor converges to HEAD's field (fixed point), so nothing is carried; a zero
+  // C or another effect's C (tag outside (-51,-50]) falls back to this frame's field.
+  let cCoord = clamp(vec2<i32>(coord), vec2<i32>(0), vec2<i32>(size) - vec2<i32>(1));
+  let prevField = textureLoad(dataTextureC, cCoord, 0);
+  if (prevField.w < -50.0 && prevField.w > -51.0) {
+    var fPrev = prevField.xy;
+    if (dot(fPrev, flow) < 0.0) { fPrev = -fPrev; }
+    flow = mix(flow, fPrev, 0.8);
+  }
+
   // Apply anisotropic Kuwahara filter
   let paintedColor = anisotropicKuwahara(uv, texelSize, flow, windowSize, anisotropy);
 
@@ -254,12 +269,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let gray = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
   finalColor = mix(vec3<f32>(gray), finalColor, 1.2);
 
-  finalColor = clamp(finalColor, vec3<f32>(0.0), vec3<f32>(1.0));
-
   // Self-similarity importance map
   let totalPatches = f32(maxSearch * maxSearch * 4) + 1.0;
   let avgSimilarity = similaritySum / totalPatches;
   let importance = 1.0 - avgSimilarity;
+
+  // ── Idea 4: canvas tooth through thin paint ──────────────────────
+  // A linen plain weave (two crossed, slightly wandering thread sines, ~3.3 px pitch) shows where
+  // the paint is thin: flat, self-similar patches (high NLM similarity). Unique brushwork covers it.
+  let wp = vec2<f32>(coord);
+  let weave = sin(wp.x * 1.9 + 0.7 * sin(wp.y * 0.23)) * sin(wp.y * 1.9 + 0.7 * sin(wp.x * 0.19));
+  let thinPaint = smoothstep(0.35, 0.85, avgSimilarity);
+  finalColor = finalColor * (1.0 + 0.045 * weave * thinPaint);
+
+  finalColor = clamp(finalColor, vec3<f32>(0.0), vec3<f32>(1.0));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let luma = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
@@ -268,5 +291,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(coord), vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(coord), vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(coord), vec4<f32>(flow, length(flow), 0.0));
+  textureStore(dataTextureA, vec2<i32>(coord), vec4<f32>(flow, length(flow), -50.5));
 }

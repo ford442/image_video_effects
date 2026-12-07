@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: edge-detection, electromagnetic-field, mouse-driven, chromatic, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-11, 2026-11-02, 2026-12-06
-//  Ideas: Laplacian corona; field-line advection streak; soft inverse-square core (§12.2F); leading-edge glow; iron-filing field lines (LIC, §12.9 H); Gauss-flux edge weighting
+//  Upgraded: 2026-09-11, 2026-11-02, 2026-12-06, 2026-12-07
+//  Ideas: Laplacian corona; field-line advection streak; soft inverse-square core (§12.2F); leading-edge glow; iron-filing field lines (LIC, §12.9 H); Gauss-flux edge weighting; equipotential rings; induced edge charge
 //  REPAIR: pointer velocity now real (track in A texels, was a racy zeroed extraBuffer); filings fixed to the pixel grid (was re-rolled every frame); continuous field colour (atan2 seam); magnetic term soft-cored and bounded; texel centres
 //  A packing: ACES display RGBA; texels (0,0)/(1,0) carry the pointer track [mouse.xy, fract(time), 0.7371] / [smoothed velocity.xy, 0, 0.7371] (C is read as glow history everywhere else)
 // ═══════════════════════════════════════════════════════════════════
@@ -182,6 +182,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mouseDistAspect = length((uv - mousePos) * vec2<f32>(aspect, 1.0));
   let coreGlow = exp(-mouseDistAspect * mouseDistAspect * 400.0) * chargeStrength;
   outColor = outColor + vec3<f32>(0.6, 0.9, 1.0) * coreGlow * fieldVis;
+
+  // ── Idea: equipotential rings. A point charge's levels are circles.
+  // Glow Radius sets the pitch; the field-vis amount draws them.
+  let ringPitch = 0.035 + glowRadius * 0.12;
+  let ringF = fract(mouseDist / max(ringPitch, 1e-3));
+  let ring = (1.0 - smoothstep(0.0, 0.12, abs(ringF - 0.5))) * fieldVis * exp(-mouseDist * 1.6);
+  outColor = outColor + vec3<f32>(0.45, 0.75, 1.0) * ring * 0.22;
+
+  // ── Idea: induced edge charge. Edges facing the charge take a warm fringe.
+  let induced = smoothstep(0.15, 0.7, flux) * smoothstep(edgeThreshold, edgeThreshold * 4.0, colorEdge) * glowIntensity * 0.12;
+  outColor = outColor + vec3<f32>(1.0, 0.72, 0.38) * induced * (1.0 - streamline);
 
   let alpha = clamp(length(edgeGlowColor) * 0.5 + streamline * 0.3 + corona * 0.25 + prevGlow.a * 0.15, 0.0, 1.0);
   let displayRgb = acesToneMap(outColor);

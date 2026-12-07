@@ -2,9 +2,10 @@
   "id": "audio-voronoi-displacement",
   "name": "Audio Voronoi Displacement",
   "url": "shaders/audio-voronoi-displacement.wgsl",
-  "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept.",
+  "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept. Domes inflate at once on a bass hit and relax slowly after it, and each dome focuses the light into a soft caustic spot.",
   "features": [
     "mouse-driven",
+    "temporal",
     "advanced-hybrid",
     "voronoi",
     "audio-fft",

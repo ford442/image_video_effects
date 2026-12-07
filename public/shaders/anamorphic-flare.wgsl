@@ -4,12 +4,15 @@
 //  Features: mouse-driven, audio-reactive, lens-flare, upgraded-rgba
 //  Complexity: Medium
 //  Chunks From: anamorphic-flare
-//  Upgraded: 2026-09-11, 2026-11-09, 2026-11-29
+//  Upgraded: 2026-09-11, 2026-11-09, 2026-11-29, 2026-12-07
 //  Ideas: threshold-gated highlight streak; blue-line ghost; oval 2:1 anamorphic ghosts;
 //         power-law glare tail (soft inverse-square, §12.2F); per-channel streak extent;
-//         front-element dirt lit by the flare; cylinder-element striae
+//         front-element dirt lit by the flare; cylinder-element striae; sensor image lag (C read: a moving
+//         flare drags a short decaying residual of itself); veiling-glare black lift
 //  Rescue (2026-11-29): sample at pixel centres (gid/res softened the photo passthrough)
-//  A packing: ACES display RGBA
+//  A packing: A.rgb = ACES display RGB without the image-lag residual (writeTexture adds it);
+//             A.a = -45 - 0.99*F, F = flare energy 1 - exp(-L(flare)) (band (-46,-45] = this shader's history).
+//             writeTexture alpha = HEAD's flare alpha, unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -266,12 +269,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     flareColor += lensDirt(uvA) * dirtLight * flareIntensity * 0.36 * highlightGate * vec3<f32>(0.75, 0.88, 1.0);
     flareColor *= 1.0 + bass * 0.2 + treble * 0.1;
 
-    let mapped = aces(baseColor.rgb + flareColor);
+    // ── Idea 7: veiling-glare black lift ─────────────────────────────────
+    // The flare's total power also scatters inside the barrel and lifts the whole frame's shadows
+    // (the lens's veiling glare index): a flat, slightly blue floor that grows with Intensity and
+    // only exists while the source is bright enough to flare (same Threshold gate). Being additive
+    // and flat it is invisible on mid-tones and only shows as lifted, desaturated blacks.
+    let baseLuma = dot(baseColor.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let veil = vec3<f32>(0.80, 0.88, 1.0) * flareIntensity * highlightGate * 0.03
+             * (1.0 - smoothstep(0.02, 0.3, baseLuma));
+
+    let mapped = aces(baseColor.rgb + flareColor + veil);
     let alpha = calculateFlareAlpha(flareColor, flareIntensity, u.zoom_params) * baseColor.a;
     let display = vec4<f32>(mapped, max(baseColor.a, alpha));
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), display);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+    // ── Idea 6: sensor image lag (THE READ) ──────────────────────────────
+    // A cinema sensor (and a tube camera far more) keeps a decaying residual charge where a very
+    // bright highlight just was, so a moving flare drags a short blue-white ghost of itself. The
+    // flare energy F lives in A.a (-45 - 0.99 F, band (-46, -45]); C is read at the same pixel.
+    // Only the deficit 0.6 F_prev - F shows: a flare that holds still leaves nothing, a still photo
+    // is untouched, a zero C or another effect's C (outside the band) adds nothing. The residual is
+    // drawn after ACES into writeTexture only (A keeps the lag-free colour), so it cannot feed itself.
+    let pix = vec2<i32>(global_id.xy);
+    let flareE = 1.0 - exp(-dot(flareColor, vec3<f32>(0.2126, 0.7152, 0.0722)));
+    let prevA = textureLoad(dataTextureC, clamp(pix, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0).a;
+    let prevE = select(0.0, (-45.0 - prevA) / 0.99, prevA <= -45.0 && prevA > -46.0);
+    let lag = max(prevE * 0.6 - flareE, 0.0);
+    let shown = vec4<f32>(min(mapped + vec3<f32>(0.62, 0.78, 1.0) * lag * 0.9, vec3<f32>(1.0)), display.a);
+
+    textureStore(writeTexture, pix, shown);
+    textureStore(dataTextureA, pix, vec4<f32>(mapped, -45.0 - 0.99 * flareE));
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

@@ -76,29 +76,29 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 68 | audio-reactive-pyramid.wgsl | 285 | post-processing | 3 | merged | #1788 |
 | 69 | particle_dreams_alpha.wgsl | 284 | artistic | 3 | merged | #1788 |
 | 70 | pixel-explode.wgsl | 282 | interactive-mouse | 3 | merged | #1788 |
-| 71 | radial-rgb.wgsl | 281 | distortion | 4 | PR open | #1790 |
+| 71 | radial-rgb.wgsl | 281 | distortion | 4 | merged | #1790 |
 | 72 | quantum-foam-pass1.wgsl | 280 | simulation | — | excluded — intermediate pass: Tier-B pass 1/3 of quantum-foam (nextShader quantum-foam-pass2) | |
-| 73 | gen-neuro-kinetic-bloom.wgsl | 280 | generative | 4 | PR open | #1790 |
-| 74 | gen-sentient-bismuth-hypercrystal.wgsl | 279 | generative | 4 | PR open | #1790 |
-| 75 | anamorphic-flare.wgsl | 277 | interactive-mouse | 4 | PR open | #1790 |
-| 76 | hex-lens.wgsl | 276 | image | 4 | PR open | #1790 |
-| 77 | gen-ethereal-neon-bismuth-origami.wgsl | 276 | generative | 4 | PR open | #1790 |
-| 78 | tone-histogram-apply.wgsl | 273 | post-processing | 4 | PR open | #1790 |
-| 79 | temporal-rgb-ghost.wgsl | 272 | post-processing | 4 | PR open | #1790 |
-| 80 | anisotropic-kuwahara-nlm.wgsl | 272 | advanced-hybrid | 4 | PR open | #1790 |
-| 81 | gen-bismuth-citadel-crystal.wgsl | 268 | advanced-hybrid | 4 | PR open | #1790 |
-| 82 | temporal-feedback-zoom-tracer.wgsl | 266 | post-processing | 4 | PR open | #1790 |
+| 73 | gen-neuro-kinetic-bloom.wgsl | 280 | generative | 4 | merged | #1790 |
+| 74 | gen-sentient-bismuth-hypercrystal.wgsl | 279 | generative | 4 | merged | #1790 |
+| 75 | anamorphic-flare.wgsl | 277 | interactive-mouse | 4 | merged | #1790 |
+| 76 | hex-lens.wgsl | 276 | image | 4 | merged | #1790 |
+| 77 | gen-ethereal-neon-bismuth-origami.wgsl | 276 | generative | 4 | merged | #1790 |
+| 78 | tone-histogram-apply.wgsl | 273 | post-processing | 4 | merged | #1790 |
+| 79 | temporal-rgb-ghost.wgsl | 272 | post-processing | 4 | merged | #1790 |
+| 80 | anisotropic-kuwahara-nlm.wgsl | 272 | advanced-hybrid | 4 | merged | #1790 |
+| 81 | gen-bismuth-citadel-crystal.wgsl | 268 | advanced-hybrid | 4 | merged | #1790 |
+| 82 | temporal-feedback-zoom-tracer.wgsl | 266 | post-processing | 4 | merged | #1790 |
 | 83 | sph-fluid-force.wgsl | 262 | simulation | — | excluded — intermediate pass: graph node 2/3 of sph-fluid (writes simState+dataA; render node reads dataC) | |
-| 84 | gen-molten-planetary-core.wgsl | 261 | generative | 4 | PR open | #1790 |
-| 85 | audio-voronoi-displacement.wgsl | 261 | advanced-hybrid | 4 | PR open | #1790 |
-| 86 | temporal-decay-multiresolution.wgsl | 260 | post-processing | 4 | PR open | #1790 |
+| 84 | gen-molten-planetary-core.wgsl | 261 | generative | 4 | merged | #1790 |
+| 85 | audio-voronoi-displacement.wgsl | 261 | advanced-hybrid | 4 | merged | #1790 |
+| 86 | temporal-decay-multiresolution.wgsl | 260 | post-processing | 4 | merged | #1790 |
 | 87 | anisotropic-kuwahara.wgsl | 259 | artistic | — | excluded — not loaded: definition id anisotropic-kuwahara loads the graph entry -tensor; standalone file (A = raw flow field) is orphaned | |
-| 88 | volumetric-depth-zoom.wgsl | 254 | interactive-mouse | 4 | PR open | #1790 |
-| 89 | gen-symbiotic-cyber-mycelium.wgsl | 254 | generative | 4 | PR open | #1790 |
-| 90 | pixel-sort-glitch.wgsl | 253 | distortion | 4 | PR open | #1790 |
-| 91 | gen-radiant-chrono-glass-nautilus.wgsl | 253 | generative | 4 | PR open | #1790 |
-| 92 | ink-dispersion-guided.wgsl | 251 | advanced-hybrid | 4 | PR open | #1790 |
-| 93 | scan-distort-gpt52.wgsl | 249 | distortion | 4 | PR open | #1790 |
+| 88 | volumetric-depth-zoom.wgsl | 254 | interactive-mouse | 4 | merged | #1790 |
+| 89 | gen-symbiotic-cyber-mycelium.wgsl | 254 | generative | 4 | merged | #1790 |
+| 90 | pixel-sort-glitch.wgsl | 253 | distortion | 4 | merged | #1790 |
+| 91 | gen-radiant-chrono-glass-nautilus.wgsl | 253 | generative | 4 | merged | #1790 |
+| 92 | ink-dispersion-guided.wgsl | 251 | advanced-hybrid | 4 | merged | #1790 |
+| 93 | scan-distort-gpt52.wgsl | 249 | distortion | 4 | merged | #1790 |
 | 94 | gen-ethereal-chrono-flora-loom.wgsl | 248 | generative | 5 | in progress | |
 | 95 | hybrid-sdf-plasma.wgsl | 247 | hybrid | 5 | in progress | |
 | 96 | spec-hypercube-projection.wgsl | 246 | geometric | 5 | in progress | |

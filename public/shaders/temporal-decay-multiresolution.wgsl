@@ -3,9 +3,11 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29
-//  Ideas: decay-shaped timescale kernels; time-inversion click rings; cross-scale cascade; stationary mute; scale-coupled timescales (slower bands are spatially coarser); temporal band-pass glint (Eulerian-style onset overshoot); temporal loupe under the pointer; Laplacian residual on the fast channel
-//  A packing: display RGBA; A.a is ultra-slow luminance
+//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29, 2026-12-07
+//  Ideas: decay-shaped timescale kernels; time-inversion click rings; cross-scale cascade; stationary mute; scale-coupled timescales (slower bands are spatially coarser); temporal band-pass glint (Eulerian-style onset overshoot); temporal loupe under the pointer; Laplacian residual on the fast channel; recursive ultra band (C read: an IIR ultra-slow luma that remembers past the 7-frame ring, held in A.a, real-time rate); retinal afterimage (where the remembered luma exceeds the live one, a complementary tint lingers)
+//  A packing: A.rg = display RG; A.b = frame clock (time mod 8 s); A.a = -55.001 - 0.99*U, U = recursive ultra luma 0..1
+//             (band (-56,-55] = ours; zero C / other effects seed U from the ring average). Only this shader reads its A.
+//             writeTexture = display RGBA, alpha = HEAD's ultra-slow luminance (unchanged).
 //  ACES grades the live photo once. History is previous presented output, so the held composite is not graded again.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
@@ -221,6 +223,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Measured before the cascade, so "still" means the timescales already
   // agree. Collapse those windows toward the ultra-slow luma.
   let stillL = (ultraAvg.r + ultraAvg.g + ultraAvg.b) / 3.0;
+  // ── Idea 9: recursive ultra band ────────────────────────────────
+  // The ring stops at 7 frames (~0.12 s at 60 fps). C carries an IIR of the ring
+  // average. It rises fast (0.08 s, so a fresh start or a brightening scene is not
+  // held dark) and falls on a real-time constant set by Slow Decay (0.6 s..2.4 s),
+  // so the stationary mute keeps what was bright there seconds ago.
+  let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(res) - 1), 0);
+  let haveU = prevC.a <= -55.0 && prevC.a > -56.0;
+  let uPrev = select(stillL, clamp((-55.001 - prevC.a) / 0.99, 0.0, 1.0), haveU);
+  let clockNow = time % 8.0;
+  let dtPrev = select(0.0, clamp((clockNow - prevC.b + 8.0) % 8.0, 0.0, 0.25), haveU);
+  let tauU = select(0.6 + 1.8 * u.zoom_params.z, 0.08, stillL > uPrev);
+  let ultraU = clamp(mix(uPrev, stillL, 1.0 - exp(-dtPrev / tauU)), 0.0, 1.0);
   let agree = 1.0 - smoothstep(0.02, 0.18, length(fastK.rgb - slowK.rgb));
 
   // ── Idea 1: cross-scale cascade ─────────────────────────────────
@@ -231,20 +245,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   medK = mix(medK, fastK, leakFM);
   slowK = mix(slowK, medK, leakMS);
 
-  let stillC = vec4<f32>(vec3<f32>(stillL), fastK.a);
+  // Idea 9: the mute now collapses toward the recursive ultra luma instead of the 7-frame average.
+  let stillC = vec4<f32>(vec3<f32>(ultraU), fastK.a);
   fastK = mix(fastK, stillC, agree * 0.65);
-  medK = mix(medK, vec4<f32>(vec3<f32>(stillL), medK.a), agree * 0.65);
-  slowK = mix(slowK, vec4<f32>(vec3<f32>(stillL), slowK.a), agree * 0.65);
+  medK = mix(medK, vec4<f32>(vec3<f32>(ultraU), medK.a), agree * 0.65);
+  slowK = mix(slowK, vec4<f32>(vec3<f32>(ultraU), slowK.a), agree * 0.65);
+
+  // ── Idea 10: retinal afterimage ─────────────────────────────────
+  // Where the remembered luma is brighter than the live frame, something bright
+  // has left. Its complementary hue (from the slow window) lingers on the spot
+  // and fades as U relaxes. Positive add before the max-hold, capped.
+  let liveL = (current.r + current.g + current.b) / 3.0;
+  let deficit = clamp(ultraU - liveL - 0.03, 0.0, 0.5);
+  let slowMax = max(slowK.r, max(slowK.g, slowK.b));
+  let afterTint = (vec3<f32>(slowMax) - slowK.rgb) * 0.35 * deficit;
 
   // Idea 2 — time-inversion echo rings: inside a click's echo front the channels swap
   // timescales (R reads slow, B reads fast), so the ring passes as inverted colour-time.
   let swapT = smoothstep(0.15, 0.7, clickEcho);
-  let rSrc = mix(fastK.r, slowK.r, swapT);
-  let bSrc = mix(slowK.b, fastK.b, swapT);
+  let rSrc = mix(fastK.r, slowK.r, swapT) + afterTint.r;
+  let bSrc = mix(slowK.b, fastK.b, swapT) + afterTint.b;
 
   // ── Per-channel max(current, decayed_history) ─────────────────────────────
   let r = max(current.r, rSrc * decayFast + fastDetail * 0.4 * (0.4 + 0.6 * u.zoom_params.x));
-  let g = max(current.g, medK.g  * decayMedium);
+  let g = max(current.g, (medK.g + afterTint.g) * decayMedium);
   let b = max(current.b, bSrc    * decaySlow);
   // Alpha channel encodes ultra-slow luminance (useful for downstream slots)
   let a = stillL;
@@ -256,5 +280,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, output);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, output);
+  textureStore(dataTextureA, coord, vec4<f32>(output.rg, clockNow, -55.001 - 0.99 * ultraU));
 }

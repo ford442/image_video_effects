@@ -3,8 +3,8 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-05-17, 2026-10-31, 2026-12-06
-//  Ideas: Cauchy channel split (§12.2F); pointer-local gain; cell phase sweep; rim-weighted split; grout
+//  Upgraded: 2026-05-17, 2026-10-31, 2026-12-06, 2026-12-07
+//  Ideas: Cauchy channel split (§12.2F); pointer-local gain; cell phase sweep; rim-weighted split; grout; lenticular ribs; stuck cells
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -173,7 +173,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let f = fract(uv * gridSize);
   let edgeDist = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
   let grout = 1.0 - smoothstep(0.0, 0.04, edgeDist);
-  let color = mix(colorTinted, colorTinted * vec3<f32>(0.07, 0.08, 0.09), grout * 0.72);
+  var color = mix(colorTinted, colorTinted * vec3<f32>(0.07, 0.08, 0.09), grout * 0.72);
+
+  // ── Idea: lenticular ribs. A fine wave across the cell, perpendicular to the shift.
+  let ribAxis = vec2<f32>(-dispDir.y, dispDir.x);
+  let rib = sin(dot(localUV, ribAxis) * 220.0);
+  color = color * (1.0 + rib * chromaStr * 0.16 * (1.0 - grout));
+
+  // ── Idea: stuck cells. A stable hash of the cell id. They stay dim.
+  let stuck = step(0.94, hash21(gridUV + vec2<f32>(3.0, 1.0)));
+  color = mix(color, color * vec3<f32>(0.62, 0.64, 0.66), stuck);
 
   // Grid edge visualization
   let gridAlpha = smoothstep(0.0, 0.15, edgeDist);

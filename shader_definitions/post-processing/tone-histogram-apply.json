@@ -2,9 +2,10 @@
   "id": "tone-histogram-apply",
   "name": "Tone Histogram (Pass 2: Apply)",
   "url": "shaders/tone-histogram-apply.wgsl",
-  "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor.",
+  "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor. Exposure adapts like an eye rather than jumping: a cut to a bright scene blooms and settles in a fraction of a second, a cut to a dark one opens up over about half a second, and the brightest highlights roll toward neutral like a film shoulder instead of clipping to a hue.",
   "features": [
     "multi-pass-2",
+    "temporal",
     "histogram",
     "auto-exposure",
     "color-grade",
