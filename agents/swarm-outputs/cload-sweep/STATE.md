@@ -91,3 +91,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 10: branch opus/cload-sweep-10 from origin/main 51cabea (LIST rows 197–216: 20 files; triage clean); COMMON in chunk-10/;
   HEAD copies in <S>/headsrc10/; bands (-165,-164]..(-184,-183]; forks c10f1–c10f10 launched
 - next action: collect c10f1–c10f10, commit each pair on arrival, coordinator review coord10, gates, PR; then chunk 11 (setup_chunk.py 11 10 -184)
+- chunk 10: f8 pair committed (gen-liquid-metal-chrono-flora, pixel-focus [alpha follows held focus])
