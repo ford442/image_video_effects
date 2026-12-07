@@ -1405,10 +1405,12 @@
     "id": "infinite-zoom",
     "name": "Infinite Zoom",
     "url": "shaders/infinite-zoom.wgsl",
+    "description": "The etched lattice and the isometric circle leave fading long-exposure streaks along the Möbius flow, which converges on the map's marked sink and springs from its source.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

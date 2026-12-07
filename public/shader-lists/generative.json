@@ -2155,7 +2155,7 @@
   {
     "id": "gen-acoustic-obsidian-resonator",
     "name": "Acoustic Obsidian Resonator",
-    "description": "A towering, crystalline obsidian structure that breathes and fractures in perfect synchronization with unseen acoustic frequencies, revealing molten golden cores. Glossy glass, conchoidal scars, gold sheen. Every cavity holds a molten bead that glows with black-body colour through the openings (bass heats and swells it), and gold dust gathers into Chladni resonance figures on the faces.",
+    "description": "A towering, crystalline obsidian structure that breathes and fractures in perfect synchronization with unseen acoustic frequencies, revealing molten golden cores. Glossy glass, conchoidal scars, gold sheen. Every cavity holds a molten bead that glows with black-body colour through the openings (bass heats and swells it), and gold dust gathers into Chladni resonance figures on the faces. After a bass hit the gold and the melt keep ringing and cool red as the resonator's energy decays, and white snowflake spherulites dot the glass.",
     "category": "generative",
     "url": "/shaders/gen-acoustic-obsidian-resonator.wgsl",
     "workgroup_size": [
@@ -2207,7 +2207,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -5236,7 +5237,7 @@
       16,
       1
     ],
-    "description": "A mesmerizing, infinite landscape of shifting iridescent geometric crystals that evolve like a digital, extraterrestrial coral reef.",
+    "description": "A mesmerizing, infinite landscape of shifting iridescent geometric crystals that evolve like a digital, extraterrestrial coral reef. Heat-tint quench: where the gravity well pulls or a melt drip lands, a face burns back to bare silver and, as it cools over the following frames, its oxide re-grows through straw, bronze, purple and blue before the rainbow zoning returns; each hopper riser carries a thin polished lip.",
     "tags": [
       "3d",
       "raymarching",
@@ -5287,7 +5288,8 @@
       "raymarching",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -20168,7 +20170,7 @@
     "url": "shaders/gen-luminescent-singularity-loom.wgsl",
     "category": "generative",
     "type": "generative",
-    "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void.",
+    "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void. The yarn is luminescent: shuttle beads and pluck waves leave a short glowing tail that fades in real time, and each thread carries an anisotropic fibre sheen.",
     "features": [
       "gravitational-lens",
       "fractal-threads",
@@ -20178,7 +20180,8 @@
       "mouse-interaction",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "organic",
@@ -22324,7 +22327,7 @@
   {
     "id": "gen-neon-plasma-chrono-bloom",
     "name": "Neon Plasma Chrono-Bloom",
-    "description": "A hyper-vibrant, time-dilated explosion of neon plasma tendrils that bloom and interlace like a digital, cyberpunk flora. The field clock lags with radius so the bloom opens outward from the centre, and white-hot filaments ignite where two plasma sheet families cross. Hold the mouse to pull a gravity well that dilates time under the cursor; bass thickens the plasma, mids widen and treble heats the filaments. New pass adds phase-slip caustic petals and rotating sepal ribs that brighten as filament heat rises.",
+    "description": "A hyper-vibrant, time-dilated explosion of neon plasma tendrils that bloom and interlace like a digital, cyberpunk flora. The field clock lags with radius so the bloom opens outward from the centre, and white-hot filaments ignite where two plasma sheet families cross. Hold the mouse to pull a gravity well that dilates time under the cursor; bass thickens the plasma, mids widen and treble heats the filaments. New pass adds phase-slip caustic petals and rotating sepal ribs that brighten as filament heat rises. Hot plasma that drifts off a pixel keeps a red-orange neon recombination afterglow, and the filaments break into glow-discharge striations drifting outward.",
     "category": "generative",
     "type": "generative",
     "url": "shaders/gen-neon-plasma-chrono-bloom.wgsl",
@@ -22333,7 +22336,8 @@
       "audio-reactive",
       "raymarched",
       "volumetric",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -24989,7 +24993,7 @@
       "refraction",
       "chromatic"
     ],
-    "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus.",
+    "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus. Sparks and the travelling fissure leave cooling glass behind them, white fading through amber to red on the turning shell, and a dorsal heartbeat pulses through the windows, pausing and reversing direction every few seconds.",
     "params": [
       {
         "id": "refraction-index",
@@ -25031,7 +25035,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "supportsDepth": true,
     "updated": true
