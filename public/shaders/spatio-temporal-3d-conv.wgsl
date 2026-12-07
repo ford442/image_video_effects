@@ -4,9 +4,9 @@
 //  Features: temporal, history-ring, advanced-convolution, audio-reactive,
 //             spatio-temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-21, 2026-11-22, 2026-11-29
-//  Ideas: motion-adaptive temporal weights (NR mode); variance-driven NR strength; linear-light shutter integration (motion-blur mode); noise-gated temporal coring (sharpen mode); overdrive limiter, a temporal anti-halo envelope (sharpen mode, §12.2A); light painting — moving highlights keep their streak (motion-blur mode)
-//  A packing: ACES display RGBA (A = writeTexture); the ring holds this shader's own display outputs, decoded with the exact inverse curve on read.
+//  Upgraded: 2026-09-21, 2026-11-22, 2026-11-29, 2026-12-07
+//  Ideas: motion-adaptive temporal weights (NR mode); variance-driven NR strength; linear-light shutter integration (motion-blur mode); noise-gated temporal coring (sharpen mode); overdrive limiter, a temporal anti-halo envelope (sharpen mode, §12.2A); light painting — moving highlights keep their streak (motion-blur mode); neighbourhood-clamped recursive history (C read, TAA-style clamp to the live 3×3 envelope, denoise mode, §12.9 I); range-weighted (cross-bilateral) live taps (denoise mode)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -34.25 history tag (C.a in (-34.5,-34] = ours; writeTexture keeps the real alpha). The ring (copied from writeTexture) holds this shader's own display outputs, decoded with the exact inverse curve on read; C (last A) is read exact, in display space.
 //  ACES note (2026-11-29): the display output now takes the catalog ACES fit, on request. This reverses the
 //  2026-11-22 passthrough decision and regrades the picture (1.0→0.80, 0.5→0.62, 0.05→0.044). All temporal
 //  maths still runs in the pre-tonemap space, so the curve is applied once and never compounds.
@@ -99,17 +99,25 @@ struct LiveTaps {
   hi: vec3<f32>,
 }
 
-fn spatialConv3x3Current(uv: vec2<f32>, pixSz: vec2<f32>, kern: vec3<f32>) -> LiveTaps {
+// ── Idea 8: range-weighted (cross-bilateral) live taps (denoise mode) ──────────
+// The spatial half of a spatio-temporal denoiser must not blur across edges. In denoise mode
+// (rangeK > 0) each tap's Gaussian weight is also multiplied by a Lorentzian range weight
+// 1 / (1 + |tap - centre|^2 * rangeK) (cheaper than exp, same edge-stopping),
+// so flat areas still average while the photo's edges survive the 3x3. rangeK = 0 is HEAD's kernel
+// (motion blur and sharpen keep it, so their live and ring kernels still match).
+fn spatialConv3x3Current(uv: vec2<f32>, pixSz: vec2<f32>, kern: vec3<f32>, rangeK: f32) -> LiveTaps {
   var acc    = vec4<f32>(0.0);
   var totalW = 0.0;
   var lo     = vec3<f32>(1e4);
   var hi     = vec3<f32>(-1e4);
+  let centre = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
   for (var dy = -1; dy <= 1; dy++) {
     for (var dx = -1; dx <= 1; dx++) {
       let off = vec2<f32>(f32(dx), f32(dy)) * pixSz;
       let p   = clamp(uv + off, 0.5 * pixSz, 1.0 - 0.5 * pixSz);
-      let w   = kern[abs(dx) + abs(dy)];
       let tap = textureSampleLevel(readTexture, u_sampler, p, 0.0);
+      let dc  = tap.rgb - centre;
+      let w   = kern[abs(dx) + abs(dy)] / (1.0 + dot(dc, dc) * rangeK);
       acc    += tap * w;
       totalW += w;
       lo      = min(lo, tap.rgb);
@@ -165,7 +173,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let kern    = vec3<f32>(gaussWeight(0.0, 0.0, spatSigma),
                           gaussWeight(1.0, 0.0, spatSigma),
                           gaussWeight(1.0, 1.0, spatSigma));
-  let live    = spatialConv3x3Current(uv, pixSz, kern);
+  // Idea 8: range scale 0.12 (half weight at |tap - centre| = 0.12) in denoise mode -> 1 / 0.12^2 = 69.4
+  let live    = spatialConv3x3Current(uv, pixSz, kern, select(0.0, 69.4, isNR));
   let current = live.mean;
   let lumaW   = vec3<f32>(0.2126, 0.7152, 0.0722);
   let curLuma = dot(current.rgb, lumaW);
@@ -288,8 +297,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   }
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-  let display = vec4<f32>(aces_tonemap(result.rgb), result.a);
+  var display = vec4<f32>(aces_tonemap(result.rgb), result.a);
+
+  // ── Idea 7: neighbourhood-clamped recursive history (THE READ, denoise mode, §12.9 I) ──
+  // Real-time video denoisers (and TAA) keep ONE recursive history frame and clamp it to the live
+  // 3x3 colour envelope before blending: noise smaller than the local spread keeps averaging over
+  // many frames (an IIR tail beyond the ring's 2-7-frame FIR, whose taps are also 3x3-blurred), while
+  // anything that moved falls outside the envelope and is clamped away instead of ghosting. C is last
+  // frame's exact display output at this texel (A = display, so the clamp and blend run in display
+  // space: the envelope is the live taps through the same ACES curve). Only C.a = this shader's tag is
+  // trusted, so a zero C (first frame, resize) or another effect left in C after a slot switch is a
+  // no-op. A still photo sits inside its own envelope, so it does not move; gain 0.5*strength < 1.
+  var histTag = display.a;
+  if (isNR) {
+    let prev = textureLoad(dataTextureC, coord, 0);
+    if (prev.a > -34.5 && prev.a < -33.99) {
+      let hist = clamp(prev.rgb, aces_tonemap(live.lo), aces_tonemap(live.hi));
+      display = vec4<f32>(mix(display.rgb, hist, 0.5 * clamp(strength, 0.0, 1.0)), display.a);
+    }
+    histTag = -34.25;
+  }
   textureStore(writeTexture, coord, display);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, display);
+  textureStore(dataTextureA, coord, vec4<f32>(display.rgb, histTag));
 }
