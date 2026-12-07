@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: thread coverage → alpha, fabric substrate, stitch depth,
 //            audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-27
-//  Ideas: half-stitch and full-stitch; satin sheen; bass tension; knot at the crossing; Aida holes
-//  A packing: ACES display RGBA. C is not read.
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: half-stitch and full-stitch; satin sheen; bass tension; knot at the crossing; Aida holes; unravel wake (re-stitching lag)
+//  A packing: state — rg = lagging re-stitch needle position (uv, same in every texel), b = 0,
+//             a = -188 - 0.99*fract(t/8) (band (-189,-188] tag + clock). C is read at texel (0,0) only. writeTexture = ACES display RGBA (alpha = thread coverage).
 // ═══════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -44,11 +45,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mouseRadius = u.zoom_params.z;
     let threadDensity = u.zoom_params.w; // How dense the thread coverage is
 
-    var mousePos = u.zoom_config.yz;
+    let mousePos = u.zoom_config.yz;
     let d = distance(uv * vec2<f32>(aspect, 1.0), mousePos * vec2<f32>(aspect, 1.0));
 
     // Mouse Interaction: Unravel / Distort Scale
-    var influence = smoothstep(mouseRadius, 0.0, d);
+    let influenceNow = smoothstep(mouseRadius, 0.0, d);
+
+    // ── Idea 6: unravel wake (re-stitching lag) — threads the pointer pulled loose cannot be re-stitched at once: cloth it
+    // just left stays loose and is re-stitched over ~0.3 s. C holds only state — a lagging "re-stitch needle" position that
+    // trails the pointer (texel (0,0), uniform) — never colour, so a still pointer is identical to the live unravel.
+    let coordI = vec2<i32>(global_id.xy);
+    let prevS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let clock = fract(u.config.x / 8.0) * 8.0;
+    let inBand = prevS.a <= -188.0 && prevS.a > -189.0;
+    let prevClock = clamp(-188.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS <= 0.5;
+    let prevLag = clamp(prevS.rg, vec2<f32>(-0.5), vec2<f32>(1.5));
+    let lagPos = select(mousePos, mousePos + (prevLag - mousePos) * exp(-dtS / 0.6), validS);
+    // Wake capsule from the pointer back to the needle, tapering as it gets re-stitched.
+    let asp = vec2<f32>(aspect, 1.0);
+    let seg = (lagPos - mousePos) * asp;
+    let rel = (uv - mousePos) * asp;
+    var heldPrev = 0.0;
+    if (dot(seg, seg) > 1e-6) {  // uniform: the needle has caught up when the pointer rests
+        let segT = clamp(dot(rel, seg) / dot(seg, seg), 0.0, 1.0);
+        let wakeD = length(rel - seg * segT);
+        heldPrev = smoothstep(mouseRadius, 0.0, wakeD) * exp(-2.0 * segT);
+    }
+    let influence = max(influenceNow, heldPrev);
 
     var gridUV = uv;
     if (influence > 0.0) {
@@ -151,7 +176,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let final_alpha = mix(0.15, thread_alpha, stitchMask);
     let displayRgb = aces(max(finalColor, vec3<f32>(0.0)));
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(displayRgb, final_alpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(displayRgb, final_alpha));
+    textureStore(dataTextureA, coordI, vec4<f32>(lagPos, 0.0, -188.0 - 0.99 * (clock / 8.0)));
 
     // Store thread thickness in depth
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(mask * threadDensity, 0.0, 0.0, final_alpha));

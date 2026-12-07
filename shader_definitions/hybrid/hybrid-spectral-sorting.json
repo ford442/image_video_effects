@@ -2,7 +2,7 @@
   "id": "hybrid-spectral-sorting",
   "name": "Hybrid Spectral Sorting",
   "url": "shaders/hybrid-spectral-sorting.wgsl",
-  "description": "Audio-reactive pixel sorting with frequency-based color shifts and displacement based on spectral analysis",
+  "description": "Audio-reactive pixel sorting with frequency-based color shifts and displacement based on spectral analysis. Like analyser peak markers, a bright cap under each band holds its recent energy peak and slowly falls back.",
   "features": [
     "mouse-driven",
     "hybrid",
@@ -11,7 +11,8 @@
     "audio-reactive",
     "hue-shift",
     "randomization-safe",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

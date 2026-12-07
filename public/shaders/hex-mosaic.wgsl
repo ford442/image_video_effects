@@ -4,9 +4,9 @@
 //  Features: mouse-driven, audio-reactive, click-ripples, glass-tiles,
 //            vignette-grain, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-10-31
-//  Ideas: pointer-keyed bevel; neighbour-pane leak into the grout
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-23, 2026-10-31, 2026-12-07
+//  Ideas: pointer-keyed bevel; neighbour-pane leak into the grout; closing-window hysteresis; hand-blown pane thickness
+//  A packing: state (held clear-window amount, clock = time mod 8 s, 0, tag -146.5); C = previous A (state, not colour)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -109,6 +109,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let shade = clamp(1.0 + dome + bevel, 0.6, 1.4);
   tileRgb = tileRgb * shade;
 
+  // ── Idea 4: hand-blown pane thickness ───────────────────────────
+  // Each pane was blown separately, so its glass is a little thicker or
+  // thinner than its neighbours: a per-pane transmission of 0.94–1.06.
+  let paneThick = 0.94 + 0.12 * hash21(center + vec2<f32>(19.7, 41.3));
+  tileRgb = tileRgb * paneThick;
+
   // Grout: thin dark seams derived from the tile colour.
   let groutW = clamp(1.6 * pxScaled, 0.0, 0.14);
   let groutAA = max(1.2 * pxScaled, 0.001);
@@ -154,7 +160,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Mouse reveal (press expands it) + press halo ────────────────
   let effFocus = clamp(focusRadius * (1.0 + press * 0.30), 0.0, 1.0);
   let edgeWidth = max((1.0 - edgeHardness) * 0.2, 0.001);
-  let mask = clamp(smoothstep(effFocus, effFocus + edgeWidth, dMouse), 0.0, 1.0);
+  let rawMask = clamp(smoothstep(effFocus, effFocus + edgeWidth, dMouse), 0.0, 1.0);
+
+  // ── Idea 3: closing-window hysteresis ───────────────────────────
+  // Panes swung aside by the pointer close back with inertia: the clear
+  // window the pointer leaves stays open and shuts over ~0.35 s (real time).
+  // C holds STATE: r = held clear amount, g = clock, a = tag in (-147,-146].
+  let prevS = textureLoad(dataTextureC, coords, 0);
+  let tNow = fract(time / 8.0) * 8.0;
+  let dtC = fract((tNow - prevS.g) / 8.0) * 8.0;
+  let validC = prevS.a > -147.0 && prevS.a <= -146.0 && dtC <= 0.5;
+  let clearNow = 1.0 - rawMask;
+  let clearHeld = select(clearNow,
+                         max(clearNow, clamp(prevS.r, 0.0, 1.0) * exp(-dtC / 0.35)),
+                         validC);
+  let mask = min(rawMask, 1.0 - clearHeld);
   let halo = press * 0.30 * (1.0 - smoothstep(0.0, 0.05, abs(dMouse - effFocus - edgeWidth * 0.5)));
 
   let revealed = mix(origColor.rgb, tileRgb, mask);
@@ -167,6 +187,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   textureStore(writeTexture, coords, finalColor);
-  textureStore(dataTextureA, coords, finalColor);
+  textureStore(dataTextureA, coords, vec4<f32>(clearHeld, tNow, 0.0, -146.5));
   textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

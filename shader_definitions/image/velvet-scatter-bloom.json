@@ -2,7 +2,7 @@
   "id": "velvet-scatter-bloom",
   "name": "Velvet Scatter Bloom",
   "url": "shaders/velvet-scatter-bloom.wgsl",
-  "description": "Rich velvet-like subsurface scattering on darker regions of the input, with living audio-reactive bloom and a moving mouse light that reveals hidden color beneath the surface. Feels luxurious and organic on both stills and video.",
+  "description": "Rich velvet-like subsurface scattering on darker regions of the input, with living audio-reactive bloom and a moving mouse light that reveals hidden color beneath the surface. Feels luxurious and organic on both stills and video. Drawing the pointer across the velvet flattens the pile into a darker brushed track that recovers as the fibres spring back, and fine fibre tips glint along the nap.",
   "tags": [
     "velvet",
     "subsurface",
@@ -19,7 +19,8 @@
     "mouse-light",
     "semantic-alpha",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

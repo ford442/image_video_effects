@@ -3,9 +3,9 @@
 //  Category: visual-effects
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-01
-//  Ideas: AM excursion; zero-crossing ticks
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: AM excursion; zero-crossing ticks; phosphor persistence; beam writing-rate intensity
+//  A packing: state (held phosphor trace, 0, 0, tag/clock −175 − 0.99·fract(t/8)); per-texel C read. writeTexture keeps ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -125,6 +125,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     signal = clamp(max(signal, tick * 0.9), 0.0, 1.0);
     let displacement = signal * amp * 0.1;
 
+    // ── Idea 4: beam writing-rate intensity
+    // A scope beam sweeps at constant horizontal speed, so steep flanks are written faster and glow
+    // dimmer while the crests and troughs, where the beam lingers, glow brighter. Analytic slope of
+    // the carrier: d(wave)/dx ≈ amp·am·cos(phase)·freq (screen units per screen width).
+    let slope = amp * am * cos(phase) * freq;
+    let writeRate = inverseSqrt(1.0 + slope * slope);
+    let beamGain = mix(0.55, 1.05, writeRate);
+
     // Spectral band visualization: divide screen into 8 frequency bands.
     // Bands 0-7 read engine FFT bins extraBuffer[5..12].
     // The hash survives only as a slow ±10% jitter. The bass boost stays on top.
@@ -139,7 +147,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uvB = clamp(baseUV - offset, vec2<f32>(0.001, 0.001), vec2<f32>(0.999, 0.999));
 
     let baseColor = textureSampleLevel(readTexture, u_sampler, baseUV, 0.0);
-    let glow = vec3<f32>(0.15 + bandMask * 0.5, 0.35 + treble * 0.08 + bandMask * 0.3, 0.55 + bandMask * 0.2) * signal;
+    let glow = vec3<f32>(0.15 + bandMask * 0.5, 0.35 + treble * 0.08 + bandMask * 0.3, 0.55 + bandMask * 0.2) * signal * beamGain;
     var finalColor = vec3<f32>(
         textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r,
         baseColor.g,
@@ -154,9 +162,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     finalColor = acesToneMap(finalColor * (0.96 + bass * 0.05));
     let alpha = clamp(baseColor.a * 0.45 + signal * 0.35 + bass * 0.05 + bandMask * 0.2, 0.08, 1.0);
     let depthOut = clamp(depth + signal * 0.04, 0.0, 1.0);
+
+    // ── Idea 3: phosphor persistence
+    // The trace is drawn on a long-persistence phosphor that keeps glowing after the beam has moved on.
+    // Per-texel state in A.r: held = max(now, prev·exp(−dt/0.15 s)), valid only with the tag in band and
+    // dt ≤ 0.5 s (otherwise nothing is held: no fade-in, no foreign C). Only the deficit (held − now) is
+    // drawn, after ACES, in phosphor green, so a moving carrier leaves a short wake and a still one adds nothing.
+    let prevState = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let tNow8 = fract(time / 8.0) * 8.0;
+    let tagPos = -175.0 - prevState.a;
+    var heldTrace = signal;
+    if (tagPos >= 0.0 && tagPos < 0.995) {
+        let dtP = fract((tNow8 - (tagPos / 0.99) * 8.0) / 8.0) * 8.0;
+        if (dtP <= 0.5) {
+            heldTrace = max(signal, clamp(prevState.r, 0.0, 1.0) * exp(-dtP / 0.15));
+        }
+    }
+    let afterglow = heldTrace - signal;
+    finalColor = clamp(finalColor + vec3<f32>(0.25, 0.9, 0.45) * afterglow * 0.35 * depthAtten, vec3<f32>(0.0), vec3<f32>(1.0));
+
     let finalPixel = vec4<f32>(finalColor, alpha);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), finalPixel);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), finalPixel);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldTrace, 0.0, 0.0, -175.0 - 0.99 * fract(time / 8.0)));
 }

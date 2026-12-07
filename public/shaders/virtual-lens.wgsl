@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-04, 2026-11-20
-//  Ideas: focal plane at the cursor depth with disc defocus; Fresnel glass reflection of the surroundings; spherical aberration on that disc; cos^4 vignetting (§12.2A)
-//  A packing: ACES display RGBA (single magnification UV kept: no per-channel split)
+//  Upgraded: 2026-10-04, 2026-11-20, 2026-12-07
+//  Ideas: focal plane at the cursor depth with disc defocus; Fresnel glass reflection of the surroundings; spherical aberration on that disc; cos^4 vignetting (§12.2A); hand-held loupe drag; focus hunting
+//  A packing: uniform lens state in every texel (held centre xy, held focus depth, tag/clock −174 − 0.99·fract(t/8)); C read at (0,0). writeTexture keeps ACES display RGBA (single magnification UV, no per-channel split)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -53,6 +53,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let aspect = resolution.x / resolution.y;
     var mouse = u.zoom_config.yz;
 
+    // ── Idea 5: hand-held loupe drag
+    // A hand lens has mass: the glass trails the cursor (τ 0.1 s, real time) instead of teleporting.
+    // Uniform state sits in every texel of A and is read once from C at (0,0); invalid or stale state
+    // (another effect in C, a pause > 0.5 s) snaps to the cursor, so there is no fade-in.
+    let lensPrev = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let tNow8 = fract(u.config.x / 8.0) * 8.0;
+    let tagPos = -174.0 - lensPrev.a;
+    var lensValid = false;
+    var dtLens = 0.0;
+    if (tagPos >= 0.0 && tagPos < 0.995) {
+        dtLens = fract((tNow8 - (tagPos / 0.99) * 8.0) / 8.0) * 8.0;
+        lensValid = dtLens <= 0.5;
+    }
+    if (lensValid) {
+        mouse = mix(mouse, clamp(lensPrev.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), exp(-dtLens / 0.1));
+    }
+
     let bass = plasmaBuffer[0].x;
     let magnification = u.zoom_params.x * 0.8 * (1.0 + bass * 0.2);
     let radius = u.zoom_params.y;
@@ -75,7 +92,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Idea 1: focal plane. A hand lens is focused on whatever sits under the
     // cursor; magnified content at other depths falls out of focus. Six taps on
     // a disc whose radius grows with |depth - focus depth|, only inside the glass.
-    let focusDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(mouse, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let focusTarget = textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(mouse, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    // ── Idea 6: focus hunting
+    // Once the glass arrives, the focal plane eases to the depth now under its centre (τ 0.3 s)
+    // instead of snapping: the focus pull of a hand-held magnifier. Same uniform state (A.z).
+    var focusDepth = focusTarget;
+    if (lensValid) {
+        focusDepth = mix(focusTarget, clamp(lensPrev.z, 0.0, 1.0), exp(-dtLens / 0.3));
+    }
     let sceneDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, clamp(displacedUV, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     // ── Idea 3: spherical aberration
     // Aberration still tints. The outer zone of the singlet also misses the
@@ -158,5 +182,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Preserve depth buffer for downstream effects
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coords, vec4<f32>(d, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coords, vec4<f32>(pulsedColor, depthAlpha));
+    textureStore(dataTextureA, coords, vec4<f32>(mouse, focusDepth, -174.0 - 0.99 * fract(u.config.x / 8.0)));
 }

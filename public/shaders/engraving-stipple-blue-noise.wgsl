@@ -3,9 +3,9 @@
 //  Category: advanced-hybrid
 //  Features: engraving-stipple, blue-noise, pointillism, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-02
-//  Ideas: drypoint shoulder; raking shadow
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-02, 2026-12-07
+//  Ideas: drypoint shoulder; raking shadow; plate-tone retention; platemark bevel
+//  A packing: state (held ink mark, clock = time mod 8 s, 0, tag -165.5); C read per texel. writeTexture = ACES display RGBA.
 //  Chunks From: engraving-stipple.wgsl, spec-blue-noise-stipple.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-22 — Artistic & Texture Enhancer
@@ -149,6 +149,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let shadow = (1.0 - smoothstep(dotSize * 0.85, dotSize * 0.85 + 0.14, shadowDist)) * mark * mouse_light_strength;
     final_col = final_col * (1.0 - shadow * 0.4);
 
+    // ── Idea 4: platemark bevel — the copper plate's bevelled edge presses a recessed rectangle into the sheet
+    let edgeD = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+    let bevelIn = smoothstep(0.011, 0.014, edgeD) * (1.0 - smoothstep(0.014, 0.02, edgeD));
+    let bevelOut = smoothstep(0.005, 0.009, edgeD) * (1.0 - smoothstep(0.009, 0.012, edgeD));
+    let outside = 1.0 - smoothstep(0.011, 0.0125, edgeD);
+    final_col = mix(final_col, paper * 1.03, outside * 0.85);
+    final_col = final_col * (1.0 - bevelIn * 0.16) + vec3<f32>(0.05) * bevelOut;
+
     // Mouse light vignette
     final_col = mix(final_col * 0.6, final_col, 0.5 + 0.5 * light);
 
@@ -156,9 +164,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     final_col = mix(final_col, color, tint_strength);
 
     let mapped = acesToneMap(clamp(final_col, vec3<f32>(0.0), vec3<f32>(1.5)));
-    let shown = vec4<f32>(mapped, clamp(ink_alpha, 0.0, 1.0));
+    // ── Idea 3: plate-tone retention (retroussage) — ink wiped from a dot (the raking light lifts it, or the
+    // dot drifts) leaves a film that lingers as plate tone. Held ink mark is state in A; real-time decay,
+    // validity tag in A.a, dt ≤ 0.5 s; only the deficit is drawn, in display space, after ACES.
+    let inkNow = mark * (1.0 - outside);
+    let tNow8 = fract(time / 8.0) * 8.0;
+    var inkHeld = inkNow;
+    if (inkNow < 1.0) { // an inked texel already holds the max; only bare texels need the history
+        let prevC = textureLoad(dataTextureC, coord, 0);
+        if (prevC.a > -166.0 && prevC.a <= -165.0) {
+            let dtI = fract((tNow8 - prevC.g) / 8.0) * 8.0;
+            if (dtI > 0.0 && dtI <= 0.5) { inkHeld = max(inkNow, clamp(prevC.r, 0.0, 1.0) * exp(-dtI / 0.3)); }
+        }
+    }
+    let plateTone = (inkHeld - inkNow) * 0.35;
+    let toned = mix(mapped, vec3<f32>(0.36, 0.33, 0.30), plateTone);
+    let shown = vec4<f32>(toned, clamp(ink_alpha, 0.0, 1.0));
     textureStore(writeTexture, coord, shown);
-    textureStore(dataTextureA, coord, shown);
+    textureStore(dataTextureA, coord, vec4<f32>(inkHeld, tNow8, 0.0, -165.5));
 
     let depth_val = mark * (mark_depth + burr_effect * 0.2);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth_val, 0.0, 0.0, ink_alpha));

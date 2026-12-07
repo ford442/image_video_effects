@@ -2,7 +2,7 @@
   "id": "cursor-aura",
   "name": "Cursor Aura",
   "url": "shaders/cursor-aura.wgsl",
-  "description": "Soft coloured disc around the pointer. The photo under the core darkens, and the feather bleaches toward the glow hue.",
+  "description": "Soft coloured disc around the pointer. The photo under the core darkens, and the feather bleaches toward the glow hue. Moving the pointer leaves a fading comet in the aura’s own hue, and a faint secondary halo ring sits outside the disc.",
   "params": [
     {
       "id": "size",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "glow",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

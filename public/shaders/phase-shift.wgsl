@@ -3,9 +3,10 @@
 //  Category: distortion
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-21
-//  Ideas: per-channel angular period; distance-modulated phase; radial zoom-cycle lead; flow group delay
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-21, 2026-12-07
+//  Ideas: per-channel angular period; distance-modulated phase; radial zoom-cycle lead; flow group delay; chromatic group delay; layer parallax lag
+//  A packing: state — texel (0,0) = (R centre.xy, G centre.xy); every other texel = (B centre.xy, clock = time mod 8 s,
+//             -187.5 band tag). C (previous A) texels (0,0)/(1,0) are read. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -86,6 +87,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let edgeGlowParam = u.zoom_params.z;
     let fogDensity = u.zoom_params.w;
 
+    // ── Idea 5: chromatic group delay ─────────────────────────────────
+    // Each colour channel's phase field is centred on a point that follows the pointer with its own delay
+    // (R 0.05 s, G 0.10 s, B 0.17 s): a moving pointer fans the channels apart, they re-converge at rest.
+    let clock = time - floor(time / 8.0) * 8.0;
+    let stB = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+    let stDt = fract((clock - stB.b) / 8.0) * 8.0;
+    var cR = zoom_center;
+    var cG = zoom_center;
+    var cB = zoom_center;
+    if (stB.a <= -187.0 && stB.a > -188.0 && stDt > 0.0 && stDt <= 0.5) {
+        let stRG = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+        cR = mix(zoom_center, clamp(stRG.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), exp(-stDt / 0.05));
+        cG = mix(zoom_center, clamp(stRG.zw, vec2<f32>(-0.5), vec2<f32>(1.5)), exp(-stDt / 0.10));
+        cB = mix(zoom_center, clamp(stB.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), exp(-stDt / 0.17));
+    }
+
     let toMouse = uv - zoom_center;
     let dist = length(toMouse);
     // Idea 2 — distance-modulated phase.
@@ -112,7 +129,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             noise(uv * 6.0 + vec2<f32>(0.0, flowTime * 0.15))
         );
         let flowUV = uv + flow * 0.015 * layerDepth;
-        let transformed = (flowUV - zoom_center) / layerZoom + zoom_center;
+        // ── Idea 6: layer parallax lag ───────────────────────────────
+        // Deeper zoom layers pivot on a centre that lags toward the slowest (B) centre, so the stack fans out in
+        // parallax while the pointer moves; at rest every layer pivots on the pointer as before.
+        let layerCenter = mix(zoom_center, cB, layerDepth);
+        let transformed = (flowUV - layerCenter) / layerZoom + layerCenter;
         let wrapped = ping_pong_v2(transformed);
         let sampleColor = textureSampleLevel(readTexture, u_sampler, wrapped, 0.0).rgb;
         let sampleDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, wrapped, 0.0).r;
@@ -126,12 +147,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let baseDepth = accumulatedDepth / max(totalWeight, 0.0001);
 
     // Idea 1 — per-channel angular period around the mouse (not a linear RGB split).
-    let angR = distPhase * (0.55 + speedLow * 0.5) + time * 0.11;
-    let angG = distPhase * (0.85 + mix(speedLow, speedHigh, 0.5) * 0.4) + time * 0.17;
-    let angB = distPhase * (1.20 + speedHigh * 0.45) + time * 0.23 + 2.094;
-    let uvR = clamp(rotateAround(uv, zoom_center, angR * 0.08), vec2<f32>(0.0), vec2<f32>(1.0));
-    let uvG = clamp(rotateAround(uv, zoom_center, angG * 0.08), vec2<f32>(0.0), vec2<f32>(1.0));
-    let uvB = clamp(rotateAround(uv, zoom_center, angB * 0.08), vec2<f32>(0.0), vec2<f32>(1.0));
+    let phaseK = 1.8 + bass * 0.4;
+    let angR = length(uv - cR) * phaseK * (0.55 + speedLow * 0.5) + time * 0.11;
+    let angG = length(uv - cG) * phaseK * (0.85 + mix(speedLow, speedHigh, 0.5) * 0.4) + time * 0.17;
+    let angB = length(uv - cB) * phaseK * (1.20 + speedHigh * 0.45) + time * 0.23 + 2.094;
+    let uvR = clamp(rotateAround(uv, cR, angR * 0.08), vec2<f32>(0.0), vec2<f32>(1.0));
+    let uvG = clamp(rotateAround(uv, cG, angG * 0.08), vec2<f32>(0.0), vec2<f32>(1.0));
+    let uvB = clamp(rotateAround(uv, cB, angB * 0.08), vec2<f32>(0.0), vec2<f32>(1.0));
     let r = textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r;
     let g = textureSampleLevel(readTexture, u_sampler, uvG, 0.0).g;
     let b = textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b;
@@ -153,6 +175,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let outColor = vec4<f32>(outRGB, clamp(alpha + dist * 0.12 + treble * 0.05, 0.0, 1.0));
 
     textureStore(writeTexture, coord, outColor);
-    textureStore(dataTextureA, coord, outColor);
+    var stateOut = vec4<f32>(cB, clock, -187.5);
+    if (coord.x == 0 && coord.y == 0) { stateOut = vec4<f32>(cR, cG); }
+    textureStore(dataTextureA, coord, stateOut);
     textureStore(writeDepthTexture, coord, vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
 }

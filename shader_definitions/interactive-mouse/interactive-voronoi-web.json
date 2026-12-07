@@ -2,7 +2,7 @@
   "id": "interactive-voronoi-web",
   "name": "Voronoi Web",
   "url": "shaders/interactive-voronoi-web.wgsl",
-  "description": "Dynamic voronoi web connected to the cursor.",
+  "description": "Dynamic voronoi web connected to the cursor. Fired strands keep a short calcium-indicator glow after each pulse passes.",
   "params": [
     {
       "id": "thickness",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "voronoi",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

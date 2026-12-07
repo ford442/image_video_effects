@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium-High
-//  Upgraded: 2026-09-08, 2026-10-31
-//  Ideas: anisotropic nap sheen; held-pointer nap crush; spectral subsurface (§12.2F Beer-Lambert); nap trough
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-10-31, 2026-12-07
+//  Ideas: anisotropic nap sheen; held-pointer nap crush; spectral subsurface (§12.2F Beer-Lambert); nap trough; brushed-pile shading mark; pile fibre-tip glints
+//  A packing: state — r held brush (0..1), g frame clock (time mod 8 s), b 0, a tag -152.5 (C read next frame);
+//             writeTexture keeps ACES display RGBA + semantic alpha
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -114,6 +115,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let scatterRadius = scatterAmt * (0.8 + darkMask * 1.4) * (1.0 + mids * 0.3) * (1.0 - crush * 0.7);
     let scattered = velvetScatter(input.rgb, uv, scatterRadius, depth);
 
+    // ── Idea 3: brushed-pile shading mark (previous frame, C) ───────
+    // A finger drawn across velvet flattens the pile; the brushed track
+    // reads darker and recovers as the fibres spring back. Held in A as
+    // state: max(brushed now, last frame decayed in real time).
+    let brushNow = smoothstep(0.10, 0.0, mouseDist) * (0.5 + 0.5 * held);
+    let clockNow = fract(time / 8.0) * 8.0;
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let dtC = fract((clockNow - prevC.g) / 8.0) * 8.0;
+    let ownC = prevC.a <= -152.0 && prevC.a > -153.0 && dtC <= 0.5;
+    let brushPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.9), ownC);
+    let brushHeld = max(brushNow, brushPrev);
+    let brushMark = brushHeld - brushNow;
+
     // Subsurface color shift (warmth in shadows, cool on edges)
     let subColor = mix(vec3<f32>(0.85, 0.6, 0.45), vec3<f32>(0.4, 0.65, 0.95), 0.5 + 0.5 * sin(lightAngle + uv.y * 3.0));
     var velvet = mix(input.rgb, scattered, darkMask * subsurface * 0.85);
@@ -126,6 +140,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let napTrough = smoothstep(0.2, 0.45, napDot) * (1.0 - smoothstep(0.55, 0.85, napDot));
     velvet *= 1.0 - napTrough * 0.28 * (1.0 - crush);
     velvet += vec3<f32>(0.95, 0.90, 0.85) * napSheen * 0.22;
+
+    // ── Idea 4: pile fibre-tip glints ───────────────────────────────
+    // Fibre tips lean along the nap: fine streaks stretched along napDir
+    // catch the key light, strongest where the sheen is.
+    let pxc = uv * res;
+    let fibre = valueNoise(vec2<f32>(dot(pxc, vec2<f32>(-napDir.y, napDir.x)) * 0.9, dot(pxc, napDir) * 0.12));
+    velvet *= 1.0 + (fibre - 0.5) * 0.2 * (0.35 + napSheen * 1.5) * (1.0 - crush);
 
     // Add living subsurface glow
     let subGlow = fbm(uv * 7.0 + time * 0.04, 3) * darkMask * subsurface * 0.6;
@@ -160,11 +181,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     col = acesTonemap(clamp(col, vec3<f32>(0.0), vec3<f32>(4.0)));
 
+    // Idea 3 draw (display space): the flattened track is darker and a
+    // little warmer, fading as the pile recovers.
+    col = col * (1.0 - brushMark * vec3<f32>(0.30, 0.34, 0.36));
+
     let display = vec4<f32>(col, semantic_alpha);
     textureStore(writeTexture, global_id.xy, display);
 
     // Depth encodes glow energy for downstream effects
     let glowDepth = clamp(0.15 + glowEnergy * 0.55 + (1.0 - depth) * 0.1, 0.0, 0.98);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(glowDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, global_id.xy, display);
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(brushHeld, clockNow, 0.0, -152.5));
 }

@@ -2,9 +2,10 @@
 //  interactive-voronoi-web
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-09-21, 2026-10-31
-//  Ideas: living neural web (pulses racing strands, firing synapse nodes); bass-synchronized firing bursts; myelin swell; refractory dim
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-21, 2026-10-31, 2026-12-07
+//  Ideas: living neural web (pulses racing strands, firing synapse nodes); bass-synchronized firing bursts; myelin swell; refractory dim; calcium-indicator afterglow
+//  A packing: state — r = held strand firing, g = 0, b = 0, a = -185 - 0.99*fract(t/8) (band (-186,-185] tag + frame clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGB + web alpha.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -149,9 +150,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let outRgb = aces(max(color.rgb, vec3<f32>(0.0)));
     let alpha = clamp(0.42 + web * 0.4 + node * 0.22 + color.a * 0.12, 0.0, 1.0);
-    let outCol = vec4<f32>(outRgb, alpha);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outCol);
+    // ── Idea 5: calcium-indicator afterglow — in calcium imaging a strand keeps fluorescing after its spike has passed,
+    // because the indicator decays far slower than the action potential. A holds the strand's firing (web * pulse);
+    // it cools in real time (tau 0.25 s) and only the deficit (held - now) is drawn, in indicator green, after ACES.
+    // The photo under the web is never stored, so nothing can smear; stale or foreign C (wrong tag, gap > 0.5 s) is ignored.
+    let coord = vec2<i32>(global_id.xy);
+    let firing = web * pulse;
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -185.0 && prevS.a > -186.0;
+    let prevClock = clamp(-185.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.25), inBand && dtS <= 0.5);
+    let heldFiring = max(firing, decayed);
+    let afterglow = (heldFiring - firing) * 0.4 * (0.5 + glow * 0.5);
+    let glowRgb = min(outRgb + vec3<f32>(0.25, 1.0, 0.55) * afterglow, vec3<f32>(1.0));
+    textureStore(writeTexture, coord, vec4<f32>(glowRgb, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(heldFiring, 0.0, 0.0, -185.0 - 0.99 * (clock / 8.0)));
 
     // Pass depth
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

@@ -4,12 +4,13 @@
   "name": "Moir\u00e9 Interference",
   "url": "shaders/moire-interference.wgsl",
   "icon": "wifi",
-  "description": "Interference between a centre emitter and a sprung pointer. The beat between the two carriers gates the displacement and darkens the fringe nulls.",
+  "description": "Interference between a centre emitter and a sprung pointer. The beat between the two carriers gates the displacement and darkens the fringe nulls. White light splits the fringe nulls into soft colour bands, and when the fringes move the old dark bands linger briefly as a pale afterimage.",
   "features": [
     "mouse-driven",
     "upgraded-rgba",
     "audio-reactive",
-    "aces-tone-map"
+    "aces-tone-map",
+    "temporal"
   ],
   "params": [
     {

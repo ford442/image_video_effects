@@ -2,12 +2,13 @@
   "id": "neon-edge-diffusion",
   "name": "Neon Edge Diffusion",
   "url": "shaders/neon-edge-diffusion.wgsl",
-  "description": "Shared-memory Sobel edge detection with hex-bokeh neon glow, ACES tone mapping, and semantic alpha emission.",
+  "description": "Shared-memory Sobel edge detection with hex-bokeh neon glow, ACES tone mapping, and semantic alpha emission. Edges struck by the cursor hotspot de-ionise slowly into a fading pink tail after it moves on, and the strongest edges overdrive into a white-hot core.",
   "features": [
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "workgroup_size": [16, 16, 1],
   "tags": [
