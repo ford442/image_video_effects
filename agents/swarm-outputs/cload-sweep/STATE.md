@@ -38,7 +38,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 4 extras (rows 91–93) done: forks f10/f11, coordinator review (coord4/reviewx, timingx), gates all pass; in #1790 (now 20 files, files 61–80)
 - chunk 5: PR open #1794 (opus/cload-sweep-5, merged origin/main aba5a8e); gates: rg 20/20 ≥1; precommit 20/20; naga 20/20; dead sliders PASS;
   extraBuffer PASS; verify:shaders:fix 11/11; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.27 (galaxy). No coordinator code fixes.
-- chunk 6: branch opus/cload-sweep-6 from origin/main c3e3b68 (rows 115–134, files 101–120; row 128 chrono-erosion EXCLUDED: already reads C
-  via loadBilinear(dataTextureC) at freeze — STEP 0 rg false positive). 19 files. COMMON in chunk-6/; HEAD copies <S>/headsrc6/; defs <S>/chunk6-defs.txt;
-  forks c6f1–c6f10 launched (bands (-85,-84]..(-103,-102]). LIST/STATE copied from opus/cload-sweep-5 (superset).
-- next action: wait for chunk-6 forks; commit each pair on arrival; then coordinator review (coord6/), gates, PR
+- chunk 6: PR open #1795 (opus/cload-sweep-6, merged origin/main 1d0bfe9); 19 files (row 128 chrono-erosion excluded: already reads C).
+  gates: rg 19/19; precommit 19/19; naga 19/19; dead sliders/extraBuffer PASS; verify:shaders:fix 11/11; ledger 19; vitest 2215; tc 0; lint 0/100; build OK.
+  Timing ≤1.28 (gravity-lens). Coordinator fix: magnetic-field-warp Faraday relative-to-green, gain 0.6.
+- next action: chunk 7 (LIST rows with chunk 7) from fresh origin/main as opus/cload-sweep-7; copy LIST/STATE from opus/cload-sweep-6 (superset);
+  triage each file at the new main (already reads C? via helper? chain?) before launching forks
