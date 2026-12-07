@@ -2556,7 +2556,7 @@
     "id": "dynamic-halftone",
     "name": "Dynamic Halftone",
     "url": "shaders/dynamic-halftone.wgsl",
-    "description": "Halftone dots that swell, pool and rag under the pointer, stretch toward it, and grow where the photo changes.",
+    "description": "Halftone dots that swell, pool and rag under the pointer, stretch toward it, and grow where the photo changes. Like an offset blanket recovering from pressure, dots the pointer just swelled stay fat for a moment and shrink back behind it.",
     "params": [
       {
         "id": "density",
@@ -2597,7 +2597,8 @@
       "upgraded-rgba",
       "aces-tone-map",
       "three-band-audio",
-      "halftone"
+      "halftone",
+      "temporal"
     ],
     "tags": [
       "halftone",
@@ -2791,7 +2792,7 @@
     "id": "entropy-grid",
     "name": "Entropy Grid",
     "url": "shaders/entropy-grid.wgsl",
-    "description": "Scrambles the image into a chaotic grid using domain-warped FBM, Voronoi cellular ridges, and Clifford strange-attractor chaos. Mouse restores order (or creates chaos) with audio-reactive entropy.",
+    "description": "Scrambles the image into a chaotic grid using domain-warped FBM, Voronoi cellular ridges, and Clifford strange-attractor chaos. Mouse restores order (or creates chaos) with audio-reactive entropy. Disorder left behind by a moving pointer relaxes cell by cell, so scrambled cells trail the cursor and pop back into order in a random sequence.",
     "params": [
       {
         "id": "gridSize",
@@ -2826,7 +2827,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4640,7 +4642,7 @@
     "name": "Interactive Ripple",
     "category": "interactive-mouse",
     "url": "shaders/interactive-ripple.wgsl",
-    "description": "Analytic Huygens wavelet field with interference lattices, traveling crest packets, held-pointer pressure, click ripples, and thin-film spectral color; it is not a stateful PDE solver.",
+    "description": "Analytic Huygens wavelet field with interference lattices, traveling crest packets, held-pointer pressure, click ripples, and thin-film spectral color; it is not a stateful PDE solver. Breaking crests shed whitecap foam that drains away after the crest has passed, and fine capillary ripples run just ahead of each click ring.",
     "params": [
       {
         "id": "amplitude",
@@ -4680,7 +4682,8 @@
       "click-reactive",
       "held-pointer",
       "psychedelic-color",
-      "analytic-wave-field"
+      "analytic-wave-field",
+      "temporal"
     ],
     "tags": [
       "ripple",
@@ -7457,7 +7460,7 @@
     "id": "neon-contour-drag",
     "name": "Neon Wake",
     "url": "shaders/neon-contour-drag.wgsl",
-    "description": "Dual-scale neon contour detection with held warp boost, contour runners, hue conveyor ribbons, capped click edge rings, and three-band audio.",
+    "description": "Dual-scale neon contour detection with held warp boost, contour runners, hue conveyor ribbons, capped click edge rings, and three-band audio. The tube light lingers as ionised-gas afterglow, so contour runners leave tails and a moving pointer leaves a neon wake.",
     "params": [
       {
         "id": "edgeStrength",
@@ -7496,7 +7499,8 @@
       "upgraded-rgba",
       "depth-aware",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -8230,7 +8234,7 @@
     "name": "Origami Fold",
     "category": "interactive-mouse",
     "url": "shaders/origami-fold.wgsl",
-    "description": "One crease through the pointer, mountain or valley. Valley creases sink and mountain creases catch a ridge light, and the open half takes a short cast shadow beside the fold.",
+    "description": "One crease through the pointer, mountain or valley. Valley creases sink and mountain creases catch a ridge light, and the open half takes a short cast shadow beside the fold. The paper remembers its creases: a moving fold leaves a faint score line that relaxes back as it goes.",
     "params": [
       {
         "id": "foldSpeed",
@@ -8275,7 +8279,8 @@
       "depth-aware",
       "semantic-alpha",
       "chromatic-edge",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "origami",
@@ -9510,7 +9515,7 @@
     "id": "quantum-cursor",
     "name": "Quantum Cursor",
     "url": "shaders/quantum-cursor.wgsl",
-    "description": "Mosaic field around the pointer. The boundary steps to the block pitch, and bright pixels collapse back toward the photo as Chaos falls.",
+    "description": "Mosaic field around the pointer. The boundary steps to the block pitch, and bright pixels collapse back toward the photo as Chaos falls. A few blocks tunnel past the field edge, and where the cursor has just left, the mosaic collapses back to the photo over a moment instead of at once.",
     "params": [
       {
         "id": "radius",
@@ -9545,7 +9550,8 @@
       "mouse-driven",
       "distortion",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "mouse-driven",
@@ -12353,7 +12359,7 @@
     "id": "velvet-vortex",
     "name": "Velvet Vortex",
     "url": "shaders/velvet-vortex.wgsl",
-    "description": "A spiraling, velvety distortion that swirls video content around the mouse cursor.",
+    "description": "A spiraling, velvety distortion that swirls video content around the mouse cursor. Pile laid down by the vortex stays flat for a moment after it moves on, leaving a lighter, cooler track that recovers.",
     "params": [
       {
         "id": "radius",
@@ -12388,7 +12394,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

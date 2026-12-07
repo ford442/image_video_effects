@@ -642,7 +642,7 @@
     "id": "cross-spec-alpha-spectral-bloom",
     "name": "Spectral Bloom HDR",
     "url": "shaders/cross-spec-alpha-spectral-bloom.wgsl",
-    "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha.",
+    "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha. Glare lingers like charge on a sensor: when a highlight moves on or the exposure drops, its bloom fades out over a fraction of a second instead of vanishing.",
     "tags": [
       "crossover",
       "spectral",
@@ -657,7 +657,8 @@
       "rgba32float-exploiting",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2608,7 +2609,7 @@
     "name": "Zipper Reveal",
     "category": "visual-effects",
     "url": "shaders/zipper-reveal.wgsl",
-    "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position.",
+    "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position. The pull tab hangs from the slider and swings on its pivot when the pointer jerks the zipper, settling back under gravity.",
     "params": [
       {
         "id": "zipper_width",
@@ -2655,7 +2656,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "zipper",

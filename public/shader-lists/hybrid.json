@@ -162,7 +162,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-iridescent-fbm-glow.wgsl",
-    "description": "Domain-warped FBM drives a thin-film iridescent glow with audio reactivity, depth-aware fog, ACES tone mapping, IGN dither, chromatic aberration, Fresnel rim and OkLab mixing.",
+    "description": "Domain-warped FBM drives a thin-film iridescent glow with audio reactivity, depth-aware fog, ACES tone mapping, IGN dither, chromatic aberration, Fresnel rim and OkLab mixing. Bright interference fringes keep glowing briefly in their own colour as the film drifts, and the film drains thicker toward the bottom so its colours stack in faint horizontal bands.",
     "features": [
       "upgraded-rgba",
       "hybrid",
@@ -177,7 +177,8 @@
       "chromatic-aberration",
       "fresnel-rim",
       "oklab-mix",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "hybrid",

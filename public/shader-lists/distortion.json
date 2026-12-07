@@ -2148,7 +2148,7 @@
   {
     "id": "parallax-shift",
     "url": "shaders/parallax-shift.wgsl",
-    "description": "Depth layers of the photo shift off the focus plane. Each layer takes one relief step from the depth residual, and a layer hidden by a nearer surface darkens.",
+    "description": "Depth layers of the photo shift off the focus plane. Each layer takes one relief step from the depth residual, and a layer hidden by a nearer surface darkens. The viewpoint follows the pointer with a little head-motion inertia, and off-plane layers streak along their own parallax motion while it moves.",
     "params": [
       {
         "id": "strength",
@@ -2182,7 +2182,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "warp",
