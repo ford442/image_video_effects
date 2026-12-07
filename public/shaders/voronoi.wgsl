@@ -4,9 +4,10 @@
 //  Features: cellular, mouse-seeded, ripple-seeded, ridges, audio-reactive, upgraded-rgba
 //  Complexity: Medium
 //  Created: Phase B / Algorithmist
-//  Upgraded: 2026-09-11, 2026-11-21
-//  Ideas: slow tectonic lattice drift; treble-gated ridge sparkle bursts; feature gather; seed pits
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-09-11, 2026-11-21, 2026-12-07
+//  Ideas: slow tectonic lattice drift; treble-gated ridge sparkle bursts; feature gather; seed pits; ridge glint afterglow; triple-junction nodes
+//  A packing: state — r = held ridge-glint intensity, g = 0, b = 0, a = -192 - 0.99*fract(t/8) (band (-193,-192] tag +
+//             frame clock). C (previous A) is read at the same texel. writeTexture = ACES display RGB + HEAD alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -26,12 +27,13 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-struct Voro { F1: f32, F2: f32, cellId: vec2<f32>, };
+struct Voro { F1: f32, F2: f32, F3: f32, cellId: vec2<f32>, };
 fn worley(p: vec2<f32>, t: f32, jitter: f32) -> Voro {
     let ip = floor(p);
     let fp = fract(p);
     var F1 = 1e9;
     var F2 = 1e9;
+    var F3 = 1e9;
     var bestCell = vec2<f32>(0.0);
     for (var j = -1; j <= 1; j++) {
         for (var i = -1; i <= 1; i++) {
@@ -44,13 +46,14 @@ fn worley(p: vec2<f32>, t: f32, jitter: f32) -> Voro {
             let d = length(pt - fp);
             let isCloser = d < F1;
             let isSecond = d < F2 && !isCloser;
+            F3 = select(F3, select(d, F2, d < F2), d < F3);
             F2 = select(F2, d, isSecond);
             F2 = select(F2, F1, isCloser);
             F1 = select(F1, d, isCloser);
             bestCell = select(bestCell, cellId, isCloser);
         }
     }
-    return Voro(F1, F2, bestCell);
+    return Voro(F1, F2, F3, bestCell);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -138,13 +141,37 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let edgeAA = smoothstep(0.0, 0.04, v.F2 - v.F1);
     color = color * (0.5 + 0.5 * edgeAA);
 
+    // ── Idea 4: triple-junction nodes ──────────────────────────────────
+    // Where three cells meet (F3 ≈ F1) the walls fuse into a small node,
+    // like the vertices of a foam or a cracked glaze.
+    let node = 1.0 - smoothstep(0.0, 0.07, v.F3 - v.F1);
+    color = color + node * ridgeStrength * mix(palette, vec3<f32>(1.0), 0.6) * 0.5;
+
     let luma = dot(color, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(luma * 0.5 + ridge * ridgeStrength * 0.4 + mouseInfl * 0.2 + 0.1, 0.0, 1.0);
 
-    let finalColor = vec4<f32>(acesToneMap(color), alpha);
+    var display = acesToneMap(color);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), finalColor);
-    textureStore(dataTextureA, global_id.xy, finalColor);
+    // ── Idea 3: ridge glint afterglow ──────────────────────────────────
+    // A sparkle is a specular flash on a ridge; it should cool, not blink
+    // off. The glint intensity is held per texel in A.r and decays in real
+    // time (tau 0.15 s); only the deficit (held - now) is drawn, after ACES,
+    // so the live tessellation is never smeared.
+    let coord = vec2<i32>(global_id.xy);
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -192.0 && prevS.a > -193.0;
+    let prevClock = clamp(-192.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let glintNow = sparkle;
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 2.0) * exp(-dtS / 0.15), validS);
+    let held = max(glintNow, decayed);
+    let afterglow = clamp(held - glintNow, 0.0, 1.0);
+    display = min(display + vec3<f32>(1.0, 0.9, 0.72) * afterglow * 0.9, vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(display, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(held, 0.0, 0.0, -192.0 - 0.99 * (clock / 8.0)));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
