@@ -12,7 +12,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - last gate results: (none yet)
 - 2026-12-07: first launch of forks f1–f10 all died on an API billing error (HTTP 403 oauth_org_not_allowed) before any edit; tree clean.
 - billing fixed (user); f1 retry alive; f2–f10 relaunched.
-- next action: wait for fork reports; coordinator review of each file
+- all 10 forks reported (20/20 files committed on branch, pending coordinator review).
+- next action: coordinator review of all 20 (renders, N vs N-1, zero-C, re-time); strengthen-or-justify weak C reads: tornado-vortex, ferrofluid-chrono-core, fabric-zipper, (accretion-forge); then chunk gates + PR
 
 ## Chunk 1 per-file status
 | file | fork | status |
@@ -23,8 +24,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | fork done (sweep phosphor; tip glow) — awaiting coord review |
 | gen-photonic-crystal-brain.wgsl | f3 | fork done (persistent-phosphor afterglow streaks, flight-reprojected; nodal regeneration flash) — awaiting coord review + re-time |
 | gen-crystalline-nebula-weaver-forge.wgsl | f3 | fork done (thermoluminescent afterglow; Bok-globule dust) — awaiting coord review |
-| gen-astral-plasma-accretion-forge.wgsl | f4 | forked (relaunch) |
-| gen-stellar-plasma-ouroboros.wgsl | f4 | forked (relaunch) |
+| gen-astral-plasma-accretion-forge.wgsl | f4 | fork done (orbital cooling tails, Keplerian reprojection; ISCO hot-spot) — tails small (0.6% px): coord review |
+| gen-stellar-plasma-ouroboros.wgsl | f4 | fork done (annealing-glass afterglow; coronal loops) — awaiting coord review |
 | soft-vignette-bloom.wgsl | f5 | fork done (highlight lag; veiling glare) — awaiting coord review |
 | crystalline-shatter.wgsl | f5 | fork done (fractoluminescent afterglow; Hertzian cone) — awaiting coord review |
 | gen-magnetic-storm.wgsl | f6 | fork done (westward-surge afterglow; theta arc) — awaiting coord review |

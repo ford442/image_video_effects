@@ -4,7 +4,7 @@
   "tags": [
     "generative"
   ],
-  "description": "An infinite self-consuming serpent coiling into the void: amber glass hex scales glow with the plasma river seen through them, wrapped in a blue ionised corona.",
+  "description": "An infinite self-consuming serpent coiling into the void: amber glass hex scales glow with the plasma river seen through them, wrapped in a blue ionised corona. Glass the bolus has heated now keeps a slowly fading red-amber afterglow from the previous frame, and magnetic loops arch out of the seams between rings, lighting up as the bolus passes.",
   "workgroup_size": [
     16,
     16,
@@ -18,7 +18,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
