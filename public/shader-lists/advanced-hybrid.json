@@ -470,7 +470,8 @@
       "raymarching",
       "depth-aware",
       "upgraded-rgba",
-      "mouse-driven"
+      "mouse-driven",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -2459,7 +2460,8 @@
       "chromatic",
       "prism",
       "print-simulation",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "params": [
       {

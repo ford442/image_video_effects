@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  CMYK Halftone Explosion
 //  Category: advanced-hybrid
-//  Features: mouse-driven, chromatic, prism, print-simulation, upgraded-rgba
+//  Features: mouse-driven, chromatic, prism, print-simulation, upgraded-rgba, audio-reactive
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: black plate holds registration; shock-stretched halftone dots; dot gain; wet trap
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: black plate holds registration; shock-stretched halftone dots; dot gain; wet trap; yellow feed slur; tack picks in heavy black
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 //  CMYK halftone dots are spectrally separated near the mouse via
@@ -77,9 +77,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Parameters
   let density = 50.0 + u.zoom_params.x * 150.0;
-  let baseAngle = u.zoom_params.y * 3.14159;
-  let spread = u.zoom_params.z * 0.05;
-  let prismStrength = mix(0.02, 0.12, u.zoom_params.w);
+  // Bass adds spread, treble turns the screens a few degrees, mids scale the prism.
+  // Silence leaves the slider values. None of them multiply absolute time.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  let baseAngle = u.zoom_params.y * 3.14159 + audio.z * 0.06;
+  let spread = u.zoom_params.z * 0.05 + audio.x * 0.004;
+  let prismStrength = mix(0.02, 0.12, u.zoom_params.w) * (1.0 + audio.y * 0.35);
   let dispersion = 2.0;
 
   // Mouse interaction angles
@@ -156,13 +159,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let finalC = screenDot(uv, angC, offC, cmyk.x, density, aspect, shockDir, stretch, shockLen);
   let finalM = screenDot(uv, angM, offM, cmyk.y, density, aspect, shockDir, stretch, shockLen);
-  let finalY = screenDot(uv, angY, offY, cmyk.z, density, aspect, shockDir, stretch, shockLen);
+  // ── Idea: yellow feed slur. Quiet frames keep C, M, and K round. Yellow is a
+  // short oval down the sheet. A real shock still stretches it along the shock,
+  // using whichever stretch is larger.
+  let yDir = select(vec2<f32>(0.0, 1.0), shockDir, shockLen > 0.002);
+  let yStretch = max(stretch, 1.14);
+  let yLen = max(shockLen, 0.01);
+  let finalY = screenDot(uv, angY, offY, cmyk.z, density, aspect, yDir, yStretch, yLen);
   let finalK = screenDot(uv, angK, offK, cmyk.w, density, aspect, shockDir, stretch, shockLen);
 
   // ── Idea: wet trap. Ink already down refuses the next plate, so overlaps open.
   let trapM = finalM * (1.0 - 0.42 * finalC);
   let trapY = finalY * (1.0 - 0.42 * max(finalC, trapM));
-  let trapK = finalK * (1.0 - 0.55 * max(finalC, max(trapM, trapY)));
+  var trapK = finalK * (1.0 - 0.55 * max(finalC, max(trapM, trapY)));
+  // ── Idea: tack picks. Sparse pinholes where the black is heavy.
+  let pickH = fract(sin(dot(floor(uv * density), vec2<f32>(127.1, 311.7))) * 43758.5453);
+  let pick = step(0.97, pickH) * smoothstep(0.35, 0.75, trapK);
+  trapK = trapK * (1.0 - pick);
 
   // Composite Subtractive
   var color = vec3<f32>(1.0);

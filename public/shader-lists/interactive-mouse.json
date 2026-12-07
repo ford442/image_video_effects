@@ -50,7 +50,8 @@
     "url": "shaders/ascii-decode.wgsl",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "description": "Renders the view as a digital ASCII matrix. Mouse movement acts as a decoding lens. Rain streams carry a fading tail of mutating glyphs, and cells scramble through wrong glyphs around the decode window before they resolve.",
     "params": [
@@ -7029,7 +7030,8 @@
     "features": [
       "mouse-driven",
       "temporal",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "description": "A virtual neural network grid activates around the mouse. Neurons glow and synapse connections pulse with activation. Click ripples send waves through the network.",
     "params": [
@@ -8500,7 +8502,8 @@
       "mouse-driven",
       "physics",
       "interactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "tags": [
       "filter",

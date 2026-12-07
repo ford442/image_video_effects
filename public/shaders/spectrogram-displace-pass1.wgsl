@@ -2,8 +2,8 @@
 //  Spectrogram Displace – Pass 1: Spectrogram Field Generation
 //  Category: image
 //  Features: multi-pass-1, frequency analysis, magnitude field, color mapping, audio-reactive, mouse-driven
-//  Upgraded: 2026-10-18, 2026-11-30, 2026-12-06
-//  Ideas: Hann sidelobes; peak-hold; live FFT bin ink; zoom-FFT lens on press (warped analysis axis, shared with pass 2); harmonic cursor comb at 2f0..6f0; click = broadband impulse column riding the waterfall; group delay on the low bins; plasma band-to-scale (bass / mids / treble, §12.9K)
+//  Upgraded: 2026-10-18, 2026-11-30, 2026-12-06, 2026-12-07
+//  Ideas: Hann sidelobes; peak-hold; live FFT bin ink; zoom-FFT lens on press (warped analysis axis, shared with pass 2); harmonic cursor comb at 2f0..6f0; click = broadband impulse column riding the waterfall; group delay on the low bins; plasma band-to-scale (bass / mids / treble, §12.9K); vowel formants on the log axis; adjacent-bin leakage from last frame's neighbour rows
 //  A packing: raw (spectroColor.rgb, magnitude)
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -244,6 +244,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let trebD = (logPos - 0.86) / 0.16;
   let trebW = exp(-trebD * trebD);
   magnitude = magnitude + audio.x * bassW * 0.62 + audio.y * midW * 0.42 + audio.z * trebW * 0.5;
+
+  // ── Idea 9: vowel formants. Three broad resonances on the log axis, added
+  // onto the synth. They breathe slowly so the ridges do not strobe.
+  let f1d = (logPos - 0.18) / 0.045;
+  let f2d = (logPos - 0.46) / 0.035;
+  let f3d = (logPos - 0.72) / 0.028;
+  let formantBreath = 0.55 + 0.45 * sin(time * 0.35 + logPos * 2.0);
+  magnitude = magnitude + (exp(-f1d * f1d) * 0.16 + exp(-f2d * f2d) * 0.11 + exp(-f3d * f3d) * 0.08) * formantBreath;
+
+  // ── Idea 10: adjacent-bin leakage. Last frame's neighbour rows lend only
+  // the excess over this bin, so the skirt cannot climb through peak-hold.
+  let fieldMax = vec2<i32>(i32(dim.x) - 1, i32(dim.y) - 1);
+  let here = vec2<i32>(i32(coord.x), i32(coord.y));
+  let upA = textureLoad(dataTextureC, clamp(here + vec2<i32>(0, -1), vec2<i32>(0), fieldMax), 0).a;
+  let dnA = textureLoad(dataTextureC, clamp(here + vec2<i32>(0, 1), vec2<i32>(0), fieldMax), 0).a;
+  magnitude = magnitude + max(max(upA, dnA) - magnitude, 0.0) * 0.35;
 
   // ── Idea 2: peak-hold ──
   // Time Window is the release. Pass 2 does not write A, so C.a stays last frame's magnitude.

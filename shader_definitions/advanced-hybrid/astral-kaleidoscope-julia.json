@@ -15,7 +15,8 @@
     "raymarching",
     "depth-aware",
     "upgraded-rgba",
-    "mouse-driven"
+    "mouse-driven",
+    "audio-reactive"
   ],
   "params": [
     {

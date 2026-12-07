@@ -103,7 +103,7 @@
       ]
     },
     "astral-kaleidoscope-julia": {
-      "hash": "aa3de0f349b7a2f0",
+      "hash": "d281211d0196b87c",
       "history": [
         {
           "event": "upgraded",
@@ -120,6 +120,14 @@
           "prev_hash": "afd92bac75183401",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "d281211d0196b87c",
+          "prev_hash": "aa3de0f349b7a2f0",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -650,7 +658,7 @@
       ]
     },
     "cmyk-halftone-explosion": {
-      "hash": "ea247c4f10edddce",
+      "hash": "5c1ac5f283867a64",
       "history": [
         {
           "event": "upgraded",
@@ -675,6 +683,14 @@
           "prev_hash": "2089677c84fbadc3",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "5c1ac5f283867a64",
+          "prev_hash": "ea247c4f10edddce",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -1233,7 +1249,7 @@
       ]
     },
     "fluid-grid-rgba-fluid": {
-      "hash": "27e2fdb8e8fc54b5",
+      "hash": "0012743a1577fcda",
       "history": [
         {
           "event": "upgraded",
@@ -1258,6 +1274,14 @@
           "prev_hash": "3b2bc2313a884500",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "0012743a1577fcda",
+          "prev_hash": "27e2fdb8e8fc54b5",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -3696,7 +3720,7 @@
       ]
     },
     "nebulous-dream": {
-      "hash": "3e785556dbfd7da5",
+      "hash": "589e0bc3f8a21943",
       "history": [
         {
           "event": "upgraded",
@@ -3721,6 +3745,14 @@
           "prev_hash": "c26d901f8c761b7b",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "589e0bc3f8a21943",
+          "prev_hash": "3e785556dbfd7da5",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -4246,7 +4278,7 @@
       ]
     },
     "spectrogram-displace-pass1": {
-      "hash": "0c0e03057075bb24",
+      "hash": "b2a7adb01923991a",
       "history": [
         {
           "event": "upgraded",
@@ -4271,6 +4303,14 @@
           "prev_hash": "47a585802bb71943",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "b2a7adb01923991a",
+          "prev_hash": "0c0e03057075bb24",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -15351,7 +15391,7 @@
       ]
     },
     "hybrid-sdf-plasma": {
-      "hash": "0a73c2631261c85f",
+      "hash": "08e6f467577f6f58",
       "history": [
         {
           "event": "upgraded",
@@ -15392,6 +15432,14 @@
           "prev_hash": "68f1769f65e704d1",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "08e6f467577f6f58",
+          "prev_hash": "0a73c2631261c85f",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -15480,7 +15528,7 @@
       ]
     },
     "alucinate": {
-      "hash": "73d89f30438f2dec",
+      "hash": "1891519f974e83f6",
       "history": [
         {
           "event": "upgraded",
@@ -15513,6 +15561,14 @@
           "prev_hash": "0a687ca168f40b65",
           "commit": "64e0ff34",
           "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "1891519f974e83f6",
+          "prev_hash": "73d89f30438f2dec",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -17561,7 +17617,7 @@
       ]
     },
     "ascii-decode": {
-      "hash": "e2aeeea867e06c8e",
+      "hash": "0980b21eec9d0bda",
       "history": [
         {
           "event": "upgraded",
@@ -17586,6 +17642,14 @@
           "prev_hash": "8a03aa47fd8c0e7b",
           "commit": "d982e0ef",
           "note": "2026-12-06 sonnet/batch-66 (sonnet 5.5) — agents/swarm-outputs/claude-2026-12-06-sonnet-batch-66"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "0980b21eec9d0bda",
+          "prev_hash": "e2aeeea867e06c8e",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -19637,7 +19701,7 @@
       ]
     },
     "mouse-neural-dreamscape": {
-      "hash": "fe115750bbc48620",
+      "hash": "cb215c9ee545a047",
       "history": [
         {
           "event": "upgraded",
@@ -19654,6 +19718,14 @@
           "prev_hash": "e844c1cc19b45900",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "cb215c9ee545a047",
+          "prev_hash": "fe115750bbc48620",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
@@ -20063,7 +20135,7 @@
       ]
     },
     "particle-disperse": {
-      "hash": "5c173d32c755a39c",
+      "hash": "15a5503dd696127a",
       "history": [
         {
           "event": "upgraded",
@@ -20088,6 +20160,14 @@
           "prev_hash": "62997beacb5ccdd2",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T06:20:12.347Z",
+          "hash": "15a5503dd696127a",
+          "prev_hash": "5c173d32c755a39c",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 cursor/batch-72 (grok) — docs/agents/swarm-outputs/cursor-2026-12-07-batch-72/NOTES.md"
         }
       ]
     },
