@@ -1140,7 +1140,7 @@
     "id": "cross-stitch",
     "name": "Cross Stitch Reveal",
     "url": "shaders/cross-stitch.wgsl",
-    "description": "Cross-stitch of the photo on Aida cloth. Dark cells are half-stitches, full stitches knot where the threads cross, and the cell corners are needle holes. The pointer unravels the cloth.",
+    "description": "Cross-stitch of the photo on Aida cloth. Dark cells are half-stitches, full stitches knot where the threads cross, and the cell corners are needle holes. The pointer unravels the cloth. Cloth the pointer just unravelled stays loose in a short wake behind it until it is re-stitched.",
     "params": [
       {
         "id": "scale",
@@ -1175,7 +1175,8 @@
       "mouse-driven",
       "geometry",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2070,7 +2071,7 @@
     "id": "data-stream",
     "name": "Digital Stream",
     "url": "shaders/data-stream.wgsl",
-    "description": "Falling matrix strips. Each cell is brightest at its leading edge, and Turbulence drops whole columns for a moment.",
+    "description": "Falling matrix strips. Each cell is brightest at its leading edge, and Turbulence drops whole columns for a moment. The glyphs are phosphor: bright runs leave short fading tails as they fall, and lit characters burn white at the head before they fade.",
     "workgroup_size": [
       16,
       16,
@@ -2118,7 +2119,8 @@
       "click-reactive",
       "held-drag",
       "spring-cursor",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "tags": [
       "digital",
@@ -2136,7 +2138,7 @@
     "id": "digital-compression",
     "name": "Digital Compression",
     "url": "shaders/digital-compression.wgsl",
-    "description": "YUV block crush with a spring focus window, held widen, capped ripples, and block-edge geometry. Bit Crush quantizes the detail inside each block, and Artifacts add mosquito grain on the block edge. ACES tone map. A stores the focus diagnostic, not colour.",
+    "description": "YUV block crush with a spring focus window, held widen, capped ripples, and block-edge geometry. Bit Crush quantizes the detail inside each block, and Artifacts add mosquito grain on the block edge. ACES tone map. A stores the focus diagnostic, not colour. Blocks the focus window uncovers refine over a few frames like an encoder catching up, and busy crushed blocks show their faint DCT basis pattern.",
     "workgroup_size": [
       16,
       16,
@@ -2185,7 +2187,8 @@
       "click-reactive",
       "held-drag",
       "spring-cursor",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2995,11 +2998,12 @@
     "id": "flux-core",
     "name": "Flux Core",
     "url": "shaders/flux-core.wgsl",
-    "description": "Energy arcs emit from the cursor, connecting to bright areas in the image.",
+    "description": "Energy arcs emit from the cursor, connecting to bright areas in the image. Each strike leaves its ionized channel glowing violet as it cools, and the next stroke prefers that still-hot path.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4761,7 +4765,7 @@
     "id": "interactive-voronoi-web",
     "name": "Voronoi Web",
     "url": "shaders/interactive-voronoi-web.wgsl",
-    "description": "Dynamic voronoi web connected to the cursor.",
+    "description": "Dynamic voronoi web connected to the cursor. Fired strands keep a short calcium-indicator glow after each pulse passes.",
     "params": [
       {
         "id": "thickness",
@@ -4796,7 +4800,8 @@
       "mouse-driven",
       "voronoi",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -6101,6 +6106,7 @@
     "id": "magnetic-rgb",
     "name": "Magnetic RGB",
     "url": "shaders/magnetic-rgb.wgsl",
+    "description": "Filings keep a little remanent magnetisation, lingering briefly where the magnet has just been, and pick up red and blue paint at the bar's two poles.",
     "params": [
       {
         "id": "strength",
@@ -6134,7 +6140,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9725,7 +9732,7 @@
     "id": "quantum-superposition",
     "name": "Quantum Superposition",
     "url": "shaders/quantum-superposition.wgsl",
-    "description": "Image vibrates between states, stabilizing when observed (mouse hover).",
+    "description": "Image vibrates between states, stabilizing when observed (mouse hover). A region the observer just left stays collapsed for a moment (a quantum Zeno trail), and superposed blocks beat bright and dark with the interference cross-term.",
     "params": [
       {
         "id": "chaos_speed",
@@ -9760,7 +9767,8 @@
       "mouse-driven",
       "glitch",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -10092,7 +10100,7 @@
     "id": "reactive-glass-grid",
     "name": "Reactive Glass Grid",
     "url": "shaders/reactive-glass-grid.wgsl",
-    "description": "A grid of refractive glass tiles that light up and distort based on mouse proximity.",
+    "description": "A grid of refractive glass tiles that light up and distort based on mouse proximity. Pressed panes relax back over a fraction of a second, flashing faint stress-colour fringes as they settle.",
     "params": [
       {
         "id": "tile_size",
@@ -10126,7 +10134,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -13030,7 +13039,7 @@
     "id": "x-ray-reveal",
     "name": "X-Ray Reveal",
     "url": "shaders/x-ray-reveal.wgsl",
-    "description": "A collimated x-ray lens: inverted plate, bone window, penumbra, crosshair, and quantum mottle. The anode side of the field is darker, and a fine vertical anti-scatter grid sits on the plate.",
+    "description": "A collimated x-ray lens: inverted plate, bone window, penumbra, crosshair, and quantum mottle. The anode side of the field is darker, and a fine vertical anti-scatter grid sits on the plate. Like a fluoroscopy intensifier, the plate lags behind a moving field and fades out where it just was, while a still field integrates frames and its mottle settles.",
     "params": [
       {
         "id": "lens_size",
@@ -13078,7 +13087,8 @@
       "click-reactive",
       "upgraded-rgba",
       "audio-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",

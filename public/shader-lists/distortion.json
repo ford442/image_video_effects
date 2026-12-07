@@ -2255,9 +2255,10 @@
     "features": [
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
-    "description": "RGB channels are rotationally shifted relative to the mouse position.",
+    "description": "RGB channels are rotationally shifted relative to the mouse position. Each colour channel and each depth layer follows the pointer with its own delay, so a moving pointer fans the phase fields apart and they re-converge at rest.",
     "params": [
       {
         "id": "layer_speed_low",

@@ -29717,7 +29717,7 @@
       "abstract",
       "atmospheric"
     ],
-    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction, with a cyan rim where the gas meets the dust.",
+    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction, with a cyan rim where the gas meets the dust. Some proto-stars are flare stars that brighten in quick bursts, and the gas they ionize lingers in a crimson Hα recombination glow after each flare.",
     "workgroup_size": [
       16,
       16,
@@ -29769,7 +29769,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -30741,7 +30742,7 @@
     "id": "gen-symbiotic-neuro-lattice",
     "name": "Symbiotic Neuro-Lattice",
     "url": "shaders/gen-symbiotic-neuro-lattice.wgsl",
-    "description": "A biomechanical network that pulsates with glowing quantum synaptic energy, weaving organic fluid tendrils with sharp metallic structures.",
+    "description": "A biomechanical network that pulsates with glowing quantum synaptic energy, weaving organic fluid tendrils with sharp metallic structures. Fired synapses keep a fading cyan afterglow as the camera flies past, and spent nodes dim into a cool refractory undershoot until the next wave.",
     "tags": [
       "organic",
       "network",
@@ -30753,7 +30754,8 @@
       "audio-reactive",
       "mouse-control",
       "pbr-shading",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
