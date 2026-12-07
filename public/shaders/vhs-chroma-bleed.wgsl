@@ -3,14 +3,16 @@
 //  Category: image
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19, 2026-11-28
+//  Upgraded: 2026-10-19, 2026-11-28, 2026-12-07
 //  Ideas: colour-under bandwidth (7-tap Y/C split, delayed chroma plane); cross-colour rainbow crawl; chroma loss in dropout rows;
 //         head-switching band (bottom-of-frame shear + line noise); luma peaking (VCR sharpness halo on Y only);
 //         top-of-field flagging (§12.2B sync-pulse timing); rolling mistracking bar with sync tear and FM snow (§12.2B
-//         sync-pulse timing); oxide dropout comets patched by a 1H dropout compensator (§12.2B dropout bursts)
+//         sync-pulse timing); oxide dropout comets patched by a 1H dropout compensator (§12.2B dropout bursts);
+//         recursive chroma noise reducer (field DNR on CbCr, motion-gated, C read; §12.9 I motion mask);
+//         luma streaking after highlights (FM low-frequency tilt)
 //  Rescue (2026-11-28): the per-row "micro" jitter was a ±10% of screen height vertical offset at the default Noise
 //          setting (picture destroyed); it is scaled back to micro size.
-//  A packing: ACES display RGB + source alpha (no C read)
+//  A packing: ACES display RGB + source alpha (C read back as display colour by the chroma DNR)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -260,6 +262,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let yLeft = rgbToYcc(textureSampleLevel(readTexture, u_sampler, clamp(gOff - peakStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb).x;
     let yRight = rgbToYcc(textureSampleLevel(readTexture, u_sampler, clamp(gOff + peakStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb).x;
     ownYcc.x = ownYcc.x + 0.7 * (ownYcc.x - 0.5 * (yLeft + yRight));
+
+    // ── Idea 10: luma streaking after highlights ──
+    // FM luma on tape has a weak low-frequency response (the DC-restore clamp has a time
+    // constant), so after a bright object the rest of the line sags dark, and after a dark
+    // one it floats light. Exponentially weighted luma 3..24 px to the LEFT is the line's
+    // recent mean; the tail is the difference from the local source luma. Chroma Shift
+    // (RF loading, with bass) deepens it.
+    let yHere = rgbToYcc(gSample.rgb).x;
+    var lfSum = 0.0;
+    var lfW = 0.0;
+    for (var k = 0; k < 4; k = k + 1) {
+        let back = 3.0 * exp2(f32(k)) * texel.x;
+        let w = exp(-f32(k) * 0.45);
+        let tapY = rgbToYcc(textureSampleLevel(readTexture, u_sampler, clamp(gOff - vec2<f32>(back, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb).x;
+        lfSum += tapY * w;
+        lfW += w;
+    }
+    let streakK = 0.08 + 0.12 * clamp(bleedStrength, 0.0, 2.0);
+    ownYcc.x = ownYcc.x - streakK * (lfSum / lfW - yHere);
     let chromaDelay = (2.5 + bleedStrength * 1.5) * bleedWidth * texel.x;
     let tapStep = (1.4 + bleedWidth * 1.2) * texel.x;
     var chromaSum = vec2<f32>(0.0);
@@ -346,7 +367,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Semantic alpha: the tape carries the source's transparency.
     let alpha = clamp(srcAlpha, 0.0, 1.0);
 
-    let display = acesToneMap(max(rgb, vec3<f32>(0.0)));
+    let fresh = acesToneMap(max(rgb, vec3<f32>(0.0)));
+
+    // ── Idea 9: recursive chroma noise reducer (THE READ) ──
+    // Late VCRs ran a field-recursive DNR on the colour-under chroma: where the picture is still,
+    // CbCr is averaged with the previous field, so dropout-row colour loss and chroma flicker settle
+    // and colour seeps back into a dropped row; a motion detector on Y and CbCr cuts the recursion,
+    // but slow motion under its threshold leaves the familiar lagging colour ghost. Luma (grain,
+    // edges, streaks) is never recursed, so a still photo stays sharp. C is last frame's display
+    // colour (same space as `fresh`); zero C or another effect's picture reads as motion → pass-through.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let curYcc = rgbToYcc(fresh);
+    let prvYcc = rgbToYcc(prevC.rgb);
+    let dnrMotion = max(smoothstep(0.05, 0.14, abs(curYcc.x - prvYcc.x)),
+                        smoothstep(0.10, 0.22, length(curYcc.yz - prvYcc.yz)));
+    let dnrK = 0.55 * (1.0 - dnrMotion);
+    let display = clamp(yccToRgb(vec3<f32>(curYcc.x, mix(curYcc.yz, prvYcc.yz, dnrK))), vec3<f32>(0.0), vec3<f32>(1.0));
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
     textureStore(dataTextureA, global_id.xy, vec4<f32>(display, alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));

@@ -27,8 +27,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-stellar-plasma-ouroboros.wgsl | f4 | forked (relaunch) |
 | soft-vignette-bloom.wgsl | f5 | fork done (highlight lag; veiling glare) — awaiting coord review |
 | crystalline-shatter.wgsl | f5 | fork done (fractoluminescent afterglow; Hertzian cone) — awaiting coord review |
-| gen-magnetic-storm.wgsl | f6 | forked (relaunch) |
-| vhs-chroma-bleed.wgsl | f6 | forked (relaunch) |
+| gen-magnetic-storm.wgsl | f6 | fork done (westward-surge afterglow; theta arc) — awaiting coord review |
+| vhs-chroma-bleed.wgsl | f6 | fork done (recursive chroma NR; luma streaking) — awaiting coord review |
 | gen-fractal-neuro-mycelium-lattice.wgsl | f7 | forked (relaunch) |
 | tornado-vortex.wgsl | f7 | forked (relaunch) |
 | neural-raymarcher-gabor.wgsl | f8 | forked (relaunch) |
