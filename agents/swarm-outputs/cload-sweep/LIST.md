@@ -202,26 +202,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 194 | digital-waves.wgsl | 166 | retro-glitch | 9 | PR open | #1799 |
 | 195 | refractive-bubbles.wgsl | 165 | interactive-mouse | 9 | PR open | #1799 |
 | 196 | gen-aetherial-chromatic-tesseract.wgsl | 165 | generative | 9 | PR open | #1799 |
-| 197 | foil-impression.wgsl | 165 | interactive-mouse | 10 | in progress | |
-| 198 | engraving-stipple-blue-noise.wgsl | 165 | advanced-hybrid | 10 | in progress | |
-| 199 | chromatic-shockwave.wgsl | 165 | interactive-mouse | 10 | in progress | |
-| 200 | chroma-lens.wgsl | 165 | interactive-mouse | 10 | in progress | |
-| 201 | neon-topology.wgsl | 164 | visual-effects | 10 | in progress | |
-| 202 | quantum-tunnel-interactive.wgsl | 163 | interactive-mouse | 10 | in progress | |
-| 203 | poly-art.wgsl | 163 | interactive-mouse | 10 | in progress | |
-| 204 | mouse-chromatic-explosion.wgsl | 163 | interactive-mouse | 10 | in progress | |
-| 205 | kaleido-scope.wgsl | 163 | geometric | 10 | in progress | |
-| 206 | cursor-aura.wgsl | 163 | interactive-mouse | 10 | in progress | |
-| 207 | virtual-lens.wgsl | 162 | interactive-mouse | 10 | in progress | |
-| 208 | signal-modulation.wgsl | 162 | visual-effects | 10 | in progress | |
-| 209 | kimi_spotlight.wgsl | 162 | interactive-mouse | 10 | in progress | |
-| 210 | iso-hills.wgsl | 162 | artistic | 10 | in progress | |
-| 211 | gen-liquid-metal-chrono-flora.wgsl | 162 | generative | 10 | in progress | |
-| 212 | pixel-focus.wgsl | 161 | interactive-mouse | 10 | in progress | |
-| 213 | parallax-glow-compositor.wgsl | 161 | interactive-mouse | 10 | in progress | |
-| 214 | kintsugi-repair.wgsl | 161 | image | 10 | in progress | |
-| 215 | focal-pixelate.wgsl | 161 | interactive-mouse | 10 | in progress | |
-| 216 | black-hole.wgsl | 161 | distortion | 10 | in progress | |
+| 197 | foil-impression.wgsl | 165 | interactive-mouse | 10 | PR open | #1800 |
+| 198 | engraving-stipple-blue-noise.wgsl | 165 | advanced-hybrid | 10 | PR open | #1800 |
+| 199 | chromatic-shockwave.wgsl | 165 | interactive-mouse | 10 | PR open | #1800 |
+| 200 | chroma-lens.wgsl | 165 | interactive-mouse | 10 | PR open | #1800 |
+| 201 | neon-topology.wgsl | 164 | visual-effects | 10 | PR open | #1800 |
+| 202 | quantum-tunnel-interactive.wgsl | 163 | interactive-mouse | 10 | PR open | #1800 |
+| 203 | poly-art.wgsl | 163 | interactive-mouse | 10 | PR open | #1800 |
+| 204 | mouse-chromatic-explosion.wgsl | 163 | interactive-mouse | 10 | PR open | #1800 |
+| 205 | kaleido-scope.wgsl | 163 | geometric | 10 | PR open | #1800 |
+| 206 | cursor-aura.wgsl | 163 | interactive-mouse | 10 | PR open | #1800 |
+| 207 | virtual-lens.wgsl | 162 | interactive-mouse | 10 | PR open | #1800 |
+| 208 | signal-modulation.wgsl | 162 | visual-effects | 10 | PR open | #1800 |
+| 209 | kimi_spotlight.wgsl | 162 | interactive-mouse | 10 | PR open | #1800 |
+| 210 | iso-hills.wgsl | 162 | artistic | 10 | PR open | #1800 |
+| 211 | gen-liquid-metal-chrono-flora.wgsl | 162 | generative | 10 | PR open | #1800 |
+| 212 | pixel-focus.wgsl | 161 | interactive-mouse | 10 | PR open | #1800 |
+| 213 | parallax-glow-compositor.wgsl | 161 | interactive-mouse | 10 | PR open | #1800 |
+| 214 | kintsugi-repair.wgsl | 161 | image | 10 | PR open | #1800 |
+| 215 | focal-pixelate.wgsl | 161 | interactive-mouse | 10 | PR open | #1800 |
+| 216 | black-hole.wgsl | 161 | distortion | 10 | PR open | #1800 |
 | 217 | wave-halftone.wgsl | 159 | image | 11 | todo | |
 | 218 | interactive-voronoi-web.wgsl | 159 | interactive-mouse | 11 | todo | |
 | 219 | reactive-glass-grid.wgsl | 158 | interactive-mouse | 11 | todo | |
