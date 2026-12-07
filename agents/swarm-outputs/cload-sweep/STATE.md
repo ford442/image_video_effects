@@ -77,3 +77,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 12: started opus/cload-sweep-12 from origin/main 51cabea; LIST rows 238–257 (20 files) in progress; bands (-205,-204]..(-224,-223]; 10 forks launched
 - chunk 12: f10 pair committed (entropy-grid, spectral-mesh) — coordinator-checked fork report; full review pending rest.sh
 - chunk 12: f8 pair committed (zipper-reveal, quantum-cursor) — coordinator-checked fork report; quantum-cursor re-time; full review pending rest.sh
+- chunk 12: f3 pair committed (velvet-vortex, posterize-neon-edges) — coordinator-checked fork report; full review pending rest.sh

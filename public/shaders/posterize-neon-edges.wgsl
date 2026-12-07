@@ -3,9 +3,11 @@
 //  Category: image
 //  Features: upgraded-rgba, edge-detect, neon, audio-reactive, mouse-driven
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-02
-//  Ideas: band-hold flats; Sobel-ridge neon; cel filament; tangent ink waver
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-02, 2026-12-07
+//  Ideas: band-hold flats; Sobel-ridge neon; cel filament; tangent ink waver; neon tube afterglow
+//  A packing: state — r = held neon emission, g = held neon hue (0..1), b = 0,
+//             a = -209 - 0.99*fract(t/8) (band (-210,-209] tag + clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGB + coverage alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -135,10 +137,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   col = acesToneMap(col * 1.2);
 
+  // ── Idea 5: neon tube afterglow ──
+  // The gas in a neon tube keeps glowing for a moment after the discharge moves
+  // on. Hold the two neon layers' emission (Sobel ridge + cel filament) and its
+  // hue in real time (tau 0.1 s); draw only the deficit (held - now) in the
+  // held hue, after ACES, so a static edge adds nothing.
+  let emitNow = clamp((ridge + celEdge * 0.35) * glowIntensity, 0.0, 2.0);
+  let prevS = textureLoad(dataTextureC, coords, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -209.0 && prevS.a > -210.0;
+  let prevClock = clamp(-209.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let decayed = select(0.0, clamp(prevS.r, 0.0, 2.0) * exp(-dtS / 0.1), inBand && dtS <= 0.5);
+  let emitHeld = max(emitNow, decayed);
+  let heldHue = select(fract(prevS.g), dynamicHue, emitNow >= decayed);
+  let afterglow = clamp(emitHeld - emitNow, 0.0, 1.0);
+  let glowOut = min(col + neonHue(heldHue) * afterglow * 0.25, vec3<f32>(1.0));
+
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let alpha = ridge * (0.6 + 0.4 * depth) + mc.a * 0.3 + edgeMask * 0.15 + celEdge * 0.2;
 
-  textureStore(writeTexture, coords, vec4<f32>(col, clamp(alpha, 0.0, 1.0)));
+  textureStore(writeTexture, coords, vec4<f32>(glowOut, clamp(alpha, 0.0, 1.0)));
   textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coords, vec4<f32>(col, alpha));
+  textureStore(dataTextureA, coords, vec4<f32>(emitHeld, heldHue, 0.0, -209.0 - 0.99 * (clock / 8.0)));
 }
