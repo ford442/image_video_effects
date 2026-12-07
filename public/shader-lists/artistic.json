@@ -1816,7 +1816,7 @@
     "id": "film-cross-process",
     "name": "Film Cross-Process",
     "url": "shaders/film-cross-process.wgsl",
-    "description": "Simulates E6 slide film developed in C41 negative chemistry. Each RGB channel is routed through a different S-curve (lifted shadows, crushed mids, blown highlights), the colour gamut is skewed so greens shift cyan and reds shift orange-yellow, film grain is layered in, and the image is pushed toward the iconic high-contrast vivid-yet-desaturated cross-processed aesthetic. Bass boosts contrast punch; mids intensify the colour skew; treble raises grain texture.",
+    "description": "Simulates E6 slide film developed in C41 negative chemistry. Each RGB channel is routed through a different S-curve (lifted shadows, crushed mids, blown highlights), the colour gamut is skewed so greens shift cyan and reds shift orange-yellow, film grain is layered in, and the image is pushed toward the iconic high-contrast vivid-yet-desaturated cross-processed aesthetic. Bass boosts contrast punch; mids intensify the colour skew; treble raises grain texture. Moving content develops with a lag in the red and green dye layers, so colour fringes trail moving edges and settle on a still frame, and stray light piped along the film base fogs the side edges warm.",
     "tags": [
       "film",
       "cross-process",
@@ -1830,7 +1830,8 @@
       "audio-reactive",
       "mouse-driven",
       "click-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -3303,12 +3304,13 @@
     "id": "neon-edge-diffusion",
     "name": "Neon Edge Diffusion",
     "url": "shaders/neon-edge-diffusion.wgsl",
-    "description": "Shared-memory Sobel edge detection with hex-bokeh neon glow, ACES tone mapping, and semantic alpha emission.",
+    "description": "Shared-memory Sobel edge detection with hex-bokeh neon glow, ACES tone mapping, and semantic alpha emission. Edges struck by the cursor hotspot de-ionise slowly into a fading pink tail after it moves on, and the strongest edges overdrive into a white-hot core.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "workgroup_size": [
       16,

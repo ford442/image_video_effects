@@ -752,11 +752,13 @@
     "id": "cyber-grid-pulse",
     "url": "shaders/cyber-grid-pulse.wgsl",
     "icon": "grid_on",
+    "description": "Cells captured by the pulse crest keep a fading phosphor glow after it moves on, and lock-on corner brackets light up around each captured cell.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "click-reactive"
+      "click-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -2292,7 +2294,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2345,7 +2348,7 @@
       "audio-reactive"
     ],
     "name": "Spectral Rain",
-    "description": "Falling streaks of chromatic distortion with audio-reactive intensity and mouse-driven angle and speed controls.",
+    "description": "Falling streaks of chromatic distortion with audio-reactive intensity and mouse-driven angle and speed controls. The glass stays wet for a moment behind each streak, refracting a fainter colour split as it dries, and every bright drop tip is a tiny bead lens.",
     "updated": true
   },
   {

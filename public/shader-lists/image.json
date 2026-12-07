@@ -178,7 +178,7 @@
     "id": "bismuth-crystallizer",
     "name": "Bismuth Crystallizer",
     "url": "shaders/bismuth-crystallizer.wgsl",
-    "description": "Generates geometric hopper crystal patterns with physical light transmission. Simulates bismuth crystals with thin-film interference iridescence, metallic Fresnel reflection, and oxide layer transmission.",
+    "description": "Generates geometric hopper crystal patterns with physical light transmission. Simulates bismuth crystals with thin-film interference iridescence, metallic Fresnel reflection, and oxide layer transmission. As the crystal turns or is dragged, metal bared behind each terrace lip flashes a fresh straw-gold oxide that fades as the film thickens, and fine growth bands run across each hopper face.",
     "params": [
       {
         "id": "steps",
@@ -218,7 +218,8 @@
       "alpha-transmission",
       "iridescence",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "crystal",
@@ -4900,7 +4901,7 @@
     "id": "velvet-scatter-bloom",
     "name": "Velvet Scatter Bloom",
     "url": "shaders/velvet-scatter-bloom.wgsl",
-    "description": "Rich velvet-like subsurface scattering on darker regions of the input, with living audio-reactive bloom and a moving mouse light that reveals hidden color beneath the surface. Feels luxurious and organic on both stills and video.",
+    "description": "Rich velvet-like subsurface scattering on darker regions of the input, with living audio-reactive bloom and a moving mouse light that reveals hidden color beneath the surface. Feels luxurious and organic on both stills and video. Drawing the pointer across the velvet flattens the pile into a darker brushed track that recovers as the fibres spring back, and fine fibre tips glint along the nap.",
     "tags": [
       "velvet",
       "subsurface",
@@ -4917,7 +4918,8 @@
       "mouse-light",
       "semantic-alpha",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
