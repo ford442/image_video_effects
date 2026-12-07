@@ -1233,7 +1233,7 @@
       ]
     },
     "fluid-grid-rgba-fluid": {
-      "hash": "3b2bc2313a884500",
+      "hash": "27e2fdb8e8fc54b5",
       "history": [
         {
           "event": "upgraded",
@@ -1250,6 +1250,14 @@
           "prev_hash": "8a18d3ff1a344a75",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "27e2fdb8e8fc54b5",
+          "prev_hash": "3b2bc2313a884500",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -2635,7 +2643,7 @@
       ]
     },
     "vortex-warp-coupled": {
-      "hash": "0bb5e0b5734f5bed",
+      "hash": "ddc51022f42a464a",
       "history": [
         {
           "event": "upgraded",
@@ -2652,6 +2660,14 @@
           "prev_hash": "d6239fe158167d59",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "ddc51022f42a464a",
+          "prev_hash": "0bb5e0b5734f5bed",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -3680,7 +3696,7 @@
       ]
     },
     "nebulous-dream": {
-      "hash": "c26d901f8c761b7b",
+      "hash": "3e785556dbfd7da5",
       "history": [
         {
           "event": "upgraded",
@@ -3697,6 +3713,14 @@
           "prev_hash": "9b8ea06da4792ff7",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "3e785556dbfd7da5",
+          "prev_hash": "c26d901f8c761b7b",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -4214,7 +4238,7 @@
       ]
     },
     "spectrogram-displace-pass1": {
-      "hash": "47a585802bb71943",
+      "hash": "0c0e03057075bb24",
       "history": [
         {
           "event": "upgraded",
@@ -4231,6 +4255,14 @@
           "prev_hash": "a072caed362ea004",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "0c0e03057075bb24",
+          "prev_hash": "47a585802bb71943",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -15263,7 +15295,7 @@
       ]
     },
     "hybrid-sdf-plasma": {
-      "hash": "68f1769f65e704d1",
+      "hash": "0a73c2631261c85f",
       "history": [
         {
           "event": "upgraded",
@@ -15296,6 +15328,14 @@
           "prev_hash": "5a606ee86a108293",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "0a73c2631261c85f",
+          "prev_hash": "68f1769f65e704d1",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },

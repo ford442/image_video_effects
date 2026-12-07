@@ -2,7 +2,7 @@
   "id": "fluid-grid-rgba-fluid",
   "name": "Fluid Grid Rgba Fluid",
   "url": "shaders/fluid-grid-rgba-fluid.wgsl",
-  "description": "Fluid Grid Rgba Fluid: a tile grid displaced and spun by a pointer-stirred fluid. The pressure projection now works, so pressure domes light the tiles from the upper left, injected dye sinks as a buoyant plume, the grid lines are drawn at least one pixel wide, and audio sloshes the tank in its standing modes (bass, mids, treble).",
+  "description": "Fluid Grid Rgba Fluid: a tile grid displaced and spun by a pointer-stirred fluid. The pressure projection now works, so pressure domes light the tiles from the upper left, injected dye sinks as a buoyant plume, the grid lines are drawn at least one pixel wide, and audio sloshes the tank in its standing modes (bass, mids, treble). The joints are recessed grooves and stay put while the tile faces take the fluid push. Each tile face carries a fixed upper-left ceramic shade.",
   "tags": [
     "fluid-simulation",
     "grid-distortion",
