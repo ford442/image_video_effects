@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-11-19, 2026-12-06
-//  Ideas: heat-shimmer refraction; scorch band; fractal pinholes; char cracks; ember lift; pyrolysis blue; ash curl
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-05, 2026-11-19, 2026-12-06, 2026-12-07
+//  Ideas: heat-shimmer refraction; scorch band; fractal pinholes; char cracks; ember lift; pyrolysis blue; ash curl; smouldering wake; rising soot
+//  A packing: STATE (not colour): r = held burn heat, g = frame clock (time mod 8 s), b = soot, a = -104.5 tag;
+//             C = last frame's A (validity: tag in (-105,-104] and dt <= 0.5 s). writeTexture keeps ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -193,11 +194,45 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let ember = step(0.997, emberH.x) * (1.0 - mask) * burnAmt;
     finalColor = finalColor + vec3<f32>(1.0, 0.4 + emberH.y * 0.25, 0.08) * ember * (0.7 + emberH.y);
     finalColor = acesToneMap(max(finalColor * depthFade, vec3<f32>(0.0)));
+
+    // ── Idea 6: smouldering wake ──────────────────────────────────
+    // Burnt paper does not un-burn. A holds this pixel's burn heat; when the
+    // front moves on, the pixel it left keeps a held heat that cools in real
+    // time (tau 0.4 s). Only the deficit (held - now) is drawn: char that
+    // darkens the photo plus a dull ember glow that reddens as it cools.
+    // A still pointer gives no deficit, so a static frame is unchanged.
+    let px = vec2<i32>(global_id.xy);
+    let cDim = vec2<i32>(textureDimensions(dataTextureC));
+    let prevC = textureLoad(dataTextureC, clamp(px, vec2<i32>(0), cDim - 1), 0);
+    let dtC = fract((time - prevC.g) / 8.0) * 8.0;
+    let validC = prevC.a > -105.0 && prevC.a <= -104.0 && dtC <= 0.5;
+    let burntNow = clamp(1.0 - mask, 0.0, 1.0);
+    let heatPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.4), validC);
+    let heatHeld = max(burntNow, heatPrev);
+    let wake = clamp(heatHeld - burntNow, 0.0, 1.0);
+    finalColor = finalColor * (1.0 - 0.72 * wake)
+      + vec3<f32>(1.0, 0.30 + 0.25 * wake, 0.05) * wake * wake * burnAmt * 0.75;
+
+    // ── Idea 7: rising soot ───────────────────────────────────────
+    // The flame edge throws soot that rises up the unburnt paper: the soot
+    // held in C is advected upward (read from below, ~0.25 frame heights
+    // per second) and thins with tau 0.45 s, staining only the paper.
+    let rise = max(i32(round(dtC * resolution.y * 0.25)), 1);
+    // Two taps one texel either side let the plume spread as it rises
+    // (a single column tap combs into vertical streaks).
+    let sootL = textureLoad(dataTextureC, clamp(px + vec2<i32>(-1, rise), vec2<i32>(0), cDim - 1), 0);
+    let sootR = textureLoad(dataTextureC, clamp(px + vec2<i32>(1, rise), vec2<i32>(0), cDim - 1), 0);
+    let okL = select(0.0, clamp(sootL.b, 0.0, 1.0), sootL.a > -105.0 && sootL.a <= -104.0);
+    let okR = select(0.0, clamp(sootR.b, 0.0, 1.0), sootR.a > -105.0 && sootR.a <= -104.0);
+    let sootPrev = select(0.0, 0.5 * (okL + okR) * exp(-dtC / 0.45), validC);
+    let soot = max(clamp(edge, 0.0, 1.0) * burnAmt * 0.8, sootPrev);
+    finalColor = clamp(finalColor * (1.0 - 0.42 * soot * mask), vec3<f32>(0.0), vec3<f32>(1.0));
+
     let alpha = clamp(baseColor.a * mask + edge * 0.42 + bass * 0.05, 0.04, 1.0);
     let depthOut = clamp(depth + edge * 0.06 - scorch * 0.02, 0.0, 1.0);
     let finalPixel = vec4<f32>(finalColor, alpha);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), finalPixel);
+    textureStore(writeTexture, px, finalPixel);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), finalPixel);
+    textureStore(dataTextureA, px, vec4<f32>(heatHeld, fract(time / 8.0) * 8.0, soot, -104.5));
 }

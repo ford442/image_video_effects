@@ -4,9 +4,11 @@
 //  Features: generative, laser-interference, animated-speckle, thin-film-tint,
 //            mouse-parallax, depth-aware, audio-reactive, aces, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-07-22, 2026-11-01
-//  Ideas: visibility envelope versus path difference; wavenumber speckle
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-07-22, 2026-11-01, 2026-12-07
+//  Ideas: visibility envelope versus path difference; wavenumber speckle; live double-exposure interferogram; time-average Bessel washout
+//  A packing: STATE (not colour): r = held reference object phase (fract of phase / TAU), g = frame clock (time mod 8 s),
+//             b = 0, a = -105.5 tag. C = last frame's A (valid: tag in (-106,-105] and dt <= 0.5 s).
+//             writeTexture keeps ACES display RGBA with the semantic alpha.
 //  Chunks From: holographic_interference, interference-sim, aces-tonemap
 //  Upgrade notes:
 //    - Animated laser speckle grain (treble-scaled "boiling" cell hash)
@@ -142,7 +144,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let visibility = exp(-(pathAbs * pathAbs) / max(cohLen * cohLen * 4.0, 0.04));
 
   // Interference contrast envelope
-  let contrast = 0.5 + 0.5 * interference * visibility;
+  // ── Idea 4: time-average Bessel washout ───────────────────────────
+  // Time-averaged holography of a vibrating plate: fringe visibility goes
+  // as |J0(k * a)|, where a is the vibration amplitude. Bass shakes the
+  // plate, so loud bass washes the fringes toward the mean and loudest bass
+  // brings a weak inverted lobe back. Silence leaves J0(0) = 1.
+  let vibA = k * bass * 0.012;
+  let bx = vibA * vibA * 0.25;
+  // Series for J0 to x^6, then a cos fallback for larger arguments.
+  let j0s = 1.0 - bx + bx * bx * 0.25 - bx * bx * bx / 36.0;
+  let j0l = sqrt(2.0 / (PI * max(vibA, 1e-3))) * cos(vibA - PI * 0.25);
+  let j0 = select(j0l, j0s, vibA < 2.4);
+  let contrast = 0.5 + 0.5 * interference * visibility * j0;
 
   // Chromatic dispersion: different wavelengths have different fringe spacing
   let rPhase = contrast * (1.0 + chromaAberr) * 12.0;
@@ -196,7 +209,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Single ACES pass (exposure chosen to match the old double-map feel)
   color = acesToneMap(color * 1.35);
 
+  // ── Idea 3: live double-exposure interferogram ────────────────────
+  // Holographic interferometry: a reference exposure of the object wave is
+  // held in A and relaxes toward the live wave (tau 0.3 s). Where the object
+  // (the pointer) has moved, the two exposures interfere and the plate shows
+  // cos^2 fringes of equal displacement; a still object gives zero phase
+  // difference and leaves the frame untouched. Drawn after ACES.
+  let objPhaseNow = k * sqrt(objDist * objDist + filmThickness * filmThickness);
+  let phNow = fract(objPhaseNow / TAU);
+  let cDim = vec2<i32>(textureDimensions(dataTextureC));
+  let prevC = textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), cDim - 1), 0);
+  let dtC = fract((time - prevC.g) / 8.0) * 8.0;
+  let validC = prevC.a > -106.0 && prevC.a <= -105.0 && dtC <= 0.5;
+  // Wrapped phase lag in turns, (-0.5, 0.5].
+  let lagPrev = select(0.0, fract(phNow - prevC.r + 0.5) - 0.5, validC);
+  let lag = lagPrev * exp(-dtC / 0.2);
+  let refPh = fract(phNow - lag + 1.0);
+  // Fringe multiplication x3 (as in moire interferometry): three fringes per
+  // turn of lag. cos(3 * TAU * lag) is equal at lag = +-0.5, so no seam.
+  let lagAmt = smoothstep(0.0, 0.08, abs(lag));
+  let fringeDark = (0.5 - 0.5 * cos(TAU * 3.0 * lag)) * lagAmt;
+  color = color * (1.0 - 0.5 * fringeDark) + vec3<f32>(0.25, 0.55, 0.65) * fringeDark * (1.0 - fringeDark) * 0.4;
+
   textureStore(writeTexture, pixel, vec4(color, alpha));
   textureStore(writeDepthTexture, pixel, vec4(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, pixel, vec4(color, alpha));
+  textureStore(dataTextureA, pixel, vec4(refPh, fract(time / 8.0) * 8.0, 0.0, -105.5));
 }

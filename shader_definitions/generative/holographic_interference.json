@@ -3,7 +3,7 @@
   "name": "Holographic Interference",
   "category": "generative",
   "url": "shaders/holographic_interference.wgsl",
-  "description": "Three coherent sources: an object beam from the pointer and a planar reference, with speckle and a thin-film tint. Fringe visibility falls as the two paths diverge, and the speckle pitch follows the wave scale.",
+  "description": "Three coherent sources: an object beam from the pointer and a planar reference, with speckle and a thin-film tint. Fringe visibility falls as the two paths diverge, and the speckle pitch follows the wave scale. Moving the object exposes a live double-exposure interferogram of displacement fringes, and bass shakes the plate so fringes wash out as in time-average holography.",
   "tags": [
     "holographic",
     "interference",

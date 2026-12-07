@@ -46,3 +46,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - next action: collect c7f1–c7f10, commit each pair on arrival, coordinator review coord7, gates, PR; then chunk 8 (setup_chunk.py 8 7 -124)
 - chunk 7: f2 pair committed (encaustic-wax-blackbody, tone-histogram)
 - chunk 7: f8 pair committed (gen-abyssal-ferrofluid-singularity, paper-cutout)
+- chunk 7: f1 pair committed (fractal-noise-dissolve [re-time: fork 1.73@384], holographic_interference)
