@@ -9,7 +9,7 @@
     16,
     1
   ],
-  "description": "A mesmerizing, luminescent botanical matrix that weaves organic fractal geometry with time-dilating quantum energy threads, invoking the feeling of an alien greenhouse frozen in a dimension of light. Warp-thread helices run the length of the loom, and a weft shuttle lays a bright arc at the flow speed.",
+  "description": "A mesmerizing, luminescent botanical matrix that weaves organic fractal geometry with time-dilating quantum energy threads, invoking the feeling of an alien greenhouse frozen in a dimension of light. Warp-thread helices run the length of the loom, and a weft shuttle lays a bright arc at the flow speed. Updated 2026-12-07: the luminescent flora is photo-charged by the shuttle lamp, so the petals and heddle it just passed keep a fading green-white glow, and the clock tube is woven in soft warp and weft floats.",
   "tags": [
     "organic",
     "botanical",
@@ -20,7 +20,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

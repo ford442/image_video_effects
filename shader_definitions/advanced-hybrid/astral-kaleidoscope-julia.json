@@ -2,7 +2,7 @@
   "id": "astral-kaleidoscope-julia",
   "name": "Astral Kaleidoscope Julia",
   "url": "shaders/astral-kaleidoscope-julia.wgsl",
-  "description": "A 4D quaternion Julia set ray-marched through a kaleidoscope fold. The fractal reflects the photo with Schlick Fresnel, and the mirror seams show a dark gap with a thin bevel.",
+  "description": "A 4D quaternion Julia set ray-marched through a kaleidoscope fold. The fractal reflects the photo with Schlick Fresnel, and the mirror seams show a dark gap with a thin bevel. A glowing filament that sweeps off a pixel leaves a short fading afterglow, and each mirror reflection dims and greens the fan sector by sector.",
   "tags": [
     "kaleidoscope",
     "quaternion-julia",
@@ -16,7 +16,8 @@
     "depth-aware",
     "upgraded-rgba",
     "mouse-driven",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "params": [
     {

@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05, 2026-11-21, 2026-12-06
-//  Ideas: inverted counter-image inside the Einstein radius; photon ring at the shadow edge; dark-matter sub-halo microlensing caustics; point-mass magnification; Doppler limb; tangential arcs; inner-disk ring
-//  A packing: raw lens fields (impact b, potential, ringGlow, |deflection|) — no C reader
+//  Upgraded: 2026-10-05, 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: inverted counter-image inside the Einstein radius; photon ring at the shadow edge; dark-matter sub-halo microlensing caustics; point-mass magnification; Doppler limb; tangential arcs; inner-disk ring; Shapiro time-delay counter-image (C read: inside the Einstein radius the inverted image shows the source as it was ~0.4 s ago); Kerr D-shaped shadow (the shadow and photon ring flatten on the approaching limb)
+//  A packing: A = (lagged source RGB L — real-time delay line of the UNLENSED photo, -87 - 0.99*fract(t/8) = band tag + clock);
+//             C reads it back. writeTexture = ACES display RGBA, unchanged; depth unchanged. (HEAD's raw lens fields in A had no reader.)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -132,6 +133,42 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let gain = mix(mag, min(mag, 0.72), inner);
     color = color * gain;
 
+    // ── Idea 8: Shapiro time-delay counter-image (THE READ) ──────────
+    // The two images of a point lens travel different paths through different depths of the
+    // potential, so they arrive at different times: the inverted counter-image inside θE shows
+    // the source as it was a moment ago. A holds a delay line of the UNLENSED source per texel,
+    // L = mix(L_prev, src, 1 − exp(−dt/0.4 s)) in REAL time (clock in A.a, band (-88,-87]).
+    // Inside θE the counter-image adds L(β) − src(β) at its lensed source texel (exact
+    // textureLoad of C at an offset coord): exactly zero on a still picture, so a photo never
+    // smears and dragging the lens moves nothing; a moving source shows its delayed copy only
+    // in the counter-image. Zero / foreign C or a stale clock restarts L at the source.
+    // Cost gate: the counter-image only ever looks up β within θE²/r_photon of the lens, so the
+    // delay line is kept there; outside it A stores an invalid tag (0) and both loads are skipped.
+    // A texel that enters the zone (the lens was dragged) restarts at its source: no fade-in.
+    let clockF = fract(time / 8.0);
+    let tagNow = -87.0 - 0.99 * clockF;
+    let res2   = vec2<i32>(resolution);
+    let gid2   = vec2<i32>(global_id.xy);
+    let lagZone = b < einsteinR * einsteinR / photonSphere + 0.03;
+    var lagNow = vec4<f32>(0.0);
+    if (lagZone) {
+        let srcNow = textureLoad(readTexture, gid2, 0).rgb;
+        let lagP   = textureLoad(dataTextureC, gid2, 0);
+        let dtL    = fract(clockF - (-87.0 - lagP.a) / 0.99) * 8.0;
+        let lagOk  = lagP.a <= -87.0 && lagP.a > -88.0 && dtL <= 0.5;
+        lagNow = vec4<f32>(select(srcNow, mix(lagP.rgb, srcNow, 1.0 - exp(-dtL / 0.4)), lagOk), tagNow);
+    }
+    if (inner > 0.001) {
+        let bUV  = toUV(lensSource(lp, delta, b, thetaG, micro), aspect);
+        let bPx  = clamp(vec2<i32>(bUV * resolution), vec2<i32>(0), res2 - vec2<i32>(1));
+        let lagB = textureLoad(dataTextureC, bPx, 0);
+        let dtB  = fract(clockF - (-87.0 - lagB.a) / 0.99) * 8.0;
+        if (lagB.a <= -87.0 && lagB.a > -88.0 && dtB <= 0.5) {
+            let srcB = textureLoad(readTexture, bPx, 0).rgb;
+            color = max(color + (lagB.rgb - srcB) * gain * inner, vec3<f32>(0.0));
+        }
+    }
+
     // ── Idea: tangential arcs ──
     // Outside the glowing ring, where the photo is still the picture. μ's razor
     // peak sits under the ring glow, so the shear lives in the annulus beyond it.
@@ -177,13 +214,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color += vec3<f32>(0.25, 0.08, 0.5) * halo;
     color += vec3<f32>(0.75, 0.85, 1.0) * min(caustic, 2.0) * darkParam * 0.35;
 
+    // ── Idea 9: Kerr D-shaped shadow ──────────────────────────────────
+    // A spinning hole drags its prograde photon orbit inward, so the shadow (and the photon
+    // ring hugging it) is flattened on the approaching limb — the "D" of a Kerr shadow. The
+    // approaching side is the same one the Doppler limb brightens, so the D turns with it.
+    let kerrFlat = 1.0 - 0.22 * pow(max(approaching * 2.0 - 1.0, 0.0), 1.5);
+    let shadowR  = photonSphere * kerrFlat;
+
     // Black-hole shadow: photon sphere swallows light
-    let shadow  = smoothstep(photonSphere * 0.8, photonSphere * 1.2, b);
+    let shadow  = smoothstep(shadowR * 0.8, shadowR * 1.2, b);
     color *= shadow;
 
     // Idea 2: photon ring — light that orbits once before escaping piles into a
     // razor-thin, very bright band hugging the shadow edge.
-    let prR    = photonSphere * 1.2;
+    let prR    = shadowR * 1.2;
     let prW    = max(ringWidth * 0.3, rs * 0.04 + 0.0008);
     let prD    = b - prR;
     let photon = exp(-prD * prD / (prW * prW));
@@ -209,7 +253,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(max(sG.a, 1.0 - shadow) + ringGlow * 0.3 + photon * 0.5, 0.0, 1.0);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(b, potential, ringGlow, deflectMag));
+    // A carries the source delay line (Idea 8), not lens fields: nothing but this shader reads it.
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), lagNow);
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy),
         vec4<f32>(clamp(1.0 - b / max(einsteinR * 2.0, 0.001), 0.0, 1.0), 0.0, 0.0, 0.0));
 }

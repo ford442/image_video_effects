@@ -9,7 +9,7 @@
     1
   ],
   "supportsDepth": true,
-  "description": "Layered zoom tunnel over the image: five depth-weighted zoom layers with click-driven vortex spin, flow-noise wobble and depth-parallax zoom. Hue-shifted layer ghosts fade in and out over their zoom cycle, with a depth-based chroma split, edge glow and fog.",
+  "description": "Layered zoom tunnel over the image: five depth-weighted zoom layers with click-driven vortex spin, flow-noise wobble and depth-parallax zoom. Hue-shifted layer ghosts fade in and out over their zoom cycle, with a depth-based chroma split, edge glow and fog. Sparse dream motes ride the tunnel outward, growing as they fly, and each one trails a short comet tail held over from the previous frames.",
   "tags": [
     "particles",
     "alpha",
@@ -21,7 +21,8 @@
     "rgba",
     "mouse-attraction",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

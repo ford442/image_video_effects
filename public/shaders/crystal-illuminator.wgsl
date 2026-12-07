@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, alpha-transmission, physical-refraction
 //  Complexity: High
-//  Upgraded: 2026-11-09, 2026-11-29, 2026-11-30
-//  Ideas: Snell vector refraction through the facet (§12.2F); total internal reflection past the critical angle (ior sets the TIR share); arris bevel glints along facet seams; click glint front per whole facet; pavilion star seen through the crown (soft per-triangle share of TIR); Cauchy dispersion fire (§12.2F); culet pin; rutile silk
-//  A packing: ACES display RGBA (C not read)
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: Snell vector refraction through the facet (§12.2F); total internal reflection past the critical angle (ior sets the TIR share); arris bevel glints along facet seams; click glint front per whole facet; pavilion star seen through the crown (soft per-triangle share of TIR); Cauchy dispersion fire (§12.2F); culet pin; rutile silk; phosphorescence after the lamp (C read: lamp excitation the stone held, kept in A.a, fades out as a blue glow); birefringent doubling (ordinary + extraordinary image per facet, none for diamond)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -7 - (lamp excitation E, 0..2) = phosphorescence
+//             history (C.a in [-9.1, -6.99] = ours). writeTexture alpha = transmission, unchanged.
 //  Simulates faceted glass/gemstone with physical transmission
 //  Rescue: HEAD did not compile (duplicate `aspect`, `__finalRGB`); full-screen rainbow clock rings cut (not a crystal artifact)
 // ═══════════════════════════════════════════════════════════════
@@ -182,7 +183,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let tex_g = textureSampleLevel(readTexture, u_sampler, read_uv, 0.0).g;
     let tex_r = textureSampleLevel(readTexture, u_sampler, clamp(uv + refract_offset * disp.r, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     let tex_b = textureSampleLevel(readTexture, u_sampler, clamp(uv + refract_offset * disp.b, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
-    let tex_rgb = vec3<f32>(tex_r, tex_g, tex_b);
+    let tex_o = vec3<f32>(tex_r, tex_g, tex_b);
+
+    // ── Idea 10: birefringent doubling ────────────────────────────────
+    // Quartz and sapphire are doubly refracting: the photo seen through a facet splits
+    // into an ordinary and an extraordinary image along that crystal's optic axis (one
+    // axis per cell). Diamond is cubic and does not double, so the effect fades out as
+    // the IOR slider goes toward diamond; thicker facet centres split further.
+    let axisA = hash21(cell_id + vec2<f32>(17.9, 3.3)) * 3.14159265;
+    let optic = vec2<f32>(cos(axisA), sin(axisA));
+    let biref = (1.0 - iorMix) * (1.0 - iorMix);
+    let eShift = optic * (0.010 + 0.016 * clamp(1.0 - min_dist * 1.6, 0.0, 1.0)) * biref;
+    let tex_e = textureSampleLevel(readTexture, u_sampler, clamp(read_uv + eShift, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+    let tex_rgb = mix(tex_o, tex_e, 0.5 * step(0.001, biref));
 
     // ── Idea 5: pavilion star seen through the crown ─────────────────
     // Under every crown facet sit 5-7 flat pavilion mains meeting at a culet.
@@ -318,10 +331,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Apply transmission as alpha (a flashing facet is lit from within: more opaque)
     let alpha = clamp(transmission + facet_flash * 0.25, 0.2, 1.0);
 
-    let display = acesToneMap(clamp(rgb, vec3<f32>(0.0), vec3<f32>(4.0)));
+    var display = acesToneMap(clamp(rgb, vec3<f32>(0.0), vec3<f32>(4.0)));
+
+    // ── Idea 9: phosphorescence after the lamp (THE READ) ──────────────
+    // Diamond (and many quartz) phosphoresce: once the lamp leaves a part of the stone it
+    // keeps a faint blue glow that fades over a second or two. The lamp's excitation of
+    // this pixel (the smooth lamp pool) is carried through A.a as
+    // E = max(excitation now, 0.985 x E last frame), stored as -7 - E (E <= 2). Only C.a in
+    // [-9.1, -6.99] is ours: a zero C, an opaque picture, or another effect's negative-alpha
+    // trace (those sit in (-1, 0)) reads as no history. The glow is what E holds above the current excitation, so a still lamp
+    // shows nothing, a moving lamp leaves a fading blue pool behind it and a bass dip lets
+    // the pool after-glow. Bounded: E <= max excitation, decay 0.985 < 1 (~0.75 s half-life at 60 fps). Display space.
+    let cMax = vec2<i32>(resolution) - vec2<i32>(1);
+    let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), cMax), 0);
+    let ePrev = select(0.0, -prevC.a - 7.0, prevC.a < -6.99 && prevC.a > -9.1);
+    let excite = clamp(attenuation * light_power, 0.0, 2.0);
+    let eNow = max(excite, min(ePrev, 2.0) * 0.985);
+    let afterGlow = (eNow - excite) * mix(0.65, 0.95, iorMix) * (0.5 + 0.5 * transmission);
+    let phosphor = vec3<f32>(0.42, 0.62, 1.0);
+    display = min(display + phosphor * afterGlow, vec3<f32>(1.0));
     let outCol = vec4<f32>(display, alpha);
     textureStore(writeTexture, coord, outCol);
-    textureStore(dataTextureA, coord, outCol);
+    textureStore(dataTextureA, coord, vec4<f32>(display, -7.0 - eNow));
 
     // Depth
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

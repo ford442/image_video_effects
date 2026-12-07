@@ -4,9 +4,10 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
 //  Created: 2026-04-18
-//  Upgraded: 2026-09-15, 2026-11-01, 2026-12-06
-//  Ideas: phason strain along k-perp; Ammann lattice lines from the n-fold sum; gravity drainage of the film (thin top, thick bottom); black-film fade below ~140 nm. REPAIR: the thin-film mix weight was <= 0.0017 at HEAD (film invisible); now a 25 % base layer rising to 85 % at the edge; STM-style relief (the analytic gradient of the density sum lights the metal, specular beads on the n-fold sites, the lamp follows the held pointer); Penrose inflation (supertile edges at 1/phi scale, engraved dark-bronze seams with a bright shoulder). REPAIR: the film mean was orange-yellow (a flat spectrum mapped to (0.51, 0.38, 0.24) and the film could not reach blue), now hue-balanced at the same brightness; the held-pointer film bump is round (aspect corrected)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-15, 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: phason strain along k-perp; Ammann lattice lines from the n-fold sum; gravity drainage of the film (thin top, thick bottom); black-film fade below ~140 nm. REPAIR: the thin-film mix weight was <= 0.0017 at HEAD (film invisible); now a 25 % base layer rising to 85 % at the edge; STM-style relief (the analytic gradient of the density sum lights the metal, specular beads on the n-fold sites, the lamp follows the held pointer); Penrose inflation (supertile edges at 1/phi scale, engraved dark-bronze seams with a bright shoulder). REPAIR: the film mean was orange-yellow (a flat spectrum mapped to (0.51, 0.38, 0.24) and the film could not reach blue), now hue-balanced at the same brightness; the held-pointer film bump is round (aspect corrected); viscous film healing (C read: the pressed film dimple is held per texel and heals in real time, ~0.45 s, so a drag leaves a thinned trough that heals from black film back through the interference colours, and a release fades instead of snapping); Fibonacci terrace steps (STM step edges at two iso-levels of the density sum in golden-ratio spacing, lit toward the lamp)
+//  A packing: A = state, not colour: (film dimple depth D 0..1, frame clock = time mod 8 s, 0, tag -74.5 in (-75,-74]); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = coverage mix), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 //  Penrose tiling-inspired patterns with 5-fold symmetry enhanced by
 //  thin-film iridescence. Quasicrystal depth drives film thickness,
@@ -149,7 +150,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let isMouseDown = u.zoom_config.w > 0.5;
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));  // REPAIR: round, not 1.78x wider than tall
   let mouseInfluence = exp(-mouseDist * mouseDist * 800.0) * select(0.0, 1.0, isMouseDown);
-  thickness += mouseInfluence * 300.0 * sin(t * 3.0 + mouseDist * 30.0);
+  // ── Idea 5: viscous film healing (THE READ) ───────────────────────
+  // A pressed soap film does not spring flat when the press lifts: the viscous film heals over ~0.45 s, and its
+  // interference rings keep ringing while they flatten. The dimple depth D is held per texel in A (state, not
+  // colour): D = max(press now, D_prev * exp(-dt / 0.45 s)), dt from the frame clock in A.y, so it heals in real
+  // time at any frame rate. A drag leaves a healing trough along its path. Zero C, another effect's C (tag outside
+  // (-75,-74]) or a stale clock start at the press now: frame 1 is HEAD. No colour is reused: nothing can smear.
+  let prevFilm = textureLoad(dataTextureC, coord, 0);
+  let clockNow = t - 8.0 * floor(t / 8.0);
+  let dtFilm = fract((t - prevFilm.y) / 8.0) * 8.0;
+  let filmOk = prevFilm.w <= -74.0 && prevFilm.w > -75.0 && dtFilm <= 0.5;
+  let dimple = max(mouseInfluence, select(0.0, clamp(prevFilm.x, 0.0, 1.0), filmOk) * exp(-dtFilm / 0.45));
+  thickness += dimple * 300.0 * sin(t * 3.0 + mouseDist * 30.0);
+  // The healing part (held minus pressed now) is film that was stretched thin: it reads as black film and climbs
+  // back through the interference orders as it thickens again.
+  let filmHeal = max(dimple - mouseInfluence, 0.0);
+  thickness *= 1.0 - 0.85 * filmHeal;
 
   let iridescent = thinFilmColor(thickness, cosTheta, filmIOR) * intensity;
 
@@ -160,7 +176,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // the edge (max 0.85). cosTheta for the film's optical path difference is unchanged.
   let cosThetaWide = sqrt(max(1.0 - dist * dist * 2.0, 0.02));
   let fresnel = pow(1.0 - cosThetaWide, 3.0);
-  let filmWeight = clamp(0.25 + 0.55 * fresnel, 0.0, 0.85);
+  // Idea 5: the stretched, healing film stands proud of the metal, so it dominates where it is healing.
+  let filmWeight = clamp(0.25 + 0.55 * fresnel + 0.6 * filmHeal, 0.0, 0.85);
 
   let m = fract(qc + qc2 + t * colorCycle * 0.05);
   let gold = vec3<f32>(1.0, 0.84, 0.0);
@@ -200,6 +217,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let shoulder = smoothstep(seamW * 4.3, seamW * 1.2, seamDist) - seam;
   outColor = mix(outColor, vec3<f32>(0.16, 0.09, 0.04), seam * 0.65) + vec3<f32>(1.0, 0.93, 0.72) * shoulder * 0.14;
 
+  // ── Idea 6: Fibonacci terrace steps (STM) ─────────────────────────
+  // STM images of five-fold quasicrystal surfaces show flat terraces separated by step edges whose heights come in
+  // the golden ratio (S and L = phi * S). Two iso-levels of the density sum, qc = 0.30 and 0.30 * phi, are drawn as
+  // constant-width step edges (|qc - L| / |grad qc| = distance in p units): lit on the side that faces the lamp,
+  // shadowed on the far side. Reuses Idea 3's analytic gradient and lamp: no new taps.
+  let gradLen = max(length(qcG.yz), 0.05);
+  let lampSide = dot(normalize(qcG.yz + vec2<f32>(1e-5)), normalize((lamp - uv) * vec2<f32>(aspect, 1.0) + vec2<f32>(1e-5)));
+  var terrace = 0.0;
+  for (var s: i32 = 0; s < 2; s = s + 1) {
+    let level = 0.30 * select(1.0, 1.618034, s == 1);
+    terrace = terrace + smoothstep(seamW * 0.9, seamW * 0.2, abs(qc - level) / gradLen);
+  }
+  outColor = outColor * (1.0 - 0.45 * terrace * max(-lampSide, 0.0)) + vec3<f32>(1.0, 0.95, 0.8) * terrace * max(lampSide, 0.0) * 0.3;
+
   // Idea 2 — Ammann lattice lines perpendicular to each k.
   var ammann = 0.0;
   let pi = 3.14159265359;
@@ -223,5 +254,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, coord, outCol);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, outCol);
+  textureStore(dataTextureA, coord, vec4<f32>(dimple, clockNow, 0.0, -74.5));
 }

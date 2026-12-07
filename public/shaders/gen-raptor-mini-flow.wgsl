@@ -6,9 +6,10 @@
 //  Chunks From: gen-raptor-mini.wgsl, conv-structure-tensor-flow.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-5 — Generative & Hybrid Enhancer
-//  Upgraded: 2026-11-20, 2026-11-29
-//  Ideas: streamlined body along heading (structure-tensor orientation, §12.2A); pursuit wake (soft inverse-square, §12.2F); lane sense toward the prey; stalk-and-pounce gait; eyeshine
-//  A packing: ACES display RGBA (C is never read; A written for the contract)
+//  Upgraded: 2026-11-20, 2026-11-29, 2026-12-07
+//  Ideas: streamlined body along heading (structure-tensor orientation, §12.2A); pursuit wake (soft inverse-square, §12.2F); lane sense toward the prey; stalk-and-pounce gait; eyeshine; pounce dust (C read: the launch kicks up dust that hangs and settles where it was kicked); leap shadow (a ground shadow that separates from the body and shrinks mid-pounce)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -26 - 0.98*D, D = pounce-dust density 0..1
+//             (C.a in (-27, -26] = ours; zero C / any alpha in [0,1] reads D = 0). writeTexture alpha unchanged.
 // ═══════════════════════════════════════════════════════════════════
 //  Predatory raptor agents navigate structure-tensor flow fields,
 //  hunting along image edges and orientations. Their trails follow
@@ -171,6 +172,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var wakeA = 0.0;
   var eyes = 0.0;
   var socket = 0.0;
+  var kick = 0.0;     // Idea 6: dust raised this frame by launching hind feet
+  var shadow = 0.0;   // Idea 7: ground shadow under the animals
 
   // Each raptor belongs to one cell and never strays more than a cell from its
   // centre, so the 2×2 block around this pixel holds every animal that can reach it.
@@ -236,6 +239,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     glow = max(glow, smoothstep(glow_radius, 0.0, dist) * env);
 
+    // ── Idea 6: pounce dust (source). The hind feet push off as the lunge starts (burst rising
+    // through its first half): dust is kicked up just behind and under the body.
+    let push = burst * (1.0 - lungeX) * 2.0;
+    let rearD = length(vec2<f32>((hFrame.x + bodyRadius * stretch * 0.7) / 1.6, hFrame.y)) - bodyRadius * 0.9;
+    kick = max(kick, clamp(push, 0.0, 1.0) * smoothstep(0.12, -0.05, rearD) * env);
+
+    // ── Idea 7: leap shadow. Airborne mid-pounce (burst), the animal's shadow stays on the ground
+    // under the launch line: it lags behind the body, shrinks and sharpens, and grows back on landing.
+    let lift = burst;
+    let shLocal = hFrame + vec2<f32>(0.10 * lift + 0.04, -0.05);
+    let shR = bodyRadius * (1.0 - 0.3 * lift);
+    let shD = length(vec2<f32>(shLocal.x / stretch, shLocal.y * stretch)) - shR;
+    shadow = max(shadow, (1.0 - smoothstep(-0.04, 0.10 + 0.08 * (1.0 - lift), shD)) * (0.35 + 0.25 * lift) * env);
+
     // Animals overlap in one fixed order (by cell), so a body never splits.
     let c = clamp(0.5 - dist / cellPx, 0.0, 1.0) * env;
     // Raptor body with flow-aligned color
@@ -288,16 +305,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   ) * 0.1 * coherency;
   var col = mix(trail + flowVis, vec3<f32>(0.2, 0.8, 0.3), glow * 0.5);
   col += wakeRGB * (2.0 + 0.5 * min(rage, 2.0));
+  col *= 1.0 - shadow;   // Idea 7: shadows fall on the ground and the wake, under the bodies
 
   col = mix(col, bodyCol, cover);
   col *= 1.0 - 0.8 * socket;
   col = mix(col, vec3<f32>(3.2, 3.0, 1.1), clamp(eyes, 0.0, 1.0));
   let alpha = clamp(max(mix(max(glow * 0.35, wakeA * 0.5), 1.0, cover), eyes), 0.0, 1.0);
 
-  // Floor: ACES on display RGB, A = display RGBA (C is never read here).
-  let display = acesToneMap(col);
+  // Floor: ACES on display RGB.
+  var display = acesToneMap(col);
+
+  // ── Idea 6: pounce dust (THE READ). Dust kicked up by a launch hangs where it was kicked and
+  // settles: D = max(kick x grain, D_prev x 0.94), a scalar density at a fixed place, so nothing is
+  // dragged across the frame and a resting swarm raises none. D lives in A.a (-26 - 0.98 D); a zero C
+  // or another effect's alpha (>= 0) reads D = 0. Shown in display space as a warm haze on the
+  // ground; bodies and eyes stay in front of it.
+  let prevC = textureLoad(dataTextureC, coords, 0);
+  let dPrev = select(0.0, (-26.0 - prevC.a) / 0.98, prevC.a <= -26.0 && prevC.a > -27.0);
+  let grain = 0.55 + 0.45 * hash21(floor(vec2<f32>(coords) / 2.0) + vec2<f32>(floor(time * 4.0), 3.0)).x;
+  let dust = clamp(max(kick * grain, dPrev * 0.94), 0.0, 1.0);
+  display = mix(display, vec3<f32>(0.50, 0.42, 0.31), dust * 0.38 * (1.0 - cover) * (1.0 - clamp(eyes, 0.0, 1.0)));
   textureStore(writeTexture, coords, vec4<f32>(display, alpha));
-  textureStore(dataTextureA, coords, vec4<f32>(display, alpha));
+  textureStore(dataTextureA, coords, vec4<f32>(display, -26.0 - 0.98 * dust));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, screen_uv, 0.0).r;
   textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));

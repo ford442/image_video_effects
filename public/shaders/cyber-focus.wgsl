@@ -4,9 +4,11 @@
 //  Mouse-tracked focus aperture; everything outside it gets blocky glitch
 //  offset, chromatic aberration, and box blur scaled by distance.
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-21
-//  Ideas: block-DCT quantization (§12.2B) — 8-px macroblocks keep DC+3 AC luma coefficients and DC-only chroma, luma follows the codec while chroma is only lightly replaced so the aberration survives, Q grows with distance from the aperture, scan packets refresh it; luma-weighted defocus (bokeh pooling, energy-normalised)
-//  A packing: display RGBA pass-through (no ACES: the in-focus pool must return the source pixel)
+//  Upgraded: 2026-11-21, 2026-12-07
+//  Ideas: block-DCT quantization (§12.2B) — 8-px macroblocks keep DC+3 AC luma coefficients and DC-only chroma, luma follows the codec while chroma is only lightly replaced so the aberration survives, Q grows with distance from the aperture, scan packets refresh it; luma-weighted defocus (bokeh pooling, energy-normalised); P-frame skip macroblocks (C read: starved blocks freeze on the previous frame for their slot, 12 Hz GOP slots in real time, scan packets are keyframes); focus peaking (thin cyan trace on high-contrast edges inside the in-focus pool)
+//  A packing: A = SHOWN display RGB (post-ACES, incl. skip copies) + A.a = -102 - 0.99*fract(t/8) (band tag (-103,-102] + frame
+//             clock); C reads it back (Idea 3). writeTexture = ACES display RGB + defocus alpha (unchanged); depth pass-through.
+//             (No ACES inside the pipeline: the in-focus pool must return the source pixel.)
 //  Rescues: texel-centre uv (HEAD sampled texel corners, so the "crisp" pool was a half-pixel blur)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -85,6 +87,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (focusMask < 0.01) {
         // Inside focus - crisp
         finalColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+        // ── Idea 4: focus peaking ─────────────────────────────────────
+        // A focus aid confirms the pool is sharp: high-contrast edges inside it carry a thin cyan
+        // trace (camera focus-peaking). Two live taps (right, down); flat areas return the source.
+        let px1 = 1.0 / resolution;
+        let lwP = vec3<f32>(0.299, 0.587, 0.114);
+        let yP = dot(finalColor.rgb, lwP);
+        let yR = dot(textureSampleLevel(readTexture, u_sampler, uv + vec2<f32>(px1.x, 0.0), 0.0).rgb, lwP);
+        let yDn = dot(textureSampleLevel(readTexture, u_sampler, uv + vec2<f32>(0.0, px1.y), 0.0).rgb, lwP);
+        let peak = smoothstep(0.08, 0.2, length(vec2<f32>(yR - yP, yDn - yP)));
+        finalColor = vec4<f32>(mix(finalColor.rgb, vec3<f32>(0.2, 1.0, 0.95), peak * 0.35), finalColor.a);
     } else {
         // Outside focus - process
 
@@ -195,8 +207,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         finalColor.a
     );
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(finalColor.rgb), finalColor.a));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), finalColor);
+    var shown = acesToneMap(finalColor.rgb);
+
+    // ── Idea 3: P-frame skip macroblocks (THE READ) ─────────────────────
+    // The glitched region is a starving block codec (Idea 1). A starved encoder sends SKIP blocks:
+    // the decoder copies the block from the previous frame (a zero-vector skip). Per
+    // 8-px macroblock and per 12 Hz GOP slot (real time) a hashed share of blocks skips — more with
+    // Glitch Intensity and with distance from the aperture; scan packets are keyframes (never skip).
+    // So when the aperture or the glitch blocks move, starved tiles lag a beat behind as frozen
+    // tiles. C holds last frame's SHOWN display colour (A), mixed after ACES.
+    // Zero C / another effect's C (tag outside (-103,-102]) / a stale clock: no copy (HEAD frame).
+    // A skip only lasts its slot; the next slot refreshes from the live picture: bounded, no fade-in.
+    let clockNow = fract(time / 8.0) * 8.0;
+    if (focusMask > 0.01 && glitchIntensity > 0.0) {
+        let blockPxS = 8.0 * max(1.0, floor(resolution.y / 540.0));
+        let blkS = floor(vec2<f32>(global_id.xy) / blockPxS);
+        let bUVS = (blkS + 0.5) * blockPxS / resolution;
+        let bMaskS = smoothstep(activeRadius, activeRadius + 0.1, length((bUVS - mousePos) * vec2<f32>(aspectRatio, 1.0)));
+        let slot = floor(time * 12.0);
+        let skipH = hash21(blkS + vec2<f32>(fract(slot * 0.6180339) * 97.0, fract(slot * 0.4142135) * 89.0));
+        if (skipH < 0.6 * glitchIntensity * bMaskS * (1.0 - scanPacket)) {
+            // Zero motion vector (a pure SKIP): a non-zero vector re-applied on every frame of a slot slid
+            // the tile's content and hatched it, so the block simply freezes for its slot.
+            let refC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+            let dtRef = fract((clockNow - fract((-102.0 - refC.a) / 0.99) * 8.0) / 8.0) * 8.0;
+            let refOk = refC.a <= -102.0 && refC.a > -103.0 && dtRef <= 0.5;
+            if (refOk) {
+                shown = mix(shown, clamp(refC.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), focusMask);
+            }
+        }
+    }
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(shown, finalColor.a));
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(shown, -102.0 - 0.99 * fract(time / 8.0)));
 
     // Pass-through depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

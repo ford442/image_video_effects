@@ -3,6 +3,7 @@
   "name": "Sentient Bismuth Hypercrystal",
   "category": "generative",
   "url": "/shaders/gen-sentient-bismuth-hypercrystal.wgsl",
+  "description": "A raymarched bismuth hopper crystal whose newly exposed faces flash bare silver and grow their rainbow oxide film over about a second, while gold pulses run outward ledge by ledge in time with the bass.",
   "params": [
     {
       "id": "growth",
@@ -48,7 +49,8 @@
     "temporal-feedback",
     "generated-depth",
     "semantic-alpha",
-    "aces-tone-map"
+    "aces-tone-map",
+    "temporal"
   ],
   "workgroup_size": [
     16,

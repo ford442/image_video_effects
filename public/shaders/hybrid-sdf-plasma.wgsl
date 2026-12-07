@@ -4,8 +4,9 @@
 //  Features: mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> slur, mid -> ghosting)
 //  Complexity: Medium
 //  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06, 2026-12-07
-//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it); print doubling along the feed; highlight scum from the paper tooth; hickeys (blanket specks refuse ink); fountain streaks along the feed
-//  A packing: display RGBA (ink colour, ink coverage) in writeTexture and A; C unread; no ACES (print output is display-referred, <= 1)
+//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it); print doubling along the feed; highlight scum from the paper tooth; hickeys; fountain streaks; form-roller ink memory (C read); ink-fountain key zones
+//  A packing: writeTexture = display RGBA (alpha = ink coverage); no ACES (print output is display-referred, <= 1)
+//             A = state, not colour: (held key-plate coverage H, frame clock = time mod 8 s, 0, tag -65.5); C reads it back
 //  Rescue 2026-11-22: posterize was floor(c*L)/L, which never reaches white (flat 0.97 -> 0.86 at L=7, Glow=0 -> {0,0.5}); now floor(c*L)/(L-1)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -187,14 +188,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let ghost = 1.0 - 0.6 * inkDensity * (1.0 + 0.6 * audio.y) * smoothstep(0.05, 0.4, lumK - lumG);
     let dotCovMain = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, dist)) * starve * ghost;
     let dotCovDbl = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, distDbl)) * starve * ghost * 0.7;
-    let dotCov = max(dotCovMain, dotCovDbl);
+    // ── Idea 11: ink-fountain key zones ───────────────────────────────
+    // The fountain meters ink through a row of keys across the sheet width, each set a little
+    // differently: fixed density bands run down the feed. Static (one hash per zone).
+    let keyZone = 1.0 + (hash12_(vec2<f32>(floor(uv.x * 14.0), 61.0)) - 0.5) * 0.3 * (0.5 + inkDensity);
+    let dotCov = min(max(dotCovMain, dotCovDbl) * keyZone, 1.0);
     let _e182 = color;
     finalColor = _e182;
     if (lineWeight > 0.0) {
         let line_density = ((inkDensity * 0.9) + 0.05) * starve * ghost;
         ink_alpha = line_density * lineWeight;
         let _e192 = finalColor;
-        finalColor = mix(_e192, vec3<f32>(0.02, 0.02, 0.04), (lineWeight * starve * ghost * inkDensity));
+        finalColor = mix(_e192, vec3<f32>(0.02, 0.02, 0.04), clamp(lineWeight * starve * ghost * inkDensity * keyZone, 0.0, 1.0));
     }
     if (dotCov > 0.0) {
         let dot_coverage = smoothstep(0.0, 0.7, (1.0 - lumKey));
@@ -251,10 +256,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let printed = max(dotCov, lineWeight) * (1.0 - hickeyMask);
     let dampAmt = smoothstep(0.78, 0.96, damp) * printed;
     finalColor = mix(finalColor, mix(finalColor, vec3<f32>(0.93, 0.94, 0.91), 0.55), dampAmt);
+    // ── Idea 10: form-roller ink memory (THE READ) ──────────────────────
+    // The form rollers still carry the last sheet's ink film: where the previous impression's key
+    // plate (dots + outline) was heavier than this one's, the excess film prints a faint ghost of it,
+    // worked off over a few sheets (real time, exp(-dt/0.15 s), clock in A.g). A holds STATE
+    // (held key coverage H, clock, 0, tag -65.5), never colour: a still photo prints identical
+    // sheets, so it stays exactly HEAD. Zero C / another effect's C (tag outside (-66,-65]) / a
+    // stale clock hold nothing (frame 1 = HEAD). Gain < 1: bounded.
+    let keyNow = clamp(max(dotCov * 0.8, lineWeight * inkDensity), 0.0, 1.0);
+    let prevRoll = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtRoll = fract((u.config.x - prevRoll.g) / 8.0) * 8.0;
+    let okRoll = prevRoll.a <= -65.0 && prevRoll.a > -66.0 && dtRoll <= 0.5;
+    let heldKey = max(keyNow, select(0.0, clamp(prevRoll.r, 0.0, 1.0), okRoll) * exp(-dtRoll / 0.15));
+    let rollerGhost = clamp((heldKey - keyNow) * 0.55 * (0.3 + inkDensity), 0.0, 0.6);
+    finalColor = mix(finalColor, finalColor * 0.55 + vec3<f32>(0.02, 0.02, 0.04), rollerGhost);
+    ink_alpha = max(ink_alpha, rollerGhost * 0.5);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldKey, clockNow, 0.0, -65.5));
     let _e272 = finalColor;
     let _e273 = ink_alpha;
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(_e272, _e273));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(_e272, _e273));
     let _e277 = ink_alpha;
     let _e280 = ink_alpha;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(_e277, 0.0, 0.0, _e280));

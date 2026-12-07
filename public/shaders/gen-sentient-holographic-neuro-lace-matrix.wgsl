@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: raymarching, audio-reactive, mouse-driven, held-drag, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29
-//  Ideas: breathing lace wave (bass-driven thickness swell travelling down the flight axis); bioluminescent depth fog (step-count-lit haze); held-mouse neuron bloom (camera-borne pull node with glow); re-entrant synaptic vortex loops; myelin-like conduction bead trains; cybernetic grid scanning line; data corruption block glitches; scan-lit lace with trailing wake (the grid scan line lights the strands it sweeps); saltatory conduction with refractory tail (beads hop between myelin internodes); neurite filigree (a finer gyroid traces a thread network on the membrane, lit by the bead trains); fenestrated membrane (Beer-Lambert see-through windows between threads show the next lace layer, §12.2F)
-//  A packing: ACES display RGBA (alpha = fogged lace coverage raised by node glow); C is not read
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29, 2026-12-07
+//  Ideas: breathing lace wave (bass-driven thickness swell travelling down the flight axis); bioluminescent depth fog (step-count-lit haze); held-mouse neuron bloom (camera-borne pull node with glow); re-entrant synaptic vortex loops; myelin-like conduction bead trains; cybernetic grid scanning line; data corruption block glitches; scan-lit lace with trailing wake (the grid scan line lights the strands it sweeps); saltatory conduction with refractory tail (beads hop between myelin internodes); neurite filigree (a finer gyroid traces a thread network on the membrane, lit by the bead trains); fenestrated membrane (Beer-Lambert see-through windows between threads show the next lace layer, §12.2F); Hebbian potentiation trace (C read: bead excitation kept in A.a, reprojected into last frame's camera, leaves a fading gold glow on strands a spike just crossed); rainbow-hologram highlights (glints split into a spectrum by vertical reflection angle)
+//  A packing: A.rgb = ACES display RGB without the gold Hebbian trace (writeTexture rgb adds it); A.a = -12 - (bead excitation E, 0..2) = Hebbian trace history (C.a in [-14.1, -11.99] = ours). writeTexture alpha = fogged lace coverage raised by node glow, unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -24,6 +24,16 @@ fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
     let c = cos(a);
     return mat2x2<f32>(c, -s, s, c);
+}
+
+// ── Idea 13: rainbow-hologram highlights ─────────────────────────────────────
+// A rainbow (Benton) hologram throws white light into a spectrum fanned out vertically, so
+// the hue of a glint is set by the vertical angle it leaves at. x = 0 violet .. 1 red; a
+// violet-green-red fan of roughly even luma.
+fn spectrumRGB(x: f32) -> vec3<f32> {
+    // violet -> green -> red fan from two linear ramps (a handful of MADs per pixel)
+    let lo = mix(vec3<f32>(0.55, 0.25, 1.35), vec3<f32>(0.2, 1.3, 0.45), clamp(x * 2.0, 0.0, 1.0));
+    return mix(lo, vec3<f32>(1.45, 0.35, 0.15), clamp(x * 2.0 - 1.0, 0.0, 1.0));
 }
 
 fn acesFilm(x: vec3<f32>) -> vec3<f32> {
@@ -188,6 +198,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = vec3<f32>(0.0);
     var laceLit = 0.0;   // lit-lace term (diffuse * step-AO + spec) reused by the scan-lit lace
     var windowT = 0.0;   // Idea 11: fraction of the lace behind that shows through this pixel
+    var beadExcite = 0.0; // Idea 12: bead light on the strand at this hit, 0..2
+    var pixPrev = vec2<i32>(-1); // Idea 12: this hit in last frame's camera (x < 0 = none)
 
     if (hit) {
         let surf = getSurface(p, pull);
@@ -199,7 +211,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Ambient occlusion based on steps
         let ao = 1.0 - f32(steps) / f32(MAX_STEPS);
 
-        col = baseColor * diff * ao + spec;
+        // Idea 13: the glint keeps its strength (laceLit below still uses the scalar spec) but
+        // is split into a spectrum by the vertical angle of the reflected ray.
+        let rainbowX = clamp(0.5 + 0.9 * reflect(rd, n).y, 0.0, 1.0);
+        col = baseColor * diff * ao + spec * (0.25 + 0.75 * spectrumRGB(rainbowX));
         laceLit = clamp(diff * ao + 0.5 * spec, 0.0, 1.0);
 
         // Idea 3 — the gathered lace around the held node is lit by it
@@ -228,6 +243,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let strand = exp(-abs(dHit) * 60.0);
         col *= 1.0 - 0.15 * refractory * strand;
         col += vec3<f32>(1.0, 0.9, 0.55) * beads * strand * (0.1 + mids * 0.2);
+        beadExcite = clamp(beads * strand, 0.0, 2.0);
+        // Idea 12: reproject the hit into last frame's dolly camera (one 60 fps step back) now,
+        // so only a pixel coordinate stays live until the trace is applied after ACES.
+        let v = p - (ro + vec3<f32>(0.0, 0.0, u.zoom_params.z * 0.5 / 60.0));
+        if (v.z > 0.05) {
+            let uvPrev = vec2<f32>(v.x, -v.y) / v.z;
+            pixPrev = clamp(vec2<i32>(floor(uvPrev * res.y + 0.5 * res + 0.5)),   // round: id = uv*res.y + res/2
+                            vec2<i32>(0), vec2<i32>(dimensions) - vec2<i32>(1));
+        }
 
         // ── Idea 10 (cont.): draw the threads, fading them out before they alias ──
         let ndv = clamp(abs(dot(n, rd)), 0.0, 1.0);
@@ -316,13 +340,41 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let scanLight = scanline * mix(1.0, laceStruct, onLace) + 0.22 * scanWake * laceStruct * onLace;
     col += vec3<f32>(0.2, 0.8, 1.0) * scanLight * (1.0 + bass);
 
-    let outCol = acesFilm(max(col, vec3<f32>(0.0)));
+    var outCol = acesFilm(max(col, vec3<f32>(0.0)));
     let coverage = select(0.0, 1.0 - fog, hit);
     let alpha = clamp(max(coverage, nodeGlow * 0.8 + stepGlow * 0.3), 0.0, 1.0);
+
+    // ── Idea 12: Hebbian potentiation trace (THE READ) ───────────────────────────
+    // "Cells that fire together wire together": a strand a bead train has just crossed stays
+    // potentiated and keeps a fading gold glow after the spike hops on. Last frame's bead
+    // excitation E lives in A.a as -12 - E (window [-14.1, -11.99], so zero C, other shaders'
+    // alphas and their negative keys all read as E = 0). The hit point is reprojected into last
+    // frame's dolly camera (one 60 fps step back), so the trace stays on the strand while the
+    // lace streams past. Deficit form: only the light the strand has lost glows, so a resting
+    // train adds nothing and the loop cannot grow (E <= 2, decays x0.8 per frame). A keeps the
+    // trace-free colour (the gold goes to writeTexture only), so the surface gate compares like with
+    // like and a mis-reprojected tap cannot validate itself at low frame rates.
+    var eNow = 0.0;
+    let cleanCol = outCol;
+    if (pixPrev.x >= 0 && fog < 0.5) {   // a strand half lost in the fog shows no trace: skip its history
+        let prevC = textureLoad(dataTextureC, pixPrev, 0);
+        // Disocclusion gate: a reprojected tap that lands on a different strand (lit edge vs
+        // fogged layer behind it) differs in brightness by far more than the scanline ripple,
+        // so its history is dropped instead of ghosting the silhouette.
+        let lumW = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let lp = dot(prevC.rgb, lumW) + 0.03;
+        let ln = dot(cleanCol, lumW) + 0.03;
+        let lumRatio = max(lp, ln) / min(lp, ln);                 // exp(|log ratio|), no log()
+        let sameSurf = 1.0 - smoothstep(1.16, 1.49, lumRatio);    // = |log| 0.15 .. 0.4
+        let ePrev = select(0.0, -prevC.a - 12.0, prevC.a < -11.99 && prevC.a > -14.1) * sameSurf;
+        eNow = max(beadExcite, min(ePrev, 2.0) * 0.8);
+        let trace = (eNow - beadExcite) * (1.0 - fog) * (0.4 + 0.5 * mids);
+        outCol = min(outCol + vec3<f32>(1.0, 0.78, 0.32) * trace, vec3<f32>(1.0));
+    }
     let rgba = vec4<f32>(outCol, alpha);
 
     let depth = select(1.0, clamp(t / MAX_DIST, 0.0, 1.0), hit);
     textureStore(writeTexture, id.xy, rgba);
-    textureStore(dataTextureA, id.xy, rgba);
+    textureStore(dataTextureA, id.xy, vec4<f32>(cleanCol, -12.0 - eNow));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

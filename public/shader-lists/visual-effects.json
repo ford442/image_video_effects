@@ -540,7 +540,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -572,7 +573,7 @@
         "max": 1
       }
     ],
-    "description": "Rotational RGB splitting effect centered on the mouse. Each channel integrates a fan of angles, so fringes grade through the spectrum like a prism; the vortex cores wobble with Kelvin waves (steadier with Center Stability). Twist now works in both directions (-1..1).",
+    "description": "Rotational RGB splitting effect centered on the mouse. Each channel integrates a fan of angles, so fringes grade through the spectrum like a prism; the vortex cores wobble with Kelvin waves (steadier with Center Stability). Twist now works in both directions (-1..1). Each vortex core leaves a fading spectral dye streak along its path, and the low-pressure eyes read darker.",
     "tags": [
       "vfx",
       "particles",
@@ -1061,9 +1062,10 @@
       "held-charge",
       "fft-band-arcs",
       "treble-sparkle",
-      "aces-tone-mapping"
+      "aces-tone-mapping",
+      "temporal"
     ],
-    "description": "Electric field line tracing with equipotential surfaces, capped click spark charges from ripples, held mouse charge boost, corona bloom packets, FFT band arcs, and treble sparkle. Display is ACES-tonemapped; A stores raw field diagnostics (potential, |E|, edge/spark, dielectric energy).",
+    "description": "Electric field line tracing with equipotential surfaces, capped click spark charges from ripples, held mouse charge boost, corona bloom packets, FFT band arcs, and treble sparkle. Display is ACES-tonemapped; A stores raw field diagnostics (potential, |E|, edge/spark, dielectric energy). The dielectric relaxes: the field eases after the pointer and ramps when you press instead of jumping, and short grass seeds floating in the field line up along it.",
     "params": [
       {
         "id": "edge_threshold",
@@ -1685,7 +1687,7 @@
     "name": "Neon Edge Glow",
     "url": "shaders/neon-edge-glow.wgsl",
     "category": "visual-effects",
-    "description": "Gas discharge tube simulation with accurate neon emission spectrum, AC rectification flicker, mercury vapor secondary lines, electrode sputtering, and atmospheric haze. Bass drives flicker frequency, mouse bends the tube, depth controls atmospheric scatter. Light spills onto the wall; bands travel along the tube. The strongest edges burn white-hot with the gas colour kept in the halo, a slow rolling-shutter band of brighter and dimmer tube rolls down the frame, and the hue sweep no longer has dark gaps.",
+    "description": "Gas discharge tube simulation with accurate neon emission spectrum, AC rectification flicker, mercury vapor secondary lines, electrode sputtering, and atmospheric haze. Bass drives flicker frequency, mouse bends the tube, depth controls atmospheric scatter. Light spills onto the wall; bands travel along the tube. The strongest edges burn white-hot with the gas colour kept in the halo, a slow rolling-shutter band of brighter and dimmer tube rolls down the frame, and the hue sweep no longer has dark gaps. Moving bands leave a dim neon-red afterglow on the gas behind them, and the glass tube catches a thin white glint on the side facing the light.",
     "tags": [
       "neon",
       "edge",
@@ -1704,7 +1706,8 @@
       "post-processing",
       "depth-aware",
       "semantic-alpha",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2120,10 +2123,11 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "url": "shaders/rgb-distance-split.wgsl",
-    "description": "RGB split that grows with distance from the cursor: a 7-wavelength rainbow fringe plus faint diffraction-grating ghosts far from the pointer. Lopsided secondary spectrum (red +1.3 : blue −0.7), axial defocus.",
+    "description": "RGB split that grows with distance from the cursor: a 7-wavelength rainbow fringe plus faint diffraction-grating ghosts far from the pointer. Lopsided secondary spectrum (red +1.3 : blue −0.7), axial defocus. The split's optical axis glides after the pointer like a lens element with mass, and the off-axis field dims with cos⁴ vignetting.",
     "params": [
       {
         "id": "split",

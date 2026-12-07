@@ -11,7 +11,7 @@
     "sphere",
     "abstract"
   ],
-  "description": "A rocky planet's iron-nickel heart: convection cells churn in slow blackbody glow. Bass erupts mantle plumes, treble cracks the crust in magma seams, mouse tilts the view.",
+  "description": "A rocky planet's iron-nickel heart: convection cells churn in slow blackbody glow. Bass erupts mantle plumes, treble cracks the crust in magma seams, mouse tilts the view. When the drive drops, swollen plume heads and torn cracks quench from orange to deep red instead of vanishing, and faint dipole field lines of the core's dynamo loop through space beside the limb.",
   "workgroup_size": [
     16,
     16,
@@ -24,6 +24,7 @@
   "url": "shaders/gen-molten-planetary-core.wgsl",
   "features": [
     "audio-reactive",
+    "temporal",
     "mouse-driven",
     "upgraded-rgba"
   ],

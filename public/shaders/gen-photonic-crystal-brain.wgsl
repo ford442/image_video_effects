@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-28
-//  Ideas: Bragg-reflection structural color (lambda = 2 n d cos theta from lattice spacing); line-defect waveguide spikes (photon packets travelling along sparse firing rods); defect-cavity resonator blooms; synaptic junction avalanche flashes; myelin sheath + nodes of Ranvier (rods banded into sheathed internodes, packets jump saltatorily gap to gap); opal grain domains (polycrystalline Bragg mosaic: each grain's lattice constant jittered so play-of-colour changes across grain boundaries); refractory wake behind each packet; slow light piled at the stop-band edge
-//  A packing: ACES display RGBA in A (C unused)
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-12-07
+//  Ideas: Bragg-reflection structural color (lambda = 2 n d cos theta from lattice spacing); line-defect waveguide spikes (photon packets travelling along sparse firing rods); defect-cavity resonator blooms; synaptic junction avalanche flashes; myelin sheath + nodes of Ranvier (rods banded into sheathed internodes, packets jump saltatorily gap to gap); opal grain domains (polycrystalline Bragg mosaic: each grain's lattice constant jittered so play-of-colour changes across grain boundaries); refractory wake behind each packet; slow light piled at the stop-band edge; persistent-phosphor afterglow streaks (C read: light that leaves a spot re-emits in the phosphor's green-cyan line, reprojected along the flight); nodal regeneration flash (the node gap a saltatory packet lands on flashes during the leap)
+//  A packing: ACES display RGBA in A; C read back as display colour (Idea 9 afterglow, display space)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Intensity, .y = Speed, .z = Scale, .w = Mouse Influence
@@ -219,6 +219,36 @@ fn opalGrain(p: vec3<f32>) -> f32 {
     return 0.78 + 0.44 * g.y;
 }
 
+// ── Idea 10: nodal regeneration flash. Saltatory conduction regenerates the spike
+// at each node of Ranvier: when a packet leaps (the smoothstep part of its
+// saltatory phase), the node gap it crosses flashes and fades over the next
+// dwell. Same per-rod hash, axis and phase as waveguideSpike; the gap band is
+// myelinBands' (k + 0.5) / 5.
+fn nodalFlash(p: vec3<f32>, t: f32, mids: f32) -> f32 {
+    let wp = crystalWarp(p);
+    let spacing = crystalSpacing();
+    let cid = floor(wp / spacing);
+    let q = fract(wp / spacing) * spacing - spacing * 0.5;
+    let h = hash3(cid + vec3<f32>(7.13, 1.71, 3.37));
+    if (h.y < 0.55) { return 0.0; }
+    let axis = i32(floor(h.x * 2.999));
+    var along = q.x;
+    var radial = length(q.yz);
+    if (axis == 1) { along = q.y; radial = length(q.xz); }
+    if (axis == 2) { along = q.z; radial = length(q.xy); }
+    let phase = fract(t * (0.25 + mids * 0.5) * (0.6 + h.z) + h.x * 5.0);
+    let seg = phase * 5.0;
+    // The packet crosses the gap mid-leap (smoothstep(0.65, 1.0) reaches 0.5 at 0.825);
+    // the gap it crossed last flashes then and fades over the following dwell.
+    let age = fract(seg - 0.825);
+    let gapPos = (floor(seg - 0.825) + 0.5) / 5.0;
+    let a01 = along / spacing + 0.5;
+    let dir = select(a01, 1.0 - a01, h.z > 0.5);
+    let g = (dir - gapPos) * 5.0;
+    let flash = exp(-age * 2.5) * smoothstep(0.0, 0.04, age);
+    return flash * exp(-g * g * 14.0) * 0.006 / (radial * radial + 0.006);
+}
+
 // Idea 3: sparse defect cavities trap standing modes; bass/mids lift the Q and
 // brighten localized resonators in selected lattice cells.
 fn cavityResonance(p: vec3<f32>, t: f32, bass: f32, mids: f32) -> f32 {
@@ -286,6 +316,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         glow += glowColor * (0.01 / (d * d + 0.01)) * pulse * audioPulse * glowIntens;
         if (d < 0.3) {
             glow += spikeCol * waveguideSpike(p, u.config.x, mids) * 0.35 * (0.5 + glowIntens) * (1.0 + treble * 0.3);
+            // ── Idea 10: the node gap a packet just crossed flashes white-cyan (volumetric halo).
+            glow += vec3<f32>(0.8, 1.0, 1.0) * nodalFlash(p, u.config.x, mids) * 0.6 * (0.5 + glowIntens) * (1.0 + mids * 0.5);
             let cavity = cavityResonance(p, u.config.x, bass, mids);
             let avalanche = junctionAvalanche(p, u.config.x, mids, treble);
             glow += vec3<f32>(0.55, 0.95, 1.0) * cavity * 0.18;
@@ -363,7 +395,27 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let glowDensity = clamp(dot(glow, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
     let _alpha = clamp(0.1 + coverage * 0.6 + glowDensity * 0.5, 0.0, 1.0);
     let controlled = applyGenerativePrimaryControls(vec4<f32>(col, _alpha));
-    let finalColor = vec4<f32>(clamp(controlled.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), controlled.a);
+    var finalColor = vec4<f32>(clamp(controlled.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), controlled.a);
+    // ── Idea 9: persistent-phosphor afterglow streaks (THE READ). The crystal glass
+    // is doped with a long-persistence phosphor: light that LEFT a spot since last
+    // frame keeps it glowing in the phosphor's own green-cyan line. History is read
+    // where this pixel's content was a frame ago (the camera flies in, so the
+    // picture expands from the centre). Steady light (prev ~ now) charges nothing,
+    // so a still lattice keeps its colours; loop gain ~0.55 < 1 (bounded); zero C
+    // gives no excitation. Display space, after the primary controls.
+    let centrePx = res * 0.5;
+    // Flight reprojection: the camera advances 0.5 u/s; at 60 fps a point at ray
+    // depth t was (1 - dz/t) as far from the centre a frame ago.
+    let prevPos = centrePx + (vec2<f32>(id.xy) + 0.5 - centrePx) * (1.0 - (0.5 / 60.0) / max(t, 1.0));
+    let prevCoord = clamp(vec2<i32>(floor(prevPos)), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+    let prevC = textureLoad(dataTextureC, prevCoord, 0);
+    let lumW = vec3<f32>(0.299, 0.587, 0.114);
+    let released = max(dot(prevC.rgb, lumW) - dot(finalColor.rgb, lumW), 0.0);
+    let excitation = released * smoothstep(0.04, 0.25, released);
+    let phosphor = vec3<f32>(0.32, 1.0, 0.72);
+    let afterglow = phosphor * excitation * 0.75;
+    finalColor = vec4<f32>(min(finalColor.rgb + afterglow, vec3<f32>(1.0)),
+                           max(finalColor.a, clamp(excitation * 0.75, 0.0, 1.0)));
     textureStore(writeTexture, coords, finalColor);
     textureStore(dataTextureA, coords, finalColor);
     // Raymarched depth (near = 1)

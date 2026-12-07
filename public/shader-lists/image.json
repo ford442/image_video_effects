@@ -1525,14 +1525,15 @@
   {
     "id": "conv-structure-tensor-flow",
     "name": "Structure Tensor Flow",
-    "description": "Computes structure tensor, extracts eigenvectors for dominant texture orientation, and visualizes flow via Line Integral Convolution. RGBA32FLOAT packs eigenvector components, coherency, and LIC intensity. Mouse creates vortices in the flow field. Streak length follows coherency and re-orients at the midpoint so lines bend along curved contours; orientation hue is pi-periodic (no seam on horizontal structure). Noise-seeded brush fibres run along each streamline, and a flow-aligned difference of Gaussians inks coherent contours.",
+    "description": "Computes structure tensor, extracts eigenvectors for dominant texture orientation, and visualizes flow via Line Integral Convolution. RGBA32FLOAT packs eigenvector components, coherency, and LIC intensity. Mouse creates vortices in the flow field. Streak length follows coherency and re-orients at the midpoint so lines bend along curved contours; orientation hue is pi-periodic (no seam on horizontal structure). Noise-seeded brush fibres run along each streamline, and a flow-aligned difference of Gaussians inks coherent contours. Last frame's picture is carried a step along each contour (image-based flow visualization) so the streak dye crawls along the streamlines, and corners where no single orientation exists get warm-white pins.",
     "url": "shaders/conv-structure-tensor-flow.wgsl",
     "features": [
       "advanced-convolution",
       "rgba32float-exploiting",
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -1753,7 +1754,7 @@
     "name": "Crystalline Shatter",
     "url": "shaders/crystalline-shatter.wgsl",
     "category": "image",
-    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer.",
+    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer. Crack light that has just gone dark keeps a brief blue fractoluminescent afterglow from the previous frame, and a Hertzian cone ring circles the crushed impact point.",
     "tags": [
       "crystal",
       "shatter",
@@ -1764,6 +1765,7 @@
       "mouse-driven"
     ],
     "features": [
+      "temporal",
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
@@ -2746,7 +2748,7 @@
     "name": "Hex Lens Interactive",
     "category": "image",
     "url": "shaders/hex-lens.wgsl",
-    "description": "Honeycomb microlenses with hexagonal bokeh, aperture diffraction starbursts and FBM warp. Each cell is a domed lenslet: Snell refraction through the cap with Cauchy per-channel dispersion fringes that grow toward the rim, a focal hot-spot at the cell centre and cos⁴ rim falloff. Luminance ACES tone map; audio-reactive rotation and shimmer.",
+    "description": "Honeycomb microlenses with hexagonal bokeh, aperture diffraction starbursts and FBM warp. Each cell is a domed lenslet: Snell refraction through the cap with Cauchy per-channel dispersion fringes that grow toward the rim, a focal hot-spot at the cell centre and cos⁴ rim falloff. Luminance ACES tone map; audio-reactive rotation and shimmer. Lenslets relax back viscoelastically after the pointer leaves, and a Shack-Hartmann spot in each cell shifts with the photo's local gradient.",
     "params": [
       {
         "id": "tile_size",
@@ -2787,7 +2789,8 @@
       "diffraction-patterns",
       "snell-refraction",
       "cauchy-dispersion",
-      "aces"
+      "aces",
+      "temporal"
     ],
     "tags": [
       "hex",
@@ -2867,7 +2870,7 @@
     "id": "honey-melt",
     "name": "Honey Melt",
     "url": "shaders/honey-melt.wgsl",
-    "description": "A golden hexagonal grid that melts under the mouse.",
+    "description": "A golden hexagonal grid that melts under the mouse. A cell the heat has just left stays runny and re-sets over half a second, its cooling honey clouding with a fine sugar granulation.",
     "params": [
       {
         "id": "scale",
@@ -2901,7 +2904,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3133,9 +3137,10 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Per-channel RK2 field-line advection around an N/S pole pair at the cursor, with compass hue that maps field angle to the hue wheel. Chromatic dispersion and neon glow. Dipole flux lines trace the field from north to south pole with travelling pulses, and a colour-purity error swaps channels in bands where the field is strong.",
+    "description": "Per-channel RK2 field-line advection around an N/S pole pair at the cursor, with compass hue that maps field angle to the hue wheel. Chromatic dispersion and neon glow. Dipole flux lines trace the field from north to south pole with travelling pulses, and a colour-purity error swaps channels in bands where the field is strong. Move the magnet away and the colour-purity bands stay where it was, fading over about a second as the mask degausses, while Barkhausen sparks crackle on the filings where the magnetisation is changing.",
     "params": [
       {
         "id": "field_strength",
@@ -3737,7 +3742,7 @@
     "name": "Pixel Tornado",
     "url": "shaders/pixel-tornado.wgsl",
     "category": "image",
-    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall.",
+    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall. The funnel has weight: it trails the pointer instead of jumping, and the dust its debris wall flings hangs in the air and settles, leaving a fading damage path behind a moving storm.",
     "tags": [
       "vortex",
       "tornado",
@@ -3750,7 +3755,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {
@@ -4373,7 +4379,7 @@
     "id": "spec-cooperative-edge-linking",
     "name": "Cooperative Edge Linking",
     "url": "shaders/spec-cooperative-edge-linking.wgsl",
-    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects. Canny-style hysteresis keeps faint continuations of strong contours (Link Radius lowers the weak threshold), each edge is shaded lighter on its bright side and deeper on its dark side, and Edge Glow also scales chain colour.",
+    "description": "Workgroup-cooperative edge detection and chain tracing. Uses shared memory union-find to link connected edges within each tile, assigning unique edge IDs for downstream segmentation and flow effects. Canny-style hysteresis keeps faint continuations of strong contours (Link Radius lowers the weak threshold), each edge is shaded lighter on its bright side and deeper on its dark side, and Edge Glow also scales chain colour. Like an event camera, contours that just appeared flash warm and contours that just moved away leave a cool ghost (compared with the previous frame; a still photo is unchanged), and branch points of each chain are marked with junction nodes.",
     "tags": [
       "edge-detection",
       "edge-linking",
@@ -4390,7 +4396,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {
@@ -4603,7 +4610,7 @@
     "id": "tensor-flow-sculpting",
     "name": "Tensor Flow Sculpting",
     "url": "shaders/tensor-flow-sculpting.wgsl",
-    "description": "Depth is treated as a 4-D strain tensor that warps and sculpts the image like clay — bulk regions bend dramatically while high-frequency edge details stay crisp.",
+    "description": "Depth is treated as a 4-D strain tensor that warps and sculpts the image like clay — bulk regions bend dramatically while high-frequency edge details stay crisp. Where the relief lets go, the sculpted surface creeps back slowly instead of snapping, and white crazes open across the most stretched rings.",
     "tags": [
       "depth",
       "tensor",
@@ -4620,7 +4627,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4665,7 +4673,7 @@
     "id": "tesseract-fold",
     "name": "Tesseract Fold",
     "url": "shaders/tesseract-fold.wgsl",
-    "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha. The far cell of the hypercube shows as a dim lattice through the near panes, and soldered beads sit where the cames cross. Some panes hold a seed bubble, and odd fold-count faces carry a yellow silver stain.",
+    "description": "Neon stained-glass tesseract faces with spectral edge diffraction, held projection-plane deformation, bounded click-pulsed fold shells, true 4D double rotation with perspective, lead cames on the mirror seams, fold-count glass thickness, and depth-aware alpha. The far cell of the hypercube shows as a dim lattice through the near panes, and soldered beads sit where the cames cross. Some panes hold a seed bubble, and odd fold-count faces carry a yellow silver stain. As the hypercube turns, the lead cames leave a fading shadow echo across the glass they just swept, and each pane edge is grozed with a chipped, frosted fringe.",
     "updated": true,
     "params": [
       {
@@ -4709,7 +4717,8 @@
       "stained-glass",
       "spectral-diffraction",
       "bounded-click-ripples",
-      "held-drag"
+      "held-drag",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4944,7 +4953,7 @@
     "name": "VHS Chroma Bleed",
     "category": "image",
     "url": "shaders/vhs-chroma-bleed.wgsl",
-    "description": "VHS tape aesthetic with authentic tape degradation: colour-under bandwidth (luma stays sharp while a 7-tap low-passed, delayed chroma plane spills colour past edges), cross-colour rainbow crawl on fine horizontal detail, and chroma loss in tracking-dropout rows with a ragged left edge. Keeps the time-varying chromatic aberration, tape tracking wobble and jitter, audio-reactive line dropouts, compression artifacts, analog warmth, saturation roll-off, noise bands, film grain (scaled by Noise Intensity), scanlines, CRT barrel distortion and vignette. Bass drives line dropouts, treble adds micro-glitch, the pointer nudges the jitter. Adds top-of-field flagging, a mistracking bar (sync tear, FM snow, colour loss) that rolls at the Jitter Amount rate, and oxide dropout comets patched by a line-delay dropout compensator.",
+    "description": "VHS tape aesthetic with authentic tape degradation: colour-under bandwidth (luma stays sharp while a 7-tap low-passed, delayed chroma plane spills colour past edges), cross-colour rainbow crawl on fine horizontal detail, and chroma loss in tracking-dropout rows with a ragged left edge. Keeps the time-varying chromatic aberration, tape tracking wobble and jitter, audio-reactive line dropouts, compression artifacts, analog warmth, saturation roll-off, noise bands, film grain (scaled by Noise Intensity), scanlines, CRT barrel distortion and vignette. Bass drives line dropouts, treble adds micro-glitch, the pointer nudges the jitter. Adds top-of-field flagging, a mistracking bar (sync tear, FM snow, colour loss) that rolls at the Jitter Amount rate, and oxide dropout comets patched by a line-delay dropout compensator. A field-recursive chroma noise reducer now settles chroma flicker in still areas and leaves lagging colour ghosts on slow motion (luma stays sharp), and bright objects drag a dark luma streak along the line behind them.",
     "tags": [
       "vhs",
       "retro",

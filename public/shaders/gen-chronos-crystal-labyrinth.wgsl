@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-01
-//  Ideas: refractive time-fault seams; hour-line facet caustics; growth-zoning bands; corridor near-miss glow; Cauchy-dispersed hour lines (§12.2F); step-count AO from SDF taps (§12.2E)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-10, 2026-11-01, 2026-12-07
+//  Ideas: refractive time-fault seams; hour-line facet caustics; growth-zoning bands; corridor near-miss glow; Cauchy-dispersed hour lines (§12.2F); step-count AO from SDF taps (§12.2E); chrono-echo of the receding walls (C read: held wall nearness, real-time 0.3 s; where a wall just slid off, a fading violet echo wall); chlorite phantom shell (a ghost inner octahedron seen through the facet)
+//  A packing: A = state, not colour: (held wall nearness N, frame clock = time mod 8 s, 0, tag -92.5); C reads it back.
+//             writeTexture = ACES display RGBA (coverage alpha), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Dispersion, .y = Gravity Strength, .z = Fractal Fold, .w = Glow Intensity
@@ -190,6 +191,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let zoneLine = smoothstep(0.08, 0.0, abs(zone - 0.5) - 0.38);
         let zoneTint = mix(vec3<f32>(0.75, 0.6, 1.0), vec3<f32>(0.6, 0.95, 1.0), fract(floor(edgeDist * bandCount) * 0.37));
         col = col * (0.88 + 0.12 * zone) + zoneTint * zoneLine * (0.12 + disp * 0.15 + audio.y * 0.06);
+        // ── Idea 8: chlorite phantom shell. An earlier, smaller growth surface coated in chlorite stays
+        // inside the crystal as a ghost octahedron. Step a short way along the refracted ray (n = 1.45),
+        // apply map's two folds, and draw a thin green-grey line where the phantom (scale 0.8) is crossed;
+        // the parallax places it behind the facet. No extra map calls.
+        let pIn = p + refract(rd, n, 1.0 / 1.45) * 0.35;
+        var qPh = abs(pIn) - u.zoom_params.z;
+        qPh = abs(qPh) - u.zoom_params.z * 0.5;
+        let phantomD = abs(sdOctahedron(qPh, 0.8));
+        let phantom = exp(-phantomD * 70.0) * smoothstep(0.0, 0.3, dif + 0.2);
+        col = mix(col, col * 0.7 + vec3<f32>(0.32, 0.5, 0.36), phantom * 0.45);
         alpha = clamp(0.2 + dif * 0.45 + fault_seam * 0.2 + max(hourRGB.x, max(hourRGB.y, hourRGB.z)) * 0.25 + glow * 0.08 + zoneLine * 0.05, 0.0, 1.0);
     } else {
         // Background
@@ -203,10 +214,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         (0.35 + 0.65 * (1.0 - length(base_uv - vec2<f32>(0.5))));
 
     let display_rgb = acesToneMap(max(col, vec3<f32>(0.0)));
-    let final_col = vec4<f32>(display_rgb, alpha);
+
+    // ── Idea 7: chrono-echo of the receding walls (THE READ) ────────────
+    // The labyrinth keeps an echo of where its walls just stood: as the camera flies on, a wall that
+    // slides off a pixel leaves a translucent violet echo that fades in real time. A holds state, not
+    // colour: the held wall nearness N = max(near, N_prev x exp(-dt / 0.3 s)) and a frame clock, so the
+    // fade is the same at any frame rate. Only the deficit N - near draws, in display space after ACES,
+    // on writeTexture only (A keeps no echo). Zero C / another effect's C (tag outside (-93,-92]) / a
+    // stale clock read as "no hold": nothing draws, no fade-in. max() with gain < 1 cannot run away.
+    let near = select(0.0, clamp(1.0 - t / 20.0, 0.0, 1.0), hit);
+    let prevEcho = textureLoad(dataTextureC, coords, 0);
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtEcho = fract((u.config.x - prevEcho.g) / 8.0) * 8.0;
+    let echoOk = prevEcho.a <= -92.0 && prevEcho.a > -93.0 && dtEcho <= 0.5;
+    let heldNear = max(near, select(0.0, clamp(prevEcho.r, 0.0, 1.0), echoOk) * exp(-dtEcho / 0.3));
+    let echo = smoothstep(0.03, 0.25, heldNear - near);
+    let echoCol = vec3<f32>(0.62, 0.45, 1.0);
+    let shown_rgb = mix(display_rgb, max(display_rgb, echoCol), echo * 0.5);
+
     let source_depth = textureLoad(readDepthTexture, coords, 0).r;
     let depth = select(source_depth, clamp(1.0 - t / 20.0, 0.0, 1.0), hit);
-    textureStore(writeTexture, coords, final_col);
+    textureStore(writeTexture, coords, vec4<f32>(shown_rgb, alpha));
     textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coords, final_col);
+    textureStore(dataTextureA, coords, vec4<f32>(heldNear, clockNow, 0.0, -92.5));
 }

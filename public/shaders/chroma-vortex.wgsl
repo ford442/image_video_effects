@@ -4,9 +4,10 @@
 //  Features: mouse-driven, audio-reactive, audio-driven,
 //            spiral-sdf, multi-vortex, spectral-ramp, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-06-28, 2026-11-09, 2026-12-06
-//  Ideas: counter-rotating third vortex (a dipole with the orbiter); rotation-phase hue (ramp follows iso-rotation contours); five-angle spectral fan (each channel integrates a band, hard RGB rims become a continuous spectrum); Kelvin-wave core wobble (m = 3 / 2, calmer with Center Stability). REPAIR: negative Twist (JSON -1..1) was clamped to 0; uv sampled at texel corners (whole pass-through picture was a 2x2 blur)
-//  A packing: pre-ACES colour RGBA (HEAD's); A is not read back
+//  Upgraded: 2026-06-28, 2026-11-09, 2026-12-06, 2026-12-07
+//  Ideas: counter-rotating third vortex (a dipole with the orbiter); rotation-phase hue (ramp follows iso-rotation contours); five-angle spectral fan (each channel integrates a band, hard RGB rims become a continuous spectrum); Kelvin-wave core wobble (m = 3 / 2, calmer with Center Stability). REPAIR: negative Twist (JSON -1..1) was clamped to 0; uv sampled at texel corners (whole pass-through picture was a 2x2 blur); vortex core dye streaks (C read: each core's tight coverage is held per texel and fades in real time, so a moving core leaves a dye streak along its path); low-pressure eye (each core darkens in a small eye)
+//  A packing: A = state, not colour: (held core dye Q, frame clock = time mod 8 s, 0, tag -88.5 in (-89,-88]); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = vortex intensity) unchanged except the dye streak; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -126,6 +127,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var accWeight = 0.0;
     var totalFactor = 0.0;
     var accAngle = 0.0;
+    var coreNow = 0.0;   // Idea 5: tight core coverage of the three vortices
+    var eyeDark = 1.0;   // Idea 6: low-pressure eye
 
     for (var i = 0; i < 3; i = i + 1) {
         let center = centers[i];
@@ -186,9 +189,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         accWeight = accWeight + w;
         accAngle = accAngle + angleG * w;   // Idea 2: the rotation actually applied here
         totalFactor = totalFactor + factor * weights[i];
+        // Idea 5 / 6: core coverage (a quarter of the footprint) and the pressure-minimum eye.
+        let core = smoothstep(radius * 0.25, 0.0, dist);
+        coreNow = max(coreNow, core * weights[i]);
+        eyeDark = eyeDark * (1.0 - 0.22 * weights[i] * exp(-dist * dist / (radius * radius * 0.006)));
     }
 
-    var color = accColor / max(accWeight, 1e-4);
+    // ── Idea 6: low-pressure eye ──
+    // A vortex core is a pressure minimum: the free surface dimples and the eye reads darker.
+    var color = accColor / max(accWeight, 1e-4) * eyeDark;
 
     // Spiral SDF mask overlaid across the frame
     let spiralCenter = (uv - vec2<f32>(0.5)) * vec2<f32>(aspect, 1.0);
@@ -208,7 +217,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Alpha: preserve input transparency while blending vortex intensity
     let finalAlpha = mix(baseColor.a, 1.0, clamp(totalFactor * 0.7, 0.0, 1.0));
 
-    textureStore(writeTexture, coord, vec4<f32>(aces_tonemap(color), finalAlpha));
+    // ── Idea 5: vortex core dye streaks (THE READ) ──
+    // Flow visualisation injects dye at the vortex cores; a core that moves on leaves a streak of
+    // dye along its path that slowly diffuses away. Each texel holds the core coverage it last saw
+    // (A = state, not colour: Q, frame clock, 0, tag -88.5) and lets it fade in REAL time
+    // (exp(-dt / 0.8 s), dt from the clock). Only the deficit Q - core (where a core has just
+    // been) is drawn, as a spectral dye tint in display space after ACES; A never holds colour, so
+    // a still frame cannot smear. Zero C / another effect's C (tag outside (-89,-88]) / a stale
+    // clock read as "no dye": frame 1 is HEAD, no fade-in. Gain < 1: bounded.
+    let prevQ = textureLoad(dataTextureC, coord, 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtQ = fract((time - prevQ.g) / 8.0) * 8.0;
+    let qOk = prevQ.a <= -88.0 && prevQ.a > -89.0 && dtQ <= 0.5;
+    let qHeld = max(coreNow, select(0.0, clamp(prevQ.r, 0.0, 1.0), qOk) * exp(-dtQ / 0.8));
+    let dye = smoothstep(0.03, 0.4, qHeld - coreNow);
+    let dyeCol = spectralRamp(time * 0.05 + qHeld * 0.6);
+    let shown = mix(aces_tonemap(color), dyeCol * 0.9 + vec3<f32>(0.08), dye * 0.7);
+
+    textureStore(writeTexture, coord, vec4<f32>(shown, finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0, 0, 1));
-    textureStore(dataTextureA, coord, vec4<f32>(color, finalAlpha));
+    textureStore(dataTextureA, coord, vec4<f32>(qHeld, clockNow, 0.0, -88.5));
 }

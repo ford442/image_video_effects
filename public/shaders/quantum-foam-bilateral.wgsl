@@ -6,9 +6,10 @@
 //  Chunks From: quantum-foam.wgsl, conv-bilateral-dream.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-3 — Convolution Post-Processor
-//  Upgraded: 2026-10-28
-//  Ideas: depth-range bilateral weights; membrane-protected diffusion
-//  A packing: display RGBA (no C feedback)
+//  Upgraded: 2026-10-28, 2026-12-07
+//  Ideas: depth-range bilateral weights; membrane-protected diffusion; temporal bilateral tap (C read: last frame's output is one more kernel tap, weighted by the same range kernel in display space and a real-time temporal weight, so the foam's per-frame sparkle settles while moving content is rejected and a still photo stays sharp); Casimir dimming in narrow foam necks
+//  A packing: A.rgb = ACES display RGB (the history the temporal tap reads); A.a = -75 - 0.99*fract(t/8) (band tag (-76,-75] + frame clock).
+//             writeTexture = ACES display RGBA (alpha = edge confidence, unchanged); depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 //  Quantum foam chromatic parallax diffusion with edge-preserving
 //  bilateral smoothing. Cell boundaries and emissive edges remain
@@ -148,6 +149,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let cellInterior = fbm(uv * foamScale * 5.0 + cell.z * 2.0, time, max(octaveCount - 2, 2));
   let hybridPattern = mix(cellInterior, cellPattern, cellBoundary);
 
+  // ── Idea 4: Casimir dimming in narrow foam necks ────────────────
+  // Between two close membranes the vacuum loses its long-wavelength modes (the Casimir effect): where the foam
+  // squeezes a cell thin, its neck reads darker. Neck width ~ distance to the nearest seed + to the second
+  // nearest (cell.x + cell.y, already computed); narrow -> up to 25 % darker, inside the foam layer only.
+  let casimir = smoothstep(0.75, 0.3, cell.x + cell.y) * 0.25;
+
   let wave1 = sin(length(uv - 0.5) * 25.0 - time * 4.0);
   let wave2 = sin(atan2(uv.y - 0.5, uv.x - 0.5) * 18.0 + time * 3.0);
   let wave3 = sin(dot(uv - 0.5, vec2<f32>(1.0, 1.0)) * 30.0 - time * 5.0);
@@ -173,7 +180,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let plasmaColor = hsv2rgb(fract(time * 0.05 + pattern + cell.z), 0.9, 1.0);
   let emissiveColor = mix(dispersedColor, plasmaColor, emission * 0.5);
 
-  let foamColor = mix(srcColor, emissiveColor, detail);
+  let foamColor = mix(srcColor, emissiveColor * (1.0 - casimir), detail);
 
   // ── Bilateral post-processing ──
   let centerColor = foamColor;
@@ -220,7 +227,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let finalColor = acesToneMap(mix(foamColor, smoothed, bilateralBlend * (1.0 - membrane * 0.8)));
   let alpha = clamp(src.a * (0.5 + edgeConfidence * 0.5) + (1.0 - src.a) * emission * 0.25, 0.0, 1.0);
 
-  textureStore(writeTexture, global_id.xy, vec4<f32>(finalColor, alpha));
-  textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, alpha));
+  // ── Idea 3: temporal bilateral tap (THE READ, §12.9 I range-gated history) ──
+  // The spatio-temporal bilateral used for video denoising: last frame's output (C, display space) is one more
+  // kernel tap. Its weight is the SAME range kernel (colour distance, display space, sigma 0.185) times a temporal
+  // weight 0.9 * exp(-dt / 0.12 s) in real time (frame clock in A.a). A still photo does not change, so it stays
+  // sharp; the foam's frame-to-frame sparkle (every octave hashes time) settles; moving content differs by more
+  // than the range kernel allows and is rejected (no ghosts). Convex combination with weight <= 0.47: bounded.
+  // Zero C / another effect's C (tag outside (-76,-75]) / a stale clock give weight 0: frame 1 is HEAD.
+  let prevOut = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let clockNow = fract(time / 8.0);
+  let dtTap = fract(clockNow - fract((-75.0 - prevOut.a) / 0.99)) * 8.0;
+  let tapOk = prevOut.a <= -75.0 && prevOut.a > -76.0 && dtTap > 0.0 && dtTap <= 0.5;
+  let prevDisp = clamp(prevOut.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  let tDist = length(prevDisp - finalColor);
+  let tapW = select(0.0, 0.9 * exp(-dtTap / 0.12) * exp(-tDist * tDist / (2.0 * bilateralColor * bilateralColor + 0.001)), tapOk);
+  let shownColor = (finalColor + prevDisp * tapW) / (1.0 + tapW);
+
+  textureStore(writeTexture, global_id.xy, vec4<f32>(shownColor, alpha));
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(shownColor, -75.0 - 0.99 * clockNow));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

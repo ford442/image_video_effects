@@ -2,6 +2,8 @@
 
 SwiftShader only (`scripts/shader-minirender.mjs`, `SRC=img`). Not real-GPU QA. Branch `cursor/batch-72`, cut from `main` at `acb0cb29`. Saved `params` (ids, names, defaults, min, max, step) are unchanged. Naga precommit passed on all ten. Dead-slider audit on these ten stems: 0 new (that audit only checks the uniform is read). The catalog-wide audit files were restored after the `--files` run.
 
+The results below describe the batch before merging main. The merged hybrid-sdf-plasma and astral-kaleidoscope-julia retain main's C reads and temporal state in A; the merged results need fresh visual QA.
+
 The request grouped five files as ACES and five as plasma. ACES and plasma are the floor. Each file also gained two ideas named in `BRIEFS.md`. No saturated §12.2 row was added.
 
 ## ACES group

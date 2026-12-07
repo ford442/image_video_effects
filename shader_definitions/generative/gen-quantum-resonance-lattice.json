@@ -4,7 +4,7 @@
   "url": "shaders/gen-quantum-resonance-lattice.wgsl",
   "type": "generative",
   "category": "generative",
-  "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron.",
+  "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron. Nodes now and then decay with a spontaneous-emission flash whose afterglow lingers, reprojected along the flight path, with red outlasting blue.",
   "tags": [
     "quantum",
     "lattice",
@@ -58,7 +58,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

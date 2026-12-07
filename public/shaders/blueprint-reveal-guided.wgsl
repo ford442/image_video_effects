@@ -6,10 +6,12 @@
 //  Chunks From: blueprint-reveal.wgsl, conv-guided-filter-depth.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-10 — Image Processing & Artistry Enhancer
-//  Upgraded: 2026-11-10, 2026-12-06
+//  Upgraded: 2026-11-10, 2026-12-06, 2026-12-07
 //  Ideas: hairline thinning by gradient-oriented non-max suppression, outline weight from depth steps; tone hatching from the guided-filtered luma (dark = dense: 45° / cross / interleaved);
-//         dashed construction circle with 15° ticks around the reveal lens; cyanotype wash mottle in the navy ground; bass = pen pressure (line weight)
-//  A packing: display-space (A = guided-filtered colour + confidence; nothing reads C). ACES on the blueprint background + hatch only (grid and pen lines are added after the tone-map); the revealed photo stays LDR
+//         dashed construction circle with 15° ticks around the reveal lens; cyanotype wash mottle in the navy ground; bass = pen pressure (line weight);
+//         cyanotype after-print (C read: where the lens has just been, the photo lingers as a fading Prussian-blue sun print, real-time 0.35 s); sheet fold creases
+//  A packing: A = state (held reveal R, frame clock = time mod 8 s, guided-filter confidence, tag -67.5); C reads it back (band (-68,-67]).
+//             HEAD stored the guided colour in A.rgb; nothing else read it. ACES on the blueprint background + hatch only (grid and pen lines are added after the tone-map); the revealed photo stays LDR
 //  Revealed image (unchanged HEAD behaviour, disclosed 2026-11-10): an 80 % blend to a 7x7 depth-guided mean (a·guide+b, ε 0.001), keeping roughly 23 % of the
 //  source's high-frequency energy. With a flat or absent depth map the guided filter degenerates to a plain 7x7 box mean — by design, not guarded.
 // ═══════════════════════════════════════════════════════════════════
@@ -200,7 +202,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let si = floor(sp); let sf = fract(sp); let su = sf * sf * (3.0 - 2.0 * sf);
     let streak = mix(mix(bpHash(si + 17.0), bpHash(si + vec2(18.0, 17.0)), su.x),
                      mix(bpHash(si + vec2(17.0, 18.0)), bpHash(si + vec2(18.0, 18.0)), su.x), su.y);
-    let mottle = 1.0 + 0.30 * (mn - 0.5) + 0.12 * (streak - 0.5);
+    let mottle0 = 1.0 + 0.30 * (mn - 0.5) + 0.12 * (streak - 0.5);
+    // ── Idea 6: sheet fold creases ──
+    // Plan sheets are filed folded: one crease across the middle and two at the vertical thirds.
+    // Each crease is a soft dark furrow in the wash with a lit lip on one side (paper relief),
+    // on the ground only (pre-ACES), so pen lines and hatching ride over it.
+    let foldX = min(abs(uv.x - 0.3333333), abs(uv.x - 0.6666667)) * resolution.x;
+    let foldY = abs(uv.y - 0.5) * resolution.y;
+    let sideX = select(-1.0, 1.0, fract(uv.x * 3.0) < 0.5);
+    let furrow = exp(-foldX * foldX / 6.0) + exp(-foldY * foldY / 6.0);
+    let lip = exp(-(foldX - 3.0) * (foldX - 3.0) / 4.0) * max(sideX, 0.0)
+            + exp(-(foldY - 3.0) * (foldY - 3.0) / 4.0) * step(0.5, uv.y);
+    let mottle = mottle0 * (1.0 - 0.28 * min(furrow, 1.0) + 0.22 * min(lip, 1.0));
     var blueprint = aces(max(vec3(0.054, 0.088, 0.27) * mottle + vec3(0.45, 0.70, 1.0) * (hatch * (0.14 + 0.10 * dark)), vec3<f32>(0.0)));
 
     // Grid Overlay — added AFTER the tone-map so a grid line at default opacity keeps HEAD's
@@ -234,6 +247,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let construct = clamp(max(ring, tick), 0.0, 1.0) * 0.7;
     finalColor = mix(finalColor, vec3<f32>(0.80, 0.88, 1.0), construct);
 
+    // ── Idea 5: cyanotype after-print (THE READ) ──
+    // A blueprint is a sun print. Where the lens has just exposed the photo and moved on, the
+    // sheet keeps a fading Prussian-blue print of it before the navy wash closes over again.
+    // C holds the held reveal R (state, not colour) and a frame clock: R = max(reveal,
+    // R_prev x exp(-dt / 0.35 s)) in REAL time. Only the deficit R - reveal prints, in a
+    // cyanotype palette of the CURRENT guided photo's luma — no history colour is reused, so a
+    // still pointer is exactly HEAD. Zero C / another effect's C (tag outside (-68,-67]) / a
+    // stale clock: R = reveal (frame 1 = HEAD). Gain < 1, R <= 1: bounded.
+    let prevS = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtR = fract((time - prevS.g) / 8.0) * 8.0;
+    let okR = prevS.a <= -67.0 && prevS.a > -68.0 && dtR > 0.0 && dtR <= 0.5;
+    let heldR = max(revealMask, select(0.0, clamp(prevS.r, 0.0, 1.0), okR) * exp(-dtR / 0.35));
+    let after = heldR - revealMask;
+    let printTone = smoothstep(0.08, 0.9, tone);
+    let cyanotype = mix(vec3<f32>(0.03, 0.12, 0.42), vec3<f32>(0.86, 0.92, 1.0), printTone);
+    finalColor = mix(finalColor, cyanotype, clamp(after, 0.0, 1.0) * 0.75);
+
     // Alpha: confidence-modulated blueprint intensity
     let alpha = clamp(mix(0.85, 1.0, confidence * revealMask + (1.0 - revealMask) * 0.5), 0.0, 1.0);
 
@@ -241,5 +272,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(filteredColor, confidence));
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldR, clockNow, confidence, -67.5));
 }

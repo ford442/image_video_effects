@@ -3,12 +3,16 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-19, 2026-11-30
+//  Upgraded: 2026-10-19, 2026-11-30, 2026-12-07
 //  Ideas: geodesic ink on the sector boundary; vertex cusps where q-rays meet the rim;
 //         reflection parity (odd sectors mirror the image); equidistant rings (hyperbolic metric);
 //         true {p,q} polygon net (orthogonal-circle inversion folds, bass thickens it);
-//         reflection-count tile two-colouring (mids deepen it)
-//  A packing: ACES display RGBA
+//         reflection-count tile two-colouring (mids deepen it);
+//         isometry wake of the {p,q} net (edges leave a cooling afterimage along the flow, held in A.a → C);
+//         tile-generation steps (each inversion generation one value step deeper, Circle-Limit diminution)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(net wake) − 1e-4 inside the disk (C.a < 0 is
+//             the validity sentinel: zero C / another effect's C read as no wake); 0.4 outside the disk.
+//             writeTexture alpha unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -20,6 +24,9 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
+const WAKE_DECAY: f32 = 0.88; // per-frame net-wake decay (frame-rate dependent by construction)
+const IDEA_7: f32 = 1.0;
+const IDEA_8: f32 = 1.0;
 
 // Complex number operations
 fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
@@ -342,10 +349,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tintAmt = hyperbolic * edgeDarken * (0.7 + 0.3 * audio.y);
   finalColor = finalColor * mix(vec3<f32>(1.0), tint, tintAmt);
 
+  // Idea 8 — tile-generation steps. Escher's Circle Limit figures shrink generation by generation;
+  // here each inversion generation (the fold count of Idea 5) is one value step deeper and a touch
+  // cooler, so the recursion toward the rim reads as discrete rings of tiles, not one smooth ramp.
+  let gen = min(folds, 6.0) * hyperbolic * IDEA_8;
+  finalColor = finalColor * vec3<f32>(pow(0.9, gen), pow(0.92, gen), pow(0.96, gen));
+
+  // Idea 7 — isometry wake of the {p,q} net (THE READ). The tiling moves by a continuous isometry;
+  // its polygon edges leave a short cooling afterimage along the isometry's own flow lines (which
+  // crowd toward the rim, where hyperbolic motion slows on screen). Last frame's wake is read exactly
+  // from C.a at this texel; only the net carries history, the tiled photo is never blended with C.
+  let histA = textureLoad(dataTextureC, vec2<i32>(coord), 0).a;
+  let prevWake = select(0.0, clamp(-histA, 0.0, 1.0), histA < 0.0);
+  let wake = max(net, WAKE_DECAY * prevWake) * IDEA_7;
+  let wakeTail = max(wake - net, 0.0) * hyperbolic;
+  finalColor = mix(finalColor, vec3<f32>(0.55, 0.68, 0.95) * (0.75 + 0.4 * audio.x), clamp(wakeTail * 0.6, 0.0, 0.6));
+
   let alpha = clamp(sourceColor.a * boundary * 0.7 + ink * 0.35 + cusp * 0.45 + ring * 0.08 + net * 0.3 + 0.12, 0.0, 1.0);
   let display = aces(max(finalColor, vec3<f32>(0.0)));
   let outColor = vec4<f32>(display, alpha);
   textureStore(writeTexture, vec2<i32>(coord), outColor);
-  textureStore(dataTextureA, vec2<i32>(coord), outColor);
+  textureStore(dataTextureA, vec2<i32>(coord), vec4<f32>(display, -wake - 1e-4));
   textureStore(writeDepthTexture, vec2<i32>(coord), vec4<f32>(depth * edgeDarken, 0.0, 0.0, 0.0));
 }

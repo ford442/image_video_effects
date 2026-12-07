@@ -4,10 +4,10 @@
 //  Features: advanced-convolution, rgba32float-exploiting, mouse-driven
 //  Convolution Type: structure-tensor + LIC
 //  Complexity: Very High
-//  Upgraded: 2026-09-08, 2026-11-20, 2026-11-29
-//  Ideas: minor-eigenvector LIC; source-luma tint; coherence-adaptive LIC length (§12.2A structure-tensor orientation); curved streamlines via midpoint re-orientation (§12.2A structure-tensor orientation); brush-fibre noise LIC along the same streamline; flow-aligned DoG contour ink
+//  Upgraded: 2026-09-08, 2026-11-20, 2026-11-29, 2026-12-07
+//  Ideas: minor-eigenvector LIC; source-luma tint; coherence-adaptive LIC length (§12.2A structure-tensor orientation); curved streamlines via midpoint re-orientation (§12.2A structure-tensor orientation); brush-fibre noise LIC along the same streamline; flow-aligned DoG contour ink; IBFV dye advection (last frame's picture carried 1.5 px along the contour tangent); Shi-Tomasi corner pins (lambda2 hot spots)
 //  Floor: pi-periodic orientation hue (no seam on horizontal structure); robust eigenvector; one shared 5x5 luma window for the tensor
-//  A packing: ACES display RGBA
+//  A packing: ACES display RGBA (read back as C by the IBFV dye step; foreign/out-of-range C is ignored)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  RGBA32FLOAT EXPLOITATION:
@@ -304,6 +304,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     finalColor *= 1.0 - 0.7 * ink;
 
     finalColor = acesToneMap(finalColor * (1.0 + mids * 0.2));
+
+    // ── Idea 7: IBFV dye advection (van Wijk image-based flow visualization) ──
+    // LIC's temporal partner: last frame's picture (C, this shader's ACES display RGB) is fetched
+    // 1.5 px upstream and blended in, so streak dye crawls along the streamlines. The step runs along
+    // the CONTOUR tangent (flowDir, signed toward the rotating heading), never across an edge, so a
+    // still photo's edges are not smeared; isotropic patches, inked contours and anything C does not
+    // already resemble (cuts, foreign C, the first frame) are gated out, so it converges in one frame.
+    let crawl = flowDir * select(1.0, -1.0, dot(flowDir, animatedDir) < 0.0);
+    let upstream = clamp(vec2<i32>(floor((uv - crawl * 1.5 * pixelSize) * res)), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+    let dye = textureLoad(dataTextureC, upstream, 0).rgb;
+    let dL = abs(dot(dye - finalColor, vec3<f32>(0.299, 0.587, 0.114)));
+    let dyeOk = all(dye == dye) && all(dye >= vec3<f32>(0.0)) && all(dye <= vec3<f32>(1.0));
+    let dyeK = select(0.0, 0.35, dyeOk) * smoothstep(0.3, 0.7, boostedCoherency) * (1.0 - smoothstep(0.03, 0.1, dL)) * (1.0 - ink);
+    finalColor = mix(finalColor, dye, dyeK);
+
+    // ── Idea 8: Shi-Tomasi corner pins ──
+    // Where BOTH eigenvalues are large there is no single orientation for the streak to follow
+    // (lambda2 = trace * (1 - coherency) / 2 from the tensor already computed). Those corners get
+    // a warm-white pinhead in display space, after the dye, so the pins stay put while dye flows.
+    let lambda2 = o.w * (1.0 - coherency) * 0.5;
+    let pin = smoothstep(0.004, 0.03, lambda2) * (1.0 - smoothstep(0.25, 0.55, coherency));
+    finalColor = mix(finalColor, vec3<f32>(1.0, 0.93, 0.8), 0.55 * pin);
 
     let alpha = clamp(licValue * (0.5 + boostedCoherency * 0.5) * (0.6 + treble * 0.3), 0.0, 1.0);
     let packed = vec4<f32>(finalColor, alpha);

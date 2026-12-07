@@ -1,6 +1,6 @@
 # Coordinator review — cursor/batch-72 (2026-12-07)
 
-SwiftShader proof only. Not real-GPU QA.
+SwiftShader proof only. Not real-GPU QA. This review predates the merge with main; the merged hybrid-sdf-plasma and astral-kaleidoscope-julia retain main's temporal state in A and need fresh visual QA.
 
 | Shader | Card | Ideas in the WGSL | Params | Packing | Naga | Verdict |
 |---|---|---|---|---|---|---|

@@ -2,7 +2,7 @@
   "id": "audio-voronoi-gabor",
   "name": "Audio Voronoi Gabor",
   "url": "shaders/audio-voronoi-gabor.wgsl",
-  "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane.",
+  "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane. A treble-flashed cell now fades out like a phosphor, cooling from white to blue, instead of cutting off, and small beads sit where three cell walls meet.",
   "features": [
     "audio-reactive",
     "voronoi",
@@ -12,7 +12,8 @@
     "depth-aware",
     "randomization-safe",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

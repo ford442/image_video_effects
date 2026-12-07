@@ -5,8 +5,9 @@
 //  Complexity: Very High
 //  Chunks From: astral-kaleidoscope.wgsl, spec-quaternion-julia.wgsl
 //  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
-//  Ideas: photo-mapped Schlick reflection on the Julia surface; mirror-gap seam (dark line + bevel at the fold seams); quaternion w-slice; skim filament; mirror catchlight beside the bevel; exterior dust on the skim
-//  A packing: raw colour + alpha in A (no reader), ACES on writeTexture
+//  Ideas: photo-mapped Schlick reflection on the Julia surface; mirror-gap seam (dark line + bevel at the fold seams); quaternion w-slice; skim filament; mirror catchlight beside the bevel; exterior dust on the skim; filament afterglow (C read); reflection-order dimming
+//  A packing: A = state, not colour: (held filament glow G 0..1, frame clock = time mod 8 s, 0, tag -76.5 in (-77,-76]);
+//             C reads it back (Idea 5). writeTexture = ACES display RGB + alpha (unchanged); depth pass-through
 //  Created: 2026-04-18
 //  By: Agent CB-16 — Generative & Cosmic Enhancer
 // ═══════════════════════════════════════════════════════════════════
@@ -86,6 +87,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     a = a + rotation + spiral;
 
     let segmentAngle = 2.0 * PI / segments;
+    // ── Idea 6: reflection-order dimming. Wedge k of the fan is seen after k mirror reflections (counting
+    // the shorter way round from the primary wedge); every front-surface mirror returns ~96% with a faint
+    // green-glass cast, so the image dims and greens sector by sector: R^n, not a path absorption.
+    let wedgeRaw = floor(a / segmentAngle);
+    let wedge = wedgeRaw - segments * floor(wedgeRaw / segments);
+    let reflOrder = min(wedge, segments - wedge);
+    let mirrorLoss = pow(vec3<f32>(0.955, 0.975, 0.96), vec3<f32>(reflOrder));
     a = a - segmentAngle * floor(a / segmentAngle);
     if (a < 0.0) { a = a + segmentAngle; }
     if (a > segmentAngle * 0.5) { a = segmentAngle - a; }
@@ -154,6 +162,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     var col = vec3<f32>(0.0);
     var alpha = 0.0;
+    var glowNow = 0.0;   // Idea 5: filament glow at this pixel now (0..1)
 
     if (hit) {
         let p = ro + rd * t_dist;
@@ -181,6 +190,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let schlick = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
         col = col + envPhoto * schlick * 0.8;
         alpha = 1.0;
+        glowNow = 0.6 + 0.4 * clamp(spec, 0.0, 1.0);
     } else {
         let bgUV = uv + vec2<f32>(sin(time * 0.1 + uv.y * 3.0), cos(time * 0.1 + uv.x * 3.0)) * 0.02;
         col = textureSampleLevel(readTexture, u_sampler, bgUV, 0.0).rgb * 0.3;
@@ -195,6 +205,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         );
         col = col + filament * skim * (0.9 + audio.z * 0.45);
         alpha = max(0.5, skim);
+        glowNow = skim;
     }
 
     // ═══ Chromatic Separation on Kaleidoscope Edges ═══
@@ -215,6 +226,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let seamGap = 1.0 - smoothstep(0.0, gapW, seamDist);
     let seamBevel = smoothstep(gapW, gapW * 2.0, seamDist) * (1.0 - smoothstep(gapW * 2.0, gapW * 3.5, seamDist));
     col = col * (1.0 - 0.6 * seamGap) + vec3<f32>(0.08) * seamBevel;
+    col = col * mirrorLoss;
 
     // ── Idea 3: mirror catchlight. A thin line just outside the bevel, tinted
     // by the photo. The dark gap above is unchanged. Mids brighten it.
@@ -229,13 +241,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mote = step(0.972, moteH) * exp(-max(minD, 0.0) * 6.0);
     col = col + vec3<f32>(0.95, 0.92, 1.0) * mote;
 
-    let display = toneMapACES(col);
-    let luma = dot(display, vec3<f32>(0.299, 0.587, 0.114));
+    let display0 = toneMapACES(col);
+
+    // ── Idea 5: filament afterglow (THE READ). The Julia surface and its skim filaments glow; the mirrors
+    // turn, the camera orbits and the set morphs, so lit filaments sweep across the frame. Like a glow-
+    // discharge filament, a lit filament that moves off a pixel keeps a short afterglow. C holds the held
+    // glow G at this texel (A = (G, clock, 0, -76.5)); G = max(now, G_prev * exp(-dt / 0.25 s)) in REAL
+    // time (dt from the clock). Only the deficit G - now glows, in the filament hue, in display space after
+    // ACES, on writeTexture only. Zero / foreign C (tag outside (-77,-76]) or a stale clock: G = now, no
+    // trail, no fade-in. A still frame has no deficit. Gain < 1: bounded.
+    let prevG = textureLoad(dataTextureC, coord, 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtG = fract((time - prevG.g) / 8.0) * 8.0;
+    let gOk = prevG.a <= -76.0 && prevG.a > -77.0 && dtG <= 0.5;
+    let gHeld = max(glowNow, select(0.0, clamp(prevG.r, 0.0, 1.0), gOk) * exp(-dtG / 0.25));
+    let after = smoothstep(0.02, 0.35, gHeld - glowNow);
+    let afterHue = 0.15 + time * 0.05 * colorCycles;
+    let afterCol = vec3<f32>(
+        0.5 + 0.5 * cos(6.28318 * (afterHue + 0.0)),
+        0.5 + 0.5 * cos(6.28318 * (afterHue + 0.33)),
+        0.5 + 0.5 * cos(6.28318 * (afterHue + 0.67))
+    );
+    let display = min(display0 + afterCol * after * 0.6 * mirrorLoss, vec3<f32>(1.0));
+    let luma = dot(display0, vec3<f32>(0.299, 0.587, 0.114));
     let finalAlpha = mix(0.7, 1.0, luma) * alpha;
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
     textureStore(writeTexture, coord, vec4<f32>(display, finalAlpha));
-    textureStore(dataTextureA, coord, vec4<f32>(col, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(gHeld, clockNow, 0.0, -76.5));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

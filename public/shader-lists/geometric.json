@@ -121,7 +121,7 @@
     "name": "Crystal Mosaic",
     "category": "geometric",
     "url": "shaders/crystal-mosaic.wgsl",
-    "description": "Image broken into triangular mosaic tiles that rotate based on mouse proximity. Enhanced with crystal Fresnel refraction lighting, caustics projection, rim lighting on tile edges, subsurface scattering glow, light attenuation, and chromatic aberration at tile boundaries. Each tessera sits at its own slope, so whole pieces (some warming to gold leaf) catch the cursor lamp as it passes, and tesserae that straddle a sharp edge of the picture are split along it by a thin grout joint.",
+    "description": "Image broken into triangular mosaic tiles that rotate based on mouse proximity. Enhanced with crystal Fresnel refraction lighting, caustics projection, rim lighting on tile edges, subsurface scattering glow, light attenuation, and chromatic aberration at tile boundaries. Each tessera sits at its own slope, so whole pieces (some warming to gold leaf) catch the cursor lamp as it passes, and tesserae that straddle a sharp edge of the picture are split along it by a thin grout joint. As the lamp sweeps on, the tesserae it flashed keep a fading glint, and the raised lead came casts short shadows on the side of each piece away from the lamp.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -133,7 +133,8 @@
       "rim-lighting",
       "subsurface-scattering",
       "light-attenuation",
-      "Fresnel-reflections"
+      "Fresnel-reflections",
+      "temporal"
     ],
     "params": [
       {
@@ -367,7 +368,7 @@
     "id": "hyperbolic-dreamweaver",
     "name": "Hyperbolic Dreamweaver",
     "url": "shaders/hyperbolic-dreamweaver.wgsl",
-    "description": "Infinite non-Euclidean Poincaré disk tilings weaving the image through psychedelic Möbius transformations, depth-aware curvature, chromatic aberration, and glowing symmetry lines. The pointer drags the hyperbolic plane (a Möbius automorphism re-centres the disk on it); clicks send geodesic ripple fronts that slow toward the rim and buckle the weave.",
+    "description": "Infinite non-Euclidean Poincaré disk tilings weaving the image through psychedelic Möbius transformations, depth-aware curvature, chromatic aberration, and glowing symmetry lines. The pointer drags the hyperbolic plane (a Möbius automorphism re-centres the disk on it); clicks send geodesic ripple fronts that slow toward the rim and buckle the weave. Threads that slide away leave a pale violet afterglow, and the disk's circle at infinity glows as a thin limb.",
     "params": [
       {
         "name": "Tile Count",
@@ -411,7 +412,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -759,7 +761,7 @@
     "id": "spec-hypercube-projection",
     "name": "Hypercube Projection",
     "url": "shaders/spec-hypercube-projection.wgsl",
-    "description": "Animated 4D tesseract projected into 2D using double rotation in XW and YZ planes. 32 edges are rendered with depth-based glow and input image texture-mapped onto faces.",
+    "description": "Animated 4D tesseract projected into 2D using double rotation in XW and YZ planes. 32 edges are rendered with depth-based glow and input image texture-mapped onto faces. As it turns, the wireframe leaves fading green phosphor ghosts of its edges like a vector scope, and small warm beads slide along the edges where they cross the w = 0 slice.",
     "tags": [
       "hypercube",
       "tesseract",
@@ -774,7 +776,8 @@
       "mouse-driven",
       "geometric",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

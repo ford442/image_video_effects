@@ -5,10 +5,10 @@
 //            fbm-trail-jitter, chromatic-trail-separation,
 //            mouse-driven-zoom-focus, noise-warp, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29
-//  Ideas: nested monitor bezels; recursion hue drift; field lag; feedback-camera falloff; keystone camera tilt (projective warp); auto-exposure loop gain; rolling shutter along the rotation; interlace gap on the older field
+//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29, 2026-12-07
+//  Ideas: nested monitor bezels; recursion hue drift; field lag; feedback-camera falloff; keystone camera tilt (projective warp); auto-exposure loop gain; rolling shutter along the rotation; interlace gap on the older field; monitor phosphor persistence; refresh hum bar
 //  Rescue (2026-11-22): clock-ring / spectral phase no longer multiplies session time by audio (bounded phase offset instead). ACES grades the live photo once as it enters (including the exposure meter's source taps). The persisted tunnel is not graded again — the ring copies presented color.
-//  A packing: display RGBA
+//  A packing: display RGB (phosphor state: shown colour incl. afterglow), A.a = -52 - 0.99*alpha (validity band (-53,-52])
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -34,6 +34,7 @@
 @group(0) @binding(13) var historyTexture: texture_2d_array<f32>;
 
 const PI: f32 = 3.14159265358979323846;
+const HUM_RATE: f32 = 0.11;
 
 // Live photo only. The tunnel is previous presented color and must not be graded again.
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -225,6 +226,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // a dark gap, not only as a one-age time offset.
   let olderField = select(0.0, 1.0, (global_id.y & 1u) == 0u);
   histWarp = histWarp * (1.0 - olderField * 0.14);
+  // ── Idea 10: refresh hum bar ────────────────────────────────────
+  // The camera's frame rate and the filmed monitor's refresh never quite match, so a dark
+  // soft bar rolls slowly up the filmed screen. It lives in the MONITOR's rows (the warped
+  // coordinate), so every nested copy shows the bar where it was when that copy was filmed:
+  // the tunnel carries a staircase of bars. Darken-only (loop gain only drops); real-time roll.
+  let barD = warpedRaw.y - fract(0.3 - time * HUM_RATE);
+  let barW = barD - round(barD);
+  let humBar = exp(-(barW * barW) / 0.016);
+  histWarp = histWarp * (1.0 - 0.35 * humBar);
 
   // Blend: weighted history + current
   var output = mix(histWarp * persistence, current.rgb, blendAmt);
@@ -260,7 +270,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let spectral = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.094, 4.188) + clockRings * 3.0 + time * 0.8 + mids * 2.0);
 
     let finalRGB = finalOut.rgb + spectral * (abs(clockRings) * 0.1 + clickFront * 0.25);
-    textureStore(writeTexture, coord, vec4<f32>(finalRGB, finalOut.a));
+    // ── Idea 9: monitor phosphor persistence ──────────────────────────
+    // The filmed monitor is a CRT: its phosphors keep glowing after the beam moves on, red
+    // (P22 europium) longest, blue shortest. C is last frame's SHOWN colour at this exact
+    // pixel (the ring is the warped camera lag; this is the screen's own, unwarped). Only bright
+    // strokes leave afterglow, and only where the new frame is darker (max), so a still frame
+    // is untouched. Per-frame decay (open call). A tagged band rejects zero / foreign C.
+    let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1)), 0);
+    let phosphorOk = select(0.0, 1.0, prevC.a <= -52.0 && prevC.a > -53.0);
+    let held = clamp(prevC.rgb, vec3<f32>(0.0), vec3<f32>(1.5)) * vec3<f32>(0.94, 0.9, 0.8);
+    let glowGate = smoothstep(0.3, 0.65, rgbToLuma(prevC.rgb)) * phosphorOk;
+    let shown = max(finalRGB, mix(finalRGB, held, glowGate));
+    textureStore(writeTexture, coord, vec4<f32>(shown, finalOut.a));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(finalRGB, finalOut.a));
+  textureStore(dataTextureA, coord, vec4<f32>(shown, -52.0 - 0.99 * finalOut.a));
 }

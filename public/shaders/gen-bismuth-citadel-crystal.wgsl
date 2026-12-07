@@ -6,9 +6,10 @@
 //  Chunks From: gen-bismuth-crystal-citadel.wgsl, alpha-crystal-growth-phase.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-20 — Generative Nature Enhancer
-//  Upgraded: 2026-11-01
-//  Ideas: terrace-indexed thin-film oxide (§12.2F); SDF curvature edge wear (§12.2E); kaleidoscope wedge index as oxide zoning (§12.2E)
-//  A packing: ACES display RGBA (alpha = metal coverage / fresnel)
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: terrace-indexed thin-film oxide (§12.2F); SDF curvature edge wear (§12.2E); kaleidoscope wedge index as oxide zoning (§12.2E); torch tempering (C read: the cursor-aimed torch heat-tints the faces it plays over — exposure held per surface point through exact camera reprojection, decaying in real time, thickens the oxide film so a tempered band trails below the torch); hopper growth striations (fine growth lines across each tread)
+//  A packing: writeTexture = ACES display RGBA (alpha = metal coverage / fresnel); A (HEAD never wrote it) = (tempering exposure E 0..1,
+//             frame time, ray distance t, tag -51.5); C read back AS that state (band (-52,-51] = ours)
 // ═══════════════════════════════════════════════════════════════════
 //  Endless bismuth crystal canyon where terrace surfaces exhibit
 //  dendritic crystal growth patterns from phase-field simulation.
@@ -171,6 +172,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = vec3<f32>(0.02, 0.02, 0.03);
     col += vec3<f32>(0.05, 0.08, 0.12) * max(0.0, rd.y);
     var alpha = 1.0;
+    var temper = 0.0;   // Idea 4: tempering exposure of this hit, 0..1
     if (t < maxDist) {
         var p = ro + rd * t;
         let n = calcNormal(p);
@@ -209,6 +211,39 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         else if (h6 < 5.0) { crystalColor = vec3(x, 0.3, c); }
         else { crystalColor = vec3(c, 0.3, x); }
 
+        // ── Idea 4: torch tempering (THE READ) ───────────────────────
+        // Bismuth (like steel) is coloured by heat-tinting in air: the hotter and longer a face is held,
+        // the thicker its oxide film grows, stepping through the interference colours. The cursor becomes a
+        // torch playing over the faces. Each surface point's exposure E is
+        // last frame's E at the same WORLD point: the hit is reprojected exactly through last frame's
+        // camera (only ro.y moves, by 2*speed*dt; dt from the frame time kept in A.g), so it is frame-rate
+        // independent; a ray-distance mismatch (A.b) drops disoccluded history. E decays in real time
+        // (tau 3 s) and is clamped to 1. A zero C / another effect's C (tag outside (-52,-51]) reads E = 0.
+        // last frame's time is the same in every texel: read it once from texel (0,0)
+        let clock = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+        var tPrevTime = u.config.x;   // no valid history -> dt = 0, nothing accumulates from C
+        var ePrev = 0.0;
+        if (clock.a < -51.0 && clock.a > -52.0 && clock.g <= u.config.x) {
+            tPrevTime = clock.g;
+            let roPrev = vec3<f32>(0.0, clock.g * speed * 2.0, -5.0);
+            let relP = p - roPrev;
+            let zP = dot(relP, ww);
+            if (zP > 0.05) {
+                let uvP = vec2<f32>(dot(relP, uu), dot(relP, vv)) * 1.5 / zP;
+                let pixP = clamp(vec2<i32>(floor((uvP * dims.y + dims) * 0.5 + 0.5)), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
+                let hist = textureLoad(dataTextureC, pixP, 0);
+                let dExp = length(relP);
+                if (hist.a < -51.0 && hist.a > -52.0 && abs(hist.b - dExp) < 0.04 * dExp + 0.03) { ePrev = hist.r; }
+            }
+        }
+        let dtT = clamp(u.config.x - tPrevTime, 0.0, 0.25);   // first frame / foreign C: dt = 0
+        // The torch is aimed by the cursor: its flame lies along the cursor's view ray (generative storage is
+        // Y-up, the cursor is top-origin, hence 1 - my). Hover warms gently, a held button plays it hot.
+        let cursorUv = vec2<f32>((mouse01.x * 2.0 - 1.0) * dims.x / dims.y, 1.0 - mouse01.y * 2.0);
+        let dTorch = uv - cursorUv;
+        let torchHeat = exp(-dot(dTorch, dTorch) / 0.035) * max(dot(n, -rd), 0.0) * (0.35 + 0.65 * step(0.5, u.zoom_config.w));
+        temper = clamp(ePrev * exp(-dtT / 3.0) + torchHeat * dtT * 1.6, 0.0, 1.0);
+
         // Fold data for the oxide zoning (re-derived at the hit point, same fold as map()).
         let fo = foldSpace(p);
         let stepCell = floor(fo.p / stepSize);
@@ -224,7 +259,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let filmSpread = mix(0.35, 1.0, iridescence);
         // film also thins toward each tread's lip (hopper growth gradient)
         let treadLip = length(fract(fo.p / stepSize) - vec3<f32>(0.5));
-        let filmNm = 190.0 + terraceId * 330.0 * filmSpread + wedgeZone + 110.0 * treadLip + 28.0 * sin(interferenceOffset * 6.28318 + fresnel * iridescence * 3.0);
+        let filmNm = 190.0 + terraceId * 330.0 * filmSpread + wedgeZone + 110.0 * treadLip + 28.0 * sin(interferenceOffset * 6.28318 + fresnel * iridescence * 3.0)
+                   + 260.0 * temper;   // Idea 4: tempered faces grow a thicker film
         let iridColor = thinFilm(ndotv, filmNm, 2.0);
 
         // ── Idea 2: SDF curvature edge wear (§12.2E). Laplacian of the existing map():
@@ -241,7 +277,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let F0_bismuth = vec3<f32>(0.75, 0.8, 0.85);
         let metalFresnel = fresnelMetal(ndotv, F0_bismuth * metallic);
         var litColor = baseColor * (dif * 0.7 + dif_mouse * 0.5 + 0.2);
-        let oxide = iridColor * (1.0 - 0.55 * crevice);
+        // ── Idea 5: hopper growth striations. Bismuth hopper treads carry fine parallel growth lines:
+        // thin darker bands at 1/8 of the tread pitch on the oxide, faded out once a band period drops
+        // under ~8 pixels (pixel footprint ~ t * 2 / (dims.y * 1.5)) so they never alias into scanlines.
+        let stri = abs(fract(fo.p.y * 8.0 / stepSize) - 0.5);
+        let striPeriodPx = (stepSize * 0.125) * dims.y * 0.75 / max(t, 1e-3);
+        let striLine = (1.0 - smoothstep(0.06, 0.16, stri)) * smoothstep(5.0, 10.0, striPeriodPx) * (1.0 - wear);
+        let oxide = iridColor * (1.0 - 0.55 * crevice) * (1.0 - 0.22 * striLine);
         let silver = vec3<f32>(0.86, 0.88, 0.92) * (0.35 + 0.65 * dif);
         litColor += oxide * (0.2 + 0.8 * fresnel) * oxidePurity * 1.4;
         litColor = mix(litColor, silver, wear * (0.35 + 0.5 * metallic));
@@ -264,5 +306,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col *= 1.0 - 0.3 * length(uv);
     col = acesToneMap(max(col, vec3<f32>(0.0)));
     textureStore(writeTexture, vec2<i32>(id.xy), vec4<f32>(col, alpha));
+    textureStore(dataTextureA, vec2<i32>(id.xy), vec4<f32>(temper, u.config.x, t, -51.5));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(t / maxDist, 0.0, 0.0, 0.0));
 }

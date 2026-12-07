@@ -1,7 +1,7 @@
 {
   "id": "gen-acoustic-obsidian-resonator",
   "name": "Acoustic Obsidian Resonator",
-  "description": "A towering, crystalline obsidian structure that breathes and fractures in perfect synchronization with unseen acoustic frequencies, revealing molten golden cores. Glossy glass, conchoidal scars, gold sheen. Every cavity holds a molten bead that glows with black-body colour through the openings (bass heats and swells it), and gold dust gathers into Chladni resonance figures on the faces.",
+  "description": "A towering, crystalline obsidian structure that breathes and fractures in perfect synchronization with unseen acoustic frequencies, revealing molten golden cores. Glossy glass, conchoidal scars, gold sheen. Every cavity holds a molten bead that glows with black-body colour through the openings (bass heats and swells it), and gold dust gathers into Chladni resonance figures on the faces. After a bass hit the gold and the melt keep ringing and cool red as the resonator's energy decays, and white snowflake spherulites dot the glass.",
   "category": "generative",
   "url": "/shaders/gen-acoustic-obsidian-resonator.wgsl",
   "workgroup_size": [16, 16, 1],
@@ -49,7 +49,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

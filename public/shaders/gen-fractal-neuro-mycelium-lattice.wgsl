@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
-//  Ideas: synaptic bouton halo — soft inverse-square scatter integrated along the march from the node distance map() already returns (§12.2F); helical nerve-bundle twist of the lattice along the flight axis (§12.2E additive domain twist); myelin beading (sheath segments with dark node-of-Ranvier gaps banded along the lattice); refractory tail (teal after-glow trailing each runner, then a dim hyperpolarised gap); kept: action-potential runners along Voronoi edges; synapse flash at nodes; saltatory conduction (the spike regenerates node of Ranvier to node, a whole internode sharing one phase, and flashes in each gap); anastomosis knots (fibres swell where Voronoi edges fuse and discharge amber on their own beat)
-//  A packing: ACES display RGBA (C unused)
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29, 2026-12-07
+//  Ideas: synaptic bouton halo — soft inverse-square scatter integrated along the march from the node distance map() already returns (§12.2F); helical nerve-bundle twist of the lattice along the flight axis (§12.2E additive domain twist); myelin beading (sheath segments with dark node-of-Ranvier gaps banded along the lattice); refractory tail (teal after-glow trailing each runner, then a dim hyperpolarised gap); kept: action-potential runners along Voronoi edges; synapse flash at nodes; saltatory conduction (the spike regenerates node of Ranvier to node, a whole internode sharing one phase, and flashes in each gap); anastomosis knots (fibres swell where Voronoi edges fuse and discharge amber on their own beat); looming spike afterglow (C read at the flight-advected coord, emissive hues held with per-channel lag, §12.9I); volley field-potential haze (extracellular glow swept along the bundle by the conduction clock)
+//  A packing: ACES display RGBA (C read back as display colour for the looming afterglow)
 //  HEAD fixes: camera flew along an integer-lattice line through the node spheres (inside a sphere ~30% of the time -> flat frame)
 //  Rescue 2026-11-29: Voronoi walls (a closed foam, flat cyan wash) -> fibres on the true Voronoi edges; runner/bead
 //  phase used wall distance (constant on a surface) -> coordinate along the edge; generative present shows storage row 0
@@ -215,6 +215,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var dS = 0.0;
     var accum = 0.0;
     var halo = 0.0;
+    var volley = 0.0;
+    // Idea (2026-12-07) volley clock: same constant-rate conduction clock as the runners
+    let volleyClock = u.config.x * (0.45 + u.zoom_params.y * 0.9) + bass * 0.4;
     var p = ro;
 
     // Past about a dozen cells the lattice is sub-pixel grain; fog it out there.
@@ -229,6 +232,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         dS = map_res.d;
         att = exp(-dO * lat * 0.4);
         accum += smoothstep(0.12, 0.0, map_res.edge) * 0.025 * att * lens;
+        // ── Idea (2026-12-07): volley field-potential haze. A compound action potential
+        // sweeping along the bundle shows as a faint extracellular glow round the fibres:
+        // proximity to a fibre × a broad volley front travelling down the flight axis.
+        let vPh = fract(p.z * lat * 0.11 + volleyClock * 0.5);
+        let vq = clamp(1.0 - (vPh - 0.5) * (vPh - 0.5) * 18.0, 0.0, 1.0);
+        let vFront = vq * vq;   // polynomial bump: no transcendental per march step
+        volley += smoothstep(0.25, 0.04, map_res.edge) * vFront * 0.012 * att * lens;
         // ── Idea (2026-10-25): synaptic bouton halo (§12.2F soft inverse-square).
         // map_res.node is the distance to the nearest node in lattice units;
         // integrate r0²/(z²+r0²) weighted by the step so the halo is step-size
@@ -336,8 +346,22 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     col += vec3<f32>(0.1, 0.4, 0.9) * accum * u.zoom_params.z * 0.5;
     col += vec3<f32>(1.0, 0.8, 0.45) * halo * u.zoom_params.z * 0.06 * (1.0 + bass * audioReact * 0.5);
+    col += vec3<f32>(0.1, 0.75, 0.5) * volley * u.zoom_params.z * (0.6 + mids * audioReact * 0.4);
 
-    let display = acesToneMap(col);
+    var display = acesToneMap(col);
+    // ── Idea (2026-12-07): looming spike afterglow (THE READ, §12.9I per-channel lag).
+    // Flying forward, the lattice looms out of the vanishing point (screen centre): what is at
+    // this pixel now sat nearer the centre last frame. Read C there and hold only its bright
+    // emissive part (green flashes, amber knots, yellow synapses; blue fibres and foreign
+    // colours are rejected), so each firing leaves a short streak outward along the flight.
+    // Display space, gain < 1 per channel, max() never darkens; FlowSpeed 0 → no streak.
+    let loom = clamp(u.zoom_params.y * 0.024, 0.0, 0.05);
+    let ctr = resolution * 0.5;
+    let srcPx = clamp(ctr + (fragCoord - ctr) * (1.0 - loom), vec2<f32>(0.0), resolution - 1.0);
+    let prev = textureLoad(dataTextureC, vec2<i32>(srcPx), 0).rgb;
+    let emissive = smoothstep(0.04, 0.16, max(prev.g, prev.r) - prev.b)
+        * smoothstep(0.3, 0.55, max(prev.r, prev.g));
+    display = max(display, prev * vec3<f32>(0.86, 0.9, 0.7) * emissive);
     let alpha = clamp(
         select(0.04, 0.55 * (1.0 - smoothstep(0.35 * maxDist, maxDist, dO)) + 0.1, hit)
             + (runner * 0.2 + flash * 0.3) + synapse * 0.4 + accum * 0.5,

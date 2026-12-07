@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-14, 2026-10-27, 2026-11-29
-//  Ideas: sinking-column crust shadows; plume-heated fracture seams; tangent-cylinder stagnation belt; seismic afterslip
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-09-14, 2026-10-27, 2026-11-29, 2026-12-07
+//  Ideas: sinking-column crust shadows; plume-heated fracture seams; tangent-cylinder stagnation belt; seismic afterslip; quench cooling of re-sealed cracks; geodynamo dipole field lines
+//  A packing: ACES display RGB in A (no quench glow), A.a = -53 - 0.99*H (held crack heat, validity band (-54,-53])
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -210,6 +210,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let crackNoise = noise2(sUV * 20.0 + vec2<f32>(0.0, t * 0.02));
   let crack = smoothstep(crustThick, 0.0, crackNoise) * (1.0 - smoothstep(0.0, 0.05, plume));
   let crackGlow = crack * (treble + quake) * vec3<f32>(1.0, 0.3, 0.05) * 2.0;
+  // Fresh melt exposed this frame: bass-pumped plume heads plus torn cracks (held in A.a, Idea 5).
+  let crackHeat = clamp(plume * (1.0 + bass * 0.8) * 0.6 + crack * (treble + quake) * 0.7, 0.0, 1.0) * onSphere;
   moltenCol = mix(moltenCol, moltenCol + crackGlow, crack * 0.5);
 
   // Coronae over plume heads (stereographic coords → circular features)
@@ -238,6 +240,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Apply sphere mask (outside = space black)
   var col = moltenCol * onSphere;
 
+  // ── Idea 6: geodynamo dipole field lines ────────────────────────
+  // The convecting core is a dynamo. Outside the limb, faint magnetic shells of a dipole
+  // tilted ~10 degrees from the spin (y) axis: r = R * L * sin^2(theta). Shells are log-spaced in L;
+  // the line width comes from the analytic gradient of log L, so lines stay ~1.5 px thin.
+  if (r > sphereR) {
+    let mp = vec2<f32>(0.985 * p.x - 0.174 * p.y, 0.174 * p.x + 0.985 * p.y);
+    let mx = max(abs(mp.x), 1e-4);
+    let logL = 3.0 * log(r) - 2.0 * log(mx) - log(sphereR);
+    let gradL = length(3.0 * p / (r * r) - 2.0 * vec2<f32>(0.985, -0.174) / mp.x);
+    let pxW = gradL * 2.0 / max(u.config.w, 1.0);
+    let shell = (logL - 0.26) / 0.24;
+    let sIdx = clamp(round(shell), 0.0, 4.0);
+    let dl = (shell - sIdx) * 0.24;
+    let line = exp(-(dl * dl) / (2.0 * pxW * pxW * 1.2));
+    let fieldFade = exp(-(r - sphereR) * 1.4) * smoothstep(sphereR, sphereR + 0.04, r);
+    col += vec3<f32>(0.55, 0.38, 0.95) * line * fieldFade * (0.14 + mids * 0.14);
+  }
+
   // Atmospheric rim glow
   let rim = smoothstep(sphereR - 0.05, sphereR + 0.0, r) * smoothstep(sphereR + 0.12, sphereR - 0.0, r);
   col += vec3<f32>(0.9, 0.3, 0.1) * rim * (1.0 + bass * 0.4);
@@ -254,8 +274,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Alpha = sphere coverage weighted by incandescence, plus limb glow halo
   let alpha = clamp(onSphere * (0.7 + 0.3 * luma) + rim * luma * 0.8, 0.0, 1.0);
 
-  let finalColor = vec4<f32>(col, alpha);
-  textureStore(writeTexture,      coord, finalColor);
+  // ── Idea 5: quench cooling of re-sealed cracks ──────────────────
+  // A bass surge swells the plume heads, a treble hit or a P-wave front tears the cracks; when
+  // the drive drops the exposed melt does not vanish, it quenches: orange, deep red, crust.
+  // H (held crack heat) rides in A.a; only the deficit H - heatNow is drawn, in display
+  // space, to writeTexture only (A.rgb stays clean). Same pixel: the disc is static unless the
+  // pointer is held. Per-frame decay (open call). Zero / foreign C (outside the band) -> no hold.
+  var heldHeat = crackHeat;
+  if ((crack > 0.002 || plume > 0.0) && onSphere > 0.0) {
+    let prevA = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0).a;
+    let prevH = select(0.0, clamp((-53.0 - prevA) / 0.99, 0.0, 1.0), prevA <= -53.0 && prevA > -54.0);
+    heldHeat = max(crackHeat, prevH * 0.93);
+  }
+  let quench = heldHeat - crackHeat;
+  let quenchTint = mix(vec3<f32>(0.55, 0.06, 0.02), vec3<f32>(1.0, 0.42, 0.08), quench);
+  let shown = min(col + quenchTint * quench * 0.75, vec3<f32>(1.0));
+
+  textureStore(writeTexture,      coord, vec4<f32>(shown, alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA,      coord, finalColor);
+  textureStore(dataTextureA,      coord, vec4<f32>(col, -53.0 - 0.99 * heldHeat));
 }

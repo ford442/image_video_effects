@@ -2,6 +2,8 @@
 
 Cards written before the WGSL edits. Every file already has named ideas from 2026-12-06: those stay. This pass adds two artifacts of the thing the shader already is. No shared spring, shockwave, or palette. No saturated row (Cauchy, Beer–Lambert, Fresnel, orbit trap, thin-film, step AO, curvature, domain twist, inverse-square, flare ghosts).
 
+These cards describe the batch before merging main; main's later temporal-state packing for hybrid-sdf-plasma and astral-kaleidoscope-julia is retained in the merged shaders.
+
 The request grouped five files as ACES and five as plasma. That is a floor check, not the upgrade.
 
 - ACES group: nebulous-dream and alucinate already ACES `writeTexture` only (history / reaction field stay pre-ACES). fluid-grid-rgba-fluid stays display-referred (clamped photo grade). spectrogram-displace-pass1 does not tone-map: pass 2 already ACES the composite, and A is the raw field. hybrid-sdf-plasma stays display-referred so the posterized black is not lifted. No ACES is added to those three.

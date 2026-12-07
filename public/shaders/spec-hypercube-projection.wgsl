@@ -2,11 +2,14 @@
 //  spec-hypercube-projection
 //  Category: geometric
 //  Features: 4D, hypercube, tesseract, projection, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-10, 2026-11-29
+//  Upgraded: 2026-11-10, 2026-11-29, 2026-12-07
 //  Ideas: W-silhouette on inner-cube edges; photo sampled at closest-edge h;
 //         24 projected square faces stacked as glass; perspective vertex nodes;
-//         W-parallax refraction through faces; far-cell dash; pane crease
-//  A packing: ACES display RGBA
+//         W-parallax refraction through faces; far-cell dash; pane crease;
+//         vector-scope phosphor trails (C read: the rotating wireframe leaves fading
+//         green phosphor ghosts of its edges, real-time 0.12 s); w = 0 cross-section beads
+//  A packing: A = state, not colour: (held edge intensity G, frame clock = time mod 8 s, 0, tag -66.5);
+//             C reads it back (band (-67,-66]). writeTexture = ACES display RGBA (alpha = coverage), unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -125,6 +128,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var wEdge = 0.0;
     var edgeA = vec2<f32>(0.0);
     var edgeB = vec2<f32>(0.0);
+    var edgeWA = 0.0;
+    var edgeWB = 0.0;
 
     for (var i = 0; i < 16; i = i + 1) {
         for (var j = i + 1; j < 16; j = j + 1) {
@@ -144,6 +149,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                     wEdge = step(0.1, diff.w);
                     edgeA = verts2D[i];
                     edgeB = verts2D[j];
+                    edgeWA = depths[i];
+                    edgeWB = depths[j];
                 }
             }
         }
@@ -233,14 +240,48 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     outColor = outColor + mix(edgeColor, edgePhoto, 0.55) * glow * depthFade * 2.0 * (1.0 + bass * 0.2);
 
     outColor = outColor + vec3<f32>(1.0, 0.97, 0.9) * nodeGlow * 1.8;
+
+    // ── Idea 4: w = 0 cross-section beads ──────────────────────────
+    // A 3D observer only ever sees the tesseract's slice by the hyperplane w = 0:
+    // a point on every edge whose w changes sign. Along the nearest edge
+    // w(h) = mix(wA, wB, h); its root h* gets a small warm bead, sized like an
+    // edge, that slides along the wire as the cube turns through w.
+    if (edgeWA * edgeWB < 0.0) {
+        let hRoot = edgeWA / (edgeWA - edgeWB);
+        let dB = length(screenUV - mix(edgeA, edgeB, hRoot));
+        let rB = edgeGlow * 2.4;
+        outColor = outColor + vec3<f32>(1.0, 0.82, 0.45) * exp(-dB * dB / (rB * rB)) * 1.3;
+    }
     let creaseMask = exp(-crease * crease / max(edgeGlow * edgeGlow * 6.0, 1e-8));
     outColor = outColor * (1.0 - creaseMask * smoothstep(0.0, 0.6, faceOpacity) * 0.85);
 
     let alpha = clamp(src.a * 0.35 + glow * depthFade + faceFill * 0.4 + nodeGlow * 0.5, 0.0, 1.0);
     let out4 = vec4<f32>(acesToneMap(outColor), alpha);
 
-    textureStore(writeTexture, gid.xy, out4);
-    textureStore(dataTextureA, gid.xy, out4);
+    // ── Idea 3: vector-scope phosphor trails (THE READ) ────────────
+    // Drawn on a vector display, the beam leaves the phosphor glowing after it
+    // has moved on, so the turning wireframe trails fading ghosts of its edges.
+    // A holds STATE, not colour: the held edge intensity G and a frame clock, so
+    // the fade runs in real time (exp(-dt / 0.12 s)) at any frame rate. Only the
+    // deficit G - now glows (green P31-style, display space, writeTexture only).
+    // Zero C / another effect's C (tag outside (-67,-66]) / a stale clock: G = now,
+    // frame 1 = HEAD. No colour is reused, so nothing can smear; gain < 1: bounded.
+    // The fetch only runs near the cube (a trail cannot reach further than the
+    // wireframe moves in a few tenths of a second); elsewhere G = now = 0.
+    let gNow = clamp(glow * depthFade, 0.0, 1.0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    var gHeld = gNow;
+    if (all(screenUV >= bbMin - 0.2) && all(screenUV <= bbMax + 0.2)) {
+        let prevS = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+        let dtP = fract((time - prevS.g) / 8.0) * 8.0;
+        let okP = prevS.a <= -66.0 && prevS.a > -67.0 && dtP > 0.0 && dtP <= 0.5;
+        gHeld = max(gNow, select(0.0, clamp(prevS.r, 0.0, 1.0), okP) * exp(-dtP / 0.12));
+    }
+    let trail = gHeld - gNow;
+    let shown = min(out4.rgb + vec3<f32>(0.30, 1.0, 0.62) * trail * 0.55, vec3<f32>(1.0));
+
+    textureStore(writeTexture, gid.xy, vec4<f32>(shown, alpha));
+    textureStore(dataTextureA, gid.xy, vec4<f32>(gHeld, clockNow, 0.0, -66.5));
     let depth_in = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(clamp(depth_in + glow * 0.05, 0.0, 1.0), 0.0, 0.0, 0.0));
 }

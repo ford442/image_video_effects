@@ -12,7 +12,7 @@
     "particles",
     "warp"
   ],
-  "description": "A dynamic magnetic field storm using divergence-free curl noise to render flowing field lines. The mouse sets the magnetic pole; bass drives flow speed and storm intensity; mids shift field-line color; treble adds sparkle. A solar-wind magnetopause with Kelvin-Helmholtz billows, streaming sheath and bow shock faces the pole, and periodic substorm surges break up the auroral oval.",
+  "description": "A dynamic magnetic field storm using divergence-free curl noise to render flowing field lines. The mouse sets the magnetic pole; bass drives flow speed and storm intensity; mids shift field-line color; treble adds sparkle. A solar-wind magnetopause with Kelvin-Helmholtz billows, streaming sheath and bow shock faces the pole, and periodic substorm surges break up the auroral oval. A passing substorm surge now leaves a fading afterglow round the oval (the green quenches first, the oxygen red lingers), and a transpolar theta arc bridges the polar cap, drifting slowly dawn to dusk.",
   "workgroup_size": [
     16,
     16,
@@ -29,7 +29,8 @@
     "upgraded-rgba",
     "click-reactive",
     "reconnection-flares",
-    "radiation-belt"
+    "radiation-belt",
+    "temporal"
   ],
   "params": [
     {

@@ -3,9 +3,9 @@
 //  Category: post-processing
 //  Features: audio-reactive, fft-bins, frequency-coupled, pyramid, depth-aware
 //  Complexity: Medium
-//  Upgraded: 2026-09-28, 2026-11-01, 2026-11-22, 2026-11-30
-//  Ideas: depth-routed bands (near takes the fine boost, far takes gentle coarse softening); per-band chroma split (coarse halos warm, fine edges cool); anisotropic fine gate; anti-halo envelope (§12.2A); across-edge fine band (oriented DoG: dominant H/V response where the gate fires); pitch-slid pyramid scales (intra-band spectral centroid slides each band's blur step); fine-band coring (noise dead-zone on the added fine detail); midtone clarity weighting (coarse/mid boost peaks at mid-grey, eased in shadows and highlights)
-//  A packing: display RGBA (enhanced photo, source alpha); C is not read back
+//  Upgraded: 2026-09-28, 2026-11-01, 2026-11-22, 2026-11-30, 2026-12-07
+//  Ideas: depth-routed bands (near takes the fine boost, far takes gentle coarse softening); per-band chroma split (coarse halos warm, fine edges cool); anisotropic fine gate; anti-halo envelope (§12.2A); across-edge fine band (oriented DoG: dominant H/V response where the gate fires); pitch-slid pyramid scales (intra-band spectral centroid slides each band's blur step); fine-band coring (noise dead-zone on the added fine detail); midtone clarity weighting (coarse/mid boost peaks at mid-grey, eased in shadows and highlights); sharpening release envelope (C read: the detail a beat added rings out at x0.92 per frame instead of snapping off — neighbourhood-clamped, motion-masked history); contrast-adaptive fine gain (soft edges take more of the fine boost than already-crisp ones)
+//  A packing: display RGB (enhanced photo) + A.a = source alpha + 2 (history tag; writeTexture keeps the source alpha); C read back as last frame's display (release envelope)
 // ═══════════════════════════════════════════════════════════════════
 //  Created: 2026-05-23  By: copilot / P6 audio bridge
 //
@@ -247,7 +247,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // real edges pass in full. Only the GAIN is cored, so gain 0 = original.
   let fineMag    = abs(luma(levelFine.rgb));
   let coreMask   = smoothstep(0.004, 0.02, fineMag);
-  let gainFine   = (trebleGain + floorFine) * fineRoute * mix(0.4, 1.0, edgeGate) * coreMask;
+  // ── Idea 2026-12-07 B: contrast-adaptive fine gain (CAS-style). An edge that is already
+  // crisp (strong local contrast across the mid/coarse bands plus its own fine step) needs
+  // little more; a soft, low-contrast edge takes more of the fine boost. ×1.8 .. ×0.5.
+  let localC     = abs(luma(levelMid.rgb)) + abs(luma(levelCoarse.rgb)) + fineMag;
+  let casW       = mix(1.8, 0.5, smoothstep(0.02, 0.12, localC));
+  let gainFine   = (trebleGain + floorFine) * fineRoute * mix(0.4, 1.0, edgeGate) * coreMask * casW;
 
   // Reconstruct with audio-driven amplitudes
   let enhanced = blur2.color
@@ -274,12 +279,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let enhancedTinted = vec4<f32>(bounded, enhanced.a);
 
   let output = mix(original, enhancedTinted, blend);
-  let display = vec4<f32>(clamp(output.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), clamp(original.a, 0.0, 1.0));
+
+  // ── Idea 2026-12-07 A: sharpening release envelope (THE READ, §12.9 I neighbourhood-clamped,
+  // motion-masked history). The added detail follows the FFT band energy frame by frame, so a beat
+  // makes detail snap on and off. A dynamics processor attacks at once and RELEASES exponentially:
+  // C is last frame's display; its added detail (C − this frame's original, clamped to this frame's
+  // anti-halo envelope) is held at ×0.92 per frame (~0.15 s half-life) wherever it is larger than, and the same sign
+  // as, the detail added now. Steady audio on a still photo: held < now → HEAD's picture exactly.
+  // Motion mask: a pixel whose previous display differs from this one by more than any sharpening
+  // delta (moving video) drops its history; a zero C or another effect's picture (C.a <= 1) fails the
+  // alpha tag (A.a = source alpha + 2; writeTexture keeps the source alpha).
+  var outRGB = output.rgb;
+  let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let still = 1.0 - smoothstep(0.04, 0.08, abs(luma(prevC.rgb - output.rgb)));
+  if (prevC.a > 1.5 && still > 0.0) {   // C.a = alpha + 2 marks this shader's own history
+    let loD = original.rgb + blend * (lo - original.rgb);
+    let hiD = original.rgb + blend * (hi - original.rgb);
+    let addNow = output.rgb - original.rgb;
+    let held = (clamp(prevC.rgb, loD, hiD) - original.rgb) * 0.92;
+    let sameSign = (held * addNow >= vec3<f32>(0.0)) | (abs(addNow) < vec3<f32>(0.002));
+    let keep = sameSign & (abs(held) > abs(addNow));
+    outRGB = mix(output.rgb, original.rgb + select(addNow, held, keep), still);
+  }
+  let display = vec4<f32>(clamp(outRGB, vec3<f32>(0.0), vec3<f32>(1.0)), clamp(original.a, 0.0, 1.0));
   textureStore(writeTexture, global_id.xy, display);
 
   // Pass-through depth
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 1.0));
 
-  // A = display RGBA (not read back as C by this shader)
-  textureStore(dataTextureA, global_id.xy, display);
+  // A = display RGB + (source alpha + 2): the tag the release envelope uses to accept C as its own
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(display.rgb, display.a + 2.0));
 }

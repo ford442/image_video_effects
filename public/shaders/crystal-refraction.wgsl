@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-04, 2026-11-09, 2026-11-29, 2026-11-30
-//  Ideas: brilliant-cut flat table window inside the facet ring; per-facet spectral fire flashes (bass sparkle); energy-conserving fire with facet spill (§12.2F energy-conserving bloom: a flashing facet gives up its transmitted light and its glow bleeds into the neighbouring wedges); frosted girdle (granular rim band that outlines the stone, treble sparkle); click strike ignites facets in sequence (replaces the screen-wide rainbow rings); brilliant crown cut (each wedge is a kite facet with star facets inboard at the joins and upper-girdle halves outboard, each with its own slope, shade and meet edge); pavilion arrows (one dark arrow per main facet under the table and kite, filled in by a click strike); hearts beside the arrows; culet seen through the table. Rescued: full-screen clock-ring overlay cut; stone is round on wide frames (aspect-corrected); facet seed no longer jumps across the atan2 seam; Crystal Thickness now absorbs on screen (it only reached alpha, which the present pass discards).
-//  A packing: ACES display RGBA (HEAD never wrote A)
+//  Upgraded: 2026-10-04, 2026-11-09, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: brilliant-cut flat table window inside the facet ring; per-facet spectral fire flashes (bass sparkle); energy-conserving fire with facet spill (§12.2F energy-conserving bloom: a flashing facet gives up its transmitted light and its glow bleeds into the neighbouring wedges); frosted girdle (granular rim band that outlines the stone, treble sparkle); click strike ignites facets in sequence (replaces the screen-wide rainbow rings); brilliant crown cut (each wedge is a kite facet with star facets inboard at the joins and upper-girdle halves outboard, each with its own slope, shade and meet edge); pavilion arrows (one dark arrow per main facet under the table and kite, filled in by a click strike); hearts beside the arrows; culet seen through the table; scintillation (glints only where the stone's picture changed since the last frame: C read, §12.9 I motion mask); pinpoint inclusions and a feather fixed in the stone. Rescued: full-screen clock-ring overlay cut; stone is round on wide frames (aspect-corrected); facet seed no longer jumps across the atan2 seam; Crystal Thickness now absorbs on screen (it only reached alpha, which the present pass discards).
+//  A packing: A.rgb = ACES display colour BEFORE the scintillation glints (writeTexture adds them), A.a = writeTexture alpha;
+//             C read back as that glint-free display colour (the glints can never feed themselves)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -267,6 +268,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = mix(color, color * vec3<f32>(0.14, 0.15, 0.18), culet * culetDepth * (1.0 - struck));
     color = color + vec3<f32>(0.82, 0.86, 0.95) * culetEdge * 0.35;
 
+    // ── Idea 10 (2026-12-07): pinpoint inclusions and a feather. Natural stones carry tiny included
+    // crystals (pinpoints) and a healed fracture "feather". Both sit inside the stone, so they travel
+    // with the pointer, and are seen through the crown facets (shifted by the same facet displacement).
+    // Crystal Thickness dims them (deeper, darker body colour).
+    let inStone = (1.0 - smoothstep(0.80, 0.86, rr)) * falloff;
+    if (inStone > 0.0) {
+        let q = toCenter - displaceAmount * aspectVec * 0.6;
+        // pinpoints: one candidate per 0.05-wide cell of the stone, ~1 in 16 cells holds a crystal
+        // at a hashed spot (one hash + one exp per pixel, no per-pin loop)
+        let pc = floor(q * 20.0);
+        let ph = hash21(pc + vec2<f32>(17.0, 5.0));
+        let pinPos = (pc + 0.25 + 0.5 * vec2<f32>(fract(ph * 13.7), fract(ph * 71.3))) / 20.0;
+        let pd = q - pinPos;
+        let pin = step(0.94, ph) * exp(-dot(pd, pd) / 0.00004);
+        // feather: a short curved, frayed plane that catches light along its length
+        let fq = q - vec2<f32>(0.11, -0.07);
+        let fa = vec2<f32>(fq.x * 0.80 + fq.y * 0.60, fq.y * 0.80 - fq.x * 0.60);
+        var feather = 0.0;
+        let bend0 = fa.y - 2.6 * fa.x * fa.x;
+        if (abs(bend0) < 0.02 && abs(fa.x) < 0.075) {
+            let bend = bend0 + 0.010 * (vnoise(fa * 160.0) - 0.5);
+            feather = exp(-bend * bend / 0.000018) * (1.0 - smoothstep(0.04, 0.075, abs(fa.x)))
+                    * (0.45 + 0.55 * hash21(floor(fa * 420.0 + vec2<f32>(3.1, 1.7))));
+        }
+        let incl = inStone * (1.0 - 0.45 * clamp((crystalThickness - 0.1) / 1.4, 0.0, 1.0));
+        color = color * (1.0 - 0.18 * feather * incl) + vec3<f32>(0.92, 0.95, 1.0) * (pin * 0.85 + feather * 0.50) * incl;
+    }
+
     // ── Idea 4: frosted girdle. A cut stone is outlined by its girdle: a thin rough band where the
     // crown meets the pavilion, grainy rather than faceted. Where HEAD's refraction simply faded to
     // nothing at the stone edge this band frosts the image (lifted, desaturated veil) and sparkles.
@@ -284,7 +313,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = max(calculateAdvancedAlpha(color, transmission, falloff, pathLength, fresnel), girdle * 0.6);
 
     let finalRGB = aces(max(color, vec3<f32>(0.0)) * 0.8);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalRGB, alpha));
+
+    // ── Idea 9 (2026-12-07): scintillation (THE READ, §12.9 I motion mask). Gemology's third light-return
+    // term: sparkle that appears only while the stone, the light or the viewer MOVES. C is last frame's
+    // glint-free display colour at this pixel; where the stone's picture changed (the pointer carries the
+    // stone over the photo, a fire flash sweeps a facet, a strike), pin-point glints light on fixed
+    // sub-facet grain cells that travel with the stone. A still stone over a still photo throws none.
+    // Glints go to writeTexture only (A stays glint-free), so they cannot feed themselves; a zero C (a = 0)
+    // is ignored, another effect left in C can flash glints for one frame only.
+    var shownRGB = finalRGB;
+    let crownFace = falloff * (1.0 - smoothstep(0.84, 0.90, rr));
+    let gcell = floor(toCenter * 62.0);
+    let site = step(0.80, hash21(gcell + vec2<f32>(facetIdx * 7.0, 3.0))) * crownFace;
+    if (site > 0.0) {
+        let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+        let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let lNow = dot(finalRGB, lw);
+        let lPrev = dot(prevC.rgb, lw);
+        let motion = abs(lNow - lPrev) / (lNow + lPrev + 0.05) * step(0.001, prevC.a);
+        let gl = fract(toCenter * 62.0) - 0.5;
+        let g2 = gl * gl;
+        let cross = exp(-g2.x * 60.0 - g2.y * 4.0) + exp(-g2.y * 60.0 - g2.x * 4.0);
+        let glint = site * cross * smoothstep(0.02, 0.12, motion) * (0.8 + 0.6 * treble);
+        shownRGB = min(finalRGB + vec3<f32>(0.95, 0.97, 1.0) * glint * 1.1, vec3<f32>(1.0));
+    }
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(shownRGB, alpha));
     textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(finalRGB, alpha));
 
     // Update Depth (Pass-through)

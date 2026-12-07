@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-10-26, 2026-12-06
-//  Ideas: gravity sag on melted cells; comb-wall capillary; melt-front meniscus (§12.2D); wax cappings; hanging drip
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-10-26, 2026-12-06, 2026-12-07
+//  Ideas: gravity sag on melted cells; comb-wall capillary; melt-front meniscus (§12.2D); wax cappings; hanging drip; set-back hysteresis (C read: a cell the heat leaves stays runny and re-sets in real time, 0.55 s); granulation on re-setting cells
+//  A packing: A = state, not colour: (held melt M, frame clock = time mod 8 s, 0, tag -84.5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = honey opacity), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -127,7 +128,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let distToMouse = distance(centerScreen, mouseScreen);
 
     // Melt Factor: 1.0 = Fully Melted (Near mouse), 0.0 = Solid (Far)
-    let melt = 1.0 - smoothstep(meltRadius, meltRadius + softness + 0.01, distToMouse);
+    let meltNow = 1.0 - smoothstep(meltRadius, meltRadius + softness + 0.01, distToMouse);
+
+    // ── Idea 5: set-back hysteresis (THE READ) ─────────────────────────
+    // Warm honey liquefies at once but stiffens back slowly as it cools: a cell the pointer's heat has
+    // just left stays runny and re-sets over ~0.5 s. C holds last frame's melt at this texel (A = state:
+    // melt, frame clock, 0, tag -84.5), so the set-back runs in REAL time whatever the frame rate. Zero C,
+    // another effect's C (tag outside (-85,-84]) or a stale clock start from the live melt: no fade-in,
+    // and no colour is ever reused, so a still pointer over a still photo is exactly HEAD.
+    let prevMelt = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtMelt = fract((time - prevMelt.g) / 8.0) * 8.0;
+    let meltOk = prevMelt.a <= -84.0 && prevMelt.a > -85.0 && dtMelt <= 0.5;
+    let melt = select(meltNow, max(meltNow, clamp(prevMelt.r, 0.0, 1.0) * exp(-dtMelt / 0.55)), meltOk);
+    // Cooling = how far this cell is behind the live melt (Idea 6 reads it).
+    let cooling = melt - meltNow;
 
     // --- Rendering ---
 
@@ -181,7 +196,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     colSolid = mix(colSolid, vec4<f32>(0.98, 0.91, 0.62, colSolid.a), cap * 0.62);
 
     // Final Mix — walls hold until meltHeld
-    let finalColor = mix(colSolid, colFluid, meltHeld);
+    var finalColor = mix(colSolid, colFluid, meltHeld);
+
+    // ── Idea 6: granulation on re-setting cells ─────────────────────────
+    // Honey cooling out of the melt starts to crystallise: glucose seeds a pale, opaque, grainy haze
+    // through the setting cell. Only while it is setting (cooling > 0), so the live melt is untouched.
+    let grain = fract(sin(dot(floor(vec2<f32>(global_id.xy) * 0.5), vec2<f32>(12.9898, 78.233))) * 43758.5453);
+    let granule = smoothstep(0.08, 0.45, cooling) * grain * grain;
+    finalColor = vec4<f32>(mix(finalColor.rgb, vec3<f32>(0.96, 0.86, 0.56) * (0.88 + 0.24 * grain), granule * 0.35), finalColor.a);
 
     // ── Idea 2: melt-front meniscus (§12.2D) ───────────────────────
     // Surface tension holds a golden bead on the melt contour.
@@ -212,5 +234,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     textureStore(writeTexture, vec2<i32>(global_id.xy), display);
     let depth_in = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth_in, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+    // A carries the set-back state (Idea 5), not colour: nothing but this shader reads it.
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(melt, clockNow, 0.0, -84.5));
 }
