@@ -86,3 +86,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 13: f1 pair committed (warp_drive, volumetric-god-rays) — coordinator-checked fork report; full review pending rest.sh
 - chunk 13: f10 pair committed (radiating-displacement, rgb-ripple-waves) — all 20 chunk-13 files in; coordinator review next
 - chunk 13: coordinator review done (20/20 PASS; no rescues; rgb-ripple-waves at budget 1.30/1.31); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
+- chunk 13: PR open https://github.com/ford442/image_video_effects/pull/1804 (LIST rows 258–277 marked)
