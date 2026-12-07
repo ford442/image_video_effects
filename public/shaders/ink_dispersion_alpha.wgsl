@@ -2,9 +2,9 @@
 //  Ink Dispersion RGBA
 //  Category: artistic
 //  Features: rgba, halftone, ink-wicking, alpha-density, upgraded-rgba
-//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
-//  Ideas: pigment granulation (static paper-fibre grain settles ink in valleys); coffee-ring dot rims (pigment pools at the boundary, thin translucent centre); wet-bleed dot edges (noise-warped boundary that spreads with ink amount); fibre-guided capillary wick (exact C: ink creeps into darker-neighbour halos along the paper fibres); dye chromatography fringe (chromaticity low-passed over a wider C ring so dye runs ahead of the pigment); fibre-stretched dots; back-run band
-//  A packing: pre-ACES display RGBA (ink colour, ink coverage) in A — C is read back with the same meaning; ACES on writeTexture only
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06, 2026-12-07
+//  Ideas: pigment granulation (static paper-fibre grain settles ink in valleys); coffee-ring dot rims (pigment pools at the boundary, thin translucent centre); wet-bleed dot edges (noise-warped boundary that spreads with ink amount); fibre-guided capillary wick (exact C: ink creeps into darker-neighbour halos along the paper fibres); dye chromatography fringe (chromaticity low-passed over a wider C ring so dye runs ahead of the pigment); fibre-stretched dots; back-run band; drip foot; cockle sheen
+//  A packing: pre-ACES display RGBA (ink colour, ink coverage) in A — C is read back with the same meaning; cockle sheen and ACES on writeTexture only
 //  By: Codex
 // ═══════════════════════════════════════════════════════════════════
 
@@ -110,6 +110,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let dot_coverage = smoothstep(0.0, 0.7, 1.0 - luma);
         let dot_alpha = dot_coverage * inkDensity * 0.85 * mix(0.6, 1.0, rim) * mix(0.75, 1.25, fibre);
         finalColor = mix(finalColor, finalColor * mix(0.85, 0.5, rim), 0.8);
+        // ── Idea: drip foot. Pigment in the drop sinks; the coffee ring still owns the boundary.
+        let foot = smoothstep(0.0, 0.4, gridPos.y - gridCenter.y);
+        finalColor = mix(finalColor, finalColor * vec3<f32>(0.55, 0.58, 0.62), foot * 0.55);
         ink_alpha = max(ink_alpha, dot_alpha);
     }
     if (ink_alpha < 0.01) {
@@ -188,7 +191,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let backRun = smoothstep(0.05, 0.22, wet) * (1.0 - smoothstep(0.22, 0.55, wet));
     finalColor = finalColor * (1.0 - 0.34 * backRun);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces_tonemap(finalColor), ink_alpha));
+    // ── Idea: cockle sheen. Wet fibre ridges catch light. The shine is display-only
+    // so the wick does not drink it back out of A.
+    let cockle = smoothstep(0.55, 0.9, fibre) * max(isDot, isEdge) * (0.35 + inkDensity);
+    let displayInk = finalColor + vec3<f32>(0.07, 0.075, 0.08) * cockle;
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces_tonemap(displayInk), ink_alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(ink_alpha, 0.0, 0.0, ink_alpha));
     textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, ink_alpha));
 }

@@ -645,7 +645,7 @@
       ]
     },
     "circuit-breaker-explosion": {
-      "hash": "0491b8b3865503f9",
+      "hash": "e41ad1b468c35a2a",
       "history": [
         {
           "event": "upgraded",
@@ -670,6 +670,14 @@
           "prev_hash": "e4984815603c471f",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "e41ad1b468c35a2a",
+          "prev_hash": "0491b8b3865503f9",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -1027,7 +1035,7 @@
       ]
     },
     "dimension-slicer-guided": {
-      "hash": "8c427c994792927e",
+      "hash": "675bb5de95db8eec",
       "history": [
         {
           "event": "upgraded",
@@ -1044,6 +1052,14 @@
           "prev_hash": "c0cbfa0f33d4f66e",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "675bb5de95db8eec",
+          "prev_hash": "8c427c994792927e",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -1100,7 +1116,7 @@
       ]
     },
     "edge-glow-mouse-em": {
-      "hash": "009f938f9ded8622",
+      "hash": "127852866b12335e",
       "history": [
         {
           "event": "upgraded",
@@ -1125,6 +1141,14 @@
           "prev_hash": "b093b6655e2fb971",
           "commit": "d982e0ef",
           "note": "2026-12-06 sonnet/batch-66 (sonnet 5.5) — agents/swarm-outputs/claude-2026-12-06-sonnet-batch-66"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "127852866b12335e",
+          "prev_hash": "009f938f9ded8622",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -2339,7 +2363,7 @@
       ]
     },
     "particle-dreams-hdr": {
-      "hash": "700cdc9772285e0f",
+      "hash": "0fae943fc43344f5",
       "history": [
         {
           "event": "upgraded",
@@ -2356,6 +2380,14 @@
           "prev_hash": "b8e3594c5539d2fd",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "0fae943fc43344f5",
+          "prev_hash": "700cdc9772285e0f",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -3086,7 +3118,7 @@
       ]
     },
     "chromatic-folds-gemini": {
-      "hash": "f4505c7be10322d9",
+      "hash": "1d30ab1dec49ca2b",
       "history": [
         {
           "event": "upgraded",
@@ -3111,6 +3143,14 @@
           "prev_hash": "9d263fdf920d1594",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "1d30ab1dec49ca2b",
+          "prev_hash": "f4505c7be10322d9",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -3542,7 +3582,7 @@
       ]
     },
     "ink_dispersion_alpha": {
-      "hash": "b4a8357c324c7d19",
+      "hash": "2c0514f6fffdb8af",
       "history": [
         {
           "event": "upgraded",
@@ -3567,6 +3607,14 @@
           "prev_hash": "39c3b51a03488533",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "2c0514f6fffdb8af",
+          "prev_hash": "b4a8357c324c7d19",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -15520,7 +15568,7 @@
       ]
     },
     "hyb-kaleidoscope-pulse": {
-      "hash": "c3ad7f9b07c2a82d",
+      "hash": "c1f11b44b130d4d9",
       "history": [
         {
           "event": "upgraded",
@@ -15545,6 +15593,14 @@
           "prev_hash": "1b3698beb436e4da",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-68 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-68"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "c1f11b44b130d4d9",
+          "prev_hash": "c3ad7f9b07c2a82d",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -18236,7 +18292,7 @@
       ]
     },
     "chroma-shift-grid": {
-      "hash": "e27676a3f4af4a0f",
+      "hash": "b3d302b0f70d4bd9",
       "history": [
         {
           "event": "upgraded",
@@ -18253,6 +18309,14 @@
           "prev_hash": "1375ef482d2d872b",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "b3d302b0f70d4bd9",
+          "prev_hash": "e27676a3f4af4a0f",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -20005,7 +20069,7 @@
       ]
     },
     "mouse-fluid-coupling": {
-      "hash": "3738acc20b76aff3",
+      "hash": "6e4a33833a7a9fe6",
       "history": [
         {
           "event": "upgraded",
@@ -20022,6 +20086,14 @@
           "prev_hash": "29fbe393c0f64a6f",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "6e4a33833a7a9fe6",
+          "prev_hash": "3738acc20b76aff3",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
@@ -20206,7 +20278,7 @@
       ]
     },
     "mouse-voronoi-mosaic": {
-      "hash": "1224517650d5af94",
+      "hash": "8f768bdb8d7c6a87",
       "history": [
         {
           "event": "upgraded",
@@ -20223,6 +20295,14 @@
           "prev_hash": "fbb84099047b105f",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:53:57.846Z",
+          "hash": "8f768bdb8d7c6a87",
+          "prev_hash": "1224517650d5af94",
+          "commit": "74a15b1e",
+          "note": "2026-12-07 cursor/batch-73 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-07-batch-73/"
         }
       ]
     },
