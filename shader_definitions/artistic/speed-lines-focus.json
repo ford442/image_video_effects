@@ -2,7 +2,7 @@
   "id": "speed-lines-focus",
   "name": "Speed Lines Focus",
   "url": "shaders/speed-lines-focus.wgsl",
-  "description": "Applies a radial zoom blur and manga-style speed lines focused on the mouse.",
+  "description": "Applies a radial zoom blur and manga-style speed lines focused on the mouse. The focus now really springs after the cursor, and while it is still catching up the blur and speed lines surge like a whip-pan, over a manga screentone ground.",
   "params": [
     {
       "name": "Blur Strength",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

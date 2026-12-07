@@ -2,7 +2,7 @@
   "id": "quantized-ripples",
   "name": "Haptic Ripple Field",
   "url": "shaders/quantized-ripples.wgsl",
-  "description": "Piezo-inspired ripple interference field with velocity-sensitive impulse strength, blended damping models, rough touch-texture modulation, and quantized color bands. Ring crests are cel-lit in five bands and each tap presses a flat dimple into the surface.",
+  "description": "Piezo-inspired ripple interference field with velocity-sensitive impulse strength, blended damping models, rough touch-texture modulation, and quantized color bands. Ring crests are cel-lit in five bands and each tap presses a flat dimple into the surface. Surface a crest has just crossed stays wet for a moment, darker with a faint glint, and dries back to the photo.",
   "params": [
     {
       "id": "stiffness",
@@ -38,7 +38,8 @@
     "depth-aware",
     "haptic-response",
     "multi-touch-interference",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

@@ -1,11 +1,13 @@
 {
   "id": "chromatic-swirl",
   "url": "shaders/chromatic-swirl.wgsl",
+  "description": "The stirred fluid keeps turning after the pointer moves on, unwinding where the vortex has been with a faint blue in-scattered haze, and a released click spins down instead of snapping.",
   "icon": "cyclone",
   "features": [
     "mouse-driven",
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "params": [
     {

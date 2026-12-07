@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, hex-bokeh, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-01
-//  Ideas: compound eye — every hex cell is a tiny parallaxed lens; domed facets lit from the cursor side; pseudopupil — cells whose axis points at the cursor go dark and the dark spot tracks it; tapetum eyeshine — a hashed gold/green retro-reflected ring on the cells fringing the pseudopupil
-//  A packing: raw fields (falloff, hex_size, alpha, bass); B diagnostics (historyBlend, zoom, dist/radius, fog)
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: compound eye — every hex cell is a tiny parallaxed lens; domed facets lit from the cursor side; pseudopupil — cells whose axis points at the cursor go dark and the dark spot tracks it; tapetum eyeshine — a hashed gold/green retro-reflected ring on the cells fringing the pseudopupil; photoreceptor light adaptation (ON/OFF transients from the adapted luma held in A, read back from C); corneal thin-film iridescence
+//  A packing: STATE (adapted display luma, clock = time mod 8 s, 0, tag -125.5), read back from dataTextureC;
+//             B diagnostics (historyBlend, zoom, dist/radius, fog)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -152,6 +153,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let fringe = exp(-dot(cellOff, cellOff) / (alignSigma * alignSigma * 2.8)) * (1.0 - axisAlign * 0.7);
     let shineRing = exp(-pow((localLen - hex_size * 0.36) / max(hex_size * 0.05, 1.0e-4), 2.0));
     lensColor = lensColor + shineTint * shineRing * fringe * falloff * 0.5 * (1.0 + bass * 0.5);
+    // Idea 5: corneal thin-film iridescence. Insect corneal facets carry nanostructured thin films that
+    // show interference colour where the dome tilts away from the eye; the film's optical path grows with
+    // the tilt, so the hue walks across each rim. Lens interior only.
+    let tilt = 1.0 - qz;
+    let filmHue = 0.5 + 0.5 * cos(6.2831853 * (tilt * 1.6 + vec3<f32>(0.0, 0.33, 0.67)));
+    let film = pow(tilt, 1.5) * step(dot(q, q), 1.0) * falloff;
+    lensColor = lensColor + (filmHue - vec3<f32>(0.5)) * film * 0.45;
     let baseColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
     let color = mix(baseColor, lensColor, falloff);
 
@@ -175,13 +183,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         blur += textureSampleLevel(readTexture, u_sampler, clamp(sample_uv + off, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
         wt += 1.0;
     }
-    let final_col = mix(tone, blur / wt * fog, falloff * 0.3 * p3);
+    let final_col0 = mix(tone, blur / wt * fog, falloff * 0.3 * p3);
+
+    // Idea 6: photoreceptor light adaptation (reads the previous frame). Each ommatidium adapts to the
+    // light it sees (tau 0.3 s): a cell that suddenly sees brighter light flares (ON transient), one that
+    // sees darker dips (OFF), and both settle back to the plain lens image. A holds the adapted display
+    // luma, a frame clock and this shader's tag; zero, foreign or stale (> 0.5 s) C means "already
+    // adapted", so the picture equals the plain lens. Gain bounded to 0.6..1.6, display space, lens only.
+    let curL = dot(final_col0, vec3<f32>(0.299, 0.587, 0.114));
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clk = fract(u.config.x / 8.0) * 8.0;
+    let dtC = fract((clk - prevC.g) / 8.0) * 8.0;
+    let histOk = prevC.a <= -125.0 && prevC.a > -126.0 && dtC <= 0.5;
+    let adapted = select(curL, curL + (clamp(prevC.r, 0.0, 1.0) - curL) * exp(-dtC / 0.3), histOk);
+    let transient = curL - adapted;
+    let adaptGain = clamp(1.0 + 1.6 * transient * falloff, 0.6, 1.6);
+    let final_col = clamp(final_col0 * adaptGain + vec3<f32>(max(transient, 0.0) * 0.25 * falloff), vec3<f32>(0.0), vec3<f32>(1.0));
 
     // Temporal feedback: record lens state for cross-frame blending.
     let historyBlend = clamp(falloff * 0.25 + bass * 0.05, 0.0, 0.5);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(final_col, alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(falloff, hex_size, alpha, bass));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(adapted, clk, 0.0, -125.5));
     textureStore(dataTextureB, global_id.xy, vec4<f32>(historyBlend, zoom, dist / radius, fog));
 }

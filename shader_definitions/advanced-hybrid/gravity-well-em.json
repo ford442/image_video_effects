@@ -2,7 +2,7 @@
   "id": "gravity-well-em",
   "name": "Gravity Well Em",
   "url": "shaders/gravity-well-em.wgsl",
-  "description": "A gravitational well under the cursor: lensing with chromatic dispersion, a photon ring, frame-drag hue shear, a dimmer counter-image inside the Einstein ring, and gravitational redshift toward the core, with electromagnetic fields from the mouse.",
+  "description": "A gravitational well under the cursor: lensing with chromatic dispersion, a photon ring, frame-drag hue shear, a dimmer counter-image inside the Einstein ring, and gravitational redshift toward the core, with electromagnetic fields from the mouse. When the well moves or the button is released the photon ring rings down, leaving a fading arc where it was, and a thinner, fainter second photon ring hugs the inside of the first.",
   "tags": [
     "gravitational-lensing",
     "electromagnetic-fields",
@@ -11,7 +11,8 @@
   "features": [
     "gravitational-lensing",
     "electromagnetic-fields",
-    "chromatic"
+    "chromatic",
+    "temporal"
   ],
   "params": [
     {

@@ -3,9 +3,9 @@
 //  Category: distortion
 //  Features: mouse-driven, audio-reactive, rich-chromatic-aberration, volumetric-swirl, depth-falloff, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-11-20
-//  Ideas: angular chromatic (R/G/B at different swirl angles); animate as continuous spin; Cauchy radial lateral colour (§12.2F); Rayleigh in-scatter of the absorbed light (§12.2F)
-//  A packing: telemetry (dist/radius, angle, aberration, alpha)
+//  Upgraded: 2026-09-08, 2026-11-20, 2026-12-07
+//  Ideas: angular chromatic (R/G/B at different swirl angles); animate as continuous spin; Cauchy radial lateral colour (§12.2F); Rayleigh in-scatter of the absorbed light (§12.2F); vortex spin-down wake; spin-down scatter haze
+//  A packing: state (held swirl angle, clock = time mod 8 s, 0, tag -139.5); C read
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -80,15 +80,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Calculate Swirl Angle
     var angle = 0.0;
     var percent = 0.0;
+    var spin = 0.0;
     if (dist < radius) {
         percent = (radius - dist) / radius;
         angle = percent * percent * swirlStrength;
         // Animate as continuous spin when the toggle is on (not a sin pulse).
-        angle += select(0.0, time * (1.4 + mids) * percent, animate > 0.5);
+        spin = select(0.0, time * (1.4 + mids) * percent, animate > 0.5);
         if (mouseDown > 0.5) {
             angle *= 2.0;
+            spin *= 2.0;
         }
     }
+
+    // ── Idea 3: vortex spin-down wake — a stirred fluid keeps turning after the stirrer moves
+    // on. A holds each texel's swirl angle and a frame clock; history counts only with our tag
+    // and a real-time gap ≤ 0.5 s. The larger-magnitude of (now, held·exp(−dt/0.5 s)) drives the
+    // sampling, so the region the pointer left keeps twisting and relaxes, and a click release
+    // spins down instead of snapping. A still pointer gives held = now (HEAD picture).
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clock = u.config.x - floor(u.config.x / 8.0) * 8.0;
+    let dtC = fract((clock - prevC.g) / 8.0) * 8.0;
+    let validC = prevC.a > -140.0 && prevC.a <= -139.0 && dtC <= 0.5;
+    // Only the static twist is held; the Animate spin is added on top, so it never unwinds.
+    let heldPrev = select(0.0, clamp(prevC.r, -40.0, 40.0), validC) * exp(-dtC / 0.5);
+    let twistNow = angle;
+    let twist = select(angle, heldPrev, abs(heldPrev) > abs(angle));
+    let spinDown = max(abs(twist) - abs(twistNow), 0.0);
+    angle = twist + spin;
 
     let swirlSpeed = 1.0 + mids * 1.8;
     let extraTwist = sin(time * swirlSpeed + dist * 18.0) * (0.3 + treble * 0.6);
@@ -169,7 +187,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let depth = clamp(textureSampleLevel(readDepthTexture, non_filtering_sampler, uvG, 0.0).r + dist * 0.05, 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(aces_tonemap(finalCol), finalAlpha));
+    // ── Idea 4: spin-down scatter haze — where the fluid is still spinning down, the turbid
+    // medium in-scatters a faint λ⁻⁴ blue haze (the Rayleigh tint above), after ACES.
+    let haze = rayleighTint * (0.06 * (1.0 - exp(-spinDown * 0.8))) * (0.5 + srcLuma);
+    let display = clamp(aces_tonemap(finalCol) + haze, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, finalAlpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(dist / max(radius, 0.0001), angle / 12.0, aberration, finalAlpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(twist, clock, 0.0, -139.5));
 }

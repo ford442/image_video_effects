@@ -2,7 +2,7 @@
   "id": "hybrid-chromatic-liquid",
   "name": "Hybrid Chromatic Liquid",
   "url": "shaders/hybrid-chromatic-liquid.wgsl",
-  "description": "Fluid-like distortion with RGB channel separation flowing along a noise-generated flow field. The split follows the liquid surface slope (steep ripples disperse hard along the gradient) and the rippled surface carries a normal-driven Fresnel rim and specular glint. Bass swells the liquid; the cursor pulls and rings it.",
+  "description": "Fluid-like distortion with RGB channel separation flowing along a noise-generated flow field. The split follows the liquid surface slope (steep ripples disperse hard along the gradient) and the rippled surface carries a normal-driven Fresnel rim and specular glint. Bass swells the liquid; the cursor pulls and rings it. A moving cursor leaves a ringing wake whose ripples run back along its trail, with churned foam right behind it.",
   "features": [
     "mouse-driven",
     "hybrid",
@@ -12,7 +12,8 @@
     "fresnel",
     "randomization-safe",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
