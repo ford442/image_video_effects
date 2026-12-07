@@ -3,9 +3,9 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, line-art
 //  Complexity: High
-//  Upgraded: 2026-09-08, 2026-11-02
-//  Ideas: roulette-wheel stipple; burin taper from |grad|; foul bite; wipe sheen
-//  A packing: telemetry RGBA (ink, hatch, burin, alpha)
+//  Upgraded: 2026-09-08, 2026-11-02, 2026-12-07
+//  Ideas: roulette-wheel stipple; burin taper from |grad|; foul bite; wipe sheen; fresh-cut copper gleam
+//  A packing: state (held burin cut, ink, 0, -234 - 0.99*fract(t/8) band tag + clock); C (previous A) read at the same texel
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -119,6 +119,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   finalColor = finalColor + vec3<f32>(0.95, 0.9, 0.78) * wipeSheen;
   finalColor = acesToneMap(clamp(finalColor * 1.1, vec3<f32>(0.0), vec3<f32>(4.0)));
 
+  // ── Idea 3: fresh-cut copper gleam — the burin ploughs a bright lip of fresh copper that dulls within a moment.
+  // A.r holds the normalised cut (state, not colour); only the deficit (held - now) is drawn, after ACES.
+  let cutNow = clamp(burinCut / 0.18, 0.0, 1.5);
+  let coordC = vec2<i32>(gid.xy);
+  let prevC = textureLoad(dataTextureC, coordC, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevC.a <= -234.0 && prevC.a > -235.0;
+  let prevClock = clamp(-234.0 - prevC.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtC = fract((clock - prevClock) / 8.0) * 8.0;
+  let validC = inBand && dtC > 0.0 && dtC <= 0.5;
+  let heldCut = max(cutNow, select(0.0, clamp(prevC.r, 0.0, 1.5) * exp(-dtC / 0.18), validC));
+  let gleam = clamp(heldCut - cutNow, 0.0, 1.0) * 0.3;
+  finalColor = min(finalColor + vec3<f32>(0.98, 0.62, 0.38) * gleam, vec3<f32>(1.0));
+
   let lineDensityAlpha = clamp(ink * 0.85 + combinedHatch * 0.35 + burinCut * 0.5, 0.0, 1.0);
   let inkSat = length(inkColor);
   let finalAlpha = clamp(lineDensityAlpha * inkSat * depth + 0.06, 0.05, 0.95);
@@ -127,5 +141,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(ink, combinedHatch, burin, finalAlpha));
+  textureStore(dataTextureA, coordC, vec4<f32>(heldCut, ink, 0.0, -234.0 - 0.99 * (clock / 8.0)));
 }

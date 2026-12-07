@@ -3,7 +3,7 @@
   "name": "Engraving Stipple",
   "category": "artistic",
   "url": "shaders/engraving-stipple.wgsl",
-  "description": "Copperplate-inspired engraving with continuously traveling hatch runners, held-pointer burin pressure, click-engraved impact rings, ink pooling, and depth-shaped line width.",
+  "description": "Copperplate-inspired engraving with continuously traveling hatch runners, held-pointer burin pressure, click-engraved impact rings, ink pooling, and depth-shaped line width. Where the burin passes, the freshly cut copper flashes bright and dulls within a moment.",
   "features": [
     "mouse-driven",
     "audio-reactive",
@@ -11,7 +11,8 @@
     "line-art",
     "depth-aware",
     "click-reactive",
-    "fast-motion"
+    "fast-motion",
+    "temporal"
   ],
   "tags": [
     "engraving",
