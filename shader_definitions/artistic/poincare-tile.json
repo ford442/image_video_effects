@@ -2,7 +2,7 @@
   "id": "poincare-tile",
   "name": "Hyperbolic Tiling",
   "url": "shaders/poincare-tile.wgsl",
-  "description": "Poincar\u00e9 disk hyperbolic geometry with M\u00f6bius transformations and animated tilings. The true {p,q} polygon net (circle-arc edges orthogonal to the rim) is inked over the tiling (bass thickens it) and tiles are two-coloured by reflection parity (mids deepen it).",
+  "description": "Poincar\u00e9 disk hyperbolic geometry with M\u00f6bius transformations and animated tilings. The true {p,q} polygon net (circle-arc edges orthogonal to the rim) is inked over the tiling (bass thickens it) and tiles are two-coloured by reflection parity (mids deepen it). The polygon net leaves a short cooling wake along the tiling's motion, and each inversion generation toward the rim is one shade deeper.",
   "params": [
     {
       "id": "curvature",
@@ -38,7 +38,8 @@
     "mathematical",
     "mouse-driven",
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "tags": [
     "geometric",

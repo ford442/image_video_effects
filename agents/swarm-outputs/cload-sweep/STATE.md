@@ -31,8 +31,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | vhs-chroma-bleed.wgsl | f6 | fork done (recursive chroma NR; luma streaking) — awaiting coord review |
 | gen-fractal-neuro-mycelium-lattice.wgsl | f7 | forked (relaunch) |
 | tornado-vortex.wgsl | f7 | forked (relaunch) |
-| neural-raymarcher-gabor.wgsl | f8 | forked (relaunch) |
-| poincare-tile.wgsl | f8 | forked (relaunch) |
+| neural-raymarcher-gabor.wgsl | f8 | fork done (axonal calcium tail; integrate-and-fire somata; trace in A.a<0) — awaiting coord review + re-time |
+| poincare-tile.wgsl | f8 | fork done (isometry wake; tile-generation steps) — awaiting coord review |
 | gen-singularity-forge-blackbody.wgsl | f9 | forked (relaunch) |
 | gen-radiant-quantum-crystalline-forge.wgsl | f9 | forked (relaunch) |
 | gen-biomechanical-hive-julia.wgsl | f10 | fork done (luciferin afterglow, reprojected; haemolymph feed lines) — awaiting coord review + re-time |
