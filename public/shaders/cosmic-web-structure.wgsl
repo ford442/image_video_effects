@@ -4,15 +4,16 @@
 //  Features: voronoi-filaments, structure-tensor, lic-flow,
 //            mouse-driven, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-11-19, 2026-11-29
+//  Upgraded: 2026-11-19, 2026-11-29, 2026-12-07
 //  Ideas: cluster knots where three Voronoi cells meet (F3−F1); LIC follows the true filament tangent (perp of ∇border);
 //         void redshift — deep cell interiors cool toward dim red, filaments blue-shift;
 //         morphology-density galaxies — blue exponential disks in filaments, redder concentrated ellipticals crowding
-//         the knots (§12.2C blackbody); accretion infall — brightness fronts drain along each filament into its knot
+//         the knots (§12.2C blackbody); accretion infall — brightness fronts drain along each filament into its knot;
+//         shock-heated wake (C read: walls the fronts swept keep a cooling glow); intracluster-medium X-ray halo
 //  Rescued 2026-11-19: "filament direction" was the mouse direction; ripple age compared speed-scaled time to absolute start
 //  Rescued 2026-11-29: coherency was gated only by an epsilon (quantisation noise read as fully coherent, flat areas as
 //         zero → hard blocks and bands); signed flow angle of an axis flipped the hue; normalize(0) NaN directions
-//  A packing: ACES display RGBA (alpha = web coverage)
+//  A packing: ACES display RGBA (alpha = web coverage); C read back as display colour for the shock wake
 //  Chunks From: cosmic-web.wgsl, conv-structure-tensor-flow.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-16 — Generative & Cosmic Enhancer
@@ -317,7 +318,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let starTint = blackbody(mix(12000.0, 3600.0, cluster));
     color += starTint * starTint * galaxy * (2.8 + treble * 1.0);
 
-    let outRGB = acesToneMap(color * 0.8);
+    // ── Idea 7: intracluster-medium X-ray halo ──────────────────
+    // Rich clusters sit in a smooth halo of hot gas: a beta-model profile
+    // 1/(1+(r/rc)^2) around each node, with r = F3−F1 (the node distance the
+    // web already has). Diffuse soft-X-ray false colour, unlike the sharp knot;
+    // weighted by the matter there, bass inflates the core radius.
+    let rc = 0.075 * (1.0 + bass * 0.3);
+    let rr2 = toNode / rc;
+    let halo = 1.0 / (1.0 + rr2 * rr2);
+    color += vec3<f32>(0.62, 0.36, 0.85) * halo * (0.12 + 0.3 * webDensity) * (0.8 + mids * 0.4);
+
+    var outRGB = acesToneMap(color * 0.8);
+
+    // ── Idea 6: shock-heated wake (THE READ) ─────────────────────
+    // Each accretion front (Idea 4) is a shock: the gas it sweeps over is
+    // heated, then cools after it has passed. Last frame's display colour (A
+    // holds ACES display RGBA, so C is display space) is held on the walls only,
+    // only where it was blue (front/filament light), blue fading first so the
+    // wake cools toward violet-amber. max(): a still pixel (C == now) can never
+    // brighten, zero C adds nothing; history far brighter than this frame (a
+    // foreign picture after a slot switch) is dropped by the lead gate.
+    let cMax = vec2<i32>(res) - vec2<i32>(1);
+    let prev = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), cMax), 0).rgb;
+    let blueHist = smoothstep(0.0, 0.10, prev.b - max(1.1 * prev.r, 0.8 * prev.g));
+    let held = prev * vec3<f32>(0.99, 0.97, 0.935);
+    let lead = dot(held - outRGB, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let sheath = smoothstep(0.26, 0.03, border);   // the wall plus the gas sheath around it
+    let wakeW = blueHist * sheath * (1.0 - smoothstep(0.12, 0.25, lead));
+    outRGB = max(outRGB, held * wakeW);
+
     let alpha = clamp(0.25 + 0.75 * max(max(webDensity, knot), galaxy), 0.0, 1.0);
     let outC = vec4<f32>(outRGB, alpha);
     textureStore(writeTexture, coord, outC);

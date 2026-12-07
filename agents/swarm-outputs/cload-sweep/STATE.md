@@ -51,8 +51,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | spec-quaternion-julia.wgsl | f3 | fork done (chronophotographic slice echo, A.a band [-5,-4] = koch band; 4D contour lines) — read weak |
 | crystal-illuminator.wgsl | f4 | fork done (phosphorescence after the lamp, A.a=-7-E; birefringent doubling) — CHECK read strength w/ moving lamp (51.9% px, +0.03 L) |
 | gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | fork done (Hebbian potentiation trace, A.a=-12-E; rainbow-hologram highlights) — re-time |
-| cosmic-web-structure.wgsl | f5 | forked |
-| fractal-image-surf.wgsl | f5 | forked |
+| cosmic-web-structure.wgsl | f5 | fork done (shock-heated wake; ICM X-ray halo) — read weak (0.5% px) |
+| fractal-image-surf.wgsl | f5 | excluded — no native read (foam-lace hold never wins on a still photo: 0% px at all settings) |
 | gen-celestial-nanite-swarm-nebula.wgsl | f6 | forked |
 | gen-quantum-mycelium.wgsl | f6 | forked |
 | vortex.wgsl | f7 | fork done (dye-trace wake, upstream C read; entrained air bubbles) — awaiting coord review |

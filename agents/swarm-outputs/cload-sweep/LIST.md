@@ -45,7 +45,7 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 37 | crystal-illuminator.wgsl | 329 | interactive-mouse | 2 | todo | |
 | 38 | gen-sentient-holographic-neuro-lace-matrix.wgsl | 328 | generative | 2 | todo | |
 | 39 | cosmic-web-structure.wgsl | 328 | advanced-hybrid | 2 | todo | |
-| 40 | fractal-image-surf.wgsl | 323 | distortion | 2 | todo | |
+| 40 | fractal-image-surf.wgsl | 323 | distortion | 2 | excluded — no native read (fork f5: foam-lace hold 0 % px; still photo has no moving foam) | |
 | 41 | gen-celestial-nanite-swarm-nebula.wgsl | 322 | generative | 2 | todo | |
 | 42 | gen-quantum-mycelium.wgsl | 321 | generative | 2 | todo | |
 | 43 | vortex.wgsl | 320 | distortion | 2 | todo | |
