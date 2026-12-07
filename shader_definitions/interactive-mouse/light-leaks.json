@@ -2,7 +2,7 @@
   "id": "light-leaks",
   "name": "Light Leaks",
   "url": "shaders/light-leaks.wgsl",
-  "description": "Simulates film light leaks. Move the mouse to choose which frame edge the rebate leak comes from.",
+  "description": "Simulates film light leaks. Move the mouse to choose which frame edge the rebate leak comes from. Leaks that move on leave a fading red emulsion fog, and the rebate streak enters through soft sprocket-hole beads.",
   "params": [
     {
       "id": "intensity",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "overlay",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

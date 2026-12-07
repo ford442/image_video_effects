@@ -2,7 +2,7 @@
   "id": "chromatographic-separation",
   "name": "Chromatographic Separation",
   "url": "shaders/chromatographic-separation.wgsl",
-  "description": "RGB channel fluid simulation with separate viscosities, wind forces, and inter-layer drag.",
+  "description": "RGB channel fluid simulation with separate viscosities, wind forces, and inter-layer drag. Paper the solvent front has wetted stays damp behind it and dries over about a second, leaving a faint coffee-ring tide mark.",
   "params": [
     {
       "id": "viscosityR",
@@ -40,7 +40,8 @@
     "fluid-dynamics",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "simulation",

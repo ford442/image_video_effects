@@ -3,9 +3,10 @@
 //  Category: post-processing
 //  Features: audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-06, 2026-11-15
-//  Ideas: continuous algorithm mix; hue-preserving contrast; underexposure toe (§12.2A); hue-stable highlight shoulder
-//  A packing: display RGBA (tone-mapped; no second ACES)
+//  Upgraded: 2026-09-06, 2026-11-15, 2026-12-07
+//  Ideas: continuous algorithm mix; hue-preserving contrast; underexposure toe (§12.2A); hue-stable highlight shoulder; eye-adaptation lag; Purkinje shift while dark-adapting
+//  A packing: display RGBA (tone-mapped; no second ACES), except texel (0,0) = adaptation state
+//             (adapted log2 L, scene log2 L, 0, -246 - 0.99*fract(t/8)); C(0,0) read back as that state
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -68,9 +69,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let exposure = (u.zoom_params.y - 0.5) * 4.0 + bass * 0.15;
   let contrast = max(u.zoom_params.z * 2.0, 0.01);
   let saturation = u.zoom_params.w * 2.0;
+  let time = u.config.x;
+
+  // ── Idea 5: eye-adaptation lag ─────────────────────────────────
+  // The eye's adapted level (log2 scene luminance) lives in texel (0,0). Only the
+  // transient (scene − adapted) moves exposure: a still frame is untouched, a cut to a
+  // brighter scene dazzles and settles, a cut to dark goes murky and opens up.
+  let state = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clockNow = fract(time / 8.0) * 8.0;
+  var dtAdapt = clockNow + (state.a + 246.0) / 0.99 * 8.0;
+  dtAdapt = select(dtAdapt, dtAdapt + 8.0, dtAdapt < 0.0);
+  let stateOk = state.a <= -246.0 && state.a > -247.0 && dtAdapt <= 0.5;
+  let adaptedPrev = clamp(state.r, -14.0, 8.0);
+  let scenePrev = clamp(state.g, -14.0, 8.0);
+  let stops = select(0.0, clamp(0.6 * (scenePrev - adaptedPrev), -1.5, 1.5), stateOk);
 
   let src = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
-  var color = applyExposure(src.rgb, exposure);
+  // The adaptation gain scales after the slider's toe, so the toe's own curve is unchanged.
+  var color = applyExposure(src.rgb, exposure) * exp2(stops);
 
   let c0 = acesToneMap(color);
   let c1 = uncharted2Tonemap(color);
@@ -89,6 +105,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let shoulder = smoothstep(0.78, 1.05, peak);
   let lSh = dot(max(ldr, vec3<f32>(0.0)), vec3<f32>(0.2126, 0.7152, 0.0722));
   ldr = mix(ldr, vec3<f32>(lSh), shoulder * 0.4);
+  // ── Idea 6: Purkinje shift while dark-adapting ─────────────────
+  // While the eye is still adapted brighter than the scene, rods take the shadows:
+  // they lose colour and lean blue. Relative channel gains, zero at steady state.
+  let purk = clamp(-stops, 0.0, 1.5) * 0.45;
+  if (purk > 0.0) {
+    let lP = dot(max(ldr, vec3<f32>(0.0)), vec3<f32>(0.2126, 0.7152, 0.0722));
+    let rod = purk * (1.0 - smoothstep(0.05, 0.4, lP));
+    ldr = mix(ldr, vec3<f32>(lP), rod * 0.7);
+    ldr = ldr * (vec3<f32>(1.0) + rod * (vec3<f32>(0.75, 1.0, 1.45) - vec3<f32>(1.0)));
+  }
   ldr = clamp(ldr, vec3<f32>(0.0), vec3<f32>(1.0));
 
   let rolloff = smoothstep(0.55, 1.0, dot(ldr, vec3<f32>(0.2126, 0.7152, 0.0722)));
@@ -97,6 +123,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, outCol);
-  textureStore(dataTextureA, coord, outCol);
+  var aOut = outCol;
+  if (gid.x == 0u && gid.y == 0u) {
+    // Scene meter: 16 sparse taps, mean log2 luminance of the source.
+    var logSum = 0.0;
+    for (var j = 0; j < 16; j += 1) {
+      let tuv = (vec2<f32>(f32(j % 4), f32(j / 4)) + 0.5) / 4.0;
+      let ts = textureSampleLevel(readTexture, u_sampler, tuv, 0.0).rgb;
+      logSum += log2(max(dot(max(ts, vec3<f32>(0.0)), vec3<f32>(0.2126, 0.7152, 0.0722)), 1e-3));
+    }
+    let sceneLog = clamp(logSum / 16.0, -14.0, 8.0);
+    let tauA = select(1.1, 0.35, sceneLog > adaptedPrev); // light adaptation is faster than dark
+    let adaptedRaw = select(sceneLog, sceneLog + (adaptedPrev - sceneLog) * exp(-dtAdapt / tauA), stateOk);
+    let adapted = clamp(adaptedRaw, sceneLog - 3.0, sceneLog + 3.0); // the eye's adaptation range
+    aOut = vec4<f32>(adapted, sceneLog, 0.0, -246.0 - 0.99 * fract(time / 8.0));
+  }
+  textureStore(dataTextureA, coord, aOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

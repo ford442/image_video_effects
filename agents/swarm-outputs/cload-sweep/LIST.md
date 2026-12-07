@@ -283,14 +283,14 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 275 | interactive-rgb-split-explosion.wgsl | 125 | advanced-hybrid | 13 | PR open | #1804 |
 | 276 | radiating-displacement.wgsl | 123 | artistic | 13 | PR open | #1804 |
 | 277 | rgb-ripple-waves.wgsl | 121 | interactive-mouse | 13 | PR open | #1804 |
-| 278 | chromatographic-separation.wgsl | 120 | artistic | 14 | todo | |
+| 278 | chromatographic-separation.wgsl | 120 | artistic | 14 | PR open | #1805 |
 | 279 | poincare-tiling-map.wgsl | 116 | simulation | — | excluded — intermediate pass: graph node 1/2 of poincare-tiling (layer node reads dataC) | |
-| 280 | neon-flashlight.wgsl | 108 | interactive-mouse | 14 | todo | |
-| 281 | pp-tone-map.wgsl | 102 | post-processing | 14 | todo | |
-| 282 | rainbow-vector-field.wgsl | 97 | interactive-mouse | 14 | todo | |
-| 283 | color-blindness.wgsl | 97 | image | 14 | todo | |
-| 284 | light-leaks.wgsl | 91 | interactive-mouse | 14 | todo | |
-| 285 | venetian-blinds.wgsl | 90 | interactive-mouse | 14 | todo | |
+| 280 | neon-flashlight.wgsl | 108 | interactive-mouse | 14 | PR open | #1805 |
+| 281 | pp-tone-map.wgsl | 102 | post-processing | 14 | PR open | #1805 |
+| 282 | rainbow-vector-field.wgsl | 97 | interactive-mouse | 14 | PR open | #1805 |
+| 283 | color-blindness.wgsl | 97 | image | 14 | PR open | #1805 |
+| 284 | light-leaks.wgsl | 91 | interactive-mouse | 14 | PR open | #1805 |
+| 285 | venetian-blinds.wgsl | 90 | interactive-mouse | 14 | PR open | #1805 |
 | 286 | log-polar-droste-remap.wgsl | 90 | distortion | — | excluded — intermediate pass: graph node 1/2 of log-polar-droste (grade node reads dataC) | |
 | 287 | liquid-original.wgsl | 82 | liquid-effects | — | excluded — frozen DO NOT UPGRADE banner (§0) | |
 | 288 | photonic-emitter.wgsl | 76 | simulation | — | excluded — intermediate pass: graph node 1/3 of photonic-caustics-graph (trace reads its dataA) | |

@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-31
-//  Ideas: rebate streak; dye-layer fringe; halation (§12.2A)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-31, 2026-12-07
+//  Ideas: rebate streak; dye-layer fringe; halation (§12.2A); emulsion fog memory; perforation beads
+//  A packing: state per texel — r = held leak exposure, g = clock t mod 8 s, b = 0, a = tag in (-250,-249]; display RGBA goes to writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -28,7 +28,13 @@ fn leakField(uv: vec2<f32>, mouse: vec2<f32>, time: f32, size: f32, speed: f32, 
   let edgeX = mix(uv.x, 1.0 - uv.x, step(0.5, mouse.x));
   let edgeY = mix(uv.y, 1.0 - uv.y, step(0.5, mouse.y));
   let edge = mix(edgeX, edgeY, step(abs(mouse.x - 0.5), abs(mouse.y - 0.5)));
-  let gate = smoothstep(safeSize * 0.9, 0.0, edge);
+  // ── Idea 5: perforation beads ─────────────────────────────────────
+  // Rebate light comes in through the sprocket holes: soft beads along the
+  // edge, strongest in the outer strip where the holes are.
+  let along = mix(uv.y, uv.x, step(abs(mouse.x - 0.5), abs(mouse.y - 0.5)));
+  let hole = smoothstep(0.32, 0.18, abs(fract(along * 14.0) - 0.5));
+  let beads = mix(1.0, 0.88 + 0.24 * hole, smoothstep(0.09, 0.015, edge));
+  let gate = smoothstep(safeSize * 0.9, 0.0, edge) * beads;
   let drift = 0.5 + 0.5 * sin(uv.y * 6.2831853 + time * speed * 1.7 + uv.x * 2.0);
   let streak = gate * drift;
   return (blob1 + blob2 * 0.7 + blob3 * 0.5 + streak * 0.85) * intensity;
@@ -82,10 +88,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let leakAmt = clamp(totalLeak, 0.0, 1.0);
   let alpha = clamp(src.a * 0.55 + leakAmt * 0.4 + hal * 0.2, 0.0, 1.0);
-  let display = vec4<f32>(aces(max(color, vec3<f32>(0.0))), alpha);
+  var display = vec4<f32>(aces(max(color, vec3<f32>(0.0))), alpha);
+
+  // ── Idea 4: emulsion fog memory ───────────────────────────────────
+  // The emulsion keeps the exposure a leak gave it. Where the drifting leak
+  // has moved on, the held exposure (real-time lag, tau 0.5 s) leaves a
+  // red-shifted fog: the deep red-sensitive layer keeps the long tail.
+  // Only the deficit (held - now) is drawn, after ACES; A holds the exposure.
+  let clock = time - floor(time / 8.0) * 8.0;
+  let prev = textureLoad(dataTextureC, coord, 0);
+  var dtF = clock - prev.g;
+  dtF = select(dtF, dtF + 8.0, dtF < 0.0);
+  let fogValid = prev.a <= -249.0 && prev.a > -250.0 && dtF <= 0.5;
+  let exposureNow = clamp(totalLeak, 0.0, 2.0);
+  let heldExposure = select(exposureNow, exposureNow + (clamp(prev.r, 0.0, 2.0) - exposureNow) * exp(-dtF / 0.5), fogValid);
+  let fogDeficit = clamp(heldExposure - exposureNow, 0.0, 1.0);
+  let fogColor = mix(leakColor, vec3<f32>(1.0, 0.28, 0.08), 0.6);
+  display = vec4<f32>(vec3<f32>(1.0) - (vec3<f32>(1.0) - display.rgb) * (vec3<f32>(1.0) - fogColor * fogDeficit * 0.7), display.a);
+  let stateOut = vec4<f32>(heldExposure, clock, 0.0, -249.0 - 0.99 * fract(time / 8.0));
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   textureStore(writeTexture, coord, display);
-  textureStore(dataTextureA, coord, display);
+  textureStore(dataTextureA, coord, stateOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
