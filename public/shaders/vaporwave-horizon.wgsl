@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10
-//  Ideas: striped retro sun on the horizon; two-tone neon line bloom; mirror floor reflects the displayed sky
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-10, 2026-12-07
+//  Ideas: striped retro sun on the horizon; two-tone neon line bloom; mirror floor reflects the displayed sky; neon phosphor persistence; sun glitter path
+//  A packing: state — r held cyan line, g held magenta line, b frame clock (time mod 8 s), a tag -153.5
+//             (C read next frame); writeTexture keeps ACES display RGBA + alpha
 // ═══════════════════════════════════════════════════════════════════
 //  Scientific Implementation (kept from HEAD):
 //  - Distance-based fog with optical depth
@@ -102,6 +103,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     var final_color = vec3<f32>(0.0);
     var alpha = 0.0;
+    // Visible neon line cores this frame (floor only), for idea 4.
+    var lineU = 0.0;
+    var lineV = 0.0;
 
     if (uv.y < horizon) {
         // SKY: photo + haze + striped sun
@@ -149,6 +153,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         var floor_color = refl * 0.5 + grid_col * mix(fade, haloFade, 0.5);
         floor_color = mix(floor_color, grid_col, grid_val * fade * 0.6);
 
+        // Idea 5: sun glitter path — the wet floor breaks the sun's
+        // reflection into a shimmering column of glints that widens toward
+        // the viewer and scrolls with the grid ripples.
+        let sx = (uv.x - 0.5) * aspect;
+        let pathW = sunR * (0.35 + dy * 1.2);
+        // Glints only inside the column (|sx| < 2.6 pathW → path > 1e-3).
+        if (abs(sx) < pathW * 2.6) {
+            let path = exp(-(sx * sx) / max(pathW * pathW, 1e-5));
+            // Horizontal dashes: thin wave crests along v, broken along x with
+            // a phase that changes per crest row.
+            let s1 = 0.5 + 0.5 * sin(grid_v * 37.7);
+            let s2 = s1 * s1;
+            let s4 = s2 * s2;
+            let s8 = s4 * s4;
+            let crest = s8 * s8;
+            let dash = smoothstep(0.35, 0.9, 0.5 + 0.5 * sin(sx * 23.0 / max(pathW * 4.0, 0.05) + floor(grid_v * 6.0) * 1.7));
+            floor_color += vec3<f32>(1.0, 0.45, 0.62) * path * (0.12 + crest * dash * 0.55) * fade * 0.35 * clamp(glow_intensity, 0.0, 1.5);
+        }
+
         // Volumetric distance fog (HEAD)
         let fogDensity = 0.15;
         let fogDistance = z_depth * 0.3;
@@ -156,14 +179,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let fogTransmittance = exp(-fogOpticalDepth);
         let fogColor = vec3<f32>(0.4, 0.1, 0.4);
         final_color = mix(fogColor, floor_color, fogTransmittance);
+        lineU = lu.x * fade * fogTransmittance;
+        lineV = lv.x * fade * fogTransmittance;
 
         // Alpha: fog density + emissive line coverage
         alpha = clamp(0.8 + (1.0 - fogTransmittance) * 0.2 + grid_val * 0.1, 0.0, 1.0);
     }
 
-    let rgb = acesToneMap(max(final_color, vec3<f32>(0.0)));
+    var rgb = acesToneMap(max(final_color, vec3<f32>(0.0)));
+
+    // ── Idea 4: neon phosphor persistence (previous frame, C) ───────
+    // Scrolling grid lines leave a short phosphor trail behind them, like a
+    // CRT vector display. Held line cores decay in real time; only the
+    // deficit (held − now) is drawn, in display space, in each line's colour.
+    // The sky has no lines: the history is read on the floor only.
+    let clockNow = fract(u.config.x / 8.0) * 8.0;
+    var heldU = 0.0;
+    var heldV = 0.0;
+    if (uv.y >= horizon) {
+        let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+        let dtC = fract((clockNow - prevC.b) / 8.0) * 8.0;
+        let ownC = prevC.a <= -153.0 && prevC.a > -154.0 && dtC <= 0.5;
+        let k = select(0.0, exp(-dtC / 0.1), ownC);
+        heldU = max(lineU, clamp(prevC.r, 0.0, 1.0) * k);
+        heldV = max(lineV, clamp(prevC.g, 0.0, 1.0) * k);
+        let trailGain = 0.5 * clamp(glow_intensity, 0.0, 1.5);
+        rgb = min(rgb + (vec3<f32>(0.0, 1.0, 1.0) * (heldU - lineU) + vec3<f32>(1.0, 0.15, 0.85) * (heldV - lineV)) * trailGain, vec3<f32>(1.0));
+    }
+
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(rgb, alpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(rgb, alpha));
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldU, heldV, clockNow, -153.5));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));

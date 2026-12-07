@@ -6,9 +6,9 @@
 //  Chunks From: chunk-library.md (palette)
 //  Created: 2026-04-18
 //  By: Agent 2C
-//  Upgraded: 2026-10-27
-//  Ideas: orbit-trap filament glow; bass-driven zoom breathing; exterior distance rim; spiral palette from arg(z)
-//  A packing: ACES display RGBA. Alpha stays normalized escape.
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: orbit-trap filament glow; bass-driven zoom breathing; exterior distance rim; spiral palette from arg(z); filament morph trails; exterior equipotential lines
+//  A packing: state (held filament, clock = time mod 8 s, 0, tag -145.5); C read per texel. writeTexture alpha stays normalized escape.
 // ═══════════════════════════════════════════════════════════════════
 //  Mouse position controls the Julia set constant c, morphing the
 //  fractal in real time. Click ripples pin Julia configurations
@@ -143,6 +143,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
   }
 
+  // ── Idea 6: exterior equipotential lines ──
+  // The smooth escape count is the Green's-function potential of the filled set; its
+  // level curves are the equipotentials that wrap the set ever more tightly. Ink a
+  // faint thin line at each whole level outside the set.
+  let level = fract(baseIter * 0.5);
+  let equi = (1.0 - smoothstep(0.0, 0.06, min(level, 1.0 - level))) * select(1.0, 0.0, inside);
+  finalColor = finalColor * (1.0 - equi * 0.22);
+
   // Boost saturation for psychedelic effect
   let lum = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
   finalColor = mix(vec3<f32>(lum), finalColor, 1.3);
@@ -159,12 +167,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   finalColor = mix(finalColor, finalColor * 0.2 + vec3<f32>(0.85, 0.92, 1.0) * 0.55, rim);
   finalColor = acesToneMap(finalColor);
 
+  // ── Idea 5: filament morph trails (the dataTextureC read) ──
+  // As c morphs, the orbit-trap filaments sweep across the plane. A holds the filament
+  // glow per texel and lets it fade in real time (τ = 0.3 s): where a filament has just
+  // passed, a faint violet ghost traces the path of the morph. Only the deficit
+  // (held − now) is drawn, after ACES; a frozen c leaves nothing.
+  let px = vec2<i32>(global_id.xy);
+  let prevS = textureLoad(dataTextureC, px, 0);
+  let clock = time - floor(time / 8.0) * 8.0;
+  let dtF = fract((clock - prevS.g) / 8.0) * 8.0;
+  let fValid = prevS.a > -146.0 && prevS.a <= -145.0 && dtF <= 0.5;
+  // Held quantity: a broader trap glow than the drawn filament, so the ghost follows
+  // the filament bands as well as their bright cores.
+  let filNow = pow(1.0 - clamp(trap, 0.0, 1.0), 3.0);
+  let heldFil = select(filNow, max(filNow, clamp(prevS.r, 0.0, 1.0) * exp(-dtF / 0.3)), fValid);
+  let ghost = max(heldFil - filNow, 0.0);
+  finalColor = clamp(finalColor + vec3<f32>(0.55, 0.4, 0.75) * ghost * 0.4, vec3<f32>(0.0), vec3<f32>(1.0));
+
   // Alpha = escape iteration count normalized
   let alpha = clamp(finalIter / f32(maxIter) + filament * 0.2 + rim * 0.15, 0.0, 1.0);
   let outColor = vec4<f32>(finalColor, alpha);
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+  textureStore(dataTextureA, px, vec4<f32>(heldFil, clock, 0.0, -145.5));
 
   // Depth passthrough
   let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

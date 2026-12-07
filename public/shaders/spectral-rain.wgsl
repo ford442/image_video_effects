@@ -7,8 +7,9 @@
 //  Upgraded: 2026-05-23 (Phase A Upgrade Swarm)
 //  Upgraded: 2026-07-31, 2026-11-01 (Batch 20 — per-column FFT voices, springed
 //            rain controls, click splash bursts; mids/treble now live)
-//  Ideas: streak core; column slant
-//  A packing: ACES display RGBA (C unread)
+//  Upgraded: 2026-12-07
+//  Ideas: streak core; column slant; wet glass film; drop bead lensing
+//  A packing: state (held wetness, clock = time mod 8 s, 0, tag -144.5); C read per texel
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -144,14 +145,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Mids drive how hard the clicks splatter the rain.
     splash = splash * (1.0 + mids * 0.6);
 
-    // Apply displacement
-    let displace = vec2<f32>(s, c) * tail * chromaticStr + splash;
+    // ── Idea 3: wet glass film (the dataTextureC read) ──────────────
+    // Rain running down glass leaves the pane wet behind each streak: the film keeps
+    // refracting (a weaker chromatic split) and catches a faint cool sheen, then dries
+    // in real time. A holds the wetness per texel; held = max(now, prev·exp(-dt/τ)),
+    // τ = 0.2 s; only the deficit (wet glass the streak has already left) is shown.
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = time - floor(time / 8.0) * 8.0;
+    let dtWet = fract((clock - prevS.g) / 8.0) * 8.0;
+    let wetValid = prevS.a > -145.0 && prevS.a <= -144.0 && dtWet <= 0.5;
+    let wetNow = clamp(drop, 0.0, 1.0);
+    let heldWet = select(wetNow, max(wetNow, clamp(prevS.r, 0.0, 1.0) * exp(-dtWet / 0.2)), wetValid);
+    let film = max(heldWet - wetNow, 0.0);
 
-    let samplePos = clamp(uv + displace, vec2<f32>(0.0), vec2<f32>(1.0));
-    let sampleNeg = clamp(uv - displace, vec2<f32>(0.0), vec2<f32>(1.0));
+    // ── Idea 4: drop bead lensing ───────────────────────────────────
+    // The bright head is a bead of water, a tiny lens: the view through it is pulled
+    // back along the fall direction, so each tip carries a small magnified patch.
+    let bead = vec2<f32>(s, c) * head * 0.006;
+
+    // Apply displacement
+    let displaceHead = vec2<f32>(s, c) * tail * chromaticStr + splash;
+    let displace = displaceHead + vec2<f32>(s, c) * film * 0.4 * chromaticStr;
+
+    let samplePos = clamp(uv + displace - bead, vec2<f32>(0.0), vec2<f32>(1.0));
+    let sampleNeg = clamp(uv - displace - bead, vec2<f32>(0.0), vec2<f32>(1.0));
 
     let r = textureSampleLevel(readTexture, u_sampler, samplePos, 0.0).r;
-    let g = textureSampleLevel(readTexture, u_sampler, uv, 0.0).g;
+    let g = textureSampleLevel(readTexture, u_sampler, clamp(uv - bead, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).g;
     let b = textureSampleLevel(readTexture, u_sampler, sampleNeg, 0.0).b;
 
     // Column FFT voice lifts the drop brightness; treble adds shimmer.
@@ -159,14 +179,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Semantic alpha
     let baseLum = dot(vec3<f32>(r, g, b), vec3<f32>(0.299, 0.587, 0.114));
-    let alpha = clamp(drop * 0.6 + head * 0.25 + bright * 2.0 + length(displace) * 8.0 + baseLum * 0.15 + 0.1, 0.1, 1.0);
+    let alpha = clamp(drop * 0.6 + head * 0.25 + bright * 2.0 + length(displaceHead) * 8.0 + baseLum * 0.15 + 0.1, 0.1, 1.0);
 
-    let finalRGB = acesToneMap(max(vec3<f32>(r + bright, g + bright, b + bright), vec3<f32>(0.0)));
+    let toned = acesToneMap(max(vec3<f32>(r + bright, g + bright, b + bright), vec3<f32>(0.0)));
+    // Wet-film sheen, in display space after ACES.
+    let finalRGB = clamp(toned + vec3<f32>(0.55, 0.7, 0.9) * film * 0.035, vec3<f32>(0.0), vec3<f32>(1.0));
 
     // Depth pass-through
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
     textureStore(writeTexture, coord, vec4<f32>(finalRGB, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(finalRGB, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(heldWet, clock, 0.0, -144.5));
 }

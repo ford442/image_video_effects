@@ -6,10 +6,12 @@
 //  Chunks From: chunk-library.md (hash12, hueShift)
 //  Created: 2026-04-18
 //  By: Agent 2C
-//  Upgraded: 2026-09-21, 2026-11-20
+//  Upgraded: 2026-09-21, 2026-11-20, 2026-12-07
 //  Ideas: chromatic fringe dispersion (per-channel retardation density);
-//         treble-driven fringe shimmer; Malus extinction; specimen optical path
-//  A packing: ACES display RGBA (C unread)
+//         treble-driven fringe shimmer; Malus extinction; specimen optical path;
+//         liquid-crystal switching lag; Michel-Levy high-order white
+//  A packing: STATE (r = held retardation, g = clock = time mod 8 s, b = 0, a = tag -159.5, band (-160,-159]);
+//             writeTexture = ACES display RGB, alpha = polarization phase. C (previous A) is read for the LC lag.
 // ═══════════════════════════════════════════════════════════════════
 //  Mouse controls polarization angle and birefringence across the
 //  image. Creates interference patterns, color shifts, and moiré
@@ -87,7 +89,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let baseColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
   let luma = getLuma(baseColor);
   let specimen = mix(1.18, 0.38, clamp(luma, 0.0, 1.0));
-  let retardation = birefringence * (1.0 + mouseInfluence * 2.0) * mouseDist * 3.14159 * specimen;
+  let retardTarget = birefringence * (1.0 + mouseInfluence * 2.0) * mouseDist * 3.14159 * specimen;
+
+  // ── Idea 5: liquid-crystal switching lag. A polarization modulator cannot switch instantly:
+  // the retardation each texel shows relaxes toward the value the pointer asks for with a
+  // response time of ~0.18 s, so after a move the fringes flow and settle instead of jumping.
+  // A holds the retardation as state; a still pointer converges to the target, and a missing or
+  // foreign C (wrong tag, stale clock) snaps straight to it.
+  let coord = vec2<i32>(global_id.xy);
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let dtA = fract((clock - prevC.g) / 8.0) * 8.0;
+  let validC = prevC.a <= -159.0 && prevC.a > -160.0 && dtA > 0.0 && dtA <= 0.5;
+  let retardation = select(retardTarget, mix(retardTarget, prevC.r, exp(-dtA / 0.18)), validC);
   let phase = retardation + time * 0.5;
 
   // Idea 1: chromatic fringe dispersion — each wavelength (channel) sees a
@@ -129,7 +143,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Mix image with interference
   var finalColor = mix(filteredColor, baseColor * moire, 0.3);
-  finalColor = finalColor + dispersedFringe * vec3<f32>(1.0, 0.85, 0.6) * birefringence * 0.2;
+  // ── Idea 6: Michel-Levy high-order white. Past the fourth order the interference colours of a
+  // thick plate overlap so much that they wash out to a pale "high-order white": the fringe term
+  // loses its colour and contrast as the order (retardation x density / pi) climbs.
+  let fringeOrder = retardation * fringeDensity / 3.14159;
+  let highOrder = smoothstep(2.0, 9.0, fringeOrder) * 0.85;
+  let washedFringe = mix(dispersedFringe, vec3<f32>(0.78), highOrder);
+  finalColor = finalColor + washedFringe * vec3<f32>(1.0, 0.85, 0.6) * birefringence * 0.2;
 
   // ── Idea 3: Malus extinction
   // The cos² term used to be computed and discarded. Crossed polarizers go
@@ -158,8 +178,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(fract(phase * 0.159), 0.0, 1.0);
 
   let display = aces(max(finalColor, vec3<f32>(0.0)));
-  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(display, alpha));
+  textureStore(writeTexture, coord, vec4<f32>(display, alpha));
+  textureStore(dataTextureA, coord, vec4<f32>(retardation, clock, 0.0, -159.5));
 
   // Depth passthrough
   let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

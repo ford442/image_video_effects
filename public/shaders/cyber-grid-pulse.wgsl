@@ -3,11 +3,13 @@
 //  Category: visual-effects
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10
+//  Upgraded: 2026-11-10, 2026-12-07
 //  Ideas: half-cell dual lattice dots; traveling X-line packet;
 //         pulse-front cell capture (luma-quantised neon blocks);
-//         field-line chromatic split inside the magnetic pull
-//  A packing: ACES display RGBA
+//         field-line chromatic split inside the magnetic pull;
+//         captured-cell phosphor release; HUD lock-on corner brackets
+//  A packing: state — r = held capture coverage, g = frame clock (time mod 8 s),
+//             b = 0, a = band tag -148.5 (C read back as that state, never as colour)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -136,6 +138,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let cellLuma = get_luminance(textureSampleLevel(readTexture, u_sampler, clamp(cellCentreUV, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb);
     let lumaLevel = floor(cellLuma * 4.0 + 0.5) / 4.0;
     let captureColor = vec3<f32>(0.0, 1.0, 0.8) * (0.25 + lumaLevel) * glowIntensity;
+
+    // ── Idea 5: captured-cell phosphor release ──
+    // A captured cell does not snap off when the crest moves on: its phosphor
+    // keeps glowing and decays in real time (τ 0.12 s). C holds last frame's
+    // capture coverage + clock; history is trusted only with this shader's tag
+    // and a gap ≤ 0.5 s, so a foreign C or a stalled slot never latches.
+    let prevState = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let dtC = fract((time - prevState.g) / 8.0) * 8.0;
+    let validC = select(0.0, 1.0, prevState.a > -149.0 && prevState.a <= -148.0 && dtC > 0.0 && dtC <= 0.5);
+    let heldCapture = clamp(prevState.r, 0.0, 1.0) * exp(-dtC / 0.12) * validC;
+    let releaseGlow = max(heldCapture - capture, 0.0);
+    let newHeld = max(capture, heldCapture);
+
+    // ── Idea 6: HUD lock-on corner brackets ──
+    // A captured block lights L-shaped brackets just inside its four corners,
+    // like a targeting reticle locking the cell. Width is at least ~0.75 px.
+    let lc = fract(gridUV);
+    let eDist = min(lc, vec2<f32>(1.0) - lc);
+    let bw = max(0.045, 0.75 * gridSize / resolution.x);
+    let armA = (1.0 - smoothstep(bw * 0.5, bw, abs(eDist.x - 0.1))) * step(0.1 - bw, eDist.y) * step(eDist.y, 0.34);
+    let armB = (1.0 - smoothstep(bw * 0.5, bw, abs(eDist.y - 0.1))) * step(0.1 - bw, eDist.x) * step(eDist.x, 0.34);
+    let bracket = max(armA, armB) * max(capture, releaseGlow);
     let gridColor = vec3<f32>(0.0, 1.0, 0.8) * pulse * glowIntensity;
 
     var finalColor = baseColor.rgb;
@@ -147,6 +172,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     finalColor += gridColor * gridMask * pulse;
     finalColor += vec3<f32>(0.9, 1.0, 0.85) * vertexDot * glowIntensity * 0.55;
     finalColor += gridColor * packet * 0.85;
+    finalColor += vec3<f32>(0.75, 1.0, 0.95) * bracket * glowIntensity * 0.9;
     finalColor += vec3<f32>(scanline);
 
     // Mouse highlight — branchless
@@ -166,7 +192,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(gridMask * 0.6 + capture * 0.3 + clickGlow * 0.2 + luma * 0.2 + bass * 0.15 + baseColor.a * 0.1, 0.0, 1.0);
     let fc = vec4<f32>(finalColor, alpha);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(fc.rgb), fc.a));
+    // Idea 5 is drawn after ACES, in display space: the released cell's
+    // phosphor dims in its own quantised neon level, additive (cannot darken).
+    let phosphor = vec3<f32>(0.0, 1.0, 0.8) * releaseGlow * (0.3 + lumaLevel) * (0.22 + glowIntensity * 0.16);
+    let display = min(acesToneMap(fc.rgb) + phosphor, vec3<f32>(1.0));
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, fc.a));
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), fc);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(newHeld, clock, 0.0, -148.5));
 }

@@ -3,10 +3,11 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, chromatic-aberration, prism, glow, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: limb dispersion; core spends the photo; secondary bow with Alexander's dark band; sundogs on the ring
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: limb dispersion; core spends the photo; secondary bow with Alexander's dark band; sundogs on the ring; retinal afterimage of the bow; droplet corona around the core
 //  REPAIR: prism swirl built in aspect-corrected space (was radial instead of tangential off the axes on wide frames); texel-centre uv
-//  A packing: ACES display RGBA
+//  A packing: STATE (r = held bow strength, g = held bow hue, b = clock = time mod 8 s, a = tag -158.5, band (-159,-158]);
+//             writeTexture = ACES display RGBA with HEAD's coverage alpha. C (previous A) is read for the afterimage.
 // ═══════════════════════════════════════════════════════════════════
 //  A glowing cursor aura that acts as a chromatic prism.
 //  Inside the aura radius, R/G/B channels separate by pseudo-
@@ -30,6 +31,14 @@ fn prismDisplace(uv: vec2<f32>, mousePos: vec2<f32>, wavelengthOffset: f32, stre
   let deflection = wavelengthOffset * strength * aspect / max(dist, 0.02);
   let perpendicular = vec2<f32>(-toMouse.y, toMouse.x) / max(dist, 0.0001);
   return uv + perpendicular * deflection / vec2<f32>(aspect, 1.0);
+}
+
+fn spectral(h: f32) -> vec3<f32> {
+  return vec3<f32>(
+    0.5 + 0.5 * cos(6.28318 * (h + 0.0)),
+    0.5 + 0.5 * cos(6.28318 * (h + 0.33)),
+    0.5 + 0.5 * cos(6.28318 * (h + 0.67))
+  );
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -155,14 +164,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   rgb = mix(rgb, vec3<f32>(photoLuma) * 0.42, clamp(core * 0.9, 0.0, 0.72));
   rgb = rgb + vec3<f32>(0.5, 0.3, 0.8) * core * prismStrength * 8.0;
 
+  // ── Idea 6: droplet corona around the core. Cloud droplets diffract the bright core into tight
+  // coloured rings (a Fraunhofer corona): ring radius scales with wavelength, so red sits outermost
+  // and blue innermost, and the second order is wider and fainter.
+  if (mouseDist < 0.17) {
+    let coronaR = vec3<f32>(0.066, 0.056, 0.046);
+    let cd1 = (vec3<f32>(mouseDist) - coronaR) / 0.011;
+    let cd2 = (vec3<f32>(mouseDist) - coronaR * 1.85) / 0.016;
+    let corona = exp(-cd1 * cd1) + 0.4 * exp(-cd2 * cd2);
+    rgb = rgb + corona * 0.32 * mix(0.4, 1.0, intensity) * bowGate;
+  }
+
   let totalDisp = length(rUV - gUV) + length(gUV - bUV);
   let alpha = clamp(baseColor.a * (1.0 - mask) + mask * (0.25 + totalDisp * 4.0) + ring * intensity
     + (ring2 * 0.5 + max(sundog.r, max(sundog.g, sundog.b)) * 0.4) * bowGate, 0.0, 1.0);
-  let display = acesToneMap(max(rgb, vec3<f32>(0.0)));
+  var display = acesToneMap(max(rgb, vec3<f32>(0.0)));
   let coord = vec2<i32>(global_id.xy);
-  let outColor = vec4<f32>(display, alpha);
-  textureStore(writeTexture, coord, outColor);
-  textureStore(dataTextureA, coord, outColor);
+
+  // ── Idea 5: retinal afterimage of the bow. The ring is a bright, saturated spectral band, and
+  // where it has just been (the breathing radius moves it every frame, a moving cursor more) the
+  // eye keeps a dim ghost in the COMPLEMENTARY hue. A holds the raw ring strength and its hue as
+  // state; it fades in real time (tau 0.22 s) and only the part that has left (held - now) is drawn,
+  // after ACES, so a still frame and an empty C add nothing.
+  let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let dtA = fract((clock - prevC.b) / 8.0) * 8.0;
+  let validC = prevC.a <= -158.0 && prevC.a > -159.0 && dtA > 0.0 && dtA <= 0.5;
+  let heldRing = select(0.0, prevC.r * exp(-dtA / 0.22), validC);
+  let ghost = max(heldRing - ring, 0.0);
+  let heldHue = select(ringHue, prevC.g, heldRing > ring);
+  display = clamp(display + (vec3<f32>(1.0) - spectral(heldHue)) * ghost * 0.45 * mix(0.4, 1.0, intensity), vec3<f32>(0.0), vec3<f32>(1.0));
+
+  textureStore(writeTexture, coord, vec4<f32>(display, alpha));
+  textureStore(dataTextureA, coord, vec4<f32>(max(ring, heldRing), heldHue, clock, -158.5));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
