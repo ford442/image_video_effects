@@ -4,7 +4,7 @@
 //  Features: mouse-driven, audio-reactive (plasmaBuffer[0]: bass -> slur, mid -> ghosting)
 //  Complexity: Medium
 //  Upgraded: 2026-11-01, 2026-11-22, 2026-12-06
-//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it)
+//  Ideas: 45-degree rotated anti-aliased halftone screen with dot gain; Sobel-hypot magnitude-weighted ink line; paper-tooth ink starvation; plate misregistration (the black key plate - outlines and dots - prints off the colour plate, scaled by screen coarseness); ink squash (dot rim denser than its core); press slur (dots smear along the paper-feed axis, bass shakes the press); mechanical ghosting (key plate starves below heavy solids, mid deepens it); print doubling along the feed; highlight scum from the paper tooth
 //  A packing: display RGBA (alpha = ink coverage; A/C not used); no ACES (print output is display-referred, <= 1)
 //  Rescue 2026-11-22: posterize was floor(c*L)/L, which never reaches white (flat 0.97 -> 0.86 at L=7, Glow=0 -> {0,0.5}); now floor(c*L)/(L-1)
 // ═══════════════════════════════════════════════════════════════════
@@ -52,7 +52,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     uv = (vec2<f32>(global_id.xy) / resolution);
     let _e20 = u.zoom_config;
     mousePos = _e20.yz;
-    let time = u.config.x;
     let _e30 = u.zoom_params.x;
     let dotSize = ((_e30 * 20.0) + 2.0);
     let _e40 = u.zoom_params.y;
@@ -167,6 +166,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let q = gridPos - gridCenter;
     let qs = vec2<f32>(0.70710678 * (q.x + q.y), 0.70710678 * (q.y - q.x));
     let dist = length(vec2<f32>(qs.x, qs.y / (1.0 + slur)));
+    // ── Idea 8: print doubling. A faint second hit of this same dot, shifted
+    // along the feed (qs.y). Ink density opens the gap. Not the plate offset
+    // (that moves the whole key once) and not the ghost (that starves a region).
+    let feedShift = 0.28 + 0.18 * inkDensity;
+    let distDbl = length(vec2<f32>(qs.x, (qs.y - feedShift) / (1.0 + slur)));
     let _e169 = color;
     // Rescue: HEAD divided by levels, so the top band was (L-1)/L and white was lost.
     color = clamp(floor((_e169 * levels)) / vec3(levels - 1.0), vec3(0.0), vec3(1.0));
@@ -181,7 +185,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // key plate prints lighter below it (one extra key-plate tap). Mid deepens it.
     let lumG = getLuma(textureSampleLevel(readTexture, u_sampler, uvK - vec2<f32>(0.0, 0.22), 0.0).xyz);
     let ghost = 1.0 - 0.6 * inkDensity * (1.0 + 0.6 * audio.y) * smoothstep(0.05, 0.4, lumK - lumG);
-    let dotCov = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, dist)) * starve * ghost;
+    let dotCovMain = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, dist)) * starve * ghost;
+    let dotCovDbl = (1.0 - smoothstep(dotRadius - dotAA, dotRadius + dotAA, distDbl)) * starve * ghost * 0.7;
+    let dotCov = max(dotCovMain, dotCovDbl);
     let _e182 = color;
     finalColor = _e182;
     if (lineWeight > 0.0) {
@@ -206,9 +212,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     if (_e222 < 0.01) {
         ink_alpha = mix(0.15, 0.45, (lumKey * inkDensity));
     }
-    let _e229 = uv;
-    let _e236 = hash12_((((_e229 * time) * 0.001) + vec2(100.0)));
-    let paper_tex = (0.95 + (0.05 * _e236));
+    // Rescue: paper grain was hash(uv * time), so the tooth scale grew with
+    // uptime and the sheet crawled. Static, like the starvation tooth.
+    let paper_tex = (0.95 + (0.05 * hash12_((floor(vec2<f32>(global_id.xy) * 0.5) + vec2<f32>(100.0, 9.0)))));
+    // ── Idea 9: scum. Wet ink peppers the highlights. The tooth hash is static.
+    // Dots and the ink line stay clean.
+    let scum = (1.0 - max(dotCov, lineWeight)) * smoothstep(0.45, 0.85, lumKey) * smoothstep(0.55, 0.82, tooth) * inkDensity * 0.85;
+    finalColor = mix(finalColor, vec3<f32>(0.1, 0.08, 0.07), clamp(scum, 0.0, 1.0));
+    ink_alpha = max(ink_alpha, scum * 0.45);
     let _e241 = ink_alpha;
     ink_alpha = (_e241 * paper_tex);
     let _e244 = mousePos.x;

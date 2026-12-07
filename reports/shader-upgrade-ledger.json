@@ -1233,7 +1233,7 @@
       ]
     },
     "fluid-grid-rgba-fluid": {
-      "hash": "3b2bc2313a884500",
+      "hash": "27e2fdb8e8fc54b5",
       "history": [
         {
           "event": "upgraded",
@@ -1250,6 +1250,14 @@
           "prev_hash": "8a18d3ff1a344a75",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "27e2fdb8e8fc54b5",
+          "prev_hash": "3b2bc2313a884500",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -1899,7 +1907,7 @@
       ]
     },
     "ink-dispersion-guided": {
-      "hash": "3861a8341cbc4699",
+      "hash": "bda1f28b0eb3d9b1",
       "history": [
         {
           "event": "upgraded",
@@ -1924,6 +1932,14 @@
           "prev_hash": "8cd9bea37d122ad6",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "bda1f28b0eb3d9b1",
+          "prev_hash": "3861a8341cbc4699",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -2627,7 +2643,7 @@
       ]
     },
     "vortex-warp-coupled": {
-      "hash": "0bb5e0b5734f5bed",
+      "hash": "ddc51022f42a464a",
       "history": [
         {
           "event": "upgraded",
@@ -2644,6 +2660,14 @@
           "prev_hash": "d6239fe158167d59",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "ddc51022f42a464a",
+          "prev_hash": "0bb5e0b5734f5bed",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -3672,7 +3696,7 @@
       ]
     },
     "nebulous-dream": {
-      "hash": "c26d901f8c761b7b",
+      "hash": "3e785556dbfd7da5",
       "history": [
         {
           "event": "upgraded",
@@ -3689,6 +3713,14 @@
           "prev_hash": "9b8ea06da4792ff7",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "3e785556dbfd7da5",
+          "prev_hash": "c26d901f8c761b7b",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -4214,7 +4246,7 @@
       ]
     },
     "spectrogram-displace-pass1": {
-      "hash": "47a585802bb71943",
+      "hash": "0c0e03057075bb24",
       "history": [
         {
           "event": "upgraded",
@@ -4231,6 +4263,14 @@
           "prev_hash": "a072caed362ea004",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "0c0e03057075bb24",
+          "prev_hash": "47a585802bb71943",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -5472,7 +5512,7 @@
       ]
     },
     "vortex-pass1": {
-      "hash": "9ff5e1ed1ce77658",
+      "hash": "71439efff7a2b3e7",
       "history": [
         {
           "event": "upgraded",
@@ -5489,6 +5529,14 @@
           "prev_hash": "b0bab03494aceb5e",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "71439efff7a2b3e7",
+          "prev_hash": "9ff5e1ed1ce77658",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -15303,7 +15351,7 @@
       ]
     },
     "hybrid-sdf-plasma": {
-      "hash": "68f1769f65e704d1",
+      "hash": "0a73c2631261c85f",
       "history": [
         {
           "event": "upgraded",
@@ -15336,6 +15384,14 @@
           "prev_hash": "5a606ee86a108293",
           "commit": "75d42167",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:25:29.730Z",
+          "hash": "0a73c2631261c85f",
+          "prev_hash": "68f1769f65e704d1",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-70 — idea cards in docs/agents/swarm-outputs/cursor-2026-12-06-batch-70/"
         }
       ]
     },
@@ -15424,7 +15480,7 @@
       ]
     },
     "alucinate": {
-      "hash": "0a687ca168f40b65",
+      "hash": "73d89f30438f2dec",
       "history": [
         {
           "event": "upgraded",
@@ -15449,6 +15505,14 @@
           "prev_hash": "46e1c274da0df282",
           "commit": "8fdfebb5",
           "note": "sonnet/batch-56: native C use and named ideas on ten dense generative and distortion shaders"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "73d89f30438f2dec",
+          "prev_hash": "0a687ca168f40b65",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -18584,7 +18648,7 @@
       "history": []
     },
     "infinite-spiral-zoom": {
-      "hash": "cd6a320f365ed331",
+      "hash": "465df959188aa63a",
       "history": [
         {
           "event": "upgraded",
@@ -18593,6 +18657,14 @@
           "prev_hash": "a7139361d2da4369",
           "commit": "561dd256",
           "note": "2026-10-27 cursor/batch-15 polar, fractal, and perspective (grok) — docs/agents/swarm-outputs/grok-2026-10-27-batch-15/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "465df959188aa63a",
+          "prev_hash": "cd6a320f365ed331",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
@@ -22260,7 +22332,7 @@
       ]
     },
     "chrono-luma-slit-scan": {
-      "hash": "8fe57a981de8c9fd",
+      "hash": "163d6f2b2dea1495",
       "history": [
         {
           "event": "upgraded",
@@ -22285,6 +22357,14 @@
           "prev_hash": "62b16c3259a03282",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 temporal + audio-reactive post-processing (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-22-sonnet-batch-52/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "163d6f2b2dea1495",
+          "prev_hash": "8fe57a981de8c9fd",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
@@ -22614,7 +22694,7 @@
       ]
     },
     "temporal-layered-time-stamps": {
-      "hash": "c524569ff73ecbd1",
+      "hash": "06367b5746f337c8",
       "history": [
         {
           "event": "upgraded",
@@ -22631,6 +22711,14 @@
           "prev_hash": "892b58841e731566",
           "commit": "a3706adc",
           "note": "2026-11-22 sonnet/batch-52 rescue: onion-outline feedback loop (ring holds own output) -> clean-luma ring in A/C"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T22:16:32.327Z",
+          "hash": "06367b5746f337c8",
+          "prev_hash": "c524569ff73ecbd1",
+          "commit": "64e0ff34",
+          "note": "2026-12-06 cursor/batch-71 (grok) — docs/agents/swarm-outputs/cursor-2026-12-06-batch-71/NOTES.md"
         }
       ]
     },
@@ -24070,7 +24158,7 @@
       ]
     },
     "rd-on-video-pass2": {
-      "hash": "b030ba5846ef1b67",
+      "hash": "3c844c2ea5b8a3a6",
       "history": [
         {
           "event": "upgraded",
@@ -24087,11 +24175,19 @@
           "prev_hash": "149d805b9964a02a",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "3c844c2ea5b8a3a6",
+          "prev_hash": "b030ba5846ef1b67",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },
     "rd-on-video-pass3": {
-      "hash": "49e43c5e343fc3eb",
+      "hash": "90aab16c3ad48785",
       "history": [
         {
           "event": "upgraded",
@@ -24108,6 +24204,14 @@
           "prev_hash": "9310f89ea696e844",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-39 multipass families + missing mouse code (claude-opus-5-5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-39"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-06T23:00:51.676Z",
+          "hash": "90aab16c3ad48785",
+          "prev_hash": "49e43c5e343fc3eb",
+          "commit": "64e0ff34",
+          "note": "2026-12-07 sonnet/batch-67 ACES (spiral, chrono) + plasma (rd-on-video pass2/3) four (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-12-07-sonnet-batch-67/"
         }
       ]
     },

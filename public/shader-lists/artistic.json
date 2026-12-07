@@ -3200,7 +3200,7 @@
     "id": "nebulous-dream",
     "name": "Nebulous Dream",
     "url": "shaders/nebulous-dream.wgsl",
-    "description": "Swirling vortex of rainbow candy clouds with fractal noise and flow fields. Hot stars carve H-alpha Strömgren spheres that swell with the bass, dust near them glows reflection-nebula blue, and treble deepens the star twinkle.",
+    "description": "Swirling vortex of rainbow candy clouds with fractal noise and flow fields. Hot stars carve H-alpha Strömgren spheres that swell with the bass, dust near them glows reflection-nebula blue, and treble deepens the star twinkle. Outside each sphere, dark elephant-trunk pillars shadow the cloud and a thin Herbig-Haro jet crosses the gas.",
     "features": [
       "mouse-driven",
       "upgraded-rgba",
@@ -4861,7 +4861,7 @@
     "id": "spectrogram-displace-pass1",
     "name": "Spectrogram Displace (Pass 1)",
     "url": "shaders/spectrogram-displace-pass1.wgsl",
-    "description": "Spectrogram field generation: harmonic peaks, Hann sidelobes, peak-hold, and live FFT bin ink. Hold the pointer for a zoom-FFT lens that magnifies the frequency band under the cursor; the cursor row also carries harmonic marker lines at 2-6x its frequency, and a click lays a broadband impulse column that scrolls away with the waterfall. Outputs (spectroColor.rgb, magnitude) to dataTextureA.",
+    "description": "Spectrogram field generation: harmonic peaks, Hann sidelobes, peak-hold, and live FFT bin ink. Hold the pointer for a zoom-FFT lens that magnifies the frequency band under the cursor; the cursor row also carries harmonic marker lines at 2-6x its frequency, and a click lays a broadband impulse column that scrolls away with the waterfall. Low bins lag the waterfall (group delay). Bass, mids, and treble lift the low, middle, and high rows. Outputs (spectroColor.rgb, magnitude) to dataTextureA.",
     "tags": [
       "spectrogram",
       "audio",

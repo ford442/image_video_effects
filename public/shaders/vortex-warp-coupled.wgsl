@@ -1,16 +1,18 @@
 // ═══════════════════════════════════════════════════════════════════
 //  vortex-warp-coupled
 //  Category: advanced-hybrid
-//  Features: vortex-warp, fluid-simulation, mouse-driven, temporal, audio-reactive
+//  Features: vortex-warp, fluid-simulation, mouse-driven, temporal, audio-reactive, upgraded-rgba
 //  Complexity: Very High
 //  Chunks From: vortex-warp, mouse-fluid-coupling
 //  Created: 2026-04-18
-//  Upgraded: 2026-11-09, 2026-11-30
+//  Upgraded: 2026-11-09, 2026-11-30, 2026-12-06
 //  Ideas: vorticity confinement (§12.2D); dye meniscus lens (§12.2F thickness-gradient refraction);
 //         cursor-motion dye wake + flow carry (the fluid now reaches the picture without clicks);
-//         Rankine funnel depression (bass deepens); azimuthal streamline smear (mids lengthen)
+//         Rankine funnel depression (bass deepens); azimuthal streamline smear (mids lengthen);
+//         Kelvin-Helmholtz billows on the Rankine shear; Ekman veer of the dye carry
 //  A packing: raw sim state (vel.x, vel.y, curl, dens); texels (0,0)/(1,0) are NOT fluid — cursor-track state
-//             [mouse, fract(time), 0.7371] / [smoothed cursor velocity, 0, 0.7371], read back through C
+//             [mouse, fract(time), 0.7371] / [smoothed cursor velocity, 0, 0.7371], read back through C.
+//             ACES on writeTexture only.
 //  By: Agent CB-15 — Visual Effects & Distortion Enhancer
 // ═══════════════════════════════════════════════════════════════════
 //  Vortex warp rotation coupled with viscous fluid dynamics.
@@ -39,6 +41,12 @@ const CONFINE_SOFT: f32 = 1e-4;    // soft normalisation of grad|omega|
 // everything fades at the Viscosity rate.
 const DYE_WAKE: f32 = 0.08;
 const FLOW_CARRY: f32 = 0.04;
+
+// Display fit. Stored fluid stays linear; only writeTexture is tone-mapped.
+fn acesFit(x: vec3<f32>) -> vec3<f32> {
+  let c = max(x, vec3<f32>(0.0));
+  return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
 
 // Round to the nearest representable binary16 value (10 mantissa bits, round-half-even) without
 // pack2x16float, which naga-wasm only accepts with an extra capability. Inputs here are uv in [0,1].
@@ -260,6 +268,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   finalUV = finalUV + funnelRefract;
   let funnelShade = clamp(1.0 + dot(-rDir * slope, normalize(vec2<f32>(-1.0, -1.0))) * 0.9, 0.6, 1.4);
 
+  // ── Idea 6: Kelvin-Helmholtz billows on the Rankine shear ───────────
+  // Rotation drops across the warp radius. That cylindrical shear rolls into
+  // scallops along the tangent. Six waves: an integer count, so the atan2 branch
+  // cut does not seam. Treble offsets phase only. Amplitude follows twist (the
+  // default that is actually non-zero) and strength.
+  let shear = abs(dist - radius);
+  let rimW = radius * 0.18 + 0.012;
+  let rimBand = exp(-(shear * shear) / (rimW * rimW));
+  let tang = vec2<f32>(-rDir.y, rDir.x);
+  let billow = sin(atan2(diffAspect.y, diffAspect.x) * 6.0 + time * 0.9 + audio.z * 1.2) * rimBand;
+  let billowAmp = 0.08 * clamp(abs(twist) * 0.08 + abs(strength) * 0.12 + fluidVortexStrength * 0.2, 0.0, 1.0);
+  let billowOff = tang * billow * billowAmp * vec2<f32>(1.0 / aspect, 1.0);
+  finalUV = finalUV + billowOff;
+
   // ── Idea 2: dye meniscus lens (§12.2F) ──────────────────────────────
   // A film of dye is a lens at its edge: the picture bends along the thickness gradient (down-gradient of the
   // stored dye, in height units so it is isotropic on screen). Flat or absent dye -> zero gradient -> no-op.
@@ -270,7 +292,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Sample with fluid blur
   let blurAmount = dens * 0.02;
   // The fluid velocity also carries the photo itself (small, bounded: |vel| <= 0.707 -> <= 0.03 uv).
-  let blurUV = finalUV + vel * (blurAmount * 5.0 + FLOW_CARRY) + meniscus;
+  // ── Idea 7: Ekman veer. Thicker dye is deeper film and lags the surface
+  // current, so the carry rotates off vel. dens = 0 leaves the old offset.
+  let carry = vel * (blurAmount * 5.0 + FLOW_CARRY);
+  let ek = clamp(dens, 0.0, 2.0) * 0.45;
+  let ekC = cos(ek);
+  let ekS = sin(ek);
+  let carryVeer = vec2<f32>(carry.x * ekC - carry.y * ekS, carry.x * ekS + carry.y * ekC);
+  let blurUV = finalUV + carryVeer + meniscus;
   var warpedSample = textureSampleLevel(readTexture, u_sampler, blurUV, 0.0);
 
   // ── Idea 5: azimuthal streamline smear ──────────────────────────────
@@ -288,7 +317,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let sa = sin(a);
       let ca = cos(a);
       let rq = vec2<f32>(rotSq.x * ca - rotSq.y * sa, rotSq.x * sa + rotSq.y * ca);
-      let tuv = mousePos + vec2<f32>(rq.x / aspect, rq.y) + funnelRefract + smearOff;
+      let tuv = mousePos + vec2<f32>(rq.x / aspect, rq.y) + funnelRefract + smearOff + billowOff;
       acc = acc + textureSampleLevel(readTexture, u_sampler, tuv, 0.0);
     }
     warpedSample = acc * 0.2;
@@ -298,10 +327,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let fluidTint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(1.0, 0.85, 0.6), dens * 0.5);
   let tinted = warpedSample.rgb * fluidTint * funnelShade;
 
-  // Specular highlight
+  // Specular highlight. Rescue: the old term re-rolled a hash every frame.
+  // The glint sits on the funnel face that already faces the light, and still
+  // needs dye under the cursor, so a parked cursor with a clear film adds none.
   var specular = 0.0;
   if (influence > 0.0 && dens > 0.0) {
-    specular = pow(hash12(uv * 300.0 + time * 2.0), 20.0) * influence * dens * 3.0;
+    let facing = clamp(funnelShade - 1.0, 0.0, 0.4) * 2.5;
+    specular = facing * facing * influence * min(dens, 1.0) * 1.4;
   }
   let outColor = max(tinted + vec3<f32>(0.9, 0.95, 1.0) * specular, vec3<f32>(0.0));
 
@@ -315,7 +347,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   if (coord.y == 0 && coord.x == 0) { aOut = vec4<f32>(mouseQ, fract(time), TRACK_SENTINEL); }
   if (coord.y == 0 && coord.x == 1) { aOut = vec4<f32>(sVel, 0.0, TRACK_SENTINEL); }
   textureStore(dataTextureA, coord, aOut);
-  textureStore(writeTexture, coord, vec4<f32>(outColor, finalAlpha));
+  textureStore(writeTexture, coord, vec4<f32>(acesFit(outColor), finalAlpha));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let depthMod = 1.0 + distortionMag * 0.05;

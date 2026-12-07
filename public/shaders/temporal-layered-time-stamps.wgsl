@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Temporal Layered Time-Stamps
 //  Category: post-processing
-//  Features: mouse-driven, audio-reactive
+//  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-30 (prev 2026-10-04)
-//  Ideas: true per-age spiral; onion-skin outlines; peg-bar shift; inter-stamp smear
+//  Upgraded: 2026-10-30, 2026-12-06
+//  Ideas: true per-age spiral; onion-skin outlines; peg-bar shift; inter-stamp smear; light table through pale paper; peg-bar punches on each sheet
 //  A packing: clean-luma history ring — A = (luma(live frame), C.r, C.g, C.b), so next frame's
 //             C.rgba = the source luma at ages 1..4. The picture itself is NOT stored in A.
 //  Rescue (2026-11-22): the onion outlines were detected on the history ring, which holds this
@@ -52,6 +52,28 @@ fn hsv2rgb(h: f32, s: f32, v: f32) -> vec3<f32> {
   else if (h6 < 5.0) { rgb = vec3<f32>(x, 0.0, c); }
   else               { rgb = vec3<f32>(c, 0.0, x); }
   return rgb + m;
+}
+
+// Narkowicz ACES. Display only — the luma ring in A is not tone-mapped.
+fn aces(x_in: vec3<f32>) -> vec3<f32> {
+  let x = max(x_in, vec3<f32>(0.0));
+  let a = 2.51;
+  let b = 0.03;
+  let c = 2.43;
+  let d = 0.59;
+  let e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Three registration holes along the top of a sheet. `shift` is that sheet's peg offset.
+fn pegHoles(uv: vec2<f32>, shift: f32) -> f32 {
+  var h = 0.0;
+  for (var i: i32 = 0; i < 3; i = i + 1) {
+    let c = vec2<f32>(0.18 + 0.32 * f32(i) + shift, 0.06);
+    let d = length((uv - c) * vec2<f32>(1.0, 1.35));
+    h = max(h, 1.0 - smoothstep(0.012, 0.030, d));
+  }
+  return h;
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
@@ -114,6 +136,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var totalWeight = 0.0;
   var onionRGB = vec3<f32>(0.0);
   var onionAmt = 0.0;
+  var holeRGB = vec3<f32>(0.0);
+  var holeAmt = 0.0;
   let mouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
   let aspect = res.x / max(res.y, 1.0);
   let resI = vec2<i32>(res);
@@ -169,6 +193,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let edge = select(0.0, smoothstep(0.04, 0.18, length(vec2<f32>(lx - lc, ly - lc)) * 1.5), age <= 4u);
     onionRGB += tint.rgb * edge * weight;
     onionAmt += edge * weight;
+    // ── Idea 6: peg-bar punches ride this sheet's peg shift ─────────
+    // The holes are on the cel, so they slide by the same peg as the drawing.
+    let hole = pegHoles(uv, -peg);
+    holeRGB += tint.rgb * hole * weight;
+    holeAmt += hole * weight;
     accumulated += smeared * tint * weight;
     totalWeight += weight;
   }
@@ -188,13 +217,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let onionCov = clamp(onionAmt / totalWeight * 2.0, 0.0, 1.0) * (0.35 + u.zoom_params.z * 0.5);
     outRGB = mix(outRGB, onionRGB / max(onionAmt, 0.001), onionCov);
   }
+  // ── Idea 5: light table ─────────────────────────────────────────────
+  // Backlight under the stack. Pale paper transmits it; onion ink blocks it.
+  // A one-layer ring is still a single drawing on the table.
+  let sheetL = dot(outRGB, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let inkBlock = select(0.0, clamp(onionAmt / max(totalWeight, 1e-3), 0.0, 1.0), totalWeight > 0.001);
+  let table = smoothstep(0.40, 0.88, sheetL) * (1.0 - inkBlock) * 0.11;
+  outRGB = outRGB + vec3<f32>(0.55, 0.72, 1.0) * table;
+  // Punches: older sheets when the ring has them, otherwise the live sheet.
+  var holeCov = 0.0;
+  if (totalWeight > 0.001 && holeAmt > 0.001) {
+    holeCov = clamp(holeAmt, 0.0, 1.0);
+    outRGB = mix(outRGB, holeRGB / holeAmt, clamp(holeAmt * 1.6, 0.0, 0.9));
+  } else {
+    holeCov = pegHoles(uv, 0.0);
+    outRGB = mix(outRGB, vec3<f32>(0.72, 0.82, 0.95), holeCov);
+  }
   // Alpha encodes temporal echo energy: how much history overrides the base frame.
   let echoEnergy = clamp(length(accumulated.rgb - base.rgb) * blendMix, 0.0, 1.0);
-  let alpha = clamp(base.a * (1.0 - blendMix) + echoEnergy + bass * 0.15, 0.0, 1.0);
-  let output = vec4<f32>(outRGB, alpha);
+  let alpha = clamp(base.a * (1.0 - blendMix) + echoEnergy + bass * 0.15 + holeCov * 0.25, 0.0, 1.0);
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-  textureStore(writeTexture, coord, output);
+  textureStore(writeTexture, coord, vec4<f32>(aces(outRGB), alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
   // A = clean luma ring (see header): newest age first, shifted one slot per frame.
   let cHere = textureLoad(dataTextureC, coord, 0);

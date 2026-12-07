@@ -2,7 +2,7 @@
   "id": "infinite-spiral-zoom",
   "name": "M\u00f6bius\u2013Droste Spiral",
   "url": "shaders/infinite-spiral-zoom.wgsl",
-  "description": "M\u00f6bius drift into a log-polar Droste zoom. A dark frame marks each log-radius wrap, and the trail is loaded upstream along the zoom instead of from the same texel.",
+  "description": "M\u00f6bius drift into a log-polar Droste zoom. A dark frame marks each log-radius wrap, and the trail is loaded upstream along the zoom instead of from the same texel. Each frame is now a moulded bevel lit from the top-left, and a pole star burns at the vanishing point with one spike lobe pair per symmetry fold (treble lifts it). Output is ACES display colour.",
   "params": [
     {
       "id": "zoomSpeed",

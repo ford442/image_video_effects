@@ -3,7 +3,7 @@
 //  Category: artistic
 //  Features: volumetric, depth-aware, temporal-feedback, mouse-driven, upgraded-rgba
 //  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: smooth value-noise fbm; dust-lane extinction (per-channel Beer-Lambert reddening from the warp field); ionisation-front rim (fbm gradient at density edges); embedded stars dimmed by dust; pointer stirs the existing warp; Strömgren HII spheres (bass-swollen H-alpha ionisation fronts around hot stars); reflection-nebula blue scatter from the dust column; treble-deepened star scintillation
+//  Ideas: smooth value-noise fbm; dust-lane extinction (per-channel Beer-Lambert reddening from the warp field); ionisation-front rim (fbm gradient at density edges); embedded stars dimmed by dust; pointer stirs the existing warp; Strömgren HII spheres (bass-swollen H-alpha ionisation fronts around hot stars); reflection-nebula blue scatter from the dust column; treble-deepened star scintillation; elephant-trunk pillars; Herbig-Haro jets
 //  A packing: linear pre-ACES colour + alpha history; ACES on writeTexture only
 //  A swirling vortex of rainbow candy clouds with physically-based
 //  volumetric density and optical depth rendering.
@@ -102,16 +102,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     //  Create a swirling flow field
     // ═══════════════════════════════════════════════════════════════
     let flow_uv = uv * cloudScale * 0.3;
+    // Rescue: Flow Speed used to multiply absolute time. The four rates are the
+    // JSON-default ones (flowSpeed 0.2). The slider adds a bounded phase, and
+    // each layer takes a different slice of it so the warp still shears.
+    let flowPhase = (flowSpeed - 0.2) * 3.0;
     let q = vec2<f32>(
-        fbm(flow_uv + time * flowSpeed * 0.1),
-        fbm(flow_uv + vec2<f32>(5.2, 1.3) + time * flowSpeed * 0.15)
+        fbm(flow_uv + time * 0.02 + flowPhase),
+        fbm(flow_uv + vec2<f32>(5.2, 1.3) + time * 0.03 + flowPhase * 1.4)
     );
     
     // Use another FBM layer to stir the first one
     let r_uv = uv * cloudScale * 1.2 + q * 2.5;
     let r = vec2<f32>(
-        fbm(r_uv + time * flowSpeed * 0.2),
-        fbm(r_uv + vec2<f32>(8.3, 2.8) + time * flowSpeed * 0.25)
+        fbm(r_uv + time * 0.04 + flowPhase * 1.8),
+        fbm(r_uv + vec2<f32>(8.3, 2.8) + time * 0.05 + flowPhase * 2.2)
     );
     
     // Depth influences distortion amount
@@ -150,7 +154,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // ═══════════════════════════════════════════════════════════════
     //  Generate Rainbow Candy Colors (In-scattered Light)
     // ═══════════════════════════════════════════════════════════════
-    let baseHue = fract(distortedUV.x + distortedUV.y * 0.5 + time * colorSpeed);
+    // Rescue: Color Speed multiplied absolute time. Default rate is 0.1.
+    let baseHue = fract(distortedUV.x + distortedUV.y * 0.5 + time * 0.1 + (colorSpeed - 0.1) * 1.5);
     
     // Read the source video to influence the colors
     let srcColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
@@ -206,6 +211,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     var hii = vec3<f32>(0.0);
     var refl = 0.0;
+    var pillarAcc = 0.0;
+    var jetCol = vec3<f32>(0.0);
     for (var oy: i32 = 0; oy <= 1; oy = oy + 1) {
         for (var ox: i32 = 0; ox <= 1; ox = ox + 1) {
             let cid = hc + vec2<f32>(f32(ox), f32(oy));
@@ -221,19 +228,37 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             hii += vec3<f32>(1.0, 0.18, 0.28) * (inside * 0.3 + front * 0.8) * (0.1 + 0.9 * cloudDensity);
             refl += exp(-max(d - R, 0.0) * 5.0) * (1.0 - inside) * (1.0 - smoothstep(0.15, 0.3, d0 - R));
             hii += vec3<f32>(0.75, 0.85, 1.0) * exp(-d0 * d0 * 900.0) * 2.0;
+
+            // ── Idea 7: elephant trunks. Three dust columns outside the sphere,
+            // radial from this star. The disc interior (d < R) stays the HII colour.
+            let ang = atan2(hp.y - cpos.y, hp.x - cpos.x);
+            // cos(3θ) is continuous across the atan2 cut (3·2π is a full turn).
+            let spoke = 0.5 - 0.5 * cos(ang * 3.0 + ch * 4.0);
+            let pillar = exp(-spoke * spoke * 28.0) * smoothstep(R, R * 1.25, d) * exp(-max(d - R, 0.0) * 1.6);
+            pillarAcc = pillarAcc + pillar;
+            // ── Idea 8: Herbig-Haro jet. One bipolar axis per star, lit where it
+            // still crosses cloud, starting at the ionisation front.
+            let jetPerp = abs(sin(ang - ch * 6.2831853));
+            let jet = exp(-jetPerp * jetPerp * 48.0) * smoothstep(R * 0.55, R * 1.05, d) * exp(-max(d - R, 0.0) * 1.1);
+            jetCol = jetCol + vec3<f32>(0.35, 0.62, 1.0) * jet * (0.2 + 0.8 * cloudDensity);
         }
     }
     hii *= (1.0 + 0.6 * audio.x);
     let reflCol = vec3<f32>(0.25, 0.45, 1.0) * refl * dust * 0.8;
 
-    // Transmitted source color (dust-reddened)
-    let transmitted = srcColor * transmittance * dustT;
+    // Trunks shadow the gas and the photo behind them. They are outside the sphere.
+    let trunk = clamp(pillarAcc, 0.0, 1.0);
+    let trunkShade = 1.0 - 0.72 * trunk;
+
+    // Transmitted source color (dust-reddened, trunk-shadowed)
+    let transmitted = srcColor * transmittance * dustT * trunkShade;
 
     // Volumetric blend
-    let blendedColor = inScattered * mix(vec3<f32>(1.0), dustT, 0.5) + transmitted
-                     + rimColor * rim * 0.35 * blendStrength
+    let blendedColor = inScattered * mix(vec3<f32>(1.0), dustT, 0.5) * trunkShade + transmitted
+                     + rimColor * rim * 0.35 * blendStrength * trunkShade
                      + vec3<f32>(1.0, 0.92, 0.85) * stars * dustT.g * (1.0 - 0.7 * cloudDensity)
-                     + (hii * mix(vec3<f32>(1.0), dustT, 0.6) + reflCol) * blendStrength;
+                     + (hii * mix(vec3<f32>(1.0), dustT, 0.6) + reflCol) * blendStrength * trunkShade
+                     + jetCol * 0.55 * blendStrength;
     
     // ═══════════════════════════════════════════════════════════════
     //  Feedback Loop for Smoky Trails

@@ -14,7 +14,8 @@
 //
 //  Upgraded: 2026-11-09, 2026-12-06
 //  Ideas: tangential stirring in the pointer force; vorticity confinement from exact C loads (§12.2D); vorticity-spun tiles;
-//         audio-driven tank eigenmodes (Faraday sloshing); pressure-bulge relief shading; Boussinesq dye buoyancy (§12.2D)
+//         audio-driven tank eigenmodes (Faraday sloshing); pressure-bulge relief shading; Boussinesq dye buoyancy (§12.2D);
+//         recessed grout; grout pinning of the tile shift; ceramic shade on the tile face
 //  A packing: raw sim state (vel.xy, pressure, density) — HEAD's, unchanged
 // ═══════════════════════════════════════════════════════════════════
 
@@ -220,7 +221,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let spinS = sin(spin);
     let localP = (uv - tileCenter) * vec2<f32>(aspect, 1.0);
     let spunP = vec2<f32>(localP.x * spinC - localP.y * spinS, localP.x * spinS + localP.y * spinC);
-    let sampleUV = tileCenter + spunP / vec2<f32>(aspect, 1.0) - uvOffset;
+    let gridLine = fract(uv * gridSize);
+    // Rescue (kept): the line is a fraction of the cell, so it aliased away
+    // except at the top-left. At least one pixel wide.
+    let lineWeight = max(0.05 * (1.0 - viscosity), gridSize / max(resolution.x, resolution.y));
+    let groutMask = 1.0 - smoothstep(0.0, max(lineWeight, 1e-4), min(gridLine.x, gridLine.y));
+    // ── Idea 8: grout pinning. The joint stays registered while the tile face
+    // takes the fluid push. A still tank has zero push, so this is a no-op.
+    let sampleUV = tileCenter + spunP / vec2<f32>(aspect, 1.0) - uvOffset * (1.0 - 0.85 * groutMask);
     var color = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0);
 
     // ── Idea 5: pressure-bulge relief shading ───────────────────────────
@@ -234,11 +242,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = vec4<f32>(clamp(color.rgb * (1.0 + relief), vec3<f32>(0.0), vec3<f32>(1.0)), color.a);
 
     // Grid lines tinted by fluid dye
-    let gridLine = fract(uv * gridSize);
-    // Rescue: the line is a fraction of the cell (0.025 of a ~7 px cell at
-    // defaults = 0.17 px), so at HEAD it aliased away except at the top-left.
-    // At least one pixel wide; wider cells keep the slider's fraction.
-    let lineWeight = max(0.05 * (1.0 - viscosity), gridSize / max(resolution.x, resolution.y));
     let speed = length(tileVel);
     let hue = atan2(tileVel.y, tileVel.x) / 6.283185307 + 0.5;
     let sat = smoothstep(0.0, 0.02, speed) * 0.8;
@@ -249,6 +252,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // semantic alpha: lines are as opaque as the dye under them
         color = mix(color, vec4<f32>(dyeColor, 0.55 + 0.45 * clamp(density * dyeIntensity, 0.0, 1.0)), 0.5);
     }
+
+    // ── Idea 7: recessed grout. The joint is a groove: darker at its centre,
+    // a thin lip on the shoulder. Display-only; the sim is unchanged.
+    let groove = groutMask * groutMask * 0.32;
+    let lip = groutMask * (1.0 - groutMask) * 0.14;
+    color = vec4<f32>(clamp(color.rgb * (1.0 - groove) + vec3<f32>(lip), vec3<f32>(0.0), vec3<f32>(1.0)), color.a);
+
+    // ── Idea 9: ceramic shade. A fixed upper-left light on the tile face,
+    // masked off the grout. Idea 5's pressure dome still adds on top when
+    // the tank is pressurised; this term is what you see when pressure is 0.
+    let ceramic = (1.0 - groutMask) * dot(domeP, vec2<f32>(-0.55, -0.55)) * 0.11;
+    color = vec4<f32>(clamp(color.rgb * (1.0 + ceramic), vec3<f32>(0.0), vec3<f32>(1.0)), color.a);
 
     textureStore(writeTexture, coord, color);
 

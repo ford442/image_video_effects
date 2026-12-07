@@ -177,7 +177,7 @@
     "name": "Chrono Luma Slit Scan",
     "url": "shaders/chrono-luma-slit-scan.wgsl",
     "category": "post-processing",
-    "description": "Luminance slit-scan with horizontal/vertical scan runners, a raised-cosine shutter between frames, and a short smear along the slit's travel. Thin isochrone contours mark where the chosen age crosses a whole frame, and the sweeping scan bands open windows onto the oldest stored frame; each runner now drags a fading wake behind it, and dark regions read as a long exposure that integrates the span of frames instead of a single frozen one.",
+    "description": "Luminance slit-scan with horizontal/vertical scan runners, a raised-cosine shutter between frames, and a short smear along the slit's travel. Thin isochrone contours mark where the chosen age crosses a whole frame, and the sweeping scan bands open windows onto the oldest stored frame; each runner now drags a fading wake behind it, and dark regions read as a long exposure that integrates the span of frames instead of a single frozen one. Holding the pointer drops a crosshair of slits onto it that opens onto the oldest frame, so dragging scans through time, and a focal-plane curtain ages the rows down the picture so moving verticals lean. Output is ACES display colour; history reads are decoded with the exact ACES inverse so the ring does not compound the tone curve.",
     "tags": [
       "temporal",
       "slit-scan",
@@ -193,7 +193,8 @@
       "history-ring",
       "audio-reactive",
       "mouse-driven",
-      "click-reactive"
+      "click-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
@@ -1239,7 +1240,7 @@
     "id": "temporal-layered-time-stamps",
     "name": "Temporal Layered Time-Stamps",
     "url": "shaders/temporal-layered-time-stamps.wgsl",
-    "description": "Psychedelic temporal echo: blends 4–8 past frames from the history ring buffer (binding 13) with per-layer hue rotation and spiral UV distortion Older layers spiral around the cursor, and each of the four newest layers is outlined in its own hue like an onion skin (traced from a clean luma history, so the ink never feeds back into the outlines).",
+    "description": "Psychedelic temporal echo: blends 4–8 past frames from the history ring buffer (binding 13) with per-layer hue rotation and spiral UV distortion. Older layers spiral around the cursor, and each of the four newest layers is outlined in its own hue like an onion skin (traced from a clean luma history, so the ink never feeds back into the outlines). A light table glows through pale paper, and each sheet carries peg-bar punches that slide with its registration.",
     "tags": [
       "temporal",
       "psychedelic",
@@ -1252,7 +1253,8 @@
       "temporal",
       "history-ring",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [
