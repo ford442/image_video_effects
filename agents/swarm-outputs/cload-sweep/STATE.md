@@ -103,3 +103,16 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 10: f4 pair committed (poly-art, mouse-chromatic-explosion) — all 20 chunk-10 files in; coordinator review next
 - chunk 10: coordinator review done (20/20 PASS, kimi_spotlight rescue, black-hole fix); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
 - chunk 10: PR open https://github.com/ford442/image_video_effects/pull/1800 (LIST rows 197–216 marked)
+- chunk 11: started opus/cload-sweep-11 from origin/main 51cabea; LIST rows 217–237 (20 files, row 224 excluded at freeze) in progress; bands (-185,-184]..(-204,-203]; 10 forks launched
+- chunk 11: f1 pair committed (wave-halftone, interactive-voronoi-web) — coordinator-checked fork report; full review pending rest.sh
+- chunk 11: f5 pair committed (voronoi, magnetic-rgb) — coordinator-checked fork report; magnetic-rgb re-time; full review pending rest.sh
+- chunk 11: f8 pair committed (data-stream, ring_slicer) — coordinator-checked fork report; ring_slicer re-time; full review pending rest.sh
+- chunk 11: f6 pair committed (hybrid-spectral-sorting, gamma-ray-burst) — coordinator-checked fork report; gamma-ray-burst re-time; full review pending rest.sh
+- chunk 11: f4 pair committed (quantum-superposition, gen-stardust-nebula) — coordinator-checked fork report; full review pending rest.sh
+- chunk 11: f10 pair committed (x-ray-reveal, rain) — coordinator-checked fork report; rain re-time; full review pending rest.sh
+- chunk 11: f7 pair committed (flux-core, digital-compression RESCUE — extraBuffer focus-spring race moved to C) — coordinator-checked fork report; full review pending rest.sh
+- chunk 11: f3 pair committed (cross-stitch, halftone) — coordinator-checked fork report; cross-stitch re-time; full review pending rest.sh
+- chunk 11: f2 pair committed (reactive-glass-grid RESCUE — extraBuffer spring race moved to C + exact critically-damped step; phase-shift) — coordinator-checked fork report; full review pending rest.sh
+- chunk 11: f9 pair committed (gen-symbiotic-neuro-lattice, bayer-dither-interactive) — all 20 chunk-11 files in; coordinator review next
+- chunk 11: coordinator review done (20/20 PASS; rescues reactive-glass-grid, digital-compression); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
+- chunk 11: PR open https://github.com/ford442/image_video_effects/pull/1802 (LIST rows 217–237 marked)

@@ -2,7 +2,7 @@
   "id": "quantum-superposition",
   "name": "Quantum Superposition",
   "url": "shaders/quantum-superposition.wgsl",
-  "description": "Image vibrates between states, stabilizing when observed (mouse hover).",
+  "description": "Image vibrates between states, stabilizing when observed (mouse hover). A region the observer just left stays collapsed for a moment (a quantum Zeno trail), and superposed blocks beat bright and dark with the interference cross-term.",
   "params": [
     {
       "id": "chaos_speed",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "glitch",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

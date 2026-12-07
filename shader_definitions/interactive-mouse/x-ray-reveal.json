@@ -2,7 +2,7 @@
   "id": "x-ray-reveal",
   "name": "X-Ray Reveal",
   "url": "shaders/x-ray-reveal.wgsl",
-  "description": "A collimated x-ray lens: inverted plate, bone window, penumbra, crosshair, and quantum mottle. The anode side of the field is darker, and a fine vertical anti-scatter grid sits on the plate.",
+  "description": "A collimated x-ray lens: inverted plate, bone window, penumbra, crosshair, and quantum mottle. The anode side of the field is darker, and a fine vertical anti-scatter grid sits on the plate. Like a fluoroscopy intensifier, the plate lags behind a moving field and fades out where it just was, while a still field integrates frames and its mottle settles.",
   "params": [
     {
       "id": "lens_size",
@@ -50,7 +50,8 @@
     "click-reactive",
     "upgraded-rgba",
     "audio-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "filter",

@@ -1,11 +1,12 @@
 {
   "id": "wave-halftone",
   "url": "shaders/wave-halftone.wgsl",
-  "description": "Hex halftone whose dots stretch along the wave and pick up a 15-degree rosette. Midtones gain dot size, and the screen packs tighter where the wave is strong. Wave speed is normalized to the saved default.",
+  "description": "Hex halftone whose dots stretch along the wave and pick up a 15-degree rosette. Midtones gain dot size, and the screen packs tighter where the wave is strong. Wave speed is normalized to the saved default. As dots shrink and the screen re-packs, the wet ink they laid down lingers briefly on the paper, and each dot carries a faint squeezed-ink rim.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

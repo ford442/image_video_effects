@@ -2,7 +2,7 @@
   "id": "reactive-glass-grid",
   "name": "Reactive Glass Grid",
   "url": "shaders/reactive-glass-grid.wgsl",
-  "description": "A grid of refractive glass tiles that light up and distort based on mouse proximity.",
+  "description": "A grid of refractive glass tiles that light up and distort based on mouse proximity. Pressed panes relax back over a fraction of a second, flashing faint stress-colour fringes as they settle.",
   "params": [
     {
       "id": "tile_size",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

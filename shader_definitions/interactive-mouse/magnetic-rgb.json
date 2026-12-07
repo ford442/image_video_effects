@@ -2,6 +2,7 @@
   "id": "magnetic-rgb",
   "name": "Magnetic RGB",
   "url": "shaders/magnetic-rgb.wgsl",
+  "description": "Filings keep a little remanent magnetisation, lingering briefly where the magnet has just been, and pick up red and blue paint at the bar's two poles.",
   "params": [
     {
       "id": "strength",
@@ -35,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

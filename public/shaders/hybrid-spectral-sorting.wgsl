@@ -2,9 +2,10 @@
 //  Hybrid Spectral Sorting
 //  Category: distortion
 //  Features: hybrid, pixel-sorting, spectral-analysis, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-09-09, 2026-11-01
-//  Ideas: band-length interval; honest three-band plasma audio; band gutter; band head
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-01, 2026-12-07
+//  Ideas: band-length interval; honest three-band plasma audio; band gutter; band head; peak-hold band caps; Hann-window bin profile
+//  A packing: state, row-uniform (held band peak, 0, 0, -194 - 0.99*fract(t/8) = band (-195,-194] tag + clock).
+//             C (previous A) is read once per row at texel (0, y). writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -132,7 +133,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     vec3<f32>(1.0, 1.0, 0.5),
     vec3<f32>(0.0, 0.33, 0.67)
   );
-  color = mix(color, color * spectralColor, bandEnergy * 0.5);
+  // ── Idea 6: Hann-window bin profile. Each analyser bin has a raised-cosine window: the spectral tint peaks mid-band
+  // and tapers to the band edges. Applied at 40 % depth; the weight averages to 1 over the band, so the overall tint
+  // is unchanged.
+  let hannW = 1.0 - 0.4 * cos(bandPos * 6.28318);
+  color = mix(color, color * spectralColor, bandEnergy * 0.5 * hannW);
   color = hueShift(color, hueShiftAmount * bandPhase + mids * 0.5);
   color += spectralColor * (bandEnergy * bass * 0.5 + mouseGravity * 0.3);
 
@@ -144,8 +149,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let luma = rgb2luma(color);
   let alpha = clamp(mix(0.7, 1.0, luma + bandEnergy * 0.3) + inBand * 0.1 + gutter * 0.08 + headW * 0.06, 0.0, 1.0);
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-  let outCol = vec4<f32>(acesToneMap(color), alpha);
+  // ── Idea 5: peak-hold band caps. Like an analyser's peak markers, each band's energy peak is held and falls back in
+  // real time at a constant rate (0.08 energy units per second), as analyser peak markers do. The band energy is row-uniform, so the held peak lives in one texel per row. Only the
+  // deficit (held - now) is drawn, as a cap just inside the band gutter, after ACES and on writeTexture only.
+  let clock = fract(time / 8.0) * 8.0;
+  let prevRow = textureLoad(dataTextureC, vec2<i32>(0, id.y), 0);
+  let tagged = prevRow.a <= -194.0 && prevRow.a > -195.0;
+  let prevClock = clamp(-194.0 - prevRow.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtP = fract((clock - prevClock) / 8.0) * 8.0;
+  let heldPrev = select(0.0, max(clamp(prevRow.r, 0.0, 1.3) - 0.08 * dtP, 0.0), tagged && dtP <= 0.5);
+  let heldPeak = max(bandEnergy, heldPrev);
+  let capBand = smoothstep(0.04, 0.08, bandPos) * (1.0 - smoothstep(0.1, 0.22, bandPos));
+  let capLift = clamp((heldPeak - bandEnergy) * 3.0, 0.0, 0.5) * capBand;
+  let display = acesToneMap(color);
+  let capCol = clamp(spectralColor, vec3<f32>(0.0), vec3<f32>(1.0)) * 0.6 + 0.4;
+  let outCol = vec4<f32>(min(display + capCol * capLift, vec3<f32>(1.0)), alpha);
   textureStore(writeTexture, id, outCol);
-  textureStore(dataTextureA, id, outCol);
+  textureStore(dataTextureA, id, vec4<f32>(heldPeak, 0.0, 0.0, -194.0 - 0.99 * (clock / 8.0)));
   textureStore(writeDepthTexture, id, vec4<f32>(depth * (1.0 - bandEnergy * 0.2), 0.0, 0.0, 0.0));
 }

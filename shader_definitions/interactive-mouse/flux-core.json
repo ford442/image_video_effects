@@ -2,11 +2,12 @@
   "id": "flux-core",
   "name": "Flux Core",
   "url": "shaders/flux-core.wgsl",
-  "description": "Energy arcs emit from the cursor, connecting to bright areas in the image.",
+  "description": "Energy arcs emit from the cursor, connecting to bright areas in the image. Each strike leaves its ionized channel glowing violet as it cools, and the next stroke prefers that still-hot path.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
