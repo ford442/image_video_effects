@@ -11,7 +11,7 @@
     "neon",
     "sdf"
   ],
-  "description": "A mesmerizing descent into a synthetic fungal network where glowing bioluminescent fibers transmit digital pulses between pulsating data-nodes. It bridges the gap between organic growth algorithms and rigid, luminous cybernetic aesthetics.",
+  "description": "A mesmerizing descent into a synthetic fungal network where glowing bioluminescent fibers transmit digital pulses between pulsating data-nodes. It bridges the gap between organic growth algorithms and rigid, luminous cybernetic aesthetics. Each data packet drags a fading cytoplasmic afterglow along its fibre, and amber clamp connections hook beside the septa.",
   "url": "/shaders/gen-symbiotic-cyber-mycelium.wgsl",
   "workgroup_size": [
     16,
@@ -59,6 +59,7 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ]
 }

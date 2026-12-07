@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-13, 2026-10-25, 2026-11-29
-//  Ideas: axis-aligned data packets along nearest cylinder; infection quarantine rim; refractory node firing (tactic 3: promoted cell id + material); in-scatter fibre halo (tactic 2: bioluminescent medium); anastomosis scar; hyphal septa
-//  A packing: ACES display RGBA (C unused)
+//  Upgraded: 2026-09-13, 2026-10-25, 2026-11-29, 2026-12-07
+//  Ideas: axis-aligned data packets along nearest cylinder; infection quarantine rim; refractory node firing (tactic 3: promoted cell id + material); in-scatter fibre halo (tactic 2: bioluminescent medium); anastomosis scar; hyphal septa; cytoplasmic afterglow (C read: packet excitation held on the fibre, reprojected through the real-dt camera move with a depth gate, decays in real time; only the fading tail glows); clamp connections (amber hook beside each septum on a hashed side)
+//  A packing: writeTexture = ACES display RGBA (+ afterglow). A = state, not colour: r = frame clock (time mod 8 s),
+//              g = hit distance t, b = 0, a = -57 - 0.98*e (held packet excitation e 0..1; C.a in (-58,-57] = ours)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -165,6 +166,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var col = vec3<f32>(0.0, 0.02, 0.05);
     var packet = 0.0;
     var rim = 0.0;
+    var afterglow = vec3<f32>(0.0);
+    var eHeld = 0.0;
+    // Frame clock from any texel of last frame's A: real dt, no 60 fps assumption.
+    let clockC = textureLoad(dataTextureC, coord, 0);
+    let dtC = fract((time - clockC.r) / 8.0) * 8.0;
     let hit = t < 20.0;
 
     if (hit) {
@@ -203,6 +209,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let glowColor = palette(hitMap.z * 0.1 - time * 0.1 + hitInfectionStr * 0.5);
         let emissionStr = (packet * 5.0 + hitInfectionStr * 1.2) * select(1.0, 2.0, hitMap.y > 1.5);
         col += glowColor * emissionStr;
+
+        // ── Idea 7: cytoplasmic afterglow (THE READ) ────────────────
+        // Hyphae stream their cytoplasm: the stretch of fibre a packet has just passed keeps glowing
+        // for a moment. The hit point is reprojected into LAST frame's camera (it moved +z at 2 u/s, by
+        // the real dt), last frame's held excitation is read there, and a depth gate (last frame's hit
+        // distance must match) rejects disocclusions. Only the deficit (held - now) is drawn: a fading
+        // tail behind each packet. A zero, foreign (tag) or stale C reads as nothing.
+        let roPrev = ro - vec3<f32>(0.0, 0.0, 2.0 * dtC);
+        let toP = p - roPrev;
+        let tPrev = length(toP);
+        let uvPrev = toP.xy / max(toP.z, 1e-3);
+        let cPrev = vec2<i32>(floor(vec2<f32>(uvPrev.x, -uvPrev.y) * resolution.y + 0.5 * resolution));
+        let inView = toP.z > 1e-3 && all(cPrev >= vec2<i32>(0)) && all(cPrev < dimensions);
+        let prevA = textureLoad(dataTextureC, clamp(cPrev, vec2<i32>(0), dimensions - vec2<i32>(1)), 0);
+        let oursA = inView && prevA.a <= -57.0 && prevA.a > -58.0 && dtC > 0.0 && dtC <= 0.5
+                    && abs(prevA.g - tPrev) < 0.04 * tPrev + 0.05;
+        let ePrev = select(0.0, clamp((-57.0 - prevA.a) / 0.98, 0.0, 1.0), oursA);
+        eHeld = max(packet, ePrev * exp(-dtC / 0.30));
+        afterglow = glowColor * (eHeld - packet) * select(1.0, 1.4, hitMap.y > 1.5) * exp(-0.05 * t);
         col += vec3<f32>(0.2, 1.0, 0.55) * rim * (2.2 + mids);
 
         // ── Idea 1: refractory node firing — the packet-carrying nodes flash when their
@@ -238,17 +263,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let septum = exp(-abs(fract(hitMap.z * 2.5) - 0.5) * 40.0) * (1.0 - isNode);
         col = col * (1.0 - septum * 0.5) + vec3<f32>(0.55, 0.95, 0.7) * septum * 0.25;
 
+        // ── Idea 8: clamp connections ───────────────────────────────
+        // Basidiomycete hyphae carry a small hooked bypass beside every septum. Around each septum, on
+        // one hashed side of the fibre (angle about the fibre axis), a short amber hook bulges just
+        // past the wall. The fibre axis is the nearest of the three lattice axes the scar already measured.
+        let radial = select(select(q.xy, q.xz, ay < az), q.yz, ax < min(ay, az));
+        let sepIdx = floor(hitMap.z * 2.5);
+        let clampAng = hash3(cellId * 1.7 + vec3<f32>(sepIdx, sepIdx * 0.37, 3.1)).y * TAU;
+        let side = dot(normalize(radial + vec2<f32>(1e-5, 0.0)), vec2<f32>(cos(clampAng), sin(clampAng)));
+        let sAx = fract(hitMap.z * 2.5) - 0.5;
+        let hookAlong = exp(-pow((sAx - 0.05) / 0.045, 2.0));
+        let clampHook = smoothstep(0.75, 0.95, side) * hookAlong * (1.0 - isNode);
+        col += vec3<f32>(1.0, 0.6, 0.2) * clampHook * 0.55;
+
         col = mix(col, vec3<f32>(0.0, 0.02, 0.05), 1.0 - exp(-0.05 * t));
     }
 
     // Idea 2 (cont.): halo colour drifts along the existing palette; fades with fog so deep rays stay dark
     col += mix(vec3<f32>(0.0, 0.55, 0.3), palette(time * 0.05 + halo * 0.4), 0.35) * halo * (0.6 + mids * 0.5);
 
-    let display = acesToneMap(max(col, vec3<f32>(0.0)));
+    let display = min(acesToneMap(max(col, vec3<f32>(0.0))) + afterglow * 0.7, vec3<f32>(1.0));
     let alpha = clamp(select(0.08, 0.4, hit) + packet * 0.35 + rim * 0.4 + halo * 0.15, 0.04, 1.0);
     let depth = select(0.0, clamp(1.0 - t / 20.0, 0.0, 1.0), hit);
     let outColor = vec4<f32>(display, alpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(time - 8.0 * floor(time / 8.0), select(20.0, t, hit), 0.0,
+                                                -57.0 - 0.98 * clamp(eHeld, 0.0, 1.0)));
 }
