@@ -16,7 +16,8 @@
 //        2026-12-07: neon crease persistence (C read: a fold that turns away
 //        leaves its ionised crease line glowing and fading); mountain / valley
 //        fold colouring (valley creases glow electric blue).
-// A packing: A.rgb = ACES+gamma display colour without the crease persistence trail (writeTexture adds it);
+// A packing: A.rg = ACES+gamma display RG without the crease persistence trail (writeTexture adds it);
+//            A.b = frame clock (wall time mod 8 s, for the real-time fade);
 //            A.a = -47 - 0.99*E, E = held crease intensity 0..1 (band (-48,-47] = this shader's history).
 //            writeTexture alpha = coverage (unchanged).
 // ----------------------------------------------------------------
@@ -287,16 +288,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // ── Idea 3 (2026-12-07): neon crease persistence (THE READ). The crease glow is a gas-discharge
     // line: when a fold turns away the ionised line keeps glowing and fades. Last frame's held crease
     // intensity E lives in A.a (band (-48,-47]; zero C and other effects read E = 0) at this texel —
-    // the folds turn well under a pixel per frame at 60 fps. E = max(crease, E_prev x 0.8); only a strong
+    // the folds turn well under a pixel per frame at 60 fps. E = max(crease, E_prev x exp(-dt/0.12 s)); only a strong
     // deficit E - crease glows (display-space tint toward violet, pinker while fresh) after the tone map,
     // written to writeTexture only, so a resting crease adds nothing and A stays trail-free. Gain < 1: bounded.
     let prevC = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
-    let ePrev = select(0.0, clamp((-47.0 - prevC.a) / 0.99, 0.0, 1.0), prevC.a <= -47.0 && prevC.a > -48.0);
-    let eHeld = max(creaseNow, ePrev * 0.8);
+    // Real-time fade (coordinator): exp(-dt / 0.12 s) (about x0.87 per 60 fps frame), dt from the frame clock
+    // in A.b, so a 10 fps device shows one faint ghost instead of six stepped ghost lines.
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtFade = fract((u.config.x - prevC.b) / 8.0) * 8.0;
+    let ePrev = select(0.0, clamp((-47.0 - prevC.a) / 0.99, 0.0, 1.0), prevC.a <= -47.0 && prevC.a > -48.0 && dtFade <= 0.5);
+    let eHeld = max(creaseNow, ePrev * exp(-dtFade / 0.12));
     let trail = smoothstep(0.25, 0.9, eHeld - creaseNow);
     let trailCol = mix(vec3<f32>(0.45, 0.15, 0.95), vec3<f32>(1.0, 0.35, 0.9), trail);
     let shown = mix(acesToneMap(outC.rgb), trailCol, trail * 0.4);
     textureStore(writeTexture, id.xy, vec4<f32>(shown, outC.a));
-    textureStore(dataTextureA, id.xy, vec4<f32>(outC.rgb, -47.0 - 0.99 * eHeld));
+    textureStore(dataTextureA, id.xy, vec4<f32>(outC.rg, clockNow, -47.0 - 0.99 * eHeld));
     textureStore(writeDepthTexture, id.xy, vec4<f32>(select(0.0, 1.0 - t / 10.0, t < 10.0), 0.0, 0.0, 0.0));
 }
