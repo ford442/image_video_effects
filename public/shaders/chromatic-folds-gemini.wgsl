@@ -3,8 +3,8 @@
 //  Category: artistic
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10, 2026-12-06
-//  Ideas: branch-cut hue jump where the fold wraps; darkening at fold zeros; prismatic fold dispersion; origami crease lighting; crease fibre; hinge scuff
+//  Upgraded: 2026-11-10, 2026-12-06, 2026-12-07
+//  Ideas: branch-cut hue jump where the fold wraps; darkening at fold zeros; prismatic fold dispersion; origami crease lighting; crease fibre; hinge scuff; valley fold; paper tooth
 //  A packing: pre-ACES display RGB in A (C is color history)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -37,6 +37,11 @@ fn hsv2rgb(h: f32, s: f32, v: f32) -> vec3<f32> {
 fn foldHue(h: f32, pivot: f32, strength: f32) -> f32 {
   let delta = h - pivot;
   return fract(pivot + sign(delta) * pow(abs(delta), strength));
+}
+
+fn hash21(p: vec2<f32>) -> f32 {
+  let h = dot(p, vec2<f32>(127.1, 311.7));
+  return fract(sin(h) * 43758.5453123);
 }
 
 fn wrapMod(x: f32, y: f32) -> f32 {
@@ -173,7 +178,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tangent = vec2<f32>(-facet.y, facet.x);
   let crease = smoothstep(0.0005, 0.0022, hueFoldMag);
   let fibre = sin(dot(uv, tangent) * 160.0 + dot(uv, facet) * 12.0);
-  let creased = foldedColor * (1.0 + fibre * 0.2 * crease);
+  // ── Idea: valley fold. The face turned away from the key darkens. Mountain folds keep the lamp.
+  let valley = crease * smoothstep(0.05, -0.35, keyLight);
+  // ── Idea: paper tooth. Stable grain, only in the crease. Flat paper stays the photograph.
+  let tooth = hash21(floor(vec2<f32>(gid.xy) / 2.0));
+  let creased = foldedColor * (1.0 + fibre * 0.2 * crease) * (1.0 - valley * 0.62) * (1.0 + (tooth - 0.5) * 0.48 * crease);
 
   let histSize = vec2<i32>(textureDimensions(dataTextureC));
   let prev = textureLoad(dataTextureC, clamp(vec2<i32>(gid.xy), vec2<i32>(0), histSize - vec2<i32>(1)), 0).rgb;
