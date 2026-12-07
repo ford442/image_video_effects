@@ -2,7 +2,7 @@
   "id": "scanline-sorting",
   "name": "Scanline Sorting",
   "url": "shaders/scanline-sorting.wgsl",
-  "description": "Bitonic luminance sort within a sprung scan band: held widen, capped click sort bursts, regional FFT palette overlay, ACES tone map, semantic alpha.",
+  "description": "Bitonic luminance sort within a sprung scan band: held widen, capped click sort bursts, regional FFT palette overlay, ACES tone map, semantic alpha. Rows the band has just left stay partly sorted and melt back into the picture, and overfull sorted pixels bleed into their neighbours like a CCD.",
   "workgroup_size": [
     16,
     16,
@@ -56,7 +56,8 @@
     "click-reactive",
     "held-drag",
     "shared-memory",
-    "bitonic-sort"
+    "bitonic-sort",
+    "temporal"
   ],
   "tags": [
     "filter",
