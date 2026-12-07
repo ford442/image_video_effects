@@ -3,7 +3,7 @@
 //  Category: geometric (distortion)
 //  Features: hyperbolic-geometry, depth-aware, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10, 2026-11-30
+//  Upgraded: 2026-11-10, 2026-11-30, 2026-12-07
 //  Ideas: angular tiling from tile_count; curved-space chroma + geodesic glow
 //         (2026-11-10) woven warp/weft — radial geodesic spokes cross the
 //         hyperbolic rings with alternating over/under shading; tile-seam
@@ -12,7 +12,11 @@
 //         the disk on the pointer (a = 0 at the canvas centre, so the default is
 //         HEAD); geodesic ripple fronts — clicks spread at constant hyperbolic speed,
 //         slow and thin toward the rim and never reach it, buckling the weft.
-//  A packing: ACES display RGBA
+//         (2026-12-07) luminous thread persistence (C read: a thread that slides away leaves a
+//         pale violet afterglow that fades in real time); circle at infinity — the disk's ideal
+//         boundary glows as a thin limb just inside the cut.
+//  A packing: A = thread-persistence STATE (held thread glow W, frame clock = time mod 8 s, 0, tag -90.5);
+//             writeTexture = ACES display RGBA (unchanged packing: advanced alpha, depth as HEAD)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -199,14 +203,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     glow += vec3<f32>(0.75, 0.85, 1.0) * front * (0.25 + glowIntensity * 0.45) * (1.0 - lodFactor * 0.5);
 
+    // ── Idea 8 (2026-12-07): circle at infinity. The Poincaré disk's ideal boundary (r = 1) is where every
+    // geodesic ends; draw it as a thin soft limb just inside the cut (r ≈ 0.95–0.99), brighter with Glow.
+    let limb = smoothstep(0.93, 0.985, r) * (1.0 - smoothstep(0.985, 0.99, r));
+    glow += vec3<f32>(0.8, 0.7, 1.0) * limb * (0.12 + glowIntensity * 0.35);
+
     let peak = max(max(chroma.r, chroma.g), max(chroma.b, 0.001));
     let enhanced = chroma * (1.0 + hyperDist * 0.2 * (1.0 - lodFactor));
     let mapped = aces(enhanced * select(1.0, 1.0 / peak, peak > 1.0) + glow);
     let alpha = calculateAdvancedAlpha(uv, warpedUV, sampleG.a, u.zoom_params);
     let display = mix(vec4<f32>(aces(sampleG.rgb), sampleG.a), vec4<f32>(mapped, alpha), edgeThreshold);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), display);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+    // ── Idea 7 (2026-12-07): luminous thread persistence (THE READ). The warp/weft and seam threads are
+    // glowing filaments that slide (rings drift outward, the disk turns and translates). Last frame's held
+    // thread glow W lives in A (band (-91,-90]; a frame clock in A.g makes the fade REAL-time). W = max(now,
+    // W_prev·exp(-dt/0.2 s)); only the deficit W − now glows, as a pale violet afterglow added in display
+    // space after ACES, to writeTexture only. Zero / foreign C or a stale clock read W_prev = 0: frame 1 = HEAD.
+    let threadNow = clamp((weave * 0.6 + seam * 0.8) * (1.0 - lodFactor) * edgeThreshold, 0.0, 1.0);
+    // The fetch is skipped where no thread can be (lodFactor = 1: the rim band and outside the disk).
+    var prevT = vec4<f32>(0.0);
+    if (lodFactor < 1.0 && r < 0.99) { prevT = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0); }
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtT = fract((time - prevT.g) / 8.0) * 8.0;
+    let threadOk = prevT.a <= -90.0 && prevT.a > -91.0 && dtT <= 0.5;
+    let wPrev = select(0.0, clamp(prevT.r, 0.0, 1.0), threadOk);
+    let wHeld = max(threadNow, wPrev * exp(-dtT / 0.2));
+    let afterglow = smoothstep(0.05, 0.6, wHeld - threadNow) * (0.25 + glowIntensity * 0.5);
+    let shown = vec4<f32>(min(display.rgb + vec3<f32>(0.55, 0.45, 0.85) * afterglow * 0.5, vec3<f32>(1.0)), display.a);
+
+    textureStore(writeTexture, vec2<i32>(global_id.xy), shown);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(wHeld, clockNow, 0.0, -90.5));
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     let depthMod = 1.0 + hyperDist * 0.1 * (1.0 - lodFactor);
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(clamp(depth * depthMod, 0.0, 1.0), 0.0, 0.0, 0.0));

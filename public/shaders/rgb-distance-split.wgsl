@@ -15,9 +15,14 @@
 //               0.03 uv so the two copies stay inside a soft blur); green stays sharp
 //            5. Seidel coma — three one-sided taps further along the split, mixed in off axis
 //            6. Petzval bowl — the blur slider softens with distance² from the cursor, capped
+//            7. optical-axis glide (C read) — the decentred element has mass: the split's axis eases
+//               to the pointer in real time (τ 0.12 s) instead of teleporting
+//            8. natural (cos⁴) vignetting — off-axis field points dim with cos⁴ of the field angle
+//               measured from the (gliding) optical axis
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-11-10, 2026-12-06
-//  A packing: ACES display RGBA (A = finalOut, write-only)
+//  Upgraded: 2026-05-23, 2026-11-10, 2026-12-06, 2026-12-07
+//  A packing: A = optical-axis glide STATE (axis xy, frame clock = time mod 8 s, tag -91.5); every texel reads C at (0,0).
+//             writeTexture = ACES display RGBA (alpha = Beer-Lambert transmission), unchanged; depth unchanged
 //
 //  Distance-based RGB separation with wavelength-dependent Beer-Lambert alpha.
 //  Red (650nm): lowest absorption; Blue (450nm): highest absorption.
@@ -64,7 +69,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bass = plasmaBuffer[0].x;
   let mids = plasmaBuffer[0].y;
 
-  var mousePos = u.zoom_config.yz;
+  // ── Idea 7: optical-axis glide (THE READ) ──
+  // The split is centred on the pointer: the optical axis of a decentred lens element. Glass has mass,
+  // so the axis eases toward the pointer with a 0.12 s time constant in REAL time (dt from the frame
+  // clock) instead of teleporting. The state is uniform, so every texel reads C at texel (0,0)
+  // (A = axis.xy, clock, tag -91.5). Zero C / another effect's C (tag outside (-92,-91]) / a stale clock /
+  // an axis off the canvas start the axis at the pointer: frame 1 is HEAD, nothing fades in. No colour
+  // is reused, so nothing smears; the approach (gain < 1 toward the pointer) cannot run away.
+  let axisPrev = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+  let axisDt = fract((u.config.x - axisPrev.z) / 8.0) * 8.0;
+  let axisOk = axisPrev.w > -92.0 && axisPrev.w <= -91.0 && axisDt <= 0.5
+             && all(axisPrev.xy >= vec2<f32>(0.0)) && all(axisPrev.xy <= vec2<f32>(1.0));
+  let pointer = u.zoom_config.yz;
+  var mousePos = select(pointer, mix(axisPrev.xy, pointer, 1.0 - exp(-axisDt / 0.12)), axisOk);
 
   // Bass widens the chromatic split; mids rotate the dispersion angle
   let strength = u.zoom_params.x * 0.1 * (1.0 + bass * 0.5);
@@ -202,11 +220,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // colour. HEAD multiplied colour by it, leaving the frame at 10-35%.
   let finalAlpha = mix(1.0, dot(vec3<f32>(alphaR, alphaG, alphaB), luminanceWeights), 0.5);
   let tint = mix(vec3<f32>(1.0), vec3<f32>(alphaR, alphaG, alphaB), 0.15);
-  let finalColor = aces(vec3<f32>(r, g, b) * tint);
+  // ── Idea 8: natural (cos⁴) vignetting about the optical axis ──
+  // Illuminance falls as cos⁴ of the field angle (projected-aperture × obliquity × inverse-square). The
+  // field angle is measured from the gliding axis with a wide-angle focal length (tanθ = 1.1·dist), and the
+  // fall-off is faded in with the effect so the deadzone around the axis keeps HEAD's exposure (≤ ~12 %).
+  let cosT2 = 1.0 / (1.0 + 1.21 * dist * dist);
+  let vignette = mix(1.0, cosT2 * cosT2, 0.35 * effectFactor);
+  let finalColor = aces(vec3<f32>(r, g, b) * tint * vignette);
 
   let finalOut = vec4<f32>(finalColor, clamp(finalAlpha, 0.0, 1.0));
   let depthVal = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, finalOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depthVal, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalOut);
+  // A carries the glide state (Idea 7), not colour: nothing but this shader reads it.
+  textureStore(dataTextureA, coord, vec4<f32>(mousePos, clockNow, -91.5));
 }
