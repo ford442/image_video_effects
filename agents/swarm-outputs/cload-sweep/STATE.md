@@ -25,8 +25,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-crystalline-nebula-weaver-forge.wgsl | f3 | forked (relaunch) |
 | gen-astral-plasma-accretion-forge.wgsl | f4 | forked (relaunch) |
 | gen-stellar-plasma-ouroboros.wgsl | f4 | forked (relaunch) |
-| soft-vignette-bloom.wgsl | f5 | forked (relaunch) |
-| crystalline-shatter.wgsl | f5 | forked (relaunch) |
+| soft-vignette-bloom.wgsl | f5 | fork done (highlight lag; veiling glare) — awaiting coord review |
+| crystalline-shatter.wgsl | f5 | fork done (fractoluminescent afterglow; Hertzian cone) — awaiting coord review |
 | gen-magnetic-storm.wgsl | f6 | forked (relaunch) |
 | vhs-chroma-bleed.wgsl | f6 | forked (relaunch) |
 | gen-fractal-neuro-mycelium-lattice.wgsl | f7 | forked (relaunch) |
