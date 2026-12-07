@@ -263,26 +263,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 255 | cross-spec-alpha-spectral-bloom.wgsl | 139 | visual-effects | 12 | todo | |
 | 256 | entropy-grid.wgsl | 138 | interactive-mouse | 12 | todo | |
 | 257 | spectral-mesh.wgsl | 137 | image | 12 | todo | |
-| 258 | warp_drive.wgsl | 136 | visual-effects | 13 | todo | |
-| 259 | volumetric-god-rays.wgsl | 136 | interactive-mouse | 13 | todo | |
-| 260 | spec-spherical-harmonics-light.wgsl | 136 | advanced-hybrid | 13 | todo | |
-| 261 | pixel-sort-radial.wgsl | 136 | interactive-mouse | 13 | todo | |
-| 262 | breathing-kaleidoscope.wgsl | 136 | visual-effects | 13 | todo | |
-| 263 | double-exposure-hdr.wgsl | 135 | advanced-hybrid | 13 | todo | |
-| 264 | thermal-vision.wgsl | 133 | artistic | 13 | todo | |
-| 265 | sim-volumetric-fake.wgsl | 133 | simulation | 13 | todo | |
-| 266 | halftone-reveal.wgsl | 133 | artistic | 13 | todo | |
-| 267 | hyb-hex-voronoi-distort.wgsl | 131 | hybrid | 13 | todo | |
-| 268 | engraving-stipple.wgsl | 131 | artistic | 13 | todo | |
-| 269 | pp-ssao.wgsl | 130 | post-processing | 13 | todo | |
-| 270 | hybrid-noise-kaleidoscope.wgsl | 130 | hybrid | 13 | todo | |
-| 271 | polka-wave.wgsl | 128 | image | 13 | todo | |
-| 272 | sonar-pulse.wgsl | 127 | interactive-mouse | 13 | todo | |
-| 273 | rotoscope-ink.wgsl | 127 | artistic | 13 | todo | |
-| 274 | nano-assembler.wgsl | 125 | simulation | 13 | todo | |
-| 275 | interactive-rgb-split-explosion.wgsl | 125 | advanced-hybrid | 13 | todo | |
-| 276 | radiating-displacement.wgsl | 123 | artistic | 13 | todo | |
-| 277 | rgb-ripple-waves.wgsl | 121 | interactive-mouse | 13 | todo | |
+| 258 | warp_drive.wgsl | 136 | visual-effects | 13 | in progress | |
+| 259 | volumetric-god-rays.wgsl | 136 | interactive-mouse | 13 | in progress | |
+| 260 | spec-spherical-harmonics-light.wgsl | 136 | advanced-hybrid | 13 | in progress | |
+| 261 | pixel-sort-radial.wgsl | 136 | interactive-mouse | 13 | in progress | |
+| 262 | breathing-kaleidoscope.wgsl | 136 | visual-effects | 13 | in progress | |
+| 263 | double-exposure-hdr.wgsl | 135 | advanced-hybrid | 13 | in progress | |
+| 264 | thermal-vision.wgsl | 133 | artistic | 13 | in progress | |
+| 265 | sim-volumetric-fake.wgsl | 133 | simulation | 13 | in progress | |
+| 266 | halftone-reveal.wgsl | 133 | artistic | 13 | in progress | |
+| 267 | hyb-hex-voronoi-distort.wgsl | 131 | hybrid | 13 | in progress | |
+| 268 | engraving-stipple.wgsl | 131 | artistic | 13 | in progress | |
+| 269 | pp-ssao.wgsl | 130 | post-processing | 13 | in progress | |
+| 270 | hybrid-noise-kaleidoscope.wgsl | 130 | hybrid | 13 | in progress | |
+| 271 | polka-wave.wgsl | 128 | image | 13 | in progress | |
+| 272 | sonar-pulse.wgsl | 127 | interactive-mouse | 13 | in progress | |
+| 273 | rotoscope-ink.wgsl | 127 | artistic | 13 | in progress | |
+| 274 | nano-assembler.wgsl | 125 | simulation | 13 | in progress | |
+| 275 | interactive-rgb-split-explosion.wgsl | 125 | advanced-hybrid | 13 | in progress | |
+| 276 | radiating-displacement.wgsl | 123 | artistic | 13 | in progress | |
+| 277 | rgb-ripple-waves.wgsl | 121 | interactive-mouse | 13 | in progress | |
 | 278 | chromatographic-separation.wgsl | 120 | artistic | 14 | todo | |
 | 279 | poincare-tiling-map.wgsl | 116 | simulation | — | excluded — intermediate pass: graph node 1/2 of poincare-tiling (layer node reads dataC) | |
 | 280 | neon-flashlight.wgsl | 108 | interactive-mouse | 14 | todo | |
