@@ -3,9 +3,11 @@
 //  Category: lighting-effects
 //  Features: simulation, fake-volumetrics, radial-blur, god-rays, upgraded-rgba, audio-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-10-26
-//  Ideas: depth occlusion vs the light; discrete dust motes on radial taps; Beer-Lambert march (§12.2F); Henyey-Greenstein lobe (§12.2F)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-26, 2026-12-07
+//  Ideas: depth occlusion vs the light; discrete dust motes on radial taps; Beer-Lambert march (§12.2F); Henyey-Greenstein lobe (§12.2F); mote glint persistence
+//  A packing: state — r = held mote glint (mote light above 0.1), g,b = 0,
+//             a = -231 - 0.99*fract(t/8) (band (-232,-231] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGB + ray alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -107,7 +109,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let density = 0.3 * scattering * (1.0 + bass * 0.3);
     var lightRays = volumetric * (1.0 - occlusion) * density * lightIntensity;
     lightRays += vec3<f32>(dust * lightIntensity * 0.5);
-    lightRays += vec3<f32>(1.0, 0.97, 0.88) * motes * lightIntensity * 2.2;
+    let moteLight = motes * lightIntensity * 2.2;
+    lightRays += vec3<f32>(1.0, 0.97, 0.88) * moteLight;
     let sunColor = vec3<f32>(1.0, 0.95, 0.8);
     lightRays *= sunColor;
 
@@ -127,7 +130,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let alpha = clamp(0.55 + length(lightRays) * 0.8 + treble * 0.1, 0.0, 1.0) * src.a;
     let display = vec4<f32>(aces(max(color, vec3<f32>(0.0))), alpha);
-    textureStore(writeTexture, gid.xy, display);
-    textureStore(dataTextureA, gid.xy, display);
+    // ── Idea 5: mote glint persistence — the motes re-roll every frame, so on HEAD they strobe as white noise. Real dust
+    // tumbling through a shaft catches the light and the glint fades: hold each texel's glint (mote light above the
+    // brightest-5% level) and let it cool in real time (tau 0.12 s). Only the deficit (held - now) is drawn, warm, after ACES, on writeTexture only; A keeps the
+    // trace-free glint, so the glint can never feed itself, and the photo is never reused.
+    let clock = fract(time / 8.0) * 8.0;
+    let prevS = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let inBand = prevS.a <= -231.0 && prevS.a > -232.0;
+    let prevClock = clamp(-231.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let valid = inBand && dtS > 0.0 && dtS <= 0.5;
+    let glintNow = max(moteLight - 0.1, 0.0);
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 2.0) * exp(-dtS / 0.12), valid);
+    let held = max(glintNow, decayed);
+    let glint = clamp(held - glintNow, 0.0, 1.0) * falloff * 2.5;
+    let shown = min(display.rgb + vec3<f32>(1.0, 0.93, 0.78) * glint, vec3<f32>(1.0));
+    textureStore(writeTexture, gid.xy, vec4<f32>(shown, alpha));
+    textureStore(dataTextureA, gid.xy, vec4<f32>(held, 0.0, 0.0, -231.0 - 0.99 * (clock / 8.0)));
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

@@ -3,13 +3,14 @@
     "id": "black-hole",
     "name": "Gravitational Lensing",
     "url": "shaders/black-hole.wgsl",
-    "description": "Stylized gravitational-lensing distortion with held-pointer pull, orbiting horizon runners, inward light packets, audio modulation, and bounded click fronts. A photon-orbit caustic rings the horizon, and light there reddens.",
+    "description": "Stylized gravitational-lensing distortion with held-pointer pull, orbiting horizon runners, inward light packets, audio modulation, and bounded click fronts. A photon-orbit caustic rings the horizon, and light there reddens. The accretion disk is Doppler-beamed, bright and blue on the approaching side and dim and red on the receding side, and where the hole has just moved away a frozen-star afterimage fades out through red.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "click-reactive",
       "fast-motion",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2147,7 +2148,7 @@
   {
     "id": "parallax-shift",
     "url": "shaders/parallax-shift.wgsl",
-    "description": "Depth layers of the photo shift off the focus plane. Each layer takes one relief step from the depth residual, and a layer hidden by a nearer surface darkens.",
+    "description": "Depth layers of the photo shift off the focus plane. Each layer takes one relief step from the depth residual, and a layer hidden by a nearer surface darkens. The viewpoint follows the pointer with a little head-motion inertia, and off-plane layers streak along their own parallax motion while it moves.",
     "params": [
       {
         "id": "strength",
@@ -2181,7 +2182,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "warp",
@@ -2194,7 +2196,7 @@
     "id": "perspective-tilt",
     "name": "Perspective Tilt",
     "url": "shaders/perspective-tilt.wgsl",
-    "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos⁴ off the optical axis, and the print has a dark bevel at its edge.",
+    "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos⁴ off the optical axis, and the print has a dark bevel at its edge. The card has hand-held inertia, so it swings after the pointer instead of snapping, and its glossy surface catches a soft lamp highlight as it tilts.",
     "params": [
       {
         "id": "tilt_sensitivity",
@@ -2239,7 +2241,8 @@
     ],
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2253,9 +2256,10 @@
     "features": [
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
-    "description": "RGB channels are rotationally shifted relative to the mouse position.",
+    "description": "RGB channels are rotationally shifted relative to the mouse position. Each colour channel and each depth layer follows the pointer with its own delay, so a moving pointer fans the phase fields apart and they re-converge at rest.",
     "params": [
       {
         "id": "layer_speed_low",

@@ -3,7 +3,7 @@
   "name": "Interactive Ripple",
   "category": "interactive-mouse",
   "url": "shaders/interactive-ripple.wgsl",
-  "description": "Analytic Huygens wavelet field with interference lattices, traveling crest packets, held-pointer pressure, click ripples, and thin-film spectral color; it is not a stateful PDE solver.",
+  "description": "Analytic Huygens wavelet field with interference lattices, traveling crest packets, held-pointer pressure, click ripples, and thin-film spectral color; it is not a stateful PDE solver. Breaking crests shed whitecap foam that drains away after the crest has passed, and fine capillary ripples run just ahead of each click ring.",
   "params": [
     {
       "id": "amplitude",
@@ -43,7 +43,8 @@
     "click-reactive",
     "held-pointer",
     "psychedelic-color",
-    "analytic-wave-field"
+    "analytic-wave-field",
+    "temporal"
   ],
   "tags": [
     "ripple",

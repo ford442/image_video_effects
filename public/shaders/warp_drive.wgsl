@@ -3,9 +3,10 @@
 //  Category: visual-effects
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: Alcubierre wall at the sign change; bow-blue wake-red Doppler along the streak
-//  A packing: diagnostic (dist, warpFactor, dopplerMag, alpha)
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: Alcubierre wall at the sign change; bow-blue wake-red Doppler along the streak; aurora packet afterglow
+//  A packing: state — r = held aurora-packet emission, g = warpFactor*0.1, b = dopplerMag (diagnostics kept),
+//             a = -224 - 0.99*fract(t/8) (band (-225,-224] tag + frame clock). C (previous A) is read at the same texel.
 // ═══════════════════════════════════════════════════════════════════
 //  Streak packets, analytic stars, and click fronts stay. The bubble wall
 //  is the existing Alcubierre sign change. Doppler follows the streak.
@@ -124,6 +125,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   finalColor = acesToneMap(finalColor * 1.2);
   finalColor = finalColor * vignette(uv, 0.25);
 
+  // ── Idea 3: aurora packet afterglow — the packets are fronts of excited plasma travelling outward; the gas they
+  // leave behind de-excites over ~0.06 s, so each packet drags a short fading tail. A.r holds the packet emission as
+  // state (real-time decay, valid only with this file's tag and 0 < dt <= 0.5 s); only the deficit is drawn, in the
+  // packet's own oil-slick hue, after ACES. The photo is never stored, so a still frame cannot smear.
+  let prevS = textureLoad(dataTextureC, pixel, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -224.0 && prevS.a > -225.0;
+  let prevClock = clamp(-224.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let heldPacket = max(packet, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.06), validS));
+  let packetTail = clamp(heldPacket - packet, 0.0, 1.0);
+  finalColor = min(finalColor + oilSlick * packetTail * 0.15 * vignette(uv, 0.25), vec3<f32>(1.0));
+
   let srcAlpha = textureSampleLevel(readTexture, u_sampler, uv, 0.0).a;
   let dopplerMag = dopplerSum / max(weightSum, 1e-4);
   let warpIntensity = smoothstep(1.0, 10.0, warpFactor);
@@ -132,5 +147,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, pixel, vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, pixel, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, pixel, vec4<f32>(dist, warpFactor * 0.1, dopplerMag, finalAlpha));
+  textureStore(dataTextureA, pixel, vec4<f32>(heldPacket, warpFactor * 0.1, dopplerMag, -224.0 - 0.99 * (clock / 8.0)));
 }

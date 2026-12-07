@@ -2,9 +2,10 @@
 //  hyb-hex-voronoi-distort
 //  Category: hybrid
 //  Features: hex-grid, voronoi, image-distortion, depth-passthrough, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-09-10, 2026-11-15
-//  Ideas: F2−F1 crack ridge; hex mortar (distort only in cell interior); site pull; crack kick
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-10, 2026-11-15, 2026-12-07
+//  Ideas: F2−F1 crack ridge; hex mortar (distort only in cell interior); site pull; crack kick; cooling crack embers; hex grout line
+//  A packing: state — r = held crack heat, g,b = 0, a = -233 - 0.99*fract(t/8) (band (-234,-233] tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA (alpha unchanged).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -120,12 +121,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let glow = vec3<f32>(0.35, 0.75, 1.0) * wall * 0.8;
     let crackGlow = vec3<f32>(0.95, 0.55, 0.25) * crack * (0.25 + bass * 0.35);
 
-    let effectRGB = distorted.rgb * tint + glow + crackGlow;
+    // ── Idea 6: hex grout line — the mosaic is tiled: the mortar band gets a faint recessed grout shade
+    let grout = 1.0 - smoothstep(0.42, 0.50, hexEdgeDist(localHex));
+    let effectRGB = (distorted.rgb * tint) * (1.0 - (1.0 - grout) * 0.08) + glow + crackGlow;
     let outRGB = mix(src.rgb, effectRGB, blend);
     let alpha = clamp(src.a * (0.85 + wall * 0.6) + wall * 0.2 + crack * 0.15, 0.0, 1.0);
-    let outColor = vec4<f32>(acesToneMap(outRGB), alpha);
+    // ── Idea 5: cooling crack embers — the seams drift as the sites move; the rock a seam has just left keeps glowing
+    // and cools to dull red (real-time tau 0.18 s). A holds the raw crack heat as STATE; only the deficit is drawn,
+    // after ACES, on writeTexture only.
+    let clock = fract(time / 8.0) * 8.0;
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let inBand = prevS.a <= -233.0 && prevS.a > -234.0;
+    let prevClock = clamp(-233.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let heldCrack = max(crack, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.18), validS));
+    let ember = clamp(heldCrack - crack, 0.0, 1.0) * blend;
+    let display = min(acesToneMap(outRGB) + vec3<f32>(0.75, 0.22, 0.06) * ember * 0.3, vec3<f32>(1.0));
+    let outColor = vec4<f32>(display, alpha);
 
     textureStore(writeTexture, coord, outColor);
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(heldCrack, 0.0, 0.0, -233.0 - 0.99 * (clock / 8.0)));
     textureStore(writeDepthTexture, coord, vec4<f32>(clamp(depth + crack * 0.04, 0.0, 1.0), 0.0, 0.0, 0.0));
 }

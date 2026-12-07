@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-11, 2026-10-31
-//  Ideas: photo-luma occluder in the march; sun-disk core at the source; dust Beer-Lambert; Cauchy split along the march
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-11, 2026-10-31, 2026-12-07
+//  Ideas: photo-luma occluder in the march; sun-disk core at the source; dust Beer-Lambert; Cauchy split along the march; drifting dust motes; mote glint afterglow
+//  A packing: state — r = held mote glint (0..1), g = b = 0, a = -225 - 0.99*fract(t/8) (band (-226,-225] tag + frame clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGB + scatter alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -122,6 +123,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     + vec3<f32>(bloom * 0.3, bloom * 0.25, bloom * 0.15)
     + vec3<f32>(1.0, 0.96, 0.82) * sunDisk * exposure * 1.6;
 
+  // ── Idea 5: drifting dust motes — the Tyndall cone shows single motes drifting slowly through the shaft and flashing
+  // briefly as a flat flake tumbles through the mirror angle (forward scatter). One mote per occupied cell of an aspect-correct grid; it wanders inside its cell
+  // with time and is lit only by the local shaft (scattered luma), so the photo outside the beam is untouched.
+  let time = u.config.x;
+  let moteGrid = vec2<f32>(uv.x * resolution.x / max(resolution.y, 1.0), uv.y) * 40.0;
+  let moteCell = floor(moteGrid);
+  let moteH = vec3<f32>(hash12(moteCell), hash12(moteCell + vec2<f32>(17.3, 5.1)), hash12(moteCell + vec2<f32>(3.7, 29.9)));
+  var moteGlint = 0.0;
+  if (moteH.x < 0.35) {
+    let motePos = moteCell + 0.5 + 0.33 * vec2<f32>(sin(time * (0.4 + 0.5 * moteH.y) + 6.2832 * moteH.z),
+                                                    sin(time * (0.3 + 0.4 * moteH.z) + 6.2832 * moteH.y));
+    let md = moteGrid - motePos;
+    let moteCore = exp(-dot(md, md) * 60.0);
+    let flash = pow(0.5 + 0.5 * sin(time * (3.0 + 4.0 * moteH.y) + 6.2832 * moteH.x * 2.857), 40.0);
+    let shaftLit = clamp(dot(accumulatedColor, vec3<f32>(0.299, 0.587, 0.114)) * exposure * 40.0, 0.0, 1.0);
+    moteGlint = clamp(moteCore * shaftLit * (0.2 + 0.8 * flash), 0.0, 1.0);
+  }
+  finalRGB += vec3<f32>(1.0, 0.95, 0.85) * moteGlint * 0.6;
+
   let haze = mids * 0.15 * (1.0 - srcDepth);
   finalRGB += vec3<f32>(haze * 0.9, haze * 0.95, haze * 1.1);
   finalRGB = acesToneMap(finalRGB);
@@ -129,8 +149,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let scatteredLuma = dot(accumulatedColor, vec3<f32>(0.299, 0.587, 0.114));
   let alpha = clamp(scatteredLuma * exposure * 2.0 * dustDensity * extinction + sunDisk, 0.0, 1.0) * baseSample.a;
 
+  // ── Idea 6: mote glint afterglow — a mote's flash lingers for a moment as it fades and drifts on. A.r holds the glint
+  // as state (real-time decay tau 0.3 s, valid only with this file's tag and 0 < dt <= 0.5 s); only the deficit is
+  // drawn, in the shaft's warm white, after ACES, on writeTexture only. No colour is stored, so nothing can smear.
+  let prevS = textureLoad(dataTextureC, coords, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -225.0 && prevS.a > -226.0;
+  let prevClock = clamp(-225.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let heldGlint = max(moteGlint, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.3), validS));
+  finalRGB = min(finalRGB + vec3<f32>(1.0, 0.95, 0.85) * clamp(heldGlint - moteGlint, 0.0, 1.0) * 0.7, vec3<f32>(1.0));
+
   let display = vec4<f32>(finalRGB, alpha);
   textureStore(writeTexture, coords, display);
   textureStore(writeDepthTexture, coords, vec4<f32>(srcDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coords, display);
+  textureStore(dataTextureA, coords, vec4<f32>(heldGlint, 0.0, 0.0, -225.0 - 0.99 * (clock / 8.0)));
 }

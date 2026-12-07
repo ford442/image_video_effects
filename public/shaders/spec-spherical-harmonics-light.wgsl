@@ -3,9 +3,10 @@
 //  Category: advanced-hybrid
 //  Features: spherical-harmonics, SH-lighting, depth-aware, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-31
-//  Ideas: cosine-lobe irradiance; specular from L1; Fresnel-Schlick (§12.2F)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-31, 2026-12-07
+//  Ideas: cosine-lobe irradiance; specular from L1; Fresnel-Schlick (§12.2F); SH probe hysteresis
+//  A packing: state — rgb = held SH irradiance (linear lighting, clamped 0..4), a = -226 - 0.99*fract(t/8)
+//             (band (-227,-226] tag + clock). C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 //  Spherical Harmonics Lighting
 //  Uses spherical harmonic coefficients derived from the input image
@@ -107,7 +108,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     // Evaluate SH lighting
-    let shLight = evaluateSH(normal, coeffs) * shStrength;
+    let shLightNow = evaluateSH(normal, coeffs) * shStrength;
+
+    // ── Idea 4: SH probe hysteresis ────────────────────────────────
+    // Real-time SH/irradiance probes update with hysteresis: when the environment a texel sees gets darker, its
+    // probe lets go of the old light over a moment instead of dropping it in one frame. A.rgb holds the irradiance
+    // (lighting state, never the photo); it decays in real time (tau 0.35 s) and only counts with this file's band
+    // tag and dt <= 0.5 s. Brighter light is taken at once, so a still photo is unchanged.
+    let prevS = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -226.0 && prevS.a > -227.0;
+    let prevClock = clamp(-226.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let probeDecay = select(0.0, exp(-dtS / 0.35), validS);
+    let shLight = max(shLightNow, clamp(prevS.rgb, vec3<f32>(0.0), vec3<f32>(4.0)) * probeDecay);
 
     // ── Idea 2: specular from L1 ─────────────────────────────────────
     // coeffs[3], [1], [2] are the X, Y, Z linear terms already fit above.
@@ -130,7 +145,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let alpha = clamp(baseSample.a * 0.6 + specFres * 0.45 + clamp(length(shLight), 0.0, 1.0) * 0.25, 0.0, 1.0);
 
     textureStore(writeTexture, gid.xy, vec4<f32>(display, alpha));
-    textureStore(dataTextureA, gid.xy, vec4<f32>(display, alpha));
+    textureStore(dataTextureA, gid.xy, vec4<f32>(clamp(shLight, vec3<f32>(0.0), vec3<f32>(4.0)), -226.0 - 0.99 * (clock / 8.0)));
     let depth_in = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth_in, 0.0, 0.0, 0.0));
 }

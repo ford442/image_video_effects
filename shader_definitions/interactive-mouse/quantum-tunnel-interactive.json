@@ -6,7 +6,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "params": [
     {
@@ -41,7 +42,7 @@
   "supportsDepth": true,
   "updated": true,
   "url": "shaders/quantum-tunnel-interactive.wgsl",
-  "description": "Interactive radial distortion with chromatic aberration, pulsing effects, and audio-reactive glow.",
+  "description": "Interactive radial distortion with chromatic aberration, pulsing effects, and audio-reactive glow. The tunnel mouth leaves a brief blue phosphor afterglow as it swings, and fast pulses Doppler-tint the rushing walls blue and the far throat red.",
   "tags": [
     "filter",
     "image-processing",

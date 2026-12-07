@@ -3,7 +3,7 @@
   "name": "Posterize Neon Edges",
   "url": "/shaders/posterize-neon-edges.wgsl",
   "category": "image",
-  "description": "Edge-aware posterization with FBM-noise organic boundaries, multi-band luminance quantization, HDR neon bloom with ACES tone mapping, and cyan/magenta split-tone. Audio-reactive and mouse-driven.",
+  "description": "Edge-aware posterization with FBM-noise organic boundaries, multi-band luminance quantization, HDR neon bloom with ACES tone mapping, and cyan/magenta split-tone. Audio-reactive and mouse-driven. Neon edges keep a brief gas afterglow where moving content drags them across the frame.",
   "tags": [
     "posterize",
     "neon",
@@ -22,7 +22,8 @@
     "edge-detect",
     "neon",
     "audio-reactive",
-    "mouse-driven"
+    "mouse-driven",
+    "temporal"
   ],
   "params": [
     {

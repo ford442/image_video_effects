@@ -3,14 +3,15 @@
   "name": "Warp Drive",
   "category": "visual-effects",
   "url": "shaders/warp_drive.wgsl",
-  "description": "Alcubierre warp streaks with Doppler aurora packets, held warp aim, analytic stars, click fronts. Diagnostic A packing preserved.",
+  "description": "Alcubierre warp streaks with Doppler aurora packets, held warp aim, analytic stars, click fronts. Diagnostic A packing preserved. Each aurora packet leaves a short fading tail of de-exciting plasma as it travels outward.",
   "features": [
     "audio-reactive",
     "upgraded-rgba",
     "radial-blur",
     "mouse-driven",
     "held-drag",
-    "bounded-click-ripples"
+    "bounded-click-ripples",
+    "temporal"
   ],
   "tags": [
     "warp",

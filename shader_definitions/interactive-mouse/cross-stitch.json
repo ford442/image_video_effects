@@ -2,7 +2,7 @@
   "id": "cross-stitch",
   "name": "Cross Stitch Reveal",
   "url": "shaders/cross-stitch.wgsl",
-  "description": "Cross-stitch of the photo on Aida cloth. Dark cells are half-stitches, full stitches knot where the threads cross, and the cell corners are needle holes. The pointer unravels the cloth.",
+  "description": "Cross-stitch of the photo on Aida cloth. Dark cells are half-stitches, full stitches knot where the threads cross, and the cell corners are needle holes. The pointer unravels the cloth. Cloth the pointer just unravelled stays loose in a short wake behind it until it is re-stitched.",
   "params": [
     {
       "id": "scale",
@@ -37,7 +37,8 @@
     "mouse-driven",
     "geometry",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

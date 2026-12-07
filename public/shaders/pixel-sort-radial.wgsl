@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-01
-//  Ideas: radial Asendorf interval; ring seam at run close; spoke gutter; inward stack
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-01, 2026-12-07
+//  Ideas: radial Asendorf interval; ring seam at run close; spoke gutter; inward stack; sorted-run relaxation
+//  A packing: state — r = held sort pressure (0..1), g = b = 0, a = -227 - 0.99*fract(t/8) (band (-228,-227] tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -44,7 +45,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let dist = distance(uv * vec2<f32>(aspect, 1.0), mousePos * vec2<f32>(aspect, 1.0));
 
   let breathe = radius * (1.0 + sin(time * (1.5 + bass)) * 0.15);
-  let influence = smoothstep(breathe, 0.0, dist);
+  let influenceNow = smoothstep(breathe, 0.0, dist);
+
+  // ── Idea 5: sorted-run relaxation ──────────────────────────────
+  // A sorted run that loses its pressure (the breathing rim shrinks, or the pointer moves on) does not snap back
+  // to the photo: it relaxes. A.r holds the sort pressure as state and lets it fall in real time (tau 0.2 s),
+  // accepted only with this file's band tag and dt <= 0.5 s. The stretched colour is still re-sampled from the
+  // live photo below, so no colour is reused and a still frame stays sharp.
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let inBand = prevS.a <= -227.0 && prevS.a > -228.0;
+  let prevClock = clamp(-227.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let influence = max(influenceNow, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.3), validS));
   var clickFront = 0.0;
   let rippleCount = min(u32(u.config.y), 50u);
   for (var i = 0u; i < rippleCount; i = i + 1u) {
@@ -132,5 +146,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   textureStore(writeTexture, coord, finalColor);
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalColor);
+  textureStore(dataTextureA, coord, vec4<f32>(select(0.0, influence, influence > 0.001), 0.0, 0.0, -227.0 - 0.99 * (clock / 8.0)));
 }

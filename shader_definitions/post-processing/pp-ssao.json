@@ -2,7 +2,7 @@
   "id": "pp-ssao",
   "name": "PP SSAO",
   "url": "shaders/pp-ssao.wgsl",
-  "description": "Stylized screen-space depth occlusion with rotating sample kernels, held-pointer focus, rapid scan packets, three-band audio response, color bleed, and bounded click fronts.",
+  "description": "Stylized screen-space depth occlusion with rotating sample kernels, held-pointer focus, rapid scan packets, three-band audio response, color bleed, and bounded click fronts. The rotating sample kernel is accumulated over time, steadying the occlusion while rejecting history where depth moves.",
   "tags": [
     "post-process",
     "ssao",
@@ -45,7 +45,8 @@
     "audio-reactive",
     "click-reactive",
     "fast-motion",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

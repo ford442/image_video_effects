@@ -9,7 +9,7 @@
     16,
     1
   ],
-  "description": "A hyper-dimensional, endlessly folding geometry that catches and refracts iridescent, liquid-light gradients, reacting to sound and gravity.",
+  "description": "A hyper-dimensional, endlessly folding geometry that catches and refracts iridescent, liquid-light gradients, reacting to sound and gravity. Its wireframe edges leave a warm, quickly fading trace as the folds rotate, and a thin cool seam marks where the first mirror fold meets itself.",
   "tags": [
     "geometric",
     "4d",
@@ -58,7 +58,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "x-meta": {
     "author": "Jules",

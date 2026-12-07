@@ -2,7 +2,7 @@
   "id": "foil-impression",
   "name": "Foil Impression",
   "url": "shaders/foil-impression.wgsl",
-  "description": "Embossed metallic foil with brushed streaks along the relief, crinkle at the press, a catchlight stretched along the brush, and paper showing where the emboss is too steep for the die.",
+  "description": "Embossed metallic foil with brushed streaks along the relief, crinkle at the press, a catchlight stretched along the brush, and paper showing where the emboss is too steep for the die. The board keeps the die impression for a moment after the press moves on, and a few pinholes show where the foil failed to transfer.",
   "params": [
     {
       "id": "pressure_radius",
@@ -41,7 +41,8 @@
     "click-reactive",
     "psychedelic-color",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

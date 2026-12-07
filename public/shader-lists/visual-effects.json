@@ -483,7 +483,7 @@
     "name": "Breathing Kaleidoscope",
     "category": "visual-effects",
     "url": "shaders/breathing-kaleidoscope.wgsl",
-    "description": "Organic breathing kaleidoscope driven by domain-warped FBM, fractional symmetry, jewel-tone palette cycling, film grain, and depth-aware sector fading.",
+    "description": "Organic breathing kaleidoscope driven by domain-warped FBM, fractional symmetry, jewel-tone palette cycling, film grain, and depth-aware sector fading. Its spinning gold petal ribs linger briefly on the eye, trailing short persistence-of-vision streaks against the spin.",
     "params": [
       {
         "id": "cycleSpeed",
@@ -521,7 +521,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "kaleidoscope",
@@ -642,7 +643,7 @@
     "id": "cross-spec-alpha-spectral-bloom",
     "name": "Spectral Bloom HDR",
     "url": "shaders/cross-spec-alpha-spectral-bloom.wgsl",
-    "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha.",
+    "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha. Glare lingers like charge on a sensor: when a highlight moves on or the exposure drops, its bloom fades out over a fraction of a second instead of vanishing.",
     "tags": [
       "crossover",
       "spectral",
@@ -657,7 +658,8 @@
       "rgba32float-exploiting",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -752,11 +754,13 @@
     "id": "cyber-grid-pulse",
     "url": "shaders/cyber-grid-pulse.wgsl",
     "icon": "grid_on",
+    "description": "Cells captured by the pulse crest keep a fading phosphor glow after it moves on, and lock-on corner brackets light up around each captured cell.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "click-reactive"
+      "click-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -1859,7 +1863,7 @@
   {
     "id": "neon-topology",
     "url": "shaders/neon-topology.wgsl",
-    "description": "Renders the image as a glowing 3D topographic map.",
+    "description": "Renders the image as a glowing 3D topographic map. Contours leave a brief neon phosphor persistence as they sweep, and a bass-raised tide line floods the low ground.",
     "params": [
       {
         "id": "density",
@@ -1894,7 +1898,8 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "vfx",
@@ -2226,7 +2231,7 @@
     "id": "signal-modulation",
     "name": "Signal Modulation",
     "url": "shaders/signal-modulation.wgsl",
-    "description": "AM/FM carrier from a sprung origin. The trace excursion swells with the FFT band on that row, and zero-crossing ticks mark where the carrier crosses mid-line. Bands read extraBuffer FFT bins.",
+    "description": "AM/FM carrier from a sprung origin. The trace excursion swells with the FFT band on that row, and zero-crossing ticks mark where the carrier crosses mid-line. Bands read extraBuffer FFT bins. The trace now leaves a short phosphor afterglow as it moves, and steep flanks of the carrier are drawn dimmer than its crests, like a real scope beam.",
     "workgroup_size": [
       16,
       16,
@@ -2241,7 +2246,8 @@
       "spring-cursor",
       "aces-tone-map",
       "upgraded-rgba",
-      "spectral-bands"
+      "spectral-bands",
+      "temporal"
     ],
     "params": [
       {
@@ -2292,7 +2298,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2345,7 +2352,7 @@
       "audio-reactive"
     ],
     "name": "Spectral Rain",
-    "description": "Falling streaks of chromatic distortion with audio-reactive intensity and mouse-driven angle and speed controls.",
+    "description": "Falling streaks of chromatic distortion with audio-reactive intensity and mouse-driven angle and speed controls. The glass stays wet for a moment behind each streak, refracting a fainter colour split as it dries, and every bright drop tip is a tiny bead lens.",
     "updated": true
   },
   {
@@ -2548,14 +2555,15 @@
     "name": "Warp Drive",
     "category": "visual-effects",
     "url": "shaders/warp_drive.wgsl",
-    "description": "Alcubierre warp streaks with Doppler aurora packets, held warp aim, analytic stars, click fronts. Diagnostic A packing preserved.",
+    "description": "Alcubierre warp streaks with Doppler aurora packets, held warp aim, analytic stars, click fronts. Diagnostic A packing preserved. Each aurora packet leaves a short fading tail of de-exciting plasma as it travels outward.",
     "features": [
       "audio-reactive",
       "upgraded-rgba",
       "radial-blur",
       "mouse-driven",
       "held-drag",
-      "bounded-click-ripples"
+      "bounded-click-ripples",
+      "temporal"
     ],
     "tags": [
       "warp",
@@ -2603,7 +2611,7 @@
     "name": "Zipper Reveal",
     "category": "visual-effects",
     "url": "shaders/zipper-reveal.wgsl",
-    "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position.",
+    "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position. The pull tab hangs from the slider and swings on its pivot when the pointer jerks the zipper, settling back under gravity.",
     "params": [
       {
         "id": "zipper_width",
@@ -2650,7 +2658,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "zipper",

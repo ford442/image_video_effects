@@ -3,9 +3,9 @@
 //  Category: geometric
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: Poincaré hypR geodesic crease; opposite-wedge dihedral sample; mirror loss per bounce (fold count as material, §12.2E); tumbling object cell (native); atan2-cut seam drawn as a mirror junction (rescue)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-12-07
+//  Ideas: Poincaré hypR geodesic crease; opposite-wedge dihedral sample; mirror loss per bounce (fold count as material, §12.2E); tumbling object cell (native); atan2-cut seam drawn as a mirror junction (rescue); mirror-edge glint wake; dust specks in the object cell
+//  A packing: state — r = held seam/vertex glint, g = clock (time mod 8 s), b = 0, a = tag -172.5 (band (-173,-172]); C read for the glint wake
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -16,6 +16,10 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let d = 0.59;
     let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn speckHash(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
 fn lensDistort(p: vec2<f32>, strength: f32) -> vec2<f32> {
@@ -119,6 +123,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let oppCol = textureSampleLevel(readTexture, u_sampler, oppUV, 0.0).rgb;
     var baseColor = mix(vec3<f32>(baseR, baseG, baseB), oppCol, 0.28);
 
+    // ── Idea 6: dust specks in the object cell ──────────────────────
+    // Every speck lying in the object cell is replicated by the mirrors. A sparse hashed speck
+    // field evaluated in SOURCE space (the sample UV, so it tumbles with the cell and lands
+    // mirrored in every wedge) darkens the picture where a speck sits.
+    let speckGrid = sampleUV * 46.0;
+    let speckCell = floor(speckGrid);
+    let speckRnd = speckHash(speckCell);
+    let speckPos = fract(vec2<f32>(speckRnd * 13.7, speckRnd * 29.3)) * 0.6 + 0.2;
+    let speckD = length(fract(speckGrid) - speckPos);
+    let speck = step(0.76, speckRnd) * smoothstep(0.22, 0.07, speckD);
+    baseColor *= 1.0 - speck * 0.55;
+
     // ── Idea 3: mirror loss per bounce — fold count as material (§12.2E; batch-38 card idea 1) ──
     // Silvered glass reflects ~92 %, so an image that has bounced k times is dimmer
     // (and a touch cooler: red loses a little more) than the primary wedge. The wedge
@@ -151,7 +167,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let caStrength = smoothstep(0.035, 0.0, edgeDist) * (0.12 + depth * 0.18);
     baseColor = mix(baseColor, baseColor * vec3<f32>(1.12, 0.96, 0.88), caStrength);
 
-    let finalColor = acesToneMap(baseColor * (0.7 + sector * 0.14) + metal + spec);
+    var finalColor = acesToneMap(baseColor * (0.7 + sector * 0.14) + metal + spec);
+
+    // ── Idea 5: mirror-edge glint wake (C read) ─────────────────────
+    // The silvered seams and vertex sparkles sweep as the tube turns and the symmetry morphs;
+    // a glint off a turning mirror leaves a brief streak. The glint is held in A.r (a softer,
+    // wider seam profile than the drawn one, so a 10 fps step does not comb), decays in real
+    // time (τ 0.15 s) and counts only with this file's tag and a gap ≤ 0.5 s. Only the deficit
+    // (held − now) is drawn, after ACES, in display space.
+    let glintNow = clamp(max(smoothstep(0.16 / segments, 0.0, edgeDist) * (0.55 + treble * 0.3), vertex), 0.0, 1.0);
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    let tNow8 = fract(time / 8.0) * 8.0;
+    var keep = 0.0;
+    if (prevC.a <= -172.0 && prevC.a > -173.0) {
+        let dtG = fract((tNow8 - prevC.g) / 8.0) * 8.0;
+        if (dtG > 0.0 && dtG <= 0.5) {
+            keep = exp(-dtG / 0.15);
+        }
+    }
+    let glintHeld = max(glintNow, clamp(prevC.r, 0.0, 1.0) * keep);
+    let glintWake = glintHeld - glintNow;
+    finalColor = clamp(finalColor + vec3<f32>(1.0, 0.93, 0.80) * glintWake * 0.35, vec3<f32>(0.0), vec3<f32>(1.0));
     let srcA = textureSampleLevel(readTexture, u_sampler, uv, 0.0).a;
     let alpha = clamp(boundary * 0.45 + depth * 0.2 + vertex * 0.18 + crease * 0.12 + srcA * 0.2 + bass * 0.06, 0.1, 0.95);
     let outDepth = clamp(depth + boundary * 0.06 + vertex * 0.04 + crease * 0.03, 0.0, 1.0);
@@ -159,5 +195,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     textureStore(writeTexture, coord, outCol);
     textureStore(writeDepthTexture, coord, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outCol);
+    textureStore(dataTextureA, coord, vec4<f32>(glintHeld, tNow8, 0.0, -172.5));
 }

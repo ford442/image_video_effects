@@ -1,9 +1,10 @@
 // ═══════════════════════════════════════════════════════════════
 //  RGB Ripple Waves - Phase-shifted RGB waves with wavelength-alpha
 //  Features: mouse-driven, phase-dispersion, wavelength-dependent-alpha, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-26
-//  Ideas: deep-water channel speed (§12.2D); Cauchy phase (§12.2F)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-26, 2026-12-07
+//  Ideas: deep-water channel speed (§12.2D); Cauchy phase (§12.2F); dispersive source lag
+//  A packing: state — texel (0,0) = (R centre.xy, G centre.xy); every other texel = (B centre.xy, clock, -243.5 tag).
+//             C (previous A) is read at texels (0,0) and (1,0). writeTexture = ACES display RGBA.
 //  Beer-Lambert alpha stays per wavelength (650 / 550 / 450 nm).
 // ═══════════════════════════════════════════════════════════════
 
@@ -52,7 +53,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv_aspect = vec2<f32>(uv.x * aspect, uv.y);
     let mouse_aspect = vec2<f32>(mouse.x * aspect, mouse.y);
 
-    let dist = distance(uv_aspect, mouse_aspect);
+    // ── Idea 3: dispersive source lag ───────────────────────────────
+    // Each channel's ring centre catches up with a moved cursor at its own
+    // group speed (red fastest, blue slowest; tau ∝ (550/λ)²), so a moving
+    // source fans the rings apart in colour and they re-converge at rest.
+    // Uniform state in C texels (0,0)/(1,0); every thread integrates the same values.
+    let clock = fract(time / 8.0) * 8.0;
+    let prev0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let prev1 = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+    let dtS = fract((clock - prev1.z) / 8.0) * 8.0;
+    let validS = prev1.w > -244.0 && prev1.w <= -243.0 && dtS > 0.0 && dtS <= 0.5;
+    let tauRGB = vec3<f32>(0.057, 0.08, 0.12);
+    let k = select(vec3<f32>(1.0), vec3<f32>(1.0) - exp(-vec3<f32>(dtS) / tauRGB), validS);
+    let lo = vec2<f32>(-0.5);
+    let hi = vec2<f32>(1.5);
+    let centreR = mix(clamp(prev0.xy, lo, hi), mouse, k.x);
+    let centreG = mix(clamp(prev0.zw, lo, hi), mouse, k.y);
+    let centreB = mix(clamp(prev1.xy, lo, hi), mouse, k.z);
+    let distR = distance(uv_aspect, vec2<f32>(centreR.x * aspect, centreR.y));
+    let distB = distance(uv_aspect, vec2<f32>(centreB.x * aspect, centreB.y));
+    let mouseG = centreG;
+    let mouse_aspect_g = vec2<f32>(mouseG.x * aspect, mouseG.y);
+
+    let dist = distance(uv_aspect, mouse_aspect_g);
 
     let bass = plasmaBuffer[0].x;
     let mids = plasmaBuffer[0].y;
@@ -70,16 +93,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // c ∝ sqrt(λ). Green keeps the slider speed.
     let speedScale = vec3<f32>(sqrt(WAVELENGTH_RED / WAVELENGTH_GREEN), 1.0, sqrt(WAVELENGTH_BLUE / WAVELENGTH_GREEN));
 
-    let wave_r = sin(dist * frequency - time * speed * speedScale.x + phase.x);
+    let wave_r = sin(distR * frequency - time * speed * speedScale.x + phase.x);
     let wave_g = sin(dist * frequency - time * speed * speedScale.y + phase.y);
-    let wave_b = sin(dist * frequency - time * speed * speedScale.z + phase.z);
+    let wave_b = sin(distB * frequency - time * speed * speedScale.z + phase.z);
 
-    let dir_aspect = (uv_aspect - mouse_aspect) / max(dist, 0.001);
+    let dir_aspect = (uv_aspect - mouse_aspect_g) / max(dist, 0.001);
     let dir_uv = vec2<f32>(dir_aspect.x / aspect, dir_aspect.y);
     let ampMask = select(0.0, 1.0, dist > 0.001);
-    let displacement_r = dir_uv * wave_r * amplitude * ampMask;
+    // (uv - c) / dist is the aspect-space unit direction already divided back by aspect in x.
+    let displacement_r = (uv - centreR) * (wave_r * amplitude * select(0.0, 1.0 / max(distR, 0.001), distR > 0.001));
     let displacement_g = dir_uv * wave_g * amplitude * ampMask;
-    let displacement_b = dir_uv * wave_b * amplitude * ampMask;
+    let displacement_b = (uv - centreB) * (wave_b * amplitude * select(0.0, 1.0 / max(distB, 0.001), distB > 0.001));
 
     let r = textureSampleLevel(readTexture, u_sampler, clamp(uv + displacement_r, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     let g = textureSampleLevel(readTexture, u_sampler, clamp(uv + displacement_g, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).g;
@@ -113,7 +137,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outColor = vec4<f32>(aces(max(finalColor, vec3<f32>(0.0))), outAlpha);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+    let isState0 = global_id.x == 0u && global_id.y == 0u;
+    let stateOut = select(vec4<f32>(centreB, clock, -243.5), vec4<f32>(centreR, centreG), isState0);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), stateOut);
 
     // Pass through depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

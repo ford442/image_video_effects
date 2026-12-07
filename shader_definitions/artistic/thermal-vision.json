@@ -3,7 +3,7 @@
   "name": "Thermal Vision",
   "category": "artistic",
   "url": "shaders/thermal-vision.wgsl",
-  "description": "Heat-signature camera with FBM sensor noise, audio-reactive sensitivity, depth-aware fade, ACES tone mapping, IGN dither, blackbody temperature, split-tone, hue-preserve clamp and vignette.",
+  "description": "Heat-signature camera with FBM sensor noise, audio-reactive sensitivity, depth-aware fade, ACES tone mapping, IGN dither, blackbody temperature, split-tone, hue-preserve clamp and vignette. The bolometer lags the scene like a real thermal camera, so moving hot things leave a fading warm smear, and a spot-meter reticle follows the pointer.",
   "workgroup_size": [16, 16, 1],
   "params": [
     {
@@ -53,7 +53,8 @@
     "blackbody-temperature",
     "split-tone",
     "hue-preserve-clamp",
-    "vignette"
+    "vignette",
+    "temporal"
   ],
   "tags": [
     "filter",

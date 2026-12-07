@@ -4,9 +4,11 @@
 //  Features: mouse-driven, chromatic, prism, ripple, audio-reactive, upgraded-rgba
 //  Complexity: Medium
 //  Chunks From: interactive-rgb-split.wgsl, mouse-chromatic-explosion.wgsl
-//  Upgraded: 2026-11-01
-//  Ideas: radial split along the pointer; falloff lip on the existing gate
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: radial split along the pointer; falloff lip on the existing gate; dispersive pointer lag
+//  A packing: state — texel (0,0) = (R prism centre.xy, B prism centre.xy); every other texel =
+//             (displacement alpha, 0, 0, -241 - 0.99*fract(t/8)) (band (-242,-241] tag + frame clock, read at (1,0)).
+//             writeTexture = ACES display RGB + displacement alpha.
 // ═══════════════════════════════════════════════════════════════════
 //  Prismatic RGB channel separation controlled by mouse distance.
 //  Combines localized radial/directional split with wavelength-based
@@ -62,13 +64,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lip = smoothstep(0.25, 0.55, fallDist) * smoothstep(0.95, 0.55, fallDist) * select(0.0, 1.0, falloffOn);
   amount = amount * mix(1.0, 1.7, lip);
 
+  // ── Idea 3: dispersive pointer lag — like a pulse through glass, each wavelength arrives with its own group delay:
+  // the R and B prism centres trail the pointer (tau 0.05 s / 0.12 s, exact first-order step in real time) while G
+  // follows it live. A moving pointer fans the channels apart along its path; at rest all three coincide (= HEAD).
+  let clock = fract(time / 8.0) * 8.0;
+  let lagState = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let lagTag = textureLoad(dataTextureC, vec2<i32>(1, 0), 0).a;
+  let lagInBand = lagTag <= -241.0 && lagTag > -242.0;
+  let lagPrevClock = clamp(-241.0 - lagTag, 0.0, 0.99) / 0.99 * 8.0;
+  let lagDt = fract((clock - lagPrevClock) / 8.0) * 8.0;
+  let lagValid = lagInBand && lagDt <= 0.5;
+  let prevR = select(mousePos, clamp(lagState.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), lagValid);
+  let prevB = select(mousePos, clamp(lagState.zw, vec2<f32>(-0.5), vec2<f32>(1.5)), lagValid);
+  let centreR = mousePos + (prevR - mousePos) * exp(-lagDt / 0.05);
+  let centreB = mousePos + (prevB - mousePos) * exp(-lagDt / 0.12);
+
   // ── Idea 1: radial split along the pointer, same amount as the tangential prism.
-  let toPointer = uv - mousePos;
-  let radialDir = toPointer / max(length(toPointer), 1e-4);
-  let radial = radialDir * amount * 1.35;
-  let rUV = prismDisplace(uv, mousePos, -1.0, amount) - radial;
+  let toR = uv - centreR;
+  let toB = uv - centreB;
+  let radialR = toR / max(length(toR), 1e-4) * amount * 1.35;
+  let radialB = toB / max(length(toB), 1e-4) * amount * 1.35;
+  let rUV = prismDisplace(uv, centreR, -1.0, amount) - radialR;
   let gUV = prismDisplace(uv, mousePos, 0.0, amount);
-  let bUV = prismDisplace(uv, mousePos, 1.0, amount) + radial;
+  let bUV = prismDisplace(uv, centreB, 1.0, amount) + radialB;
 
   // Ripple chromatic shockwaves
   let rippleCount = min(u32(u.config.y), 50u);
@@ -118,7 +136,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let display = acesToneMap(max(color, vec3<f32>(0.0)));
   let outColor = vec4<f32>(display, alpha);
   textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+  let isLagTexel = global_id.x == 0u && global_id.y == 0u;
+  let stateOut = select(vec4<f32>(alpha, 0.0, 0.0, -241.0 - 0.99 * (clock / 8.0)), vec4<f32>(centreR, centreB), isLagTexel);
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), stateOut);
 
   let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(d, 0.0, 0.0, 0.0));

@@ -2,7 +2,7 @@
   "id": "sonar-pulse",
   "name": "Sonar Pulse",
   "url": "shaders/sonar-pulse.wgsl",
-  "description": "Radial sonar waves from the cursor that distort and scan the image, with a secondary beat, chromatic echo, and click pings. Long waves outrun short ones, and the pulse falls off as a cylindrical wave.",
+  "description": "Radial sonar waves from the cursor that distort and scan the image, with a secondary beat, chromatic echo, and click pings. Long waves outrun short ones, and the pulse falls off as a cylindrical wave. The scope phosphor keeps each swept ring glowing green for a moment after it passes.",
   "params": [
     {
       "id": "speed",
@@ -40,7 +40,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

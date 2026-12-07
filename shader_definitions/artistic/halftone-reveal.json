@@ -3,7 +3,7 @@
   "name": "Halftone Reveal",
   "category": "artistic",
   "url": "shaders/halftone-reveal.wgsl",
-  "description": "CMYK halftone reveal with stipple patterns, per-channel rotated screening, dot-gain simulation, moiré overlap, paper texture, and depth-controlled perspective dot sizing.",
+  "description": "CMYK halftone reveal with stipple patterns, per-channel rotated screening, dot-gain simulation, moiré overlap, paper texture, and depth-controlled perspective dot sizing. Where the loupe has just passed, the wet screened ink lingers for a moment before soaking back into the photo, and the black plate prints slightly out of register.",
   "params": [
     {
       "name": "Dot Size",
@@ -37,7 +37,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "halftone",

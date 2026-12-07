@@ -2,7 +2,7 @@
   "id": "radiating-displacement",
   "name": "Radiating Displacement",
   "url": "shaders/radiating-displacement.wgsl",
-  "description": "Rippling displacement waves emanate only from strong colours; neutrals stay sharp. Mouse-click to seed ripples.",
+  "description": "Rippling displacement waves emanate only from strong colours; neutrals stay sharp. Mouse-click to seed ripples. A fast-moving cursor now pushes a bow wave ahead of it, and the displacement rings down viscously over a quarter second instead of snapping off.",
   "params": [
     {
       "id": "speed",
@@ -40,7 +40,8 @@
     "colour-masking",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

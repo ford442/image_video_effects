@@ -3,9 +3,10 @@
 //  Category: retro-glitch
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-01
-//  Ideas: standing nodes; crest scanlines; crest-following posterize; wave-sheared pixel grid
-//  A packing: raw diagnostic (wave, depth, ripple, alpha)
+//  Upgraded: 2026-10-10, 2026-11-01, 2026-12-07
+//  Ideas: standing nodes; crest scanlines; crest-following posterize; wave-sheared pixel grid; phosphor crest persistence; cursor bow wake
+//  A packing: state, tag -161.5 in .a: texel (0,0) = (spring pos xy, clock, tag), (1,0) = (spring vel xy, clock, tag),
+//             every other texel = (held crest glow, clock = time mod 8 s, 0, tag); C = last frame's A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -76,25 +77,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let scale = clamp(u.zoom_params.z, 0.0, 1.0);
   let detail = clamp(u.zoom_params.w, 0.0, 1.0);
 
-  var smoothMouse = mouse;
-  let hasSpring = arrayLength(&extraBuffer) > 138u;
-  if (hasSpring) { smoothMouse = vec2<f32>(extraBuffer[133], extraBuffer[134]); }
-  if (global_id.x == 0u && global_id.y == 0u && hasSpring) {
-    var springPos = smoothMouse;
-    var springVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[138] <= 0.5) { springPos = mouse; springVel = vec2<f32>(0.0); }
-    else {
-      let dt = clamp(time - extraBuffer[137], 0.001, 0.05);
-      let omega = 9.0;
-      let accel = (mouse - springPos) * (omega * omega) - springVel * (2.0 * omega);
-      springVel += accel * dt;
-      springPos += springVel * dt;
-    }
-    extraBuffer[133] = springPos.x; extraBuffer[134] = springPos.y;
-    extraBuffer[135] = springVel.x; extraBuffer[136] = springVel.y;
-    extraBuffer[137] = time; extraBuffer[138] = 1.0;
-    smoothMouse = springPos;
+  // Spring cursor. RESCUE: the state used to live in extraBuffer[133..138], which the
+  // engine zeroes every frame while thread (0,0) rewrote it mid-dispatch, so each
+  // workgroup saw either (0,0) or the raw mouse. Now every thread reads the same
+  // previous-frame state from C texels (0,0)/(1,0) and integrates it identically.
+  let clockNow = time - floor(time / 8.0) * 8.0;
+  let sP = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let sV = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+  let dtS = fract((clockNow - sP.z) / 8.0) * 8.0;
+  let springOk = sP.w <= -161.0 && sP.w > -162.0 && sV.w <= -161.0 && sV.w > -162.0 && dtS > 0.0 && dtS <= 0.5;
+  var springPos = mouse;
+  var springVel = vec2<f32>(0.0);
+  if (springOk) {
+    springPos = sP.xy;
+    springVel = clamp(sV.xy, vec2<f32>(-20.0), vec2<f32>(20.0));
+    let dt = clamp(dtS, 0.001, 0.05);
+    let omega = 9.0;
+    let accel = (mouse - springPos) * (omega * omega) - springVel * (2.0 * omega);
+    springVel += accel * dt;
+    springPos += springVel * dt;
   }
+  let smoothMouse = springPos;
 
   let depth = textureLoad(readDepthTexture, coord, 0).r;
   let waveField = digitalWavePattern(uv, time * speed, depth, scale, detail);
@@ -103,7 +106,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let uvAspect = uv * vec2<f32>(aspect, 1.0);
   let mouseAspect = vec2<f32>(smoothMouse.x * aspect, smoothMouse.y);
-  let interact = smoothstep(0.25, 0.0, length(uvAspect - mouseAspect)) * intensity * select(1.0, 1.4, held);
+  // ── Idea 6: cursor bow wake
+  // A moving cursor drags its disturbance out behind it like a hull's wake:
+  // the interaction zone stretches against the spring velocity.
+  let dM = uvAspect - mouseAspect;
+  let vA = springVel * vec2<f32>(aspect, 1.0);
+  let vLen = length(vA);
+  let vDir = select(vec2<f32>(0.0), vA / max(vLen, 1e-4), vLen > 1e-3);
+  let behind = max(-dot(dM, vDir), 0.0);
+  let wake = 1.0 / (1.0 + min(vLen, 3.0) * 1.2);
+  let dWake = dM + vDir * behind * (1.0 - wake);
+  let interact = smoothstep(0.25, 0.0, length(dWake)) * intensity * select(1.0, 1.4, held);
 
   var rippleBoost = 0.0;
   let rippleCount = min(u32(u.config.y), 50u);
@@ -158,9 +171,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += cyberPalette(fract(time * 0.08 + f32(band) * 0.1)) * fftMag * 0.06;
 
   color = acesToneMap(max(color, vec3<f32>(0.0)) * (0.95 + bass * 0.1));
+
+  // ── Idea 5: phosphor crest persistence
+  // CRT phosphor keeps glowing after the beam leaves: each wave crest leaves a
+  // short cyan-green afterglow behind it as it travels (real-time decay,
+  // tau 0.15 s). Only the deficit (held - now) is drawn, after ACES.
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let dtC = fract((clockNow - prevC.g) / 8.0) * 8.0;
+  let isSpringTexel = global_id.y == 0u && global_id.x < 2u;
+  let crestOk = !isSpringTexel && prevC.a <= -161.0 && prevC.a > -162.0 && dtC > 0.0 && dtC <= 0.5;
+  let crestNow = smoothstep(0.3, 0.9, wavePattern);
+  let crestHeld = max(crestNow, select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.15), crestOk));
+  color = clamp(color + vec3<f32>(0.15, 0.95, 0.7) * (crestHeld - crestNow) * (0.1 + intensity * 0.2), vec3<f32>(0.0), vec3<f32>(1.0));
   let alpha = clamp(0.55 + intensity * 0.25 + interact * 0.15, 0.0, 1.0);
 
   textureStore(writeTexture, coord, vec4<f32>(color, alpha));
-  textureStore(dataTextureA, coord, vec4<f32>(wavePattern, depth, rippleBoost, alpha));
+  var stateA = vec4<f32>(crestHeld, clockNow, 0.0, -161.5);
+  if (global_id.x == 0u && global_id.y == 0u) { stateA = vec4<f32>(springPos, clockNow, -161.5); }
+  if (global_id.x == 1u && global_id.y == 0u) { stateA = vec4<f32>(springVel, clockNow, -161.5); }
+  textureStore(dataTextureA, coord, stateA);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

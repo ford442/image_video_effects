@@ -3,9 +3,10 @@
 //  Category: visual-effects
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: inhale vs exhale petal scale; held-breath freeze; slow exhale; petal midrib
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-12-07
+//  Ideas: inhale vs exhale petal scale; held-breath freeze; slow exhale; petal midrib; midrib persistence-of-vision streak
+//  A packing: state — r = held midrib/spark emission, g = b = 0, a = -228 - 0.99*fract(t/8) (band (-229,-228] tag + frame clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGB + HEAD alpha.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -128,9 +129,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let lum = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(lum * 0.35 + breathAmp * 0.22 + depth * 0.18 + sparkle * 0.15 + midrib * 0.12 + src.a * 0.2, 0.1, 0.95);
     let outDepth = clamp(depth + axisGlow * 0.05 + sparkle * 0.03, 0.0, 1.0);
-    let outCol = vec4<f32>(finalColor, alpha);
 
-    textureStore(writeTexture, coord, outCol);
+    // ── Idea 5: midrib persistence-of-vision streak — a spinning kaleidoscope's bright ribs linger on the eye: the gold
+    // midrib + edge-spark emission is held and fades in real time; only the deficit (held - now) is drawn, after ACES,
+    // so each rib trails a short streak against the spin and a frozen breath (mouse down) adds nothing. tau is a quarter
+    // of one wedge's sweep time (capped 0.03..0.12 s), so dense fast wedges streak, not wash.
+    let emitNow = clamp(dot(ribColor + sparkColor, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -228.0 && prevS.a > -229.0;
+    let prevClock = clamp(-228.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let spin = max(abs(rotationSpeed * (1.0 + treble * 0.4)), 0.05);
+    let tauS = clamp(0.25 * 6.28318 / (segments * spin), 0.03, 0.12);
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / tauS), inBand && dtS <= 0.5);
+    let heldEmit = max(emitNow, decayed);
+    let streak = (heldEmit - emitNow) * 0.3;
+    let shown = min(finalColor + vec3<f32>(0.95, 0.78, 0.42) * streak, vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(shown, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outCol);
+    textureStore(dataTextureA, coord, vec4<f32>(heldEmit, 0.0, 0.0, -228.0 - 0.99 * (clock / 8.0)));
 }

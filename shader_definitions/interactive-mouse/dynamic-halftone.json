@@ -2,7 +2,7 @@
   "id": "dynamic-halftone",
   "name": "Dynamic Halftone",
   "url": "shaders/dynamic-halftone.wgsl",
-  "description": "Halftone dots that swell, pool and rag under the pointer, stretch toward it, and grow where the photo changes.",
+  "description": "Halftone dots that swell, pool and rag under the pointer, stretch toward it, and grow where the photo changes. Like an offset blanket recovering from pressure, dots the pointer just swelled stay fat for a moment and shrink back behind it.",
   "params": [
     {
       "id": "density",
@@ -43,7 +43,8 @@
     "upgraded-rgba",
     "aces-tone-map",
     "three-band-audio",
-    "halftone"
+    "halftone",
+    "temporal"
   ],
   "tags": [
     "halftone",

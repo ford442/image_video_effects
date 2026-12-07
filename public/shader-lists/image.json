@@ -178,7 +178,7 @@
     "id": "bismuth-crystallizer",
     "name": "Bismuth Crystallizer",
     "url": "shaders/bismuth-crystallizer.wgsl",
-    "description": "Generates geometric hopper crystal patterns with physical light transmission. Simulates bismuth crystals with thin-film interference iridescence, metallic Fresnel reflection, and oxide layer transmission.",
+    "description": "Generates geometric hopper crystal patterns with physical light transmission. Simulates bismuth crystals with thin-film interference iridescence, metallic Fresnel reflection, and oxide layer transmission. As the crystal turns or is dragged, metal bared behind each terrace lip flashes a fresh straw-gold oxide that fades as the film thickens, and fine growth bands run across each hopper face.",
     "params": [
       {
         "id": "steps",
@@ -218,7 +218,8 @@
       "alpha-transmission",
       "iridescence",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "crystal",
@@ -1051,7 +1052,7 @@
   {
     "id": "conv-guided-filter-depth",
     "name": "Guided Filter Depth",
-    "description": "Guided filter using depth texture as guide for edge-aware filtering. Creates depth-of-field blur that perfectly respects object boundaries. Alpha stores filtering confidence coefficient. Mouse creates localized focus aperture.",
+    "description": "Guided filter using depth texture as guide for edge-aware filtering. Creates depth-of-field blur that perfectly respects object boundaries. Alpha stores filtering confidence coefficient. Mouse creates localized focus aperture. Focus racks to the pointer with a short servo lag, and the lens breathes slightly while the pull travels between depths; a viewfinder-style peaking outline marks the in-focus edges.",
     "url": "shaders/conv-guided-filter-depth.wgsl",
     "features": [
       "advanced-convolution",
@@ -1059,7 +1060,8 @@
       "depth-aware",
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -2462,9 +2464,10 @@
       "click-reactive",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Stylized relativistic-jet visualization with bounded Doppler beaming, synchrotron-inspired emission, magnetic spirals, localized click bursts, chromatic aberration, and ACES tone mapping.",
+    "description": "Stylized relativistic-jet visualization with bounded Doppler beaming, synchrotron-inspired emission, magnetic spirals, localized click bursts, chromatic aberration, and ACES tone mapping. Moving emission leaves a fading afterglow that reddens as it cools, and the receding counter-jet is dimmer than the approaching lobe.",
     "params": [
       {
         "id": "intensity",
@@ -2920,7 +2923,7 @@
     "name": "Kintsugi Repair",
     "category": "image",
     "url": "shaders/kintsugi-repair.wgsl",
-    "description": "Kintsugi-inspired Voronoi cracks with held-pointer repair energy, rapid gold runners, stable sparkles, three-band audio response, and bounded click fronts.",
+    "description": "Kintsugi-inspired Voronoi cracks with held-pointer repair energy, rapid gold runners, stable sparkles, three-band audio response, and bounded click fronts. Runners leave a cooling orange-red trail along the seams, and pushed shards settle with a short lag after the pointer passes.",
     "params": [
       {
         "id": "scale",
@@ -2956,7 +2959,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "kintsugi",
@@ -3803,7 +3807,7 @@
     "name": "Plastic Bricks",
     "category": "image",
     "url": "shaders/plastic-bricks.wgsl",
-    "description": "LEGO-style plastic bricks with microfacet BRDF, ambient occlusion in stud cavities, fingerprint smudges, and subsurface scattering. Bass drives assembly animation, mouse deconstructs bricks, depth controls stud perspective.",
+    "description": "LEGO-style plastic bricks with microfacet BRDF, ambient occlusion in stud cavities, fingerprint smudges, and subsurface scattering. Bass drives assembly animation, mouse deconstructs bricks, depth controls stud perspective. Bricks knocked loose by the pointer click back into place with a short lag, their seams closing behind the hand, and each stud casts a small soft shadow.",
     "params": [
       {
         "id": "density",
@@ -3838,7 +3842,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "plastic",
@@ -3854,7 +3859,7 @@
   {
     "id": "polka-wave",
     "name": "Polka Wave",
-    "description": "Four-plate CMYK polka halftone with moving rosettes, held wave pressure, bounded click fronts, three-band audio, and spectral overprint.",
+    "description": "Four-plate CMYK polka halftone with moving rosettes, held wave pressure, bounded click fronts, three-band audio, and spectral overprint. Where the passing wave lifts a plate off a dot, the wet ink lingers on the paper for a moment before it lifts.",
     "url": "shaders/polka-wave.wgsl",
     "params": [
       {
@@ -3897,7 +3902,8 @@
       "continuous-motion",
       "held-pointer",
       "click-reactive",
-      "psychedelic-color"
+      "psychedelic-color",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3910,7 +3916,7 @@
     "name": "Posterize Neon Edges",
     "url": "/shaders/posterize-neon-edges.wgsl",
     "category": "image",
-    "description": "Edge-aware posterization with FBM-noise organic boundaries, multi-band luminance quantization, HDR neon bloom with ACES tone mapping, and cyan/magenta split-tone. Audio-reactive and mouse-driven.",
+    "description": "Edge-aware posterization with FBM-noise organic boundaries, multi-band luminance quantization, HDR neon bloom with ACES tone mapping, and cyan/magenta split-tone. Audio-reactive and mouse-driven. Neon edges keep a brief gas afterglow where moving content drags them across the frame.",
     "tags": [
       "posterize",
       "neon",
@@ -3929,7 +3935,8 @@
       "edge-detect",
       "neon",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "params": [
       {
@@ -4119,7 +4126,7 @@
   {
     "id": "ring-slicer",
     "name": "Ring Slicer",
-    "description": "Slices the image into rotating concentric rings centered on the mouse, with organic noise-wobbled seams, palette-driven edge glow, subtle audio-reactive spin, and a mouse-down grab-and-twist.",
+    "description": "Slices the image into rotating concentric rings centered on the mouse, with organic noise-wobbled seams, palette-driven edge glow, subtle audio-reactive spin, and a mouse-down grab-and-twist. Each ring catches a turned-metal sheen, and when the cuts move the old kerf glows briefly and cools to red.",
     "url": "shaders/ring_slicer.wgsl",
     "params": [
       {
@@ -4157,7 +4164,8 @@
       "fbm-wobble",
       "palette-seam-glow",
       "mouse-grab-twist",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4501,12 +4509,13 @@
     "name": "Spectral Mesh",
     "category": "image",
     "url": "shaders/spectral-mesh.wgsl",
-    "description": "Adaptive Delaunay-style spectral mesh with image-gradient-driven density, chromatic wavelength vertex coloring, wireframe glow, HDR bloom, ACES tone mapping, and subsurface scattering. Bass drives subdivision, mouse attracts vertices, depth controls foreshortening.",
+    "description": "Adaptive Delaunay-style spectral mesh with image-gradient-driven density, chromatic wavelength vertex coloring, wireframe glow, HDR bloom, ACES tone mapping, and subsurface scattering. Bass drives subdivision, mouse attracts vertices, depth controls foreshortening. Wobbling wires leave a brief spectral afterglow, and the grating shifts toward red where the pointer stretches it.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "mesh",
@@ -4796,7 +4805,7 @@
     "id": "tilt-shift",
     "name": "Tilt Shift Miniature",
     "url": "shaders/tilt-shift.wgsl",
-    "description": "Scheimpflug principle tilt-shift with a hexagonal circle of confusion, cat's-eye clipping off axis, and an Airy ring on defocused highlights. Bass drives tilt angle oscillation, mouse positions the focal plane, depth controls local blur radius. Features boosted saturation, vignette on blurred regions, ACES tone mapping, and chromatic aberration in out-of-focus areas.",
+    "description": "Scheimpflug principle tilt-shift with a hexagonal circle of confusion, cat's-eye clipping off axis, and an Airy ring on defocused highlights. Bass drives tilt angle oscillation, mouse positions the focal plane, depth controls local blur radius. Features boosted saturation, vignette on blurred regions, ACES tone mapping, and chromatic aberration in out-of-focus areas. The focal plane racks toward the pointer like a turned focus ring instead of jumping, and the frame breathes slightly while the focus is travelling.",
     "params": [
       {
         "id": "strength",
@@ -4831,7 +4840,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4900,7 +4910,7 @@
     "id": "velvet-scatter-bloom",
     "name": "Velvet Scatter Bloom",
     "url": "shaders/velvet-scatter-bloom.wgsl",
-    "description": "Rich velvet-like subsurface scattering on darker regions of the input, with living audio-reactive bloom and a moving mouse light that reveals hidden color beneath the surface. Feels luxurious and organic on both stills and video.",
+    "description": "Rich velvet-like subsurface scattering on darker regions of the input, with living audio-reactive bloom and a moving mouse light that reveals hidden color beneath the surface. Feels luxurious and organic on both stills and video. Drawing the pointer across the velvet flattens the pile into a darker brushed track that recovers as the fibres spring back, and fine fibre tips glint along the nap.",
     "tags": [
       "velvet",
       "subsurface",
@@ -4917,7 +4927,8 @@
       "mouse-light",
       "semantic-alpha",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5193,11 +5204,12 @@
   {
     "id": "wave-halftone",
     "url": "shaders/wave-halftone.wgsl",
-    "description": "Hex halftone whose dots stretch along the wave and pick up a 15-degree rosette. Midtones gain dot size, and the screen packs tighter where the wave is strong. Wave speed is normalized to the saved default.",
+    "description": "Hex halftone whose dots stretch along the wave and pick up a 15-degree rosette. Midtones gain dot size, and the screen packs tighter where the wave is strong. Wave speed is normalized to the saved default. As dots shrink and the screen re-packs, the wet ink they laid down lingers briefly on the paper, and each dot carries a faint squeezed-ink rim.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
