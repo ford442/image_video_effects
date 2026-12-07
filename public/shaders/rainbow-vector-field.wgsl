@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-15
-//  Ideas: ring leading crest; angular spokes; held pointer swirl
-//  A packing: ACES display RGBA. Depth is a displacement strength
+//  Upgraded: 2026-11-15, 2026-12-07
+//  Ideas: ring leading crest; angular spokes; held pointer swirl; crest phosphor wake; crest-spoke crossing glints
+//  A packing: state (held crest, 0, 0, -247 - 0.99*fract(t/8)); writeTexture = ACES display RGBA.
+//             C read back as that state. Depth is a displacement strength
 // ═══════════════════════════════════════════════════════════════════
 //  Pass 1 of 2 — feeds prismatic-feedback-loop.wgsl
 //  Polar rainbow, outward spectral rings, displacement in depth.
@@ -83,14 +84,37 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let spokeN = mix(6.0, 16.0, clamp(freq / 12.0, 0.0, 1.0));
     let spoke = pow(0.5 + 0.5 * cos(spun * spokeN), 18.0) * smoothstep(0.02, 0.12, dist);
     rainbow += vec3<f32>(1.0) * spoke * (0.06 + treble * 0.12);
+    // ── Idea 5: crest-spoke crossing glints ────────────────────────
+    // Where the travelling crest crosses a spoke the two light lines add into a node.
+    rainbow += vec3<f32>(1.0) * crest * spoke * (0.45 + bass * 0.3);
 
     let brightness = dot(rainbow, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(brightness * (0.55 + bass * 0.35) + ringBand + crest * 0.25, 0.0, 1.0);
     let mapped = aces(max(rainbow, vec3<f32>(0.0)));
-    let finalOut = vec4<f32>(mapped, alpha);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), finalOut);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), finalOut);
+    // ── Idea 4: crest phosphor wake ────────────────────────────────
+    // Each texel holds the raw crest it last saw (A.r) and lets it cool in real time,
+    // so the travelling crest leaves a short glow behind it that cools from white back
+    // to the local hue. Only the deficit is drawn, after ACES. History is fetched only
+    // in the phase window just behind the crest, where the wake can live.
+    let coord = vec2<i32>(global_id.xy);
+    let wrapped = custom_custom_mod(ringPhase, 6.2831853);
+    var heldCrest = crest;
+    if (wrapped > 4.6) {
+        let prev = textureLoad(dataTextureC, coord, 0);
+        let clockNow = fract(time / 8.0) * 8.0;
+        var dtW = clockNow + (prev.a + 247.0) / 0.99 * 8.0;
+        dtW = select(dtW, dtW + 8.0, dtW < 0.0);
+        let ok = prev.a <= -247.0 && prev.a > -248.0 && dtW <= 0.5;
+        let cooled = clamp(prev.r, 0.0, 1.0) * exp(-dtW / 0.22);
+        heldCrest = select(crest, max(crest, cooled), ok);
+    }
+    let wake = heldCrest - crest;
+    let wakeTint = mix(mapped, vec3<f32>(1.0), clamp(wake * 1.4, 0.0, 1.0));
+    let finalOut = vec4<f32>(clamp(mapped + wakeTint * wake * (0.3 + bass * 0.2), vec3<f32>(0.0), vec3<f32>(1.0)), alpha);
+
+    textureStore(writeTexture, coord, finalOut);
+    textureStore(dataTextureA, coord, vec4<f32>(heldCrest, 0.0, 0.0, -247.0 - 0.99 * fract(time / 8.0)));
 
     let displacement = brightness * u.zoom_params.w * (1.0 + bass * 0.35) + mouseWave * 2.0 + crest * u.zoom_params.w;
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(displacement, 0.0, 0.0, 0.0));

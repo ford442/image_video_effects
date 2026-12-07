@@ -2,7 +2,7 @@
   "id": "rainbow-vector-field",
   "name": "Rainbow Vector Field (Pass 1)",
   "url": "shaders/rainbow-vector-field.wgsl",
-  "description": "Generates a base rainbow pattern and computes a displacement field (stored to depth) for a follow-up prismatic feedback pass.",
+  "description": "Generates a base rainbow pattern and computes a displacement field (stored to depth) for a follow-up prismatic feedback pass. Each travelling ring crest leaves a short phosphor wake that cools from white back to the hue, and flashes a glint where it crosses a spoke.",
   "params": [
     {
       "id": "frequency",
@@ -38,7 +38,8 @@
     "mouse-driven",
     "color",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

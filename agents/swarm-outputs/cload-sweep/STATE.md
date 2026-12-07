@@ -78,3 +78,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 14: f4 file committed (venetian-blinds) — coordinator-checked fork report; full review pending rest.sh
 - chunk 14: f1 pair committed (chromatographic-separation, neon-flashlight) — coordinator-checked fork report; full review pending rest.sh
 - chunk 14: f3 pair committed (color-blindness, light-leaks) — coordinator-checked fork report; color-blindness timing noisy (1.20–1.54), coordinator re-time pending
+- chunk 14: f2 pair committed (pp-tone-map, rainbow-vector-field) — coordinator-checked fork report; pp-tone-map timing near 1.3, coordinator re-time pending
