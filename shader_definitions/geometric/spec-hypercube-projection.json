@@ -2,7 +2,7 @@
   "id": "spec-hypercube-projection",
   "name": "Hypercube Projection",
   "url": "shaders/spec-hypercube-projection.wgsl",
-  "description": "Animated 4D tesseract projected into 2D using double rotation in XW and YZ planes. 32 edges are rendered with depth-based glow and input image texture-mapped onto faces.",
+  "description": "Animated 4D tesseract projected into 2D using double rotation in XW and YZ planes. 32 edges are rendered with depth-based glow and input image texture-mapped onto faces. As it turns, the wireframe leaves fading green phosphor ghosts of its edges like a vector scope, and small warm beads slide along the edges where they cross the w = 0 slice.",
   "tags": [
     "hypercube",
     "tesseract",
@@ -17,7 +17,8 @@
     "mouse-driven",
     "geometric",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
