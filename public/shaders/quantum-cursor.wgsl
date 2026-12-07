@@ -5,9 +5,10 @@
 //  Complexity: Medium
 //  Created: 2026-05-10
 //  Upgraded: 2026-05-23
-//  Upgraded: 2026-07-31, 2026-10-27
-//  Ideas: stair boundary on the block pitch; bright pixels collapse toward the photo
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-07-31, 2026-10-27, 2026-12-07
+//  Ideas: stair boundary on the block pitch; bright pixels collapse toward the photo; lagging re-collapse wake; tunnelling blocks
+//  A packing: state — r = held field strength (photo↔mosaic weight), g,b = 0, a = -219 - 0.99*fract(t/8)
+//             (band (-220,-219] tag + frame clock). C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -122,7 +123,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let blockLuma = dot(colEffect.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
   let sharp = smoothstep(0.55, 0.9, blockLuma) * (1.0 - chaos);
   let collapsed = mix(colEffect.rgb, colOrig.rgb, sharp);
-  let finalRGB = mix(colOrig.rgb, collapsed, mask);
+  // ── Idea 4: tunnelling blocks — a few blocks just past the barrier are in superposition too, with probability
+  // falling off exponentially with distance beyond the field edge (stable per-block hash, block-centre distance).
+  let blockDist = length((blockUV - mouse) * vec2<f32>(aspect, 1.0));
+  let tunnelP = 0.35 * exp(-max(blockDist - radius, 0.0) / 0.06);
+  let tunnel = select(0.0, 1.0, blockDist > radius && hash12(floor(uv * blocks) + vec2<f32>(17.3, 5.1)) < tunnelP);
+  let fieldNow = max(mask, tunnel);
+  // ── Idea 3: lagging re-collapse wake — when the cursor leaves, the region it covered collapses back to the
+  // classical photo over ~0.2 s instead of at once. Only the field WEIGHT is held (state), the mosaic is re-computed
+  // from the current photo, so no colour is ever reused.
+  let clockNow = fract(u.config.x / 8.0) * 8.0;
+  let prevS = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let inBand = prevS.a <= -219.0 && prevS.a > -220.0;
+  let prevClock = clamp(-219.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+  let dtS = fract((clockNow - prevClock) / 8.0) * 8.0;
+  let validS = inBand && dtS <= 0.5;
+  let heldField = max(fieldNow, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.2), validS));
+  let finalRGB = mix(colOrig.rgb, collapsed, heldField);
   let holoTint = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.094, 4.188) + blockHash * 6.0 + u.config.x * 0.2 + mids);
   let decoTint = mix(vec3<f32>(0.35, 0.85, 1.0), holoTint, 0.45);
   let rgbRing = finalRGB + ringGlow * mask * decoTint * 0.4;
@@ -134,6 +151,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), finalColor);
-  textureStore(dataTextureA, global_id.xy, finalColor);
+  textureStore(dataTextureA, global_id.xy, vec4<f32>(heldField, 0.0, 0.0, -219.0 - 0.99 * (clockNow / 8.0)));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

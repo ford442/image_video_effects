@@ -2,7 +2,7 @@
   "id": "pp-bloom",
   "name": "PP Bloom",
   "url": "shaders/pp-bloom.wgsl",
-  "description": "High-quality HDR bloom with multi-tap Gaussian blur, anamorphic stretch, and lens dirt effects",
+  "description": "High-quality HDR bloom with multi-tap Gaussian blur, anamorphic stretch, and lens dirt effects. Like a camera tube, highlights that move or dim leave a short comet tail of their own glow that cools away.",
   "tags": [
     "post-process",
     "bloom",
@@ -41,7 +41,8 @@
   ],
   "features": [
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

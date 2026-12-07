@@ -2,7 +2,7 @@
   "id": "cross-spec-alpha-spectral-bloom",
   "name": "Spectral Bloom HDR",
   "url": "shaders/cross-spec-alpha-spectral-bloom.wgsl",
-  "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha.",
+  "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha. Glare lingers like charge on a sensor: when a highlight moves on or the exposure drops, its bloom fades out over a fraction of a second instead of vanishing.",
   "tags": [
     "crossover",
     "spectral",
@@ -17,7 +17,8 @@
     "rgba32float-exploiting",
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

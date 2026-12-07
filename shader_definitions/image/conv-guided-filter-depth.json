@@ -1,7 +1,7 @@
 {
   "id": "conv-guided-filter-depth",
   "name": "Guided Filter Depth",
-  "description": "Guided filter using depth texture as guide for edge-aware filtering. Creates depth-of-field blur that perfectly respects object boundaries. Alpha stores filtering confidence coefficient. Mouse creates localized focus aperture.",
+  "description": "Guided filter using depth texture as guide for edge-aware filtering. Creates depth-of-field blur that perfectly respects object boundaries. Alpha stores filtering confidence coefficient. Mouse creates localized focus aperture. Focus racks to the pointer with a short servo lag, and the lens breathes slightly while the pull travels between depths; a viewfinder-style peaking outline marks the in-focus edges.",
   "url": "shaders/conv-guided-filter-depth.wgsl",
   "features": [
     "advanced-convolution",
@@ -9,7 +9,8 @@
     "depth-aware",
     "mouse-driven",
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "params": [
     {

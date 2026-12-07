@@ -116,3 +116,16 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 11: f9 pair committed (gen-symbiotic-neuro-lattice, bayer-dither-interactive) — all 20 chunk-11 files in; coordinator review next
 - chunk 11: coordinator review done (20/20 PASS; rescues reactive-glass-grid, digital-compression); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
 - chunk 11: PR open https://github.com/ford442/image_video_effects/pull/1802 (LIST rows 217–237 marked)
+- chunk 12: started opus/cload-sweep-12 from origin/main 51cabea; LIST rows 238–257 (20 files) in progress; bands (-205,-204]..(-224,-223]; 10 forks launched
+- chunk 12: f10 pair committed (entropy-grid, spectral-mesh) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f8 pair committed (zipper-reveal, quantum-cursor) — coordinator-checked fork report; quantum-cursor re-time; full review pending rest.sh
+- chunk 12: f3 pair committed (velvet-vortex, posterize-neon-edges) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f1 pair committed (neon-contour-drag, dynamic-halftone) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f7 pair committed (hyb-iridescent-fbm-glow, tilt-shift) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f6 pair committed (spec-blue-noise-stipple, plastic-bricks) — coordinator-checked fork report; plastic-bricks re-time; full review pending rest.sh
+- chunk 12: f9 pair committed (interactive-ripple, cross-spec-alpha-spectral-bloom) — coordinator-checked fork report; interactive-ripple re-time; full review pending rest.sh
+- chunk 12: f4 pair committed (conv-guided-filter-depth, parallax-shift) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f2 pair committed (pp-bloom, chroma-threads-gabor) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f5 pair committed (origami-fold, fractal-noise-dissolve-nlm) — all 20 chunk-12 files in; coordinator review next
+- chunk 12: coordinator review done (20/20 PASS; no rescues); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
+- chunk 12: PR open https://github.com/ford442/image_video_effects/pull/1803 (LIST rows 238–257 marked)

@@ -3,9 +3,10 @@
 //  Category: advanced-hybrid
 //  Features: fractal-dissolve, non-local-means, self-similarity-map, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-11-20
-//  Ideas: similarity-scaled edge; NLM residual; ash
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-20, 2026-12-07
+//  Ideas: similarity-scaled edge; NLM residual; ash; cooling char embers; scorch halo
+//  A packing: state — r = held burn heat, g = b = 0, a = -213 - 0.99*fract(t/8) (band (-214,-213] tag + frame clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGB + importance alpha.
 // ═══════════════════════════════════════════════════════════════════
 //  A fractal noise dissolve where the NLM self-similarity map drives
 //  edge behavior — unique texture regions dissolve slower while
@@ -127,16 +128,42 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea 3: ash ───────────────────────────────────────────────
     // The dissolved side keeps a dark remainder under the burn.
     let ash = nlmResult * 0.07 * (1.0 - mask);
-    var finalColor = nlmResult * mask + residual + ash + burn;
+    // ── Idea 5: scorch halo ───────────────────────────────────────
+    // Paper browns just ahead of the burning front before it ignites:
+    // the survivor side near the front is pulled toward a sepia tone.
+    let scorch = (1.0 - smoothstep(radius + edgeW * 0.9, radius + edgeW * 1.3, front)) * mask;
+    let survivor = nlmResult * mask + residual;
+    let sepia = vec3<f32>(dot(survivor, vec3<f32>(0.299, 0.587, 0.114))) * vec3<f32>(0.92, 0.66, 0.38);
+    var finalColor = mix(survivor, sepia, scorch * 0.3) + ash + burn;
     finalColor = aces(max(finalColor, vec3<f32>(0.0)));
+
+    // ── Idea 4: cooling char embers ───────────────────────────────
+    // The burning edge is emissive: where the front has just moved on,
+    // the char keeps glowing and cools in real time (tau 0.25 s), from
+    // orange toward dull red. Burn heat is held as state in A.r (never
+    // the photo); only the deficit (held - now) is drawn, after ACES.
+    let pixel = vec2<i32>(global_id.xy);
+    let heatNow = clamp(edge * (1.0 - mask), 0.0, 1.0);
+    let prevS = textureLoad(dataTextureC, pixel, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -213.0 && prevS.a > -214.0;
+    let prevClock = clamp(-213.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.25), inBand && dtS <= 0.5);
+    let heldHeat = max(heatNow, decayed);
+    // Char glows in spots, not as a sheet: the dissolve noise picks the
+    // ember sites.
+    let emberSites = smoothstep(0.4, 0.7, n);
+    let ember = clamp(heldHeat - heatNow, 0.0, 1.0) * emberSites;
+    let emberTone = mix(vec3<f32>(0.55, 0.06, 0.02), vec3<f32>(1.0, 0.45, 0.12), heldHeat);
+    finalColor = min(finalColor + emberTone * ember * 0.9, vec3<f32>(1.0));
 
     // Importance map in alpha: unique textures = high alpha = survive longer
     let importance = 1.0 - avgSimilarity;
     let alpha = clamp(importance * mask + edge * 0.35, 0.0, 1.0);
-    let pixel = vec2<i32>(global_id.xy);
 
     textureStore(writeTexture, pixel, vec4<f32>(finalColor, alpha));
-    textureStore(dataTextureA, pixel, vec4<f32>(finalColor, alpha));
+    textureStore(dataTextureA, pixel, vec4<f32>(heldHeat, 0.0, 0.0, -213.0 - 0.99 * (clock / 8.0)));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
