@@ -2,7 +2,7 @@
   "id": "perspective-tilt",
   "name": "Perspective Tilt",
   "url": "shaders/perspective-tilt.wgsl",
-  "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos\u2074 off the optical axis, and the print has a dark bevel at its edge.",
+  "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos\u2074 off the optical axis, and the print has a dark bevel at its edge. Tilt it under the lamp: a glossy-coat glare slides across the print, the card brightens as it turns toward the light and dims away from it, and a shrunk or steeply tilted card is filtered across its true footprint. Past 90 degrees you see the back of the card, and a pointer that leaves the canvas leaves the card flat. Audio: bass sways the card on its hanger, mids swing the softbox, treble roughens the coat into a broad sheen and paper-tooth sparkle.",
   "params": [
     {
       "id": "tilt_sensitivity",
@@ -47,6 +47,7 @@
   ],
   "features": [
     "mouse-driven",
+    "audio-reactive",
     "upgraded-rgba"
   ],
   "tags": [

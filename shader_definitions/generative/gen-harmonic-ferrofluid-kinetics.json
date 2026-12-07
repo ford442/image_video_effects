@@ -4,9 +4,10 @@
   "type": "generative",
   "category": "generative",
   "url": "shaders/gen-harmonic-ferrofluid-kinetics.wgsl",
-  "description": "Raymarched ferrofluid spikes from an inverted Voronoi field, pinched at the crest, with a held magnetic mound, tip glints, and crevice occlusion.",
+  "description": "Raymarched ferrofluid spikes from an inverted Voronoi field, pinched at the crest, with a held magnetic mound, tip glints, and crevice occlusion. The sheet is a black mirror: it reflects a dim studio with one softbox strip. A held pointer is a magnet: the spikes lean into it and grow with the field, and the mound now rises where the cursor actually is. Audio: bass is the field strength (taller, more pinched spikes), mids vibrate the pool into a hex Faraday pattern between the spikes, treble tightens the gloss.",
   "features": [
     "mouse-driven",
+    "audio-reactive",
     "upgraded-rgba"
   ],
   "workgroup_size": [16, 16, 1],

@@ -1,12 +1,15 @@
 // ═══════════════════════════════════════════════════════════════════
 //  interactive-pixel-wind-structure
 //  Category: advanced-hybrid
-//  Features: mouse-driven, feedback, structure-tensor, flow
+//  Features: mouse-driven, feedback, structure-tensor, flow, audio-reactive
 //  Complexity: High
 //  Chunks From: interactive-pixel-wind.wgsl, conv-structure-tensor-flow.wgsl
 //  Created: 2026-04-18
-//  Upgraded: 2026-11-10, 2026-12-06
-//  Ideas: coherence-gated wind; real LIC streaks along flow; held-pointer gust; saltation specks; cross-gust braid
+//  Upgraded: 2026-11-10, 2026-12-06, 2026-12-07
+//  Ideas: coherence-gated wind; real LIC streaks along flow; held-pointer gust; saltation specks; cross-gust braid;
+//         (2026-12-07) dashed saltation (specks trail a tail downwind); eddy cascade (second turbulence octave).
+//         Audio (plasmaBuffer[0]): bass = gust cells (patches of stronger wind), mid = eddy depth (finer octave),
+//         treble = grit lift (more grains leave the ground, longer dashes). All three are 0 at silence.
 //  A packing: pre-ACES display RGBA in A (the trail). ACES on writeTexture only.
 //  By: Agent CB-25
 // ═══════════════════════════════════════════════════════════════════
@@ -79,6 +82,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let trails = u.zoom_params.z;
     let shift = u.zoom_params.w;
 
+    // Audio. Each band drives a different mechanism of the wind, never a global gain.
+    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let mid = clamp(plasmaBuffer[0].y, 0.0, 1.0);
+    let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
+
     // Compute structure tensor for flow direction
     let tensor = smoothTensor(uv, pixelSize);
     let Jxx = tensor.x;
@@ -132,8 +140,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Wind vector follows texture flow
     let n = noise(uv * 10.0 + vec2<f32>(time));
-    let turbOffset = (vec2<f32>(n) - 0.5) * turbulence * 0.05;
-    let offset = eigenvec * strength * max(windGate, clamp(mouseFactor, 0.0, 1.0)) + turbOffset;
+    // ── Idea 7: eddy cascade ────────────────────────────────────────
+    // Turbulence was one octave of noise. Real eddies come in a cascade: a second octave at
+    // 2.3x the frequency, 1.7x the drift and a modest weight (0.35 of the base octave; the -5/6 slope would be 0.5), two-dimensional
+    // so the small eddies have a direction. Turbulence still owns the amount. Mid adds weight to
+    // the fine octave (mid-range energy = mid-scale eddies); 0.35 at silence, 0.9 at mid 1.
+    let eddyP = uv * 23.0 + vec2<f32>(time * 1.7, -time * 1.1);
+    let eddy = vec2<f32>(noise(eddyP), noise(eddyP + vec2<f32>(17.3, 9.1))) - 0.5;
+    let turbOffset = ((vec2<f32>(n) - 0.5) + eddy * (0.35 + 0.55 * mid)) * turbulence * 0.05;
+    // Audio (bass): gust cells. Wind arrives in patches that sweep across the scene; a slow,
+    // low-frequency noise multiplies the wind offset. 1.0 at bass 0, bounded 0.58..1.78 at bass 1.
+    let gustCell = noise(uv * 2.2 + vec2<f32>(time * 0.17, time * 0.05));
+    let gust = 1.0 + 0.6 * bass * (2.0 * gustCell - 0.7);
+    let offset = eigenvec * strength * gust * max(windGate, clamp(mouseFactor, 0.0, 1.0)) + turbOffset;
 
     // Sample with wind offset
     var color = textureSampleLevel(readTexture, u_sampler, uv - offset, 0.0);
@@ -162,9 +181,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Grit rides a coherent flow. The hash is spatial and stable; it
     // only pulses slowly, so it does not re-roll every frame. Turbulence
     // scales the amount. The specks are in the colour the trail mixes.
-    let speck = random(floor(uv * vec2<f32>(72.0, 54.0)));
-    let twinkle = 0.55 + 0.45 * sin(time * 0.6 + speck * 6.28318);
-    let salt = smoothstep(0.78, 0.96, speck) * twinkle * coherence * turbulence;
+    // ── Idea 6: dashed saltation ────────────────────────────────────
+    // A grain in a gale is a dash, not a dot. The same 72x54 speck hash is read at three taps
+    // stepped upwind along the flow, the farther taps weaker, so each lit cell trails a comet
+    // tail downwind. The step is the file's own wind speed (Strength). Tap 0 is HEAD's speck.
+    // Audio (treble): grit lift. A lower threshold lets more grains leave the ground and the
+    // dashes lengthen. 0.78 and the base dash at silence.
+    let windSpeed = clamp(strength * 10.0, 0.0, 1.0);
+    let dashStep = 0.25 + 1.0 * windSpeed + 0.6 * treble;
+    let speckCell = uv * vec2<f32>(72.0, 54.0);
+    let liftThr = 0.78 - 0.14 * treble;
+    var salt = 0.0;
+    for (var j = 0; j < 3; j++) {
+        let fj = f32(j);
+        let speck = random(floor(speckCell - eigenvec * dashStep * fj));
+        let twinkle = 0.55 + 0.45 * sin(time * 0.6 + speck * 6.28318);
+        salt = max(salt, smoothstep(liftThr, 0.96, speck) * twinkle * (1.0 - 0.32 * fj));
+    }
+    salt = salt * coherence * turbulence;
     color = vec4<f32>(color.rgb + vec3<f32>(0.9, 0.93, 0.96) * salt * 0.45, color.a);
 
     // Feedback trail
