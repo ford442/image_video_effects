@@ -92,3 +92,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   HEAD copies in <S>/headsrc10/; bands (-165,-164]..(-184,-183]; forks c10f1–c10f10 launched
 - next action: collect c10f1–c10f10, commit each pair on arrival, coordinator review coord10, gates, PR; then chunk 11 (setup_chunk.py 11 10 -184)
 - chunk 10: f8 pair committed (gen-liquid-metal-chrono-flora, pixel-focus [alpha follows held focus])
+- chunk 10: f10 pair committed (focal-pixelate, black-hole [COORD FIX: Doppler beta 0.3->0.2, meanAbs 0.020->0.014])

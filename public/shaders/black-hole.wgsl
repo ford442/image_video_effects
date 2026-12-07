@@ -7,9 +7,9 @@
 //  Created: 2026-05-30
 //  Updated: 2026-05-31
 //  By: Grok (visual flourish pass — richer lensing, accretion, and atmosphere)
-//  Upgraded: 2026-10-26 (prev 2026-09-21)
-//  Ideas: frame-dragging swirl toward the horizon; photon-ring secondary (point-reflected) image; photon-orbit caustic; horizon reddening
-//  A packing: fields (dist, radius, horizonMask, alpha); C unread
+//  Upgraded: 2026-10-26 (prev 2026-09-21), 2026-12-07
+//  Ideas: frame-dragging swirl toward the horizon; photon-ring secondary (point-reflected) image; photon-orbit caustic; horizon reddening; frozen-star afterimage; relativistic Doppler beaming
+//  A packing: state (held horizon occupancy, clock = time mod 8 s, 0, tag -183.5); C read per texel
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -131,7 +131,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             0.15 + treble * 0.45 + temp * 0.25
         ) * disk_turb;
         
-        let glow_color = disk_color * glow_intensity * (3.5 * glow_falloff + orbitRunner * 0.8 + infallPacket * 0.55 + clickFront * 0.7);
+        var glow_color = disk_color * glow_intensity * (3.5 * glow_falloff + orbitRunner * 0.8 + infallPacket * 0.55 + clickFront * 0.7);
+        // ── Idea 6: relativistic Doppler beaming ───────────────────────
+        // The disk orbits in the frame-drag sense: gas on the approaching side is beamed
+        // brighter and bluer, the receding side dimmer and redder ((1+beta cos)^3, mean-normalised).
+        let dop = 0.2 * cos(angle);
+        let beam = (1.0 + dop) * (1.0 + dop) * (1.0 + dop) / 1.06;
+        glow_color = glow_color * beam * vec3<f32>(1.0 - 0.5 * dop, 1.0, 1.0 + dop);
 
         // ── Idea 4: horizon reddening — green and blue fall out, and the photo dims
         let redshift = smoothstep(0.0, 0.6, dist_from_surface);
@@ -151,11 +157,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let atm = exp(-dist * 1.8);
     let finalAlpha = clamp(0.12 + horizonMask * 0.5 + glow_intensity * 0.18 + atm * 0.15, 0.06, 1.15);
     let a = clamp(finalAlpha, 0.0, 1.0);
-    let display = acesFilm(max(final_color, vec3<f32>(0.0)));
+    var display = acesFilm(max(final_color, vec3<f32>(0.0)));
+
+    // ── Idea 5: frozen-star afterimage ─────────────────────────────────
+    // Light from matter at the horizon is delayed without limit: to a far observer it never
+    // quite crosses, it freezes and fades through deep red. Horizon occupancy is held per texel
+    // (max(now, prev * exp(-dt/0.3 s)), real time, validity tag in A.a); where the hole has just
+    // left (dragged, or shrinking on release) the deficit dims the display, green/blue first.
+    let prevH = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let tNow8 = fract(t / 8.0) * 8.0;
+    let occNow = 1.0 - smoothstep(radius, radius * 1.15 + 0.005, dist);
+    var occHeld = occNow;
+    if (prevH.w > -184.0 && prevH.w <= -183.0) {
+        let dtH = fract((tNow8 - prevH.y) / 8.0) * 8.0;
+        if (dtH <= 0.5) {
+            occHeld = max(occNow, clamp(prevH.x, 0.0, 1.0) * exp(-dtH / 0.3));
+        }
+    }
+    let frozen = occHeld - occNow;
+    display = display * (vec3<f32>(1.0) - 0.6 * frozen * vec3<f32>(0.3, 0.75, 0.9));
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(display, a));
 
     // Passthrough depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(dist, radius, horizonMask, finalAlpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(occHeld, tNow8, 0.0, -183.5));
 }

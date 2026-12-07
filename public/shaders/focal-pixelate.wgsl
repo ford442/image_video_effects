@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, domain-warp, depth-aware, hex-bokeh, anti-moiré, lod-bias, upgraded-rgba
 //  Complexity: Low
-//  Upgraded: 2026-10-31, 2026-11-22
-//  Ideas: pixel-aperture well; defocus circle of confusion; CFA zipper (§12.2A); highlight-weighted defocus discs
-//  A packing: ACES display RGBA (same value as writeTexture; HEAD stored focus metadata nobody read)
+//  Upgraded: 2026-10-31, 2026-11-22, 2026-12-07
+//  Ideas: pixel-aperture well; defocus circle of confusion; CFA zipper (§12.2A); highlight-weighted defocus discs; autofocus servo lag; focus hunt narrowing
+//  A packing: uniform AF state (focusX, focusY, clock = time mod 8 s, tag -182.5); C read at texel (0,0)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -80,12 +80,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let treble = plasmaBuffer[0].z;
     let p1 = u.zoom_params.x; let p2 = u.zoom_params.y; let p3 = u.zoom_params.z; let p4 = u.zoom_params.w;
 
-    // Distance from mouse in aspect-corrected space.
-    let d = (uv - mouse) * vec2<f32>(aspect, 1.0);
+    // ── Idea 5: autofocus servo lag ─────────────────────────────────
+    // The focus point is driven by a lens motor, not teleported: it eases toward the pointer
+    // (first-order, tau 0.15 s, real time). Uniform state lives in C texel (0,0); invalid or
+    // stale state (foreign effect, first frame, gap > 0.5 s) snaps to the pointer.
+    let prevAF = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let tNow8 = fract(u.config.x / 8.0) * 8.0;
+    var focusPt = mouse;
+    if (prevAF.w > -183.0 && prevAF.w <= -182.0) {
+        let dtAF = fract((tNow8 - prevAF.z) / 8.0) * 8.0;
+        if (dtAF <= 0.5) {
+            focusPt = mix(mouse, clamp(prevAF.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), exp(-dtAF / 0.15));
+        }
+    }
+    let afLag = length((focusPt - mouse) * vec2<f32>(aspect, 1.0));
+
+    // Distance from the (servo-driven) focus point in aspect-corrected space.
+    let d = (uv - focusPt) * vec2<f32>(aspect, 1.0);
     let dist = length(d);
 
+    // ── Idea 6: focus hunt narrowing ────────────────────────────────
+    // While the servo is still travelling the lens is hunting: the in-focus disc tightens in
+    // proportion to the remaining lag and reopens as focus locks.
+    let huntR = p2 * (1.0 - clamp(afLag * 3.0, 0.0, 0.5));
+
     // Branchless focus selection: p4 > 0.5 inverts the focus region.
-    let focus = smoothstep(p2, p2 + p3 + 0.001, dist);
+    let focus = smoothstep(huntR, huntR + p3 + 0.001, dist);
     let invert = step(0.5, p4);
     let mix_factor = select(focus, 1.0 - focus, invert > 0.5);
 
@@ -152,10 +172,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Depth-aware compositing: depth is nudged in the pixelated fringe.
     let depthOut = clamp(depth + mix_factor * 0.03, 0.0, 1.0);
 
-    // A = ACES display RGBA (HEAD packed focus metadata that nothing reads; a downstream slot
-    // sampling C would have seen it as colour). B is not written: the host copies B->C first
-    // and A->C last, so a B written next to A is never observed.
+    // A = uniform autofocus state (read back from C texel (0,0) next frame); every thread
+    // computes the same value. B is not written.
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(tone + dither, alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(tone, alpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(focusPt, tNow8, -182.5));
 }
