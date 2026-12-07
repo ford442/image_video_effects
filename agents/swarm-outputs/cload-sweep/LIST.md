@@ -120,88 +120,88 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 112 | luma-topography.wgsl | 218 | interactive-mouse | 5 | merged | #1794 |
 | 113 | spec-importance-sampled-bokeh.wgsl | 217 | advanced-hybrid | 5 | merged | #1794 |
 | 114 | galaxy.wgsl | 217 | artistic | 5 | merged | #1794 |
-| 115 | honey-melt.wgsl | 216 | image | 6 | PR open | #1795 |
-| 116 | gen-abyssal-geode-matrix.wgsl | 216 | generative | 6 | PR open | #1795 |
-| 117 | pixel-tornado.wgsl | 215 | image | 6 | PR open | #1795 |
-| 118 | gravity-lens.wgsl | 215 | interactive-mouse | 6 | PR open | #1795 |
-| 119 | chroma-vortex.wgsl | 214 | visual-effects | 6 | PR open | #1795 |
-| 120 | alucinate-hdr.wgsl | 214 | advanced-hybrid | 6 | PR open | #1795 |
-| 121 | hyperbolic-dreamweaver.wgsl | 213 | geometric | 6 | PR open | #1795 |
-| 122 | rgb-distance-split.wgsl | 212 | visual-effects | 6 | PR open | #1795 |
-| 123 | gen-chronos-crystal-labyrinth.wgsl | 212 | generative | 6 | PR open | #1795 |
-| 124 | gen-celestial-yggdrasil-matrix.wgsl | 212 | generative | 6 | PR open | #1795 |
-| 125 | mouse-hyperbolic-navigator.wgsl | 210 | interactive-mouse | 6 | PR open | #1795 |
-| 126 | impasto-swirl-bilateral.wgsl | 209 | advanced-hybrid | 6 | PR open | #1795 |
-| 127 | gen-magnetic-field-warp.wgsl | 209 | generative | 6 | PR open | #1795 |
+| 115 | honey-melt.wgsl | 216 | image | 6 | merged | #1795 |
+| 116 | gen-abyssal-geode-matrix.wgsl | 216 | generative | 6 | merged | #1795 |
+| 117 | pixel-tornado.wgsl | 215 | image | 6 | merged | #1795 |
+| 118 | gravity-lens.wgsl | 215 | interactive-mouse | 6 | merged | #1795 |
+| 119 | chroma-vortex.wgsl | 214 | visual-effects | 6 | merged | #1795 |
+| 120 | alucinate-hdr.wgsl | 214 | advanced-hybrid | 6 | merged | #1795 |
+| 121 | hyperbolic-dreamweaver.wgsl | 213 | geometric | 6 | merged | #1795 |
+| 122 | rgb-distance-split.wgsl | 212 | visual-effects | 6 | merged | #1795 |
+| 123 | gen-chronos-crystal-labyrinth.wgsl | 212 | generative | 6 | merged | #1795 |
+| 124 | gen-celestial-yggdrasil-matrix.wgsl | 212 | generative | 6 | merged | #1795 |
+| 125 | mouse-hyperbolic-navigator.wgsl | 210 | interactive-mouse | 6 | merged | #1795 |
+| 126 | impasto-swirl-bilateral.wgsl | 209 | advanced-hybrid | 6 | merged | #1795 |
+| 127 | gen-magnetic-field-warp.wgsl | 209 | generative | 6 | merged | #1795 |
 | 128 | gen-chrono-erosion-feedback-melting.wgsl | 209 | artistic | — | excluded — already reads C at freeze (loadBilinear(dataTextureC) feedback helper; STEP 0 rg false positive) | |
-| 129 | gen-cymatic-void-glass-geode.wgsl | 208 | generative | 6 | PR open | #1795 |
-| 130 | neon-edge-glow.wgsl | 207 | visual-effects | 6 | PR open | #1795 |
-| 131 | electric-contours.wgsl | 207 | visual-effects | 6 | PR open | #1795 |
-| 132 | gen-plasma-mandala.wgsl | 205 | generative | 6 | PR open | #1795 |
-| 133 | gen-sentient-plasma-silk-nebula-forge.wgsl | 204 | generative | 6 | PR open | #1795 |
-| 134 | cyber-focus.wgsl | 204 | interactive-mouse | 6 | PR open | #1795 |
-| 135 | fractal-noise-dissolve.wgsl | 203 | image | 7 | PR open | #1796 |
-| 136 | holographic_interference.wgsl | 202 | generative | 7 | PR open | #1796 |
-| 137 | encaustic-wax-blackbody.wgsl | 202 | advanced-hybrid | 7 | PR open | #1796 |
-| 138 | tone-histogram.wgsl | 201 | post-processing | 7 | PR open | #1796 |
-| 139 | luma-magnetism.wgsl | 201 | interactive-mouse | 7 | PR open | #1796 |
-| 140 | cmyk-halftone-explosion.wgsl | 200 | advanced-hybrid | 7 | PR open | #1796 |
-| 141 | particle-dreams-hdr.wgsl | 199 | advanced-hybrid | 7 | PR open | #1796 |
-| 142 | mirror-dimension.wgsl | 198 | artistic | 7 | PR open | #1796 |
-| 143 | conv-fractal-kernel.wgsl | 198 | image | 7 | PR open | #1796 |
-| 144 | reality-tear.wgsl | 197 | interactive-mouse | 7 | PR open | #1796 |
-| 145 | liquid-volumetric-zoom.wgsl | 197 | interactive-mouse | 7 | PR open | #1796 |
-| 146 | hyb-kaleidoscope-pulse.wgsl | 196 | hybrid | 7 | PR open | #1796 |
-| 147 | gen-solar-wind-ribbons.wgsl | 196 | generative | 7 | PR open | #1796 |
-| 148 | temporal-slit-scan.wgsl | 194 | post-processing | 7 | PR open | #1796 |
-| 149 | gen-abyssal-ferrofluid-singularity.wgsl | 194 | generative | 7 | PR open | #1796 |
-| 150 | paper-cutout.wgsl | 192 | interactive-mouse | 7 | PR open | #1796 |
-| 151 | chroma-shift-grid.wgsl | 192 | interactive-mouse | 7 | PR open | #1796 |
-| 152 | mouse-voronoi-mosaic.wgsl | 191 | interactive-mouse | 7 | PR open | #1796 |
-| 153 | dimension-slicer-guided.wgsl | 191 | advanced-hybrid | 7 | PR open | #1796 |
-| 154 | lenticular-holographic-shift.wgsl | 190 | image | 7 | PR open | #1796 |
-| 155 | breathing-kaleidoscope-morph.wgsl | 189 | advanced-hybrid | 8 | todo | |
-| 156 | radial-hex-lens.wgsl | 187 | interactive-mouse | 8 | todo | |
-| 157 | gravity-well-em.wgsl | 187 | advanced-hybrid | 8 | todo | |
+| 129 | gen-cymatic-void-glass-geode.wgsl | 208 | generative | 6 | merged | #1795 |
+| 130 | neon-edge-glow.wgsl | 207 | visual-effects | 6 | merged | #1795 |
+| 131 | electric-contours.wgsl | 207 | visual-effects | 6 | merged | #1795 |
+| 132 | gen-plasma-mandala.wgsl | 205 | generative | 6 | merged | #1795 |
+| 133 | gen-sentient-plasma-silk-nebula-forge.wgsl | 204 | generative | 6 | merged | #1795 |
+| 134 | cyber-focus.wgsl | 204 | interactive-mouse | 6 | merged | #1795 |
+| 135 | fractal-noise-dissolve.wgsl | 203 | image | 7 | merged | #1796 |
+| 136 | holographic_interference.wgsl | 202 | generative | 7 | merged | #1796 |
+| 137 | encaustic-wax-blackbody.wgsl | 202 | advanced-hybrid | 7 | merged | #1796 |
+| 138 | tone-histogram.wgsl | 201 | post-processing | 7 | merged | #1796 |
+| 139 | luma-magnetism.wgsl | 201 | interactive-mouse | 7 | merged | #1796 |
+| 140 | cmyk-halftone-explosion.wgsl | 200 | advanced-hybrid | 7 | merged | #1796 |
+| 141 | particle-dreams-hdr.wgsl | 199 | advanced-hybrid | 7 | merged | #1796 |
+| 142 | mirror-dimension.wgsl | 198 | artistic | 7 | merged | #1796 |
+| 143 | conv-fractal-kernel.wgsl | 198 | image | 7 | merged | #1796 |
+| 144 | reality-tear.wgsl | 197 | interactive-mouse | 7 | merged | #1796 |
+| 145 | liquid-volumetric-zoom.wgsl | 197 | interactive-mouse | 7 | merged | #1796 |
+| 146 | hyb-kaleidoscope-pulse.wgsl | 196 | hybrid | 7 | merged | #1796 |
+| 147 | gen-solar-wind-ribbons.wgsl | 196 | generative | 7 | merged | #1796 |
+| 148 | temporal-slit-scan.wgsl | 194 | post-processing | 7 | merged | #1796 |
+| 149 | gen-abyssal-ferrofluid-singularity.wgsl | 194 | generative | 7 | merged | #1796 |
+| 150 | paper-cutout.wgsl | 192 | interactive-mouse | 7 | merged | #1796 |
+| 151 | chroma-shift-grid.wgsl | 192 | interactive-mouse | 7 | merged | #1796 |
+| 152 | mouse-voronoi-mosaic.wgsl | 191 | interactive-mouse | 7 | merged | #1796 |
+| 153 | dimension-slicer-guided.wgsl | 191 | advanced-hybrid | 7 | merged | #1796 |
+| 154 | lenticular-holographic-shift.wgsl | 190 | image | 7 | merged | #1796 |
+| 155 | breathing-kaleidoscope-morph.wgsl | 189 | advanced-hybrid | 8 | PR open | #1798 |
+| 156 | radial-hex-lens.wgsl | 187 | interactive-mouse | 8 | PR open | #1798 |
+| 157 | gravity-well-em.wgsl | 187 | advanced-hybrid | 8 | PR open | #1798 |
 | 158 | murmuration-flock.wgsl | 186 | simulation | — | excluded — intermediate pass: graph node 1/2 of murmuration (render node reads dataC) | |
-| 159 | chrono-luma-slit-scan.wgsl | 185 | post-processing | 8 | todo | |
-| 160 | quantized-ripples.wgsl | 184 | interactive-mouse | 8 | todo | |
-| 161 | fiber-optic-weave.wgsl | 181 | interactive-mouse | 8 | todo | |
-| 162 | scan-slice.wgsl | 179 | interactive-mouse | 8 | todo | |
-| 163 | steampunk-gear-lens.wgsl | 178 | image | 8 | todo | |
-| 164 | pixel-stretch-interactive.wgsl | 178 | image | 8 | todo | |
-| 165 | speed-lines-focus.wgsl | 177 | artistic | 8 | todo | |
-| 166 | knitted-fabric.wgsl | 177 | interactive-mouse | 8 | todo | |
-| 167 | interactive-rgb-split.wgsl | 177 | distortion | 8 | todo | |
-| 168 | rainbow-cloud.wgsl | 176 | artistic | 8 | todo | |
-| 169 | hybrid-chromatic-liquid.wgsl | 175 | hybrid | 8 | todo | |
-| 170 | gravity-well.wgsl | 175 | distortion | 8 | todo | |
-| 171 | chromatic-swirl.wgsl | 175 | distortion | 8 | todo | |
-| 172 | cyber-halftone-scanner.wgsl | 174 | image | 8 | todo | |
-| 173 | biomimetic-scales.wgsl | 174 | interactive-mouse | 8 | todo | |
-| 174 | neon-contour-interactive.wgsl | 173 | artistic | 8 | todo | |
-| 175 | gen-harmonic-ferrofluid-kinetics.wgsl | 173 | generative | 8 | todo | |
-| 176 | spectral-rain.wgsl | 172 | visual-effects | 9 | todo | |
-| 177 | mouse-julia-morph.wgsl | 172 | interactive-mouse | 9 | todo | |
-| 178 | hex-mosaic.wgsl | 172 | interactive-mouse | 9 | todo | |
-| 179 | galaxy-compute.wgsl | 172 | simulation | 9 | todo | |
-| 180 | cyber-grid-pulse.wgsl | 172 | visual-effects | 9 | todo | |
-| 181 | neon-edge-diffusion.wgsl | 171 | artistic | 9 | todo | |
-| 182 | film-cross-process.wgsl | 171 | artistic | 9 | todo | |
-| 183 | bismuth-crystallizer.wgsl | 171 | image | 9 | todo | |
-| 184 | velvet-scatter-bloom.wgsl | 170 | image | 9 | todo | |
-| 185 | vaporwave-horizon.wgsl | 170 | interactive-mouse | 9 | todo | |
-| 186 | split-dimension.wgsl | 170 | interactive-mouse | 9 | todo | |
-| 187 | moire-interference.wgsl | 170 | interactive-mouse | 9 | todo | |
-| 188 | vhs-tracking-mouse.wgsl | 169 | interactive-mouse | 9 | todo | |
+| 159 | chrono-luma-slit-scan.wgsl | 185 | post-processing | 8 | PR open | #1798 |
+| 160 | quantized-ripples.wgsl | 184 | interactive-mouse | 8 | PR open | #1798 |
+| 161 | fiber-optic-weave.wgsl | 181 | interactive-mouse | 8 | PR open | #1798 |
+| 162 | scan-slice.wgsl | 179 | interactive-mouse | 8 | PR open | #1798 |
+| 163 | steampunk-gear-lens.wgsl | 178 | image | 8 | PR open | #1798 |
+| 164 | pixel-stretch-interactive.wgsl | 178 | image | 8 | PR open | #1798 |
+| 165 | speed-lines-focus.wgsl | 177 | artistic | 8 | PR open | #1798 |
+| 166 | knitted-fabric.wgsl | 177 | interactive-mouse | 8 | PR open | #1798 |
+| 167 | interactive-rgb-split.wgsl | 177 | distortion | 8 | PR open | #1798 |
+| 168 | rainbow-cloud.wgsl | 176 | artistic | 8 | PR open | #1798 |
+| 169 | hybrid-chromatic-liquid.wgsl | 175 | hybrid | 8 | PR open | #1798 |
+| 170 | gravity-well.wgsl | 175 | distortion | 8 | PR open | #1798 |
+| 171 | chromatic-swirl.wgsl | 175 | distortion | 8 | PR open | #1798 |
+| 172 | cyber-halftone-scanner.wgsl | 174 | image | 8 | PR open | #1798 |
+| 173 | biomimetic-scales.wgsl | 174 | interactive-mouse | 8 | PR open | #1798 |
+| 174 | neon-contour-interactive.wgsl | 173 | artistic | 8 | PR open | #1798 |
+| 175 | gen-harmonic-ferrofluid-kinetics.wgsl | 173 | generative | 8 | PR open | #1798 |
+| 176 | spectral-rain.wgsl | 172 | visual-effects | 9 | in progress | |
+| 177 | mouse-julia-morph.wgsl | 172 | interactive-mouse | 9 | in progress | |
+| 178 | hex-mosaic.wgsl | 172 | interactive-mouse | 9 | in progress | |
+| 179 | galaxy-compute.wgsl | 172 | simulation | 9 | in progress | |
+| 180 | cyber-grid-pulse.wgsl | 172 | visual-effects | 9 | in progress | |
+| 181 | neon-edge-diffusion.wgsl | 171 | artistic | 9 | in progress | |
+| 182 | film-cross-process.wgsl | 171 | artistic | 9 | in progress | |
+| 183 | bismuth-crystallizer.wgsl | 171 | image | 9 | in progress | |
+| 184 | velvet-scatter-bloom.wgsl | 170 | image | 9 | in progress | |
+| 185 | vaporwave-horizon.wgsl | 170 | interactive-mouse | 9 | in progress | |
+| 186 | split-dimension.wgsl | 170 | interactive-mouse | 9 | in progress | |
+| 187 | moire-interference.wgsl | 170 | interactive-mouse | 9 | in progress | |
+| 188 | vhs-tracking-mouse.wgsl | 169 | interactive-mouse | 9 | in progress | |
 | 189 | sph-fluid-density.wgsl | 169 | simulation | — | excluded — intermediate pass: graph node 1/3 of sph-fluid (simState only) | |
-| 190 | perspective-tilt.wgsl | 169 | distortion | 9 | todo | |
-| 191 | cursor-aura-explosion.wgsl | 169 | advanced-hybrid | 9 | todo | |
-| 192 | mouse-polarized-light-field.wgsl | 167 | interactive-mouse | 9 | todo | |
-| 193 | kaleido-portal-interactive.wgsl | 167 | interactive-mouse | 9 | todo | |
-| 194 | digital-waves.wgsl | 166 | retro-glitch | 9 | todo | |
-| 195 | refractive-bubbles.wgsl | 165 | interactive-mouse | 9 | todo | |
-| 196 | gen-aetherial-chromatic-tesseract.wgsl | 165 | generative | 9 | todo | |
+| 190 | perspective-tilt.wgsl | 169 | distortion | 9 | in progress | |
+| 191 | cursor-aura-explosion.wgsl | 169 | advanced-hybrid | 9 | in progress | |
+| 192 | mouse-polarized-light-field.wgsl | 167 | interactive-mouse | 9 | in progress | |
+| 193 | kaleido-portal-interactive.wgsl | 167 | interactive-mouse | 9 | in progress | |
+| 194 | digital-waves.wgsl | 166 | retro-glitch | 9 | in progress | |
+| 195 | refractive-bubbles.wgsl | 165 | interactive-mouse | 9 | in progress | |
+| 196 | gen-aetherial-chromatic-tesseract.wgsl | 165 | generative | 9 | in progress | |
 | 197 | foil-impression.wgsl | 165 | interactive-mouse | 10 | todo | |
 | 198 | engraving-stipple-blue-noise.wgsl | 165 | advanced-hybrid | 10 | todo | |
 | 199 | chromatic-shockwave.wgsl | 165 | interactive-mouse | 10 | todo | |
