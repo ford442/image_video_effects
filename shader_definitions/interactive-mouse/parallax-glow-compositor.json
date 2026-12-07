@@ -2,7 +2,7 @@
   "id": "parallax-glow-compositor",
   "name": "Parallax Glow Compositor (Pass 2)",
   "url": "shaders/parallax-glow-compositor.wgsl",
-  "description": "Compositor that applies chromatic aberration, volumetric glow, and depth-aware compositing for volumetric zooms.",
+  "description": "Compositor that applies chromatic aberration, volumetric glow, and depth-aware compositing for volumetric zooms. Bloom light lingers as a short afterglow when highlights move or the bass releases, and the glow streaks radially from the zoom centre.",
   "params": [
     {
       "id": "glowRadius",
@@ -39,7 +39,8 @@
     "depth",
     "composite",
     "audio-reactive",
-    "mouse-driven"
+    "mouse-driven",
+    "temporal"
   ],
   "tags": [
     "filter",

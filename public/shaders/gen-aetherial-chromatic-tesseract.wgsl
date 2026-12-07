@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15
-//  Ideas: fold-count material; thin-film iridescence; box-edge wear
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-15, 2026-12-07
+//  Ideas: fold-count material; thin-film iridescence; box-edge wear; edge phosphor trace; mirror-fold seam
+//  A packing: state (r = held edge light, g = clock time mod 8 s, b = 0, a = tag -163.5); writeTexture
+//             keeps ACES display RGBA. C = last frame's state.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -147,6 +148,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let q = abs(folded.xyz) - vec3<f32>(fold_complexity);
         edge = boxEdge(q);
         col += vec3<f32>(1.0, 0.94, 0.86) * edge * 0.42;
+
+        // ── Idea 5: mirror-fold seam ────────────────────────────────
+        // The first fold mirrors space across x = 0. Where the surface
+        // crosses that mirror plane the two reflected halves meet in a
+        // crease that catches a thin cool line of light.
+        let seam = 1.0 - smoothstep(0.0, 0.035, abs(p.x));
+        col += vec3<f32>(0.70, 0.84, 1.0) * seam * 0.3 * (0.4 + 0.6 * ndotv);
     }
 
     col += vec3<f32>(0.2, 0.4, 0.8) * glow * 0.1;
@@ -157,9 +165,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         clamp(0.22 + ndotv * 0.4 + edge * 0.22 + clamp(glow, 0.0, 4.0) * 0.03, 0.0, 1.0),
         hit
     );
-    let outCol = vec4<f32>(mapped, alpha);
+
+    // ── Idea 4: edge phosphor trace ──────────────────────────────────
+    // The tesseract's wireframe edges sweep as the folds rotate, like a
+    // 4D projection drawn on a vector display. Each texel holds the edge
+    // light it last showed and lets it fade in real time (τ 0.15 s); only
+    // the deficit (held − now) is drawn, after ACES, as a warm trace.
+    let edgeNow = select(0.0, edge, hit);
+    let prev = textureLoad(dataTextureC, coord, 0);
+    let dt = fract((time - prev.g) / 8.0) * 8.0;
+    let valid = prev.a > -164.0 && prev.a <= -163.0 && dt <= 0.5;
+    let heldPrev = select(0.0, clamp(prev.r, 0.0, 1.0) * exp(-dt / 0.15), valid);
+    let heldEdge = max(edgeNow, heldPrev);
+    let trace = heldEdge - edgeNow;
+    let traced = min(mapped + vec3<f32>(1.0, 0.78, 0.52) * trace * 0.4, vec3<f32>(1.0));
+
+    let outCol = vec4<f32>(traced, alpha);
     let depth = select(1.0, clamp(dO / 20.0, 0.0, 1.0), hit);
     textureStore(writeTexture, coord, outCol);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outCol);
+    textureStore(dataTextureA, coord, vec4<f32>(heldEdge, fract(time / 8.0) * 8.0, 0.0, -163.5));
 }

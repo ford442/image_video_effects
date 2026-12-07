@@ -2,7 +2,7 @@
   "id": "perspective-tilt",
   "name": "Perspective Tilt",
   "url": "shaders/perspective-tilt.wgsl",
-  "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos\u2074 off the optical axis, and the print has a dark bevel at its edge.",
+  "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos\u2074 off the optical axis, and the print has a dark bevel at its edge. The card has hand-held inertia, so it swings after the pointer instead of snapping, and its glossy surface catches a soft lamp highlight as it tilts.",
   "params": [
     {
       "id": "tilt_sensitivity",
@@ -47,7 +47,8 @@
   ],
   "features": [
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

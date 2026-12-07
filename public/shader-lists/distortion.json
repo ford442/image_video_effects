@@ -3,13 +3,14 @@
     "id": "black-hole",
     "name": "Gravitational Lensing",
     "url": "shaders/black-hole.wgsl",
-    "description": "Stylized gravitational-lensing distortion with held-pointer pull, orbiting horizon runners, inward light packets, audio modulation, and bounded click fronts. A photon-orbit caustic rings the horizon, and light there reddens.",
+    "description": "Stylized gravitational-lensing distortion with held-pointer pull, orbiting horizon runners, inward light packets, audio modulation, and bounded click fronts. A photon-orbit caustic rings the horizon, and light there reddens. The accretion disk is Doppler-beamed, bright and blue on the approaching side and dim and red on the receding side, and where the hole has just moved away a frozen-star afterimage fades out through red.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "click-reactive",
       "fast-motion",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2194,7 +2195,7 @@
     "id": "perspective-tilt",
     "name": "Perspective Tilt",
     "url": "shaders/perspective-tilt.wgsl",
-    "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos⁴ off the optical axis, and the print has a dark bevel at its edge.",
+    "description": "The photo lies on a plane yawed and pitched by the pointer. Field brightness falls as cos⁴ off the optical axis, and the print has a dark bevel at its edge. The card has hand-held inertia, so it swings after the pointer instead of snapping, and its glossy surface catches a soft lamp highlight as it tilts.",
     "params": [
       {
         "id": "tilt_sensitivity",
@@ -2239,7 +2240,8 @@
     ],
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

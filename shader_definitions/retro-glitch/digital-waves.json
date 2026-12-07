@@ -2,7 +2,7 @@
   "id": "digital-waves",
   "name": "Digital Waves",
   "url": "shaders/digital-waves.wgsl",
-  "description": "Cyber wave interference with standing nodes and crest scanlines. Posterize steps drop toward the nodes, and the pixel grid shears with the wave.",
+  "description": "Cyber wave interference with standing nodes and crest scanlines. Posterize steps drop toward the nodes, and the pixel grid shears with the wave. Wave crests leave a short phosphor afterglow as they travel, and a moving cursor drags its disturbance out behind it like a wake.",
   "workgroup_size": [
     16,
     16,
@@ -15,7 +15,8 @@
     "held-drag",
     "upgraded-rgba",
     "aces-tone-map",
-    "spring-cursor"
+    "spring-cursor",
+    "temporal"
   ],
   "tags": [
     "filter",

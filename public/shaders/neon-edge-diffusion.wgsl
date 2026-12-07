@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, semantic-alpha, depth-aware
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-11-02
-//  Ideas: edge-energy dilation; luma² hex taps; tangent-stretched hex; filament core; energy-conserving bloom (§12.2F)
-//  A packing: ACES display RGBA (no history is read back; B unused)
+//  Upgraded: 2026-10-05, 2026-11-02, 2026-12-07
+//  Ideas: edge-energy dilation; luma² hex taps; tangent-stretched hex; filament core; energy-conserving bloom (§12.2F); cursor-excited gas persistence; overdriven white-hot core
+//  A packing: state — r = held edge excitation, g = frame clock (time mod 8 s), b = 0,
+//             a = band tag -149.5 (C is read back as that state; B unused)
 // ═══════════════════════════════════════════════════════════════════
 //  Shared-tile RGB edge magnitude turned into a fixed R/G/B neon ramp and
 //  diffused through a 7-tap hex bokeh. Click ripples flash the lit edges.
@@ -153,6 +154,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
     let filamentRgb = vec3<f32>(edgeC * 4.0, edgeC * (1.1 - p4) * 3.0, edgeC * (0.3 + p4) * 5.0);
     emission += filamentRgb * filament * (0.4 + p1 * 0.35);
 
+    // ── Idea 7: overdriven white-hot core ──
+    // Where the undilated edge is strongest the tube is overdriven and its core
+    // whitens toward a neutral discharge (bounded by the smoothstep on edgeC).
+    let hot = smoothstep(0.12, 0.32, edgeC);
+    emission += vec3<f32>(1.0, 0.95, 0.9) * hot * edgeC * 2.2 * (0.5 + p1);
+
     emission = aces(max(emission, vec3<f32>(0.0)) * (1.0 + bass * 0.2));
     let intensity = luma(emission);
     let alpha = clamp(intensity * (0.2 + p1 * 0.6), 0.0, 0.95);
@@ -164,8 +171,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
 
     let dither = (ign(vec2<f32>(gid.xy)) - 0.5) / 255.0;
 
-    let outCol = vec4<f32>(emission + dither, alpha);
+    // ── Idea 6: cursor-excited gas persistence ──
+    // The hotspot and ripples strike edges; when the excitation leaves, the gas
+    // de-ionises slowly. C holds last frame's edge excitation + clock; history is
+    // trusted only with this shader's tag and a gap ≤ 0.5 s. The held energy
+    // decays in real time (τ 0.35 s) and only its deficit (held − now) is drawn,
+    // after ACES, as a cooler, redder tail. A still pointer on a still photo has
+    // a constant edge, so the deficit is zero and nothing smears.
+    let excite = edge + luma(abs(ripple)) * p3 * 2.0;
+    let prevState = textureLoad(dataTextureC, pixel, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let dtC = fract((time - prevState.g) / 8.0) * 8.0;
+    let validC = select(0.0, 1.0, prevState.a > -150.0 && prevState.a <= -149.0 && dtC > 0.0 && dtC <= 0.5);
+    let heldE = clamp(prevState.r, 0.0, 8.0) * exp(-dtC / 0.35) * validC;
+    let tailE = max(heldE - excite, 0.0);
+    let tail = aces(vec3<f32>(tailE * 4.0, tailE * 1.1, tailE * 2.2) * (1.0 + p1)) * 0.75;
+    let newHeld = clamp(max(excite, heldE), 0.0, 8.0);
+
+    let outCol = vec4<f32>(min(emission + tail, vec3<f32>(1.0)) + dither, alpha);
     textureStore(writeTexture, pixel, outCol);
-    textureStore(dataTextureA, pixel, outCol);
+    textureStore(dataTextureA, pixel, vec4<f32>(newHeld, clock, 0.0, -149.5));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
 }

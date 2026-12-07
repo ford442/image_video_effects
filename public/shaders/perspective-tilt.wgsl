@@ -2,9 +2,9 @@
 //  Perspective Tilt
 //  Category: distortion
 //  Features: mouse-driven, upgraded-rgba
-//  Upgraded: 2026-10-27, 2026-12-06
-//  Ideas: vanishing falloff; grazing Scheimpflug; cos⁴ field falloff (§12.2A); card-edge bevel; mount board; cylinder bow
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-27, 2026-12-06, 2026-12-07
+//  Ideas: vanishing falloff; grazing Scheimpflug; cos⁴ field falloff (§12.2A); card-edge bevel; mount board; cylinder bow; hand-held card inertia (C read); print gloss highlight
+//  A packing: uniform state — xy = held pointer offset (-1..1), z = clock (time mod 8 s), w = tag -157.5 (band (-158,-157]); C read at texel (0,0)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: x=Tilt Sensitivity, y=Distance, z=Pitch Enable, w=PlaneScale
@@ -28,7 +28,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let enablePitch = u.zoom_params.z;
 
     // Center is (0.5, 0.5)
-    let mouseOffset = (mouse - vec2<f32>(0.5)) * 2.0; // -1 to 1
+    let mouseTarget = (mouse - vec2<f32>(0.5)) * 2.0; // -1 to 1
+
+    // ── Idea: hand-held card inertia (C read) ───────────────────────
+    // A card tilted by hand has rotational inertia: its orientation follows
+    // the pointer with a first-order lag (τ 0.15 s, real time; no overshoot).
+    // Uniform state lives in C texel (0,0). Invalid or stale state snaps to
+    // the pointer, so there is no fade-in and a still pointer is exact.
+    let time = u.config.x;
+    let clock = time - floor(time / 8.0) * 8.0;
+    let prevState = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let dtCard = fract((clock - prevState.z) / 8.0) * 8.0;
+    let stateOk = prevState.w > -158.0 && prevState.w <= -157.0 && dtCard > 0.0 && dtCard <= 0.5;
+    let prevOffset = clamp(prevState.xy, vec2<f32>(-1.0), vec2<f32>(1.0));
+    let follow = 1.0 - exp(-dtCard / 0.15);
+    let mouseOffset = select(mouseTarget, mix(prevOffset, mouseTarget, follow), stateOk);
 
     // Angles in radians
     let yaw = -mouseOffset.x * tiltStrength;
@@ -144,7 +158,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 let cardEdge = smoothstep(0.0, 0.02, edgePx);
                 let rgb = mix(hit.rgb, (softA.rgb + softB.rgb) * 0.5, clamp(graze * 1.4, 0.0, 0.75)) * vanish * mix(0.62, 1.0, cos4) * mix(0.28, 1.0, cardEdge);
                 let cover = 0.55 + vanish * 0.45;
-                color = vec4<f32>(acesToneMap(rgb), clamp(cover * hit.a + graze * 0.15, 0.12, 1.0));
+                // ── Idea: print gloss highlight ─────────────────────────
+                // A glossy print catches the overhead lamp: a Blinn lobe of a
+                // nearby upper-left lamp on the tilted plane normal, scaled by
+                // tilt so an untilted card matches the previous picture. It
+                // sweeps across the card as the card swings (lagging with it).
+                let lampPos = vec3<f32>(-0.35, 0.42, -dist * 0.8);
+                let lampDir = normalize(lampPos - hitPoint);
+                let halfV = normalize(lampDir - rayDir);
+                let nFace = select(planeNormal, -planeNormal, dot(planeNormal, rayDir) > 0.0);
+                let gloss = pow(clamp(dot(nFace, halfV), 0.0, 1.0), 90.0) * clamp(tiltMag, 0.0, 1.0) * 0.35 * cardEdge;
+                let disp = clamp(acesToneMap(rgb) + vec3<f32>(gloss) * vec3<f32>(1.0, 0.97, 0.9), vec3<f32>(0.0), vec3<f32>(1.0));
+                color = vec4<f32>(disp, clamp(cover * hit.a + graze * 0.15, 0.12, 1.0));
                 let texDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, texUV, 0.0).r;
                 depth_val = mix(texDepth, clamp(1.0 / max(t, 0.001) * 0.35, 0.0, 1.0), 0.35);
             }
@@ -164,6 +189,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let pixel = vec2<i32>(global_id.xy);
     textureStore(writeTexture, pixel, color);
-    textureStore(dataTextureA, pixel, color);
+    textureStore(dataTextureA, pixel, vec4<f32>(mouseOffset, clock, -157.5));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth_val, 0.0, 0.0, 0.0));
 }

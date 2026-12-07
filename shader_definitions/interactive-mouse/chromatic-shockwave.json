@@ -2,7 +2,7 @@
   "id": "chromatic-shockwave",
   "name": "Chromatic Shockwave",
   "url": "shaders/chromatic-shockwave.wgsl",
-  "description": "Continuous chromatic ripples emanating from the mouse.",
+  "description": "Continuous chromatic ripples emanating from the mouse. Each crest leaves a short warm post-shock wake that cools in real time, and a knife-edge schlieren shading lights one flank of every ring.",
   "params": [
     {
       "id": "speed",
@@ -41,7 +41,8 @@
     "chromatic-aberration",
     "audio-reactive",
     "click-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",
