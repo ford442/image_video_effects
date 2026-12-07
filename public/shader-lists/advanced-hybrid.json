@@ -128,7 +128,7 @@
     "name": "Alucinate HDR",
     "url": "shaders/alucinate-hdr.wgsl",
     "category": "advanced-hybrid",
-    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp.",
+    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp. Each bar keeps a peak-hold segment lit for a moment before it falls, and the dark segments of the ladder show faintly above the bars.",
     "features": [
       "ai-vj-conductor",
       "music-reactive-glyphs",
@@ -137,7 +137,8 @@
       "meta-visualizer",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "ai-vj",
@@ -7225,7 +7226,7 @@
     "id": "impasto-swirl-bilateral",
     "name": "Impasto Swirl Bilateral",
     "url": "shaders/impasto-swirl-bilateral.wgsl",
-    "description": "Impasto Swirl Bilateral",
+    "description": "Impasto Swirl Bilateral. Raised dots that the swirl drags away slump and level out over a moment, leaving soft troughs, and the wet ink strokes glint on their light-facing flank.",
     "tags": [
       "bilateral-filter",
       "halftone-impasto",
@@ -7236,7 +7237,8 @@
       "bilateral-filter",
       "halftone-impasto",
       "edge-aware",
-      "hue-shift"
+      "hue-shift",
+      "temporal"
     ],
     "params": [
       {

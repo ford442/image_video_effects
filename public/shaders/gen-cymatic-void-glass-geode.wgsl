@@ -2,9 +2,10 @@
 // Cymatic Void-Glass Geode
 // Category: generative
 // Features: audio-reactive, mouse-driven, raymarched, depth-aware
-// Upgraded: 2026-11-10
-// Ideas: Chladni nodal sand-lines on the cymatic surface (§12.2E promote the wave); step-count ambient occlusion (§12.2E)
-// A packing: display RGB in writeTexture (no A write, as HEAD)
+// Upgraded: 2026-11-10, 2026-12-07
+// Ideas: Chladni nodal sand-lines on the cymatic surface (§12.2E promote the wave); step-count ambient occlusion (§12.2E); resonant ring-down (C read: a struck plate keeps ringing — the bass excitation rises at once and rings down over ~0.7 s in real time, driving the cymatic amplitude and the nodal-line glow); agate growth banding (thin concentric chalcedony bands from the orbit trap)
+// A packing: writeTexture = ACES display RGB, alpha 1 (as HEAD). A = state, not colour, uniform over the frame: (ringing excitation E,
+//            0, frame clock = time mod 8 s, tag -97.5 in (-98,-97]); C texel (0,0) is read back. Nothing else reads A. Depth unchanged.
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
@@ -13,6 +14,9 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let v = max(x, vec3<f32>(0.0));
     return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
+
+// Idea 3: the plate's ringing excitation for this frame (set once in main, read by map()).
+var<private> ringE: f32 = 0.0;
 
 const MAX_STEPS = 100;
 const SURF_DIST = 0.001;
@@ -74,8 +78,9 @@ fn map(p: vec3<f32>) -> vec2<f32> { // returns vec2(distance, orbit_trap)
     // Audio reactivity. RESCUE: HEAD read dataTextureC(0,0), which nothing in this
     // file ever writes, so the audio claim was dead. Bass is plasmaBuffer[0].x.
     // The factor is kept moderate so a loud bass cannot overstep the march.
-    let audio_sample = clamp(plasmaBuffer[0].x, 0.0, 1.0);
-    let audio_mod = 1.0 + audio_sample * 0.8;
+    // 2026-12-07: the drive is the plate's RINGING excitation (Idea 3), which follows bass up at
+    // once and rings down; equal to bass while it is steady.
+    let audio_mod = 1.0 + ringE * 0.8;
 
     // Cymatic displacement
     let amp = u.zoom_params.z * 0.1 * audio_mod;   // Amplitude param mod with audio
@@ -133,6 +138,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var uv = (fragCoord - 0.5 * res) / res.y;
     let time = u.config.x;
 
+    // ── Idea 3: resonant ring-down (THE READ) ──────────────────────────
+    // A struck plate does not fall silent when the drive stops: it keeps ringing and decays.
+    // The bass excitation E rises at once with bass and rings down as exp(-dt / 0.7 s) in REAL
+    // time (dt from a frame clock), so a beat keeps the cymatic relief swollen and the nodal
+    // sand-lines lit for a moment after it, instead of snapping flat. E is uniform: every texel
+    // stores the same state and texel (0,0) of C is read back. Zero C / another effect's C (tag
+    // outside (-98,-97]) / a stale clock: E = bass now, exactly HEAD. E <= 1: bounded.
+    let prevRing = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtRing = fract((time - prevRing.b) / 8.0) * 8.0;
+    let ringOk = prevRing.a <= -97.0 && prevRing.a > -98.0 && dtRing <= 0.5;
+    let bassNow = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    ringE = max(bassNow, select(0.0, clamp(prevRing.r, 0.0, 1.0), ringOk) * exp(-dtRing / 0.7));
+
     // Camera setup
     let ro = vec3<f32>(0.0, 0.0, -2.0 + sin(time*0.2)*0.5); // Slight dolly
     let lookat = vec3<f32>(0.0, 0.0, 0.0);
@@ -171,8 +190,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Inner Glow (Veins)
         let glow = exp(-orb * 5.0) * vec3<f32>(0.2, 0.8, 1.0);
 
+        // ── Idea 4: agate growth banding ───────────────────────────────
+        // Geodes fill from the wall inward in concentric chalcedony bands. The orbit trap is
+        // this fractal's distance-to-wall field, so thin bands at fract(orb * 14) tint the glass
+        // milky-white; they soften where the trap varies fast (anti-aliasing by fwidth-free width).
+        let agate = fract(orb * 14.0);
+        let agateBand = smoothstep(0.0, 0.12, agate) * (1.0 - smoothstep(0.12, 0.3, agate));
+
         let ao = aoFive(p, n);
-        col = (diff * 0.2 + iri_color * 0.8) * (1.0 - fresnel * 0.5) * mix(0.35, 1.0, ao)
+        col = (diff * 0.2 + mix(iri_color, vec3<f32>(0.85, 0.82, 0.78), agateBand * 0.35) * 0.8) * (1.0 - fresnel * 0.5) * mix(0.35, 1.0, ao)
             + glow * mix(0.6, 1.0, ao);
 
         // ── Idea 1: Chladni nodal lines ─────────────────────────────────
@@ -190,7 +216,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                           + abs(4.0 / waveR * sin(wavePhase) * sin(waveTheta)), 0.3);
         let nodal = exp(-pow(wave / (waveSlope * 0.035), 2.0))
                   * smoothstep(0.0, 0.3, u.zoom_params.z) * smoothstep(0.05, 0.4, u.zoom_params.y);
-        col += vec3<f32>(0.55, 0.95, 1.0) * nodal * (0.45 + clamp(plasmaBuffer[0].x, 0.0, 1.0) * 0.5);
+        col += vec3<f32>(0.55, 0.95, 1.0) * nodal * (0.45 + ringE * 0.5);
 
         // Subsurface scattering approximation based on step count
         col += vec3<f32>(0.1, 0.05, 0.2) * (steps / f32(MAX_STEPS));
@@ -203,6 +229,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col = pow(max(col, vec3<f32>(0.0)), vec3<f32>(0.4545));
 
     textureStore(writeTexture, vec2<i32>(id.xy), vec4<f32>(acesToneMap(col), 1.0));
+    textureStore(dataTextureA, vec2<i32>(id.xy), vec4<f32>(ringE, 0.0, clockNow, -97.5));
     // Truthful relief depth: the nearer the geode surface, the higher the value.
     textureStore(writeDepthTexture, vec2<i32>(id.xy), vec4<f32>(select(0.0, 1.0 - clamp(d / MAX_DIST, 0.0, 1.0), d < MAX_DIST), 0.0, 0.0, 0.0));
 }

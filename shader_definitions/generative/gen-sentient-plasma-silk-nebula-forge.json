@@ -4,7 +4,7 @@
   "url": "shaders/gen-sentient-plasma-silk-nebula-forge.wgsl",
   "category": "generative",
   "type": "generative",
-  "description": "A hyper-dimensional nebula forge that weaves luminous, reactive threads of plasma silk around a cosmic spindle. Features an ethereal plasma-silk web generated via domain warping and 3D noise.",
+  "description": "A hyper-dimensional nebula forge that weaves luminous, reactive threads of plasma silk around a cosmic spindle. Features an ethereal plasma-silk web generated via domain warping and 3D noise. Where the core glow dims, the ionised gas lingers in a fading violet afterglow, and faint protostars glow in the nebula behind the forge.",
   "features": [
     "organic",
     "cosmic",
@@ -14,7 +14,8 @@
     "3d",
     "audio-reactive",
     "mouse-interactive",
-    "raymarching"
+    "raymarching",
+    "temporal"
   ],
   "tags": [
     "organic",

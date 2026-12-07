@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-11-21, 2026-12-06
-//  Ideas: tangential motion blur along the swirl arc; debris wall at the funnel radius; calm eye; hook echo; updraft shear; suction vortices orbiting the eye wall (Turbulence slider); translation asymmetry (fast side right of a meandering heading). REPAIR: texel-centre uv (the whole pass-through picture was a 2x2 blur); debris / hook spin rates no longer multiply absolute time by the Strength slider
-//  A packing: ACES display RGBA (no C reader)
+//  Upgraded: 2026-10-05, 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: tangential motion blur along the swirl arc; debris wall at the funnel radius; calm eye; hook echo; updraft shear; suction vortices orbiting the eye wall (Turbulence slider); translation asymmetry (fast side right of a meandering heading). REPAIR: texel-centre uv (the whole pass-through picture was a 2x2 blur); debris / hook spin rates no longer multiply absolute time by the Strength slider; debris dust pall (C read: dust the debris wall flings stays aloft and settles in real time, drawn as the held-minus-now deficit); funnel translation lag (C read: the eye eases to the pointer, 0.25 s)
+//  A packing: A = state, not colour: (held debris dust D, eye.x, eye.y, -86 - 0.99*fract(t/8) = band tag + frame clock);
+//             C reads it back (D per texel, eye from texel (0,0)). writeTexture = ACES display RGBA, unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 //  A pixel-level tornado vortex. Each pixel is displaced by a
 //  combined translational + rotational field whose eye tracks the
@@ -71,8 +72,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let turbScale    = mix(1.0, 6.0,  u.zoom_params.z);
     let inwardPull   = mix(0.0, 1.0,  u.zoom_params.w);
 
+    // ── Idea 9: funnel translation lag (C read of texel (0,0)) ───────
+    // A real funnel has mass and ground friction: it cannot jump to the pointer. Every
+    // texel stores the eye it used (A.gb) and a frame clock in A.a (band (-87,-86]); all
+    // texels read texel (0,0), so the eye is one shared state. It eases toward the
+    // pointer with τ 0.25 s in REAL time (dt from the clock). Zero / foreign / stale C
+    // starts the eye at the pointer: no glide on the first frame.
+    let clockF = fract(time / 8.0);
+    let tagNow = -86.0 - 0.99 * clockF;
+    let st0    = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let ok0    = st0.a <= -86.0 && st0.a > -87.0;
+    let dt0    = fract(clockF - (-86.0 - st0.a) / 0.99) * 8.0;
+    let eyeTarget = u.zoom_config.yz;
+    let eyeOk  = ok0 && dt0 <= 0.5 && all(st0.gb >= vec2<f32>(0.0)) && all(st0.gb <= vec2<f32>(1.0));
     // Eye position tracks mouse; distances are aspect-correct (round funnel)
-    let eye = u.zoom_config.yz;
+    let eye = select(eyeTarget, mix(st0.gb, eyeTarget, 1.0 - exp(-dt0 / 0.25)), eyeOk);
     let delta = (uv - eye) * aspectV;
     let dist  = length(delta);
     let angle = atan2(delta.y, delta.x);
@@ -201,6 +215,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let display = aces(max(finalRGB, vec3<f32>(0.0)));
 
+    // ── Idea 8: debris dust pall (THE READ) ──────────────────────────
+    // The debris the wall flings stays aloft as dust after the chunk (or the whole funnel)
+    // has moved on, and settles over about half a second. D = held debris coverage, per
+    // texel, in A.r: D = max(now, D_prev·exp(-dt/0.5 s)) in real time. Only the deficit
+    // (D − now) draws: a pale brown dust veil in display space, after ACES — the spinning
+    // chunks and the hook drag short dust tails, a moving funnel leaves a settling damage
+    // path. A resting wall adds nothing; zero / foreign C (tag outside (-87,-86]) or a
+    // stale clock reads as no dust: frame 1 is HEAD. Gain < 1: bounded.
+    let dustNow = clamp(wall * debrisMask, 0.0, 1.0);
+    let stP     = textureLoad(dataTextureC, coord, 0);
+    let okP     = stP.a <= -86.0 && stP.a > -87.0;
+    let dtP     = fract(clockF - (-86.0 - stP.a) / 0.99) * 8.0;
+    let dustPrev = select(0.0, clamp(stP.r, 0.0, 1.0) * exp(-dtP / 0.5), okP && dtP <= 0.5);
+    let dustHeld = max(dustNow, dustPrev);
+    let dustK    = smoothstep(0.02, 0.45, dustHeld - dustNow);
+    let dLumD    = dot(display, vec3<f32>(0.299, 0.587, 0.114));
+    let dustCol  = vec3<f32>(0.62, 0.53, 0.42) * (0.6 + 0.5 * dLumD);
+    let shown    = mix(display, dustCol, dustK * 0.65);
+
     // Semantic alpha: source coverage plus funnel and debris density
     let alpha = clamp(col.a + profile * 0.2 + wall * debrisMask * 0.15, 0.0, 1.0);
 
@@ -208,8 +241,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let sceneDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, sampleUV, 0.0).r;
     let depth = clamp(sceneDepth + wall * debrisMask * 0.1, 0.0, 1.0);
 
-    let outColor = vec4<f32>(display, alpha);
+    let outColor = vec4<f32>(shown, alpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 1.0));
-    textureStore(dataTextureA, coord, outColor);
+    // A carries the dust + eye state (Ideas 8, 9), not colour: nothing but this shader reads it.
+    textureStore(dataTextureA, coord, vec4<f32>(dustHeld, eye, tagNow));
 }

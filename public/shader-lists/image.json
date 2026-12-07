@@ -2870,7 +2870,7 @@
     "id": "honey-melt",
     "name": "Honey Melt",
     "url": "shaders/honey-melt.wgsl",
-    "description": "A golden hexagonal grid that melts under the mouse.",
+    "description": "A golden hexagonal grid that melts under the mouse. A cell the heat has just left stays runny and re-sets over half a second, its cooling honey clouding with a fine sugar granulation.",
     "params": [
       {
         "id": "scale",
@@ -2904,7 +2904,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3741,7 +3742,7 @@
     "name": "Pixel Tornado",
     "url": "shaders/pixel-tornado.wgsl",
     "category": "image",
-    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall.",
+    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall. The funnel has weight: it trails the pointer instead of jumping, and the dust its debris wall flings hangs in the air and settles, leaving a fading damage path behind a moving storm.",
     "tags": [
       "vortex",
       "tornado",
@@ -3754,7 +3755,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {
