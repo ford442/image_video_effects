@@ -344,8 +344,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // C.a >= 1.5 marks history this shader wrote (A.a = alpha + 2 below): a zero C, another effect's
     // picture (a <= 1) or another sweep shader's negative-tagged A left after a slot switch is rejected.
     let ours = step(1.5, prev.a);
-    let hot = smoothstep(0.12, 0.3, prevL) * inGalaxy * ours;
-    let held = prev.rgb * vec3<f32>(0.992, 0.984, 0.955);
+    let hot = smoothstep(0.15, 0.35, prevL) * inGalaxy * ours;
+    let held = prev.rgb * vec3<f32>(0.975, 0.95, 0.90);
     shown = max(display, mix(display, held, hot));
   }
   let out = vec4<f32>(shown, alpha);
