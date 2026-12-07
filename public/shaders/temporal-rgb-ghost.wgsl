@@ -5,9 +5,10 @@
 //            per-channel-temporal-offset, noise-displacement,
 //            vignette-falloff, chromatic-ghost, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29
-//  Ideas: blue comet-tail integration; motion-gated displacement; fractional G delay; leading red; disagreement fringe; highlight-weighted comet (tube comet-tailing); held-pointer time focus; charge smear along the green displacement; comet-head spark
-//  A packing: display RGBA
+//  Upgraded: 2026-10-30 (prev 2026-10-04), 2026-11-22, 2026-11-29, 2026-12-07
+//  Ideas: blue comet-tail integration; motion-gated displacement; fractional G delay; leading red; disagreement fringe; highlight-weighted comet (tube comet-tailing); held-pointer time focus; charge smear along the green displacement; comet-head spark; target burn-in (a highlight held for seconds burns its shape into the tube target as a slow sensitivity loss that stays as a dark imprint after the highlight moves on, read from dataTextureC); image-orthicon dark halo (a dark ring of redistributed secondary electrons around bright highlights)
+//  A packing: target-burn field (burnCharge 0..1, clock = time mod 64 s, 0, tag -49.5 in (-50,-49]);
+//             writeTexture stays display RGBA (the ring copies writeTexture, not A)
 //  Rescue (2026-11-22): the ring holds this shader's own presented output (BINDING_CONTRACT: "copy
 //         presented color into historyTexture"), so HEAD's G/B gain (blend x luma boost ~ 1.0) and
 //         its whole-picture vignette compounded every frame: a static photo went black with a cyan
@@ -175,7 +176,45 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Current frame for R. Graded once; history layers are previous presented frames.
   let currentLin = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
-  let current = vec4<f32>(acesToneMap(max(currentLin.rgb, vec3<f32>(0.0))), currentLin.a);
+  let currentGraded = acesToneMap(max(currentLin.rgb, vec3<f32>(0.0)));
+  let curL = rgbToLuma(currentGraded);
+
+  // ── Idea 10: target burn-in (the dataTextureC read) ─────────────
+  // A tube target exposed to a highlight for seconds loses sensitivity there; when the
+  // highlight moves on its shape stays as a darker imprint that recovers over seconds —
+  // far longer than the 7-frame ring. burnCharge (this texel, the target is fixed to the
+  // frame) charges toward the live highlight level with τ 1.2 s and discharges with
+  // τ 2.2 s in real time (clock in A.y). A highlight that stays put has charge ≤ its own
+  // level → no change, so a static photo is untouched. Zero / foreign C (tag ≠ -49.5,
+  // dt outside [0,0.5] s) starts from no charge: no fade-in, nothing can latch.
+  // Applied to the camera signal before the ghost composite, so the ring never compounds it.
+  let prevBurn = textureLoad(dataTextureC, coord, 0);
+  let clockNow = fract(time / 64.0) * 64.0;
+  let dtBurn = fract((clockNow - prevBurn.y) / 64.0) * 64.0;
+  let burnOk = abs(prevBurn.w + 49.5) < 0.25 && dtBurn <= 0.5 && prevBurn.x >= 0.0 && prevBurn.x <= 1.0;
+  let hl = smoothstep(0.55, 0.75, curL);
+  let burnPrev = select(0.0, prevBurn.x, burnOk);
+  let tauBurn = select(2.2, 1.2, hl > burnPrev);
+  let burnCharge = clamp(mix(burnPrev, hl, 1.0 - exp(-dtBurn / tauBurn)), 0.0, 1.0);
+  let burnGain = 1.0 - 0.45 * max(burnCharge - hl, 0.0) * zp.z;
+
+  // ── Idea 11: image-orthicon dark halo ───────────────────────────
+  // An image orthicon redistributes secondary electrons around a bright highlight and
+  // draws a dark ring around it. Four live diagonal taps on a ring (aspect-correct, 2.5% of height):
+  // where the ring sees a highlight much brighter than this pixel, darken by up to 25%.
+  // Four diagonal taps; max of raw luma, graded once (ACES is monotonic).
+  var ringRaw = 0.0;
+  let rOff = vec2<f32>(res.y / res.x, 1.0) * 0.0177;
+  for (var k = 0; k < 4; k = k + 1) {
+    let sgn = vec2<f32>(select(-1.0, 1.0, (k & 1) == 0), select(-1.0, 1.0, k < 2));
+    let tuv = clamp(uv + sgn * rOff, vec2<f32>(0.0), vec2<f32>(1.0));
+    ringRaw = max(ringRaw, rgbToLuma(max(textureSampleLevel(readTexture, u_sampler, tuv, 0.0).rgb, vec3<f32>(0.0))));
+  }
+  let ringMax = acesToneMap(vec3<f32>(ringRaw)).x;
+  let halo = smoothstep(0.6, 0.72, ringMax) * smoothstep(0.1, 0.3, ringMax - curL);
+  let haloGain = 1.0 - 0.25 * halo * zp.z;
+
+  let current = vec4<f32>(currentGraded * (burnGain * haloGain), currentLin.a);
   // Idea 2 — motion-gated displacement: only pixels that changed since the newest ring
   // frame wobble, so static areas stay clean and moving edges shimmer.
   let recent = frameAt(uv, historyHead, histDepth, 1u, current);
@@ -268,5 +307,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, coord, finalOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalOut);
+  textureStore(dataTextureA, coord, vec4<f32>(burnCharge, clockNow, 0.0, -49.5));
 }
