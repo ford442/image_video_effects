@@ -15,7 +15,13 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - NOTE: LIST.md/STATE.md also live on each later chunk branch (branched from main); on conflict take the newer copy
 - chunk 2: branch opus/cload-sweep-2 from origin/main acb0cb2 (LIST rows 31–50); forks c2f1–c2f10 launched
 - all chunk-2 forks reported: 18 done, 1 excluded (fractal-image-surf), 1 deferred (gen-quantum-mycelium)
-- next action: chunk-2 coordinator review (timing + review.sh), then gates, PR
+- chunk 2: PR #1787 open (opus/cload-sweep-2) — 18 gated; coordinator review in chunk-2/COORDINATOR_REVIEW.md
+  gates: rg 18/18 ≥1; precommit 18/18; naga-wasm PASS; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11;
+  vitest 238/238 (2215); typecheck 0; lint 0 err / 100 warn; build OK; timing ≤1.29 except neuro-lace ~1.3 (1.28–1.35)
+- LESSON (chunk 2): reprojected / long holds smear at the harness's 10 fps step — always run the NOFB-isolated read at
+  BOTH 60 fps (tEnd 0.66) and 10 fps (tEnd 4.0) steps; holds ≥0.98/frame are too long; keep the trace out of A when a
+  brightness gate compares C with the current frame (crystal-refraction / neuro-lace pattern)
+- next action: chunk 3 (LIST rows 51–70) from fresh origin/main as opus/cload-sweep-3
 
 ## Chunk 1 per-file status
 | file | fork | status |
