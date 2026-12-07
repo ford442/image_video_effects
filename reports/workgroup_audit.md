@@ -1,6 +1,6 @@
 # Workgroup size audit
 
-Generated: 2026-12-07T07:18:41.358928+00:00
+Generated: 2026-12-07T08:17:24.934468+00:00
 
 Prefer explicit @workgroup_size(x, y, 1) with x*y*z <= 256. 8×8=64 aligns with warp/wavefront width; 16×16=256 is the portable upper bound.
 

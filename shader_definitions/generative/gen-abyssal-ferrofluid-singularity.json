@@ -3,11 +3,13 @@
   "name": "Abyssal Ferrofluid Singularity",
   "url": "shaders/gen-abyssal-ferrofluid-singularity.wgsl",
   "category": "generative",
+  "description": "Retreating spikes leave a thin wet film that glints and drains away, and the spikes stay raised briefly after a bass kick before relaxing.",
   "tags": ["ferrofluid", "magnetic", "singularity", "metallic", "iridescent", "dark"],
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

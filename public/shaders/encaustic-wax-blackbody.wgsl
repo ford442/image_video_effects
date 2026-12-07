@@ -3,9 +3,10 @@
 //  Category: advanced-hybrid
 //  Features: encaustic-wax, blackbody-radiation, HDR, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: cooling skin on waxDetail; iron/brush ridges along height tangent; fused layer terraces with lit step risers; melt-front meniscus rim that glows by blackbody; wax bloom; gravity drips
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: cooling skin on waxDetail; iron/brush ridges along height tangent; fused layer terraces with lit step risers; melt-front meniscus rim that glows by blackbody; wax bloom; gravity drips; residual-heat melt wake (dataTextureC); re-solidification crust front
+//  A packing: STATE (not colour) — r = held melt heat 0..1, g = frame clock (time mod 8 s),
+//             b = 0, a = validity tag in (-107,-106]; read back from dataTextureC per texel
 // ═══════════════════════════════════════════════════════════════════
 //  Combines physical encaustic wax simulation with blackbody thermal
 //  radiation coloring. Wax thickness maps to temperature — thick
@@ -194,8 +195,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     wax_alpha = clamp(wax_alpha + ridge * 0.08 + riser * 0.04 + meniscus * 0.1 + mids * 0.03, 0.0, 1.0);
 
-    textureStore(writeTexture, global_id.xy, vec4<f32>(finalColor, wax_alpha));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, wax_alpha));
+    // ── Idea 7: residual-heat melt wake (the dataTextureC read) ──
+    // Wax the pool (or a drip) has just left does not freeze at once: it stays molten and
+    // cools in real time. A holds the melt heat per texel; this frame's heat is
+    // max(now, held·exp(-dt/τ)), τ = 0.45 s. Only the deficit (held − now) — wax still
+    // hot behind the moving pool — glows, by blackbody, after ACES and on writeTexture only.
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = time - floor(time / 8.0) * 8.0;
+    let dtHeat = fract((clock - prevS.g) / 8.0) * 8.0;
+    let heatValid = prevS.a > -107.0 && prevS.a <= -106.0 && dtHeat <= 0.5;
+    let heatNow = clamp(meltFactor, 0.0, 1.0);
+    let heldHeat = select(heatNow, max(heatNow, clamp(prevS.r, 0.0, 1.0) * exp(-dtHeat / 0.45)), heatValid);
+    let residual = max(heldHeat - heatNow, 0.0);
+    let emberT = 1200.0 + residual * 4800.0;
+    let ember = toneMapACES(blackbodyColor(emberT) * thermalIntensity * 2.5);
+    var shown = clamp(finalColor + ember * residual, vec3<f32>(0.0), vec3<f32>(1.0));
+    // ── Idea 8: re-solidification crust front ──
+    // As the wake cools through the freezing band its surface skins over: a thin pale
+    // matte line that walks inward behind the pool as the wax sets.
+    let crust = smoothstep(0.06, 0.12, residual) * (1.0 - smoothstep(0.12, 0.2, residual));
+    shown = mix(shown, vec3<f32>(0.92, 0.88, 0.8), crust * 0.3);
+
+    textureStore(writeTexture, global_id.xy, vec4<f32>(shown, wax_alpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(heldHeat, clock, 0.0, -106.5));
 
     let depth = textureLoad(readDepthTexture, coord, 0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));

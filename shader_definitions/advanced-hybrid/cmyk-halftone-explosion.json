@@ -2,13 +2,14 @@
   "id": "cmyk-halftone-explosion",
   "name": "CMYK Halftone Explosion",
   "url": "shaders/cmyk-halftone-explosion.wgsl",
-  "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock.",
+  "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock. Moving plates leave a brief wet-ink double impression, and solid ink prints with a slow mottle.",
   "features": [
     "mouse-driven",
     "chromatic",
     "prism",
     "print-simulation",
     "upgraded-rgba",
+    "temporal",
     "audio-reactive"
   ],
   "params": [

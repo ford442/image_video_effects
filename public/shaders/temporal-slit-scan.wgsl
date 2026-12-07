@@ -3,9 +3,13 @@
 //  Category: post-processing
 //  Features: mouse-driven, audio-reactive, temporal, history-ring, upgraded-rgba
 //  Complexity: Low
-//  Upgraded: 2026-07-30, 2026-09-21, 2026-11-01
-//  Ideas: sub-frame layer interpolation; slit exposure integration; highlight reciprocity; spatial slit width
-//  A packing: ACES display RGBA (history ring is binding 13; C is unread)
+//  Upgraded: 2026-07-30, 2026-09-21, 2026-11-01, 2026-12-07
+//  Ideas: sub-frame layer interpolation; slit exposure integration; highlight reciprocity; spatial slit width; long-exposure light trails (dataTextureC); Harris-shutter channel stagger
+//  Rescue: the ring holds this effect's OWN past output (frame.ts copies writeTex into layer head), so columns older than ~2 frames
+//          never saw the live input: on a real 8-layer ring the far 2/3 stayed black (zero ring) or froze, and history was re-ACESed
+//          every lap. Ring taps are now display colour mixed with aces(current) in display space, with a leaky refresh.
+//  A packing: rgb = held highlight excess (light-trail state, 0..1), a = clock tag in (-118,-117] (writeTexture keeps ACES display
+//             RGBA + HEAD's alpha; C = previous A, read at the same texel)
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -77,6 +81,14 @@ fn frameAtAge(uv: vec2<f32>, head: u32, depth: u32, age: f32, current: vec4<f32>
   let c1 = frameAt(uv, head, depth, u32(a0) + 1u, current);
   return mix(c0, c1, age - a0);
 }
+// Rescue: per-frame share of the live input leaked into every aged column (the ring recursion's refresh).
+const SLIT_LEAK: f32     = 0.35;
+// Idea 5 tuning: display knee for "highlight", real-time trail lifetime, trail gain.
+const TRAIL_KNEE: f32    = 0.55;
+const TRAIL_TAU: f32     = 0.35;
+const TRAIL_GAIN: f32    = 0.8;
+// Idea 6: how far the red/blue weights lean to the younger/older exposure tap.
+const HARRIS_LEAN: f32   = 0.15;
 const TEAR_FRAMES: f32   = 3.0;  // extra history depth a click tear can reach
 const TEAR_RADIUS: f32   = 0.35; // uv-space radius of a click tear
 const TEAR_DECAY: f32    = 1.5;  // seconds a tear stays alive
@@ -157,7 +169,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ageF = clamp(offsetF, 0.0, maxAge);
 
   let historyHead = u32(extraBuffer[4]);
-  let current = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let currentRaw = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  // Rescue: ring layers are past DISPLAY output, so age 0 must be display too (no second ACES lap on history).
+  let current = vec4<f32>(aces(max(currentRaw.rgb, vec3<f32>(0.0))), currentRaw.a);
 
   // ── Idea 2: slit exposure integration ──────────────────────────────
   // A real slit-scan camera integrates light for as long as the slit is
@@ -172,23 +186,53 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let centerAge = frameAtAge(uv, historyHead, histDepth, ageF, current);
   let centerLuma = dot(centerAge.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
   let shutter = (0.35 + spread * 0.9) * smoothstep(0.0, 1.0, ageF) * (1.0 + clamp(centerLuma, 0.0, 1.5) * 0.85);
-  var scanColor = frameAtAge(uv, historyHead, histDepth, clamp(ageF - shutter, 0.0, maxAge), current) * 0.25
-                + centerAge * 0.5
-                + frameAtAge(uv, historyHead, histDepth, clamp(ageF + shutter, 0.0, maxAge), current) * 0.25;
+  let tapYoung = frameAtAge(uv, historyHead, histDepth, clamp(ageF - shutter, 0.0, maxAge), current);
+  let tapOld   = frameAtAge(uv, historyHead, histDepth, clamp(ageF + shutter, 0.0, maxAge), current);
+  // ── Idea 6: Harris-shutter channel stagger ───────────────────────
+  // A Harris shutter exposes red, green and blue at different moments: a
+  // still subject stays neutral, a moving one splits into colour fringes.
+  // Red leans to the younger exposure tap, blue to the older one (the
+  // weights still sum to 1 per channel, so static content is untouched).
+  let wYoung = vec3<f32>(0.25 + HARRIS_LEAN, 0.25, 0.25 - HARRIS_LEAN);
+  let wOld   = vec3<f32>(0.25 - HARRIS_LEAN, 0.25, 0.25 + HARRIS_LEAN);
+  var scanColor = vec4<f32>(tapYoung.rgb * wYoung + centerAge.rgb * 0.5 + tapOld.rgb * wOld,
+                            tapYoung.a * 0.25 + centerAge.a * 0.5 + tapOld.a * 0.25);
   // ── Idea 4: spatial slit width ───────────────────────────────────
   // Temporal Spread is also a physical slit: the neighbor column shares
   // a little of this age. Spread 0 leaves the columns independent.
   let axisStep = select(vec2<f32>(1.0 / max(res.x, 1.0), 0.0), vec2<f32>(0.0, 1.0 / max(res.y, 1.0)), useVertical);
   let neighborAge = frameAtAge(clamp(uv + axisStep, vec2<f32>(0.0), vec2<f32>(1.0)), historyHead, histDepth, ageF, current);
   scanColor = mix(scanColor, neighborAge, spread * 0.12);
+  // Rescue: leaky refresh. Each aged column takes SLIT_LEAK of the live frame, so the ring recursion
+  // (age a reads output that itself read age a) converges to the input on still content and keeps
+  // decaying echoes of motion, instead of freezing / staying black. Zero at the live pivot.
+  scanColor = mix(scanColor, current, SLIT_LEAK * smoothstep(0.0, 1.0, ageF));
 
   let output = mix(scanColor, current, origBlend);
   let slitDiff = length(scanColor.rgb - current.rgb);
   // Tears flash slightly in alpha so a fresh click reads as a time-rift
   let alpha = clamp(slitDiff * 3.0 + (1.0 - origBlend) * 0.5 + bass * 0.2 + tear * 0.15, 0.0, 1.0);
-  let finalOut = vec4<f32>(aces(max(output.rgb, vec3<f32>(0.0))), alpha);
+  let disp = clamp(output.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+
+  // ── Idea 5: long-exposure light trails (dataTextureC) ──────────────
+  // An open slit drags every moving light into a streak that outlives the
+  // ring's 7 frames. A holds the highlight excess above the display knee,
+  // held with a real-time exp(-dt/TAU) decay; only the deficit (held - now)
+  // is drawn, so a still highlight adds nothing and nothing can smear.
+  // A.a carries the clock in this shader's own tag band (-118,-117]; a
+  // foreign or stale C (dt > 0.5 s) is ignored.
+  let clock = u.config.x - floor(u.config.x / 8.0) * 8.0;
+  let hl = max(disp - vec3<f32>(TRAIL_KNEE), vec3<f32>(0.0)) / (1.0 - TRAIL_KNEE);
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let tagOk = prevC.a <= -117.0 && prevC.a > -118.0;
+  let prevClock = (-117.0 - prevC.a) / 0.999 * 8.0;
+  let dtC = fract((clock - prevClock) / 8.0) * 8.0;
+  let keep = select(0.0, exp(-dtC / TRAIL_TAU), tagOk && dtC <= 0.5);
+  let held = max(hl, clamp(prevC.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * keep);
+  let trail = (held - hl) * (1.0 - TRAIL_KNEE) * TRAIL_GAIN;
+  let finalOut = vec4<f32>(min(disp + trail, vec3<f32>(1.0)), alpha);
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, finalOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalOut);
+  textureStore(dataTextureA, coord, vec4<f32>(held, -117.0 - clock / 8.0 * 0.999));
 }

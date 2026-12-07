@@ -3,15 +3,21 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-11-19, 2026-12-06
-//  Ideas: torn-paper curl; fiber pull; void parallax; charred inner lip and ash lip; fiber bridges across the void
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-23, 2026-11-19, 2026-12-06, 2026-12-07
+//  Ideas: torn-paper curl; fiber pull; void parallax; charred inner lip and ash lip; fiber bridges across the void; ember wake; scorch trail
+//  A packing: STATE (read back as dataTextureC): r = held burn heat, g = frame clock (time mod 8 s), b = held scorch,
+//             a = tag in (-114,-113]. writeTexture keeps ACES display RGB + torn alpha
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
+// Ember wake / scorch trail (Ideas 6-7): real-time fade constants (s), A.a validity tag, frame-clock period (s).
+const EMBER_TAU: f32 = 0.35;
+const SCORCH_TAU: f32 = 1.6;
+const WAKE_TAG: f32 = -113.5;
+const CLOCK_P: f32 = 8.0;
 
 fn hash21(p: vec2<f32>) -> f32 {
     let h = dot(p, vec2<f32>(127.1, 311.7));
@@ -189,9 +195,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(baseA * 0.4 + voidMask * 0.4 + borderMask * 0.6 + edgeProx * 0.3 + bass * 0.1 + bridge * 0.25 + charLip * 0.15, 0.0, 1.0);
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-    let display = aces(finalRGB);
+    var display = aces(finalRGB);
+
+    // ── Idea 6: ember wake. The burning border is hot paper: its coverage is held in A and cools in real time, so
+    // where the tear has moved on (pointer, writhing rim, click rifts) the paper it left keeps glowing and cools from
+    // the burn's own orange to dark red. Only the deficit (held − now) is drawn, after ACES, outside the hole: a
+    // still rim draws nothing. History counts only if C carries this shader's tag and a clock ≤ 0.5 s old.
+    // Held from a soft band a little wider than the burn border, so a fast pointer still leaves a continuous wake.
+    let rimNear = abs(dist - currentRadius);
+    let heatNow = clamp(max(borderMask, 1.0 - smoothstep(0.0, borderWidth * 2.0 + 0.02, rimNear)) * (1.0 - voidMask), 0.0, 1.0);
+    let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0);
+    let clockNow = time - floor(time / CLOCK_P) * CLOCK_P;
+    let dtW = fract((clockNow - prevC.g) / CLOCK_P) * CLOCK_P;
+    let validW = abs(prevC.a - WAKE_TAG) <= 0.5 && dtW > 0.0 && dtW <= 0.5;
+    let heat = max(heatNow, select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtW / EMBER_TAU), validW));
+    let ember = (heat - heatNow) * (1.0 - voidMask);
+    // ── Idea 7: scorch trail. A slower held scorch browns the photo where the burn edge passed, then fades fully.
+    let scorchNow = (1.0 - smoothstep(0.0, borderWidth * 3.0 + 0.035, rimNear)) * (1.0 - voidMask) * 0.8;
+    let scorch = max(scorchNow, select(0.0, clamp(prevC.b, 0.0, 1.0) * exp(-dtW / SCORCH_TAU), validW));
+    let scorchMark = (scorch - scorchNow) * (1.0 - voidMask) * (1.0 - borderMask);
+    display = mix(display, display * vec3<f32>(0.45, 0.33, 0.22), clamp(scorchMark, 0.0, 1.0) * 0.4);
+    let emberCol = mix(vec3<f32>(0.45, 0.05, 0.01), vec3<f32>(1.0, 0.55, 0.15), ember * ember) * (0.8 + sectorTreble * 0.4);
+    display = clamp(display + emberCol * ember * (1.0 - display), vec3<f32>(0.0), vec3<f32>(1.0));
 
     textureStore(writeTexture, coord, vec4<f32>(display, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(display, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(heat, clockNow, scorch, WAKE_TAG));
 }

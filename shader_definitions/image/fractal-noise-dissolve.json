@@ -2,7 +2,7 @@
   "id": "fractal-noise-dissolve",
   "name": "Fractal Noise Dissolve",
   "url": "shaders/fractal-noise-dissolve.wgsl",
-  "description": "Dissolves the image into fractal noise around the mouse.",
+  "description": "Dissolves the image into fractal noise around the mouse. Paper the front has left keeps smouldering as a cooling charred wake, and soot from the flame edge rises up the unburnt paper.",
   "params": [
     {
       "id": "scale",
@@ -38,7 +38,8 @@
     "audio-reactive",
     "click-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",
