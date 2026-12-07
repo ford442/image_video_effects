@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
-//  Ideas: torsion-shaft filaments threading the stacked gear volumes; flyball-governor flare spokes pulsing at high kinetic speed; amber-past temporal depth haze; time-dilation lens ring; gear-oil bead at the torus/octahedron neck; ruby pivots on the octahedron vertices; jewel setting cups; hairspring coils
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: torsion-shaft filaments threading the stacked gear volumes; flyball-governor flare spokes pulsing at high kinetic speed; amber-past temporal depth haze; time-dilation lens ring; gear-oil bead at the torus/octahedron neck; ruby pivots on the octahedron vertices; jewel setting cups; hairspring coils; pallet-strike afterglow (struck steel cools red, C read); perlage graining on the plates
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(strike heat) − 1e-4 (C.a < 0 marks own history;
+//             writeTexture alpha unchanged)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Complexity, .y = Warp Strength, .z = Iridescence, .w = Kinetic Speed
@@ -58,6 +59,7 @@ var<private> g_oil: f32;
 var<private> g_jewel: f32;
 var<private> g_cup: f32;
 var<private> g_spring: f32;
+var<private> g_plate: vec3<f32>; // Idea 10: layer-local position of the last gear layer (perlage)
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51;
@@ -163,6 +165,7 @@ fn map(p: vec3<f32>) -> vec3<f32> {
         g_spring = max(g_spring, spring * exp(-abs(step_d) * 5.0));
 
         orbit_trap = min(orbit_trap, length(pos));
+        g_plate = pos;
     }
 
     return vec3<f32>(d, orbit_trap, escapement_trap);
@@ -213,6 +216,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var jewelAcc = 0.0;
     var cupAcc = 0.0;
     var springAcc = 0.0;
+    var plateHit = vec3<f32>(0.0);
     let audio = plasmaBuffer[0].xyz;
 
     let iridescence = u.zoom_params.z;
@@ -243,6 +247,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 jewelHit = select(0.0, g_jewel, onSurf);
                 cupHit = select(0.0, g_cup, onSurf);
                 springHit = select(0.0, g_spring, onSurf);
+                plateHit = g_plate;
                 break;
             }
         }
@@ -267,8 +272,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
             let base_col = palette(m * 2.0 + t, pal_a, pal_b, pal_c, pal_d);
 
+            // ── Idea 10 (2026-12-07): perlage. Watch plates are finished with overlapping circular
+            // graining (spots of radial brushing laid in a staggered grid). Object-locked: the pattern is
+            // taken from this gear layer's own coordinates (plane xz), so it turns with the metal.
+            let pq = plateHit.xz / 0.085;
+            let pa = fract(pq) - 0.5;
+            let pb = fract(pq + vec2<f32>(0.5, 0.25)) - 0.5;
+            let pr = min(length(pa), length(pb)); // the later spot overlaps the earlier one
+            let perlage = 1.0 + 0.16 * cos(pr * 44.0) * (1.0 - smoothstep(0.35, 0.6, pr));
             // Wash trim: rim and orbit-trap glow were added at full weight (meanL 0.8).
-            let final_val = base_col * diff + fresnel * iridescence * 0.45;
+            let final_val = base_col * diff * perlage + fresnel * iridescence * 0.45;
             channel_col = final_val[i];
 
             // Idea 3: torsion-shaft filaments wrap through the stacked mechanisms.
@@ -304,6 +317,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 
     col += vec3<f32>(1.0, 0.42 + audio.y * 0.08, 0.08) * escapement_glow * 0.25;
+
+    // ── Idea 9 (2026-12-07): pallet-strike afterglow (THE C READ). Each pallet-and-tooth contact flashes
+    // (the escapement glow above); the struck steel stays hot a moment and cools from amber to dull red.
+    // The strike heat is a scalar kept in A.a (−heat − 1e-4; C.a < 0 = this shader's own history, so a zero
+    // C or another effect's picture holds no heat). heat = max(contact now, 0.9 × last frame's heat): a
+    // geometric decay (bounded, ~10 frames), never more than a contact can give. Only the heat the current
+    // contact no longer explains is drawn, before ACES like the flash, cooler as it fades.
+    let prevC = textureLoad(dataTextureC, clamp(coords, vec2<i32>(0), vec2<i32>(dimensions) - vec2<i32>(1)), 0);
+    let prevHeat = select(0.0, clamp(-prevC.a - 1e-4, 0.0, 1.0), prevC.a < 0.0);
+    let strikeNow = clamp(escapement_glow, 0.0, 1.0);
+    let heat = max(strikeNow, prevHeat * 0.9);
+    let ember = max(heat - strikeNow, 0.0);
+    let emberCol = mix(vec3<f32>(0.85, 0.10, 0.03), vec3<f32>(1.0, 0.42, 0.08), saturate(heat * 1.6));
+    col += emberCol * ember * (0.45 + audio.z * 0.15);
     // Oil darkens the neck; a thin green specular sits on the bead.
     col = mix(col, col * vec3<f32>(0.28, 0.36, 0.16), clamp(oilAcc, 0.0, 1.0) * 0.85);
     col = col + vec3<f32>(0.12, 0.2, 0.08) * oilAcc * 0.35;
@@ -330,6 +357,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let outDepth = select(source_depth, clamp(1.0 - nearest_depth / MAX_DIST, 0.0, 1.0), nearest_depth < MAX_DIST);
 
     textureStore(writeTexture, coords, outColor);
-    textureStore(dataTextureA, coords, outColor);
+    textureStore(dataTextureA, coords, vec4<f32>(outColor.rgb, -heat - 1e-4));
     textureStore(writeDepthTexture, coords, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
 }

@@ -44,8 +44,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 |---|---|---|
 | gen-neon-lotus.wgsl | f1 | forked |
 | gen-quantum-resonance-lattice.wgsl | f1 | forked |
-| hyb-chromatic-circuit.wgsl | f2 | forked |
-| gen-chrono-kinetic-fractal-engine.wgsl | f2 | forked |
+| hyb-chromatic-circuit.wgsl | f2 | fork done (RC discharge tail, charge in A.a<0; thermal-relief spokes) — awaiting coord review |
+| gen-chrono-kinetic-fractal-engine.wgsl | f2 | fork done (pallet-strike afterglow, heat in A.a<0; perlage) — awaiting coord review; HEAD flat-pink camera-in-geometry at t≈3.9 (open call) |
 | tensor-flow-sculpting.wgsl | f3 | forked |
 | spec-quaternion-julia.wgsl | f3 | forked |
 | crystal-illuminator.wgsl | f4 | forked |
