@@ -84,3 +84,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 12: f9 pair committed (interactive-ripple, cross-spec-alpha-spectral-bloom) — coordinator-checked fork report; interactive-ripple re-time; full review pending rest.sh
 - chunk 12: f4 pair committed (conv-guided-filter-depth, parallax-shift) — coordinator-checked fork report; full review pending rest.sh
 - chunk 12: f2 pair committed (pp-bloom, chroma-threads-gabor) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f5 pair committed (origami-fold, fractal-noise-dissolve-nlm) — all 20 chunk-12 files in; coordinator review next
