@@ -5192,7 +5192,7 @@
     "id": "light-leaks",
     "name": "Light Leaks",
     "url": "shaders/light-leaks.wgsl",
-    "description": "Simulates film light leaks. Move the mouse to choose which frame edge the rebate leak comes from.",
+    "description": "Simulates film light leaks. Move the mouse to choose which frame edge the rebate leak comes from. Leaks that move on leave a fading red emulsion fog, and the rebate streak enters through soft sprocket-hole beads.",
     "params": [
       {
         "id": "intensity",
@@ -5227,7 +5227,8 @@
       "mouse-driven",
       "overlay",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -7698,7 +7699,7 @@
     "id": "neon-flashlight",
     "name": "Neon Flashlight",
     "url": "shaders/neon-flashlight.wgsl",
-    "description": "A neon beam at the pointer that lights the photo and traces edges, with an umbra, a penumbra, and a specular catch. The core falls off as inverse-square and desaturates toward white; the rim keeps the neon hue.",
+    "description": "A neon beam at the pointer that lights the photo and traces edges, with an umbra, a penumbra, and a specular catch. The core falls off as inverse-square and desaturates toward white; the rim keeps the neon hue. Edges the beam has lit keep a glow-in-the-dark charge, so a moving beam leaves a green afterglow that fades toward blue.",
     "params": [
       {
         "id": "radius",
@@ -7738,7 +7739,8 @@
       "held-pointer",
       "click-reactive",
       "psychedelic-color",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -10014,7 +10016,7 @@
     "id": "rainbow-vector-field",
     "name": "Rainbow Vector Field (Pass 1)",
     "url": "shaders/rainbow-vector-field.wgsl",
-    "description": "Generates a base rainbow pattern and computes a displacement field (stored to depth) for a follow-up prismatic feedback pass.",
+    "description": "Generates a base rainbow pattern and computes a displacement field (stored to depth) for a follow-up prismatic feedback pass. Each travelling ring crest leaves a short phosphor wake that cools from white back to the hue, and flashes a glint where it crosses a spoke.",
     "params": [
       {
         "id": "frequency",
@@ -10050,7 +10052,8 @@
       "mouse-driven",
       "color",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -12413,7 +12416,7 @@
     "id": "venetian-blinds",
     "name": "Venetian Blinds",
     "url": "shaders/venetian-blinds.wgsl",
-    "description": "Interactive venetian blinds effect. Mouse Y controls the openness of the slats.",
+    "description": "Interactive venetian blinds effect. Mouse Y controls the openness of the slats. Tilting now cascades down the ladder tape from the top slat, each slat lagging a little more and catching the light on its tilted face.",
     "params": [
       {
         "id": "density",
@@ -12447,7 +12450,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
