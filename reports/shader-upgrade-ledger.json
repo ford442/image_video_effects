@@ -17523,7 +17523,7 @@
       ]
     },
     "vhs-chroma-bleed": {
-      "hash": "dbe89a5dd5ede085",
+      "hash": "51d5be0213879878",
       "history": [
         {
           "event": "upgraded",
@@ -17548,6 +17548,14 @@
           "prev_hash": "c76c9accb0ca5fa3",
           "commit": "27af9e7",
           "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:18:06.486Z",
+          "hash": "51d5be0213879878",
+          "prev_hash": "dbe89a5dd5ede085",
+          "commit": "d87f0cc",
+          "note": "2026-12-07 opus/cload-sweep-1 — coordinator trim (luma-streak taps 4→2, cost cap)"
         }
       ]
     },

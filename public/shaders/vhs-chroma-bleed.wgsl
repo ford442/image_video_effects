@@ -266,15 +266,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea 10: luma streaking after highlights ──
     // FM luma on tape has a weak low-frequency response (the DC-restore clamp has a time
     // constant), so after a bright object the rest of the line sags dark, and after a dark
-    // one it floats light. Exponentially weighted luma 3..24 px to the LEFT is the line's
+    // one it floats light. Exponentially weighted luma 5..15 px to the LEFT is the line's
     // recent mean; the tail is the difference from the local source luma. Chroma Shift
     // (RF loading, with bass) deepens it.
     let yHere = rgbToYcc(gSample.rgb).x;
     var lfSum = 0.0;
     var lfW = 0.0;
-    for (var k = 0; k < 4; k = k + 1) {
-        let back = 3.0 * exp2(f32(k)) * texel.x;
-        let w = exp(-f32(k) * 0.45);
+    // two taps (5 and 15 px back) carry the same exponential line mean as a denser kernel at half the fetches
+    for (var k = 0; k < 2; k = k + 1) {
+        let back = 5.0 * (1.0 + 2.0 * f32(k)) * texel.x;
+        let w = exp(-f32(k) * 0.9);
         let tapY = rgbToYcc(textureSampleLevel(readTexture, u_sampler, clamp(gOff - vec2<f32>(back, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb).x;
         lfSum += tapY * w;
         lfW += w;

@@ -1,6 +1,6 @@
 # Catalog drift audit
 
-Generated: 2026-12-07T02:15:29.541929+00:00
+Generated: 2026-12-07T02:18:30.043734+00:00
 
 Source of truth: `shader_definitions/** (id + url path)`
 Lists regenerated this run: True

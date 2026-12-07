@@ -22,7 +22,7 @@ audio 1,1,1 + pointer down (no NaN in any file, no runaway), plus extra 60 fps-s
 | soft-vignette-bloom | highlight lag comet tails (near-clip history, max) | veiling glare (shadow lift from whole-frame light) | — | PASS (still photo: read is a no-op; glare lifts the black corners to ~0.01 linear — open call 5) |
 | crystalline-shatter | fractoluminescent afterglow of crack light (cools blue) | Hertzian cone crack ring | — | PASS |
 | gen-magnetic-storm | westward-surge afterglow (aurora-hue gated, per-channel lag) | transpolar theta arc | — | PASS (afterglow weak at defaults 0.4 %, 1.6 % with Flow/Storm/audio) |
-| vhs-chroma-bleed | recursive chroma noise reducer (CbCr-only recursion, motion-masked) | luma streaking after highlights | — | PASS (timing at the 1.30× cap on a 5 ms shader — see table) |
+| vhs-chroma-bleed | recursive chroma noise reducer (CbCr-only recursion, motion-masked) | luma streaking after highlights | — | PASS after coordinator trim (was 1.32–1.36× at 384²) |
 | gen-fractal-neuro-mycelium-lattice | looming spike afterglow (C pulled toward the flight centre) | volley field-potential haze | — | PASS (salmon shards in the 0.1 s-step render are harness step; at 60 fps step only thin streaks) |
 | tornado-vortex | lofted-debris wake (C read below = updraft) | wall-cloud base | coordinator strengthened the read (see below) | PASS (weak, honest: 0.2 % px defaults, 1.1 % at Debris 1) |
 | neural-raymarcher-gabor | axonal calcium tail (trace in A.a < 0, conducting contours only) | integrate-and-fire somata (4 C taps) | — | PASS (A.a now carries −trace−1e-4; writeTexture alpha unchanged — open call 6) |
@@ -33,6 +33,8 @@ audio 1,1,1 + pointer down (no NaN in any file, no runaway), plus extra 60 fps-s
 | spec-cooperative-edge-linking | event-camera contour events (C read as the edge field: on = warm, off = cool ghost) | junction nodes | — | PASS (still photo: 0 % — fires only when contours move) |
 
 ### Coordinator changes on top of the forks
+- **vhs-chroma-bleed**: over the 1.3× cap at 384² (1.32–1.36×). Luma-streak line mean cut from 4 taps (3..24 px) to 2 (5, 15 px):
+  1.17–1.20×; picture vs the fork version 0.4 % px > 4/255.
 - **tornado-vortex**: the fork's wake moved 0.1 % px at defaults (dust only marginally warm: r−b ≤ 0.1). Widened the warm gate to the
   dust's real colour, updraft step ~1.5 rows/frame (two rows averaged — a whole-row step combed into interlace stripes), ±1-texel
   swirl sway, height-tapered feathered region (the hard box gave cut-out edges), and a **lead gate** (history > 0.08–0.16 luma above
@@ -56,7 +58,7 @@ audio 1,1,1 + pointer down (no NaN in any file, no runaway), plus extra 60 fps-s
 | soft-vignette-bloom | 1.02 | 0.97 |
 | crystalline-shatter | 1.07 | 0.99 |
 | gen-magnetic-storm | 1.07 | 1.00 |
-| vhs-chroma-bleed | 1.30 | 1.01 |
+| vhs-chroma-bleed | 1.30 at 256² → 1.32–1.36 at 384² (over cap) → **1.17–1.20 at 384² after coordinator trim** | 1.00–1.01 |
 | gen-fractal-neuro-mycelium-lattice | 0.99 | 1.02 |
 | tornado-vortex | 1.10 (after coord fix; fork version 1.07) | 1.02 |
 | neural-raymarcher-gabor | 1.02 | 1.03 |
