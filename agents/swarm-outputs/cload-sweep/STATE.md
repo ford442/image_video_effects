@@ -21,8 +21,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | fabric-zipper.wgsl | f1 | forked (retry) |
 | complex-exponent-warp.wgsl | f2 | fork done (echo of iterated map; phase hue) — awaiting coord review |
 | gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | fork done (sweep phosphor; tip glow) — awaiting coord review |
-| gen-photonic-crystal-brain.wgsl | f3 | forked (relaunch) |
-| gen-crystalline-nebula-weaver-forge.wgsl | f3 | forked (relaunch) |
+| gen-photonic-crystal-brain.wgsl | f3 | fork done (persistent-phosphor afterglow streaks, flight-reprojected; nodal regeneration flash) — awaiting coord review + re-time |
+| gen-crystalline-nebula-weaver-forge.wgsl | f3 | fork done (thermoluminescent afterglow; Bok-globule dust) — awaiting coord review |
 | gen-astral-plasma-accretion-forge.wgsl | f4 | forked (relaunch) |
 | gen-stellar-plasma-ouroboros.wgsl | f4 | forked (relaunch) |
 | soft-vignette-bloom.wgsl | f5 | fork done (highlight lag; veiling glare) — awaiting coord review |
