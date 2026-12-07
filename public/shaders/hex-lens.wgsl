@@ -6,9 +6,10 @@
 //  Complexity: Very High
 //  Chunks From: hex-lens
 //  Created: 2026-05-30
-//  Upgraded: 2026-11-01
-//  Ideas: dome-lenslet Snell refraction with Cauchy n(lambda)=A+B/lambda^2 per channel (fringes grow toward each cell rim); lenslet irradiance (focal hot-spot + cos^4 rim falloff)
-//  A packing: raw fields (influence, hexMask, rim+bokeh, alpha) — HEAD; display RGB is ACES + premultiplied
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: dome-lenslet Snell refraction with Cauchy n(lambda)=A+B/lambda^2 per channel (fringes grow toward each cell rim); lenslet irradiance (focal hot-spot + cos^4 rim falloff); viscoelastic lenslet relaxation (C read: the pointer's bulge is held per cell and sinks back after the pointer leaves); Shack-Hartmann spot field (each lenslet's focal spot shifted by the photo's local gradient)
+//  A packing: raw fields (held influence, hexMask, rim+bokeh, -46 - 0.9*alpha) — the history tag band (-47,-46] marks
+//             this shader's A; display RGB is ACES + premultiplied; writeTexture alpha unchanged
 //  By: The Complexity Architect
 // ================================================================
 
@@ -185,7 +186,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let mouseVec = (mouse - centerUV) * vec2<f32>(aspect, 1.0);
   let mouseDist = length(mouseVec);
-  let influence = (1.0 - smoothstep(0.0, 0.55, mouseDist)) * mouseInfluence;
+  let influenceNow = (1.0 - smoothstep(0.0, 0.55, mouseDist)) * mouseInfluence;
+  // ── Idea 3 (2026-12-07): viscoelastic lenslet relaxation (THE READ). An elastomer / liquid microlens
+  // does not snap back when the actuating field leaves: its bulge relaxes with a time constant. C.x is
+  // last frame's held influence (data, not colour), trusted only when C.a carries this shader's tag
+  // band (-47,-46]; zero C and other effects read as no bulge. max() with a x0.95 hold: cells the pointer
+  // has just left stay magnified and turned, then sink back; a still pointer adds nothing (held < now),
+  // so a still photo stays exactly HEAD. Bounded: gain 0.95 < 1 (about 0.3 s at 60 fps).
+  let prevA = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+  let heldInfl = select(0.0, clamp(prevA.x, 0.0, 1.0) * 0.95, prevA.a <= -46.0 && prevA.a > -47.0);
+  let influence = max(influenceNow, heldInfl);
   let hexMask = 1.0 - smoothstep(0.42, 0.52, length(local));
 
   // FBM-perturbed rotation
@@ -228,6 +238,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let focalSpot = exp(-rr * rr * 12.0);
   let rimFall = 1.0 - 0.35 * smoothstep(0.4, 1.0, rr);
   finalColor = finalColor * mix(1.0, (1.0 + 0.5 * focalSpot) * rimFall, influence);
+
+  // ── Idea 4 (2026-12-07): Shack-Hartmann spot field. Behind a microlens array every lenslet focuses
+  // to a spot that is displaced by the local wavefront tilt. The photo's luminance gradient at the
+  // cell centre stands in for that tilt: a small warm spot per lenslet, pushed along the gradient
+  // (2 extra taps per pixel), on the whole array and brighter under the pointer.
+  let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
+  let gStep = vec2<f32>(1.0 / aspect, 1.0) * 0.35 / scale;
+  let gx = dot(textureSampleLevel(readTexture, u_sampler, clamp(centerUV + vec2<f32>(gStep.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, lw)
+         - dot(textureSampleLevel(readTexture, u_sampler, clamp(centerUV - vec2<f32>(gStep.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, lw);
+  let gy = dot(textureSampleLevel(readTexture, u_sampler, clamp(centerUV + vec2<f32>(0.0, gStep.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, lw)
+         - dot(textureSampleLevel(readTexture, u_sampler, clamp(centerUV - vec2<f32>(0.0, gStep.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, lw);
+  let spotPos = clamp(vec2<f32>(gx, gy) * 1.6, vec2<f32>(-0.55), vec2<f32>(0.55));
+  let sd = q - spotPos;
+  let shSpot = exp(-dot(sd, sd) * 90.0) * hexMask;
+  finalColor = finalColor + vec3<f32>(1.0, 0.86, 0.62) * shSpot * (0.22 + 0.35 * influence);
 
   // Hexagonal bokeh overlay
   let bokehRadius = 0.08 + influence * 0.05 + bass * 0.02;
@@ -272,5 +297,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let premultColor = finalColor * finalAlpha;
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(premultColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(influence, hexMask, rim + bokeh, finalAlpha));
+  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(influence, hexMask, rim + bokeh, -46.0 - 0.9 * finalAlpha));
 }
