@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-17, 2026-11-01
-//  Ideas: N-wave on the ring stack; crest-gated aberration
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-17, 2026-11-01, 2026-12-07
+//  Ideas: N-wave on the ring stack; crest-gated aberration; post-shock heated wake; knife-edge schlieren
+//  A packing: r = held shock compression (C read back), g = clock (time mod 8 s)/8, b = 0, a = tag -166.5
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -91,13 +91,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Ring Count now genuinely controls a stack of closely spaced wave
     // harmonics rather than being an unread fourth slider.
     var wave = 0.0;
+    var waveSlope = 0.0;
     for (var layer = 0u; layer < 8u; layer += 1u) {
         if (layer < ringLayers) {
             let layerF = f32(layer);
-            wave += sin(dist * freq * (1.0 + layerF * 0.08) - time * speed - layerF * 0.45);
+            let k = 1.0 + layerF * 0.08;
+            let arg = dist * freq * k - time * speed - layerF * 0.45;
+            wave += sin(arg);
+            waveSlope += cos(arg) * k;
         }
     }
     wave /= f32(ringLayers);
+    waveSlope /= f32(ringLayers);
 
     // ── Idea 1: N-wave. The crest steepens; the rarefaction is unchanged.
     let nwave = wave + max(wave, 0.0) * abs(wave) * 0.55;
@@ -138,9 +143,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uvG = clamp(uv + offsetG, vec2<f32>(0.0), vec2<f32>(1.0));
     let uvB = clamp(uv + offsetB, vec2<f32>(0.0), vec2<f32>(1.0));
 
-    let r = textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r;
-    let g = textureSampleLevel(readTexture, u_sampler, uvG, 0.0).g;
-    let b = textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b;
+    var r = textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r;
+    var g = textureSampleLevel(readTexture, u_sampler, uvG, 0.0).g;
+    var b = textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b;
+
+    // ── Idea 4: knife-edge schlieren. A horizontal knife edge shows the
+    // radial density gradient's x component: one flank of each crest lit,
+    // the other shaded. Analytic slope of the same stack (N-wave steepening).
+    let nSlope = waveSlope * (1.0 + 1.1 * max(wave, 0.0));
+    let schlieren = clamp(nSlope * dirAspect.x * 0.6, -1.0, 1.0) * (0.03 + u.zoom_params.z * 0.1);
+    r *= 1.0 + schlieren;
+    g *= 1.0 + schlieren;
+    b *= 1.0 + schlieren;
 
     // Wavelength-dependent Beer-Lambert alpha
     let waveThickness      = min(length(displacement), 2.0) * aberr * 10.0;
@@ -156,10 +170,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mapped = acesToneMap(max(vec3<f32>(r, g, b), vec3<f32>(0.0)));
     let finalColor = vec4<f32>(mapped.r * alphaR, mapped.g * alphaG, mapped.b * alphaB, finalAlpha);
 
-    textureStore(writeTexture, coord, finalColor);
+    // ── Idea 3: post-shock heated wake. Gas behind a shock stays compressed
+    // and hot after the crest passes: hold the compression per texel and
+    // draw only the deficit (held − now), after ACES, as a faint warm glow.
+    let clock = time - floor(time / 8.0) * 8.0;
+    let compressNow = smoothstep(0.25, 1.2, nwave) * heldGain;
+    let maxCoord = vec2<i32>(resolution) - vec2<i32>(1);
+    let prevState = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), maxCoord), 0);
+    let prevDt = fract((clock - prevState.g * 8.0) / 8.0) * 8.0;
+    let wakeValid = prevState.a > -167.0 && prevState.a <= -166.0 && prevDt > 0.0 && prevDt <= 0.5;
+    let prevHeat = select(0.0, clamp(prevState.r, 0.0, 1.5), wakeValid);
+    let heldHeat = max(compressNow, prevHeat * exp(-prevDt / 0.18));
+    let wake = max(heldHeat - compressNow, 0.0) * 0.28;
+    let displayColor = vec4<f32>(
+        clamp(finalColor.rgb + wake * vec3<f32>(1.0, 0.55, 0.25), vec3<f32>(0.0), vec3<f32>(1.0)),
+        finalColor.a);
+
+    textureStore(writeTexture, coord, displayColor);
 
     // Depth pass-through
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, finalColor);
+    textureStore(dataTextureA, coord, vec4<f32>(heldHeat, clock / 8.0, 0.0, -166.5));
 }

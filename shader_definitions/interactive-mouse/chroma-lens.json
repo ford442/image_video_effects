@@ -2,7 +2,7 @@
   "id": "chroma-lens",
   "name": "Chroma Lens",
   "url": "shaders/chroma-lens.wgsl",
-  "description": "Held magnifying lens whose edge dispersion is sampled across seven wavelengths for continuous rainbow fringes, with astigmatic edge blur (tangential smear plus a shorter radial one), rim runners, audio response and click-launched glass fronts.",
+  "description": "Held magnifying lens whose edge dispersion is sampled across seven wavelengths for continuous rainbow fringes, with astigmatic edge blur (tangential smear plus a shorter radial one), rim runners, audio response and click-launched glass fronts. Moving the glass leaves its burning-glass focal spot glowing ember-orange as it cools, and a few dust specks ride on the lens.",
   "params": [
     {
       "id": "magnification",
@@ -38,7 +38,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "fast-motion"
+    "fast-motion",
+    "temporal"
   ],
   "tags": [
     "filter",
