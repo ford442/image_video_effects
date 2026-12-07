@@ -14,7 +14,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - A.a negative-key registry (history marker ranges in use; new forks pick a free band): (-1,0) neural-raymarcher-gabor, poincare-tile, hyb-chromatic-circuit, chrono-kinetic(heat); (-3,-2] crystal-mosaic; (-5,-4] koch-snowflake + spec-quaternion-julia; -7-E crystal-illuminator; -12-E neuro-lace; temporal-frequency-decomposition A.a<=0 (check)
 - NOTE: LIST.md/STATE.md also live on each later chunk branch (branched from main); on conflict take the newer copy
 - chunk 2: branch opus/cload-sweep-2 from origin/main acb0cb2 (LIST rows 31–50); forks c2f1–c2f10 launched
-- next action: wait for chunk-2 fork reports; commit each pair on arrival; coordinator review; gates; PR
+- all chunk-2 forks reported: 18 done, 1 excluded (fractal-image-surf), 1 deferred (gen-quantum-mycelium)
+- next action: chunk-2 coordinator review (timing + review.sh), then gates, PR
 
 ## Chunk 1 per-file status
 | file | fork | status |
@@ -57,8 +58,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-quantum-mycelium.wgsl | f6 | deferred — HEAD needs 2 rescues (white-noise fbm speckle; camera inside threads) that cost 1.98x HEAD and repaint 100% px; fork work saved as chunk-2/deferred-gen-quantum-mycelium.patch; Noah call |
 | vortex.wgsl | f7 | fork done (dye-trace wake, upstream C read; entrained air bubbles) — awaiting coord review |
 | multi-fractal-compositor.wgsl | f7 | fork done (monitor-feedback zoom trails; inner-frame drop shadow) — awaiting coord review + re-time |
-| gen-phyllotaxis-galaxy-spiral.wgsl | f8 | forked |
-| crystal-refraction.wgsl | f8 | forked |
+| gen-phyllotaxis-galaxy-spiral.wgsl | f8 | fork done (supernova decline tail, A.a=alpha+2 tag; stellar bar) — awaiting coord review |
+| crystal-refraction.wgsl | f8 | fork done (scintillation; pinpoint inclusions + feather) — RE-TIME (1.24–1.28) |
 | crystal-mosaic.wgsl | f9 | fork done (lingering glints, state A.a in (-3,-2]; came shadows) — awaiting coord review |
 | gen-koch-snowflake-storm.wgsl | f9 | fork done (spindrift plumes, A.a in (-5,-4]; tumbling-plate glints) — awaiting coord review + RE-TIME (near cap) |
 | temporal-frequency-decomposition.wgsl | f10 | fork done (analyser peak-hold, A.a<0; isochrone contours) — awaiting coord review |

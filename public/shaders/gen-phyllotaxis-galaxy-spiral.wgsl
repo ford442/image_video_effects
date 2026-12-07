@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29
-//  Ideas: Sersic bulge and disk; dust lanes and HII knots; flat-curve shear; parastichy sheen; seed-scale bracts; meristem rim; golden-angle globular-cluster halo (§12.2E); supernova light echo on the dust lanes with Airy disc and spider spikes (§12.2F)
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29, 2026-12-07
+//  Ideas: Sersic bulge and disk; dust lanes and HII knots; flat-curve shear; parastichy sheen; seed-scale bracts; meristem rim; golden-angle globular-cluster halo (§12.2E); supernova light echo on the dust lanes with Airy disc and spider spikes (§12.2F); supernova decline tail (hot history held in C, co-rotating with the disk, reddening as it fades; §12.9 I per-channel lag); stellar bar at its own pattern speed
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = writeTexture alpha + 2, so C.a >= 1.5 marks
+//             our own history (the decline tail ignores a zero or foreign C); C.rgb read back as display colour
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -192,6 +193,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let parB = abs(fract(turn * 5.0 - pr * 11.0) - 0.5);
   let parastichy = (exp(-parA * 26.0) + exp(-parB * 34.0) * 0.65) * exp(-pr * 1.15) * smoothstep(0.02, 0.08, pr);
   accum += diffuse * (1.0 + mids * 0.3);
+  // ── Idea 10: stellar bar ──────────────────────────────────────────
+  // Most spirals are barred: a prolate bar of old yellow stars runs through the bulge and turns at its
+  // own pattern speed, slower than the inner florets that stream through it. Added to the unresolved
+  // light, so the dust lanes below still absorb it. Wave Density strengthens it, bass breathes it.
+  let barAng = time * 0.03 * spinRate;
+  let barC = cos(barAng);
+  let barS = sin(barAng);
+  let barQ = vec2<f32>(sampleUV.x * barC + sampleUV.y * barS, sampleUV.y * barC - sampleUV.x * barS);
+  let barLen = diskR * 0.42;
+  let barProfile = exp(-pow(abs(barQ.x) / max(barLen, 1e-3), 2.6) - pow(barQ.y / max(barLen * 0.24, 1e-3), 2.0));
+  accum += vec3<f32>(1.0, 0.82, 0.58) * barProfile * 0.16 * (0.55 + 0.45 * min(waveGain, 1.5)) * (1.0 + bass * 0.25);
   accum += vec3<f32>(0.55, 0.68, 0.95) * parastichy * (0.035 + p1 * 0.04);
 
   // Idea 2: trailing dust lane (just upstream of the crest, where gas is
@@ -309,11 +321,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Alpha: star coverage x depth fade x extinction, plus unresolved-light density
   let alpha = clamp(alphaAcc * 0.5 * (1.0 + maxDepth) + length(diffuse) * 0.4 + knot * 0.2 - absorb * 0.2
                     + clamp(echoCover + haloCover, 0.0, 0.8), 0.0, 1.0);
-  let out = vec4<f32>(display, alpha);
+  // ── Idea 9: supernova decline tail (THE READ, §12.9 I per-channel lag) ──
+  // A supernova rises in days and declines for months on the Ni-56 -> Co-56 -> Fe decay tail, reddening as
+  // it cools. Hot history (the treble flares, the Idea-8 flash cores, the brightest giants) is held from C
+  // where this disk point sat ONE FRAME AGO (inverse of one 60 fps step of the disk rotation), so the tail
+  // co-rotates with the galaxy instead of smearing the frame; blue fades first. Display space (A is ACES
+  // display), max() never darkens, gain < 1 per frame; zero C adds nothing. Only inside the galaxy, so a
+  // foreign picture left in C after a slot switch is rejected by the C.a >= 1.5 tag.
+  var shown = display;
+  let inGalaxy = 1.0 - smoothstep(diskR * 1.3, diskR * 1.9, pr);
+  if (inGalaxy > 0.0) {
+    let dTheta = (1.0 / 60.0) * 0.08 * spinRate;
+    let pc = cos(dTheta);
+    let ps = sin(dTheta);
+    let pannedNow = centered + viewOffset;
+    let pannedPrev = vec2<f32>(pannedNow.x * pc - pannedNow.y * ps, pannedNow.x * ps + pannedNow.y * pc);
+    let uvPrev = (pannedPrev - viewOffset) * 0.5 + 0.5;
+    let pcoord = clamp(vec2<i32>(floor(uvPrev * res)), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+    let prev = textureLoad(dataTextureC, pcoord, 0);
+    let LW = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let prevL = dot(prev.rgb, LW);
+    // C.a >= 1.5 marks history this shader wrote (A.a = alpha + 2 below): a zero C, another effect's
+    // picture (a <= 1) or another sweep shader's negative-tagged A left after a slot switch is rejected.
+    let ours = step(1.5, prev.a);
+    let hot = smoothstep(0.12, 0.3, prevL) * inGalaxy * ours;
+    let held = prev.rgb * vec3<f32>(0.992, 0.984, 0.955);
+    shown = max(display, mix(display, held, hot));
+  }
+  let out = vec4<f32>(shown, alpha);
 
   // Depth: brightest/nearest stars occlude the background field
   let depthOut = clamp(maxDepth, 0.0, 1.0);
   textureStore(writeTexture, coord, out);
   textureStore(writeDepthTexture, coord, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, out);
+  // A.a carries the 'this is our history' tag for the decline tail (writeTexture keeps the real alpha)
+  textureStore(dataTextureA, coord, vec4<f32>(shown, alpha + 2.0));
 }
