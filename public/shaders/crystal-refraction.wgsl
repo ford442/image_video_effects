@@ -288,7 +288,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         for (var k = 0; k < 7; k = k + 1) {
             let pk = PINS[k];
             let d = q - pk.xy * (lensRadius * pk.z);
-            pin += exp(-dot(d, d) / 0.00004);
+            let dd = dot(d, d);
+            if (dd < 0.0005) { pin += exp(-dd / 0.00004); }   // exp(-12.5) beyond: skip
         }
         // feather: a short curved, frayed plane that catches light along its length
         let fq = q - vec2<f32>(0.11, -0.07);

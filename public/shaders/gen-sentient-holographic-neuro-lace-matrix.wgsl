@@ -31,10 +31,10 @@ fn rot(a: f32) -> mat2x2<f32> {
 // the hue of a glint is set by the vertical angle it leaves at. x = 0 violet .. 1 red; three
 // Gaussian cone-like bumps plus a small violet red lobe; about unit luma across the fan.
 fn spectrumRGB(x: f32) -> vec3<f32> {
-    let r = exp(-pow((x - 0.78) / 0.16, 2.0)) + 0.35 * exp(-pow((x - 0.05) / 0.08, 2.0));
-    let g = exp(-pow((x - 0.52) / 0.15, 2.0));
-    let b = exp(-pow((x - 0.24) / 0.15, 2.0));
-    return vec3<f32>(r, g, b) * 1.45;
+    // three Gaussian lobes (r has a small violet return); squares, no pow()
+    let d = (vec4<f32>(x) - vec4<f32>(0.78, 0.52, 0.24, 0.05)) * vec4<f32>(6.25, 6.6667, 6.6667, 12.5);
+    let e = exp(-d * d);
+    return vec3<f32>(e.x + 0.35 * e.w, e.y, e.z) * 1.45;
 }
 
 fn acesFilm(x: vec3<f32>) -> vec3<f32> {
