@@ -83,3 +83,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 9: f2 pair committed (hex-mosaic, galaxy-compute [beat-only echo, weak at defaults])
 - chunk 9: f6 pair committed (split-dimension [RE-TIME: fork 1.28–1.38@256], moire-interference [flat-window lift while moving])
 - chunk 9: f5 pair committed (velvet-scatter-bloom, vaporwave-horizon [re-time; fork trimmed 1.68->1.26])
+- chunk 9: f4 pair committed (film-cross-process [per-channel dye lag, moving-source only], bismuth-crystallizer)

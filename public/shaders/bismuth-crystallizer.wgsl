@@ -3,9 +3,9 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-16, 2026-11-20
-//  Ideas: terrace rims; tarnish wells; stair riser; oxide graded across the stair
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-16, 2026-11-20, 2026-12-07
+//  Ideas: terrace rims; tarnish wells; stair riser; oxide graded across the stair; fresh-oxide wake; growth striations
+//  A packing: state (held terrace lip, clock = time mod 8 s, 0, tag -151.5 in band (-152,-151]); C reads it back
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -158,12 +158,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let riser = smoothstep(0.04, 0.14, terraceEdge) * (1.0 - smoothstep(0.16, 0.32, terraceEdge)) * inCrystal;
     final_color = final_color * (1.0 - riser * 0.5);
 
+    // ── Idea 6: growth striations — hopper faces carry fine growth bands parallel to the step edge
+    let faceMask = smoothstep(0.28, 0.36, terraceEdge) * (1.0 - smoothstep(0.70, 0.85, terraceEdge)) * inCrystal;
+    final_color = final_color * (1.0 + 0.07 * cos(terraceEdge * 31.4159) * faceMask);
+
     let transmission = (1.0 - metallic * 0.7) * oxidePurity * (1.0 - distFromCenter * 0.5);
     let alpha = clamp(transmission * (0.55 + rim * 0.45) + tarnish * 0.12 + riser * 0.15, 0.0, 1.0);
-    let display = aces(max(final_color, vec3<f32>(0.0)));
+    var display = aces(max(final_color, vec3<f32>(0.0)));
     let pixel = vec2<i32>(global_id.xy);
+
+    // ── Idea 5: fresh-oxide wake — as the crystal turns or is dragged, the bright terrace lip moves on and the
+    // metal it just bared flashes the first thin-oxide colour (straw gold), fading as the film thickens.
+    // Held lip in C, real-time decay (τ 0.22 s), valid only with this file's tag and dt ≤ 0.5 s; deficit only.
+    let prevLip = textureLoad(dataTextureC, pixel, 0);
+    let tNow8 = fract(u.config.x / 8.0) * 8.0;
+    var heldLip = rim;
+    if (prevLip.a > -152.0 && prevLip.a <= -151.0) {
+        let dtLip = fract((tNow8 - prevLip.g) / 8.0) * 8.0;
+        if (dtLip <= 0.5) {
+            heldLip = max(rim, clamp(prevLip.r, 0.0, 1.0) * exp(-dtLip / 0.22));
+        }
+    }
+    let freshOxide = max(heldLip - rim, 0.0);
+    display = clamp(display + vec3<f32>(0.85, 0.66, 0.30) * freshOxide * 0.4 * mix_amt, vec3<f32>(0.0), vec3<f32>(1.0));
+
     textureStore(writeTexture, pixel, vec4<f32>(display, alpha));
-    textureStore(dataTextureA, pixel, vec4<f32>(display, alpha));
+    textureStore(dataTextureA, pixel, vec4<f32>(heldLip, tNow8, 0.0, -151.5));
     
     // Pass depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
