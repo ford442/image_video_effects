@@ -58,7 +58,7 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | multi-fractal-compositor.wgsl | f7 | fork done (monitor-feedback zoom trails; inner-frame drop shadow) — awaiting coord review + re-time |
 | gen-phyllotaxis-galaxy-spiral.wgsl | f8 | forked |
 | crystal-refraction.wgsl | f8 | forked |
-| crystal-mosaic.wgsl | f9 | forked |
-| gen-koch-snowflake-storm.wgsl | f9 | forked |
+| crystal-mosaic.wgsl | f9 | fork done (lingering glints, state A.a in (-3,-2]; came shadows) — awaiting coord review |
+| gen-koch-snowflake-storm.wgsl | f9 | fork done (spindrift plumes, A.a in (-5,-4]; tumbling-plate glints) — awaiting coord review + RE-TIME (near cap) |
 | temporal-frequency-decomposition.wgsl | f10 | forked |
 | conv-structure-tensor-flow.wgsl | f10 | forked |
