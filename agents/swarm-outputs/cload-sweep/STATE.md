@@ -1,0 +1,39 @@
+# cload-sweep — STATE (resume from here)
+
+Resume recipe: read this + LIST.md; `git fetch origin`; list PRs with head `opus/cload-sweep-*` (`gh api 'repos/ford442/image_video_effects/pulls?state=all&per_page=100'`);
+resume at the first LIST row not "PR open"/"merged"/"deferred"/"excluded". Never redo a file in an open or merged PR.
+Tools (gitignored, recreate if lost): agents/mr_render.mjs (= scripts/shader-minirender.mjs with executablePath
+/opt/pw-browsers/chromium_headless_shell + repo playwright), agents/mr_ab_sweep.mjs (interleaved paired timing), agents/mr_cdiff.py.
+Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the current chunk).
+
+## Current
+- chunk 1: PR #1786 open (opus/cload-sweep-1) — all 20 gated; coordinator review in chunk-1/COORDINATOR_REVIEW.md
+- last gate results (chunk 1): rg 20/20 ≥1; precommit 20/20; naga-wasm 20/20; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11;
+  vitest 238/238; typecheck 0; lint 0 err / 100 warn; build OK; timing all ≤1.20x (vhs trimmed from 1.36x)
+- NOTE: upgrades:record MUST use --ids=<chunk ids> (without it, it credits every unrecorded catalog change to the sweep)
+- NOTE: LIST.md/STATE.md also live on each later chunk branch (branched from main); on conflict take the newer copy
+- next action: chunk 2 (LIST rows 31–51 todo, chunk=2) on opus/cload-sweep-2 from fresh origin/main
+
+## Chunk 1 per-file status
+| file | fork | status |
+|---|---|---|
+| gen-aethereal-ferrofluid-chrono-core.wgsl | f1 | PR #1786 |
+| fabric-zipper.wgsl | f1 | PR #1786 |
+| complex-exponent-warp.wgsl | f2 | PR #1786 |
+| gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | PR #1786 |
+| gen-photonic-crystal-brain.wgsl | f3 | PR #1786 |
+| gen-crystalline-nebula-weaver-forge.wgsl | f3 | PR #1786 |
+| gen-astral-plasma-accretion-forge.wgsl | f4 | PR #1786 |
+| gen-stellar-plasma-ouroboros.wgsl | f4 | PR #1786 |
+| soft-vignette-bloom.wgsl | f5 | PR #1786 |
+| crystalline-shatter.wgsl | f5 | PR #1786 |
+| gen-magnetic-storm.wgsl | f6 | PR #1786 |
+| vhs-chroma-bleed.wgsl | f6 | PR #1786 |
+| gen-fractal-neuro-mycelium-lattice.wgsl | f7 | PR #1786 |
+| tornado-vortex.wgsl | f7 | PR #1786 |
+| neural-raymarcher-gabor.wgsl | f8 | PR #1786 |
+| poincare-tile.wgsl | f8 | PR #1786 |
+| gen-singularity-forge-blackbody.wgsl | f9 | PR #1786 |
+| gen-radiant-quantum-crystalline-forge.wgsl | f9 | PR #1786 |
+| gen-biomechanical-hive-julia.wgsl | f10 | PR #1786 |
+| spec-cooperative-edge-linking.wgsl | f10 | PR #1786 |

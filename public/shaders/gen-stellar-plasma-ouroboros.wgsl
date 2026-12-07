@@ -5,14 +5,15 @@
 //           Fresnel-rim-lighting, audio-reactive, depth-aware,
 //           upgraded-rgba, mouse-driven
 // Upgraded: 2026-06-28 — Visualist Batch (OkLab + blackbody + Fresnel)
-// Upgraded: 2026-10-19, 2026-11-28
+// Upgraded: 2026-10-19, 2026-11-28, 2026-12-07
 // Ideas: peristaltic plasma bolus hinging the scale plates outward;
 //        seam light leaking through the hex gaps, gated by the bolus phase;
 //        scale-edge sputter aurora; magnetotail streamer ribbons;
 //        glass scales transmit the plasma river (§12.2F Fresnel–Schlick + Beer–Lambert chord);
 //        plasma corona in-scatter around the coil (§12.2F soft inverse-square, HG phase);
-//        scale circuli (growth rings in the hex frame); counter-propagating Alfvén ripple on the magnetotail
-// A packing: display RGBA (ACES); alpha = shell/glow/corona coverage, 0.85 void
+//        scale circuli (growth rings in the hex frame); counter-propagating Alfvén ripple on the magnetotail;
+//        annealing-glass afterglow (per-channel lag of the glass through C); coronal loops over the bolus
+// A packing: display RGBA (ACES); alpha = shell/glow/corona coverage, 0.85 void; C read back as display colour (afterglow)
 // ----------------------------------------------------------------
 
 #include "_prelude.wgsl"
@@ -207,6 +208,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var seamCov = 0.0;
     var corona = vec3<f32>(0.0);
     var coronaCov = 0.0;
+    var loops = vec3<f32>(0.0);
     // Slider is a ring count; a fractional count (e.g. the 0.5 default the app sends when no
     // params are saved) tears pModPolar, so snap to whole plates.
     let ringCount = max(floor(scaleDensity + 0.5), 1.0);
@@ -262,6 +264,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // ionised sheath scatters blue-violet against the amber glass
         corona += vec3<f32>(0.35, 0.55, 1.2) * (0.8 + 0.6 * bolusAt(p.z, time)) * coronaD;
         coronaCov += coronaD;
+
+        // ── Idea 10 (2026-12-07): coronal loops over the bolus. A magnetic loop
+        // arches out of the seam between two neighbouring rings and lands on the
+        // next seam: a half-circle in this plate sector's (radius, z) plane, apex
+        // over the plate centre, outside the shell only. Lit while the bolus passes
+        // (prominences threading the scales); treble tightens and brightens them.
+        let cellLen = 10.0 / ringCount;
+        let zl = q.z * cellLen;
+        let loopR = 0.5 * cellLen;
+        let dLoop = abs(length(vec2<f32>(rAx - 2.0, zl)) - loopR);
+        let inSector = exp(-polar_xy.y * polar_xy.y * 30.0);
+        let outside = smoothstep(2.0, 2.06, rAx);
+        let loopBolus = bolusAt(p.z, time);
+        let tube = exp(-dLoop * (14.0 + 10.0 * treble));
+        loops += blackbody(0.55 + 0.4 * loopBolus) * tube * inSector * outside
+               * loopBolus * stepLen * 2.4 * plasmaIntensity * (0.7 + 0.6 * treble)
+               * smoothstep(2.0, 7.0, t); // loops grazing the lens read as streaks
 
         if (d < 0.01) {
             let n_fbm = fbm(p * 2.0 + vec3<f32>(0.0, 0.0, time * 2.0));
@@ -341,7 +360,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col = vec3<f32>(stars);
     }
 
-    col += glow + corona;
+    col += glow + corona + loops;
 
     // Fresnel rim on the ouroboros structure
     if (length(surfaceNormal) > 0.01) {
@@ -358,6 +377,25 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cover = max(max(max(select(0.0, 1.0, hitSurface), glowA), seamCov), coronaA);
     let alpha = mix(0.85, 1.0, clamp(cover, 0.0, 1.0));
     col = acesToneMap(max(col, vec3<f32>(0.0)) * 0.8);
+
+    // ── Idea 9 (2026-12-07): annealing-glass afterglow (THE READ). Amber glass the
+    // bolus has just heated stays hot and cools slowly, red last: per-channel lag of
+    // the glass's own previous display colour (C = last frame's ACES display RGBA,
+    // exact load, static camera → same texel), k = (0.985, 0.95, 0.88) per frame.
+    // Only on glass hits and only warm (amber, R > B) history, so the blue corona and
+    // the void never smear. History may only run a little ahead of the present
+    // (|C − now| ≤ ~0.3): a foreign picture left in C by a slot switch, or a plate
+    // that swung away, differs by more and is dropped at once; a real afterglow is
+    // capped at that lead and fades as the glass cools. max(now, C·k), k < 1: bounded,
+    // a no-op on a zero C, and a still frame is unchanged.
+    if (hitSurface) {
+        let prevC = clamp(textureLoad(dataTextureC, vec2<i32>(id.xy), 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+        let amber = smoothstep(0.0, 0.08, prevC.r - prevC.b);
+        let dPrev = abs(prevC - col);
+        let lead = 1.0 - smoothstep(0.12, 0.32, max(dPrev.r, max(dPrev.g, dPrev.b)));
+        let held = prevC * vec3<f32>(0.985, 0.95, 0.88) * amber * lead;
+        col = max(col, held);
+    }
 
     let outCol = vec4<f32>(col, alpha);
     textureStore(writeTexture, vec2<i32>(id.xy), outCol);

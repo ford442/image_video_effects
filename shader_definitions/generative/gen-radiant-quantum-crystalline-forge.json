@@ -8,7 +8,7 @@
     "reactive",
     "volumetric"
   ],
-  "description": "A majestic, zero-gravity forge where infinite quantum crystals self-assemble into intricate fractal geometries, pulsating with radiant chromatic energy and refracting light in a dazzling abyssal void. Each hammer blow throws a golden-angle fan of cooling sparks, and the pits between the crystals glow with trapped forge heat while their exposed edges quench to a cold rim.",
+  "description": "A majestic, zero-gravity forge where infinite quantum crystals self-assemble into intricate fractal geometries, pulsating with radiant chromatic energy and refracting light in a dazzling abyssal void. Each hammer blow throws a golden-angle fan of cooling sparks, and the pits between the crystals glow with trapped forge heat while their exposed edges quench to a cold rim. Hammered scale leaves ember tails that cool from yellow to red after it has flown on, and the metal behind each strike front runs through temper colours from straw and bronze to purple and blue.",
   "workgroup_size": [
     16,
     16,
@@ -25,7 +25,8 @@
     "upgraded-rgba",
     "generated-depth",
     "semantic-alpha",
-    "aces-tone-map"
+    "aces-tone-map",
+    "temporal"
   ],
   "params": [
     {

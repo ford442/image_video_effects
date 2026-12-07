@@ -5,12 +5,12 @@
 //  Complexity: Very High
 //  Chunks From: gen-singularity-forge.wgsl, spec-blackbody-thermal.wgsl
 //  Created: 2026-04-18
-//  Upgraded: 2026-09-15, 2026-10-27, 2026-11-29
-//  Ideas: orbiting thermal disk hotspots; cooling ballistic jet knots; lensed far-side arc (secondary disk image over and under the shadow); Keplerian-sheared turbulence lanes
+//  Upgraded: 2026-09-15, 2026-10-27, 2026-11-29, 2026-12-07
+//  Ideas: orbiting thermal disk hotspots; cooling ballistic jet knots; lensed far-side arc (secondary disk image over and under the shadow); Keplerian-sheared turbulence lanes; synchrotron-cooling jet outflow (C read advected along the jet, per-channel lag); Doppler-boosted photon ring
 //  Rescue (2026-11-29): photon ring and jets were summed per march step and washed the frame white; both are now evaluated once per ray
 //  Rescue (2026-11-29): blackbody fit units fixed (hard red/white step at 6500 K);
 //    temperature ramp spread over the visible disk radii (white to deep red)
-//  A packing: ACES display RGBA
+//  A packing: ACES display RGBA (C read back as display colour for the jet outflow)
 // ═══════════════════════════════════════════════════════════════════
 //  Raymarched black hole with accretion disk where thermal energy is
 //  rendered via physically-accurate blackbody radiation. Disk
@@ -290,7 +290,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let ringOff = impact - photonR;
   let ring = exp(-ringOff * ringOff * 420.0) * select(1.0, 0.25, tHit < tca) *
              mix(0.3, 1.0, smoothstep(-0.7, 0.5, closest.y / max(impact, 0.001)));
-  glow += blackbodyChroma(5600.0) * ring * 0.85 * (1.0 + treble * 0.4);
+  // ── Idea 6: Doppler-boosted photon ring ───────────────────────
+  // The ring is lit by gas orbiting with the disk: on the side moving toward
+  // the eye it is beamed brighter (~δ³), on the receding side dimmer — the
+  // lopsided crescent of a real black-hole image. Velocity of that orbit at
+  // the ray's closest approach, against the line of sight; mean kept ≈ 1.
+  let vRing = vec3<f32>(-closest.z, 0.0, closest.x);
+  let cosBeam = dot(vRing, -rd) / max(length(vRing), 0.001);
+  let beaming = pow(1.0 + 0.32 * cosBeam, 3.0) / 1.15;
+  glow += blackbodyChroma(5600.0) * ring * 0.85 * beaming * (1.0 + treble * 0.4);
 
   // ── Idea 3: lensed far-side arc ──────────────────────────────
   // Light from the disk behind the hole is bent over and under the shadow: a
@@ -317,6 +325,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
   // Idea (2026-10-27) — cooling ballistic jet knots. The beam is evaluated where
   // the ray passes closest to the spin axis (no 1/r skirt, no step banding).
+  var jetMask = 0.0; // this frame's jet column, for Idea 5
+  var jetSide = 1.0; // +1 upper lobe, -1 lower lobe (scene y-up = higher storage rows)
   let axisLen2 = max(dot(rd.xz, rd.xz), 0.02);
   let tAxis = -dot(ro.xz, rd.xz) / axisLen2;
   if (tAxis > 0.0 && tAxis < min(tHorizon, tHit)) {
@@ -332,12 +342,31 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let lensed = select(1.0, smoothstep(photonR + 0.15, photonR + 0.95, impact), dot(pJet, ro) < 0.0);
     let beam = exp(-max(dJet, 0.0) * 9.0) * smoothstep(horizonR * 1.2, horizonR * 2.5, jetAge) * exp(-jetAge * 0.08) * lensed;
     glow += blackbodyColor(jetTemp) * jetIntensity * (0.25 + 1.8 * jetKnot) * beam * 0.13 / sqrt(axisLen2);
+    jetMask = smoothstep(0.02, 0.3, beam) * smoothstep(0.0, 0.1, jetIntensity);
+    jetSide = select(-1.0, 1.0, pJet.y >= 0.0);
   }
 
   col = max(col + glow, vec3<f32>(0.0));
   let maxChannel = max(col.r, max(col.g, col.b));
   let exposure = max(0.0, maxChannel - 1.0);
   col = toneMapACES(col * 1.5);
+
+  // ── Idea 5: synchrotron-cooling jet outflow (THE READ) ────────
+  // The bright knots are quasi-stationary shocks; the jet plasma streams
+  // through them near light speed and cools by synchrotron losses, the
+  // high-energy (blue) end first. Each frame the jet column takes last
+  // frame's display colour from 2 px upstream (toward the hole) — exact load,
+  // clamped in bounds — scaled by a per-channel lag < 1, so every knot sheds a
+  // reddening plume downstream. max() never darkens the present; outside the
+  // jet column nothing changes; an all-zero C is a no-op and foreign history
+  // is carried out of the column and decays geometrically.
+  if (jetMask > 0.0) {
+    let up = vec2<i32>(i32(id.x), i32(id.y) - i32(2.0 * jetSide));
+    let pc = clamp(up, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+    let prev = textureLoad(dataTextureC, pc, 0).rgb;
+    let held = clamp(prev, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.92, 0.84, 0.72) * jetMask;
+    col = max(col, held);
+  }
   let alpha = clamp(exposure + length(col) * 0.45 + 0.12, 0.0, 1.0);
 
   textureStore(dataTextureA, vec2<i32>(id.xy), vec4<f32>(col, alpha));
