@@ -120,26 +120,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 112 | luma-topography.wgsl | 218 | interactive-mouse | 5 | merged | #1794 |
 | 113 | spec-importance-sampled-bokeh.wgsl | 217 | advanced-hybrid | 5 | merged | #1794 |
 | 114 | galaxy.wgsl | 217 | artistic | 5 | merged | #1794 |
-| 115 | honey-melt.wgsl | 216 | image | 6 | in progress | |
-| 116 | gen-abyssal-geode-matrix.wgsl | 216 | generative | 6 | in progress | |
-| 117 | pixel-tornado.wgsl | 215 | image | 6 | in progress | |
-| 118 | gravity-lens.wgsl | 215 | interactive-mouse | 6 | in progress | |
-| 119 | chroma-vortex.wgsl | 214 | visual-effects | 6 | in progress | |
-| 120 | alucinate-hdr.wgsl | 214 | advanced-hybrid | 6 | in progress | |
-| 121 | hyperbolic-dreamweaver.wgsl | 213 | geometric | 6 | in progress | |
-| 122 | rgb-distance-split.wgsl | 212 | visual-effects | 6 | in progress | |
-| 123 | gen-chronos-crystal-labyrinth.wgsl | 212 | generative | 6 | in progress | |
-| 124 | gen-celestial-yggdrasil-matrix.wgsl | 212 | generative | 6 | in progress | |
-| 125 | mouse-hyperbolic-navigator.wgsl | 210 | interactive-mouse | 6 | in progress | |
-| 126 | impasto-swirl-bilateral.wgsl | 209 | advanced-hybrid | 6 | in progress | |
-| 127 | gen-magnetic-field-warp.wgsl | 209 | generative | 6 | in progress | |
+| 115 | honey-melt.wgsl | 216 | image | 6 | PR open | TBD6 |
+| 116 | gen-abyssal-geode-matrix.wgsl | 216 | generative | 6 | PR open | TBD6 |
+| 117 | pixel-tornado.wgsl | 215 | image | 6 | PR open | TBD6 |
+| 118 | gravity-lens.wgsl | 215 | interactive-mouse | 6 | PR open | TBD6 |
+| 119 | chroma-vortex.wgsl | 214 | visual-effects | 6 | PR open | TBD6 |
+| 120 | alucinate-hdr.wgsl | 214 | advanced-hybrid | 6 | PR open | TBD6 |
+| 121 | hyperbolic-dreamweaver.wgsl | 213 | geometric | 6 | PR open | TBD6 |
+| 122 | rgb-distance-split.wgsl | 212 | visual-effects | 6 | PR open | TBD6 |
+| 123 | gen-chronos-crystal-labyrinth.wgsl | 212 | generative | 6 | PR open | TBD6 |
+| 124 | gen-celestial-yggdrasil-matrix.wgsl | 212 | generative | 6 | PR open | TBD6 |
+| 125 | mouse-hyperbolic-navigator.wgsl | 210 | interactive-mouse | 6 | PR open | TBD6 |
+| 126 | impasto-swirl-bilateral.wgsl | 209 | advanced-hybrid | 6 | PR open | TBD6 |
+| 127 | gen-magnetic-field-warp.wgsl | 209 | generative | 6 | PR open | TBD6 |
 | 128 | gen-chrono-erosion-feedback-melting.wgsl | 209 | artistic | — | excluded — already reads C at freeze (loadBilinear(dataTextureC) feedback helper; STEP 0 rg false positive) | |
-| 129 | gen-cymatic-void-glass-geode.wgsl | 208 | generative | 6 | in progress | |
-| 130 | neon-edge-glow.wgsl | 207 | visual-effects | 6 | in progress | |
-| 131 | electric-contours.wgsl | 207 | visual-effects | 6 | in progress | |
-| 132 | gen-plasma-mandala.wgsl | 205 | generative | 6 | in progress | |
-| 133 | gen-sentient-plasma-silk-nebula-forge.wgsl | 204 | generative | 6 | in progress | |
-| 134 | cyber-focus.wgsl | 204 | interactive-mouse | 6 | in progress | |
+| 129 | gen-cymatic-void-glass-geode.wgsl | 208 | generative | 6 | PR open | TBD6 |
+| 130 | neon-edge-glow.wgsl | 207 | visual-effects | 6 | PR open | TBD6 |
+| 131 | electric-contours.wgsl | 207 | visual-effects | 6 | PR open | TBD6 |
+| 132 | gen-plasma-mandala.wgsl | 205 | generative | 6 | PR open | TBD6 |
+| 133 | gen-sentient-plasma-silk-nebula-forge.wgsl | 204 | generative | 6 | PR open | TBD6 |
+| 134 | cyber-focus.wgsl | 204 | interactive-mouse | 6 | PR open | TBD6 |
 | 135 | fractal-noise-dissolve.wgsl | 203 | image | 7 | todo | |
 | 136 | holographic_interference.wgsl | 202 | generative | 7 | todo | |
 | 137 | encaustic-wax-blackbody.wgsl | 202 | advanced-hybrid | 7 | todo | |
