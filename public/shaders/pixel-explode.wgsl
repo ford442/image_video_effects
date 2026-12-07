@@ -5,7 +5,7 @@
 //  Complexity: Medium
 //  Upgraded: 2026-10-26 (prev 2026-10-05), 2026-11-29, 2026-12-07
 //  Ideas: tumbling shards; drop shadows of lifted tiles on the navy gap; bevelled tiles with true lift depth; throw stretch; corner chip; card tumble (printed face, slate back, side wall); torn-socket embers that cool away from the blast; residual heat (C read: each slot's blast heat, kept in A.a, cools with thermal inertia, so a crater the blast has left keeps glowing and reddening and fallen-back tiles still glow at their rims); heat shimmer (hot air over the crater wobbles the tiles' print)
-//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -38 - held slot heat (0..1), band (-39,-38] = this
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -40 - held slot heat (0..1), band (-41,-40] = this
 //             shader's history (zero C / other effects read as no heat). writeTexture alpha = coverage vs gap, unchanged.
 //  Depth: 0 = near (resting tiles keep compressed source depth, lift pulls nearer, the gap is 1)
 // ═══════════════════════════════════════════════════════════════════
@@ -278,9 +278,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // On the gap, a crater the pointer has left keeps glowing and reddens as it cools (the ember
     // hue below already runs white-hot -> orange -> dull red with heat). On a tile that has fallen
     // back into its socket, only the residual (held - now) glows, along the tile's bevel rim.
-    // Zero C or another effect's C (a outside (-39, -38]) reads as no heat; gain < 1 -> bounded.
+    // Zero C or another effect's C (a outside (-41, -40]) reads as no heat; gain < 1 -> bounded.
     let prevA = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0).a;
-    let prevHeat = select(0.0, -prevA - 38.0, prevA <= -38.0 && prevA > -39.0);
+    let prevHeat = select(0.0, -prevA - 40.0, prevA <= -40.0 && prevA > -41.0);
     let slotHeat = max(slotHeatNow, min(prevHeat, 1.0) * 0.965);
     let residual = slotHeat - slotHeatNow;
     let emberHue = mix(mix(vec3<f32>(0.45, 0.02, 0.0), vec3<f32>(1.15, 0.28, 0.02), smoothstep(0.1, 0.6, slotHeat)),
@@ -302,5 +302,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     textureStore(writeTexture, vec2<i32>(gid.xy), fc);
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(rgb, -38.0 - min(slotHeat, 1.0) * 0.999));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(rgb, -40.0 - min(slotHeat, 1.0) * 0.999));
 }
