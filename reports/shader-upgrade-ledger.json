@@ -3492,7 +3492,7 @@
       ]
     },
     "chromatographic-separation": {
-      "hash": "b18a6be0eb856ede",
+      "hash": "1af67fdaec0b3eb0",
       "history": [
         {
           "event": "upgraded",
@@ -3501,6 +3501,14 @@
           "prev_hash": "7098c1b7c25d73a7",
           "commit": "7f6ce638",
           "note": "2026-11-15 kaleido-chroma ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-kaleido-chroma-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "1af67fdaec0b3eb0",
+          "prev_hash": "b18a6be0eb856ede",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },
@@ -16670,7 +16678,7 @@
       ]
     },
     "color-blindness": {
-      "hash": "0e3d6b6a045ae1cc",
+      "hash": "3f044255e3d64818",
       "history": [
         {
           "event": "upgraded",
@@ -16687,6 +16695,14 @@
           "prev_hash": "0e3cf79d0f2bf67f",
           "commit": "c8e664c4",
           "note": "2026-11-15 trace-grade ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-trace-grade-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "3f044255e3d64818",
+          "prev_hash": "0e3d6b6a045ae1cc",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },
@@ -20512,7 +20528,7 @@
       ]
     },
     "light-leaks": {
-      "hash": "d4ad6e7d245567e7",
+      "hash": "53ac9356e0c49216",
       "history": [
         {
           "event": "upgraded",
@@ -20529,6 +20545,14 @@
           "prev_hash": "d3a61eb91e88c548",
           "commit": "80f45b0d",
           "note": "2026-10-31 light/optical twelve (grok) — docs/agents/swarm-outputs/grok-2026-10-31-light-optical-twelve"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "53ac9356e0c49216",
+          "prev_hash": "d4ad6e7d245567e7",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },
@@ -21442,7 +21466,7 @@
       ]
     },
     "neon-flashlight": {
-      "hash": "5115578205742748",
+      "hash": "a521c4e6ef60a2b1",
       "history": [
         {
           "event": "upgraded",
@@ -21451,6 +21475,14 @@
           "prev_hash": "67ee96d546613169",
           "commit": "561dd256",
           "note": "2026-10-27 cursor/reveal-twelve (grok) — docs/agents/swarm-outputs/grok-2026-10-27-reveal-twelve/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "a521c4e6ef60a2b1",
+          "prev_hash": "5115578205742748",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },
@@ -22227,7 +22259,7 @@
       ]
     },
     "rainbow-vector-field": {
-      "hash": "f2bf6a8e4dff4da6",
+      "hash": "dfb683e68485c932",
       "history": [
         {
           "event": "upgraded",
@@ -22236,6 +22268,14 @@
           "prev_hash": "f2ba1b3fcf0dfb8e",
           "commit": "41bf0f4f",
           "note": "2026-11-15 spectral-field ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-spectral-field-ten/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "dfb683e68485c932",
+          "prev_hash": "f2bf6a8e4dff4da6",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },
@@ -22991,7 +23031,7 @@
       ]
     },
     "venetian-blinds": {
-      "hash": "731d6044ca8bb1ff",
+      "hash": "fa40930c2cfd4bd5",
       "history": [
         {
           "event": "upgraded",
@@ -23008,6 +23048,14 @@
           "prev_hash": "be132400cbf86220",
           "commit": "80f45b0d",
           "note": "2026-11-01 batch-30 physical materials (grok) — docs/agents/swarm-outputs/grok-2026-11-01-batch-30"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "fa40930c2cfd4bd5",
+          "prev_hash": "731d6044ca8bb1ff",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },
@@ -24395,7 +24443,7 @@
       ]
     },
     "pp-tone-map": {
-      "hash": "f223cf131b58fdd6",
+      "hash": "5ee7cee01caca1f5",
       "history": [
         {
           "event": "upgraded",
@@ -24404,6 +24452,14 @@
           "prev_hash": "9a7ff631d6495aaa",
           "commit": "7f6ce638",
           "note": "2026-11-15 lens-echo ten (grok) — docs/agents/swarm-outputs/grok-2026-11-15-lens-echo-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T11:47:59.578Z",
+          "hash": "5ee7cee01caca1f5",
+          "prev_hash": "f223cf131b58fdd6",
+          "commit": "f05abee",
+          "note": null
         }
       ]
     },

@@ -3,9 +3,10 @@
 //  Category: lighting-effects
 //  Features: mouse-driven, neon, edge-light, audio-pulse, depth-fog, edge-reveal, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-11, 2026-10-27
-//  Ideas: umbra vs penumbra cone; specular catch on edges inside the cone; inverse-square core (§12.2F); hot core
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-11, 2026-10-27, 2026-12-07
+//  Ideas: umbra vs penumbra cone; specular catch on edges inside the cone; inverse-square core (§12.2F); hot core; glow-in-the-dark charge; phosphor decay hue
+//  A packing: STATE — A.r = phosphor charge 0..1, A.gb = 0, A.a = tag -245 - 0.99*fract(t/8) (band (-246,-245]);
+//             writeTexture keeps ACES display RGBA + HEAD alpha. C = last frame's A (charge read back).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -98,11 +99,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         + clickFront * 0.35
     );
     let litPhoto = src.rgb * (ambient * 0.35 + beamFalloff * (0.55 + umbra * 0.45));
-    let color = aces(litPhoto + emission);
+    var color = aces(litPhoto + emission);
     let alpha = edgePreserveAlpha(uv, pixelSize, edgeThreshold) * max(beamFalloff, ambient * 0.4) * (0.8 + bass * 0.4) * src.a;
 
+    // ── Idea 5: glow-in-the-dark charge — the beam charges a phosphor coat on edges and ribs; it keeps
+    //    glowing after the light moves on (dataTextureC holds the charge, real-time decay)
+    let coord = vec2<i32>(global_id.xy);
+    let clk = fract(time * 0.125);
+    //    only light that lands on the coat charges it: beam-gated edges, catch, ribs and click fronts (not the far sweep rings)
+    let charging = edge * beamFalloff * intensity * pulse + specCatch * intensity * 1.4 + coneRibs * 0.22 + clickFront * 0.35;
+    let excite = clamp(charging * 1.4, 0.0, 1.0);
+    let prev = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(resolution) - 1), 0);
+    let prevClk = fract(-(prev.a + 245.0) / 0.99);
+    let dt = fract(clk - prevClk) * 8.0;
+    let valid = prev.a <= -245.0 && prev.a > -246.0 && dt <= 0.5;
+    let stored = select(0.0, clamp(prev.r, 0.0, 1.0) * exp(-dt / 0.5), valid);
+    let charge = max(excite, stored);
+    let afterglow = max(charge - excite, 0.0);
+    // ── Idea 6: phosphor decay hue — fresh afterglow is green, the dim tail drifts toward blue
+    let phosphor = mix(vec3<f32>(0.20, 0.45, 1.0), vec3<f32>(0.45, 1.0, 0.55), smoothstep(0.0, 0.35, afterglow));
+    color = clamp(color + phosphor * afterglow * 0.45, vec3<f32>(0.0), vec3<f32>(1.0));
+
     let display = vec4<f32>(color, alpha);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), display);
-    textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+    textureStore(writeTexture, coord, display);
+    textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
+    textureStore(dataTextureA, coord, vec4<f32>(charge, 0.0, 0.0, -245.0 - 0.99 * clk));
 }

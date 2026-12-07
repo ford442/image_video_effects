@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-01
-//  Ideas: tilt view; ladder tape; slat bounce
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: tilt view; ladder tape; slat bounce; ladder cascade; tilt shading
+//  A packing: ACES display RGBA; column x=0 holds per-row slat state
+//    (r = held slat openness 0..1, a = clock tag -250 - 0.99*fract(t/8), band (-251,-250]); C = last frame's A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -32,9 +33,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mouseInfluence = mouse.y - 0.5;
   let bass = plasmaBuffer[0].x;
   let mids = plasmaBuffer[0].y;
-  let openness = clamp(baseOpenness + mouseInfluence + bass * 0.35, 0.0, 1.0);
+  let openTarget = clamp(baseOpenness + mouseInfluence + bass * 0.35, 0.0, 1.0);
 
   let y = uv.y * slatCount + phaseShift;
+
+  // ── Idea 4: ladder cascade — the wand turns the top slat first; the tilt runs down the
+  //    ladder tape, so each lower slat follows its own held openness with a longer lag ──
+  let time = u.config.x;
+  let clock = fract(time / 8.0);
+  let rowState = textureLoad(dataTextureC, vec2<i32>(0, coord.y), 0);
+  let prevClock = (-250.0 - rowState.a) / 0.99;
+  let dt = fract(clock - prevClock) * 8.0;
+  let tagged = rowState.a <= -250.0 && rowState.a > -251.0;
+  let valid = tagged && dt > 0.0 && dt <= 0.5;
+  let slatDepth = clamp(floor(y) / max(slatCount, 1.0), 0.0, 1.0);
+  let tauK = mix(0.05, 0.45, slatDepth);
+  let follow = select(1.0, 1.0 - exp(-dt / tauK), valid);
+  let held = select(openTarget, clamp(rowState.r, 0.0, 1.0), tagged);
+  let openness = clamp(mix(held, openTarget, follow), 0.0, 1.0);
   let slatUV = fract(y);
   let minThickness = 0.05;
   let visibleSlatSize = mix(1.0, minThickness, openness);
@@ -43,7 +59,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let slatHit = 1.0 - smoothstep(halfSlat - 0.008, halfSlat + 0.008, centeredSlatUV);
 
   let normY = clamp((slatUV - 0.5) / halfSlat, -1.0, 1.0);
-  let light = 0.5 + 0.5 * sqrt(max(0.0, 1.0 - normY * normY));
+  // ── Idea 5: tilt shading — a slat turned up lights its upper face, turned down its lower ──
+  let slatTilt = (openness - 0.5) * 2.0;
+  let light = (0.5 + 0.5 * sqrt(max(0.0, 1.0 - normY * normY))) * (1.0 - 0.22 * slatTilt * normY);
   let baseSlat = mix(vec3<f32>(0.1, 0.1, 0.1), vec3<f32>(0.9, 0.9, 0.9), slatColorMix);
   let glint = pow(max(0.0, 1.0 - abs(normY)), 8.0)
     * (0.5 + 0.5 * sin(uv.x * 12.0 - u.config.x * 2.0)) * mids;
@@ -85,6 +103,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depthOut = clamp(mix(depth, 0.22 + (1.0 - openness) * 0.15, slatHit * 0.65 + tape * 0.2), 0.0, 1.0);
 
   textureStore(writeTexture, coord, outCol);
-  textureStore(dataTextureA, coord, outCol);
+  var stateOut = outCol;
+  if (global_id.x == 0u) {
+    stateOut = vec4<f32>(openness, 0.0, 0.0, -250.0 - 0.99 * clock);
+  }
+  textureStore(dataTextureA, coord, stateOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
 }

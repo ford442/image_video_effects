@@ -1,0 +1,7 @@
+chromatographic-separation 1
+neon-flashlight 1
+pp-tone-map 1
+rainbow-vector-field 1
+color-blindness 1
+light-leaks 1
+venetian-blinds 1

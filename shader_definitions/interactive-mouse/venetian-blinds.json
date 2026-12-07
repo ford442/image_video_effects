@@ -2,7 +2,7 @@
   "id": "venetian-blinds",
   "name": "Venetian Blinds",
   "url": "shaders/venetian-blinds.wgsl",
-  "description": "Interactive venetian blinds effect. Mouse Y controls the openness of the slats.",
+  "description": "Interactive venetian blinds effect. Mouse Y controls the openness of the slats. Tilting now cascades down the ladder tape from the top slat, each slat lagging a little more and catching the light on its tilted face.",
   "params": [
     {
       "id": "density",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

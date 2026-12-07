@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: depth-aware, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: solvent-front Rf; capillary tailing; longitudinal diffusion; solvent meniscus
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-12-07
+//  Ideas: solvent-front Rf; capillary tailing; longitudinal diffusion; solvent meniscus; drying wet band; coffee-ring tide mark
+//  A packing: STATE — A.r = held paper wetness 0..1, A.gb = 0, A.a = tag -244 - 0.99*fract(t/8) (band (-245,-244]);
+//             writeTexture keeps ACES display RGBA + HEAD alpha. C = last frame's A (wetness read back).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -111,10 +112,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let displacedUV = uv + (rOff + gOff + bOff) / 3.0;
     let baseSample = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
     let alpha = calculateAdvancedAlpha(finalColor, uv, displacedUV, baseSample.a, u.zoom_params);
-    let display = aces(max(finalColor, vec3<f32>(0.0)));
+    var display = aces(max(finalColor, vec3<f32>(0.0)));
+
+    // ── Idea 5: drying wet band — paper the front has wetted stays damp and dries in real time (dataTextureC)
+    let clk = fract(time * 0.125);
+    let behind = fract(solvent - uv.y);
+    // the meniscus wets a short plateau just behind the front (wider than one 10 fps step of travel)
+    let wetNow = smoothstep(0.035, 0.02, behind) * (0.55 + bass * 0.25);
+    var heldWet = wetNow;
+    if (behind < 0.4) {
+        let prev = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(resolution) - 1), 0);
+        let prevClk = fract(-(prev.a + 244.0) / 0.99);
+        let dt = fract(clk - prevClk) * 8.0;
+        let valid = prev.a <= -244.0 && prev.a > -245.0 && dt <= 0.5;
+        let damp = select(0.0, clamp(prev.r, 0.0, 1.0) * exp(-dt / 0.7), valid);
+        heldWet = clamp(max(wetNow, damp), 0.0, 1.0);
+    }
+    let drying = max(heldWet - wetNow, 0.0);
+    // ── Idea 6: coffee-ring tide mark — solute piles up where the drying film edge recedes
+    let tide = smoothstep(0.07, 0.1, drying) * smoothstep(0.13, 0.1, drying);
+    let dampTint = vec3<f32>(0.80, 0.86, 0.94);
+    display = display * mix(vec3<f32>(1.0), dampTint, clamp(drying * 0.5, 0.0, 0.3));
+    display = display * (1.0 - tide * vec3<f32>(0.10, 0.14, 0.20));
     let outColor = vec4<f32>(display, clamp(alpha + rf * 0.08 + frontLine * 0.1, 0.0, 1.0));
 
     textureStore(writeTexture, coord, outColor);
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(heldWet, 0.0, 0.0, -244.0 - 0.99 * clk));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

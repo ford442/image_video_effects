@@ -1,0 +1,24 @@
+chromatographic-separation 256 1.00 0.97 1.11 
+chromatographic-separation 384 1.00 0.93 1.14 
+neon-flashlight 256 1.00 1.03 1.18 
+neon-flashlight 384 1.00 1.05 1.22 
+pp-tone-map 256 1.00 1.00 1.31 
+pp-tone-map 384 1.00 1.02 1.29 
+rainbow-vector-field 256 1.00 0.99 1.14 
+rainbow-vector-field 384 1.00 1.00 1.13 
+color-blindness 256 1.00 1.04 1.35 
+color-blindness 384 1.00 1.02 1.36 
+light-leaks 256 1.00 1.01 1.27 
+light-leaks 384 1.00 1.02 1.30 
+venetian-blinds 256 1.00 1.01 1.26 
+venetian-blinds 384 1.00 0.95 1.18 
+ALLDONE
+# coordinator re-times, 16 rounds x 4 frames (cols: HEAD, HEAD-copy control, NEW)
+pp-tone-map 256 1.00 0.96 1.30
+pp-tone-map 384 1.00 1.04 1.30
+color-blindness(fork version) 256 1.00 1.02 1.36
+color-blindness(fork version) 384 1.00 1.01 1.41
+color-blindness(fetch only, diagnostic) 256 1.00 1.00 -
+color-blindness(state only, diagnostic) 256 1.00 1.06 -
+color-blindness(committed, branch-free) 256 1.00 1.00 1.24
+color-blindness(committed, branch-free) 384 1.00 0.98 1.27

@@ -2,7 +2,7 @@
   "id": "color-blindness",
   "name": "Color Blindness Sim",
   "url": "shaders/color-blindness.wgsl",
-  "description": "Simulates various forms of color blindness (Protanopia, Deuteranopia, Tritanopia) with split-screen comparison.",
+  "description": "Simulates various forms of color blindness (Protanopia, Deuteranopia, Tritanopia) with split-screen comparison. Dragging the split seam leaves a short wipe wake, and a thin fringe beside it shows the colour the deficiency removes.",
   "params": [
     {
       "id": "type",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",
