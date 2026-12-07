@@ -48,8 +48,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-chrono-kinetic-fractal-engine.wgsl | f2 | fork done (pallet-strike afterglow, heat in A.a<0; perlage) — awaiting coord review; HEAD flat-pink camera-in-geometry at t≈3.9 (open call) |
 | tensor-flow-sculpting.wgsl | f3 | fork done (viscoplastic creep, warp field in A; craze whitening) — read weak on stills (video-visible); TIMING borderline 1.22–1.33: re-time/trim |
 | spec-quaternion-julia.wgsl | f3 | fork done (chronophotographic slice echo, A.a band [-5,-4] = koch band; 4D contour lines) — read weak |
-| crystal-illuminator.wgsl | f4 | forked |
-| gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | forked |
+| crystal-illuminator.wgsl | f4 | fork done (phosphorescence after the lamp, A.a=-7-E; birefringent doubling) — CHECK read strength w/ moving lamp (51.9% px, +0.03 L) |
+| gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | fork done (Hebbian potentiation trace, A.a=-12-E; rainbow-hologram highlights) — re-time |
 | cosmic-web-structure.wgsl | f5 | forked |
 | fractal-image-surf.wgsl | f5 | forked |
 | gen-celestial-nanite-swarm-nebula.wgsl | f6 | forked |
