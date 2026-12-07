@@ -1450,7 +1450,7 @@
       ]
     },
     "gen-biomechanical-hive-julia": {
-      "hash": "b6d04c205fa62486",
+      "hash": "3f04579e9c6281da",
       "history": [
         {
           "event": "upgraded",
@@ -1467,6 +1467,14 @@
           "prev_hash": "38efed292c3a9279",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "3f04579e9c6281da",
+          "prev_hash": "b6d04c205fa62486",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -1547,7 +1555,7 @@
       ]
     },
     "gen-singularity-forge-blackbody": {
-      "hash": "4403fceb516de0ce",
+      "hash": "842aaef0026b5452",
       "history": [
         {
           "event": "upgraded",
@@ -1564,6 +1572,14 @@
           "prev_hash": "4526175fd253d0af",
           "commit": "2cc2164c",
           "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "842aaef0026b5452",
+          "prev_hash": "4403fceb516de0ce",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -2164,7 +2180,7 @@
       ]
     },
     "neural-raymarcher-gabor": {
-      "hash": "d82be8ce581f70ad",
+      "hash": "9cf87264fc7f8c12",
       "history": [
         {
           "event": "upgraded",
@@ -2189,6 +2205,14 @@
           "prev_hash": "28f018dbe48f0136",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "9cf87264fc7f8c12",
+          "prev_hash": "d82be8ce581f70ad",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -3951,7 +3975,7 @@
       ]
     },
     "poincare-tile": {
-      "hash": "7bce62ee7779df90",
+      "hash": "b89de16d2de07aad",
       "history": [
         {
           "event": "upgraded",
@@ -3976,6 +4000,14 @@
           "prev_hash": "93ae73d35d280cc1",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "b89de16d2de07aad",
+          "prev_hash": "7bce62ee7779df90",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -4558,7 +4590,7 @@
       ]
     },
     "complex-exponent-warp": {
-      "hash": "18438879a96d8eaa",
+      "hash": "5851f705a9595a18",
       "history": [
         {
           "event": "upgraded",
@@ -4575,6 +4607,14 @@
           "prev_hash": "82f4db94c3d72ea4",
           "commit": "ab23d78c",
           "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "5851f705a9595a18",
+          "prev_hash": "18438879a96d8eaa",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -6074,7 +6114,7 @@
       ]
     },
     "gen-aethereal-ferrofluid-chrono-core": {
-      "hash": "995c188cda05a04d",
+      "hash": "7b8b8117829e0567",
       "history": [
         {
           "event": "upgraded",
@@ -6099,6 +6139,14 @@
           "prev_hash": "1c11b528d29dcab8",
           "commit": "d46b5499",
           "note": "2026-11-30 cursor/batch-63 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-63/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "7b8b8117829e0567",
+          "prev_hash": "995c188cda05a04d",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -6242,7 +6290,7 @@
       ]
     },
     "gen-astral-plasma-accretion-forge": {
-      "hash": "c729093b8573a520",
+      "hash": "44c20b18721ceef5",
       "history": [
         {
           "event": "upgraded",
@@ -6267,6 +6315,14 @@
           "prev_hash": "14b29b1a8e21615b",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "44c20b18721ceef5",
+          "prev_hash": "c729093b8573a520",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -7659,7 +7715,7 @@
       ]
     },
     "gen-cyber-organic-void-mycelium-pulsar": {
-      "hash": "402bbc425a6b4f2f",
+      "hash": "6b5bc899e938d92e",
       "history": [
         {
           "event": "upgraded",
@@ -7684,6 +7740,14 @@
           "prev_hash": "25d76212558d92ad",
           "commit": "314babaf",
           "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "6b5bc899e938d92e",
+          "prev_hash": "402bbc425a6b4f2f",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -9084,7 +9148,7 @@
       ]
     },
     "gen-fractal-neuro-mycelium-lattice": {
-      "hash": "692d378f10dbb830",
+      "hash": "19ab99e7d8ef5e3f",
       "history": [
         {
           "event": "upgraded",
@@ -9101,6 +9165,14 @@
           "prev_hash": "440459aea0cf419e",
           "commit": "ab23d78c",
           "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "19ab99e7d8ef5e3f",
+          "prev_hash": "692d378f10dbb830",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -10709,7 +10781,7 @@
       ]
     },
     "gen-magnetic-storm": {
-      "hash": "eb6c74982a898ac8",
+      "hash": "e2d7a4d082cea1eb",
       "history": [
         {
           "event": "upgraded",
@@ -10742,6 +10814,14 @@
           "prev_hash": "8e33f006eace345e",
           "commit": "314babaf",
           "note": "2026-11-30 cursor/batch-64 (grok) — remaining redos, cards in docs/agents/swarm-outputs/cursor-2026-11-30-batch-64/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "e2d7a4d082cea1eb",
+          "prev_hash": "eb6c74982a898ac8",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -11406,7 +11486,7 @@
       ]
     },
     "gen-photonic-crystal-brain": {
-      "hash": "c39678266ffa9e19",
+      "hash": "e13583c09d333bea",
       "history": [
         {
           "event": "upgraded",
@@ -11431,6 +11511,14 @@
           "prev_hash": "11c57fdbb814370e",
           "commit": "0f4990c8",
           "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "e13583c09d333bea",
+          "prev_hash": "c39678266ffa9e19",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -12298,7 +12386,7 @@
       ]
     },
     "gen-radiant-quantum-crystalline-forge": {
-      "hash": "c12d81457d37beb3",
+      "hash": "6e74057ba031a71a",
       "history": [
         {
           "event": "upgraded",
@@ -12315,6 +12403,14 @@
           "prev_hash": "8a31e2050a1a3310",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "6e74057ba031a71a",
+          "prev_hash": "c12d81457d37beb3",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -12935,7 +13031,7 @@
       ]
     },
     "gen-stellar-plasma-ouroboros": {
-      "hash": "b23bced0d6031ca3",
+      "hash": "fbf0514a33550101",
       "history": [
         {
           "event": "upgraded",
@@ -12960,6 +13056,14 @@
           "prev_hash": "ed0fa3acc149c3ee",
           "commit": "0f4990c8",
           "note": "2026-11-28 cursor/batch-60 (grok) — docs/agents/swarm-outputs/grok-2026-11-28-batch-60"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "fbf0514a33550101",
+          "prev_hash": "b23bced0d6031ca3",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -14653,7 +14757,7 @@
       ]
     },
     "tornado-vortex": {
-      "hash": "f00dfc3974839114",
+      "hash": "1cf1feaaf25cc38b",
       "history": [
         {
           "event": "upgraded",
@@ -14670,6 +14774,14 @@
           "prev_hash": "4457875168311d3f",
           "commit": "676bb857",
           "note": "2026-11-29 sonnet/batch-60 crystals, storms, tesseract, quaternion julia (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-60/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "1cf1feaaf25cc38b",
+          "prev_hash": "f00dfc3974839114",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -16241,7 +16353,7 @@
       ]
     },
     "crystalline-shatter": {
-      "hash": "ac2cafebc400eab3",
+      "hash": "59043701a00ec42a",
       "history": [
         {
           "event": "upgraded",
@@ -16266,6 +16378,14 @@
           "prev_hash": "13ff76e52a98f534",
           "commit": "2cc2164c",
           "note": "2026-11-29 sonnet/batch-61 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-61/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "59043701a00ec42a",
+          "prev_hash": "ac2cafebc400eab3",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -17337,7 +17457,7 @@
       ]
     },
     "spec-cooperative-edge-linking": {
-      "hash": "c1ce5430618d2ad6",
+      "hash": "77202f0308fcb202",
       "history": [
         {
           "event": "upgraded",
@@ -17362,6 +17482,14 @@
           "prev_hash": "77fee80473858858",
           "commit": "ab23d78c",
           "note": "2026-11-29 sonnet/batch-59 (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-29-sonnet-batch-59/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "77202f0308fcb202",
+          "prev_hash": "c1ce5430618d2ad6",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -17563,7 +17691,7 @@
       ]
     },
     "vhs-chroma-bleed": {
-      "hash": "c76c9accb0ca5fa3",
+      "hash": "51d5be0213879878",
       "history": [
         {
           "event": "upgraded",
@@ -17580,6 +17708,22 @@
           "prev_hash": "dae104c9f7ae3cdf",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "dbe89a5dd5ede085",
+          "prev_hash": "c76c9accb0ca5fa3",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:18:06.486Z",
+          "hash": "51d5be0213879878",
+          "prev_hash": "dbe89a5dd5ede085",
+          "commit": "d87f0cc",
+          "note": "2026-12-07 opus/cload-sweep-1 — coordinator trim (luma-streak taps 4→2, cost cap)"
         }
       ]
     },
@@ -18491,7 +18635,7 @@
       ]
     },
     "fabric-zipper": {
-      "hash": "fb85a28014ec4db1",
+      "hash": "52d71734df0f1f54",
       "history": [
         {
           "event": "upgraded",
@@ -18508,6 +18652,14 @@
           "prev_hash": "4bdc3ec76f1fb2aa",
           "commit": "20a58eb9",
           "note": "2026-11-30 opus/batch-40 missing-plasmaBuffer-audio ten (claude opus 5.5) — agents/swarm-outputs/claude-2026-11-30-opus-batch-40/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "52d71734df0f1f54",
+          "prev_hash": "fb85a28014ec4db1",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -22672,7 +22824,7 @@
       ]
     },
     "soft-vignette-bloom": {
-      "hash": "cda0c1e86f9c51b4",
+      "hash": "b0710c402552b902",
       "history": [
         {
           "event": "upgraded",
@@ -22697,6 +22849,14 @@
           "prev_hash": "5832b8692589ef23",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "b0710c402552b902",
+          "prev_hash": "cda0c1e86f9c51b4",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },
@@ -26062,7 +26222,7 @@
       ]
     },
     "gen-crystalline-nebula-weaver-forge": {
-      "hash": "d89b6160bb8ca1df",
+      "hash": "11e39434f1901bb1",
       "history": [
         {
           "event": "added",
@@ -26078,6 +26238,14 @@
           "prev_hash": "c0e832d9229966b4",
           "commit": "01729b40",
           "note": "2026-11-28 sonnet/batch-58 (Claude Sonnet) — agents/swarm-outputs/claude-2026-11-28-sonnet-batch-58/NOTES.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T02:15:47.330Z",
+          "hash": "11e39434f1901bb1",
+          "prev_hash": "d89b6160bb8ca1df",
+          "commit": "27af9e7",
+          "note": "2026-12-07 opus/cload-sweep-1 — dataTextureC read sweep chunk 1 (20 files) — agents/swarm-outputs/cload-sweep/chunk-1/"
         }
       ]
     },

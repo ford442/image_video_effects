@@ -9,7 +9,7 @@
     16,
     1
   ],
-  "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell.",
+  "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell. Swept pulsar light lingers like a radar sweep on a long-persistence phosphor (red fading first), and the tips of the root fans glow pale gold where the Spitzenkörper drives each hypha forward.",
   "features": [
     "raymarching",
     "bioluminescent",
@@ -17,7 +17,8 @@
     "audio-reactive",
     "volumetric-glow",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "organic",

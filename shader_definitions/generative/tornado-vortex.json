@@ -3,7 +3,7 @@
   "name": "Tornado Vortex",
   "category": "generative",
   "url": "shaders/tornado-vortex.wgsl",
-  "description": "Rankine vortex model with viscous core, radial inflow, and vertical updraft. Lagrangian debris advection with condensation funnel and subsurface scattering. Lightning flash illumination. Audio drives Fujita-scale intensity. Mouse acts as a probe flung by vorticity. Depth controls debris perspective. Seen side-on: a rotating condensation shell with turbulent helical streaks over softer far-wall billows, orbiting suction vortices and a dust skirt at its foot.",
+  "description": "Rankine vortex model with viscous core, radial inflow, and vertical updraft. Lagrangian debris advection with condensation funnel and subsurface scattering. Lightning flash illumination. Audio drives Fujita-scale intensity. Mouse acts as a probe flung by vorticity. Depth controls debris perspective. Seen side-on: a rotating condensation shell with turbulent helical streaks over softer far-wall billows, orbiting suction vortices and a dust skirt at its foot. The funnel now hangs from a lowered, rotating wall-cloud deck, and lofted dust and debris leave short brown wisps rising behind them.",
   "features": [
     "mouse-driven",
     "audio-reactive",
@@ -12,7 +12,8 @@
     "lagrangian-debris",
     "upgraded-rgba",
     "lightning",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "params": [
     {

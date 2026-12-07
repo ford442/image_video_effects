@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-12-07T03:57:01.598249",
-  "naga_bin": "/root/.cargo/bin/naga",
+  "timestamp": "2026-12-07T05:12:10.901284",
+  "naga_bin": "/home/runner/.cargo/bin/naga",
   "naga_available": false,
   "total": 18,
   "passed": 18,
