@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-14, 2026-11-19, 2026-11-29
-//  Ideas: dendritic bifurcation (tertiary spine forks off every side-branch tip); saltatory action potentials hopping node-to-node along the axon; myelin pearling instability that swells/relaxes the trunk radius in bead trains; synaptic bouton crowns at branch terminals; vesicle release burst (boutons flash and shed a vesicle shell when the saltatory spike arrives); astrocyte haze (glial glow accumulated along the ray near the axons); myelin sheath with bare nodes of Ranvier (pale insulating sleeves pinched at the saltatory spacing, the spike flashes in the gaps); synaptic flash light (a releasing bouton lights nearby tissue with soft inverse-square falloff, §12.2F)
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-09-14, 2026-11-19, 2026-11-29, 2026-12-07
+//  Ideas: dendritic bifurcation (tertiary spine forks off every side-branch tip); saltatory action potentials hopping node-to-node along the axon; myelin pearling instability that swells/relaxes the trunk radius in bead trains; synaptic bouton crowns at branch terminals; vesicle release burst (boutons flash and shed a vesicle shell when the saltatory spike arrives); astrocyte haze (glial glow accumulated along the ray near the axons); myelin sheath with bare nodes of Ranvier (pale insulating sleeves pinched at the saltatory spacing, the spike flashes in the gaps); synaptic flash light (a releasing bouton lights nearby tissue with soft inverse-square falloff, §12.2F); afterdepolarisation glow (C read: a node that just fired keeps a fading teal depolarising afterpotential, real-time 0.3 s); Schwann cell nuclei (one lavender nucleus bulging mid-sleeve on every myelin internode)
+//  A packing: A = (held spike excitation E 0..2, hit distance t, frame clock = time mod 64, tag -43.5) = afterdepolarisation state (Idea 9); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = bloom presence), unchanged plus the Idea 9 glow; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -145,6 +146,35 @@ fn map(p: vec3<f32>, sprung_mouse: vec2<f32>, held: f32) -> Tissue {
     return Tissue(final_d * 0.5, vein, actionPotential, sheath * onTrunk, (1.0 - sheath) * onTrunk, flash);
 }
 
+// ── Idea 10 helper: the hit point in its flora's local tissue frame ───────────────
+// The same camera-orbit, repetition, twist and repulsion transforms as map(), evaluated
+// once after the march (the march itself is untouched). xyz = local position, w = cell hash.
+fn tissueFrame(p: vec3<f32>, sprung_mouse: vec2<f32>, held: f32) -> vec4<f32> {
+    var pos = p;
+    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let mouse_rot = (sprung_mouse * 2.0 - 1.0) * 3.14;
+    let rot_xz = pos.xz * rot(u.config.x * 0.1 + mouse_rot.x);
+    pos.x = rot_xz.x;
+    pos.z = rot_xz.y;
+    let rot_yz = pos.yz * rot(u.config.x * 0.05 + mouse_rot.y);
+    pos.y = rot_yz.x;
+    pos.z = rot_yz.y;
+    let cell = round(pos / 6.0);
+    pos = pos - 6.0 * cell;
+    let twist_amount = 0.5 + sin(u.config.x * 0.5 + bass * 6.28) * 0.2 + bass * 0.15;
+    let twisted_xy = pos.xy * rot(pos.z * twist_amount);
+    pos.x = twisted_xy.x;
+    pos.y = twisted_xy.y;
+    let planeDepth = 12.0 - u.zoom_params.w;
+    let mouse_pos = vec3<f32>((sprung_mouse.x - 0.5) * u.config.z / u.config.w * planeDepth,
+                              (0.5 - sprung_mouse.y) * planeDepth, 0.0);
+    let dist_to_mouse = length(p - mouse_pos);
+    if (dist_to_mouse < u.zoom_params.y) {
+        pos = pos + (p - mouse_pos) / max(dist_to_mouse, 0.001) * (u.zoom_params.y - dist_to_mouse) * (0.5 + held * 0.4);
+    }
+    return vec4<f32>(pos, hash31(cell + vec3<f32>(17.0, 3.0, 11.0)));
+}
+
 fn calcNormal(p: vec3<f32>, m: vec2<f32>, held: f32) -> vec3<f32> {
     let e = vec2<f32>(1.0, -1.0) * 0.5773 * 0.001;
     return normalize( e.xyy*map( p + e.xyy, m, held ).d +
@@ -235,6 +265,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let sheen = pow(1.0 - clamp(abs(dot(n, rd)), 0.0, 1.0), 3.0);
         col += myelin * (vec3<f32>(0.15, 0.13, 0.24) * (0.3 + 0.7 * dif) + vec3<f32>(0.16, 0.3, 0.45) * sheen);
         col += node * vec3<f32>(0.05, 0.42, 0.5);       // resting membrane shows in the gap
+        // ── Idea 10: Schwann cell nuclei ──────────────────────────────────────
+        // Each internode sleeve is ONE Schwann cell wrapped round the axon; its nucleus bulges
+        // half way between two nodes of Ranvier, on one side (hashed per sleeve). A soft
+        // lavender oval on the sleeve surface, lit like the lipid around it.
+        if (myelin > 0.01) {
+            let tf = tissueFrame(p, mouse, held);
+            let sleeveK = floor(tf.z / 0.9);
+            let dz = tf.z - (sleeveK + 0.5) * 0.9;
+            let nucAng = hash31(vec3<f32>(sleeveK, tf.w * 97.0, 5.0)) * 6.2831853;
+            var da = atan2(tf.y, tf.x) - nucAng;
+            da = da - 6.2831853 * round(da / 6.2831853);
+            let nucleus = exp(-(dz * dz) / (0.13 * 0.13) - (da * da) / (0.5 * 0.5));
+            col += vec3<f32>(0.42, 0.3, 0.62) * nucleus * myelin * (0.35 + 0.65 * dif + 0.4 * sheen);
+        }
         // Saltatory spike: cool white-cyan flash at the firing node of Ranvier
         col += vec3<f32>(0.55, 0.95, 1.0) * actionPotential * (1.1 + bass * 0.5) * (0.5 + u.zoom_params.z * 0.5);
         // Idea 8: the released transmitter's light soaks the neighbouring surfaces
@@ -270,11 +314,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Alpha encodes bloom presence: lit vein mass over the void, never flat 1.0
     let alpha = clamp((select(0.0, 0.25, hit) + glowMass) * presence + astro * 0.15 + synGlow * 0.4 + treble * 0.1 + clickBloom * 0.35, 0.0, 0.97);
-    let out = vec4<f32>(acesToneMap(col * 1.1), alpha);
+    var out = vec4<f32>(acesToneMap(col * 1.1), alpha);
+
+    // ── Idea 9: afterdepolarisation glow (THE READ) ─────────────────────────
+    // After the saltatory spike hops on, the node it left stays partly depolarised for a
+    // moment (the depolarising afterpotential), so a just-fired node keeps a fading teal glow.
+    // A holds the spike excitation E seen at this pixel's surface, the hit distance and a
+    // frame clock; C gives last frame's. E_held = max(E_now, E_prev * exp(-dt / 0.3 s)) in real
+    // time (frame-rate independent); only the deficit E_held - E_now is drawn, in display
+    // space after ACES, on writeTexture only (A stays trace-free). History is accepted only
+    // with this shader's tag, a clock 0..1 s old and the same surface (hit distance within
+    // 0.25), so zero / foreign C and moving tissue add nothing.
+    let clockNow = u.config.x - 64.0 * floor(u.config.x / 64.0);
+    let eNow = select(0.0, clamp(actionPotential, 0.0, 2.0) * nearFade, hit);
+    var eHeld = eNow;
+    if (hit) {
+        let prevE = textureLoad(dataTextureC, coords, 0);
+        var eDt = clockNow - prevE.z;
+        if (eDt < 0.0) { eDt = eDt + 64.0; }
+        let eValid = prevE.w > -44.0 && prevE.w <= -43.0 && eDt <= 1.0 && abs(prevE.y - t) < 0.25;
+        if (eValid) {
+            eHeld = max(eNow, clamp(prevE.x, 0.0, 2.0) * exp(-eDt / 0.3));
+        }
+        let afterPot = (eHeld - eNow) * presence;
+        let adpCol = vec3<f32>(0.2, 0.85, 0.78) * afterPot * 0.45 * (0.5 + u.zoom_params.z * 0.5);
+        out = vec4<f32>(out.rgb + adpCol * (vec3<f32>(1.0) - out.rgb), out.a);
+    }
 
     // Depth: ray-march hit distance mapped to [0,1] (near = closer to camera)
     let depth = select(0.0, clamp(1.0 - t / 50.0, 0.0, 1.0), hit);
     textureStore(writeTexture, coords, out);
     textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coords, out);
+    textureStore(dataTextureA, coords, vec4<f32>(eHeld, t, clockNow, -43.5));
 }

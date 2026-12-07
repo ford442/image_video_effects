@@ -29,7 +29,16 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   (-29,-28] f5 loom, (-31,-30] f6, (-33,-32] f7 dispersion, (-35,-34] f8, (-37,-36] f9 bismuth (A.w), (-39,-38] particle_dreams, (-41,-40] pixel-explode
   -> chunk 4 forks: use (-43,-42] .. (-61,-60] (two per fork pair: fork N gets (-41-2N, -40-2N]) or split a band in halves per file
 - LESSON (chunk 3): the loom's real-time decay (frame clock in a spare A channel) beats per-frame k when a channel is free
-- next action: chunk 4 (LIST rows 71–90) from fresh origin/main as opus/cload-sweep-4
+- chunk 4: branch opus/cload-sweep-4 from origin/main acb0cb2 (LIST rows 71–90: 17 files; 72/83/87 excluded at freeze);
+  COMMON in chunk-4/; HEAD copies in <S>/headsrc4/; forks c4f1–c4f9 launched (bands per file in chunk-4/COMMON.md)
+- chunk 4: all 9 forks done; all 17 files committed+pushed (last b3cc3e2); main has no overlap (checked vs acb0cb2..origin/main)
+- chunks 1–3 (#1786, #1787, #1788): merged into main 2026-12-07
+- chunk 4: PR open #1790 (opus/cload-sweep-4); gates: rg 17/17 ≥1; precommit 17/17; naga-wasm 17/17; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11; ledger 17; vitest 2215; tc 0; lint 0/100; build OK
+  coordinator fixes: origami real-time fade (A.b clock); temporal-rgb-ghost halo 4->2 taps (1.33/1.36 -> 1.24)
+- chunk 4 extras (rows 91–93) done: forks f10/f11, coordinator review (coord4/reviewx, timingx), gates all pass; in #1790 (now 20 files, files 61–80)
+- chunk 5 prepared (rows 94–114, 20 files, files 81–100): <S>/chunk5.txt, chunk5-defs.txt (galaxy → galaxy-sim.json),
+  headsrc5/ from origin/main 74a15b1, <S>/COMMON5.md draft (bands (-65,-64]..(-84,-83]). Branch opus/cload-sweep-5 not yet created.
+- next action: branch opus/cload-sweep-5 from fresh origin/main, copy COMMON5 → chunk-5/COMMON.md, launch c5f1–c5f10
 
 ## Chunk 1 per-file status
 | file | fork | status |

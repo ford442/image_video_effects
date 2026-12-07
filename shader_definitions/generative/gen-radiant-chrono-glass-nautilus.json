@@ -9,7 +9,7 @@
     "audio-reactive",
     "organic"
   ],
-  "description": "A hyper-organic, infinitely spiraling chrono-glass nautilus with scalloped septal sutures, nacre growth striae, siphuncle plasma conduit flow, and chamber-sequenced radiant tides.",
+  "description": "A hyper-organic, infinitely spiraling chrono-glass nautilus with scalloped septal sutures, nacre growth striae, siphuncle plasma conduit flow, and chamber-sequenced radiant tides. Each escapement drop jolts the chamber plasma into a brief surge, and the ionised gas it leaves behind recombines as a fading violet afterglow.",
   "workgroup_size": [
     16,
     16,
@@ -21,6 +21,7 @@
   "id": "gen-radiant-chrono-glass-nautilus",
   "url": "shaders/gen-radiant-chrono-glass-nautilus.wgsl",
   "features": [
+    "temporal",
     "audio-reactive",
     "mouse-driven",
     "upgraded-rgba",

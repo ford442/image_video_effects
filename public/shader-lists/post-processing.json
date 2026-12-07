@@ -999,7 +999,7 @@
     "id": "temporal-decay-multiresolution",
     "name": "Temporal Decay Multiresolution",
     "url": "shaders/temporal-decay-multiresolution.wgsl",
-    "description": "Four-timescale temporal decomposition with a pointer-centred history lens and click echo rings. R=fast, G=medium, B=slow, and A=ultra-slow luminance. Each decay slider shapes an exponential window over its band of ages, slower bands are read spatially coarser (a temporal pyramid), onsets above the long-run baseline get a brief glint, and click echo rings swap the fast and slow timescales as they pass.",
+    "description": "Four-timescale temporal decomposition with a pointer-centred history lens and click echo rings. R=fast, G=medium, B=slow, and A=ultra-slow luminance. Each decay slider shapes an exponential window over its band of ages, slower bands are read spatially coarser (a temporal pyramid), onsets above the long-run baseline get a brief glint, and click echo rings swap the fast and slow timescales as they pass. A recursive ultra-slow band remembers where the scene was bright for a second or two after the ring forgets, and a faint complementary afterimage lingers where something bright has left.",
     "tags": [
       "temporal",
       "multiresolution",
@@ -1058,7 +1058,7 @@
     "id": "temporal-feedback-zoom-tracer",
     "name": "Temporal Feedback Zoom Tracer",
     "url": "shaders/temporal-feedback-zoom-tracer.wgsl",
-    "description": "Reads the most recent history frame through a slight affine warp (zoom + rotation) then blends with the current frame. The compounding warp generates infinite self-generating psychedelic zoom tunnels from any video content. Nested monitor bezels stream out of the zoom focus, and each feedback pass drifts the hue so the tunnel walks through the spectrum. The camera is not square to its monitor, so the tunnel leans and spirals with a slow hand-held sway (and toward the pointer), and its auto-exposure keeps the loop lit.",
+    "description": "Reads the most recent history frame through a slight affine warp (zoom + rotation) then blends with the current frame. The compounding warp generates infinite self-generating psychedelic zoom tunnels from any video content. Nested monitor bezels stream out of the zoom focus, and each feedback pass drifts the hue so the tunnel walks through the spectrum. The camera is not square to its monitor, so the tunnel leans and spirals with a slow hand-held sway (and toward the pointer), and its auto-exposure keeps the loop lit. The filmed monitor is a CRT whose phosphors linger, so bright strokes leave a brief warm afterglow, and a slow refresh hum bar rolls up the screen and stairsteps through the nested copies.",
     "tags": [
       "temporal",
       "feedback",
@@ -1416,7 +1416,7 @@
     "id": "temporal-rgb-ghost",
     "name": "Temporal RGB Ghost",
     "url": "shaders/temporal-rgb-ghost.wgsl",
-    "description": "Per-channel temporal displacement: R=current, G=N frames ago, B=M frames ago. Moving objects leave vivid rainbow comet tails as each color channel trails a different distance behind. Static areas appear normal. The blue trail now integrates every frame between the two delays into a continuous comet streak, displacement only shimmers where something moved, and the G delay glides between frames. Like a tube camera, bright highlights lag longer and leave stronger comets than dark objects, every ghost channel discharges back to the live picture so static areas stay untouched, and holding the pointer pulls the ghosts into register inside a lens at the cursor.",
+    "description": "Per-channel temporal displacement: R=current, G=N frames ago, B=M frames ago. Moving objects leave vivid rainbow comet tails as each color channel trails a different distance behind. Static areas appear normal. The blue trail now integrates every frame between the two delays into a continuous comet streak, displacement only shimmers where something moved, and the G delay glides between frames. Like a tube camera, bright highlights lag longer and leave stronger comets than dark objects, every ghost channel discharges back to the live picture so static areas stay untouched, and holding the pointer pulls the ghosts into register inside a lens at the cursor. A highlight held still for seconds burns into the tube target and leaves a dark imprint that recovers slowly after it moves away, and bright highlights carry the dark halo of an image-orthicon tube.",
     "tags": [
       "temporal",
       "ghost",
@@ -1531,9 +1531,10 @@
     "id": "tone-histogram-apply",
     "name": "Tone Histogram (Pass 2: Apply)",
     "url": "shaders/tone-histogram-apply.wgsl",
-    "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor.",
+    "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor. Exposure adapts like an eye rather than jumping: a cut to a bright scene blooms and settles in a fraction of a second, a cut to a dark one opens up over about half a second, and the brightest highlights roll toward neutral like a film shoulder instead of clipping to a hue.",
     "features": [
       "multi-pass-2",
+      "temporal",
       "histogram",
       "auto-exposure",
       "color-grade",

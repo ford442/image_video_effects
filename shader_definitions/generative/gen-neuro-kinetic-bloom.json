@@ -9,7 +9,7 @@
     "raymarching",
     "volumetric"
   ],
-  "description": "A vast, deep-sea garden of biomechanical, neon-veined flora that dynamically uncoils and pulses with quantum energy, its tendrils whipping and synchronizing to the rhythm of sound. Additional structure adds myelin pearling instability and synaptic bouton crowns at branch terminals. Boutons flash and shed an expanding vesicle shell when the saltatory spike arrives, and a violet astrocyte haze glows around the tissue. The trunks are myelinated, with pale sleeves and bare glowing nodes of Ranvier where the spike lands, and each releasing bouton lights the tissue around it.",
+  "description": "A vast, deep-sea garden of biomechanical, neon-veined flora that dynamically uncoils and pulses with quantum energy, its tendrils whipping and synchronizing to the rhythm of sound. Additional structure adds myelin pearling instability and synaptic bouton crowns at branch terminals. Boutons flash and shed an expanding vesicle shell when the saltatory spike arrives, and a violet astrocyte haze glows around the tissue. The trunks are myelinated, with pale sleeves and bare glowing nodes of Ranvier where the spike lands, and each releasing bouton lights the tissue around it. A node the spike has just left keeps a fading teal afterdepolarisation glow, and each myelin sleeve shows its Schwann cell nucleus as a lavender bulge mid-sleeve.",
   "workgroup_size": [
     16,
     16,
@@ -74,7 +74,8 @@
     "vesicle-release-burst",
     "astrocyte-haze",
     "myelin-nodes-of-ranvier",
-    "synaptic-flash-light"
+    "synaptic-flash-light",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {

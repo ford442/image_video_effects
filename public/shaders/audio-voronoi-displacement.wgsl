@@ -2,10 +2,12 @@
 //  audio-voronoi-displacement
 //  Category: distortion
 //  Features: upgraded-rgba, depth-aware, voronoi, audio-fft, displacement-mapping
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: site bulge; visible ridge; exact even-width walls with a lit bevel (border distance + wall normal, 12.9 G); every cell listens to its own FFT bin (log-spaced, 12.9 K); dome glint on the bulge
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: site bulge; visible ridge; exact even-width walls with a lit bevel (border distance + wall normal, 12.9 G); every cell listens to its own FFT bin (log-spaced, 12.9 K); dome glint on the bulge; elastic dome hysteresis (C read: the membrane inflates at once with bass and relaxes slowly in real time, held drive in A.a); lens caustic (each dome focuses the lamp into a soft spot on its far side)
 //  REPAIR: sites wandered out of the 3x3 search at loud audio (grid-aligned cut-outs); cell identity hashed an animated site (re-rolled every frame); sparkle ignored cell y (whole columns twinkled); the unit-vector bulge flipped inside its own length (pupil dot at every site); pointer gravity was an ellipse
-//  A packing: ACES display RGBA (C is not read)
+//  A packing: A.rg = ACES display RG; A.b = frame clock (time mod 8 s); A.a = -54.001 - 0.99*H/3, H = held dome
+//             drive 0..3 (band (-55,-54] = ours; zero C / other effects read H = 0). Only this shader reads its A.
+//             writeTexture = ACES display RGBA, alpha = HEAD's coverage alpha (unchanged).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -194,7 +196,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // silence floor, and the cell's own bin adds to it (idea 4). Beyond one push-length from the site
     // this is HEAD's unit-vector x length exactly; inside it the push ramps down (smoothstep) instead of
     // overshooting the site and flipping, which drew a pupil dot at every site.
-    let bulgeMag = displacement * (0.55 + audioBands.x + 0.6 * cellE);
+    // ── Idea 6: elastic dome hysteresis (THE READ) ────────────────
+    // A dome is a membrane: it inflates at once when its drive (bass + its own bin) rises and relaxes
+    // slowly when the drive falls. H = max(drive, H_prev x decay) lives in A.a (band (-55,-54]); a zero C
+    // or another effect's C reads H = 0. Only the excess H - drive is added, so a steady drive renders
+    // exactly as before; after a kick the photo slides back out of each lens over ~0.15 s. Same texel,
+    // scalar state (never colour); gain < 1, H <= 3, bounded.
+    let driveNow = audioBands.x + 0.6 * cellE;
+    // The relaxation runs in real time: A.b keeps the frame clock (time mod 8 s), so the decay is
+    // exp(-dt / 0.18 s) whatever the frame rate (x0.91 per frame at 60 fps).
+    let prevC = textureLoad(dataTextureC, id, 0);
+    let heldPrev = select(0.0, clamp((-54.001 - prevC.a) / 0.99, 0.0, 1.0) * 3.0, prevC.a <= -54.0 && prevC.a > -55.0);
+    let clockNow = time % 8.0;
+    let dtPrev = clamp((clockNow - prevC.b + 8.0) % 8.0, 0.0, 0.5);
+    let heldDrive = clamp(max(driveNow, heldPrev * exp(-dtPrev / 0.18)), 0.0, 3.0);
+    let sag = heldDrive - driveNow;
+    let bulgeMag = displacement * (0.55 + audioBands.x + 0.6 * cellE + sag);
     let siteLen = length(voronoi.toSite);
     let bulge = voronoi.toSite / max(siteLen, 1e-5) * bulgeMag * smoothstep(0.0, 1.0, siteLen / max(bulgeMag, 1e-5));
 
@@ -221,7 +238,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // The bulge pulls the photo toward the site like a convex lens; light the lens. The normal tilts
     // away from the site with the vector to it, one lamp upper left: lit crescent, shaded far side, a
     // tight glint. Relief follows the Displacement slider (0 = flat, as the bulge is) and bass.
-    let slope = 2.4 * u.zoom_params.z * (0.75 + 0.5 * audioBands.x);
+    let slope = 2.4 * u.zoom_params.z * (0.75 + 0.5 * (audioBands.x + sag));   // Idea 6: the relaxing dome keeps its relief
     let nDome = normalize(vec3<f32>(-voronoi.siteRel * slope, 1.0));
     let lit = dot(nDome, LAMP) - LAMP.z;
     let gh = max(dot(nDome, LAMP_H), 0.0);
@@ -230,6 +247,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let gh8 = gh4 * gh4;
     let glint = gh8 * gh8 * gh2;                     // gh^18
     color = color * (1.0 + 0.55 * lit * edge) + vec3<f32>(0.22 * glint * edge * (u.zoom_params.z + 0.1));
+
+    // ── Idea 7: lens caustic ──────────────────────────────────────
+    // Lit from the upper left, each convex dome focuses the lamp into a soft bright spot on its far side
+    // of the site (lower right); a taller dome focuses tighter and farther. Flat lens (Displacement 0):
+    // no caustic. Cell units, so the spot scales with the cell.
+    let focus = -LAMP_XY * (0.10 + 0.08 * slope);
+    let dc = voronoi.siteRel - focus;
+    let caustic = exp(-dot(dc, dc) * (18.0 + 14.0 * slope)) * min(slope, 1.5);
+    color += vec3<f32>(1.0, 0.93, 0.78) * caustic * 0.32 * edge;
 
     // ── Idea 3 (cont.): the wall as a raised bevel
     // The exact distance gives the true wall normal. This cell's face of the wall tilts toward the cell
@@ -256,6 +282,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let display = vec4<f32>(acesToneMap(max(color, vec3<f32>(0.0))), alpha);
 
     textureStore(writeTexture, id, display);
-    textureStore(dataTextureA, id, display);
+    textureStore(dataTextureA, id, vec4<f32>(display.rg, clockNow, -54.001 - 0.99 * heldDrive / 3.0));
     textureStore(writeDepthTexture, id, vec4<f32>(depth * (1.0 - audioBands.x * 0.1), 0.0, 0.0, 0.0));
 }

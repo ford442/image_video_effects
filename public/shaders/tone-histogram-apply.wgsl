@@ -3,9 +3,10 @@
 //  Category: post-processing
 //  Features: multi-pass-2, histogram, auto-exposure, color-grade, mouse-driven
 //  Complexity: Medium
-//  Upgraded: 2026-11-21, 2026-11-22, 2026-11-30
-//  Ideas: clip-limited CDF equalisation blend (CLAHE clip, §12.2A); percentile-anchored levels — extended-Reinhard white point at p95, post-curve p05..p95 contrast span pivoted on the tone-mapped mean and re-anchored to Target Luma as far as the exposure clamp can deliver, soft-rolled tails (§12.2A); luma-held saturation and hue stage (the HSV stage no longer moves the brightness the equaliser set); tap-and-hold spot metering (pressed: histogram samples weighted 1..16 by a Gaussian at the cursor); grey-world auto white balance from the same samples (tap-to-white-balance while pressed)
-//  A packing: raw stats field (exposure/3.5, meanLuma, peakBinNorm, saturation) — never ACES
+//  Upgraded: 2026-11-21, 2026-11-22, 2026-11-30, 2026-12-07
+//  Ideas: clip-limited CDF equalisation blend (CLAHE clip, §12.2A); percentile-anchored levels — extended-Reinhard white point at p95, post-curve p05..p95 contrast span pivoted on the tone-mapped mean and re-anchored to Target Luma as far as the exposure clamp can deliver, soft-rolled tails (§12.2A); luma-held saturation and hue stage (the HSV stage no longer moves the brightness the equaliser set); tap-and-hold spot metering (pressed: histogram samples weighted 1..16 by a Gaussian at the cursor); grey-world auto white balance from the same samples (tap-to-white-balance while pressed); light/dark adaptation lag — the metered exposure is chased in log space from last frame's adapted exposure (dataTextureC) with real-time τ 0.15 s brightening-down / 0.6 s opening-up, so a cut to bright blooms then settles and a cut to dark opens up slowly; film-shoulder highlight desaturation — colour above the top of the curve rolls toward neutral at constant luma
+//  A packing: raw stats field (adaptedExposure/3.5, meanLuma, peakBinNorm, tag+clock) — never ACES;
+//             A.w = -48 - 0.99·fract(time/16) (band (-49,-48], validity tag + adaptation clock)
 //  Rescue: the 256-bin histogram HEAD read from extraBuffer[1..258] was never written by
 //          anything (tone-histogram is single-pass since v2), so exposure pinned at 3.5 and
 //          contrast at ×63. The histogram is now built in-pass (workgroup atomics over a
@@ -40,6 +41,7 @@ var<workgroup> wgPivot: f32;
 var<workgroup> wgAnchor: f32;
 var<workgroup> wgEqAmount: f32;
 var<workgroup> wgSpread: f32;
+var<workgroup> wgClock: f32;
 
 // ─ _std/_std_hash.wgsl (body-identical copies) ─
 fn pcg2d(v_in: vec2<u32>) -> vec2<u32> {
@@ -176,7 +178,28 @@ fn main(
 
     let meanLuma = clamp((weighted / totalPixels) / 255.0, 0.001, 1.0);
     let targetLum = mix(0.35, 0.65, clamp(u.zoom_params.x, 0.0, 1.0));
-    let exposure = clamp(targetLum / meanLuma, 0.5, 3.5);
+    let metered = clamp(targetLum / meanLuma, 0.5, 3.5);
+
+    // ── Idea 6: light/dark adaptation lag (the dataTextureC read) ─────────
+    // An eye or a camera AE loop does not jump to the metered exposure: it chases it.
+    // Last frame's ADAPTED exposure is read from C at one shared texel (every workgroup
+    // reads the same value → no tile seams) and moved toward this frame's metered value
+    // in log space with real-time τ (clock in A.w): 0.15 s when the scene brightens
+    // (light adaptation, exposure must fall), 0.6 s when it darkens (dark adaptation).
+    // Zero / foreign / stale C (tag outside (-49,-48], dt∉(0,0.5] s, x outside the
+    // exposure range) snaps to the metered value: no fade-in, no latch. A static frame
+    // has metered == adapted, so it is HEAD exactly.
+    let prevS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let tWrap = fract(u.config.x / 16.0);
+    let prevF = (-48.0 - prevS.w) / 0.99;
+    let dtA = fract(tWrap - prevF) * 16.0;
+    let prevExp = prevS.x * 3.5;
+    let histOk = prevS.w <= -48.0 && prevS.w > -49.0 && dtA > 0.0 && dtA <= 0.5
+              && prevExp >= 0.499 && prevExp <= 3.501;
+    let tauA = select(0.6, 0.15, metered < prevExp);
+    let kA = select(1.0, 1.0 - exp(-dtA / tauA), histOk);
+    let exposure = clamp(exp(mix(log(max(prevExp, 0.5)), log(metered), kA)), 0.5, 3.5);
+    wgClock = -48.0 - 0.99 * tWrap;
 
     // ── Idea 2: percentile-anchored levels ──────────────────────────────
     // The 95th-percentile luma after exposure is Reinhard's white point, so the
@@ -240,6 +263,14 @@ fn main(
   let targetLuma = mix(gradedLuma, eqLuma, wgEqAmount);
   color = clamp(color * clamp((targetLuma + 0.01) / (gradedLuma + 0.01), 0.0, 3.0), vec3<f32>(0.0), vec3<f32>(1.0));
 
+  // ── Idea 7: film-shoulder highlight desaturation ─────────────────────
+  // Near display white a film shoulder / camera highlight-compression knee runs out
+  // of per-channel headroom and rolls colour toward neutral instead of clipping one
+  // channel into a hue shift. Mix toward the pixel's own luma (luma-held) by up to
+  // 60% as the brightest channel climbs past 0.8.
+  let shoulder = smoothstep(0.8, 1.0, max(color.r, max(color.g, color.b)));
+  color = mix(color, vec3<f32>(dot(color, lumaW)), 0.6 * shoulder);
+
   var hsv = rgb2hsv(color);
   hsv.y = clamp(hsv.y * wgSaturation, 0.0, 1.0);
 
@@ -265,7 +296,7 @@ fn main(
   if (inBounds) {
     // Alpha is the source coverage (HEAD hardcoded 1.0 and erased an upstream pass's alpha).
     textureStore(writeTexture, coord, vec4<f32>(outColor, clamp(src.a, 0.0, 1.0)));
-    textureStore(dataTextureA, coord, vec4<f32>(wgExposure / 3.5, wgMeanLuma, wgPeakBinNorm, wgSaturation));
+    textureStore(dataTextureA, coord, vec4<f32>(wgExposure / 3.5, wgMeanLuma, wgPeakBinNorm, wgClock));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
