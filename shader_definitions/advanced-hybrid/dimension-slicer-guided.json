@@ -2,7 +2,7 @@
   "id": "dimension-slicer-guided",
   "name": "Dimension Slicer Guided",
   "url": "shaders/dimension-slicer-guided.wgsl",
-  "description": "Dimension Slicer Guided",
+  "description": "Dimension Slicer Guided. When the rift is dragged, the ground it leaves keeps a fading cyan scar with a shrinking chromatic split for a moment before space knits back.",
   "tags": [
     "dimensional-slice",
     "guided-filter",
@@ -16,7 +16,8 @@
     "depth-aware",
     "edge-preserving",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
