@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: dimensional-slice, guided-filter, depth-aware, edge-preserving, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-11-21, 2026-12-06
-//  Ideas: depth-snapped rift edge; aberration along the rift normal; variance-adaptive epsilon; occlusion lip
+//  Upgraded: 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: depth-snapped rift edge; aberration along the rift normal; variance-adaptive epsilon; occlusion lip; far-side parallax; rift core haze
 //  A packing: ACES display RGBA
 //  Chunks From: dimension-slicer, conv-guided-filter-depth
 //  Created: 2026-04-18
@@ -101,7 +101,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Warp UVs inside slice. cutDist equals dist wherever the snap is zero.
     let zoom = 1.0 - distortion * 0.5 * cos(cutDist / max(sliceWidth, 1e-3) * 3.14159);
     let offset = (uv - mouse) * (1.0 / max(zoom, 1e-3) - 1.0);
-    let warpedUV = clamp(uv + offset * inSlice, vec2<f32>(0.0), vec2<f32>(1.0));
+    // ── Idea: far-side parallax. The positive side of the slab shifts along the rift with depth.
+    let rift = vec2<f32>(cos(angle) / max(aspect, 1e-3), sin(angle));
+    let riftDir = rift / max(length(rift), 1e-4);
+    let farSide = smoothstep(0.0, max(sliceWidth, 1e-3), max(pRot.x, 0.0));
+    let warpedUV = clamp(uv + offset * inSlice + riftDir * depthC * distortion * 0.05 * farSide, vec2<f32>(0.0), vec2<f32>(1.0));
 
     // ═══ GUIDED FILTER ON WARPED UV ═══
     let pixelSize = 1.0 / dims;
@@ -148,9 +152,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ── Idea 2: aberration along the rift normal ─────────────────────
     // The offset length is still Aberration. Its direction is the slab
-    // axis Angle already builds, not screen X.
-    let rift = vec2<f32>(cos(angle) / max(aspect, 1e-3), sin(angle));
-    let riftDir = rift / max(length(rift), 1e-4);
+    // axis Angle already builds, not screen X. riftDir is the parallax axis above.
     let aberrStep = riftDir * aberration * inSlice;
     let r = textureSampleLevel(readTexture, u_sampler, clamp(warpedUV + aberrStep, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
     let g = filtered.g;
@@ -163,6 +165,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Glowing edge — follows the snapped lip
     finalColor += vec3<f32>(0.5, 0.8, 1.0) * edge * 2.0;
+
+    // ── Idea: rift core haze. The middle of the cut cools. The lip stays bright.
+    let coreHaze = (1.0 - smoothstep(0.0, max(sliceWidth, 1e-3), cutDist)) * (1.0 - edge);
+    finalColor = mix(finalColor, finalColor * vec3<f32>(0.78, 0.86, 0.98) + vec3<f32>(0.015, 0.03, 0.05), coreHaze * 0.28);
 
     confidence = length(a) * depthInfluence;
 
