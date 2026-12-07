@@ -85,3 +85,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 11: f3 pair committed (cross-stitch, halftone) — coordinator-checked fork report; cross-stitch re-time; full review pending rest.sh
 - chunk 11: f2 pair committed (reactive-glass-grid RESCUE — extraBuffer spring race moved to C + exact critically-damped step; phase-shift) — coordinator-checked fork report; full review pending rest.sh
 - chunk 11: f9 pair committed (gen-symbiotic-neuro-lattice, bayer-dither-interactive) — all 20 chunk-11 files in; coordinator review next
+- chunk 11: coordinator review done (20/20 PASS; rescues reactive-glass-grid, digital-compression); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
