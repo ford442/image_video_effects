@@ -1,13 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Chromodynamic Glass Labyrinth
 //  Category: generative
-//  Features: audio-reactive, mouse-driven, upgraded-rgba
+//  Features: audio-reactive, mouse-driven, temporal, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-28, 2026-11-30
-//  Ideas: real interior march with per-channel Beer-Lambert replacing the fake dot(r_rd,1) colour; checkerboard-parity counter-rotating cells with per-cell ior and hollow radius; audio bands as wavelength (bass widens red eta, treble blue eta, mids nudge ior); Cauchy dispersion (§12.2F); Fresnel-Schlick from per-cell ior + exit-face transmittance (§12.2F); one-bounce reflection march into the neighbouring glass cell; colour-confinement flux tubes along each cube-frame edge inside the glass (one colour charge per edge axis, parity swaps the cycle, pulses run along them; read along the refracted interior rays, red and blue fringing about green); SDF-curvature bevel flash on cut edges and hole rims (§12.2E); photoelastic isochromatics from the cell's spin, spaced by Dispersion; a seed bubble skimmed by the green interior ray
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: real interior march with per-channel Beer-Lambert replacing the fake dot(r_rd,1) colour; checkerboard-parity counter-rotating cells with per-cell ior and hollow radius; audio bands as wavelength (bass widens red eta, treble blue eta, mids nudge ior); Cauchy dispersion (§12.2F); Fresnel-Schlick from per-cell ior + exit-face transmittance (§12.2F); one-bounce reflection march into the neighbouring glass cell; colour-confinement flux tubes along each cube-frame edge inside the glass (one colour charge per edge axis, parity swaps the cycle, pulses run along them; read along the refracted interior rays, red and blue fringing about green); SDF-curvature bevel flash on cut edges and hole rims (§12.2E); photoelastic isochromatics from the cell's spin, spaced by Dispersion; a seed bubble skimmed by the green interior ray; gluon afterglow (single-charge flux pulses leave a fading streak in the glass, C read, §12.9 I); baryon Y-junctions (white colour-singlet glints where the three charge tubes meet at frame corners)
 //  Rescue 2026-11-28: held pointer scales the folded domain, map() now returns the true world distance (was up to 1.5x over, rays stopped inside the glass)
 //  Rescue 2026-11-08: camera-in-glass (on-axis ride crossed cell corners at every integer second) -> start ray marched out through the glass, Beer-Lambert tinted
-//  A packing: ACES display RGBA (alpha = glass transmission coverage)
+//  A packing: ACES display RGBA (alpha = glass transmission coverage); C read back as display colour (Idea 9)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -427,6 +427,20 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let inclusion = exp(-abs(missB - 0.05) * 34.0) * step(0.62, cell_h);
         color += vec3<f32>(0.86, 0.95, 1.0) * inclusion * (0.2 + fresnel) * (1.0 - fresnel * 0.5);
 
+        // ── Idea 10: baryon Y-junctions. At every frame corner the three charge tubes (R, G, B)
+        // meet and sum to a colour singlet: a white glint where the green interior ray passes
+        // closest to the corner nearest its middle (analytic, like edgeGlow), dimmed by the same
+        // Beer-Lambert path and pulsing with this cell's flow phase.
+        let eJ = (4.0 / u.zoom_params.x) * 0.29;
+        let midJ = aLoc + seg * 0.5;
+        let cornerJ = select(vec3<f32>(-eJ), vec3<f32>(eJ), midJ > vec3<f32>(0.0));
+        let hJ = clamp(dot(cornerJ - aLoc, seg) / max(dot(seg, seg), 1e-4), 0.0, 1.0);
+        let dJ = length(aLoc + seg * hJ - cornerJ) / max(eJ * 0.13, footprint);
+        let jGlow = 1.0 / (1.0 + dJ * dJ);
+        let jPulse = 0.55 + 0.45 * sin(flow * 0.5 + cell_h * 6.2832);
+        color += vec3<f32>(1.0, 0.97, 0.92) * jGlow * jGlow * jPulse * exp(-sigma.y * ig.y * hJ)
+               * (1.0 - fresnel) * (0.9 + mids);
+
         // AO
         let ao = 1.0 - f32(steps_taken) / 100.0;
         color *= ao;
@@ -439,7 +453,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // ACES on display RGB; alpha = coverage (opaque at grazing/dense glass,
     // clearer where light transmits, faint for open sky).
     let alpha = select(0.3, clamp(1.0 - 0.45 * transmission, 0.55, 1.0), hit);
-    let final_color = vec4<f32>(acesToneMap(max(color * camTrans, vec3<f32>(0.0))), alpha);
+    var display = acesToneMap(max(color * camTrans, vec3<f32>(0.0)));
+
+    // ── Idea 9: gluon afterglow (§12.9 I chroma-preserving decay). The flux tubes are pure
+    // single-charge pulses racing along the edges; the glass holds their light for a moment,
+    // so a pulse leaves a fading streak of its own colour. Display space (C = last frame's A,
+    // ACES display RGB): only one-channel-dominant history survives the purity gate, max()
+    // keeps a static picture unchanged, gain 0.84 < 1 cannot run away, zero C is a no-op.
+    let prev = textureLoad(dataTextureC, vec2<i32>(id.xy), 0).rgb;
+    let pMax = max(prev.r, max(prev.g, prev.b));
+    let pMid = prev.r + prev.g + prev.b - pMax - min(prev.r, min(prev.g, prev.b));
+    let purity = smoothstep(0.42, 0.75, (pMax - pMid) / max(pMax, 1e-3)) * smoothstep(0.05, 0.2, pMax);
+    display = max(display, clamp(prev, vec3<f32>(0.0), vec3<f32>(1.0)) * (0.84 * purity * select(0.0, 1.0, hit)));
+    let final_color = vec4<f32>(display, alpha);
 
     textureStore(writeTexture, id.xy, final_color);
     textureStore(dataTextureA, id.xy, final_color);

@@ -2,7 +2,7 @@
   "id": "digital-glitch-pass1",
   "name": "Digital Glitch (Pass 1)",
   "url": "shaders/digital-glitch-pass1.wgsl",
-  "description": "Glitch field generation pass: spring corruption hotspot, held intensify, capped ripples, bitwise seeds, block displacement, and regional audio bands. Outputs field to dataTextureA.",
+  "description": "Glitch field generation pass: spring corruption hotspot, held intensify, capped ripples, bitwise seeds, block displacement, and regional audio bands. Outputs field to dataTextureA. Adds dropped-DCT flat macroblocks and a rolling vertical-hold band.",
   "tags": [
     "glitch",
     "bitwise",

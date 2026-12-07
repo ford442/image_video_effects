@@ -2,8 +2,8 @@
 //  Brutalist Monument - Generative Shader
 //  Category: Generative
 //  Description: Massive concrete architecture in an atmospheric void.
-//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30
-//  Ideas: board-form lines and tie holes on concrete; ledge drip stains; pour joints; aggregate pop-out; recessed floor-reveal slots carved into the pillars; step AO pooling at the massive bases; Henyey-Greenstein sun haze around the Sun Angle (§12.2F); Rayleigh aerial perspective cooling the far masses (§12.2F); occupied bays glowing deep in the floor reveals; rust halos around the tie holes; rising damp at the base of the pour
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-11-30, 2026-12-06
+//  Ideas: board-form lines and tie holes on concrete; ledge drip stains; pour joints; aggregate pop-out; recessed floor-reveal slots carved into the pillars; step AO pooling at the massive bases; Henyey-Greenstein sun haze around the Sun Angle (§12.2F); Rayleigh aerial perspective cooling the far masses (§12.2F); occupied bays glowing deep in the floor reveals; rust halos around the tie holes; rising damp at the base of the pour; long-exposure light streaks (warm bays and brass glints held from dataTextureC); ponded rain on the plaza (Fresnel sky mirror)
 //  A packing: pre-ACES display RGBA; ACES on writeTexture
 //  Fix (2026-11-28): stands upright in the app again (an extra uv.y negation
 //       inverted it); eye-level framing, lit sky + sky fill (the frame was near
@@ -420,6 +420,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let specular_light = vec3<f32>(1.0) * spec * shadow * (1.0 - rough); // More spec for smooth
 
         color = albedo * ambient * ao * 1.7 + diffuse_light + specular_light;
+        // ── Idea 11: ponded rain on the plaza — rainwater lies in shallow
+        //    dips of the floor slab. A pond darkens the wet concrete round its
+        //    rim and mirrors the hazy void (and the sun glare) by Schlick
+        //    Fresnel, so grazing views turn the plaza into sky-lit sheets.
+        if (mat != 2.0 && p.y < -4.98) {
+            let pondN = noise(p.xz * 0.21 + vec2<f32>(3.1, 7.7)) * 0.7 + noise(p.xz * 0.9) * 0.3;
+            let pond = smoothstep(0.52, 0.6, pondN) * (1.0 - smoothstep(0.6, 2.5, footprint / 0.5) * 0.4);
+            let wetRim = smoothstep(0.42, 0.52, pondN) * (1.0 - pond);
+            let fres = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, vec3<f32>(0.0, 1.0, 0.0)), 0.0), 5.0);
+            let mirror = atmosphere(reflect(rd, vec3<f32>(0.0, 1.0, 0.0)), sun_dir);
+            color = color * (1.0 - 0.45 * wetRim) * (1.0 - 0.7 * pond) + mirror * pond * fres * shadow;
+        }
         if (mat != 2.0) {
             color += bayLight(p, n, footprint, day);
         }
@@ -445,6 +457,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = color * (1.0 + bass * 0.3);
 
     let coord = vec2<i32>(global_id.xy);
+
+    // ── Idea 10: long-exposure light streaks — brutalism is photographed at
+    //    dusk on a long exposure: the warm lit bays and the brass monolith's
+    //    glints are the only WARM light in a blue-grey scene, so last frame's
+    //    warm, bright texels are held x0.88 (blue fading first, like film
+    //    reciprocity) and combined by max(). As the camera orbits and the
+    //    octahedron turns they draw short gilt streaks; grey concrete and
+    //    sky are never held. C is last frame's A, which here is PRE-ACES HDR
+    //    colour (no tone mapping to compound); the gain < 1 cannot run away,
+    //    and an all-zero or foreign C is gone within ~0.5 s.
+    let prevA = textureLoad(dataTextureC, coord, 0);
+    let prevRgb = clamp(prevA.rgb, vec3<f32>(0.0), vec3<f32>(8.0));
+    let prevL = dot(prevRgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let warmth = (prevRgb.r - prevRgb.b) / (prevL + 0.05);
+    let hot = smoothstep(0.22, 0.55, prevL) * smoothstep(0.45, 0.85, warmth);
+    color = max(color, prevRgb * vec3<f32>(0.88, 0.84, 0.72) * hot);
     textureStore(dataTextureA, coord, vec4<f32>(color, alpha));
     textureStore(writeTexture, coord, vec4<f32>(acesToneMap(max(color, vec3<f32>(0.0))), alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(min(t / 150.0, 1.0), 0.0, 0.0, 0.0));

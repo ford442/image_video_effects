@@ -1,11 +1,11 @@
 {
   "id": "gen-ethereal-cyber-aurora-mantis-shrine",
   "name": "Ethereal Cyber-Aurora Mantis-Shrine",
-  "description": "A majestic, hyper-organic cyber-mantis meditating within a colossal, glowing quantum lotus floating in a deep-space nebula, its biomechanical limbs interlaced with bioluminescent auroral threads that pulse furiously in rhythm with cosmic frequencies.",
+  "description": "A majestic, hyper-organic cyber-mantis meditating within a colossal, glowing quantum lotus floating in a deep-space nebula, its biomechanical limbs interlaced with bioluminescent auroral threads that pulse furiously in rhythm with cosmic frequencies. The heartbeat light lingers on the body as a fading bioluminescent afterglow, and veins on the lotus petals flare as each pulse passes.",
   "type": "generative",
   "category": "generative",
   "tags": ["cosmic", "mantis", "quantum", "lotus", "organic", "mechanical", "audio-reactive"],
-  "features": ["mouse-driven", "audio-reactive", "upgraded-rgba"],
+  "features": ["mouse-driven", "audio-reactive", "upgraded-rgba", "temporal"],
   "workgroup_size": [16, 16, 1],
   "url": "shaders/gen-ethereal-cyber-aurora-mantis-shrine.wgsl",
   "params": [

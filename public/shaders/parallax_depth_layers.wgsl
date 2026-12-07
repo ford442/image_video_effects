@@ -2,10 +2,10 @@
 //  Parallax Layers RGBA
 //  Category: artistic
 //  Features: rgba, parallax, depth-layers, alpha-occlusion, dof, atmospheric, audio-reactive, mouse-driven
-//  Upgraded: 2026-06-28, 2026-11-08, 2026-11-22, 2026-11-28, 2026-11-30
+//  Upgraded: 2026-06-28, 2026-11-08, 2026-11-22, 2026-11-28, 2026-11-30, 2026-12-06
 //  By: Codex
-//  Ideas: slab occlusion with disocclusion fill (front-to-back over); seamless dolly crossfade (two zoom phases); rack-focus slice defocus (focus plane under the cursor); Beer-Lambert aerial perspective (§12.2F); multiplane head-parallax shear (pointer-driven, pivoted on the focus plane); head-lamp contact shadow (nearer slabs shade the farther slice radially away from the cursor); multiplane mist cels (three drifting fog panes between the slices, hidden behind nearer slabs, density = Fog); head-lamp rim catch (the lamp-facing edges of nearer slabs light up warm, opposite their contact shadows); ripple glass under the top level (a creeping sheet of ridged glass bends every cel photographed through it, while the nearest cel stays steady); cut-card side walls (the two front cels show its cut edge face toward the dolly's vanishing point, lamp-lit paper core over a shaded backing)
-//  A packing: display RGBA (A = the presented, ACES-mapped writeTexture colour + volumetric alpha; C is not read, so A is only a mirror)
+//  Ideas: slab occlusion with disocclusion fill (front-to-back over); seamless dolly crossfade (two zoom phases); rack-focus slice defocus (focus plane under the cursor); Beer-Lambert aerial perspective (§12.2F); multiplane head-parallax shear (pointer-driven, pivoted on the focus plane); head-lamp contact shadow (nearer slabs shade the farther slice radially away from the cursor); multiplane mist cels (three drifting fog panes between the slices, hidden behind nearer slabs, density = Fog); head-lamp rim catch (the lamp-facing edges of nearer slabs light up warm, opposite their contact shadows); ripple glass under the top level (a creeping sheet of ridged glass bends every cel photographed through it, while the nearest cel stays steady); cut-card side walls (the two front cels show its cut edge face toward the dolly's vanishing point, lamp-lit paper core over a shaded backing); dolly shutter streak (where the picture moved since last frame, near cels streak back toward the vanishing point from the previous frame); dust on the top glass (still specks and lint on the front pane, lit near the head lamp, dark silhouettes away from it)
+//  A packing: display RGBA (A = the presented, ACES-mapped writeTexture colour + volumetric alpha >= ~0.16); C = previous A, read in display space by the dolly shutter streak
 //  Rescue: the layer stack never reached the output at HEAD (baseColor unused); chroma was bass-as-uv-offset; edge glow polarity was inverted.
 //  Rescue 2026-11-28: edge glow / contact shadow jumped between zoom phases at the crossfade midpoint (now blended); magnified depth was point-sampled and stair-stepped (now bilinear via textureGather).
 // ═══════════════════════════════════════════════════════════════════
@@ -421,13 +421,42 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // can exceed 1; A mirrors the presented colour.
     let outColor = acesToneMap(max(finalColor * trans + fogColor * (vec3<f32>(1.0) - trans), vec3<f32>(0.0)));
 
+    // ── Idea 12: dust on the top glass ──────────────────────────────
+    // The front pane of the stand is never perfectly clean. Its specks sit still on screen (the glass does
+    // not dolly): near the head lamp they catch the light, away from it they are faint dark silhouettes.
+    let dustCell = floor(uv * vec2<f32>(resolution.x / resolution.y, 1.0) * 70.0);
+    let dustSeed = hash21_(dustCell);
+    // jittered inside its cell so the specks do not read as a grid
+    let dustJit = vec2<f32>(hash21_(dustCell + vec2<f32>(3.0, 41.0)), hash21_(dustCell + vec2<f32>(29.0, 7.0))) - vec2<f32>(0.5);
+    let dustLocal = fract(uv * vec2<f32>(resolution.x / resolution.y, 1.0) * 70.0) - vec2<f32>(0.5) - dustJit * 0.4;
+    let dustR = 0.12 + 0.26 * hash21_(dustCell + vec2<f32>(17.0, 5.0));
+    let speck = step(0.86, dustSeed) * smoothstep(dustR, dustR * 0.4, length(dustLocal));
+    let lampLit = 1.0 - smoothstep(0.1, 0.6, headDist);
+    var shown = mix(outColor * (1.0 - 0.45 * speck), min(outColor + vec3<f32>(0.55, 0.5, 0.42) * speck, vec3<f32>(1.0)), lampLit);
+
+    // ── Idea 11: dolly shutter streak (C read) ──────────────────────
+    // The rostrum shutter is open while the dolly pushes in, so wherever the picture changed since last
+    // frame the near cels (which zoom fastest) streak back toward the vanishing point. History is the
+    // previous A one step back toward zoom_center (an exact textureLoad), clamped to the current colour +-0.2 (no ghost of a
+    // foreign picture, no runaway), mixed at most 0.5 and only where it moved. Zero C has alpha 0: no-op.
+    let pxf = vec2<f32>(gid.xy);
+    let backPx = clamp(pxf - (pxf - zoom_center * resolution) * 0.04, vec2<f32>(0.0), resolution - vec2<f32>(1.0));
+    let prevS = textureLoad(dataTextureC, vec2<i32>(backPx), 0);
+    // Motion mask at the SAME texel, so a still picture is never streaked (only real change counts).
+    let prevHere = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let moved = smoothstep(0.01, 0.06, length(prevHere.rgb - shown)) * step(0.1, prevHere.a);
+    let nearCel = 1.0 - smoothstep(0.2, 0.7, baseDepth);
+    let streakW = 0.5 * moved * nearCel * step(0.1, prevS.a);
+    let prevClamped = clamp(prevS.rgb, shown - vec3<f32>(0.2), shown + vec3<f32>(0.2));
+    shown = clamp(mix(shown, prevClamped, streakW), vec3<f32>(0.0), vec3<f32>(1.0));
+
     let viewDotNormal_1 = dot(vec3<f32>(0.0, 0.0, 1.0), reconstruct_normal(uv, baseDepth));
     // Alpha is semantic: slice coverage + atmosphere (HEAD passed a constant 0.5 as the depth).
     let slabAlpha = calculateVolumetricAlpha(baseDepth, fogDensity, viewDotNormal_1, coverage);
     let alpha = slabAlpha + (1.0 - slabAlpha) * mist * 0.5; // mist adds its own coverage
 
     let px = vec2<i32>(gid.xy);
-    textureStore(writeTexture, px, vec4<f32>(outColor, alpha));
+    textureStore(writeTexture, px, vec4<f32>(shown, alpha));
     textureStore(writeDepthTexture, px, vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, px, vec4<f32>(outColor, alpha));
+    textureStore(dataTextureA, px, vec4<f32>(shown, alpha));
 }

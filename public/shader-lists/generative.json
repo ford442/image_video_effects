@@ -4947,8 +4947,9 @@
     "url": "shaders/gen-biomechanical-neural-mycelium.wgsl",
     "category": "generative",
     "type": "generative",
-    "description": "A pulsing, subterranean network of glowing bio-metallic fibers that autonomously reconnect and twitch with synthetic intelligence. Bridging hyphae grow from both nodes behind glowing amber tips, fuse in the middle and dissolve back, while vesicles and organelles stream inside the near hyphal walls. A calcium wave periodically fires the lattice node by node, and ridged metal ferrules couple the hyphae into their nodes.",
+    "description": "A pulsing, subterranean network of glowing bio-metallic fibers that autonomously reconnect and twitch with synthetic intelligence. Bridging hyphae grow from both nodes behind glowing amber tips, fuse in the middle and dissolve back, while vesicles and organelles stream inside the near hyphal walls. A calcium wave periodically fires the lattice node by node, and ridged metal ferrules couple the hyphae into their nodes. Bright pulses leave brief refractory afterglow tails, and glowing spores drift past the camera in parallax.",
     "features": [
+      "temporal",
       "organic",
       "mechanical",
       "network",
@@ -5377,7 +5378,7 @@
       "audio",
       "music"
     ],
-    "description": "Massive concrete architecture in an atmospheric void. Seen from among the pillars: haze burns brightest toward the Sun Angle, distant masses cool to blue-grey, and scattered bays deep in the floor reveals are lit from inside.",
+    "description": "Massive concrete architecture in an atmospheric void. Seen from among the pillars: haze burns brightest toward the Sun Angle, distant masses cool to blue-grey, and scattered bays deep in the floor reveals are lit from inside. Rain lies in shallow ponds on the plaza that mirror the hazy sky, and the warm bays and brass glints leave short long-exposure streaks as the view turns.",
     "workgroup_size": [
       16,
       16,
@@ -5390,7 +5391,8 @@
     "url": "shaders/gen-brutalist-monument.wgsl",
     "features": [
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -6734,7 +6736,7 @@
     "type": "generative",
     "category": "generative",
     "url": "shaders/gen-chromodynamic-glass-labyrinth.wgsl",
-    "description": "A hyper-reflective, endlessly unfolding non-Euclidean maze of liquid glass that refracts a shifting spectrum of chromodynamic light with real dispersion and Fresnel mirrors. Red, green and blue charge filaments pulse along the frame edges inside the glass, bending and fringing with it, and polished cut edges flash where the surface curves.",
+    "description": "A hyper-reflective, endlessly unfolding non-Euclidean maze of liquid glass that refracts a shifting spectrum of chromodynamic light with real dispersion and Fresnel mirrors. Red, green and blue charge filaments pulse along the frame edges inside the glass, bending and fringing with it, and polished cut edges flash where the surface curves. Pulses along the charge tubes leave a brief afterglow of their own colour in the glass, and where the three tubes meet at each frame corner a white colour-singlet junction glints.",
     "workgroup_size": [
       16,
       16,
@@ -6781,7 +6783,8 @@
     "features": [
       "upgraded-rgba",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ]
   },
   {
@@ -11085,7 +11088,7 @@
   {
     "id": "gen-ethereal-cyber-aurora-mantis-shrine",
     "name": "Ethereal Cyber-Aurora Mantis-Shrine",
-    "description": "A majestic, hyper-organic cyber-mantis meditating within a colossal, glowing quantum lotus floating in a deep-space nebula, its biomechanical limbs interlaced with bioluminescent auroral threads that pulse furiously in rhythm with cosmic frequencies.",
+    "description": "A majestic, hyper-organic cyber-mantis meditating within a colossal, glowing quantum lotus floating in a deep-space nebula, its biomechanical limbs interlaced with bioluminescent auroral threads that pulse furiously in rhythm with cosmic frequencies. The heartbeat light lingers on the body as a fading bioluminescent afterglow, and veins on the lotus petals flare as each pulse passes.",
     "type": "generative",
     "category": "generative",
     "tags": [
@@ -11100,7 +11103,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "workgroup_size": [
       16,
@@ -24641,7 +24645,7 @@
       "hex-grid",
       "depth-aware"
     ],
-    "description": "A colossal biomechanical cosmic tortoise raymarched from smooth-union SDF anatomy — ellipsoid body, six capsule limbs with a swimming gait, head and tail — fused to a chrono-glass shell intersected with a distance-LOD KIFS pocket dimension. The shell carries a hex-scute tessellation whose seams burn with treble-fed prismatic emissive, growth annuli and hawksbill amber mottling, while the abyssal quantum sea below drifts with mote fields and engine ripple rings. Time slider sets the chrono phase, Evolution Speed scales the march budget and time, Audio Reactivity drives breath/gait/emissive from live plasma bands, Brightness is the ACES exposure. Real depth, soft shadows, semantic alpha. Amber eyes blink with a sweeping third eyelid, and each flipper stroke sheds a sparkling blue bioluminescent wake.",
+    "description": "A colossal biomechanical cosmic tortoise raymarched from smooth-union SDF anatomy — ellipsoid body, six capsule limbs with a swimming gait, head and tail — fused to a chrono-glass shell intersected with a distance-LOD KIFS pocket dimension. The shell carries a hex-scute tessellation whose seams burn with treble-fed prismatic emissive, growth annuli and hawksbill amber mottling, while the abyssal quantum sea below drifts with mote fields and engine ripple rings. Time slider sets the chrono phase, Evolution Speed scales the march budget and time, Audio Reactivity drives breath/gait/emissive from live plasma bands, Brightness is the ACES exposure. Real depth, soft shadows, semantic alpha. Amber eyes blink with a sweeping third eyelid, and each flipper stroke sheds a sparkling blue bioluminescent wake. Blue bioluminescence lingers a moment in the open sea after it moves, and the shell seams flare each time the clock hand strikes an hour.",
     "workgroup_size": [
       16,
       16,
@@ -24688,6 +24692,7 @@
       }
     ],
     "features": [
+      "temporal",
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
@@ -26318,8 +26323,9 @@
     "name": "Quantum Mycelial Neural Web",
     "url": "shaders/gen-quantum-mycelial-neural-web.wgsl",
     "category": "generative",
-    "description": "An emergent, bioluminescent network of mycelial structures that pulses and evolves like a cosmic brain, bridging organic growth patterns with quantum probabilistic entanglement. A rounded colony of meandering hyphae surrounds the central axons; calcium waves creep out from fired crossings and the hyphae end in glowing growth tips.",
+    "description": "An emergent, bioluminescent network of mycelial structures that pulses and evolves like a cosmic brain, bridging organic growth patterns with quantum probabilistic entanglement. A rounded colony of meandering hyphae surrounds the central axons; calcium waves creep out from fired crossings and the hyphae end in glowing growth tips. Fired fibres keep a fading green indicator afterglow, and on the central axons the spike leaps node to node.",
     "features": [
+      "temporal",
       "volumetric-network",
       "bioluminescent-pulse",
       "curl-noise",
@@ -28750,7 +28756,7 @@
       "mechanical",
       "audio-reactive"
     ],
-    "description": "A majestic, colossal cybernetic space moth floating through a deep-space nebula, its wings woven from crystalline threads of frozen time and quantum aether-plasma that softly pulse and ripple in sync with ambient cosmic acoustics, its glassy wings letting the nebula through and trailing chronophotograph wing ghosts.",
+    "description": "A majestic, colossal cybernetic space moth floating through a deep-space nebula, its wings woven from crystalline threads of frozen time and quantum aether-plasma that softly pulse and ripple in sync with ambient cosmic acoustics, its glassy wings letting the nebula through and trailing chronophotograph wing ghosts. Bright wing edges and shed sparks leave cooling scale-dust embers that drift aft, and the thorax wears a furry pile of hair-scales.",
     "workgroup_size": [
       16,
       16,
@@ -28762,6 +28768,7 @@
     "id": "gen-sentient-quantum-chrono-leviathan-moth",
     "url": "shaders/gen-sentient-quantum-chrono-leviathan-moth.wgsl",
     "features": [
+      "temporal",
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba",
@@ -30343,7 +30350,7 @@
   },
   {
     "name": "Symbiotic Bismuth-Crystal Dragon-Core",
-    "description": "A hyper-intricate, continuously folding bismuth fractal labyrinth that breathes and pulses like a colossal, ancient techno-organic heart core. Each crystal terrace now carries its own oxide-film colour (by how many folds it took) with silver metal glinting on grazing step walls; the four sliders drive Zoom / Complexity / Breathing / Iridescence again. The artery mouth is now a three-cusp heart valve that parts on each lub-dub to show the next pulses rising up the throat, and polished faces mirror the beating vessel.",
+    "description": "A hyper-intricate, continuously folding bismuth fractal labyrinth that breathes and pulses like a colossal, ancient techno-organic heart core. Each crystal terrace now carries its own oxide-film colour (by how many folds it took) with silver metal glinting on grazing step walls; the four sliders drive Zoom / Complexity / Breathing / Iridescence again. The artery mouth is now a three-cusp heart valve that parts on each lub-dub to show the next pulses rising up the throat, and polished faces mirror the beating vessel. Molten glow now cools after each pulse, sliding from white-hot through orange to deep red, and terraces nearest the furnace show heat-tempered oxide colours that deepen as the bolus passes.",
     "id": "gen-symbiotic-bismuth-crystal-dragon-core",
     "type": "generative",
     "category": "generative",
@@ -30352,7 +30359,8 @@
       "audio-reactive",
       "mouse-driven",
       "raymarched",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "workgroup_size": [
       16,

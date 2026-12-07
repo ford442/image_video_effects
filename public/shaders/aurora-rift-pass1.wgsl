@@ -2,9 +2,10 @@
 //  Aurora Rift – Pass 1: Volumetric Raymarch
 //  Category: lighting-effects
 //  Features: multi-pass-1, volumetric, curl-flow, audio-reactive, depth-aware
-//  Upgraded: 2026-10-18
-//  Ideas: Birkeland vertical curtain folds, discrete atmospheric spectral emission, diffusion-rate temporal drift, rayed beads, dark gap
-//  A packing: volumetric data [RGB=aurora color, A=density] for Pass 2 compositor
+//  Upgraded: 2026-10-18, 2026-12-06
+//  Ideas: Birkeland vertical curtain folds, discrete atmospheric spectral emission, diffusion-rate temporal drift, rayed beads, dark gap, sharp lower border, pulsating aurora patches
+//  A packing: volumetric data [RGB=aurora color, A=density] for Pass 2 compositor (raw field; no ACES by
+//  design: pass 2 always runs after this in the same slot, overwrites writeTexture and applies ACES).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -42,24 +43,38 @@ fn noise4d(p: vec4<f32>) -> f32 {
     return sum * 2.0 - 1.0;
 }
 
+fn valueNoise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
 fn fbm(p: vec2<f32>, time: f32, octaves: i32) -> f32 {
     var sum = 0.0;
     var amp = 0.5;
     var freq = 1.0;
     for (var i: i32 = 0; i < octaves; i = i + 1) {
-        sum = sum + amp * (hash2(p * freq + time * 0.1) - 0.5);
+        // Rescue 2026-12-06: was raw hash2 (white noise), so curlNoise's /0.02 finite
+        // difference turned the whole field into per-pixel confetti once pass 2 could see it.
+        sum = sum + amp * (valueNoise(p * freq + time * 0.1) - 0.5);
         freq = freq * 2.0;
         amp = amp * 0.5;
     }
     return sum;
 }
 
+// 2026-12-06 cost trim: 3 octaves (value noise costs 4 hashes per octave).
 fn curlNoise(p: vec2<f32>, time: f32) -> vec2<f32> {
     let eps = 0.01;
-    let n1 = fbm(p + vec2<f32>(eps, 0.0), time, 4);
-    let n2 = fbm(p + vec2<f32>(0.0, eps), time, 4);
-    let n3 = fbm(p - vec2<f32>(eps, 0.0), time, 4);
-    let n4 = fbm(p - vec2<f32>(0.0, eps), time, 4);
+    let n1 = fbm(p + vec2<f32>(eps, 0.0), time, 3);
+    let n2 = fbm(p + vec2<f32>(0.0, eps), time, 3);
+    let n3 = fbm(p - vec2<f32>(eps, 0.0), time, 3);
+    let n4 = fbm(p - vec2<f32>(0.0, eps), time, 3);
     return vec2<f32>(n2 - n4, n1 - n3) / (2.0 * eps);
 }
 
@@ -190,6 +205,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let gap = exp(-pow((uv.y - gapY) / 0.011, 2.0));
     density *= 1.0 - 0.82 * gap;
     auroraColor *= 1.0 - 0.65 * gap;
+
+    // ── Idea 6: sharp lower border ──────────────────────────────────────
+    // Precipitating electrons stop near 100 km, so a curtain ends in a crisp
+    // bottom edge and fades slowly upward (uv.y = 0 is the top in image mode).
+    let borderY = 0.6 + 0.05 * sin(uv.x * 3.1 + time * 0.21) + totalWarp.x * 0.02;
+    let belowEdge = smoothstep(borderY - 0.012, borderY + 0.012, uv.y);
+    let upFade = exp(-max(borderY - uv.y, 0.0) * 1.6);
+    let edgeLine = exp(-pow((uv.y - borderY) / 0.01, 2.0));
+    density *= mix(0.55 + 0.45 * upFade, 0.22, belowEdge) + edgeLine * 0.9;
+    auroraColor += vec3<f32>(0.55, 1.0, 0.65) * edgeLine * (0.25 + bass * 0.25);
+
+    // ── Idea 7: pulsating aurora patches ────────────────────────────────
+    // Diffuse morning-side patches blink on and off, each on its own 3–9 s
+    // period; the rest of the curtain keeps its steady glow.
+    let patchCell = floor(uv * vec2<f32>(5.0, 3.0) + totalWarp * 0.4);
+    let patchHash = hash2(patchCell + vec2<f32>(3.7, 9.1));
+    let patchPeriod = 3.0 + patchHash * 6.0;
+    let patchOn = smoothstep(0.2, 0.0, abs(fract(time / patchPeriod + patchHash) - 0.25));
+    let patchMask = step(0.45, patchHash);
+    density *= mix(1.0, 0.45 + 1.1 * patchOn, patchMask);
 
     // IDEA 3: Diffusion-rate driven temporal ribbon drift from dataTextureC
     // diffRate actively blurs and blends previous frame auroral state
