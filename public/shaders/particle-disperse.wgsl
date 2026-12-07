@@ -1,10 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Particle Disperse
 //  Category: interactive-mouse
-//  Features: mouse-driven, physics, upgraded-rgba
+//  Features: mouse-driven, physics, upgraded-rgba, audio-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-10-26, 2026-12-06
-//  Ideas: motion-blur streaks along vel; neighbour velocity coupling (4-tap Laplacian); dust breakup of displaced regions; ballistic coast; clump shadow; grain-size sorting; corral skid
+//  Upgraded: 2026-10-05, 2026-10-26, 2026-12-06, 2026-12-07
+//  Ideas: motion-blur streaks along vel; neighbour velocity coupling (4-tap Laplacian); dust breakup of displaced regions; ballistic coast; clump shadow; grain-size sorting; corral skid; repose contact under coarse grains; pore voids in the resting bed
 //  A packing: raw sim state, no tone map — (offset.xy, vel.xy) in uv / uv-per-frame
 // ═══════════════════════════════════════════════════════════════════
 //  Wind-force particle dispersion with physical light simulation:
@@ -105,6 +105,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // wind; coarse grains take more of the spring. The wind slider stays the amplitude.
     let fine = smoothstep(0.2, 0.8, hash12(vec2<f32>(f32(global_id.x), f32(global_id.y))));
     force = force * mix(0.4, 1.6, fine);
+    // Bass is a gust along +x. Treble shakes the fines. Silence adds nothing.
+    // Both ride the wind slider, so Wind Force stays the amplitude.
+    let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+    force = force + vec2<f32>(audio.x * windForce * 0.8, audio.z * windForce * 0.35 * fine) * mix(0.5, 1.4, fine);
 
     // Update Velocity
     vel = vel + force;
@@ -200,6 +204,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let aheadOff = load_state(coord + aheadStep, dims).xy;
     let clump = smoothstep(0.002, 0.02, length(aheadOff)) * smoothstep(0.002, 0.02, length(offset));
     hdr_rgb = hdr_rgb * mix(0.35, 1.0, survive) * mix(1.0, 0.62, clump);
+
+    // ── Idea: repose contact. Coarse grains at rest darken. Once they move,
+    // the clump shadow above owns the shade.
+    let resting = 1.0 - smoothstep(0.0, 0.003, speed);
+    let repose = (1.0 - fine) * resting;
+    hdr_rgb = hdr_rgb * (1.0 - 0.28 * repose);
+    // ── Idea: pore voids. The same 3px lattice as the dust breakup, drawn
+    // only while the grain is home. The joint is the cell edge.
+    let poreCell = fract(sampleUV * resolution / 3.0);
+    let poreEdge = min(poreCell.x, min(poreCell.y, min(1.0 - poreCell.x, 1.0 - poreCell.y)));
+    let pore = (1.0 - fine) * resting * exp(-poreEdge * 22.0);
+    hdr_rgb = hdr_rgb * (1.0 - 0.4 * pore);
 
     // Cumulative density using exponential transmittance: coverage of the
     // grain sheet. Luminance no longer drives it, so dark pixels stay opaque.

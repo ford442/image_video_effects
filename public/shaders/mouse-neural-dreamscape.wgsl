@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════
 //  mouse-neural-dreamscape
 //  Category: interactive-mouse
-//  Features: mouse-driven, network, generative
+//  Features: mouse-driven, network, generative, audio-reactive
 //  Complexity: High
 //  Chunks From: chunk-library.md (hash12, palette)
 //  Created: 2026-04-18
@@ -12,8 +12,8 @@
 //  send activation waves propagating through the neural network.
 //  Alpha channel stores neuron activation level.
 //
-//  Upgraded: 2026-11-09, 2026-12-06
-//  Ideas: impulse packets running along the synapses (source = more active cell); Hebbian trace (A.g keeps lit wires); saltatory nodes; refractory wake
+//  Upgraded: 2026-11-09, 2026-12-06, 2026-12-07
+//  Ideas: impulse packets running along the synapses (source = more active cell); Hebbian trace (A.g keeps lit wires); saltatory nodes; refractory wake; dendritic twigs off the soma; afterhyperpolarization tint on the wake
 //  A packing: raw sim state — A = (activation, connection memory, 0, 0); C.r / C.g read back as exactly that
 // ═══════════════════════════════════════════════════════════════════
 
@@ -168,6 +168,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Neuron body glow
   let neuronGlow = smoothstep(0.02, 0.0, distToNeuron) * activation;
 
+  // ── Idea 5: dendritic twigs. Short stubs off the soma, not the grid axons.
+  // Width is in pixels so the twig survives at the working size.
+  var twig = 0.0;
+  let twigW = 2.4 / max(resolution.y, 1.0);
+  let reach = 0.95 / networkDensity;
+  for (var k: i32 = 0; k < 5; k = k + 1) {
+    let ang = hash12(neuronId + vec2<f32>(f32(k), 2.0)) * 6.2831853;
+    let dir = vec2<f32>(cos(ang), sin(ang));
+    let along = dot(toNeuron, dir);
+    let perp = abs(dot(toNeuron, vec2<f32>(-dir.y, dir.x)));
+    let onTwig = step(0.0, along) * step(along, reach) * (1.0 - smoothstep(twigW * 0.35, twigW, perp));
+    twig = max(twig, onTwig);
+  }
+  twig = twig * smoothstep(0.05, 0.4, activation);
+
   // Color from activation level and neuron ID
   let neuronHash = hash12(neuronId * 0.1 + 100.0);
   let actColor = palette(
@@ -184,7 +199,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Combine: neurons and synapses overlaid on image
   var finalColor = baseImage * 0.6;
   finalColor = finalColor + actColor * neuronGlow;
+  finalColor = finalColor + actColor * twig * 0.55;
   finalColor = finalColor + vec3<f32>(0.4, 0.8, 1.0) * connectionGlow + vec3<f32>(0.9, 0.97, 1.0) * packetCore * 0.6;
+  // ── Idea 6: afterhyperpolarization. The wake already dims the wire.
+  // The membrane there is purple, not only darker.
+  finalColor = finalColor + vec3<f32>(0.55, 0.18, 0.62) * refractory * 0.4;
+  // Plasma is display-only so it cannot latch through the 0.95 activation decay.
+  // Silence adds zero.
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  let afferent = audio.x * exp(-mouseToNeuron * mouseToNeuron * 30.0);
+  finalColor = finalColor + actColor * afferent * 0.55;
+  finalColor = finalColor + vec3<f32>(0.9, 0.97, 1.0) * packetCore * audio.z * 0.55;
+  finalColor = finalColor + vec3<f32>(0.4, 0.8, 1.0) * traceGlow * audio.y;
 
   // Global network pulse
   let globalPulse = sin(time * 0.4 + (pulseSpeed - 0.4) * 1.3) * 0.5 + 0.5;

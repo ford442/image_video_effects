@@ -9,7 +9,8 @@
     "prism",
     "print-simulation",
     "upgraded-rgba",
-    "temporal"
+    "temporal",
+    "audio-reactive"
   ],
   "params": [
     {
