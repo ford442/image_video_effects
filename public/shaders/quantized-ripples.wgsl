@@ -3,10 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, depth-aware, haptic-response, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-27, 2026-12-06
-//  Ideas: deep-water dispersion (§12.2D); crest posterization; cel-lit crest bands (slope of the ring field, five bands); touch dimple (contact patch under each tap)
+//  Upgraded: 2026-10-27, 2026-12-06, 2026-12-07
+//  Ideas: deep-water dispersion (§12.2D); crest posterization; cel-lit crest bands (slope of the ring field, five bands); touch dimple (contact patch under each tap); drying wet trail (held crest wetness, C read); wet-film glint
 //  REPAIR: the grain no longer re-rolls every frame (age was inside the hash floor: 27 % of pixels changed between frames 16 ms apart, 3.5 % with the grain frozen); Touch Texture 0 gives clean rings (frequency jitter fades in with the slider and is full at the default 0.4); texel centres
-//  A packing: raw (effectStrength, shimmer, roughness, alpha); C unread
+//  A packing: state (held wetness, clock = time mod 8 s, 0, tag -128.5); C read at the same texel (Idea 5)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -177,8 +177,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let depthAlpha = mix(0.7, 1.0, depthSample);
     let finalAlpha = clamp(mix(original.a, depthAlpha, 0.35 * effectStrength) + effectStrength * 0.15 + luma * 0.05, 0.0, 1.0);
 
-    let display = aces_tonemap(max(finalColor, vec3<f32>(0.0)));
+    var display = aces_tonemap(max(finalColor, vec3<f32>(0.0)));
+
+    // ── Idea 5: drying wet trail (C read) ──
+    // Surface a crest has just crossed stays wet and dries over ~0.6 s of real time. A holds the
+    // crest wetness (state, not colour); only the deficit (held - now) is drawn, in display space.
+    let wetNow = smoothstep(0.1, 0.6, abs(interference)) * clamp(energy * 2.0, 0.0, 1.0);
+    let prevState = textureLoad(dataTextureC, coord, 0);
+    let clock = time - floor(time / 8.0) * 8.0;
+    let dtWet = fract((clock - prevState.g) / 8.0) * 8.0;
+    let ownWet = prevState.a <= -128.0 && prevState.a > -129.0 && dtWet > 0.0 && dtWet <= 0.5;
+    let heldWet = select(wetNow, max(wetNow, clamp(prevState.r, 0.0, 1.0) * exp(-dtWet / 0.6)), ownWet);
+    let wet = clamp(heldWet - wetNow, 0.0, 1.0);
+    let wetLuma = dot(display, vec3<f32>(0.299, 0.587, 0.114));
+    display = mix(vec3<f32>(wetLuma), display, 1.0 + 0.3 * wet) * (1.0 - 0.22 * wet);
+    // ── Idea 6: wet-film glint ── the water film on the trail catches the upper-left light.
+    display = clamp(display + vec3<f32>(0.07) * wet * max(lit, 0.0), vec3<f32>(0.0), vec3<f32>(1.0));
+
     textureStore(writeTexture, coord, vec4<f32>(display, finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depthSample, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(effectStrength, shimmer, roughness, finalAlpha));
+    textureStore(dataTextureA, coord, vec4<f32>(heldWet, clock, 0.0, -128.5));
 }
