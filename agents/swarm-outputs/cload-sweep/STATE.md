@@ -47,3 +47,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 7: f2 pair committed (encaustic-wax-blackbody, tone-histogram)
 - chunk 7: f8 pair committed (gen-abyssal-ferrofluid-singularity, paper-cutout)
 - chunk 7: f1 pair committed (fractal-noise-dissolve [re-time: fork 1.73@384], holographic_interference)
+- chunk 7: f3 pair committed (luma-magnetism, cmyk-halftone-explosion [re-time]); f4–f7,f9,f10 hit usage limit mid-work, resumed via SendMessage

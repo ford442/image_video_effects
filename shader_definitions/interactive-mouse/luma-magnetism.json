@@ -3,7 +3,7 @@
   "name": "Luma Magnetism",
   "url": "shaders/luma-magnetism.wgsl",
   "category": "interactive-mouse",
-  "description": "Magnetic field lines traced with bidirectional Runge-Kutta streamlines. Bright pixels act as north poles, dark as south; hold the mouse to turn the swirl into a pole.",
+  "description": "Magnetic field lines traced with bidirectional Runge-Kutta streamlines. Bright pixels act as north poles, dark as south; hold the mouse to turn the swirl into a pole. Moved filings leave a fading remanent print where the field used to be, and the bands break into field-aligned needle grains.",
   "params": [
     {
       "id": "field-strength",
@@ -38,7 +38,8 @@
     "mouse-driven",
     "audio-reactive",
     "depth-aware",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "magnetic",
