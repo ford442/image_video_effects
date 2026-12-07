@@ -181,27 +181,27 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 173 | biomimetic-scales.wgsl | 174 | interactive-mouse | 8 | merged | #1798 |
 | 174 | neon-contour-interactive.wgsl | 173 | artistic | 8 | merged | #1798 |
 | 175 | gen-harmonic-ferrofluid-kinetics.wgsl | 173 | generative | 8 | merged | #1798 |
-| 176 | spectral-rain.wgsl | 172 | visual-effects | 9 | in progress | |
-| 177 | mouse-julia-morph.wgsl | 172 | interactive-mouse | 9 | in progress | |
-| 178 | hex-mosaic.wgsl | 172 | interactive-mouse | 9 | in progress | |
-| 179 | galaxy-compute.wgsl | 172 | simulation | 9 | in progress | |
-| 180 | cyber-grid-pulse.wgsl | 172 | visual-effects | 9 | in progress | |
-| 181 | neon-edge-diffusion.wgsl | 171 | artistic | 9 | in progress | |
-| 182 | film-cross-process.wgsl | 171 | artistic | 9 | in progress | |
-| 183 | bismuth-crystallizer.wgsl | 171 | image | 9 | in progress | |
-| 184 | velvet-scatter-bloom.wgsl | 170 | image | 9 | in progress | |
-| 185 | vaporwave-horizon.wgsl | 170 | interactive-mouse | 9 | in progress | |
-| 186 | split-dimension.wgsl | 170 | interactive-mouse | 9 | in progress | |
-| 187 | moire-interference.wgsl | 170 | interactive-mouse | 9 | in progress | |
-| 188 | vhs-tracking-mouse.wgsl | 169 | interactive-mouse | 9 | in progress | |
+| 176 | spectral-rain.wgsl | 172 | visual-effects | 9 | PR open | #1799 |
+| 177 | mouse-julia-morph.wgsl | 172 | interactive-mouse | 9 | PR open | #1799 |
+| 178 | hex-mosaic.wgsl | 172 | interactive-mouse | 9 | PR open | #1799 |
+| 179 | galaxy-compute.wgsl | 172 | simulation | 9 | PR open | #1799 |
+| 180 | cyber-grid-pulse.wgsl | 172 | visual-effects | 9 | PR open | #1799 |
+| 181 | neon-edge-diffusion.wgsl | 171 | artistic | 9 | PR open | #1799 |
+| 182 | film-cross-process.wgsl | 171 | artistic | 9 | PR open | #1799 |
+| 183 | bismuth-crystallizer.wgsl | 171 | image | 9 | PR open | #1799 |
+| 184 | velvet-scatter-bloom.wgsl | 170 | image | 9 | PR open | #1799 |
+| 185 | vaporwave-horizon.wgsl | 170 | interactive-mouse | 9 | PR open | #1799 |
+| 186 | split-dimension.wgsl | 170 | interactive-mouse | 9 | PR open | #1799 |
+| 187 | moire-interference.wgsl | 170 | interactive-mouse | 9 | PR open | #1799 |
+| 188 | vhs-tracking-mouse.wgsl | 169 | interactive-mouse | 9 | PR open | #1799 |
 | 189 | sph-fluid-density.wgsl | 169 | simulation | — | excluded — intermediate pass: graph node 1/3 of sph-fluid (simState only) | |
-| 190 | perspective-tilt.wgsl | 169 | distortion | 9 | in progress | |
-| 191 | cursor-aura-explosion.wgsl | 169 | advanced-hybrid | 9 | in progress | |
-| 192 | mouse-polarized-light-field.wgsl | 167 | interactive-mouse | 9 | in progress | |
-| 193 | kaleido-portal-interactive.wgsl | 167 | interactive-mouse | 9 | in progress | |
-| 194 | digital-waves.wgsl | 166 | retro-glitch | 9 | in progress | |
-| 195 | refractive-bubbles.wgsl | 165 | interactive-mouse | 9 | in progress | |
-| 196 | gen-aetherial-chromatic-tesseract.wgsl | 165 | generative | 9 | in progress | |
+| 190 | perspective-tilt.wgsl | 169 | distortion | 9 | PR open | #1799 |
+| 191 | cursor-aura-explosion.wgsl | 169 | advanced-hybrid | 9 | PR open | #1799 |
+| 192 | mouse-polarized-light-field.wgsl | 167 | interactive-mouse | 9 | PR open | #1799 |
+| 193 | kaleido-portal-interactive.wgsl | 167 | interactive-mouse | 9 | PR open | #1799 |
+| 194 | digital-waves.wgsl | 166 | retro-glitch | 9 | PR open | #1799 |
+| 195 | refractive-bubbles.wgsl | 165 | interactive-mouse | 9 | PR open | #1799 |
+| 196 | gen-aetherial-chromatic-tesseract.wgsl | 165 | generative | 9 | PR open | #1799 |
 | 197 | foil-impression.wgsl | 165 | interactive-mouse | 10 | todo | |
 | 198 | engraving-stipple-blue-noise.wgsl | 165 | advanced-hybrid | 10 | todo | |
 | 199 | chromatic-shockwave.wgsl | 165 | interactive-mouse | 10 | todo | |
