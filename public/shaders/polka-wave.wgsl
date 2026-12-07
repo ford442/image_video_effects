@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, cmyk-halftone, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-08, 2026-11-02
-//  Ideas: offset-print dot gain; screen grid rides the wave; crest squash; rosette eye
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-11-02, 2026-12-07
+//  Ideas: offset-print dot gain; screen grid rides the wave; crest squash; rosette eye; wet ink set-off
+//  A packing: state — rgb = held per-channel ink absorption (0..1), a = -237 - 0.99*fract(t/8) (band tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGB + ink-coverage alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -119,10 +120,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   halftoneRGB = mix(halftoneRGB, paperWhite, eyeHole * 0.75);
   let mapped = acesTonemap(clamp(halftoneRGB, vec3<f32>(0.0), vec3<f32>(4.0)));
   let halftoneAlpha = clamp(maskAccum + brightness * 0.3 + mids * 0.1, 0.0, 1.0);
-  let finalColor = vec4<f32>(mapped, halftoneAlpha);
+
+  // ── Idea 5: wet ink set-off — where the passing crest lifts a plate off a cell, its ink was still wet: the paper keeps a
+  // tint of the departed ink for a moment and it lifts in real time (tau 0.15 s). A holds per-channel ink as state; only the
+  // deficit (held - now) is drawn, after ACES, so a still photo stays sharp.
+  let inkNow = clamp(dotAccum * (1.0 - eyeHole * 0.75), vec3<f32>(0.0), vec3<f32>(1.0));
+  let prevS = textureLoad(dataTextureC, coord, 0);
+  let phase = fract(time / 8.0);
+  let inBand = prevS.a <= -237.0 && prevS.a > -238.0;
+  let prevPhase = clamp(-237.0 - prevS.a, 0.0, 0.99) / 0.99;
+  let dtS = fract(phase - prevPhase) * 8.0;
+  let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+  let decayed = select(vec3<f32>(0.0), clamp(prevS.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * exp(-dtS / 0.15), validS);
+  let heldInk = max(inkNow, decayed);
+  let wet = heldInk - inkNow;
+  let finalColor = vec4<f32>(mapped * (vec3<f32>(1.0) - wet * 0.35), halftoneAlpha);
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeTexture, coord, finalColor);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalColor);
+  textureStore(dataTextureA, coord, vec4<f32>(heldInk, -237.0 - 0.99 * phase));
 }
