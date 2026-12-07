@@ -36,7 +36,6 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 4: PR open #1790 (opus/cload-sweep-4); gates: rg 17/17 ≥1; precommit 17/17; naga-wasm 17/17; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11; ledger 17; vitest 2215; tc 0; lint 0/100; build OK
   coordinator fixes: origami real-time fade (A.b clock); temporal-rgb-ghost halo 4->2 taps (1.33/1.36 -> 1.24)
 - chunk 4 extras (rows 91–93) done: forks f10/f11, coordinator review (coord4/reviewx, timingx), gates all pass; in #1790 (now 20 files, files 61–80)
-- chunk 5: branch opus/cload-sweep-5 from origin/main 74a15b1 (rows 94–114, 20 files, files 81–100 of 267; row 108 excluded at freeze).
-  COMMON in chunk-5/COMMON.md; HEAD copies <S>/headsrc5/; defs <S>/chunk5-defs.txt (galaxy → galaxy-sim.json); forks c5f1–c5f10 launched.
-  LIST/STATE on this branch are copied from opus/cload-sweep-4 (superset): on conflicts after #1790 merges, take this branch's copies.
-- next action: wait for chunk-5 forks; commit each pair on arrival; then coordinator review (coord5/), gates, PR
+- chunk 5: PR open #1794 (opus/cload-sweep-5, merged origin/main aba5a8e); gates: rg 20/20 ≥1; precommit 20/20; naga 20/20; dead sliders PASS;
+  extraBuffer PASS; verify:shaders:fix 11/11; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.27 (galaxy). No coordinator code fixes.
+- next action: chunk 6 (LIST rows with chunk 6) from fresh origin/main as opus/cload-sweep-6; copy LIST/STATE from opus/cload-sweep-5 (superset)
