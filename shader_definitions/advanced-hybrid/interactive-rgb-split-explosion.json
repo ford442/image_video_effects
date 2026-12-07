@@ -2,7 +2,7 @@
   "id": "interactive-rgb-split-explosion",
   "name": "Interactive Rgb Split Explosion",
   "url": "shaders/interactive-rgb-split-explosion.wgsl",
-  "description": "Falloff-gated RGB split around the pointer, with a radial split along the same vector and a brighter lip at the edge of the falloff.",
+  "description": "Falloff-gated RGB split around the pointer, with a radial split along the same vector and a brighter lip at the edge of the falloff. Each wavelength lags the pointer by its own delay, so a moving pointer fans the red and blue splits apart along its path before they settle back together.",
   "tags": [
     "mouse-driven",
     "chromatic",
@@ -15,7 +15,8 @@
     "prism",
     "ripple",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

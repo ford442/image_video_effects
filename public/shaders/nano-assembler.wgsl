@@ -3,9 +3,11 @@
 //  Category: simulation
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-12, 2026-10-25
-//  Ideas: docking bonds on shared cell edges; ballistic scatter along mouse radial; print-head front; lattice vacancies
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-12, 2026-10-25, 2026-12-07
+//  Ideas: docking bonds on shared cell edges; ballistic scatter along mouse radial; print-head front; lattice vacancies; re-assembly lag
+//  A packing: state — r = 0, g = held scatter (mouse repel), b = 0,
+//             a = -240 - 0.99*fract(t/8) (band (-241,-240] tag + frame clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGB + coverage alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -64,7 +66,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let noise_offset = (hash2(grid_coord + time * 0.1) - 0.5) * scatter_force;
     let mouse_repel = smoothstep(0.2, 0.0, dist);
-    let current_state = clamp(assembly_progress - mouse_repel * scatter_force * (1.0 + audio.x * 0.25), 0.0, 1.0);
+    // ── Idea 5: re-assembly lag — bots flung by the pointer need time to re-dock. The scatter is held per texel and
+    // relaxes in real time (Rebuild Speed sets tau), so the scattered zone trails a moving pointer. State only.
+    let clock = fract(time / 8.0) * 8.0;
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let inBand = prevS.a <= -240.0 && prevS.a > -241.0;
+    let prevClock = clamp(-240.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS <= 0.5;
+    let tauRe = mix(0.45, 0.12, clamp(rebuild_speed, 0.0, 1.0));
+    let heldRepel = max(mouse_repel, select(0.0, clamp(prevS.g, 0.0, 1.0) * exp(-dtS / tauRe), validS));
+    let current_state = clamp(assembly_progress - heldRepel * scatter_force * (1.0 + audio.x * 0.25), 0.0, 1.0);
 
     let pulse = 0.5 + 0.5 * sin(time * rebuild_speed * 2.0);
     let anim_pulse = mix(current_state, current_state * pulse, rebuild_speed * 0.5);
@@ -75,7 +87,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let anim_state = mix(anim_pulse, anim_pulse * 0.22, ahead);
 
     // Idea 2 — ballistic scatter along the mouse-away radial
-    let radial = dist_vec * (scatter_force * 0.28 * (1.0 - anim_state) * mouse_repel);
+    let radial = dist_vec * (scatter_force * 0.28 * (1.0 - anim_state) * heldRepel);
     let final_uv_offset = noise_offset * (1.0 - anim_state) + radial;
     let source_uv = clamp(grid_coord + final_uv_offset, vec2<f32>(0.0), vec2<f32>(1.0));
 
@@ -118,7 +130,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mapped = aces(max(final_color, vec3<f32>(0.0)));
     let alpha = clamp(base_color.a * 0.2 + cumulative_alpha * 0.55 + dock * 0.35 + final_alpha * 0.25, 0.0, 1.0);
     textureStore(writeTexture, coord, vec4<f32>(mapped, alpha));
-    textureStore(dataTextureA, coord, vec4<f32>(mapped, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(0.0, heldRepel, 0.0, -240.0 - 0.99 * (clock / 8.0)));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
