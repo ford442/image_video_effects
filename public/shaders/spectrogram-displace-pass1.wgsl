@@ -2,8 +2,8 @@
 //  Spectrogram Displace – Pass 1: Spectrogram Field Generation
 //  Category: image
 //  Features: multi-pass-1, frequency analysis, magnitude field, color mapping, audio-reactive, mouse-driven
-//  Upgraded: 2026-10-18, 2026-11-30
-//  Ideas: Hann sidelobes; peak-hold; live FFT bin ink; zoom-FFT lens on press (warped analysis axis, shared with pass 2); harmonic cursor comb at 2f0..6f0; click = broadband impulse column riding the waterfall
+//  Upgraded: 2026-10-18, 2026-11-30, 2026-12-06
+//  Ideas: Hann sidelobes; peak-hold; live FFT bin ink; zoom-FFT lens on press (warped analysis axis, shared with pass 2); harmonic cursor comb at 2f0..6f0; click = broadband impulse column riding the waterfall; group delay on the low bins; plasma band-to-scale (bass / mids / treble, §12.9K)
 //  A packing: raw (spectroColor.rgb, magnitude)
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -68,18 +68,21 @@ fn generateAudioSignal(time: f32, frequency: f32) -> f32 {
     }
   }
 
-  let noiseFloor = 0.02 * noise(time * 100.0 + frequency * 0.01);
-  if (hash(time * 10.0) > 0.95) {
-    amplitude = amplitude + 0.3 * hash(frequency + time);
-  }
-  return clamp(amplitude + noiseFloor, 0.0, 1.0);
+  // Rescue: the floor used to step through a new hash cell ~100 times a second,
+  // and a per-frame hash popped the whole band. Both drift slowly in frequency.
+  let noiseFloor = 0.02 * noise(time * 0.6 + frequency * 0.015);
+  let burstCell = floor(frequency * 0.008);
+  let burst = smoothstep(0.78, 0.96, hash(burstCell + 2.0)) * (0.5 + 0.5 * sin(time * 0.9 + burstCell));
+  return clamp(amplitude + noiseFloor + burst * 0.16, 0.0, 1.0);
 }
 
 fn calculateFrequencyBin(binIndex: u32, numBins: u32, time: f32) -> f32 {
   let normalizedBin = f32(binIndex) / f32(numBins);
   let frequency = getFrequency(normalizedBin, 1.0);
   var magnitude = generateAudioSignal(time, frequency);
-  let aWeight = 1.0 + 0.5 * exp(-pow((frequency - 4000.0) / 2000.0, 2.0));
+  // Rescue: pow of a negative (frequency - 4000) is undefined. Square it.
+  let df = (frequency - 4000.0) / 2000.0;
+  let aWeight = 1.0 + 0.5 * exp(-df * df);
   magnitude = magnitude * aWeight;
   let timeMod = sin(time * 2.0 + normalizedBin * 10.0) * 0.1;
   magnitude = magnitude + timeMod * magnitude;
@@ -158,8 +161,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Idea 4: every frequency lookup below reads the warped analysis row yA, not uv.y.
   let yA = analysisY(uv.y, clamp(mousePos.y, 0.0, 1.0), 0.75 * held);
 
-  let scrollOffset = time * effectiveTimeWindow;
-  let scrolledX = fract(uv.x + scrollOffset);
+  let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+  // 0 at the low row of the selected range, 1 at the top of that range.
+  let logPos = clamp((1.0 - yA) * effectiveFreqRange, 0.0, 1.0);
+  // Rescue: Time Window multiplied absolute time. Default 0.5 keeps 0.5 uv/s.
+  // The slider still offsets phase and still sets the peak-hold below.
+  let scrollOffset = time * 0.5 + (effectiveTimeWindow - 0.5) * 0.4;
+  // ── Idea 7: group delay. Low bins lag the waterfall; high bins lag less.
+  // The click column below stays on screen x — an impulse has no group delay.
+  let lag = (1.0 - logPos) * 0.08;
+  let scrolledX = fract(uv.x + scrollOffset - lag);
   let frequency = getFrequency(yA, effectiveFreqRange);
   let timeSample = time + scrolledX * 2.0;
   var magnitude = generateAudioSignal(timeSample, frequency);
@@ -223,6 +234,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
     }
   }
+
+  // ── Idea 8: plasma band-to-scale (§12.9K). Bass lifts the low rows, mids the
+  // middle, treble the high rows. Added, so a silent bus matches the synth.
+  // Peak-hold (below) keeps the hit after the band falls.
+  let bassW = exp(-logPos * logPos * 12.0);
+  let midD = (logPos - 0.45) / 0.2;
+  let midW = exp(-midD * midD);
+  let trebD = (logPos - 0.86) / 0.16;
+  let trebW = exp(-trebD * trebD);
+  magnitude = magnitude + audio.x * bassW * 0.62 + audio.y * midW * 0.42 + audio.z * trebW * 0.5;
 
   // ── Idea 2: peak-hold ──
   // Time Window is the release. Pass 2 does not write A, so C.a stays last frame's magnitude.
