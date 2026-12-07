@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-11-01
-//  Ideas: F2 second-edge T-junction cracks; raised gold meniscus; urushi bed; glaze lip
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-11-01, 2026-12-07
+//  Ideas: F2 second-edge T-junction cracks; raised gold meniscus; urushi bed; glaze lip; cooling molten-gold runner trail; shard settle lag
+//  A packing: writeTexture = ACES display RGBA; dataTextureA = state (held runner light, settled
+//    interaction, clock = fract(t/8)*8, tag -181.5)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -94,7 +95,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let uvCorr = vec2<f32>(uv.x * aspect, uv.y);
   let mouseDist = length((uv - mouse) * vec2<f32>(aspect, 1.0));
-  let interaction = (1.0 - smoothstep(0.0, 0.45, mouseDist)) * mix(0.15, 1.0, held);
+  let interactionNow = (1.0 - smoothstep(0.0, 0.45, mouseDist)) * mix(0.15, 1.0, held);
+
+  // History (dataTextureC = last frame's A): valid only with our tag and a real-time gap <= 0.5 s.
+  let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let tNow = fract(time / 8.0) * 8.0;
+  let dtC = fract((tNow - clamp(prevC.b, 0.0, 8.0)) / 8.0) * 8.0;
+  let histOk = abs(prevC.a + 181.5) < 0.25 && dtC <= 0.5;
+  // ── Idea 6: shard settle lag ──
+  // Pushed shards have mass: the pointer field that displaces them eases toward its target with a
+  // 0.25 s first-order lag (both ways), so shards settle after the pointer passes instead of snapping.
+  let settleKeep = select(0.0, exp(-dtC / 0.25), histOk);
+  let interaction = mix(interactionNow, clamp(prevC.g, 0.0, 1.0), settleKeep);
   let vor = voronoi(uvCorr, scale);
   let edgeDist = vor.w;
   let id = vor.yz;
@@ -150,6 +162,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   finalColor = acesTonemap(clamp(finalColor, vec3<f32>(0.0), vec3<f32>(4.0)));
 
+  // ── Idea 5: cooling molten-gold runner trail (C read) ──
+  // The runners are hot metal racing down the seams: behind each pulse the gold cools over ~0.12 s
+  // from bright to dull orange-red. Hold the runner light inside the gold halo with a real-time
+  // decay and screen only the deficit (held - now), in display space after ACES.
+  let runnerNow = clamp(max(repairRunner, goldRunner * crack) * halo, 0.0, 1.0);
+  let runnerKeep = select(0.0, exp(-dtC / 0.12), histOk);
+  let runnerHeld = max(runnerNow, clamp(prevC.r, 0.0, 1.0) * runnerKeep * halo);
+  let cooling = (runnerHeld - runnerNow) * 0.7;
+  finalColor = finalColor + (vec3<f32>(1.0) - finalColor) * vec3<f32>(1.0, 0.42, 0.12) * cooling;
+
   let finalAlpha = clamp(0.88 + crack * 0.10 - displacement * halo * 0.40 + interaction * 0.04 + meniscus * 0.06, 0.72, 1.0);
   let baseDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let depthOut = clamp(mix(baseDepth, 0.30 + 0.70 * halo, crack * 0.35 + meniscus * 0.12), 0.0, 1.0);
@@ -157,5 +179,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let display = vec4<f32>(finalColor, finalAlpha);
   textureStore(writeTexture, vec2<i32>(global_id.xy), display);
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(runnerHeld, interaction, tNow, -181.5));
 }

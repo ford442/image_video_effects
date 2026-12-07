@@ -3,7 +3,7 @@
   "name": "Kintsugi Repair",
   "category": "image",
   "url": "shaders/kintsugi-repair.wgsl",
-  "description": "Kintsugi-inspired Voronoi cracks with held-pointer repair energy, rapid gold runners, stable sparkles, three-band audio response, and bounded click fronts.",
+  "description": "Kintsugi-inspired Voronoi cracks with held-pointer repair energy, rapid gold runners, stable sparkles, three-band audio response, and bounded click fronts. Runners leave a cooling orange-red trail along the seams, and pushed shards settle with a short lag after the pointer passes.",
   "params": [
     {
       "id": "scale",
@@ -39,7 +39,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "fast-motion"
+    "fast-motion",
+    "temporal"
   ],
   "tags": [
     "kintsugi",

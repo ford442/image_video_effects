@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15
-//  Ideas: Fresnel-Schlick chrome; petal veins along the six-fold
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-15, 2026-12-07
+//  Ideas: Fresnel-Schlick chrome; petal veins along the six-fold; chrono-crease afterglow; drifting pollen
+//  A packing: state (held crease energy, clock = time mod 8 s, 0, tag -178.5); display goes to writeTexture
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -116,6 +116,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = vec3<f32>(0.0);
     var out_depth = 1.0;
     var alpha = 0.04;
+    var creaseNow = 0.0;
 
     let metallicShine = u.zoom_params.x;
     let chronoIntensity = u.zoom_params.w;
@@ -149,14 +150,47 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let vein = pow(1.0 - abs(sin(petalA * 6.0)), 10.0) * smoothstep(1.7, 0.2, petalR);
         col += vec3<f32>(0.78, 0.86, 0.95) * vein * fres * metallicShine * 0.4;
 
+        creaseNow = (1.0 - ao);
         out_depth = t / 20.0;
         alpha = clamp(0.2 + fres * 0.5 + (1.0 - ao) * chronoIntensity * 0.25 + vein * 0.15, 0.0, 1.0);
     }
 
     let coord = vec2<i32>(id.xy);
-    let mapped = aces(max(col, vec3<f32>(0.0)));
-    let outCol = vec4<f32>(mapped, alpha);
-    textureStore(writeTexture, coord, outCol);
+    var mapped = aces(max(col, vec3<f32>(0.0)));
+
+    // ── Idea 3: chrono-crease afterglow ─────────────────────────────
+    // The violet chrono energy pools in the folds. As the petals fold on,
+    // a fold the metal just left keeps its charge for a moment and bleeds it
+    // off (real-time decay, τ 0.25 s). Held per texel in A as state; only the
+    // deficit (held − now) is drawn, in display space after ACES.
+    let tNow8 = fract(u.config.x / 8.0) * 8.0;
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    var heldCrease = creaseNow;
+    if (prevC.a <= -178.0 && prevC.a > -179.0) {
+        let dtC = fract((tNow8 - prevC.g) / 8.0) * 8.0;
+        if (dtC > 0.0 && dtC <= 0.5) {
+            heldCrease = max(creaseNow, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.25));
+        }
+    }
+    let creaseDeficit = max(heldCrease - creaseNow, 0.0);
+    mapped = clamp(mapped + vec3<f32>(0.55, 0.12, 0.70) * creaseDeficit * chronoIntensity * 0.45, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    // ── Idea 4: drifting pollen ─────────────────────────────────────
+    // Behind the bloom, sparse pollen grains stream outward from the core and
+    // twinkle (background only, display space).
+    if (t >= 20.0) {
+        let pr = length(uv);
+        let pa = atan2(uv.y, uv.x);
+        let flow = pr * 9.0 - u.config.x * 0.35 * u.zoom_params.y;
+        let cell = vec2<f32>(floor(pa * 6.0), floor(flow));
+        let h = fract(sin(dot(cell, vec2<f32>(127.1, 311.7))) * 43758.5453);
+        let fc = vec2<f32>(fract(pa * 6.0), fract(flow)) - vec2<f32>(0.2 + 0.6 * h, 0.5);
+        let grain = smoothstep(0.12, 0.0, length(fc * vec2<f32>(1.0, 1.6))) * step(0.72, h);
+        let twinkle = 0.6 + 0.4 * sin(u.config.x * 3.0 + h * 40.0);
+        mapped = clamp(mapped + vec3<f32>(0.95, 0.80, 0.45) * grain * twinkle * smoothstep(0.15, 0.5, pr) * 0.35, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+
+    textureStore(writeTexture, coord, vec4<f32>(mapped, alpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(out_depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outCol);
+    textureStore(dataTextureA, coord, vec4<f32>(heldCrease, tNow8, 0.0, -178.5));
 }

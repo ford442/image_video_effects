@@ -88,5 +88,18 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 9: PR open #1799 (opus/cload-sweep-9, merged origin/main 51cabea); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
   dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.25 (digital-waves).
   Rescue: digital-waves (extraBuffer spring race). No coordinator code fixes.
-- next action: chunk 10 from fresh origin/main as opus/cload-sweep-10: copy LIST/STATE from opus/cload-sweep-9;
-  `python3 /tmp/claude-0/s/348013241724/setup_chunk.py 10 9 -164`; replace _std/_compositor/_output files in headsrc10 with the dirs
+- chunk 10: branch opus/cload-sweep-10 from origin/main 51cabea (LIST rows 197–216: 20 files; triage clean); COMMON in chunk-10/;
+  HEAD copies in <S>/headsrc10/; bands (-165,-164]..(-184,-183]; forks c10f1–c10f10 launched
+- next action: collect c10f1–c10f10, commit each pair on arrival, coordinator review coord10, gates, PR; then chunk 11 (setup_chunk.py 11 10 -184)
+- chunk 10: f8 pair committed (gen-liquid-metal-chrono-flora, pixel-focus [alpha follows held focus])
+- chunk 10: f10 pair committed (focal-pixelate, black-hole [COORD FIX: Doppler beta 0.3->0.2, meanAbs 0.020->0.014])
+- chunk 10: f6 pair committed (virtual-lens, signal-modulation)
+- chunk 10: f1 pair committed (foil-impression, engraving-stipple-blue-noise) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f3 pair committed (neon-topology, quantum-tunnel-interactive) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f5 pair committed (kaleido-scope, cursor-aura) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f2 pair committed (chromatic-shockwave, chroma-lens) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f7 pair committed (kimi_spotlight RESCUE — extraBuffer spring race moved to C; iso-hills) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f9 pair committed (kintsugi-repair, parallax-glow-compositor) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f4 pair committed (poly-art, mouse-chromatic-explosion) — all 20 chunk-10 files in; coordinator review next
+- chunk 10: coordinator review done (20/20 PASS, kimi_spotlight rescue, black-hole fix); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
+- chunk 10: PR open https://github.com/ford442/image_video_effects/pull/1800 (LIST rows 197–216 marked)

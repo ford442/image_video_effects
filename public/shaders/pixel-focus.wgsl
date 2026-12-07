@@ -4,11 +4,11 @@
 //  Features: mouse-driven, audio-reactive, filter, pixelation, chromatic-aberration, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-05-10
-//  Upgraded: 2026-06-28, 2026-11-21
+//  Upgraded: 2026-06-28, 2026-11-21, 2026-12-07
 //  Optimized: 2026-07-30 (Batch 17 — depth-aware focus, click pulses, spectral shimmer)
 //  By: Agent 1a - Alpha Channel Specialist
-//  Ideas: Cauchy dispersion about the lens axis (§12.2F) — the Aberration slider becomes radial, wavelength-ordered lateral CA centred on the pointer; CFA zipper (§12.2A) — each mosaic cell keeps its own luma while chroma is shared across its 2×2 Bayer quad
-//  A packing: display RGBA pass-through (no ACES: the in-focus pool must return the source pixel)
+//  Ideas: Cauchy dispersion about the lens axis (§12.2F) — the Aberration slider becomes radial, wavelength-ordered lateral CA centred on the pointer; CFA zipper (§12.2A) — each mosaic cell keeps its own luma while chroma is shared across its 2×2 Bayer quad; re-binning lag; screen-door cell gaps
+//  A packing: state (held focus, clock = time mod 8 s, 0, tag -179.5); display goes to writeTexture
 //  Rescues: texel-centre uv + mosaic sampled at cell centres (HEAD sampled texel/cell corners → half-cell shift and a half-pixel blur in the "clear" pool)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -96,6 +96,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     focus = clamp(focus, 0.0, 1.0);
 
+    // ── Idea 3: re-binning lag ──────────────────────────────────────
+    // Switching sensor pixels from full resolution back to binned mode is
+    // not instant: cells the focus pool (or a click ring) has just left stay
+    // sharp and fall back into the mosaic over ~0.3 s (real-time decay).
+    // History is a MASK held per texel in A; the sharp pixels are always the
+    // live source, so nothing smears. A still pointer converges to HEAD.
+    let tNow8 = fract(time / 8.0) * 8.0;
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    var heldFocus = focus;
+    if (prevC.a <= -179.0 && prevC.a > -180.0) {
+        let dtC = fract((tNow8 - prevC.g) / 8.0) * 8.0;
+        if (dtC > 0.0 && dtC <= 0.5) {
+            heldFocus = max(focus, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.3));
+        }
+    }
+    focus = heldFocus;
+
     // ── Pixelation with spectral mosaic shimmer ─────────────────────
     // Per-bin energy makes the density breathe with the music beyond
     // the global bass/mids term; depth adds a gentle parallax coarsening.
@@ -140,7 +157,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // luma from the cell, chroma from the (dispersed) quad
     let colPixel = max(quadRGB + vec3<f32>(dot(cellRGB, lw) - dot(quadRGB, lw)), vec3<f32>(0.0));
 
-    var finalRGB = mix(colPixel, colClear, focus);
+    // ── Idea 4: screen-door cell gaps ───────────────────────────────
+    // Big binned pixels show the dark fill-factor gap between photosites.
+    // Faded in by cell size in screen pixels so small cells never alias.
+    let cellPx = resolution / density;
+    let cf = fract(uv * density);
+    let gapW = vec2<f32>(1.0) / max(cellPx, vec2<f32>(1.0));
+    let gapX = 1.0 - smoothstep(0.0, gapW.x, min(cf.x, 1.0 - cf.x));
+    let gapY = 1.0 - smoothstep(0.0, gapW.y, min(cf.y, 1.0 - cf.y));
+    let doorStrength = smoothstep(3.0, 6.0, min(cellPx.x, cellPx.y)) * 0.22;
+    let colDoor = colPixel * (1.0 - doorStrength * max(gapX, gapY));
+
+    var finalRGB = mix(colDoor, colClear, focus);
 
     // ── Lens rim highlight ──────────────────────────────────────────
     // A faint bright ring hugs the focus boundary so the lens edge
@@ -156,6 +184,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let finalColor = vec4<f32>(finalRGB, alpha);
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(finalColor.rgb), finalColor.a));
-    textureStore(dataTextureA, global_id.xy, finalColor);
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(heldFocus, tNow8, 0.0, -179.5));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

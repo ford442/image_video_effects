@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-19
-//  Ideas: log-z pulse rings; wavelength-scaled twist; pulse ridges; vanishing streak; dark pupil
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-19, 2026-12-07
+//  Ideas: log-z pulse rings; wavelength-scaled twist; pulse ridges; vanishing streak; dark pupil; tunnel-mouth afterglow; approach Doppler tint
+//  A packing: state (r = held mouth/ripple glow, g = frame clock time mod 8 s, b = 0, a = band tag -169.5); C = previous A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -145,9 +145,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let pupil = 1.0 - smoothstep(0.0, 0.03 + tunnelStrength * 0.025, dist);
     color = color * (1.0 - pupil * 0.82);
 
+    // ── Idea 7: approach Doppler tint ─────────────────────────────
+    // Walls rushing past near the rim read blue-shifted, the receding
+    // throat red-shifted; Pulse Speed is the flight speed.
+    let doppler = (smoothstep(0.08, 0.75, dist) * 2.0 - 1.0) * pulseSpeed * tunnelStrength * 0.25;
+    color = color * vec3<f32>(1.0 - doppler, 1.0 - abs(doppler) * 0.25, 1.0 + doppler);
+
     let glow = 1.0 - smoothstep(0.0, 0.1, dist);
     let glowColor = vec3<f32>(0.2, 0.4, 1.0) * (1.0 + bass * 2.0);
-    color = color + glowColor * (glow * tunnelStrength + rippleGlow * 0.45);
+    let glowEmit = glow * tunnelStrength + rippleGlow * 0.45;
+    color = color + glowColor * glowEmit;
 
     let peak = max(max(color.r, color.g), color.b);
     color = color * min(1.0, 1.8 / max(peak, 0.001));
@@ -155,9 +162,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     let depthOut = clamp(depth - (glow * tunnelStrength + rippleGlow) * 0.06, 0.0, 1.0);
-    let outCol = vec4<f32>(color, alpha);
+
+    // ── Idea 6: tunnel-mouth afterglow ────────────────────────────
+    // The mouth glow and click rings phosphor-decay where they were
+    // (τ 0.18 s), so a swung tunnel smears its blue eye. Display space.
+    let prevC = textureLoad(dataTextureC, texel, 0);
+    let clockNow = fract(time / 8.0) * 8.0;
+    let dtHold = fract((clockNow - prevC.g) / 8.0) * 8.0;
+    let holdValid = prevC.a > -170.0 && prevC.a <= -169.0 && dtHold <= 0.5;
+    let heldPrev = select(0.0, clamp(prevC.r, 0.0, 2.0) * exp(-dtHold / 0.18), holdValid);
+    let heldGlow = max(glowEmit, heldPrev);
+    let trail = clamp(heldGlow - glowEmit, 0.0, 1.0);
+    let display = clamp(color + vec3<f32>(0.2, 0.4, 1.0) * trail * 0.4, vec3<f32>(0.0), vec3<f32>(1.0));
+    let outCol = vec4<f32>(display, alpha);
 
     textureStore(writeTexture, texel, outCol);
-    textureStore(dataTextureA, texel, outCol);
+    textureStore(dataTextureA, texel, vec4<f32>(min(heldGlow, 2.0), clockNow, 0.0, -169.5));
     textureStore(writeDepthTexture, texel, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
 }
