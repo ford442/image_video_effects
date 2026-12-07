@@ -76,3 +76,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
   HEAD copies in <S>/headsrc9/; bands (-145,-144]..(-164,-163]; forks c9f1–c9f10 launched
 - next action: collect c9f1–c9f10, commit each pair on arrival, coordinator review coord9, gates, PR; then chunk 10 (setup_chunk.py 10 9 -164)
 - chunk 9: f10 pair committed (refractive-bubbles, gen-aetherial-chromatic-tesseract)
+- chunk 9: f9 pair committed (kaleido-portal-interactive [throat shading 21.8% px >4/255], digital-waves [RESCUE: extraBuffer spring race 0.5% px; state in C], re-time 1.29)
