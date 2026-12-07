@@ -84,3 +84,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 9: f6 pair committed (split-dimension [RE-TIME: fork 1.28–1.38@256], moire-interference [flat-window lift while moving])
 - chunk 9: f5 pair committed (velvet-scatter-bloom, vaporwave-horizon [re-time; fork trimmed 1.68->1.26])
 - chunk 9: f4 pair committed (film-cross-process [per-channel dye lag, moving-source only], bismuth-crystallizer)
+- chunk 9: f3 pair committed (cyber-grid-pulse [global lift meanL +0.021], neon-edge-diffusion); all 20 committed
