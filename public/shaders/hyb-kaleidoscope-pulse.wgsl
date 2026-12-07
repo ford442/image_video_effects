@@ -4,10 +4,12 @@
 //  Features: kaleidoscope, radial-pulse, image-remix, upgraded-rgba,
 //            depth-aware, aces-tone-map, domain-warp, ign-dither,
 //            sdf-primitives, strange-attractor, chromatic-split
-//  Upgraded: 2026-11-21, 2026-12-06
-//  Ideas: mirror-bounce fold-count material (§12.2E); object-cell twist (§12.2E); eyepiece stop; pulse in the mirror groove
+//  Upgraded: 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: mirror-bounce fold-count material (§12.2E); object-cell twist (§12.2E); eyepiece stop; pulse in the mirror groove; mirror dust; scalloped cap; pulse wake; pulse lens ripple
 //  Rescue: wedge count snapped to an integer (a fractional count left an angular seam on the left axis)
-//  A packing: none (A/B not written, C not read); display RGBA in writeTexture
+//  A packing: STATE — A.r = held pulse + star-glow energy (wake memory), A.g = clock (time mod 8 s), A.a = -115.5 tag
+//             (band (-116,-115]); B not written; C = previous frame's A, read at the same texel.
+//             Display RGBA in writeTexture.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -107,6 +109,14 @@ fn rdPulse(p: vec2<f32>, t: f32, speed: f32, width: f32) -> f32 {
     let glow = exp(-d * d / (max(width, 0.001) * max(width, 0.001)));
     return wave * envelope * glow;
 }
+// ── Idea 8 support: radial slope of the same pulse ring (d/dphase of the wave, same envelope).
+fn rdPulseSlope(p: vec2<f32>, t: f32, speed: f32, width: f32) -> f32 {
+    let d = length(p);
+    let phase = d * 8.0 - t * 5.28 - (speed - 1.32) * 2.0;
+    let envelope = exp(-d * d * 2.0) * (1.0 - smoothstep(0.0, 1.5, d));
+    let glow = exp(-d * d / (max(width, 0.001) * max(width, 0.001)));
+    return cos(phase) * envelope * glow;
+}
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -131,7 +141,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let warp = fbmWarp(centered * 6.0 + time * 0.2, time) * warpStr;
     // Phase-animated kaleidoscope gives a slow rotational drift.
     let kPhase = time * 0.04;
-    let kf = kaleidoFold(centered + warp, segments, kPhase);
+    // ── Idea 8: pulse lens ripple. The ring is a pressure wave in the tube's optics: its slope bends
+    // the view radially before the fold, so the wedge picture bulges as each ring passes. The shift
+    // is radial, and the fold keeps radius, so every mirror stays exact.
+    let rippleDir = normalize(centered + vec2<f32>(0.0001));
+    let ripple = rdPulseSlope(centered, time, pulseSpeed, pulseWidth) * 0.014 * effectMix;
+    let kf = kaleidoFold(centered + warp + rippleDir * ripple, segments, kPhase);
     // ── Idea 2: object-cell twist (additive domain twist, §12.2E). The already-folded point is
     // rotated by an angle that grows with radius and breathes at the existing pulse speed, before
     // the texture lookup. Mirror-related pixels share the folded point, so symmetry and the
@@ -158,6 +173,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mirrorSeam = (1.0 - smoothstep(0.0, 1.5 * pxUV, kf.w)) * smoothstep(0.02, 0.10, length(kf.xy));
     let mirrorGain = mirrorTint * (1.0 - 0.20 * effectMix * mirrorSeam);
     outRGB = outRGB * mirrorGain;
+    // ── Idea: mirror dust. A speck in the folded cell is repeated by every wedge.
+    let dust = smoothstep(0.985, 0.998, hash21(floor(kf.xy * 70.0))) * effectMix;
+    outRGB = outRGB * (1.0 - dust * 0.7);
 
     // Radial pulse with SDF star primitive blended in via smooth-min.
     let pulse = rdPulse(centered, time, pulseSpeed, pulseWidth);
@@ -179,12 +197,33 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let b = textureSampleLevel(readTexture, u_sampler, clamp(sampleUV - radial * caAmt, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
     outRGB = mix(outRGB, vec3<f32>(r * mirrorGain.r, outRGB.g, b * mirrorGain.b), 0.35 * effectMix);
 
+    // ── Idea 7: pulse wake (dataTextureC read). The ring and star glow are a lit wavefront in glass: as
+    // each pulse moves on or the star dims, the glass it lit keeps glowing a moment. A.r holds the
+    // combined pulse energy, decayed in real time (exp(-dt/0.3 s), valid only for this shader's tag and
+    // dt ≤ 0.5 s); only the deficit (held − now) is drawn, in display space after ACES, in the pulse's
+    // own tint. The image under the wedges is never held.
+    let clk = fract(time / 8.0) * 8.0;
+    let prevA = textureLoad(dataTextureC, coord, 0);
+    let dtC = fract((clk - prevA.g) / 8.0) * 8.0;
+    let histOK = prevA.a <= -115.0 && prevA.a > -116.0 && dtC > 0.0 && dtC <= 0.5;
+    var heldPulse = combinedPulse;
+    if (histOK) {
+        heldPulse = max(combinedPulse, clamp(prevA.r, 0.0, 2.0) * exp(-dtC / 0.3));
+    }
+    let wake = max(heldPulse - combinedPulse, 0.0);
+    let wakeTint = mix(vec3<f32>(0.5, 0.85, 1.0), vec3<f32>(1.0, 0.6, 0.9), orbit);
+    outRGB = outRGB + wakeTint * wake * effectMix * 0.9;
+
     // ── Idea: eyepiece stop. The wedges are a view through the tube.
     let rad = length(centered);
     let tube = smoothstep(0.48, 0.36, rad);
     let rim = smoothstep(0.40, 0.46, rad) * (1.0 - smoothstep(0.46, 0.50, rad));
     outRGB = mix(outRGB, outRGB * tube, effectMix);
     outRGB = outRGB + vec3<f32>(0.85, 0.90, 0.95) * rim * effectMix * 0.35;
+    // ── Idea: scalloped cap. Just outside the circular stop, bright on the wedge axes.
+    let petal = 0.5 + 0.5 * cos(atan2(centered.y, centered.x) * segments);
+    let cap = smoothstep(0.505, 0.485, rad) * (1.0 - smoothstep(0.485, 0.455, rad));
+    outRGB = outRGB + vec3<f32>(0.75, 0.82, 0.9) * cap * petal * effectMix * 0.55;
 
     let luma = dot(outRGB, vec3<f32>(0.2126, 0.7152, 0.0722));
     let alpha = mix(src.a, clamp(luma * 0.7 + combinedPulse * 0.45 + depth * 0.15, 0.0, 1.0), effectMix);
@@ -192,5 +231,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     outRGB = outRGB + vec3<f32>(dither);
 
     textureStore(writeTexture, coord, vec4<f32>(outRGB, alpha));
+    textureStore(dataTextureA, coord, vec4<f32>(heldPulse, clk, 0.0, -115.5));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

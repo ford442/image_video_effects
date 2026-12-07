@@ -3,7 +3,7 @@
   "name": "Soft Vignette Bloom",
   "url": "shaders/soft-vignette-bloom.wgsl",
   "category": "post-processing",
-  "description": "Cinematic bloom pyramid, anamorphic streaks and superellipse vignette with lens flare, starburst and hex bokeh. The cursor racks focus to the depth beneath it; highlights gain red film halation and light up smudges of lens dirt. A faint ember of clipping highlights survives in the darkened border, and dispersed lens ghosts of the bright sources mirror across the optical axis. Moving highlights leave short warm comet tails like a tube camera's lag, and a bright frame veils the shadows with scattered glare.",
+  "description": "Cinematic bloom pyramid, anamorphic streaks and superellipse vignette with lens flare, starburst and hex bokeh. The cursor racks focus to the depth beneath it; highlights gain red film halation and light up smudges of lens dirt. A faint ember of clipping highlights survives in the darkened border, and dispersed lens ghosts of the bright sources mirror across the optical axis. Moving highlights drag short warm comet tails held over from the previous frame (pickup-tube lag), and veiling glare from a bright scene lifts the shadows.",
   "tags": [
     "bloom",
     "vignette",
@@ -20,6 +20,7 @@
     "anamorphic-streaks"
   ],
   "features": [
+    "temporal",
     "audio-reactive",
     "mouse-driven",
     "depth-aware",
@@ -32,8 +33,7 @@
     "light-attenuation",
     "enhanced-falloff",
     "halation",
-    "lens-dirt",
-    "temporal"
+    "lens-dirt"
   ],
   "params": [
     {

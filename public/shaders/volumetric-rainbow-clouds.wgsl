@@ -2,9 +2,10 @@
 //  Volumetric Rainbow Clouds - PASS 1 of 2 with Scientific Alpha
 //  Category: generative
 //  Features: volumetric, depth-aware, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-11-01, 2026-11-22
-//  Ideas: trilinear value-noise density; light-march self-shadow toward the mouse light (Beer-Lambert, 12.2F); Henyey-Greenstein silver lining on thin edges (12.2F); scattering-angle corona fringe (cloud iridescence); wind shear (each slab drifts at its own speed and heading); in-cloud lightning (bass-gated flash cell lights the cloud where it is dense)
-//  A packing: none (RGBA to writeTexture, depth out); ACES on display colour
+//  Upgraded: 2026-11-01, 2026-11-22, 2026-12-07
+//  Ideas: trilinear value-noise density; light-march self-shadow toward the mouse light (Beer-Lambert, 12.2F); Henyey-Greenstein silver lining on thin edges (12.2F); scattering-angle corona fringe (cloud iridescence); wind shear (each slab drifts at its own speed and heading); in-cloud lightning (bass-gated flash cell lights the cloud where it is dense); evaporation hysteresis (C read: cloud condenses at once but evaporates in real time, so a thinning patch lingers as a pale wisp); cloud glory (coloured backscatter rings around the antisolar point on thin cloud)
+//  A packing: A = state, not colour: (held column density D 0..1, frame clock = time mod 8 s, 0, tag -71.5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = 1 - exp(-tau)) and depth are unchanged.
 //  Rescue 2026-11-22: HEAD's view vector had no z component (viewPos.z = 0), so the specular term was exactly 0 everywhere
 //          and normalize(0) was undefined at the centre pixel; the camera now sits in front of the slab.
 //  Generates 3D noise clouds with volumetric density, lighting, and 
@@ -210,6 +211,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let corona = hsv2rgb(fract(scatterAng * 2.2 + time * 0.05), 0.75, 1.0);
     finalColor += corona * thin * exp(-scatterAng * 1.6) * 0.15 * lightIntensity;
 
+    // ── Idea 8: cloud glory. With the light behind the viewer, droplets backscatter into concentric coloured rings
+    // around the antisolar point (the mouse light mirrored through the frame centre). Only thin cloud shows it
+    // (a thick core scatters the rings away), scaled by Light Intensity.
+    let antiPt = vec2<f32>(1.0) - mousePos;
+    let gd = length((perspUV - antiPt) * vec2<f32>(dims.x / dims.y, 1.0));
+    let gloryRing = 0.5 + 0.5 * cos(6.28318 * gd * 11.0);
+    let glory = hsv2rgb(fract(0.62 - gd * 5.5), 0.7, 1.0) * gloryRing * exp(-gd * gd * 22.0);
+    finalColor += glory * thin * 0.22 * lightIntensity;
+
     // Depth-based fog parameters
     let fogStart = 0.5;
     let fogEnd = 2.0;
@@ -229,6 +239,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let finalAlpha = 1.0 - exp(-totalOpticalDepth);
     
     // Output RGBA
-    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(acesToneMap(finalWithFog), finalAlpha));
+    // ── Idea 7: evaporation hysteresis (THE READ). Cloud condenses at once but evaporates slowly: where the column
+    // density falls (the slabs shear past each other, the noise boils) the cloud lingers as a thinning wisp. The held
+    // density D lives in A (state, not colour; the clouds are screen-anchored and drift a few px/s, so the same texel):
+    // D = max(D_now, D_prev * exp(-dt / 1.2 s)) in real time (dt from the frame clock in A.y). Only the deficit
+    // D - D_now is drawn, a soft mix toward a pale haze after the tone map (never brighter than the haze) on writeTexture only. Zero C, another effect's C (tag outside
+    // (-72,-71]) or a stale clock hold nothing: frame 1 is HEAD. Gain < 1, clamped: bounded.
+    let prevD = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtEvap = fract((time - prevD.y) / 8.0) * 8.0;
+    let evapOk = prevD.w <= -71.0 && prevD.w > -72.0 && dtEvap <= 0.5;
+    let dHeld = max(cloudDensity, select(0.0, clamp(prevD.x, 0.0, 1.0), evapOk) * exp(-dtEvap / 1.2));
+    let wisp = 1.0 - exp(-(dHeld - cloudDensity) / 0.04);
+    let shown = mix(acesToneMap(finalWithFog), vec3<f32>(0.80, 0.77, 0.88), wisp * 0.3);
+    textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(shown, finalAlpha));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(dHeld, clockNow, 0.0, -71.5));
     textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depth, totalOpticalDepth, 0.0, finalAlpha));
 }

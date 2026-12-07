@@ -2,9 +2,11 @@
 //  Liquid Volumetric Zoom Shader with Alpha Physics
 //  Category: interactive-mouse
 //  Features: volumetric layers, zoom effect, chromatic separation, upgraded-rgba
-//  Upgraded: 2026-10-27
-//  Ideas: depth-weighted layer parallax; flow-convergence caustics
-//  A packing: ACES display RGBA; C unused
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: depth-weighted layer parallax; flow-convergence caustics; zoom-burst highlight streaks; red-first Beer–Lambert absorption
+//  A packing: STATE — A.rgb = held front-layer highlight colour (streak memory), A.a = -114 - clock*0.999/8
+//             (tag band (-115,-114], clock = time mod 8 s); C = previous frame's A, read at the same texel.
+//             Display RGBA (ACES, alpha physics) goes to writeTexture only.
 //
 //  ALPHA PHYSICS:
 //  - Layer depth affects opacity
@@ -109,6 +111,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var accumulatedAlpha = 0.0;
     var accumulatedDepth = 0.0;
     var totalWeight = 0.0;
+    var frontCol = vec3<f32>(0.0);
 
     let layers = 5;
     for (var i: i32 = 0; i < layers; i = i + 1) {
@@ -140,6 +143,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let wrapped = ping_pong_v2(transformed);
         let sampleColor = textureSampleLevel(readTexture, u_sampler, wrapped, 0.0);
         let sampleDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, wrapped, 0.0).r;
+        if (i == 0) { frontCol = sampleColor.rgb; }
 
         let density = exp(-layerDepth * 1.5);
         let weight = density * (1.0 + sampleDepth * 0.5);
@@ -185,13 +189,41 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let alpha = calculateVolumetricAlpha(avgLayerDepth, fogDensity, viewDotNormal, normalizedWeight) * accumulatedAlpha / max(totalWeight, 0.0001);
     
     // Fog
-    let fog = exp(-baseDepth * fogDensity * 3.0);
+    // ── Idea 4: aerial-perspective absorption. Water absorbs long wavelengths first, so past the
+    // mid-depth the column loses red and keeps blue; nearer than mid-depth the balance reverses.
+    // Green keeps HEAD's scalar fog exactly, and the tilt is referenced to depth 0.5 so the frame's
+    // overall tint is unchanged; only near vs far separate (warm near, cool far).
+    let fogOptical = baseDepth * fogDensity * 3.0;
+    let fogTilt = (baseDepth - 0.5) * fogDensity * 3.0;
+    let fogT = exp(-fogOptical) * exp(-fogTilt * vec3<f32>(0.18, 0.0, -0.14));
     let fogColor = vec3<f32>(0.02, 0.05, 0.1);
-    let outColor = mix(finalColor, fogColor, 1.0 - fog);
+    let outColor = finalColor * fogT + fogColor * (vec3<f32>(1.0) - fogT);
 
     
-    let display = vec4<f32>(aces(max(outColor, vec3<f32>(0.0))), alpha);
+    var display = vec4<f32>(aces(max(outColor, vec3<f32>(0.0))), alpha);
+
+    // ── Idea 3: zoom-burst highlight streaks (dataTextureC read). A long exposure while the lens zooms:
+    // bright parts of the front layer (pure zoom: no flow, spin or parallax) leave radial streaks on
+    // the screen behind them. A holds the front layer's highlight colour, decayed in real time
+    // (exp(-dt/τ), τ = 0.12 s / max(speed, 1): a faster zoom keeps the streak length, not more copies);
+    // only the deficit (held − now) is drawn, after ACES. A still front layer
+    // (speed 0) holds exactly its current colour → no smear; a layer wrap (zoom 5→1) drops the memory.
+    let clk = fract(time / 8.0) * 8.0;
+    let prevA = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let tagOK = prevA.a <= -114.0 && prevA.a > -115.0;
+    let dtC = fract((clk - (-114.0 - prevA.a) * (8.0 / 0.999)) / 8.0) * 8.0;
+    let fgSpeed = u.zoom_params.x;
+    let layerWrapped = fract(zoom_time * fgSpeed) < fgSpeed * dtC + 0.0001;
+    let histOK = tagOK && dtC > 0.0 && dtC <= 0.5 && !layerWrapped;
+    let hlCur = frontCol * smoothstep(0.5, 0.85, dot(frontCol, vec3<f32>(0.2126, 0.7152, 0.0722)));
+    var held = hlCur;
+    if (histOK) {
+        held = max(hlCur, clamp(prevA.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * exp(-dtC * max(fgSpeed, 1.0) / 0.12));
+    }
+    let streak = max(held - hlCur, vec3<f32>(0.0));
+    display = vec4<f32>(min(display.rgb + streak * 0.55, vec3<f32>(1.0)), display.a);
+
     textureStore(writeTexture, vec2<u32>(gid.xy), display);
-    textureStore(dataTextureA, vec2<u32>(gid.xy), display);
+    textureStore(dataTextureA, vec2<u32>(gid.xy), vec4<f32>(held, -114.0 - clk * (0.999 / 8.0)));
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
 }

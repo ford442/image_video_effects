@@ -1,11 +1,12 @@
 {
   "id": "pixel-explode",
   "url": "shaders/pixel-explode.wgsl",
-  "description": "The picture breaks into square tiles that blast out from the pointer and from clicks, tumbling in three dimensions to show slate backs and broken side walls, casting shadows on the navy gap, while the torn sockets they left glow like embers that cool away from the blast.",
+  "description": "The picture breaks into square tiles that blast out from the pointer and from clicks, tumbling in three dimensions to show slate backs and broken side walls, casting shadows on the navy gap, while the torn sockets they left glow like embers that cool away from the blast. Blasted slots keep their heat after the pointer moves on: abandoned craters glow and redden as they cool, fallen-back tiles still glow at their rims, and hot air shimmers over the crater.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

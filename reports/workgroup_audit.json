@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-10-04T08:49:35.373958+00:00",
-  "naga_available": true,
+  "timestamp": "2026-12-07T08:34:22.424548+00:00",
+  "naga_available": false,
   "max_canvas_dim": 8192,
   "limits": {
     "max_invocations_per_workgroup": 256,
@@ -10,8 +10,8 @@
     "max_dispatch_axis": 65535
   },
   "guidance": "Prefer explicit @workgroup_size(x, y, 1) with x*y*z <= 256. 8\u00d78=64 aligns with warp/wavefront width; 16\u00d716=256 is the portable upper bound.",
-  "files_scanned": 1429,
-  "files_skipped": 7,
+  "files_scanned": 1478,
+  "files_skipped": 9,
   "convention_warning_count": 0,
   "dispatch_fallback_count": 0,
   "limit_error_count": 0,
@@ -30,6 +30,15 @@
         1
       ],
       "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/_half.wgsl",
+      "skipped": true,
+      "skip_reason": "template",
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "resolved_dims": null
     },
     {
       "file": "public/shaders/_hash.wgsl",
@@ -53,6 +62,15 @@
       "file": "public/shaders/_prelude.wgsl",
       "skipped": true,
       "skip_reason": "template",
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "resolved_dims": null
+    },
+    {
+      "file": "public/shaders/_sim_hash.wgsl",
+      "skipped": true,
+      "skip_reason": "no @compute",
       "convention_warnings": [],
       "dispatch_fallback": false,
       "limit_errors": [],
@@ -3726,7 +3744,7 @@
       "resolved_dims": [
         16,
         16,
-        1
+        4
       ],
       "dim_source": "literal-main"
     },
@@ -5306,6 +5324,36 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-abyssal-ferrofluid-singularity.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-abyssal-geode-matrix.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-abyssal-leviathan-iridescence.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -5396,6 +5444,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-acoustic-obsidian-resonator.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-aether-forged-nacreous-labyrinth.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -5426,7 +5489,37 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-aetherial-chromatic-tesseract.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-aetherial-plasma-loom.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-aetheric-tachyon-lattice.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -5607,6 +5700,66 @@
     },
     {
       "file": "public/shaders/gen-astro-orrery-blackbody.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-audio-reactive-aurora-ribbons.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-audio-reactive-mycelium-pulse.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-audio-reactive-quantum-pollen.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-audio-reactive-spiral-galaxy.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -5861,6 +6014,36 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-bioluminescent-mycelial-nexus.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-bioluminescent-neural-coral-matrix.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-bioluminescent-neural-lattice-weaver.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -5936,6 +6119,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-biomechanical-neural-mycelium.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-bioreactor-bloom.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -5982,6 +6180,21 @@
     },
     {
       "file": "public/shaders/gen-bismuth-hyper-crystals.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-bismuth-quantum-reef.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -6297,6 +6510,21 @@
     },
     {
       "file": "public/shaders/gen-chromatic-zonohedron.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-chromodynamic-glass-labyrinth.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -6656,6 +6884,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-crystalline-nebula-weaver-forge.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-crystalline-nebula-weaver-void-spider.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -6821,6 +7064,36 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-cymatic-bloom-fronds.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-cymatic-hex-mandala.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-cymatic-plasma-mandalas.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -6837,6 +7110,21 @@
     },
     {
       "file": "public/shaders/gen-cymatic-quantum-silk-loom.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-cymatic-void-glass-geode.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -7166,6 +7454,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-ethereal-cyber-aurora-mantis-shrine.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-ethereal-cyber-chrono-nebula-phoenix.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -7212,6 +7515,21 @@
     },
     {
       "file": "public/shaders/gen-ethereal-glass-flora-terrarium.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-ethereal-neon-bismuth-origami.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -7721,6 +8039,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-fractal-lightning-canvas.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-fractal-neuro-mycelium-lattice.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -7872,6 +8205,21 @@
     },
     {
       "file": "public/shaders/gen-graviton-plasma-lotus.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-harmonic-ferrofluid-kinetics.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -8546,6 +8894,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-liquid-metal-chrono-flora.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-liquid-metal-cymatic-resonator.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -8816,6 +9179,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-luminescent-singularity-loom.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-luminous-cauldron.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -8832,6 +9210,21 @@
     },
     {
       "file": "public/shaders/gen-luminous-fluid-chladni-resonator.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-magmatic-cyber-hex-lattice.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -8922,6 +9315,21 @@
     },
     {
       "file": "public/shaders/gen-magnetic-kelp.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-magnetic-liquid-glyphs.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -9147,6 +9555,21 @@
     },
     {
       "file": "public/shaders/gen-neon-cyber-mandala.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-neon-geode-crystallization.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -9806,7 +10229,37 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-prismatic-quantum-loom.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-prismatic-serpent-river.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-prismatic-singularity-engine.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -9927,6 +10380,21 @@
     },
     {
       "file": "public/shaders/gen-quantum-chrome-serpent-ouroboros.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-quantum-coral-reef.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -10556,6 +11024,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-sentient-plasma-silk-nebula-forge.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-sentient-quantum-chrono-leviathan-moth.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -10796,6 +11279,36 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-stellar-cyber-lotus-forge.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-stellar-mycelium-overdrive.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-stellar-plasma-ouroboros.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -10976,7 +11489,37 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/gen-symbiotic-neuro-lattice.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/gen-symbiotic-plasma-reef-matrix.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/gen-synaptic-void-weaver.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],
@@ -14255,6 +14798,21 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/liquid-original.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/liquid-pass1.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -15620,6 +16178,36 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/murmuration-flock.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        64,
+        1,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/murmuration-render.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/mycelium-network.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -16625,6 +17213,51 @@
       "dim_source": "literal-main"
     },
     {
+      "file": "public/shaders/photon-bins-march.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        64,
+        1,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/photon-bins-present.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/photon-bins-splat.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
       "file": "public/shaders/photonic-accumulate.wgsl",
       "skipped": false,
       "skip_reason": null,
@@ -16695,6 +17328,51 @@
       "resolved_dims": [
         16,
         16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/physarum-agents-diffuse.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/physarum-agents-render.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/physarum-agents-step.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        64,
+        1,
         1
       ],
       "dim_source": "literal-main"
@@ -19746,6 +20424,51 @@
     },
     {
       "file": "public/shaders/speed-lines-focus.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        16,
+        16,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/sph-fluid-density.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        64,
+        1,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/sph-fluid-force.wgsl",
+      "skipped": false,
+      "skip_reason": null,
+      "convention_warnings": [],
+      "dispatch_fallback": false,
+      "limit_errors": [],
+      "limit_notes": [],
+      "resolved_dims": [
+        64,
+        1,
+        1
+      ],
+      "dim_source": "literal-main"
+    },
+    {
+      "file": "public/shaders/sph-fluid-render.wgsl",
       "skipped": false,
       "skip_reason": null,
       "convention_warnings": [],

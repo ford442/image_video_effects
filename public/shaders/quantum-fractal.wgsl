@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-16, 2026-12-06
-//  Ideas: phase fringes of the first wavefunction; photo pulled by the second phase; nodal lines; plate print-through
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-16, 2026-12-06, 2026-12-07
+//  Ideas: phase fringes of the first wavefunction; photo pulled by the second phase; nodal lines; plate print-through; decoherence wake of the nodal lines (C read: a swept nodal line leaves a fading violet wake, real-time 0.2 s); eigenstate shells (quantised probability levels drawn as thin bright contours)
+//  A packing: A.rg = ACES display RG (wake-free), A.b = frame clock (time mod 8 s), A.a = -80 - 0.99*N (held nodal coverage,
+//             band (-81,-80]); C reads it back. writeTexture = ACES display RGBA + wake (alpha unchanged); depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -197,7 +198,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // ── Idea: nodal lines. Where the two phases oppose, the color darkens.
   let oppose = pow(clamp(0.5 - 0.5 * cos(phase1 - phase2), 0.0, 1.0), 3.0);
-  color *= 1.0 - oppose * 0.62 * clamp(entanglementStrength, 0.0, 1.0);
+  let nodalNow = oppose * clamp(entanglementStrength, 0.0, 1.0);
+  color *= 1.0 - nodalNow * 0.62;
+
+  // ── Idea 6: eigenstate shells ────────────────────────────────────
+  // Bound states are quantised: the probability field carries thin bright iso-lines at
+  // discrete levels, like energy shells. Three levels per unit, brighter with treble.
+  let shellF = fract(probability * 3.0);
+  let shell = 1.0 - smoothstep(0.0, 0.05, min(shellF, 1.0 - shellF));
+  color = color + vec3<f32>(0.55, 0.75, 1.0) * shell * (0.18 + treble * 0.1);
   
   // Output with HDR for glow effects
   color = color * (1.5 + sin(spin * 0.5) * 0.2);
@@ -210,8 +219,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(0.35 + fringe * 0.25 + clamp(probability, 0.0, 1.0) * 0.3 + entanglementStrength * 0.1, 0.0, 1.0);
   let display = aces(max(color, vec3<f32>(0.0)));
   let pixel = vec2<i32>(global_id.xy);
-  textureStore(writeTexture, pixel, vec4<f32>(display, alpha));
-  textureStore(dataTextureA, pixel, vec4<f32>(display, alpha));
+
+  // ── Idea 5: decoherence wake of the nodal lines (THE READ) ───────
+  // A measured interference pattern does not vanish at once: where a nodal line just swept
+  // past, the plate keeps a fading violet wake while the superposition decoheres. The held
+  // nodal coverage N lives in A.a (band (-81,-80]); it decays in REAL time (dt from the frame
+  // clock in A.b), so 10 fps and 60 fps show the same wake length. Only the deficit
+  // N_held - N_now is drawn, after ACES on writeTexture only: a resting line adds nothing and
+  // A stays wake-free. Zero / foreign C or a stale clock read N_prev = 0: frame 1 is HEAD.
+  let prevQ = textureLoad(dataTextureC, pixel, 0);
+  let clockNow = time - 8.0 * floor(time / 8.0);
+  let dtQ = fract((time - prevQ.b) / 8.0) * 8.0;
+  let qOk = prevQ.a <= -80.0 && prevQ.a > -81.0 && dtQ <= 0.5;
+  let nPrev = select(0.0, clamp((-80.0 - prevQ.a) / 0.99, 0.0, 1.0), qOk);
+  let nHeld = max(oppose, nPrev * exp(-dtQ / 0.2));
+  let wake = smoothstep(0.03, 0.35, nHeld - oppose) * (0.4 + 0.6 * clamp(entanglementStrength, 0.0, 1.0));
+  let shown = mix(display, display * vec3<f32>(0.55, 0.42, 0.85), wake * 0.6);
+  textureStore(writeTexture, pixel, vec4<f32>(shown, alpha));
+  textureStore(dataTextureA, pixel, vec4<f32>(display.rg, clockNow, -80.0 - 0.99 * nHeld));
 
   let sceneDepth = textureLoad(readDepthTexture, pixel, 0).r;
   let relief = clamp(probability * 0.12, 0.0, 1.0);

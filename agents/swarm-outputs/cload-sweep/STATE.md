@@ -1,0 +1,76 @@
+# cload-sweep — STATE (resume from here)
+
+Resume recipe: read this + LIST.md; `git fetch origin`; list PRs with head `opus/cload-sweep-*` (`gh api 'repos/ford442/image_video_effects/pulls?state=all&per_page=100'`);
+resume at the first LIST row not "PR open"/"merged"/"deferred"/"excluded". Never redo a file in an open or merged PR.
+Tools (gitignored, recreate if lost): agents/mr_render.mjs (= scripts/shader-minirender.mjs with executablePath
+/opt/pw-browsers/chromium_headless_shell + repo playwright), agents/mr_ab_sweep.mjs (interleaved paired timing), agents/mr_cdiff.py.
+Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the current chunk).
+
+## Current
+- chunk 1: PR #1786 open (opus/cload-sweep-1) — all 20 gated; coordinator review in chunk-1/COORDINATOR_REVIEW.md
+- last gate results (chunk 1): rg 20/20 ≥1; precommit 20/20; naga-wasm 20/20; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11;
+  vitest 238/238; typecheck 0; lint 0 err / 100 warn; build OK; timing all ≤1.20x (vhs trimmed from 1.36x)
+- NOTE: upgrades:record MUST use --ids=<chunk ids> (without it, it credits every unrecorded catalog change to the sweep)
+- A.a negative-key registry (history marker ranges in use; new forks pick a free band): (-1,0) neural-raymarcher-gabor, poincare-tile, hyb-chromatic-circuit, chrono-kinetic(heat); (-3,-2] crystal-mosaic; (-5,-4] koch-snowflake + spec-quaternion-julia; -7-E crystal-illuminator; -12-E neuro-lace; temporal-frequency-decomposition A.a<=0 (check)
+- NOTE: LIST.md/STATE.md also live on each later chunk branch (branched from main); on conflict take the newer copy
+- chunk 2: branch opus/cload-sweep-2 from origin/main acb0cb2 (LIST rows 31–50); forks c2f1–c2f10 launched
+- all chunk-2 forks reported: 18 done, 1 excluded (fractal-image-surf), 1 deferred (gen-quantum-mycelium)
+- chunk 2: PR #1787 open (opus/cload-sweep-2) — 18 gated; coordinator review in chunk-2/COORDINATOR_REVIEW.md
+  gates: rg 18/18 ≥1; precommit 18/18; naga-wasm PASS; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11;
+  vitest 238/238 (2215); typecheck 0; lint 0 err / 100 warn; build OK; timing ≤1.29 except neuro-lace ~1.3 (1.28–1.35)
+- LESSON (chunk 2): reprojected / long holds smear at the harness's 10 fps step — always run the NOFB-isolated read at
+  BOTH 60 fps (tEnd 0.66) and 10 fps (tEnd 4.0) steps; holds ≥0.98/frame are too long; keep the trace out of A when a
+  brightness gate compares C with the current frame (crystal-refraction / neuro-lace pattern)
+- chunk 3: branch opus/cload-sweep-3 from origin/main acb0cb2 (LIST rows 51–70); COMMON in chunk-3/; HEAD copies in <S>/headsrc3/;
+  forks c3f1–c3f10 launched (2 files each, A.a free bands per fork listed in chunk-3/COMMON.md)
+- chunk 3: PR #1788 open (opus/cload-sweep-3) — 20 gated; review in chunk-3/COORDINATOR_REVIEW.md; timing all ≤1.26
+  coordinator fixes: hyperbolic-dreamweaver-julia read rewritten (generic body mix -> dream-thread afterimage); pixel-explode band -> (-41,-40]
+- A.a bands used in chunk 3: (-21,-20] f1 (tesseract -20..-20.49, neon -20.5..-20.99), (-23,-22] f2, (-25,-24] f3, (-27,-26] f4,
+  (-29,-28] f5 loom, (-31,-30] f6, (-33,-32] f7 dispersion, (-35,-34] f8, (-37,-36] f9 bismuth (A.w), (-39,-38] particle_dreams, (-41,-40] pixel-explode
+  -> chunk 4 forks: use (-43,-42] .. (-61,-60] (two per fork pair: fork N gets (-41-2N, -40-2N]) or split a band in halves per file
+- LESSON (chunk 3): the loom's real-time decay (frame clock in a spare A channel) beats per-frame k when a channel is free
+- chunk 4: branch opus/cload-sweep-4 from origin/main acb0cb2 (LIST rows 71–90: 17 files; 72/83/87 excluded at freeze);
+  COMMON in chunk-4/; HEAD copies in <S>/headsrc4/; forks c4f1–c4f9 launched (bands per file in chunk-4/COMMON.md)
+- chunk 4: all 9 forks done; all 17 files committed+pushed (last b3cc3e2); main has no overlap (checked vs acb0cb2..origin/main)
+- chunks 1–5 (#1786, #1787, #1788, #1790, #1794): merged into main 2026-12-07
+- chunk 4: PR open #1790 (opus/cload-sweep-4); gates: rg 17/17 ≥1; precommit 17/17; naga-wasm 17/17; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11; ledger 17; vitest 2215; tc 0; lint 0/100; build OK
+  coordinator fixes: origami real-time fade (A.b clock); temporal-rgb-ghost halo 4->2 taps (1.33/1.36 -> 1.24)
+- chunk 4 extras (rows 91–93) done: forks f10/f11, coordinator review (coord4/reviewx, timingx), gates all pass; in #1790 (now 20 files, files 61–80)
+- chunk 5: PR open #1794 (opus/cload-sweep-5, merged origin/main aba5a8e); gates: rg 20/20 ≥1; precommit 20/20; naga 20/20; dead sliders PASS;
+  extraBuffer PASS; verify:shaders:fix 11/11; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.27 (galaxy). No coordinator code fixes.
+- chunk 6: PR open #1795 (opus/cload-sweep-6, merged origin/main 1d0bfe9); 19 files (row 128 chrono-erosion excluded: already reads C).
+  gates: rg 19/19; precommit 19/19; naga 19/19; dead sliders/extraBuffer PASS; verify:shaders:fix 11/11; ledger 19; vitest 2215; tc 0; lint 0/100; build OK.
+  Timing ≤1.28 (gravity-lens). Coordinator fix: magnetic-field-warp Faraday relative-to-green, gain 0.6.
+- chunk 7: branch opus/cload-sweep-7 from origin/main 1d0bfe9 (LIST rows 135–154: 20 files; triage clean: no C refs, no chains, none in registry);
+  COMMON in chunk-7/; HEAD copies in <S>/headsrc7/; bands (-105,-104]..(-124,-123]; forks c7f1–c7f10 launched
+- chunk 7: f2 pair committed (encaustic-wax-blackbody, tone-histogram)
+- chunk 7: f8 pair committed (gen-abyssal-ferrofluid-singularity, paper-cutout)
+- chunk 7: f1 pair committed (fractal-noise-dissolve [re-time: fork 1.73@384], holographic_interference)
+- chunk 7: f3 pair committed (luma-magnetism, cmyk-halftone-explosion [re-time]); f4–f7,f9,f10 hit usage limit mid-work, resumed via SendMessage
+- chunk 7: f4 pair committed (particle-dreams-hdr [weak read ~1.8%px, re-time 384], mirror-dimension)
+- chunk 7: f9 pair committed (chroma-shift-grid [re-time: fork 1.44/1.56@256 noisy], mouse-voronoi-mosaic)
+- chunk 7: f10 pair committed (dimension-slicer-guided, lenticular-holographic-shift [both re-time])
+- chunk 7: f7 pair committed (gen-solar-wind-ribbons, temporal-slit-scan [RESCUE: ring holds own output (frame.ts:221 copies blitReadTex) -> HEAD left 2/3 black on 8-layer ring; live refresh 0.35/frame])
+- chunk 7: f6 pair committed (liquid-volumetric-zoom, hyb-kaleidoscope-pulse [faint global lift 2-3/255])
+- chunk 7: f5 pair committed (conv-fractal-kernel [subtle focus pull], reality-tear); all 20 files committed
+- chunk 7: PR open #1796 (opus/cload-sweep-7, origin/main 1d0bfe9 unchanged); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
+  dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.28 (fractal-noise-dissolve).
+  Rescue: temporal-slit-scan (history ring holds own output). No coordinator code fixes.
+- chunk 8: branch opus/cload-sweep-8 from origin/main 1d0bfe9 (LIST rows 155–175: 20 files; triage clean); COMMON in chunk-8/;
+  HEAD copies in <S>/headsrc8/; bands (-125,-124]..(-144,-143]; forks c8f1–c8f10 launched
+- chunk 8: f6 pair committed (knitted-fabric, interactive-rgb-split [both re-time])
+- chunk 8: f4 pair committed (scan-slice, steampunk-gear-lens [re-time: fork 1.31–1.60@256, trim = lateral colour taps])
+- chunk 8: f3 pair committed (quantized-ripples, fiber-optic-weave)
+- chunk 8: f7 pair committed (rainbow-cloud, hybrid-chromatic-liquid [re-time: fork 1.25–1.73@256])
+- chunk 8: f9 pair committed (cyber-halftone-scanner [per-row read], biomimetic-scales)
+- chunk 8: f8 pair committed (gravity-well, chromatic-swirl [re-time: fork 1.13–1.72 noisy])
+- chunk 8: f10 pair committed (neon-contour-interactive [glass idea 36% px >4/255, meanAbs 0.012], gen-harmonic-ferrofluid-kinetics)
+- chunk 8: f2 pair committed (gravity-well-em [RESCUE: extraBuffer[133..134] prev-mouse race -> tiled strobe; now from C], chrono-luma-slit-scan [ring-depth gated, no rescue needed])
+- chunk 8: f1 pair committed (breathing-kaleidoscope-morph, radial-hex-lens)
+- chunk 8: f5 pair committed (pixel-stretch-interactive, speed-lines-focus [RESCUE: extraBuffer[133..137] spring race -> torn bands; state now in C (0,0)/(1,0)]); all 20 committed
+- chunks 6–7 (#1795, #1796): merged into main 2026-12-07; opus/cload-sweep-8 merged origin/main a706f06
+- chunk 8: PR open #1798 (opus/cload-sweep-8, merged origin/main a706f06); 20 files. gates: rg 20/20; precommit 20/20; naga 20/20;
+  dead sliders/extraBuffer PASS; verify:shaders:fix exit 0; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.29 (gravity-well-em).
+  Rescues: gravity-well-em, speed-lines-focus (extraBuffer[133..] state race). No coordinator code fixes.
+- next action: chunk 9 from fresh origin/main as opus/cload-sweep-9: copy LIST/STATE from opus/cload-sweep-8;
+  `python3 /tmp/claude-0/s/348013241724/setup_chunk.py 9 8 -144`; replace _std/_compositor/_output files in headsrc9 with the dirs

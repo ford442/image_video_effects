@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: raymarching, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01
-//  Ideas: hopper stair-steps on crystal facets (§12.2E); per-crystal / per-step oxide zoning (§12.2E fold-as-material); Beer–Lambert interior SSS (§12.2F)
-//  A packing: raw (normal.xyz, depth) in dataTextureA as before; ACES on writeTexture only
+//  Upgraded: 2026-11-01, 2026-12-07
+//  Ideas: hopper stair-steps on crystal facets (§12.2E); per-crystal / per-step oxide zoning (§12.2E fold-as-material); Beer–Lambert interior SSS (§12.2F); heat-tint quench (C read: heat a face took from the gravity well or a bass-driven melt drip, kept in A.w and reprojected with the dolly, cools it back through silver, straw, bronze, purple and blue temper colours); polished riser lips (each hopper riser catches a thin bright line)
+//  A packing: dataTextureA = (normal.xyz, -36 - heat) — A.w was a copy of the depth texture and now carries the heat-tint history (C.w in (-37,-36] = ours); writeDepthTexture keeps depth; ACES on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -201,6 +201,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var out_n = vec3<f32>(0.0);
     var glow_t = 0.0;
     var fres_a = 0.0;
+    var heat = 0.0;   // Idea 4: heat-tint history written to A.w
 
     if (d < MAX_DIST) {
         let p = ro + rd * d;
@@ -249,6 +250,45 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         glow_t = transmit;
         base_col += vec3<f32>(0.1, 0.9, 1.0) * sss_glow * transmit * 0.6;
 
+        // ── Idea 4 (2026-12-07): heat-tint quench (THE READ). Bismuth's rainbow IS a heat tint: an
+        // oxide film whose thickness (and so its interference colour) is set while the metal cools.
+        // Heat a face and the film burns back to bare silver; as it cools it re-grows through the
+        // temper sequence straw -> bronze -> purple -> blue before the full zoning returns.
+        // Heat sources: the mouse gravity well (strain heating of the pulled lattice) and a melt drip
+        // that now and then lands on a crystal (hashed per crystal, ~1 s in 7 s, stronger with bass).
+        // Last frame's heat lives in A.w (-36 - heat; zero C, other shaders' alphas and keys read 0)
+        // at the hit reprojected into last frame's camera (the dolly moved +z 2/60: one 60 fps step);
+        // it is accepted only on the same facet (unit normal within ~14 deg). heat = max(input,
+        // prev x 0.95): bounded, no colour feedback, a zero C is HEAD's picture plus the live input.
+        var heatIn = 0.25 * smoothstep(0.93, 1.0, sin(t * 0.9 + cell.r.z * 40.0)) * (1.0 + 2.0 * clamp(plasmaBuffer[0].x, 0.0, 1.0));
+        if (u.zoom_config.w > 0.0) {
+            let wellPt = vec3<f32>((u.zoom_config.y - 0.5) * 10.0, -(u.zoom_config.z - 0.5) * 10.0, 5.0 + t * 2.0);
+            heatIn = max(heatIn, 0.95 * smoothstep(4.0, 1.0, length(p - wellPt)));
+        }
+        heat = heatIn;
+        let vPrev = p - (ro - vec3<f32>(0.0, 0.0, 2.0 / 60.0));
+        if (vPrev.z > 0.1) {
+            let pixPrev = clamp(vec2<i32>(floor(vPrev.xy / vPrev.z * resolution.y + 0.5 * resolution + 0.5)),
+                                vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1));
+            let prevA = textureLoad(dataTextureC, pixPrev, 0);
+            let ours = prevA.w <= -36.0 && prevA.w > -37.0 && abs(length(prevA.xyz) - 1.0) < 0.02;
+            if (ours && dot(n, prevA.xyz) > 0.97) {
+                heat = max(heatIn, (-36.0 - prevA.w) * 0.95);
+            }
+        }
+        // temper ramp: hot = bare silver, then straw, bronze, purple, blue as the film re-grows
+        var temper = mix(vec3<f32>(0.25, 0.42, 0.95), vec3<f32>(0.55, 0.25, 0.68), smoothstep(0.12, 0.25, heat));
+        temper = mix(temper, vec3<f32>(0.78, 0.45, 0.22), smoothstep(0.25, 0.4, heat));
+        temper = mix(temper, vec3<f32>(0.95, 0.78, 0.40), smoothstep(0.4, 0.55, heat));
+        temper = mix(temper, vec3<f32>(0.85, 0.86, 0.90), smoothstep(0.6, 0.8, heat));
+        base_col = mix(base_col, temper, 0.8 * smoothstep(0.03, 0.12, heat));
+
+        // ── Idea 5 (2026-12-07): polished riser lips. Each hopper step ends in a steep riser whose
+        // lip is a sharp, polished edge: it catches a thin bright line (same stair profile as Idea 1).
+        let hopS = (abs(cell.p.x) + abs(cell.p.y) + abs(cell.p.z)) * 2.2 / (1.0 + cell.r.x * 0.5);
+        let lip = smoothstep(0.86, 0.93, fract(hopS)) * (1.0 - smoothstep(0.93, 0.97, fract(hopS)));
+        base_col += vec3<f32>(0.9, 0.92, 1.0) * lip * 0.35;
+
         // Lighting
         let lightDir = normalize(vec3<f32>(1.0, 1.0, -1.0));
         let diff = max(dot(n, lightDir), 0.0);
@@ -281,6 +321,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     textureStore(writeTexture, vec2<i32>(global_id.xy), finalColor);
 
     // Write to other required textures
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(out_n, depth));
+    // A.w = -36 - heat (Idea 4 history; the depth it used to copy stays in writeDepthTexture)
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(out_n, -36.0 - min(heat, 0.999)));
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

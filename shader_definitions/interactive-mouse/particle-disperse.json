@@ -37,7 +37,8 @@
     "mouse-driven",
     "physics",
     "interactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "audio-reactive"
   ],
   "tags": [
     "filter",

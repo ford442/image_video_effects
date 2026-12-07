@@ -3,8 +3,8 @@
 //  Category: advanced-hybrid
 //  Features: mouse-driven, chromatic, circuit-simulation, glitch, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: voltage drop along the trace; contact latch from C.a; open-contact arc; fuse link
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: voltage drop along the trace; contact latch from C.a; open-contact arc; fuse link; board scorch; arc roots
 //  A packing: A.rgb ACES display; A.a contact latch
 // ═══════════════════════════════════════════════════════════════════
 //  Circuit board edges and grid lines are chromatically separated
@@ -173,6 +173,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let midY = 1.0 - smoothstep(0.0, 0.18, abs(fract(gridUV.x) - 0.5));
   let fuse = (lineX * midX + lineY * midY) * clamp(intensity, 0.0, 1.0);
   finalColor = finalColor + overloadColor * fuse * drop * 0.55;
+
+  // ── Idea: board scorch. The laminate beside a hot trace stains amber.
+  // The copper line itself stays the trace glow.
+  let shoulderX = smoothstep(0.62, 0.92, fract(gridUV.x)) * (1.0 - lineX);
+  let shoulderY = smoothstep(0.62, 0.92, fract(gridUV.y)) * (1.0 - lineY);
+  let scorch = (shoulderX + shoulderY) * drop * clamp(intensity, 0.0, 1.0);
+  finalColor = mix(finalColor, finalColor * vec3<f32>(1.22, 0.78, 0.42), scorch * 0.85);
+
+  // ── Idea: arc roots. The open contact has a bright face at each end of the gap.
+  let rootY = smoothstep(0.045, 0.0, abs(fract(gridUV.y) - 0.28)) + smoothstep(0.045, 0.0, abs(fract(gridUV.y) - 0.72));
+  let rootX = smoothstep(0.045, 0.0, abs(fract(gridUV.x) - 0.28)) + smoothstep(0.045, 0.0, abs(fract(gridUV.x) - 0.72));
+  let roots = (lineX * rootY + lineY * rootX) * gap;
+  finalColor = finalColor + vec3<f32>(1.0, 0.96, 0.88) * roots;
 
   // Scanline effect
   let scanline = sin(uv.y * resolution.y * 0.5) * 0.1;

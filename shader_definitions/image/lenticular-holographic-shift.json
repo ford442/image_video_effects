@@ -2,7 +2,7 @@
   "id": "lenticular-holographic-shift",
   "name": "Lenticular Holographic Shift",
   "url": "shaders/lenticular-holographic-shift.wgsl",
-  "description": "Simulates a lenticular/holographic print that dramatically shifts perspective, color, and moiré interference as you move the mouse or as audio beats. Each lenticule magnifies its own slice and the neighbouring view ghosts in at the seams. Stunning on portraits and detailed imagery.",
+  "description": "Simulates a lenticular/holographic print that dramatically shifts perspective, color, and moiré interference as you move the mouse or as audio beats. Each lenticule magnifies its own slice and the neighbouring view ghosts in at the seams. Stunning on portraits and detailed imagery. Rocking the print leaves a brief rainbow streak behind each lens-ridge glint that fades in a fraction of a second.",
   "tags": [
     "lenticular",
     "holographic",
@@ -17,7 +17,8 @@
     "audio-driven",
     "mouse-driven",
     "semantic-alpha",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "params": [
     {

@@ -128,7 +128,7 @@
     "name": "Alucinate HDR",
     "url": "shaders/alucinate-hdr.wgsl",
     "category": "advanced-hybrid",
-    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp.",
+    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp. Each bar keeps a peak-hold segment lit for a moment before it falls, and the dark segments of the ladder show faintly above the bars.",
     "features": [
       "ai-vj-conductor",
       "music-reactive-glyphs",
@@ -137,7 +137,8 @@
       "meta-visualizer",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "ai-vj",
@@ -335,7 +336,7 @@
     "id": "anisotropic-kuwahara-nlm",
     "name": "Anisotropic Kuwahara + NLM",
     "url": "shaders/anisotropic-kuwahara-nlm.wgsl",
-    "description": "Painterly anisotropic Kuwahara filter enhanced with Non-Local Means patch-similarity denoising. Structure tensor guides brush stroke direction while NLM preserves edges and creates an importance map.",
+    "description": "Painterly anisotropic Kuwahara filter enhanced with Non-Local Means patch-similarity denoising. Structure tensor guides brush stroke direction while NLM preserves edges and creates an importance map. Cursor-swirled strokes relax back like wet paint (last frame's stroke field is held), and the canvas weave shows through where the paint is thin.",
     "tags": [
       "painterly",
       "kuwahara",
@@ -350,7 +351,8 @@
       "upgraded-rgba",
       "depth-aware",
       "mouse-driven",
-      "randomization-safe"
+      "randomization-safe",
+      "temporal"
     ],
     "params": [
       {
@@ -457,7 +459,7 @@
     "id": "astral-kaleidoscope-julia",
     "name": "Astral Kaleidoscope Julia",
     "url": "shaders/astral-kaleidoscope-julia.wgsl",
-    "description": "A 4D quaternion Julia set ray-marched through a kaleidoscope fold. The fractal reflects the photo with Schlick Fresnel, and the mirror seams show a dark gap with a thin bevel.",
+    "description": "A 4D quaternion Julia set ray-marched through a kaleidoscope fold. The fractal reflects the photo with Schlick Fresnel, and the mirror seams show a dark gap with a thin bevel. A glowing filament that sweeps off a pixel leaves a short fading afterglow, and each mirror reflection dims and greens the fan sector by sector.",
     "tags": [
       "kaleidoscope",
       "quaternion-julia",
@@ -470,7 +472,9 @@
       "raymarching",
       "depth-aware",
       "upgraded-rgba",
-      "mouse-driven"
+      "mouse-driven",
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -632,9 +636,10 @@
     "id": "audio-voronoi-displacement",
     "name": "Audio Voronoi Displacement",
     "url": "shaders/audio-voronoi-displacement.wgsl",
-    "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept.",
+    "description": "Voronoi cells that slide with audio and shove the photo toward the nearest site. Cell walls are exact-width with a lit bevel, stay visible in silence and brighten with mids. Every cell also pulses to its own FFT bin, and the bulge is lit like a dome lens. Bass and the displacement slider scale the bulge. Pointer gravity kept. Domes inflate at once on a bass hit and relax slowly after it, and each dome focuses the light into a soft caustic spot.",
     "features": [
       "mouse-driven",
+      "temporal",
       "advanced-hybrid",
       "voronoi",
       "audio-fft",
@@ -699,7 +704,7 @@
     "id": "audio-voronoi-gabor",
     "name": "Audio Voronoi Gabor",
     "url": "shaders/audio-voronoi-gabor.wgsl",
-    "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane.",
+    "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane. A treble-flashed cell now fades out like a phosphor, cooling from white to blue, instead of cutting off, and small beads sit where three cell walls meet.",
     "features": [
       "audio-reactive",
       "voronoi",
@@ -709,7 +714,8 @@
       "depth-aware",
       "randomization-safe",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -1303,7 +1309,7 @@
     "id": "blueprint-reveal-guided",
     "name": "Blueprint Reveal + Guided Filter",
     "url": "shaders/blueprint-reveal-guided.wgsl",
-    "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image. A dashed construction circle with 15° ticks marks the reveal lens, the navy ground has cyanotype wash mottle, and bass adds pen pressure to the lines.",
+    "description": "Blueprint effect with depth-guided edge-aware filtering. Pen hairlines (heavier at depth steps) and tone hatching draw the photo; the cursor reveals the guided-filtered image. A dashed construction circle with 15° ticks marks the reveal lens, the navy ground has cyanotype wash mottle, and bass adds pen pressure to the lines. Where the lens has just passed, the photo lingers as a fading Prussian-blue sun print, and the sheet carries soft fold creases.",
     "tags": [
       "blueprint",
       "guided-filter",
@@ -1320,7 +1326,8 @@
       "mouse-driven",
       "upgraded-rgba",
       "randomization-safe",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -1421,7 +1428,7 @@
     "id": "breathing-kaleidoscope-morph",
     "name": "Breathing Kaleidoscope Morph",
     "url": "shaders/breathing-kaleidoscope-morph.wgsl",
-    "description": "A photo that breathes between plain and a mirror-tube kaleidoscope centred on the pointer (3-12 wedges), each wedge eroded or dilated differently. Cells lose light and warmth with every mirror bounce, toggle mapping facets the edges, and the bass pushes the breath in.",
+    "description": "A photo that breathes between plain and a mirror-tube kaleidoscope centred on the pointer (3-12 wedges), each wedge eroded or dilated differently. Cells lose light and warmth with every mirror bounce, toggle mapping facets the edges, and the bass pushes the breath in. As the tube turns or the pointer drags the apex, the glinting mirror seams leave short fading fans, and each bevelled edge splits into a thin blue and amber prism fringe.",
     "tags": [
       "kaleidoscope",
       "morphological",
@@ -1434,7 +1441,8 @@
       "morphological",
       "erosion-dilation",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -2453,13 +2461,15 @@
     "id": "cmyk-halftone-explosion",
     "name": "CMYK Halftone Explosion",
     "url": "shaders/cmyk-halftone-explosion.wgsl",
-    "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock.",
+    "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock. Moving plates leave a brief wet-ink double impression, and solid ink prints with a slow mottle.",
     "features": [
       "mouse-driven",
       "chromatic",
       "prism",
       "print-simulation",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -2560,7 +2570,7 @@
     "id": "cosmic-web-structure",
     "name": "Cosmic Web Structure",
     "url": "shaders/cosmic-web-structure.wgsl",
-    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them.",
+    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them. Walls the fronts have swept keep a cooling blue shock-heated glow from the previous frame, and clusters sit in a faint violet X-ray halo.",
     "tags": [
       "voronoi-filaments",
       "structure-tensor",
@@ -2576,7 +2586,8 @@
       "depth-aware",
       "aces-tonemap",
       "semantic-alpha",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -3942,7 +3953,7 @@
     "id": "dimension-slicer-guided",
     "name": "Dimension Slicer Guided",
     "url": "shaders/dimension-slicer-guided.wgsl",
-    "description": "Dimension Slicer Guided",
+    "description": "Dimension Slicer Guided. When the rift is dragged, the ground it leaves keeps a fading cyan scar with a shrinking chromatic split for a moment before space knits back.",
     "tags": [
       "dimensional-slice",
       "guided-filter",
@@ -3956,7 +3967,8 @@
       "depth-aware",
       "edge-preserving",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4367,7 +4379,7 @@
     "id": "encaustic-wax-blackbody",
     "name": "Encaustic Wax Blackbody",
     "url": "shaders/encaustic-wax-blackbody.wgsl",
-    "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots.",
+    "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots. Wax the moving pool leaves behind stays molten and glows as it cools in real time, and a pale crust line marks where that wake skins over as it re-solidifies.",
     "features": [
       "mouse-driven",
       "blackbody-radiation",
@@ -4375,7 +4387,8 @@
       "physical-color",
       "texture",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5576,7 +5589,7 @@
     "id": "gen-biomechanical-hive-julia",
     "name": "Biomechanical Hive Julia",
     "url": "shaders/gen-biomechanical-hive-julia.wgsl",
-    "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence. A peristaltic contraction ring travels down the tunnel and squeezes the chitin (bass deepens it), and thin membrane lets the cores' light glow through (mids brighten it).",
+    "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence. A peristaltic contraction ring travels down the tunnel and squeezes the chitin (bass deepens it), and thin membrane lets the cores' light glow through (mids brighten it). The cores' bioluminescence now fades slowly (a luciferin afterglow read from the previous frame at the camera-reprojected position, so the walls stay sharp), and amber haemolymph pulses run along the rib grooves toward each core.",
     "tags": [
       "biomechanical",
       "fractal",
@@ -5632,7 +5645,7 @@
     "id": "gen-bismuth-citadel-crystal",
     "name": "Gen Bismuth Citadel Crystal",
     "url": "shaders/gen-bismuth-citadel-crystal.wgsl",
-    "description": "Gen Bismuth Citadel Crystal",
+    "description": "Gen Bismuth Citadel Crystal. The cursor is a torch: faces it plays over temper to a thicker oxide that trails off the rising citadel and cools in a few seconds, and fine hopper growth lines stripe each tread.",
     "tags": [
       "raymarching",
       "crystal-growth",
@@ -5691,7 +5704,7 @@
     "id": "gen-neural-fractal-hdr",
     "name": "Gen Neural Fractal Hdr",
     "url": "shaders/gen-neural-fractal-hdr.wgsl",
-    "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding.",
+    "description": "Gen Neural Fractal Hdr. A forward-pass wavefront sweeps through the Lyapunov sensitivity levels (brighter with the bass), and still-unsettled output neurons glow warm with firing-rate banding. Behind the wavefront the neurons it just fired sink into a cool, dimmed refractory wake, and white-hot synaptic sparks flash where it crosses a sensitivity vein.",
     "tags": [
       "generative",
       "neural-fractal",
@@ -5703,7 +5716,8 @@
       "neural-fractal",
       "HDR-bloom",
       "tone-mapped",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -5748,7 +5762,7 @@
     "id": "gen-quasicrystal-iridescence",
     "name": "Gen Quasicrystal Iridescence",
     "url": "shaders/gen-quasicrystal-iridescence.wgsl",
-    "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams.",
+    "description": "Penrose-style quasicrystal tiling with thin-film iridescence: the tiling's depth drives film thickness, the film drains thin at the top and thick at the bottom, and the thinnest regions go black like a soap film. The spectral film is now a visible base layer that grows toward the frame edge. The density sum's own slope lights the metal as an STM-style relief (the held pointer drags the lamp), n-fold sites get a bead of light, and a 1/phi inflation level is engraved as dark-bronze supertile seams. A pressed film now heals slowly: dragging the pointer leaves a thinned trough that climbs back from black film through the interference colours, and flat Fibonacci terraces are stepped at golden-ratio heights like an STM topograph.",
     "tags": [
       "generative",
       "quasicrystal",
@@ -5762,7 +5776,8 @@
       "spectral",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5807,7 +5822,7 @@
     "id": "gen-raptor-mini-flow",
     "name": "Raptor Mini Flow",
     "url": "shaders/gen-raptor-mini-flow.wgsl",
-    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm. Each animal takes the sense of its flow lane that closes on the cursor, creeps and then pounces, and its eyes flare when it looks at its prey.",
+    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm. Each animal takes the sense of its flow lane that closes on the cursor, creeps and then pounces, and its eyes flare when it looks at its prey. Each pounce kicks up dust from the hind feet that hangs and settles where it was kicked, and an airborne raptor's shadow stays on the ground below it.",
     "tags": [
       "predator",
       "flow-field",
@@ -5821,7 +5836,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5862,7 +5878,7 @@
     "id": "gen-singularity-forge-blackbody",
     "name": "Gen Singularity Forge Blackbody",
     "url": "shaders/gen-singularity-forge-blackbody.wgsl",
-    "description": "Gen Singularity Forge Blackbody. A black hole with a dark shadow, a thin photon ring, a blackbody accretion disk and cooling jet knots. The far side of the disk is lensed into an arc over and under the shadow, and turbulence lanes shear around the disk at orbital speed. The disk cools from a white-hot inner edge through gold and orange to a deep red rim.",
+    "description": "Gen Singularity Forge Blackbody. A black hole with a dark shadow, a thin photon ring, a blackbody accretion disk and cooling jet knots. The far side of the disk is lensed into an arc over and under the shadow, and turbulence lanes shear around the disk at orbital speed. The disk cools from a white-hot inner edge through gold and orange to a deep red rim. Plasma streams outward through the jet's standing knots, each knot shedding a plume that reddens as it cools, and the photon ring is Doppler-beamed brighter on the side where the gas orbits toward you.",
     "tags": [
       "generative",
       "raymarched",
@@ -5875,7 +5891,8 @@
       "blackbody-radiation",
       "HDR",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -6501,7 +6518,7 @@
     "id": "gravity-well-em",
     "name": "Gravity Well Em",
     "url": "shaders/gravity-well-em.wgsl",
-    "description": "A gravitational well under the cursor: lensing with chromatic dispersion, a photon ring, frame-drag hue shear, a dimmer counter-image inside the Einstein ring, and gravitational redshift toward the core, with electromagnetic fields from the mouse.",
+    "description": "A gravitational well under the cursor: lensing with chromatic dispersion, a photon ring, frame-drag hue shear, a dimmer counter-image inside the Einstein ring, and gravitational redshift toward the core, with electromagnetic fields from the mouse. When the well moves or the button is released the photon ring rings down, leaving a fading arc where it was, and a thinner, fainter second photon ring hugs the inside of the first.",
     "tags": [
       "gravitational-lensing",
       "electromagnetic-fields",
@@ -6510,7 +6527,8 @@
     "features": [
       "gravitational-lensing",
       "electromagnetic-fields",
-      "chromatic"
+      "chromatic",
+      "temporal"
     ],
     "params": [
       {
@@ -6895,7 +6913,7 @@
     "id": "hybrid-spectral-decomposed",
     "name": "Hybrid Spectral Decomposed",
     "url": "shaders/hybrid-spectral-decomposed.wgsl",
-    "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ. The high band trails one step along its sort axis, and energy past the sort threshold folds back into a darker base.",
+    "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ. The high band trails one step along its sort axis, and energy past the sort threshold folds back into a darker base. Moving edges flare in their band tint wherever a detail band gains energy since the last frame (spectral flux), and the detail bands are coded in coarse dead-zone steps so faint texture drops out.",
     "features": [
       "advanced-hybrid",
       "pixel-sorting",
@@ -6904,7 +6922,8 @@
       "mouse-driven",
       "randomization-safe",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -7155,7 +7174,7 @@
     "id": "hyperbolic-dreamweaver-julia",
     "name": "Hyperbolic Dreamweaver Julia",
     "url": "shaders/hyperbolic-dreamweaver-julia.wgsl",
-    "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog.",
+    "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog. As the shape morphs, a thread that slips off leaves a pale afterimage that fades on the skin, and faint contour circles equally spaced in hyperbolic distance crowd toward the rim and drift with the disk.",
     "tags": [
       "hyperbolic-geometry",
       "quaternion-julia",
@@ -7168,7 +7187,8 @@
       "quaternion-julia",
       "raymarched",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -7213,7 +7233,7 @@
     "id": "impasto-swirl-bilateral",
     "name": "Impasto Swirl Bilateral",
     "url": "shaders/impasto-swirl-bilateral.wgsl",
-    "description": "Impasto Swirl Bilateral",
+    "description": "Impasto Swirl Bilateral. Raised dots that the swirl drags away slump and level out over a moment, leaving soft troughs, and the wet ink strokes glint on their light-facing flank.",
     "tags": [
       "bilateral-filter",
       "halftone-impasto",
@@ -7224,7 +7244,8 @@
       "bilateral-filter",
       "halftone-impasto",
       "edge-aware",
-      "hue-shift"
+      "hue-shift",
+      "temporal"
     ],
     "params": [
       {
@@ -7386,8 +7407,9 @@
     "id": "ink-dispersion-guided",
     "name": "Ink Dispersion Guided",
     "url": "shaders/ink-dispersion-guided.wgsl",
-    "description": "Depth-guided edge-preserving filter combined with ink-style halftone rendering. The guided filter smooths based on depth boundaries, then the result is rendered as ink dots with paper texture. The dot pitch follows depth (near coarse, far fine) and depth discontinuities get a thin ink silhouette contour. Wet blotted dots dry with a dark coffee-ring rim (bass swells the wet spread) and ink lines wick a fibrous grey feather into the paper beside them (treble extends the reach). The halftone plate sits a fraction of a cell off the key line, and thin paper shows a warm ghost of the sheet flipped left-right.",
+    "description": "Depth-guided edge-preserving filter combined with ink-style halftone rendering. The guided filter smooths based on depth boundaries, then the result is rendered as ink dots with paper texture. The dot pitch follows depth (near coarse, far fine) and depth discontinuities get a thin ink silhouette contour. Wet blotted dots dry with a dark coffee-ring rim (bass swells the wet spread) and ink lines wick a fibrous grey feather into the paper beside them (treble extends the reach). The halftone plate sits a fraction of a cell off the key line, and thin paper shows a warm ghost of the sheet flipped left-right. Halftone dots spread into the paper with a midtone dot gain, and ink newly laid where the picture changes lands dark and wet, then dries lighter over half a second.",
     "features": [
+      "temporal",
       "advanced-hybrid",
       "depth-guided-filter",
       "ink-halftone",
@@ -8215,14 +8237,15 @@
     "id": "multi-fractal-compositor",
     "name": "Multi-Fractal Compositor",
     "url": "shaders/multi-fractal-compositor.wgsl",
-    "description": "Layered zoom tunnel of the input image: five staggered octave layers form a self-similar Droste-style zoom that composites into the picture, each layer rolled by a constant angle per octave of its zoom (Droste spiral) and weighted into the composite by a ring that grows outward with its zoom phase, with zoom-lens chroma fringing, flow-noise domain warp, depth edge glow and fog. (It is not a Mandelbrot, Julia or Newton blend, despite the name.)",
+    "description": "Layered zoom tunnel of the input image: five staggered octave layers form a self-similar Droste-style zoom that composites into the picture, each layer rolled by a constant angle per octave of its zoom (Droste spiral) and weighted into the composite by a ring that grows outward with its zoom phase, with zoom-lens chroma fringing, flow-noise domain warp, depth edge glow and fog. (It is not a Mandelbrot, Julia or Newton blend, despite the name.) Like a camera pointed at its own monitor, last frame's picture is fed back one zoom step toward the centre so each nested frame drags a short radial trail (a static frame is left untouched), and every frame throws a soft drop shadow onto the picture nested inside it.",
     "features": [
       "advanced-hybrid",
       "randomization-safe",
       "audio-reactive",
       "audio-driven",
       "layered-zoom",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8337,7 +8360,7 @@
     "id": "neural-raymarcher-gabor",
     "name": "Neural Raymarcher Gabor",
     "url": "shaders/neural-raymarcher-gabor.wgsl",
-    "description": "Raymarched neural network visualization with Gabor oriented texture detection. Gabor responses highlight connection directions and layer boundaries with psychedelic color mapping. The Gabor bank is zero-mean (flat areas no longer light up), polarity-coloured (ridge vs step edge), and uniform-orientation texture is suppressed so orientation boundaries pop out. Bass splits the colour channels, mids spin the layers. Pulses travel along detected contours like spikes along axons, and cell bodies light up at corners and line ends where orientations disagree (both scaled by Activation Visualization).",
+    "description": "Raymarched neural network visualization with Gabor oriented texture detection. Gabor responses highlight connection directions and layer boundaries with psychedelic color mapping. The Gabor bank is zero-mean (flat areas no longer light up), polarity-coloured (ridge vs step edge), and uniform-orientation texture is suppressed so orientation boundaries pop out. Bass splits the colour channels, mids spin the layers. Pulses travel along detected contours like spikes along axons, and cell bodies light up at corners and line ends where orientations disagree (both scaled by Activation Visualization). Each spike leaves a fading calcium tail along its contour, and corner cell bodies flash when that calcium reaches them.",
     "features": [
       "advanced-hybrid",
       "neural-raymarching",
@@ -8346,7 +8369,8 @@
       "randomization-safe",
       "upgraded-rgba",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -8403,7 +8427,7 @@
     "id": "neural-raymarcher",
     "name": "Neural Raymarcher",
     "url": "shaders/neural-raymarcher.wgsl",
-    "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum.",
+    "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum. Each spike loads its shell with a slow green calcium-indicator glow that lingers behind the front, and transmitter quanta pop where the front meets a depth crease.",
     "features": [
       "advanced-hybrid",
       "sdf-raymarching",
@@ -8412,7 +8436,8 @@
       "randomization-safe",
       "upgraded-rgba",
       "audio-reactive",
-      "audio-driven"
+      "audio-driven",
+      "temporal"
     ],
     "params": [
       {
@@ -8530,7 +8555,7 @@
     "id": "particle-dreams-hdr",
     "name": "Particle Dreams HDR",
     "url": "shaders/particle-dreams-hdr.wgsl",
-    "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping.",
+    "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping. Bright layer highlights linger for a moment as warm radial warp streaks behind their flight, and the dream motes twinkle on their own phases.",
     "features": [
       "advanced-hybrid",
       "multi-pass-accumulation",
@@ -8780,14 +8805,15 @@
     "id": "quantum-foam-bilateral",
     "name": "Quantum Foam Bilateral",
     "url": "shaders/quantum-foam-bilateral.wgsl",
-    "description": "Quantum foam chromatic parallax diffusion with edge-preserving bilateral smoothing. Cell boundaries and emissive edges remain crisp while foam interiors are dreamily smoothed.",
+    "description": "Quantum foam chromatic parallax diffusion with edge-preserving bilateral smoothing. Cell boundaries and emissive edges remain crisp while foam interiors are dreamily smoothed. The bilateral now also weighs last frame as one more range-gated tap, so the foam sparkle settles while a still photo stays sharp and moving content is not ghosted, and narrow foam necks dim like Casimir gaps.",
     "features": [
       "advanced-hybrid",
       "quantum-foam",
       "bilateral-filter",
       "edge-preserving",
       "randomization-safe",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -9158,7 +9184,7 @@
     "id": "spec-importance-sampled-bokeh",
     "name": "Importance Sampled Bokeh",
     "url": "shaders/spec-importance-sampled-bokeh.wgsl",
-    "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution. Highlights are shaped by a 7-blade rounded iris and carry a bright spherical-aberration rim in front of the focal plane; the Airy profile is a true diffraction profile and each screen column follows its own audio band.",
+    "description": "Bokeh blur guided by image brightness using importance sampling. Bright pixels act as point light sources creating crisp bokeh highlights with smooth backgrounds via golden angle spiral distribution. Highlights are shaped by a 7-blade rounded iris and carry a bright spherical-aberration rim in front of the focal plane; the Airy profile is a true diffraction profile and each screen column follows its own audio band. Focus racks like a motorised lens, gliding through the scene to where you point, and defocused discs rim magenta in front of the focal plane and green behind it.",
     "tags": [
       "bokeh",
       "importance-sampling",
@@ -9175,7 +9201,8 @@
       "audio-reactive",
       "click-reactive",
       "HDR",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

@@ -3,10 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-27, 2026-10-25, 2026-11-28
-//  Ideas: Nelumbo seed-pod receptacle with carpel pits on a Vogel golden-angle spiral ringed by stamen filaments; lotus-effect water beads rolling along petal midlines and shed at the tips, shaken loose by click pond-ripples; nyctinasty (petals fold on a slow circadian of Speed, bass and held ease them open); peltate lily pad with radiating veins under the blossom; Cauchy-dispersed bead rims (§12.2F); coalescing mercury drops on the pad, smooth-min merged (§12.2D surface tension); apex-converging parallel venation along each petal; cupped petals with side shading and Fresnel-Schlick grazing margins (§12.2F); imbricate whorls — upper petals occlude and contact-shadow the whorl and pad beneath
+//  Upgraded: 2026-09-27, 2026-10-25, 2026-11-28, 2026-12-07
+//  Ideas: Nelumbo seed-pod receptacle with carpel pits on a Vogel golden-angle spiral ringed by stamen filaments; lotus-effect water beads rolling along petal midlines and shed at the tips, shaken loose by click pond-ripples; nyctinasty (petals fold on a slow circadian of Speed, bass and held ease them open); peltate lily pad with radiating veins under the blossom; Cauchy-dispersed bead rims (§12.2F); coalescing mercury drops on the pad, smooth-min merged (§12.2D surface tension); apex-converging parallel venation along each petal; cupped petals with side shading and Fresnel-Schlick grazing margins (§12.2F); imbricate whorls — upper petals occlude and contact-shadow the whorl and pad beneath; bead glint wake (C read: rolling beads drag a short glint comet); receptacle thermogenesis (closed flower warms its pod)
 //  Rescue (2026-11-28): petals rendered as circular arcs (flat disc) — outline now spans the petal's own sector with a pointed apex; pointer lean and click rings were vertically mirrored in the presented view
-//  A packing: ACES display RGBA in A
+//  A packing: ACES display RGBA in A; C read back as display colour (bead glint wake)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -302,6 +302,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     beadDepth = max(beadDepth, beadBody);
   }
 
+  // ── Idea 11: receptacle thermogenesis ──
+  // Nelumbo heats its receptacle (to ~30–35 °C), hardest while the flower is closed at night, to keep
+  // its pollinating beetles warm. A warm amber bloom around the pod, scaled by how closed the
+  // nyctinastic petals are, breathing slowly (< 0.2 Hz), shows through the petal bases.
+  let closedness = 1.0 - smoothstep(0.36, 1.0, openAmt);
+  let breathe = 0.8 + 0.2 * sin(t * 0.9);
+  let warmth = exp(-r * r / 0.018) * (0.25 + 0.75 * closedness) * breathe;
+  col += vec3<f32>(1.0, 0.42, 0.12) * warmth * 0.55 * (0.7 + 0.3 * glowScale);
+
   // Stamens at center
   let centerDist = smoothstep(0.08, 0.0, r) * (1.0 + bass * 0.5);
   let nCarpels = 8 + i32(u.zoom_params.x * 16.0);
@@ -327,7 +336,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col *= 1.0 - smoothstep(0.8, 1.5, r);
 
   // Tonemap (single ACES pass on the display colour)
-  let display = aces(max(col, vec3<f32>(0.0)) * 1.1);
+  var display = aces(max(col, vec3<f32>(0.0)) * 1.1);
+
+  // ── Idea 10: bead glint wake (THE READ) ──
+  // The lotus effect rolls beads down each midline and flings them off the tips; their glints, the wet
+  // Fresnel margins and the crests of a pond swell are the brightest moving water light here. Last
+  // frame's display picture (A = ACES display, so C is used in display space) is held
+  // ×(0.86, 0.89, 0.92) per frame (it cools to blue-white as it fades), but only its bright, cool
+  // water light (blue ≥ red), and only on the flower/pad or a passing swell: when the blossom is
+  // dragged, pulsed open by bass or jolted by a click, glints drag short comets. A still blossom is
+  // unchanged (0.86·C < now). max() never darkens; zero C adds nothing; history far brighter than
+  // this frame (another effect left in C after a slot switch) is dropped by the lead gate; gain < 1.
+  let prev = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0).rgb;
+  let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
+  let glintness = smoothstep(0.30, 0.55, dot(prev, lw)) * smoothstep(-0.10, 0.02, prev.b - prev.r);
+  let heldGlint = prev * vec3<f32>(0.86, 0.89, 0.92);
+  let lead = dot(heldGlint - display, lw);
+  let wakeW = glintness * clamp(smoothstep(0.2, 0.6, coverage) + pondGlow * 2.0, 0.0, 1.0) * (1.0 - smoothstep(0.35, 0.6, lead));
+  display = max(display, mix(display, heldGlint, wakeW));
 
   // Alpha: flower coverage (petals, receptacle) plus edge glow and pond swell
   let luma = dot(display, vec3<f32>(0.299, 0.587, 0.114));

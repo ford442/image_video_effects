@@ -4,7 +4,7 @@
     "name": "Audio Reactive Pyramid",
     "url": "shaders/audio-reactive-pyramid.wgsl",
     "category": "post-processing",
-    "description": "Three-level Laplacian-style sharpening pyramid whose band intensities are driven by matching FFT frequency bands: coarse detail by bass bins (0–12), mid detail by mid bins (13–50), fine detail by treble bins (51–127). A small silence floor from the gain sliders keeps it a gentle detail enhancer without audio. Depth-routed bands: with a depth map, near subjects take the fine-detail boost while distant areas get gentle coarse softening (aerial perspective); a flat or missing depth map falls back to the plain pyramid. Per-band chroma split: added coarse-band halos lean warm and added fine-band edges lean cool, leaving flat neutral areas neutral. Compatible with the ford442/flac_player FFT wire format (128 bins in extraBuffer[5..132]). Fine-band gain is quieter where the blur is isotropic, and the reconstruction is clamped to the local range of the original and the coarse blur so the pyramid does not ring. Each band's blur scale slides with that band's own spectral centroid (higher pitch inside a band means finer detail; neutral at silence and for a flat spectrum), and on oriented edges the fine band takes the dominant across-edge response instead of the horizontal/vertical average, so axis-aligned edges are no longer boosted at half strength. The added fine detail is cored so sub-threshold texture and noise are not amplified, and the coarse/mid boost is weighted toward the midtones (clarity-style), easing off in deep shadows and near-white highlights.",
+    "description": "Three-level Laplacian-style sharpening pyramid whose band intensities are driven by matching FFT frequency bands: coarse detail by bass bins (0–12), mid detail by mid bins (13–50), fine detail by treble bins (51–127). A small silence floor from the gain sliders keeps it a gentle detail enhancer without audio. Depth-routed bands: with a depth map, near subjects take the fine-detail boost while distant areas get gentle coarse softening (aerial perspective); a flat or missing depth map falls back to the plain pyramid. Per-band chroma split: added coarse-band halos lean warm and added fine-band edges lean cool, leaving flat neutral areas neutral. Compatible with the ford442/flac_player FFT wire format (128 bins in extraBuffer[5..132]). Fine-band gain is quieter where the blur is isotropic, and the reconstruction is clamped to the local range of the original and the coarse blur so the pyramid does not ring. Each band's blur scale slides with that band's own spectral centroid (higher pitch inside a band means finer detail; neutral at silence and for a flat spectrum), and on oriented edges the fine band takes the dominant across-edge response instead of the horizontal/vertical average, so axis-aligned edges are no longer boosted at half strength. The added fine detail is cored so sub-threshold texture and noise are not amplified, and the coarse/mid boost is weighted toward the midtones (clarity-style), easing off in deep shadows and near-white highlights. The detail a beat adds now rings out over a fraction of a second like a compressor release instead of snapping off (history is clamped to the current local range and dropped on motion), and the fine boost is contrast-adaptive: soft edges take more of it than already-crisp ones.",
     "tags": [
       "audio-reactive",
       "sharpening",
@@ -17,7 +17,8 @@
     "features": [
       "audio-reactive",
       "fft-bins",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -59,7 +60,7 @@
     "name": "Audio Reactive RGB Dispersion",
     "url": "shaders/audio-reactive-rgb-dispersion.wgsl",
     "category": "post-processing",
-    "description": "RGB dispersion driven by the live 128-bin FFT: the spectral centroid steers direction and width, spectral spread turns two crisp fringes into a rainbow smear on broadband sound, and bass pushes a radial lens-like split while treble slides it sideways. Interior wavelength taps follow a Cauchy curve, and the falloff prefers local contrast along the dispersion axis. Blue also defocuses into the dark side of clipped highlights (longitudinal CA, purple fringing), the bass-driven radial split grows as r^3 like a real lens (corners fringe more than the centre), and the fringe is the same pixel size in every direction on non-square canvases. A tonal (peaky) spectrum adds a monochrome emission-line echo at the peak bin's wavelength, and mid-heavy sound turns the red/blue split into an achromat's green/magenta secondary spectrum. Passthrough grade, no filmic curve.",
+    "description": "RGB dispersion driven by the live 128-bin FFT: the spectral centroid steers direction and width, spectral spread turns two crisp fringes into a rainbow smear on broadband sound, and bass pushes a radial lens-like split while treble slides it sideways. Interior wavelength taps follow a Cauchy curve, and the falloff prefers local contrast along the dispersion axis. Blue also defocuses into the dark side of clipped highlights (longitudinal CA, purple fringing), the bass-driven radial split grows as r^3 like a real lens (corners fringe more than the centre), and the fringe is the same pixel size in every direction on non-square canvases. A tonal (peaky) spectrum adds a monochrome emission-line echo at the peak bin's wavelength, and mid-heavy sound turns the red/blue split into an achromat's green/magenta secondary spectrum. Passthrough grade, no filmic curve. After a kick the red/blue fringe rings down instead of snapping back: red lingers longest and blue settles first while green stays anchored, and toward the corners the purple highlight fringe turns cyan-green (spherochromatism).",
     "tags": [
       "audio-reactive",
       "chromatic-aberration",
@@ -71,7 +72,8 @@
     ],
     "features": [
       "audio-reactive",
-      "fft-bins"
+      "fft-bins",
+      "temporal"
     ],
     "params": [
       {
@@ -177,7 +179,7 @@
     "name": "Chrono Luma Slit Scan",
     "url": "shaders/chrono-luma-slit-scan.wgsl",
     "category": "post-processing",
-    "description": "Luminance slit-scan with horizontal/vertical scan runners, a raised-cosine shutter between frames, and a short smear along the slit's travel. Thin isochrone contours mark where the chosen age crosses a whole frame, and the sweeping scan bands open windows onto the oldest stored frame; each runner now drags a fading wake behind it, and dark regions read as a long exposure that integrates the span of frames instead of a single frozen one. Holding the pointer drops a crosshair of slits onto it that opens onto the oldest frame, so dragging scans through time, and a focal-plane curtain ages the rows down the picture so moving verticals lean. Output is ACES display colour; history reads are decoded with the exact ACES inverse so the ring does not compound the tone curve.",
+    "description": "Luminance slit-scan with horizontal/vertical scan runners, a raised-cosine shutter between frames, and a short smear along the slit's travel. Thin isochrone contours mark where the chosen age crosses a whole frame, and the sweeping scan bands open windows onto the oldest stored frame; each runner now drags a fading wake behind it, and dark regions read as a long exposure that integrates the span of frames instead of a single frozen one. Holding the pointer drops a crosshair of slits onto it that opens onto the oldest frame, so dragging scans through time, and a focal-plane curtain ages the rows down the picture so moving verticals lean. Output is ACES display colour; history reads are decoded with the exact ACES inverse so the ring does not compound the tone curve. Dragging the held crosshair leaves a swath that keeps looking into the past and closes over a moment, reaching further back the faster you drag.",
     "tags": [
       "temporal",
       "slit-scan",
@@ -862,7 +864,7 @@
     "name": "Soft Vignette Bloom",
     "url": "shaders/soft-vignette-bloom.wgsl",
     "category": "post-processing",
-    "description": "Cinematic bloom pyramid, anamorphic streaks and superellipse vignette with lens flare, starburst and hex bokeh. The cursor racks focus to the depth beneath it; highlights gain red film halation and light up smudges of lens dirt. A faint ember of clipping highlights survives in the darkened border, and dispersed lens ghosts of the bright sources mirror across the optical axis. Moving highlights leave short warm comet tails like a tube camera's lag, and a bright frame veils the shadows with scattered glare.",
+    "description": "Cinematic bloom pyramid, anamorphic streaks and superellipse vignette with lens flare, starburst and hex bokeh. The cursor racks focus to the depth beneath it; highlights gain red film halation and light up smudges of lens dirt. A faint ember of clipping highlights survives in the darkened border, and dispersed lens ghosts of the bright sources mirror across the optical axis. Moving highlights drag short warm comet tails held over from the previous frame (pickup-tube lag), and veiling glare from a bright scene lifts the shadows.",
     "tags": [
       "bloom",
       "vignette",
@@ -879,6 +881,7 @@
       "anamorphic-streaks"
     ],
     "features": [
+      "temporal",
       "audio-reactive",
       "mouse-driven",
       "depth-aware",
@@ -891,8 +894,7 @@
       "light-attenuation",
       "enhanced-falloff",
       "halation",
-      "lens-dirt",
-      "temporal"
+      "lens-dirt"
     ],
     "params": [
       {
@@ -934,7 +936,7 @@
     "name": "Spatio-Temporal 3D Convolution",
     "url": "shaders/spatio-temporal-3d-conv.wgsl",
     "category": "post-processing",
-    "description": "3×3×T spatio-temporal convolution using the history ring buffer. A Gaussian spatial kernel is applied at each of T past frames and blended with temporal weights. Param 3 selects the operation mode: Temporal Noise Reduction (averages frames to kill flicker), Motion Blur (exponential frame accumulation), or Temporal Sharpening (subtracts the temporal mean to amplify transient changes). Motion Blur integrates in linear light (bright streaks keep their brightness, like a shutter); Temporal Sharpening cores residuals below the estimated noise floor so sensor noise is not amplified. Sharpening also rolls its overshoot off inside a soft envelope around the live pixels, Motion Blur lets moving highlights keep their streak like a long exposure, and the output takes an ACES filmic curve (brighter midtones, softer highlights).",
+    "description": "3×3×T spatio-temporal convolution using the history ring buffer. A Gaussian spatial kernel is applied at each of T past frames and blended with temporal weights. Param 3 selects the operation mode: Temporal Noise Reduction (averages frames to kill flicker), Motion Blur (exponential frame accumulation), or Temporal Sharpening (subtracts the temporal mean to amplify transient changes). Motion Blur integrates in linear light (bright streaks keep their brightness, like a shutter); Temporal Sharpening cores residuals below the estimated noise floor so sensor noise is not amplified. Sharpening also rolls its overshoot off inside a soft envelope around the live pixels, Motion Blur lets moving highlights keep their streak like a long exposure, and the output takes an ACES filmic curve (brighter midtones, softer highlights). In Denoise mode the live 3x3 is now edge-aware (bilateral), and one exact copy of the previous output is kept as a recursive history clamped to the live neighbourhood, like a real-time video denoiser: sensor noise keeps averaging over many frames while anything that moves is clamped away instead of ghosting.",
     "tags": [
       "temporal",
       "convolution",
@@ -997,7 +999,7 @@
     "id": "temporal-decay-multiresolution",
     "name": "Temporal Decay Multiresolution",
     "url": "shaders/temporal-decay-multiresolution.wgsl",
-    "description": "Four-timescale temporal decomposition with a pointer-centred history lens and click echo rings. R=fast, G=medium, B=slow, and A=ultra-slow luminance. Each decay slider shapes an exponential window over its band of ages, slower bands are read spatially coarser (a temporal pyramid), onsets above the long-run baseline get a brief glint, and click echo rings swap the fast and slow timescales as they pass.",
+    "description": "Four-timescale temporal decomposition with a pointer-centred history lens and click echo rings. R=fast, G=medium, B=slow, and A=ultra-slow luminance. Each decay slider shapes an exponential window over its band of ages, slower bands are read spatially coarser (a temporal pyramid), onsets above the long-run baseline get a brief glint, and click echo rings swap the fast and slow timescales as they pass. A recursive ultra-slow band remembers where the scene was bright for a second or two after the ring forgets, and a faint complementary afterimage lingers where something bright has left.",
     "tags": [
       "temporal",
       "multiresolution",
@@ -1056,7 +1058,7 @@
     "id": "temporal-feedback-zoom-tracer",
     "name": "Temporal Feedback Zoom Tracer",
     "url": "shaders/temporal-feedback-zoom-tracer.wgsl",
-    "description": "Reads the most recent history frame through a slight affine warp (zoom + rotation) then blends with the current frame. The compounding warp generates infinite self-generating psychedelic zoom tunnels from any video content. Nested monitor bezels stream out of the zoom focus, and each feedback pass drifts the hue so the tunnel walks through the spectrum. The camera is not square to its monitor, so the tunnel leans and spirals with a slow hand-held sway (and toward the pointer), and its auto-exposure keeps the loop lit.",
+    "description": "Reads the most recent history frame through a slight affine warp (zoom + rotation) then blends with the current frame. The compounding warp generates infinite self-generating psychedelic zoom tunnels from any video content. Nested monitor bezels stream out of the zoom focus, and each feedback pass drifts the hue so the tunnel walks through the spectrum. The camera is not square to its monitor, so the tunnel leans and spirals with a slow hand-held sway (and toward the pointer), and its auto-exposure keeps the loop lit. The filmed monitor is a CRT whose phosphors linger, so bright strokes leave a brief warm afterglow, and a slow refresh hum bar rolls up the screen and stairsteps through the nested copies.",
     "tags": [
       "temporal",
       "feedback",
@@ -1113,7 +1115,7 @@
     "id": "temporal-frequency-decomposition",
     "name": "Temporal Frequency Decomposition",
     "url": "shaders/temporal-frequency-decomposition.wgsl",
-    "description": "Discrete temporal Fourier analysis across the 8-frame history ring. Static pixels cancel to near-zero; pixels flickering or oscillating near the target frequency glow brightly. Reveals hidden temporal rhythms in video content. The window-weighted mean is removed before the transform (DC-detrended), so still content never leaks into the glow; the cursor lens, click pings and the 8 per-region audio voices (real FFT bins) are kept. A spectral-purity gate keeps clean tones saturated while broadband motion fades pale, and each tone is tinted toward the colour channels that are actually oscillating. A second-harmonic coefficient cools the glow where the octave is strong, and the glow ticks white on the tone's zero crossing.",
+    "description": "Discrete temporal Fourier analysis across the 8-frame history ring. Static pixels cancel to near-zero; pixels flickering or oscillating near the target frequency glow brightly. Reveals hidden temporal rhythms in video content. The window-weighted mean is removed before the transform (DC-detrended), so still content never leaks into the glow; the cursor lens, click pings and the 8 per-region audio voices (real FFT bins) are kept. A spectral-purity gate keeps clean tones saturated while broadband motion fades pale, and each tone is tinted toward the colour channels that are actually oscillating. A second-harmonic coefficient cools the glow where the octave is strong, and the glow ticks white on the tone's zero crossing. Like an analyser's peak-hold, a pure tone's level is kept in last frame's output and sags away after it stops, and dark isochrone lines trace equal oscillation phase across the glow.",
     "tags": [
       "temporal",
       "frequency",
@@ -1414,7 +1416,7 @@
     "id": "temporal-rgb-ghost",
     "name": "Temporal RGB Ghost",
     "url": "shaders/temporal-rgb-ghost.wgsl",
-    "description": "Per-channel temporal displacement: R=current, G=N frames ago, B=M frames ago. Moving objects leave vivid rainbow comet tails as each color channel trails a different distance behind. Static areas appear normal. The blue trail now integrates every frame between the two delays into a continuous comet streak, displacement only shimmers where something moved, and the G delay glides between frames. Like a tube camera, bright highlights lag longer and leave stronger comets than dark objects, every ghost channel discharges back to the live picture so static areas stay untouched, and holding the pointer pulls the ghosts into register inside a lens at the cursor.",
+    "description": "Per-channel temporal displacement: R=current, G=N frames ago, B=M frames ago. Moving objects leave vivid rainbow comet tails as each color channel trails a different distance behind. Static areas appear normal. The blue trail now integrates every frame between the two delays into a continuous comet streak, displacement only shimmers where something moved, and the G delay glides between frames. Like a tube camera, bright highlights lag longer and leave stronger comets than dark objects, every ghost channel discharges back to the live picture so static areas stay untouched, and holding the pointer pulls the ghosts into register inside a lens at the cursor. A highlight held still for seconds burns into the tube target and leaves a dark imprint that recovers slowly after it moves away, and bright highlights carry the dark halo of an image-orthicon tube.",
     "tags": [
       "temporal",
       "ghost",
@@ -1471,7 +1473,7 @@
     "id": "temporal-slit-scan",
     "name": "Temporal Slit Scan",
     "url": "shaders/temporal-slit-scan.wgsl",
-    "description": "Classic slit-scan time-smear: each column (or row) samples a different point in the 8-frame history ring. One edge shows the current frame, the opposite edge shows 7 frames ago. Creates the flowing painterly time-smear of Radiohead's Street Spirit video on any motion.",
+    "description": "Classic slit-scan time-smear: each column (or row) samples a different point in the 8-frame history ring. One edge shows the current frame, the opposite edge shows 7 frames ago. Creates the flowing painterly time-smear of Radiohead's Street Spirit video on any motion. Moving highlights now drag long-exposure light trails that outlive the history ring, moving subjects split into Harris-shutter colour fringes, and every slit column keeps refreshing from the live frame so old columns no longer freeze or stay black.",
     "tags": [
       "temporal",
       "slit-scan",
@@ -1529,9 +1531,10 @@
     "id": "tone-histogram-apply",
     "name": "Tone Histogram (Pass 2: Apply)",
     "url": "shaders/tone-histogram-apply.wgsl",
-    "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor.",
+    "description": "Auto-grade driven by the frame's own luma histogram, built in-pass (workgroup atomics over a whole-frame sample grid): auto-exposure to Target Luma, a clip-limited CDF equalisation blend (rides Contrast), percentile-anchored levels (Reinhard white point at p95, post-curve p05..p95 contrast span, soft-rolled tails), saturation, and a peak-bin hue shift in Dynamic Hue Mode. Works standalone or after tone-histogram. Saturation and Dynamic Hue Mode are luma-held, so they change colour only and the mean brightness stays at Target Luma. Press and hold to spot-meter: histogram samples near the cursor count up to 16 times, so exposure, white point, contrast and equalisation meter that region, and a grey-world auto white balance (press-only, 65%) neutralises the cast of whatever is under the cursor. Exposure adapts like an eye rather than jumping: a cut to a bright scene blooms and settles in a fraction of a second, a cut to a dark one opens up over about half a second, and the brightest highlights roll toward neutral like a film shoulder instead of clipping to a hue.",
     "features": [
       "multi-pass-2",
+      "temporal",
       "histogram",
       "auto-exposure",
       "color-grade",
@@ -1592,12 +1595,13 @@
     "name": "Tone Histogram v2",
     "category": "post-processing",
     "url": "shaders/tone-histogram.wgsl",
-    "description": "Single-pass local adaptive histogram equalization with film-like tonal curves, split-tone shadows/highlights, grain texture, and depth-driven haze removal. Bass stretches histogram dynamically. Grain amplitude follows film density (midtone-peaked) and a Wallis local-brightness pull with an edge-aware regional mean settles dark/bright regions toward mid-grey as Stretch Amount rises; Haze Removal now removes far-field haze (airlight inversion) instead of adding it. Shoulder Strength is now a film shoulder that rolls highlights off (exponential knee, 0 = no shoulder) instead of a near-invisible lift, and the colour difference follows the local tone gain (hue-preserving) as Stretch Amount rises. Holding the pointer now dodges or burns the metered region in stops toward middle grey with a range-weighted feather (a printer's dodging card, not a flat brighten), and the adaptive stretch rolls into soft knees instead of clipping highlights and shadows flat.",
+    "description": "Single-pass local adaptive histogram equalization with film-like tonal curves, split-tone shadows/highlights, grain texture, and depth-driven haze removal. Bass stretches histogram dynamically. Grain amplitude follows film density (midtone-peaked) and a Wallis local-brightness pull with an edge-aware regional mean settles dark/bright regions toward mid-grey as Stretch Amount rises; Haze Removal now removes far-field haze (airlight inversion) instead of adding it. Shoulder Strength is now a film shoulder that rolls highlights off (exponential knee, 0 = no shoulder) instead of a near-invisible lift, and the colour difference follows the local tone gain (hue-preserving) as Stretch Amount rises. Holding the pointer now dodges or burns the metered region in stops toward middle grey with a range-weighted feather (a printer's dodging card, not a flat brighten), and the adaptive stretch rolls into soft knees instead of clipping highlights and shadows flat. The spot meter now has needle inertia, so moving the pointer to a new tone glides the stretch and dodge/burn there in about a quarter second, and bright highlights pick up a faint warm emulsion-halation fringe on their darker side.",
     "features": [
       "audio-reactive",
       "mouse-driven",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "tone",

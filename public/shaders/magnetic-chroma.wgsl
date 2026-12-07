@@ -3,9 +3,10 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29
-//  Ideas: per-channel RK2 field-line smear; compass hue (field angle → hue wheel); true N/S pole pair around the cursor; Lorentz gyration (R and B streamlines are rotated ±θ per RK2 step, opposite "charges" curl opposite ways, θ ∝ Chromatic); iron filings (jittered needle per cell, oriented by the same magnetic_field() at the needle centre); dipole flux lines (exact N→S field lines as iso-contours of the pole pair's stream function, flux pulses, R/B fringe ∝ Chromatic); colour-purity error (|B| of the same field mis-lands the three beams onto neighbouring channels in bands, amount ∝ Chromatic)
-//  A packing: raw field record (fieldStrength, influence, chromaticSep, alpha) — HEAD packing kept; C is not read
+//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29, 2026-12-07
+//  Ideas: per-channel RK2 field-line smear; compass hue (field angle → hue wheel); true N/S pole pair around the cursor; Lorentz gyration (R and B streamlines are rotated ±θ per RK2 step, opposite "charges" curl opposite ways, θ ∝ Chromatic); iron filings (jittered needle per cell, oriented by the same magnetic_field() at the needle centre); dipole flux lines (exact N→S field lines as iso-contours of the pole pair's stream function, flux pulses, R/B fringe ∝ Chromatic); colour-purity error (|B| of the same field mis-lands the three beams onto neighbouring channels in bands, amount ∝ Chromatic); remanent shadow-mask magnetisation (C read: the purity bands stay where the magnet was and degauss over about a second); Barkhausen crackle (domain-wall jumps spark on filing cells where the magnetisation is changing)
+//  A packing: raw field record (fieldStrength, influence, chromaticSep, tag) — r,g,b as HEAD; A.a = -30.51 - 0.49*clamp(S/4.2)
+//             = remanent purity shift S (band [-31.0, -30.51] = ours; writeTexture keeps the semantic alpha). C.a is read back as S.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -210,7 +211,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // sets the amount (0 = clean tube), Field Strength pushes the bands outwards.
   let bMag = length(vec2<f32>(fHere.x * aspect, fHere.y));
   let bLog = log2(1.0 + bMag * fieldStrength * 0.3);
-  let deflect = bLog / (1.0 + bLog * 0.24);
+  let deflectNow = bLog / (1.0 + bLog * 0.24);
+  // ── Idea 8 (2026-12-07): remanent shadow-mask magnetisation (THE READ). Take the magnet away from a
+  // colour tube and the blotches stay: the steel shadow mask keeps the magnetisation until the set
+  // degausses. Last frame's shift S is stored in A.a (band [-31.0, -30.51], written only here, so a
+  // zero C or another effect's picture reads as S = 0) at this same pixel — the mask does not move.
+  // S_rem = max(S_now, 0.95·S_prev): bounded (gain < 1, S clamped), a still magnet gives HEAD's
+  // picture, and where the magnet has left the bands fade over ~1 s (a gentle, finite degauss).
+  let prevTag = textureLoad(dataTextureC, clamp(vec2<i32>(global_id.xy), vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0).a;
+  let sPrev = select(0.0, (-30.51 - prevTag) / 0.49 * 4.2, prevTag <= -30.51 && prevTag >= -31.005);
+  let deflect = min(max(deflectNow, clamp(sPrev, 0.0, 4.2) * 0.95), 4.2);
   let purityW = clamp(u.zoom_params.z * 2.2, 0.0, 0.85) * smoothstep(0.15, 0.75, deflect);
   baseColor = mix(baseColor, purity_error(baseColor, deflect), purityW);
 
@@ -240,6 +250,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
              * smoothstep(0.12, 0.45, hPres);
   let filing = needle * clamp(influence * fieldStrength * 1.5 + highField * 0.6, 0.0, 1.0);
   baseColor = mix(baseColor, baseColor * 0.18 + vec3<f32>(0.02, 0.03, 0.05), filing * 0.75);
+
+  // ── Idea 9 (2026-12-07): Barkhausen crackle. Magnetisation does not change smoothly: domain walls
+  // stick and jump in avalanches (the clicks a pickup coil hears). Where the mask's magnetisation is
+  // changing this frame (|S_now − S_prev|, the same C read), a few filing cells, re-drawn every frame,
+  // flash as tiny sparks on the needle. Still magnet, empty or foreign history: no sparks.
+  let histOK = prevTag <= -30.51 && prevTag >= -31.005;
+  let dM = select(0.0, abs(deflectNow - sPrev), histOK);
+  let spark = step(0.93, fract(hLen * 91.7 + time * 37.0 + hPres * 13.1)) * needle;
+  baseColor = baseColor + vec3<f32>(1.0, 0.92, 0.75) * spark * smoothstep(0.02, 0.25, dM) * 0.7;
 
   // ── Idea 6: dipole flux lines. The field lines of the same N/S pair, exactly: for two opposite
   // point poles ψ = cos α_N − cos α_S (α measured from the pole axis) is constant along a line and
@@ -294,5 +313,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(fieldStrength, influence, chromaticSep, alpha));
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(fieldStrength, influence, chromaticSep, -30.51 - 0.49 * clamp(deflect / 4.2, 0.0, 1.0)));
 }

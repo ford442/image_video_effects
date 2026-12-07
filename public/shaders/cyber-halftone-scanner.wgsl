@@ -4,9 +4,9 @@
 //  Features: rotated screens, scanline, audio-reactive, plasma-tint,
 //            mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-02
-//  Ideas: AM circular cells on 15/75/0/45 screens; scanline hard-dot; interlaced field shear (§12.2B); lamp dropout (§12.2B)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-02, 2026-12-07
+//  Ideas: AM circular cells on 15/75/0/45 screens; scanline hard-dot; interlaced field shear (§12.2B); lamp dropout (§12.2B); latent drum charge; dot gain
+//  A packing: STATE (held beam excitation, clock = time mod 8 s, 0, tag -140.5); display RGBA in writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -28,6 +28,13 @@ fn amCell(uv: vec2<f32>, angle: f32, scale: f32) -> f32 {
     let st = (rot * uv) * scale;
     let cell = fract(st) - 0.5;
     return length(cell) * 1.41421356;
+}
+
+// ── Idea 6: dot gain — ink spreads into the paper, so mid-tone dots print larger than their
+// nominal area (Murray–Davies spread): zero at paper and at solid, largest at a 50 % dot.
+fn dotGain(t: f32) -> f32 {
+    let c = clamp(t, 0.0, 1.0);
+    return t + 0.06 * c * (1.0 - c);
 }
 
 // Small 1D value hash -> [0, 1), used to pick burst sweep directions.
@@ -101,6 +108,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mouseDist = distance(uv, mouse);
     let mouseBloom = (1.0 - smoothstep(0.0, 0.25, mouseDist)) * 0.15;
 
+    // ── Idea 5: latent drum charge — the scan head's photoconductor keeps its charge for a moment
+    // after the beam passes. A holds the raw beam excitation and a clock; history decays in real
+    // time (τ 0.3 s) and is accepted only with this shader's tag and dt ≤ 0.5 s. Only the deficit
+    // (held − now) draws: hard dots linger in the wake and a cyan phosphor glow is added after ACES.
+    // The beam excitation depends only on the row, so the state is per row: read column 0 of this row.
+    let beamNow = clamp(scanLive + scanGlitch + burstIntensity, 0.0, 1.0);
+    let prevC = textureLoad(dataTextureC, vec2<i32>(0, coord.y), 0);
+    let clk = time - floor(time / 8.0) * 8.0;
+    let dtC = fract((clk - prevC.g) / 8.0) * 8.0;
+    let validC = prevC.a > -141.0 && prevC.a <= -140.0 && dtC > 0.0 && dtC <= 0.5;
+    let heldPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.3), validC);
+    let beamHeld = max(beamNow, heldPrev);
+    let wake = beamHeld - beamNow;
+
     // Combined excitation feeding the halftone thresholds below.
     let boost = scanLive * 0.4 + scanGlitch * 0.3 + burstIntensity * 0.4 + mouseBloom;
 
@@ -119,10 +140,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let patB = amCell(sheared,  0.0,                dotScale);
     let patK = amCell(sheared, 45.0  * PI / 180.0, dotScale * 1.05);
 
-    let thrR0 = texR * brightness + boost;
-    let thrG0 = texG * brightness + boost;
-    let thrB0 = texB * brightness + boost;
-    let thrK0 = dot(vec3<f32>(texR, texG, texB), vec3<f32>(0.299, 0.587, 0.114)) * brightness + boost;
+    let thrR0 = dotGain(texR * brightness + boost);
+    let thrG0 = dotGain(texG * brightness + boost);
+    let thrB0 = dotGain(texB * brightness + boost);
+    let thrK0 = dotGain(dot(vec3<f32>(texR, texG, texB), vec3<f32>(0.299, 0.587, 0.114)) * brightness + boost);
 
     // ── Idea 2: lamp dropout — a missed scanline goes to paper with an exponential tail (§12.2B)
     let drop = step(0.972, hash11(floor(uv.y * 240.0) * 0.17 + floor(time * 5.0))) * exp(-uv.x * 2.4);
@@ -134,7 +155,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let thrK = thrK0 * openLamp;
 
     // Idea 2: scan hard-dot — under the scanline the AM threshold goes binary.
-    let hardAmt = clamp(scanLive + scanGlitch + burstIntensity * 0.5, 0.0, 1.0);
+    let hardAmt = clamp(scanLive + scanGlitch + burstIntensity * 0.5 + wake * 0.8, 0.0, 1.0);
     let softR = 1.0 - smoothstep(thrR - 0.07, thrR + 0.07, patR);
     let softG = 1.0 - smoothstep(thrG - 0.07, thrG + 0.07, patG);
     let softB = 1.0 - smoothstep(thrB - 0.07, thrB + 0.07, patB);
@@ -158,11 +179,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let scanTint = plasmaBuffer[palIdx].rgb;
     let tintAmt = scanLive * 0.4 + scanGlitch * 0.3 + burstIntensity * 0.4;
     let srcA = textureSampleLevel(readTexture, u_sampler, uv, 0.0).a;
-    let mapped = acesToneMap(halftone + scanTint * tintAmt);
-
     // Semantic alpha
     let coverage = (r + g + b) / 3.0;
     let alpha = clamp(coverage * 0.6 + scanIntensity * 0.3 + burstIntensity * 0.2 + srcA * 0.1, 0.0, 1.0);
+    // Idea 5 (display space): cyan phosphor wake on the inked dots behind the sweep.
+    let phos = wake * 0.32 * (0.35 + 0.65 * coverage);
+    let mapped = clamp(acesToneMap(halftone + scanTint * tintAmt) + vec3<f32>(0.25, 0.9, 1.0) * phos, vec3<f32>(0.0), vec3<f32>(1.0));
     let outCol = vec4<f32>(mapped, alpha);
 
     // Depth pass-through
@@ -170,5 +192,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     textureStore(writeTexture, coord, outCol);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outCol);
+    textureStore(dataTextureA, coord, vec4<f32>(beamHeld, clk, 0.0, -140.5));
 }

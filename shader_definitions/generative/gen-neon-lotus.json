@@ -11,7 +11,7 @@
     "abstract",
     "psychedelic"
   ],
-  "description": "A blooming neon lotus flower with layered petals unfolding in real-time. Bass swells the bloom, mids shift the chromatic glow, treble adds iridescent shimmer on each petal edge. Pointed petals carry apex-converging veins, cupped side shading with grazing-angle neon margins, and upper whorls overlap and shade the ones beneath.",
+  "description": "A blooming neon lotus flower with layered petals unfolding in real-time. Bass swells the bloom, mids shift the chromatic glow, treble adds iridescent shimmer on each petal edge. Pointed petals carry apex-converging veins, cupped side shading with grazing-angle neon margins, and upper whorls overlap and shade the ones beneath. Rolling water beads drag a brief glint wake when the flower is moved or pulsed, and the closed bud warms its receptacle with a slow thermogenic glow.",
   "workgroup_size": [
     16,
     16,
@@ -25,7 +25,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

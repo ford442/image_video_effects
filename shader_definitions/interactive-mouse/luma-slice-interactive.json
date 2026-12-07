@@ -2,7 +2,7 @@
   "id": "luma-slice-interactive",
   "name": "Luma Slice Interactive",
   "url": "shaders/luma-slice-interactive.wgsl",
-  "description": "Slices the image into torn-edged strips displaced by luminance and mouse position; moving strips smear along their slide, with palette RGB fringes and a mouse-down surge.",
+  "description": "Slices the image into torn-edged strips displaced by luminance and mouse position; moving strips smear along their slide, with palette RGB fringes and a mouse-down surge. Where the seam leak has shone, the film stays fogged warm and clears as the strips slide on, and each tear shows a thin white paper-fibre edge.",
   "params": [
     {
       "id": "intensity",
@@ -41,7 +41,8 @@
     "mouse-down-surge",
     "fbm-wobble",
     "palette-fringe",
-    "vignette-grain"
+    "vignette-grain",
+    "temporal"
   ],
   "tags": [
     "filter",

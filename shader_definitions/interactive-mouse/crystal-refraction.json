@@ -2,7 +2,7 @@
   "id": "crystal-refraction",
   "name": "Crystal Refraction",
   "url": "shaders/crystal-refraction.wgsl",
-  "description": "Interactive faceted crystal lens with a flat brilliant-cut table window in the centre, IOR-based chromatic dispersion, Fresnel reflection and thickness-dependent transmission. Facets throw spectral fire flashes that spill into their neighbours, a frosted girdle outlines the stone, and a click ignites the facets in sequence. The crown is cut into kite, star and upper-girdle facets, dark pavilion arrows show beneath it, and Crystal Thickness deepens the colour of the stone.",
+  "description": "Interactive faceted crystal lens with a flat brilliant-cut table window in the centre, IOR-based chromatic dispersion, Fresnel reflection and thickness-dependent transmission. Facets throw spectral fire flashes that spill into their neighbours, a frosted girdle outlines the stone, and a click ignites the facets in sequence. The crown is cut into kite, star and upper-girdle facets, dark pavilion arrows show beneath it, and Crystal Thickness deepens the colour of the stone. Pinpoint inclusions and a feather sit inside the stone, and the crown scintillates with tiny star glints wherever the picture beneath it is moving.",
   "params": [
     {
       "id": "facetScale",
@@ -45,7 +45,8 @@
     "physical-refraction",
     "audio-reactive",
     "audio-driven",
-    "advanced-alpha"
+    "advanced-alpha",
+    "temporal"
   ],
   "tags": [
     "crystal",

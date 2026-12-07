@@ -10,9 +10,10 @@
 //  The image is mapped onto a Poincaré disk. Mouse movement drives
 //  Möbius transformations that scroll the hyperbolic plane. Tiles
 //  become smaller and more numerous toward the disk boundary.
-//  Upgraded: 2026-10-27, 2026-11-22
-//  Ideas: horocycle rings; tile mortar; horocycle gutter; Cauchy split on Boundary Glow (§12.2F); conformal gutter (mortar of constant hyperbolic width, tapers to a hairline at the rim); Circle-Limit tile two-colouring (wedge x ring parity)
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-27, 2026-11-22, 2026-12-07
+//  Ideas: horocycle rings; tile mortar; horocycle gutter; Cauchy split on Boundary Glow (§12.2F); conformal gutter (mortar of constant hyperbolic width, tapers to a hairline at the rim); Circle-Limit tile two-colouring (wedge x ring parity); hyperbolic coasting (C read: the view point travels along the geodesic toward the pointer, real-time 0.3 s); tile vertex studs (where mortar seam meets ring gutter)
+//  A packing: A = navigation state, not colour: (disk view point y.xy, frame clock = time mod 8 s, tag -94.5), the same at every
+//             texel; C is read at texel (0,0). writeTexture = ACES display RGBA (unchanged); depth pass-through
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -92,6 +93,38 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     (mousePos.x - 0.5) * 1.8 * navigationSpeed,
     (mousePos.y - 0.5) * 1.8 * navigationSpeed
   );
+  // ── Idea 7: hyperbolic coasting (THE READ) ─────────────────────────
+  // Travel in the Poincare disk is along geodesics, not a teleport. HEAD jumped the view point to
+  // the pointer target every frame; it now coasts along the hyperbolic geodesic from last frame's
+  // point toward the target, closing 1 - exp(-dt / 0.3 s) of the remaining hyperbolic distance
+  // per frame, in REAL time (dt from the frame clock in A.z). The state is the same everywhere,
+  // so every texel reads texel (0,0). The glide runs on the disk-saturated point (|y| < 0.94,
+  // HEAD's saturation below), then the exact inverse saturation restores the raw point, so HEAD's
+  // bass nudge and saturation run unchanged and a settled view is HEAD. Zero / foreign C (tag
+  // outside (-95,-94]), a stale clock or a point off the disk starts at the target: no fade-in,
+  // nothing to latch; no colour is reused, so nothing can smear.
+  let yTarget = a * inverseSqrt(1.0 + dot(a, a) * 1.1317);
+  let navPrev = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clockNow = time - 8.0 * floor(time / 8.0);
+  let navDt = fract((time - navPrev.z) / 8.0) * 8.0;
+  let navOk = navPrev.w > -95.0 && navPrev.w <= -94.0 && navDt > 0.0 && navDt <= 0.5
+            && dot(navPrev.xy, navPrev.xy) < 0.9025;
+  var yNav = yTarget;
+  if (navOk) {
+    let wGeo = mobiusDisk(yTarget, navPrev.xy);            // target seen from the previous point
+    let wLen = length(wGeo);
+    if (wLen > 1e-5) {
+      let wc = min(wLen, 0.9999);
+      let dHyp = 0.5 * log((1.0 + wc) / (1.0 - wc));         // atanh |w|
+      let kGlide = 1.0 - exp(-navDt / 0.3);
+      let wStep = wGeo * (tanh(kGlide * dHyp) / wLen);
+      // inverse Mobius: z -> (z + p) / (1 + conj(p) z)
+      yNav = cDiv(wStep + navPrev.xy, vec2<f32>(1.0, 0.0) + cMul(cConj(navPrev.xy), wStep));
+    } else {
+      yNav = navPrev.xy;
+    }
+  }
+  a = yNav * inverseSqrt(max(1.0 - dot(yNav, yNav) * 1.1317, 1e-4));
   // Audio: the bass nudges the Mobius view point itself, so the whole tiling slides on the beat.
   a = a + vec2<f32>(cos(time * 0.37), sin(time * 0.49)) * bass * 0.12;
   // (z - a)/(1 - conj(a) z) is a disk automorphism only for |a| < 1; HEAD let |a| reach 1.08
@@ -113,7 +146,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let voidColor = vec3<f32>(0.01, 0.0, 0.02);
     let display = vec4<f32>(voidColor, 0.0);
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(display.rgb), display.a));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(yNav, clockNow, -94.5));
     let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(d, 0.0, 0.0, 0.0));
     return;
@@ -169,6 +202,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ring = fract(hDist * max(tileCount, 1.0) * 0.42);
   let ringSeam = smoothstep(0.07, 0.0, ring) + smoothstep(0.93, 1.0, ring);
   color = mix(color, color * 0.32, clamp(ringSeam, 0.0, 1.0) * 0.75);
+  // ── Idea 8: tile vertex studs ──────────────────────────────────────
+  // A tile vertex is where an angular mortar seam crosses a horocycle ring gutter. A small brass
+  // stud sits on each, sized in wedge/ring units by the conformal factor (1 - r^2) so it shrinks
+  // toward the rim with the mortar (the angular half-width already carries it; the ring gutter is
+  // a constant hyperbolic width). An ellipse in (seam, ring) units, 1.6x each gutter. No extra fetch.
+  let ringD = min(ring, 1.0 - ring);
+  let studQ = length(vec2<f32>(seamDist / max(gutterHalf * 1.6, 0.008), ringD / 0.11));
+  // The centre (hDist 0) is where every seam meets, not a tile vertex: studs start at the first ring.
+  let stud = (1.0 - smoothstep(0.55, 1.0, studQ)) * smoothstep(0.6, 0.9, hDist * max(tileCount, 1.0) * 0.42);
+  color = mix(color, vec3<f32>(0.95, 0.78, 0.45) * (0.75 + 0.5 * (1.0 - rr)), stud * 0.85);
   let horo = abs(sin(hDist * 6.0 - time * 1.1));
   color += vec3<f32>(0.25, 0.55, 1.0) * horo * 0.12 * (1.0 + treble * 1.5) * (1.0 - distFromOrigin);
 
@@ -202,7 +245,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(hDist / 3.0, 0.0, 1.0) * srcA;
   let display = vec4<f32>(mapped, alpha);
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(display.rgb), display.a));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), display);
+  // A carries the navigation state (Idea 7), not colour: nothing but this shader reads it.
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(yNav, clockNow, -94.5));
 
   // Depth passthrough
   let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

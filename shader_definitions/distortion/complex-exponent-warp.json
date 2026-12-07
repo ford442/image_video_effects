@@ -4,9 +4,8 @@
   "category": "distortion",
   "type": "compute",
   "url": "shaders/complex-exponent-warp.wgsl",
-  "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping. Both Riemann sheets crossfade together so the branch cut stays hidden; the conformal grid shades each tile as a phase portrait and the mirrored repeat shows bevelled joints. The gold Julia orbit-trap glow now leaves a slowly decaying phosphor between pulses, and the branch point at z = 0 shows as a dark iris with a warm rim that follows the exponent.",
+  "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping. Both Riemann sheets crossfade together so the branch cut stays hidden; the conformal grid shades each tile as a phase portrait and the mirrored repeat shows bevelled joints. The previous frame is read back through the same map, so a faint second iterate z^(w²) echoes in the picture and trails the moving exponent, and the phase-portrait colour wheel tints the picture around the branch point.",
   "features": [
-    "temporal",
     "mouse-driven",
     "audio-reactive",
     "complex-math",
@@ -14,7 +13,8 @@
     "depth-aware",
     "julia-orbit-trap",
     "sdf-cardioid",
-    "newton-fractal"
+    "newton-fractal",
+    "temporal"
   ],
   "tags": [
     "warp",

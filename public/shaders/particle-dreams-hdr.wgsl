@@ -5,9 +5,10 @@
 //  Complexity: Very High
 //  Chunks From: particle_dreams_alpha (layer accumulation, flow noise), alpha-hdr-bloom-chain (HDR bloom, ACES tone map)
 //  Created: 2026-04-18
-//  Upgraded: 2026-10-25, 2026-12-06
-//  Ideas: energy-conserving bloom (§12.2F); hollow vortex eye; layer parallax; pupil rim
-//  A packing: raw HDR rgb + exposure (C is not read)
+//  Upgraded: 2026-10-25, 2026-12-06, 2026-12-07
+//  Ideas: energy-conserving bloom (§12.2F); hollow vortex eye; layer parallax; pupil rim; dream motes; six-blade bloom; warp-streak afterglow; mote twinkle
+//  A packing: STATE (r = held tunnel highlight, display luma; g = frame clock, time mod 8 s; b = 0; a = tag -110.5,
+//             band (-111,-110]). C (previous A) is read by the warp-streak afterglow.
 // ═══════════════════════════════════════════════════════════════════
 //  Particle Dreams with HDR Bloom Chain
 //  Accumulates 5 depth-layered samples with flow noise and vortex
@@ -125,7 +126,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let neighbor = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
         let neighborMax = max(neighbor.r, max(neighbor.g, neighbor.b));
         let neighborExposure = max(0.0, neighborMax - 0.88);
-        let weight = exp(-f32(i % 4) * 0.5);
+        // ── Idea: six-blade bloom. The disc is the same 16 taps; a six-fold
+        // aperture weights them. Radius still sets the reach.
+        let blade = 0.72 + 0.28 * cos(angle * 6.0);
+        let weight = exp(-f32(i % 4) * 0.5) * blade;
         bloom += neighbor * neighborExposure * weight;
         bloomWeight += neighborExposure * weight;
     }
@@ -150,6 +154,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pupilDist = length(uv - zoom_center);
     let iris = smoothstep(0.03, 0.07, pupilDist) * (1.0 - smoothstep(0.07, 0.14, pupilDist));
     hdrColor = hdrColor + chromaticColor * iris * 0.45;
+    // ── Idea: dream motes. Specks ride the layer flow clock and stay out of the pupil.
+    let moteField = noise(uv * 42.0 + vec2<f32>(time * 0.15, -time * 0.11));
+    // ── Idea: mote twinkle. Each mote cell blinks on its own phase, like dust catching light.
+    let moteCell = floor(uv * 42.0 + vec2<f32>(time * 0.15, -time * 0.11));
+    let twinkle = 0.55 + 0.45 * sin(time * 3.1 + hash21(moteCell) * 6.2831853);
+    let mote = smoothstep(0.86, 0.96, moteField) * twinkle;
+    let pupilOpen = smoothstep(0.02, 0.09, pupilDist);
+    hdrColor = hdrColor + vec3<f32>(1.0, 0.94, 0.82) * mote * bloomIntensity * 0.55 * pupilOpen;
 
     // Mouse bloom boost
     let mouseDist = length(uv - mousePos);
@@ -190,9 +202,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let cover = clamp(totalWeight / 5.0, 0.0, 1.0);
     let alpha = clamp(0.12 + cover * 0.4 + bloomAmt * 0.32 + (1.0 - fog) * 0.22, 0.0, 1.0);
 
-    // Store raw HDR (C is not read). Display is the tone-mapped frame.
-    textureStore(dataTextureA, coord, vec4<f32>(max(hdrColor, vec3<f32>(0.0)), exposure));
-    textureStore(writeTexture, coord, vec4<f32>(ldrColor, alpha));
+    // ── Idea: warp-streak afterglow ──
+    // The five layers fly outward through the tunnel. The eye keeps the bright layer
+    // highlights a moment longer, so they stretch into radial warp streaks behind
+    // their own motion. A holds the highlight (display luma), not colour: only the
+    // deficit (held - now) is drawn, after ACES, so a still frame adds nothing.
+    let hlNow = max(dot(ldrColor, vec3<f32>(0.2126, 0.7152, 0.0722)) - 0.3, 0.0) * 1.4;
+    let prevA = textureLoad(dataTextureC, coord, 0);
+    let clockNow = time - floor(time / 8.0) * 8.0;
+    let dtHold = fract((clockNow - prevA.g) / 8.0) * 8.0;
+    let tagOk = prevA.a <= -110.0 && prevA.a > -111.0;
+    let holdOk = tagOk && dtHold <= 0.5;
+    let heldPrev = select(0.0, clamp(prevA.r, 0.0, 1.0) * exp(-dtHold / 0.18), holdOk);
+    let held = max(hlNow, heldPrev);
+    let streak = clamp(held - hlNow, 0.0, 1.0);
+    let streakCol = vec3<f32>(1.0, 0.9, 0.74) * streak;
+    let shown = min(ldrColor + streakCol * (vec3<f32>(1.0) - ldrColor) * 1.6, vec3<f32>(1.0));
+
+    // A = state (held highlight, clock, tag). Display is the tone-mapped frame.
+    textureStore(dataTextureA, coord, vec4<f32>(held, clockNow, 0.0, -110.5));
+    textureStore(writeTexture, coord, vec4<f32>(shown, alpha));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));

@@ -3,9 +3,10 @@
 //  Category: advanced-hybrid
 //  Features: kaleidoscope, morphological, erosion-dilation, mouse-driven, audio-reactive
 //  Complexity: Very High
-//  Upgraded: 2026-11-10, 2026-11-22
-//  Ideas: mirror-seam bevel along every reflecting edge; white top-hat detail re-injection; reflection loss per mirror bounce (fold-count material, §12.2E); Kramer-Bruckner toggle mapping from the tap luma extremes
-//  A packing: display RGB + top-hat luma in alpha (writeTexture); the same RGBA is stored to dataTextureA
+//  Upgraded: 2026-11-10, 2026-11-22, 2026-12-07
+//  Ideas: mirror-seam bevel along every reflecting edge; white top-hat detail re-injection; reflection loss per mirror bounce (fold-count material, §12.2E); Kramer-Bruckner toggle mapping from the tap luma extremes; mirror-seam glint trail (held seam glint in A, read back from C); bevel prism fringe
+//  A packing: writeTexture = ACES display RGB + top-hat luma in alpha. dataTextureA = STATE (held seam glint, clock = time mod 8 s,
+//             0, tag -124.5); read back from dataTextureC for the seam glint trail
 //  Chunks From: breathing-kaleidoscope, conv-morphological-erosion-dilation
 //  Created: 2026-04-18
 //  By: Agent CB-15 — Visual Effects & Distortion Enhancer
@@ -177,13 +178,40 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let seam = exp(-seamPx * 0.7) * smoothstep(0.005, 0.04, radius) * blend;
   finalRGB += (vec3<f32>(0.9, 0.95, 1.0) * 0.5 + centerSample.rgb * 0.5) * seam * 0.45 * (1.0 + treble * 1.2);
 
+  // ── Idea 3: bevel prism fringe ──────────────────────────────────────
+  // The bevelled glass edge of each mirror refracts like a thin prism: a blue fringe just inside the
+  // seam line and an amber one just outside it. Pixel distances from the seam, so the fringe keeps
+  // its width at every radius; it exists only with the mirrors (blend) and fades at the apex.
+  let apexFade = smoothstep(0.005, 0.04, radius) * blend;
+  let fringeIn = exp(-abs(seamPx - 1.6) * 1.1);
+  let fringeOut = exp(-abs(seamPx - 3.4) * 1.1);
+  finalRGB += (vec3<f32>(0.05, 0.12, 0.40) * fringeIn + vec3<f32>(0.40, 0.22, 0.02) * fringeOut) * apexFade;
+
   let topHatLuma = dot(topHat, vec3<f32>(0.299, 0.587, 0.114));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, clampedUV, 0.0).r;
 
+  // ── Idea 4: mirror-seam glint trail (reads the previous frame) ───────
+  // The seam bevel is a specular glint line. As the tube turns or the pointer drags the apex, the
+  // glint sweeps across the eye and leaves a short fading fan behind it. A holds the glint as state
+  // (held value, frame clock, tag); it decays in real time (tau 0.3 s) and only counts when C carries
+  // this shader's tag and is at most 0.5 s old, so a zero or foreign C adds nothing. Only the deficit
+  // (held minus now) is drawn, in display space after ACES, so the live seam is never doubled.
+  // The held profile is a wider halo of the seam (eye blur of a glint), so a fast sweep leaves a
+  // continuous fan rather than a comb of separate seam copies.
+  let glintNow = exp(-seamPx * 0.22) * smoothstep(0.005, 0.04, radius) * blend * (1.0 + treble * 1.2);
+  let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let clk = fract(time / 8.0) * 8.0;
+  let dtC = fract((clk - prevC.g) / 8.0) * 8.0;
+  let tagOk = prevC.a <= -124.0 && prevC.a > -125.0;
+  let histOk = tagOk && dtC <= 0.5;
+  let heldGlint = select(glintNow, max(glintNow, clamp(prevC.r, 0.0, 2.0) * exp(-dtC / 0.3)), histOk);
+  // Gated by the live mirror blend: the trail follows the moving glint, it does not outlive the mirrors.
+  let glintTrail = clamp(heldGlint - glintNow, 0.0, 1.0) * blend;
+
   let outRGBA = vec4<f32>(finalRGB, topHatLuma);
-  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(outRGBA.rgb), outRGBA.a));
-  // HEAD never wrote A although the header documents this packing; A = the same display RGBA.
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), outRGBA);
+  let display = acesToneMap(outRGBA.rgb) + vec3<f32>(0.80, 0.88, 1.0) * glintTrail * 0.4;
+  textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(clamp(display, vec3<f32>(0.0), vec3<f32>(1.0)), outRGBA.a));
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(heldGlint, clk, 0.0, -124.5));
   textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

@@ -2,11 +2,12 @@
   "id": "reality-tear",
   "name": "Reality Tear",
   "url": "shaders/reality-tear.wgsl",
-  "description": "Rips a hole in the image to reveal a static void underneath.",
+  "description": "Rips a hole in the image to reveal a static void underneath. The burn edge leaves an ember wake that cools from orange to dark red wherever the tear moves on, and a slower scorch trail browns the photo behind it before fading.",
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

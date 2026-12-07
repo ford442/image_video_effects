@@ -2,7 +2,7 @@
   "id": "impasto-swirl-bilateral",
   "name": "Impasto Swirl Bilateral",
   "url": "shaders/impasto-swirl-bilateral.wgsl",
-  "description": "Impasto Swirl Bilateral",
+  "description": "Impasto Swirl Bilateral. Raised dots that the swirl drags away slump and level out over a moment, leaving soft troughs, and the wet ink strokes glint on their light-facing flank.",
   "tags": [
     "bilateral-filter",
     "halftone-impasto",
@@ -13,7 +13,8 @@
     "bilateral-filter",
     "halftone-impasto",
     "edge-aware",
-    "hue-shift"
+    "hue-shift",
+    "temporal"
   ],
   "params": [
     {

@@ -1,17 +1,48 @@
 #!/usr/bin/env node
 /**
  * Fails when the working tree has changes after `npm ci && npm run build`.
- * prebuild regenerates committed files (shader aliases, search index, ...); if a
+ * prebuild regenerates committed files (search index, multipass registry, ...); if a
  * build changes them, the committed copies are stale — rebuild and commit them.
+ *
+ * Ignored: the bot-owned files in scripts/lib/botOwnedFiles.mjs (shader lists, alias maps,
+ * thumbnail coverage report) and README catalog-counts sections. A PR that adds a shader
+ * leaves those stale on purpose; regenerate-generated-files.yml rebuilds them on main.
  */
+import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { README_PATH, isBotOwned, showAt, stripReadmeCounts } from './lib/botOwnedFiles.mjs';
 
 const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' });
-const dirty = out.split('\n').filter(Boolean);
+const pathOf = (line) => {
+  const p = line.slice(3);
+  const arrow = p.indexOf(' -> ');
+  return (arrow >= 0 ? p.slice(arrow + 4) : p).replace(/^"|"$/g, '');
+};
+
+const ignored = [];
+const dirty = out.split('\n').filter(Boolean).filter((line) => {
+  const p = pathOf(line);
+  if (isBotOwned(p)) {
+    ignored.push(p);
+    return false;
+  }
+  if (p === README_PATH && fs.existsSync(README_PATH)) {
+    const committed = showAt('HEAD', README_PATH);
+    if (committed !== null && stripReadmeCounts(committed) === stripReadmeCounts(fs.readFileSync(README_PATH, 'utf8'))) {
+      ignored.push(`${README_PATH} (catalog-counts sections)`);
+      return false;
+    }
+  }
+  return true;
+});
+
+if (ignored.length) {
+  console.log(`verify:clean-tree: ignoring ${ignored.length} bot-owned generated file(s) (rebuilt on main after merge)`);
+}
 if (dirty.length > 0) {
   console.error('verify:clean-tree: the build left the working tree dirty:');
   for (const line of dirty) console.error(`  ${line}`);
-  console.error('Run `npm run build` locally and commit the regenerated files.');
+  console.error('Run `npm run build` locally and commit the regenerated files (then `npm run generated:restore`).');
   try {
     console.error(execFileSync('git', ['diff', '--stat'], { encoding: 'utf8' }));
   } catch {

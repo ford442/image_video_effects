@@ -5,6 +5,9 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main ]
+  # Lets this workflow run for GitHub's merge queue if the repo moves to an organization
+  # (merge queues are not offered for repositories owned by a personal account).
+  merge_group:
 
 permissions:
   contents: read
@@ -29,8 +32,10 @@ jobs:
       env:
         ONNXRUNTIME_NODE_INSTALL: "skip"
 
-    # Before anything below regenerates them: the committed registry, shader lists, alias
-    # maps, ShaderDefinition type and standalone validator must equal a fresh regeneration.
+    # Before anything below regenerates them: the committed multipass registry, ShaderDefinition
+    # type and standalone validator must equal a fresh regeneration. Shader lists and alias maps
+    # are bot-owned (scripts/lib/botOwnedFiles.mjs): PRs leave them stale, the next step rebuilds
+    # them for this run, and regenerate-generated-files.yml commits them on main after merge.
     - name: Verify generated files are committed
       run: npm run verify:generated-sync
 
@@ -382,6 +387,19 @@ jobs:
     
     - name: Run ESLint
       run: npm run lint
+
+    # Catalog lists, alias maps, README catalog counts and the thumbnail coverage report are
+    # rebuilt on main after each merge (regenerate-generated-files.yml). A PR that commits them
+    # conflicts with every other new-shader PR. Fix: npm run generated:restore
+    - name: Keep bot-owned generated files out of the PR
+      if: github.event_name == 'pull_request'
+      run: node scripts/check-pr-generated-files.mjs --base "origin/${{ github.base_ref }}"
+
+    - name: Shader plan queue is valid (shader_plans/queue.json)
+      run: node scripts/queue.mjs validate
+
+    - name: Queue claim and generated-file tooling tests
+      run: node --test scripts/queue.test.mjs scripts/botOwnedFiles.test.mjs
     
     - name: Generate shader lists
       run: node scripts/generate_shader_lists.js

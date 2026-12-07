@@ -5,7 +5,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-chromatic-circuit.wgsl",
-    "description": "Opal-circuit style hex-grid trace edges, radial pulse glow, and chromatic aberration are layered over the input image while preserving alpha. Live nodes carry drilled via pads that grow with the number of traces landing on them, and each trace is lit as a raised copper ridge under solder mask. Every trace is a directed net whose packet runs from its driver pad to its receiver pad, which flashes on arrival; the open board between nets is flooded with a faint ground pour that keeps its clearance from every trace and pad, and some nets pass through a small soldered chip capacitor.",
+    "description": "Opal-circuit style hex-grid trace edges, radial pulse glow, and chromatic aberration are layered over the input image while preserving alpha. Live nodes carry drilled via pads that grow with the number of traces landing on them, and each trace is lit as a raised copper ridge under solder mask. Every trace is a directed net whose packet runs from its driver pad to its receiver pad, which flashes on arrival; the open board between nets is flooded with a faint ground pour that keeps its clearance from every trace and pad, and some nets pass through a small soldered chip capacitor. Behind each packet the charged line bleeds off as a fading glow, and ground vias are tied into the pour by thermal-relief spokes.",
     "features": [
       "hybrid",
       "hex-grid",
@@ -17,7 +17,8 @@
       "depth-aware",
       "randomization-safe",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "hybrid",
@@ -242,7 +243,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-kaleidoscope-pulse.wgsl",
-    "description": "Mirrors the input image into FBM-domain-warped kaleidoscope segments, adds an ACES-tonemapped radial pulse, and writes semantic alpha encoding pulse energy and depth. Mirror-bounce material: each reflection tints/dims the wedge and a hairline groove marks the mirror joints (strength rides Effect Mix); the object cell slowly twists with radius at the pulse speed; wedge count is now a whole number so the mirrors close without a seam.",
+    "description": "Mirrors the input image into FBM-domain-warped kaleidoscope segments, adds an ACES-tonemapped radial pulse, and writes semantic alpha encoding pulse energy and depth. Mirror-bounce material: each reflection tints/dims the wedge and a hairline groove marks the mirror joints (strength rides Effect Mix); the object cell slowly twists with radius at the pulse speed; wedge count is now a whole number so the mirrors close without a seam. Each pulse now leaves a fading wake glow in the glass behind it, and the passing ring bends the wedge picture like a lens ripple.",
     "features": [
       "hybrid",
       "kaleidoscope",
@@ -253,7 +254,8 @@
       "randomization-safe",
       "sdf-primitives",
       "strange-attractor",
-      "chromatic-split"
+      "chromatic-split",
+      "temporal"
     ],
     "tags": [
       "hybrid",
@@ -562,7 +564,7 @@
     "id": "hybrid-chromatic-liquid",
     "name": "Hybrid Chromatic Liquid",
     "url": "shaders/hybrid-chromatic-liquid.wgsl",
-    "description": "Fluid-like distortion with RGB channel separation flowing along a noise-generated flow field. The split follows the liquid surface slope (steep ripples disperse hard along the gradient) and the rippled surface carries a normal-driven Fresnel rim and specular glint. Bass swells the liquid; the cursor pulls and rings it.",
+    "description": "Fluid-like distortion with RGB channel separation flowing along a noise-generated flow field. The split follows the liquid surface slope (steep ripples disperse hard along the gradient) and the rippled surface carries a normal-driven Fresnel rim and specular glint. Bass swells the liquid; the cursor pulls and rings it. A moving cursor leaves a ringing wake whose ripples run back along its trail, with churned foam right behind it.",
     "features": [
       "mouse-driven",
       "hybrid",
@@ -572,7 +574,8 @@
       "fresnel",
       "randomization-safe",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -993,7 +996,7 @@
     "id": "hybrid-sdf-plasma",
     "name": "Hybrid SDF Plasma Field",
     "url": "shaders/hybrid-sdf-plasma.wgsl",
-    "description": "Sobel ink outlines and a 45-degree halftone screen over a posterized photo, with paper-tooth ink and a pointer spotlight. Updated 2026-11-22: the black key plate (outlines and dots) now prints slightly off the colour plate, dots get a denser ink rim, and posterize spans the full range so highlights reach paper white. Updated 2026-12-06: dots slur into short ovals along the paper-feed direction (bass shakes the press harder) and the key plate prints lighter just below heavy dark areas, like press ghosting (mid deepens it). A fainter second hit of each dot sits down the feed, and wet highlights pick up static scum. Paper grain no longer crawls with uptime.",
+    "description": "Sobel ink outlines and a 45-degree halftone screen over a posterized photo, with paper-tooth ink and a pointer spotlight. Updated 2026-11-22: the black key plate (outlines and dots) now prints slightly off the colour plate, dots get a denser ink rim, and posterize spans the full range so highlights reach paper white. Updated 2026-12-06: dots slur into short ovals along the paper-feed direction (bass shakes the press harder) and the key plate prints lighter just below heavy dark areas, like press ghosting (mid deepens it). A fainter second hit of each dot sits down the feed, and wet highlights pick up static scum. Paper grain no longer crawls with uptime. Updated 2026-12-07: when the picture moves, the press rollers still carry the last sheet's ink and print a faint ghost of it for a moment, and the ink-fountain keys leave faint density bands down the sheet.",
     "features": [
       "hybrid",
       "ink-edge",
@@ -1005,7 +1008,8 @@
       "press-slur",
       "ghosting",
       "audio-reactive",
-      "randomization-safe"
+      "randomization-safe",
+      "temporal"
     ],
     "params": [
       {

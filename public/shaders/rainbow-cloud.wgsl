@@ -5,9 +5,10 @@
 //  Complexity: Very High
 //  Chunks From: rainbow-cloud, volumetric-raymarch, aces-tonemap
 //  Created: 2026-05-31
-//  Upgraded: 2026-05-31, 2026-11-15
-//  Ideas: Henyey-Greenstein forward lobe from a per-pixel view angle (§12.2F); Beer-Powder self-shadow from the slices between sample and sun (back-to-front march); corona irisation fringes around the sun
-//  A packing: unchanged 4-field param pack (cloudDensity, iridescence, depthFactor, alpha) in A - nothing reads it back as C; ACES on writeTexture only
+//  Upgraded: 2026-05-31, 2026-11-15, 2026-12-07
+//  Ideas: Henyey-Greenstein forward lobe from a per-pixel view angle (§12.2F); Beer-Powder self-shadow from the slices between sample and sun (back-to-front march); corona irisation fringes around the sun; fallstreak-hole refill (pointer-cleared channel re-condenses, held in C); virga plume in the fresh hole
+//  A packing: STATE (held punch, frame clock = time mod 8 s, 0, tag -136.5 in band (-137,-136]) - read back as C by Idea 4
+//             (validity: tag in band and dt <= 0.5 s); writeTexture keeps the ACES display colour and HEAD's alpha
 //  Rescue: HEAD's optical depth (threshold 0.35 vs a field that peaks near 0.4, gain 2.5 over 10 slices of 0.1) left the veil invisible at every slider position
 //  Rescue: bass turbulence scaled the absolute cloud coordinate (drift included), so each beat re-randomised the field by an amount that grew with uptime; it now swells about the screen centre (identical at bass=0)
 // ═══════════════════════════════════════════════════════════════════
@@ -87,6 +88,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Mouse scatters cloud particles
   let mouseScatter = 1.0 - smoothstep(0.0, 0.5, length(uv - mouse));
 
+  // ── Idea 4: fallstreak-hole refill (C read) ──
+  // The pointer punches through the veil; where it has passed, the droplets froze and fell out,
+  // leaving a clear channel that re-condenses over ~0.6 s. Held punch lives in A.r with a frame
+  // clock in A.g; only the deficit (held - now) thins the cloud, so a still pointer = HEAD.
+  let punchNow = 1.0 - smoothstep(0.04, 0.2, length((uv - mouse) * vec2(aspect, 1.0)));
+  let prevC = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+  let clk = time - floor(time / 8.0) * 8.0;
+  let dtC = fract((clk - prevC.g) / 8.0) * 8.0;
+  let validC = prevC.a <= -136.0 && prevC.a > -137.0 && dtC <= 0.5;
+  let heldPunch = select(punchNow, max(punchNow, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.6)), validC);
+  let hole = clamp(heldPunch - punchNow, 0.0, 1.0);
+  let thinning = 1.0 - 0.85 * smoothstep(0.0, 0.6, hole);
+
   // ── Idea 1: Henyey-Greenstein forward lobe, per-pixel view angle (§12.2F) ──
   // HEAD's cosTheta = dot(rd, lightDir) used the CONSTANT orthographic rd, so its
   // "Mie phase" was one number for the whole frame. Sampling stays orthographic
@@ -130,7 +144,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Cloud density with soft edges.
     // Rescue: HEAD used max(d-0.35,0)*2.5 on a field that peaks near 0.4, so the optical depth over the
     // whole 10-slice march was ~0.01. Same shape, re-centred on the field's real range.
-    let density = max(d - 0.13, 0.0) * 12.0;
+    let density = max(d - 0.13, 0.0) * 12.0 * thinning;
 
     let lightAtten = exp(-density * 3.0);
     let sunT = exp(-tauBehind * 0.9);                       // sunlight surviving the deeper slices
@@ -160,6 +174,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   var color = radiance;
 
+  // ── Idea 5: virga plume in the fresh hole ──
+  // Fallstreak holes trail ice-crystal virga: faint, sun-lit fall streaks that hang in the
+  // newest part of the hole and slide downward as they fall. Only where the hole is fresh.
+  if (hole > 0.02) {
+    let fresh = smoothstep(0.25, 0.9, hole);
+    // Sparse, wavy filaments: only some crystal columns carry a streak, each with its own brightness.
+    let colX = uv.x * aspect * 34.0 + 1.3 * sin(uv.y * 5.0 - time * 0.9);
+    let colId = floor(colX);
+    let rnd = hash12(vec2(colId, 7.0));
+    let fx = (fract(colX) - 0.5) / 0.14;
+    let streak = exp(-fx * fx) * step(0.5, rnd) * (0.5 + rnd);
+    let fall = 0.55 + 0.45 * sin(uv.y * 16.0 + time * 3.5 + rnd * 6.28318);
+    color = color + vec3(0.92, 0.96, 1.0) * streak * fall * fresh * (0.25 + 0.2 * hg) * 0.45;
+  }
+
   // Atmospheric perspective
   let atmFog = vec3(0.15, 0.18, 0.25) * (1.0 - depthFactor);
   color = mix(color, atmFog, 0.15);
@@ -172,5 +201,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4(color, alpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4(cloudDensity, iridescence, depthFactor, alpha));
+  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4(heldPunch, clk, 0.0, -136.5));
 }

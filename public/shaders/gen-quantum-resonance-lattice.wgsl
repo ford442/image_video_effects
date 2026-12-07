@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29
-//  Ideas: resonant band-splitting halos around octahedral nodes; nodal-plane standing-wave sheets; probability wave interference; Planck-scale lattice dislocation; node probability cloud (step-weighted distance-field glow, closest-approach tint); lattice phonon (simple-cubic dispersion ω²=4ω₀²Σsin²(κ/2) breathing the node radii); face eigenstates (Lamé equilateral-triangle modes, two-level quantum beats); persistent edge currents circulating the three square loops of each node
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-10-10, 2026-11-08, 2026-11-29, 2026-12-07
+//  Ideas: resonant band-splitting halos around octahedral nodes; nodal-plane standing-wave sheets; probability wave interference; Planck-scale lattice dislocation; node probability cloud (step-weighted distance-field glow, closest-approach tint); lattice phonon (simple-cubic dispersion ω²=4ω₀²Σsin²(κ/2) breathing the node radii); face eigenstates (Lamé equilateral-triangle modes, two-level quantum beats); persistent edge currents circulating the three square loops of each node; spontaneous-emission flashes (nodes now and then decay radiatively); radiative-decay afterglow (C read, looming-reprojected, per-channel lag)
+//  A packing: ACES display RGBA in A; C read back as display colour (radiative-decay afterglow)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -306,6 +306,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let wire = 1.0 - smoothstep(0.012, 0.045 + t * 0.002, edgeD);
             channelCol += wire * (0.06 + 0.95 * packet) * mix(ambientCol[c], 1.0, 0.45) * near;
 
+            // ── Idea 9: spontaneous-emission flashes — an excited node now and then decays
+            // radiatively: once per 5–9 s (hashed per node) its faces flare toward white-hot in
+            // its own hue — fast rise (0.06 s), exponential decay (~0.45 s). One node at a time
+            // (local), stateless; bass brightens the photon burst.
+            let hN = fract(sin(dot(cell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+            let period = 5.0 + 4.0 * hN;
+            let since = fract(u.config.x / period + hN * 7.31) * period;
+            let flash = smoothstep(0.0, 0.06, since) * exp(-max(since - 0.06, 0.0) * 2.2);
+            channelCol += flash * mix(ambientCol[c], 1.0, 0.6) * (0.9 + 0.8 * bass) * (1.0 - smoothstep(14.0, 30.0, t));
+
             // Distance fog
             channelCol = mix(channelCol, 0.0, smoothstep(20.0, 60.0, t));
         }
@@ -325,6 +335,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += vec3<f32>(0.35, 0.75, 1.0) * sheetGlow * 0.015;
 
     col = acesToneMap(col * (1.05 + bass * 0.15));
+
+    // ── Idea 10: radiative-decay afterglow (THE READ, §12.9 I per-channel lag) ──
+    // Light a node emits does not stop at once. Last frame's picture (A = ACES display, so C is
+    // display colour) is read where this hit point sat in last frame's camera: the camera only moved
+    // +z by Travel Speed·5/60 (60 fps assumed), so uvPrev = rel.xy / (rel.z + dz) — clamped in-bounds.
+    // It is held ×(0.86, 0.80, 0.70) per frame with max(): red (the lower-energy, longer-lived line)
+    // lingers, blue decays first, so flashes and edge-current packets leave cooling tails as they loom
+    // past. Only on hits, only bright history, and a lead gate drops history far brighter than this
+    // frame (another effect left in C after a slot switch). Zero C adds nothing; gain < 1 → bounded.
+    if (depth < 60.0) {
+        let rel = rd * depth;
+        let dz = camSpeed / 60.0;
+        let uvPrev = rel.xy / max(rel.z + dz, 1e-3);
+        let pc = clamp(vec2<i32>(floor(uvPrev * res.y + 0.5 * res)), vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1));
+        let prevC = textureLoad(dataTextureC, pc, 0).rgb;
+        let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let held = prevC * vec3<f32>(0.86, 0.80, 0.70);
+        let bright = smoothstep(0.25, 0.5, dot(prevC, lw));
+        let lead = dot(held - col, lw);
+        col = max(col, mix(col, held, bright * (1.0 - smoothstep(0.25, 0.45, lead))));
+    }
     let alpha = clamp(0.15 + dot(col, vec3<f32>(0.2126, 0.7152, 0.0722)) * 0.8 + sheetGlow * 0.01, 0.0, 0.98);
 
     // Output

@@ -6,15 +6,18 @@
 //  Chunks From: neural-raymarcher.wgsl, conv-gabor-texture-analyzer.wgsl
 //  Created: 2026-04-18
 //  By: Agent CB-3 — Convolution Post-Processor
-//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-28
+//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-28, 2026-12-07
 //  Ideas: quadrature Gabor energy (V1 complex cell); cross-orientation
 //         divisive normalization of the palette weights; Gabor phase colouring
 //         (odd/even polarity shifts the palette); iso-orientation surround suppression
 //         (texture pop-out: the same bank pooled over a 2.5x wider patch quiets uniform texture);
 //         contour spike trains (the dominant orientation sends short palette-tinted pulses along
 //         coherent lines, rate-coded by energy, so edges act as axons); junction somata (high energy with low
-//         orientation coherence — corners, crossings, blobs — lights an end-stopped cell body)
-//  A packing: A unused (C never read)
+//         orientation coherence — corners, crossings, blobs — lights an end-stopped cell body);
+//         axonal calcium tail (each spike leaves a decaying indicator trace on its contour, held in A.a → C);
+//         integrate-and-fire somata (junction cell bodies flash when incoming calcium reaches them, 4 C taps)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(calcium trace) − 1e-4. C.a < 0 is the
+//             validity sentinel (zero C / another effect's C read as no trace). writeTexture alpha unchanged.
 //  Rescue (2026-11-22): the even (cosine) kernel was not zero-mean, so every orientation channel responded
 //          to plain brightness (a flat source gave alpha = 1 and a brightness-dependent colour) — the
 //          kernel mean is now subtracted on the same taps; the four-orientation bank shares one 9x9 pass
@@ -109,6 +112,15 @@ const ZERO_MEAN: f32 = 1.0;
 const SURROUND_SCALE: f32 = 2.5; // tap spacing of the Idea 4 surround bank
 const IDEA_5: f32 = 1.0;
 const IDEA_6: f32 = 1.0;
+const IDEA_7: f32 = 1.0;
+const IDEA_8: f32 = 1.0;
+const CA_DECAY: f32 = 0.85; // per-frame calcium decay (frame-rate dependent by construction)
+
+// Calcium trace stored by this shader in A.a as a negative number; anything else (zero C on the first
+// frame, another effect's alpha after a slot switch) is not our trace and reads as 0.
+fn calciumOf(a: f32) -> f32 {
+  return select(0.0, clamp(-a, 0.0, 1.0), a < 0.0);
+}
 struct GaborBank { even: vec4<f32>, odd: vec4<f32> };
 
 fn gaborBank(uv: vec2<f32>, theta0: f32, freq: f32, sigma: f32, pixelSize: vec2<f32>) -> GaborBank {
@@ -335,6 +347,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   neuralColor = mix(neuralColor, spikeTint * 0.75 + vec3<f32>(0.06),
                     clamp(spike * (1.0 + 0.5 * audio.z) * activationVis * 1.5 * IDEA_5, 0.0, 0.75));
 
+  // ── Idea 7: axonal calcium tail (THE READ). A spike is followed by a slow calcium transient: the
+  // indicator stays lit behind each dash and decays over ~10 frames, so a pulse reads as a comet
+  // travelling down its axon. Trace = max(spike now, k·trace last frame), the previous trace read
+  // exactly from C.a at this texel. It only survives on conducting contours (same coherence·drive gate
+  // as the spike), so the photo is never blended with history and a still image stays sharp.
+  let pix = vec2<i32>(global_id.xy);
+  let maxPix = vec2<i32>(resolution) - vec2<i32>(1);
+  let prevCa = calciumOf(textureLoad(dataTextureC, pix, 0).a);
+  let conduct = drive * smoothstep(0.26, 0.55, coherence);
+  let calcium = max(spike * IDEA_7, CA_DECAY * prevCa * conduct * IDEA_7);
+  let caTail = max(calcium - spike, 0.0);
+  let caTint = mix(spikeTint, vec3<f32>(0.30, 0.95, 0.70), 0.4) * 0.8;
+  neuralColor = mix(neuralColor, caTint, clamp(caTail * (1.0 + 0.5 * audio.z) * activationVis * 1.2, 0.0, 0.45));
+
   // ── Idea 6: junction somata (end-stopped cells). A straight contour is coherent; a corner,
   // line end or blob drives several orientations at once, and a cell body fires there.
   let junction = smoothstep(2.0, 7.0, sqrt(eSum)) * (1.0 - smoothstep(0.2, 0.5, coherence));
@@ -342,11 +368,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   neuralColor = mix(neuralColor, vec3<f32>(1.25, 0.8, 0.35),
                     clamp(junction * somaBeat * (1.0 + 0.5 * audio.x) * activationVis * 1.4 * IDEA_6, 0.0, 1.0));
 
+  // ── Idea 8: integrate-and-fire somata. A cell body sums the calcium arriving on its contours: four
+  // exact C taps 5 px out (clamped in-bounds) average the incoming trace, and a junction soma flashes
+  // when a spike tail reaches it. Bounded (trace ≤ 1), zero when C holds no trace of ours.
+  let tapO = 5;
+  let inflow = 0.25 * (calciumOf(textureLoad(dataTextureC, clamp(pix + vec2<i32>(tapO, 0), vec2<i32>(0), maxPix), 0).a)
+                     + calciumOf(textureLoad(dataTextureC, clamp(pix - vec2<i32>(tapO, 0), vec2<i32>(0), maxPix), 0).a)
+                     + calciumOf(textureLoad(dataTextureC, clamp(pix + vec2<i32>(0, tapO), vec2<i32>(0), maxPix), 0).a)
+                     + calciumOf(textureLoad(dataTextureC, clamp(pix - vec2<i32>(0, tapO), vec2<i32>(0), maxPix), 0).a));
+  let fire = smoothstep(2.0, 7.0, sqrt(eSum)) * (1.0 - smoothstep(0.2, 0.5, coherence)) * smoothstep(0.05, 0.3, inflow);
+  neuralColor = neuralColor + vec3<f32>(1.3, 0.85, 0.4) * fire * (1.0 + 0.5 * audio.x) * activationVis * 1.2 * IDEA_8;
+
   // Dominant orientation magnitude for alpha
   let dominantOrientation = max(max(abs(r0), abs(r45)), max(abs(r90), abs(r135))) / gaborScale;
 
   let displayColor = aces_tonemap(clamp(neuralColor, vec3<f32>(0.0), vec3<f32>(4.0)));
 
   textureStore(writeTexture, global_id.xy, vec4<f32>(displayColor, clamp(dominantOrientation, 0.0, 1.0)));
+  // A: display RGB + the calcium trace as a negative sentinel in alpha (read back by Ideas 7–8 next frame).
+  textureStore(dataTextureA, pix, vec4<f32>(displayColor, -calcium - 1e-4));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
 }

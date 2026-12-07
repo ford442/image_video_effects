@@ -1,12 +1,12 @@
 # Shader catalog hygiene audit
 
-Generated: 2026-11-04T09:54:21.171823+00:00
+Generated: 2026-12-07T08:34:20.078412+00:00
 
 ## Definition → WGSL
 
 | Classification | Count |
 |----------------|------:|
-| `local` | 1414 |
+| `local` | 1432 |
 | `storage-only` | 0 |
 | `allowlisted` | 0 |
 | `likely-broken` | 0 |
@@ -16,10 +16,10 @@ Generated: 2026-11-04T09:54:21.171823+00:00
 
 | Classification | Count |
 |----------------|------:|
-| `cataloged` | 1415 |
-| `template-prefix` | 7 |
+| `cataloged` | 1433 |
+| `template-prefix` | 8 |
 | `subgroup-variant` | 0 |
-| `multipass-secondary` | 28 |
+| `multipass-secondary` | 35 |
 | `orphan` | 2 |
 
 **only_def** (defs without WGSL): 0

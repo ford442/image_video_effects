@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, voronoi, shatter, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-31, 2026-12-06
-//  Ideas: crown-glass bow (§12.2B); dark lead with inner rim; age patina; facet relief; bottle-green thick edge
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-31, 2026-12-06, 2026-12-07
+//  Ideas: crown-glass bow (§12.2B); dark lead with inner rim; age patina; facet relief; bottle-green thick edge; pontil bullseye; reamy streaks; ghost came; hot solder
+//  A packing: STATE (r = held lead coverage, g = clock time mod 8 s, b = solder heat, a = tag -121.5); writeTexture = ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -129,6 +129,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color = mix(color, color * vec3<f32>(0.05, 0.06, 0.08), lead * glassOpacity);
   color = color + vec3<f32>(0.9, 0.95, 1.0) * rim * glassOpacity * 1.6;
 
+  // ── Idea 8: ghost came ──────────────────────────────────────────
+  // C holds last frame's STATE (see A packing). When a click re-cuts
+  // the panes, the old lead does not vanish in one frame: the held
+  // coverage relaxes in real time and only its deficit is drawn.
+  // Lead depends on the clicks alone, so a still tessellation draws nothing.
+  let prevS = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+  let dtS = fract((time - prevS.g) / 8.0) * 8.0;
+  let validS = prevS.a > -122.0 && prevS.a <= -121.0 && dtS <= 0.5;
+  let prevLead = clamp(prevS.r, 0.0, 1.0);
+  let heldLead = select(lead, prevLead * exp(-dtS / 0.35), validS);
+  let cameMem = max(lead, heldLead);
+  let ghost = cameMem - lead;
+  color = mix(color, color * vec3<f32>(0.05, 0.06, 0.08), ghost * glassOpacity);
+
+  // ── Idea 9: hot solder ──────────────────────────────────────────
+  // The other edge of the same read: a seam that just appeared is
+  // fresh solder. Its heat is held and cools from amber to dull red.
+  let newSeam = select(0.0, max(lead - prevLead, 0.0), validS);
+  let heat = max(newSeam, select(0.0, clamp(prevS.b, 0.0, 1.0) * exp(-dtS / 0.5), validS));
+  let solderCol = mix(vec3<f32>(0.7, 0.08, 0.02), vec3<f32>(1.0, 0.55, 0.18), heat);
+  color = color + solderCol * heat * lead * 1.3;
+
   // ── Idea 3: age patina ──────────────────────────────────────────
   // A pane that came from a real click dulls as it ages. No click
   // (cellTime == 0) does not patina the whole frame.
@@ -153,6 +175,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let thick = smoothstep(edgeThickness * 7.0, edgeThickness * 1.5, distToEdge) * (1.0 - lead);
   color = mix(color, color * vec3<f32>(0.55, 0.78, 0.5), thick * shatterStrength * 0.7);
 
+  // ── Idea: pontil bullseye. The punty left a thicker green disc at the pane centre.
+  let bull = exp(-distToCenter * distToCenter / 0.0012) * shatterStrength;
+  color = mix(color, color * vec3<f32>(0.42, 0.58, 0.4), bull * 0.7);
+
+  // ── Idea: reamy streaks. Wavy lines in the glass, not in the sampled photo.
+  let ream = sin(dot((uv - cellCenter) * vec2<f32>(aspect, 1.0), vec2<f32>(16.0, 2.4)) + cellIndex * 2.0);
+  let reamy = smoothstep(0.55, 0.95, ream) * glassOpacity * (1.0 - lead);
+  color = color + vec3<f32>(0.55, 0.75, 0.6) * reamy * 0.18;
+
   // Mouse proximity brightens cells
   let mouseDist = length((uv - mousePos) * vec2<f32>(aspect, 1.0));
   let mouseGlow = exp(-mouseDist * mouseDist * 50.0) * 0.3;
@@ -164,7 +195,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let outCol = vec4<f32>(outRgb, alpha);
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), outCol);
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(cameMem, fract(time / 8.0) * 8.0, heat, -121.5));
 
   // Depth passthrough
   let d = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;

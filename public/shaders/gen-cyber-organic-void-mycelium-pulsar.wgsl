@@ -8,14 +8,13 @@
 //         Fresnel-Schlick obsidian sheen (§12.2F); Rayleigh-weighted subspace fog (§12.2F);
 //         pulsar dipole beams sweeping from every junction node; action-potential wavefront firing the lattice cell by cell;
 //         septal plates with an open pore; spore-fall columns under each node;
-//         cytoplasmic streaming (bright sap beads travelling along each hypha);
-//         electroplaque phosphor wake (C read: cyan beam/ring light holds and decays as the beams sweep)
+//         pulsar sweep phosphor (C held per-channel, §12.9I per-channel lag); Spitzenkörper tip glow on the root fans
 //  HEAD fixes: y-down uv (upside-down camera), held-mouse rd rotation read updated components and
 //         dropped the lookAt basis; obsidian ambient so the lattice is visible; camera was on a
 //         domain-repetition seam (1px glitch line along the centre row)
 //  HEAD fixes (2026-11-29): node bioluminescence and spore bloom never ran (the material test was
 //         false on every pixel); rays that ran out of march steps were lit with full AO
-//  A packing: ACES display RGBA; C (= last frame's A, display colour) is read for the phosphor wake
+//  A packing: ACES display RGBA (C = last frame's display colour, read by the sweep phosphor)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -64,7 +63,12 @@ fn sporePulse(q: vec3<f32>, time: f32, mids: f32) -> f32 {
     return beadX + beadY + beadZ;
 }
 
-fn map(p: vec3<f32>, time: f32, bass: f32, mids: f32, density: f32, twist_str: f32) -> vec3<f32> {
+// Idea 10 — the three root-fan apices (Idea 3's capsule ends), in the same twisted cell frame.
+const TIP_A: vec3<f32> = vec3<f32>(0.95, -1.05, 0.55);
+const TIP_B: vec3<f32> = vec3<f32>(-0.95, -1.05, -0.55);
+const TIP_C: vec3<f32> = vec3<f32>(0.6, -1.0, -0.95);
+
+fn map(p: vec3<f32>, time: f32, bass: f32, mids: f32, density: f32, twist_str: f32) -> vec4<f32> {
     var q = p;
 
     // Domain repetition / Grid
@@ -113,7 +117,10 @@ fn map(p: vec3<f32>, time: f32, bass: f32, mids: f32, density: f32, twist_str: f
     // y = distance to the node sphere (drives node bioluminescence and its halo)
     let pulse = sporePulse(q, time, mids);
 
-    return vec3<f32>(d, node_dist, pulse);
+    // w = distance to the nearest root-fan apex (Idea 10's Spitzenkörper)
+    let tipD = min(length(q - TIP_A), min(length(q - TIP_B), length(q - TIP_C)));
+
+    return vec4<f32>(d, node_dist, pulse, tipD);
 }
 
 // ── Idea 6: action potential. A plane wave of electrical spikes crosses the lattice one cell at
@@ -192,6 +199,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var minDelay = 0.0;
     var pulseAccum = 0.0;
     var fallAccum = 0.0;
+    var minTip = 1000.0;
+    var tipCell = vec3<f32>(0.0);
 
     // ── Idea 5: one spinning, tilted dipole per node; the beams live inside their own cell
     let cellSize = 4.0 / max(density, 0.1);
@@ -214,6 +223,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Track closest distance to nodes (spores) for glow
         let cell = floor(p * invCell);
         let delay = dot(cell, WAVE);
+        let tipCloser = map_res.w < minTip;
+        minTip = select(minTip, map_res.w, tipCloser);
+        tipCell = select(tipCell, cell, tipCloser);
         let closer = nodeDist < min_dist_to_spore;
         min_dist_to_spore = select(min_dist_to_spore, nodeDist, closer);
         minDelay = select(minDelay, delay, closer);
@@ -337,16 +349,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let pore = max(wallX * exp(-radX * radX * 420.0),
                        max(wallY * exp(-radY * radY * 420.0), wallZ * exp(-radZ * radZ * 420.0)));
         col = col * (1.0 - plate * 0.62);
-
-        // ── Idea (2026-12-07): cytoplasmic streaming. Living hyphae move sap and organelles
-        // along the tube; beads travel along each tube's own axis (the qt frame the plates use),
-        // stopping at the septal walls, faster on bass. Brightest on the tube's lit flank.
-        let flow = time * (0.7 + 0.5 * bass);
-        let beadX = exp(-radX * radX * 60.0) * pow(0.5 + 0.5 * sin(qt.x * 9.0 - flow * 6.0), 12.0);
-        let beadY = exp(-radY * radY * 60.0) * pow(0.5 + 0.5 * sin(qt.y * 9.0 + flow * 5.0), 12.0);
-        let beadZ = exp(-radZ * radZ * 60.0) * pow(0.5 + 0.5 * sin(qt.z * 9.0 - flow * 5.5), 12.0);
-        let bead = max(beadX, max(beadY, beadZ)) * (1.0 - plate);
-        col += vec3<f32>(0.75, 0.95, 0.35) * bead * (0.05 + 0.1 * spore_glow) * (0.4 + diff) * ao * nearFade;
         col = col + vec3<f32>(0.35, 0.85, 0.55) * pore * (0.12 + 0.45 * spike) * nearFade;
     }
 
@@ -375,20 +377,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
              * (0.22 + bass * 0.3 + 0.55 * actionPotential(beamDelay, time));
     col += vec3<f32>(0.34, 0.74, 1.0) * beam;
 
+    // ── Idea 10: Spitzenkörper. The growing apex of a hypha is packed with vesicles and lights the
+    // tip; each root-fan apex glows pale gold and swells as its tip "extends" (own phase per cell).
+    let tipPhase = fract(sin(dot(tipCell, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+    let extend = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * 1.4 + tipPhase * 6.2831853), 3.0);
+    let tipGlow = exp(-max(minTip, 0.0) * 11.0) * spore_glow * extend * nearFade * (0.8 + bass * 0.4);
+    col += vec3<f32>(1.0, 0.78, 0.42) * tipGlow * 0.32;
+
     let hit = dO < MAX_DIST;
     col = acesToneMap(col * 1.15);
 
-    // ── Idea (2026-12-07): electroplaque phosphor wake (C read, display space after ACES).
-    // The dipole beams sweep and the discharge rings flash; the phosphor-like light they leave
-    // is held from last frame at ×0.88 per frame via max(), but only for last frame's bright
-    // cyan texels (beam/ring hue: blue and green above red, and lit), so the obsidian, spores and fog
-    // never smear even though the camera flies forward. Zero C = no-op; gain < 1 = bounded;
-    // a foreign picture in C (slot switch) only survives where it is bright cyan, gone in ~0.6 s.
-    let prevC = textureLoad(dataTextureC, coords, 0).rgb;
-    let cyan = smoothstep(0.04, 0.18, min(prevC.g, prevC.b) - prevC.r)
-             * smoothstep(0.3, 0.55, max(prevC.g, prevC.b));
-    col = max(col, prevC * vec3<f32>(0.75, 0.9, 1.0) * 0.88 * cyan);
-    let alpha = clamp(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15 + beam * 0.5 + fallAccum * spore_glow * 0.08, 0.0, 1.0);
+    // ── Idea 9: pulsar sweep phosphor (THE READ). A pulsar is a lighthouse: the swept beam is seen as a
+    // pulse, and like a radar sweep on a long-persistence phosphor the swept cyan/green light lingers
+    // after the beam has moved on. C = last frame's display picture (exact load, display space). Only
+    // bright, cyan/green-dominant light is held (the violet obsidian never qualifies), with a per-channel
+    // lag (§12.9 I): red fades first, so the trail cools toward blue. max() never darkens this frame;
+    // gain < 1 so it cannot run away; zero C = no-op; a still pixel holds nothing new (prev ≈ col).
+    let prev = textureLoad(dataTextureC, coords, 0);
+    let prevL = dot(prev.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let hot = smoothstep(0.22, 0.5, prevL);
+    let cyan = smoothstep(0.08, 0.25, max(prev.g, prev.b) - prev.r);
+    let held = clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.72, 0.9, 0.93) * (hot * cyan);
+    col = max(col, held);
+    let heldL = dot(held, vec3<f32>(0.2126, 0.7152, 0.0722));
+
+    let alpha = clamp(max(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15 + beam * 0.5 + fallAccum * spore_glow * 0.08 + tipGlow * 0.1, heldL), 0.0, 1.0);
     let depthOut = select(0.0, clamp(1.0 - depth / MAX_DIST, 0.0, 1.0), hit);
     let outColor = vec4<f32>(col, alpha);
     textureStore(writeTexture, coords, outColor);

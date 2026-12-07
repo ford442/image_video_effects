@@ -8,7 +8,7 @@
     "kifs",
     "plasma"
   ],
-  "description": "An infinitely branching, cosmic tree constructed from intertwining ribbons of stellar plasma and quantum circuitry that pulses with the heartbeat of the universe, fusing organic arboreal forms with intricate cosmic geometry.",
+  "description": "An infinitely branching, cosmic tree constructed from intertwining ribbons of stellar plasma and quantum circuitry that pulses with the heartbeat of the universe, fusing organic arboreal forms with intricate cosmic geometry. Each sap pulse leaves its vessel glowing behind it, cyan where it rose and amber where it fell, and beads of amber resin weep from the bark furrows.",
   "workgroup_size": [
     16,
     16,
@@ -22,7 +22,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

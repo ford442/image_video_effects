@@ -8,7 +8,7 @@
     "sdf",
     "bioluminescent"
   ],
-  "description": "A hyper-organic network of glowing stardust mycelium that dynamically branches, pulses with cosmic energy, and responds to gravity wells.",
+  "description": "A hyper-organic network of glowing stardust mycelium that dynamically branches, pulses with cosmic energy, and responds to gravity wells. Each energy pulse leaves the stardust strands glowing a faint phosphorescent green as it moves on, and the deepest sheets of the lattice drift toward red.",
   "workgroup_size": [
     16,
     16,
@@ -22,7 +22,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

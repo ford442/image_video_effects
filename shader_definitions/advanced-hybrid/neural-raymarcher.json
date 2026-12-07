@@ -2,7 +2,7 @@
   "id": "neural-raymarcher",
   "name": "Neural Raymarcher",
   "url": "shaders/neural-raymarcher.wgsl",
-  "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum.",
+  "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum. Each spike loads its shell with a slow green calcium-indicator glow that lingers behind the front, and transmitter quanta pop where the front meets a depth crease.",
   "features": [
     "advanced-hybrid",
     "sdf-raymarching",
@@ -11,7 +11,8 @@
     "randomization-safe",
     "upgraded-rgba",
     "audio-reactive",
-    "audio-driven"
+    "audio-driven",
+    "temporal"
   ],
   "params": [
     {

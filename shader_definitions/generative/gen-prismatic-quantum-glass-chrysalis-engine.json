@@ -10,7 +10,7 @@
     "refraction",
     "chromatic"
   ],
-  "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus.",
+  "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus. Sparks and the travelling fissure leave cooling glass behind them, white fading through amber to red on the turning shell, and a dorsal heartbeat pulses through the windows, pausing and reversing direction every few seconds.",
   "params": [
     {
       "id": "refraction-index",
@@ -52,7 +52,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "supportsDepth": true,
   "updated": true,

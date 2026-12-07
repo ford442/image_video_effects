@@ -4,8 +4,8 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
 //  Upgraded: 2026-09-28, 2026-11-09, 2026-11-30, 2026-12-07
-//  Ideas: lit 2/1 twill weave (diagonal ribs + warp crowns, frequency = Weave Frequency, slides with each flap); rolled tape lips (opening edges curl back: roll highlight then dark underside, soft contact shadow cast onto the revealed image); interlocking tooth chain (left/right teeth staggered half a pitch, heads mesh across the closed seam, reveal scallop follows the teeth); lit brass/steel hardware (barrel teeth + dome slider, Blinn + Fresnel-Schlick rim §12.2F, contact shadows); twin lockstitch rows following the tape edge; tape bunching at the slider (chevron folds bend the twill and its normal); swinging pull tab (pendulum on the post hole, bass widens the swing); backlit weave (image glows through the twill grooves, strongest on the tape near the opening, mids lift it); pressed slider track (flattened glossy tape below the slider); slider glint streak (C read)
-//  A packing: display RGBA (post-ACES colour + HEAD fabric/metal transmission alpha); C = last A, read for the slider glint streak (cloth/metal only)
+//  Ideas: lit 2/1 twill weave (diagonal ribs + warp crowns, frequency = Weave Frequency, slides with each flap); rolled tape lips (opening edges curl back: roll highlight then dark underside, soft contact shadow cast onto the revealed image); interlocking tooth chain (left/right teeth staggered half a pitch, heads mesh across the closed seam, reveal scallop follows the teeth); lit brass/steel hardware (barrel teeth + dome slider, Blinn + Fresnel-Schlick rim §12.2F, contact shadows); twin lockstitch rows following the tape edge; tape bunching at the slider (chevron folds bend the twill and its normal); swinging pull tab (pendulum on the post hole, bass widens the swing); backlit weave (image glows through the twill grooves, strongest on the tape near the opening, mids lift it); shutter drag on the moving hardware (the swinging tab and the dragged slider smear for one frame, read from C); frayed weft whiskers (loose thread ends stick out of each rolled lip into the opening)
+//  A packing: display RGBA (post-ACES colour + HEAD fabric/metal transmission alpha); C read back as display colour where it held metal (alpha 0.98), for the one-frame shutter drag
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -233,16 +233,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let gapT = (1.0 - tw.x) * mix(0.5, 1.0, ribFade) * (0.10 + 0.22 * nearTape) * (1.0 + 0.6 * audio.y);
   fabric_col = fabric_col + backImg * gapT;
 
-  // ── IDEA 10 (2026-12-07): pressed slider track ──────────────────
-  // Below the slider the tape has just been squeezed through its throat: a slider-wide
-  // band along the closed chain is pressed flat — the twill grooves fill in and the
-  // flattened pile catches a soft glossy sheen, relaxing back over ~0.3 canvas heights.
-  let pressEnv = smoothstep(SLIDER_R * 1.25, SLIDER_R * 0.6, abs(dx)) * step(0.0, dy)
-      * exp(-dy / 0.3) * (1.0 - smoothstep(0.0, SLIDER_R, -dy));
-  let pressSheen = pow(max(dot(normalize(mix(twN, vec3<f32>(0.0, 0.0, 1.0), 0.7)), twHalf), 0.0), 8.0);
-  fabric_col = mix(fabric_col, fabric_col / max(twAO, 0.6), 0.6 * pressEnv)
-      + vec3<f32>(0.55, 0.57, 0.65) * pressSheen * 0.2 * pressEnv;
-
   // Add a seam line
   let seam = 1.0 - smoothstep(0.0, 0.005, abs(dx));
   let isSeam = seam * step(0.0, dy) > 0.5;
@@ -300,6 +290,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Final Mix
   var final_col = mix(fabric_final, img_col, mask);
+
+  // ── IDEA 10: frayed weft whiskers ───────────────────────────────
+  // The opening is a cut through woven cloth: loose weft ends poke out of each rolled lip into the gap.
+  // One candidate whisker per weft pick along the edge (canvas-anchored, like the twill), hashed length
+  // up to ~0.9 % of the height that grows with the opening, slight hashed slant; lit like the stitches.
+  let pickS = uv.y * weave_freq * 0.5;
+  let pickId = floor(pickS);
+  let pickH = hash(vec2<f32>(pickId, select(3.0, 7.0, dx > 0.0)));
+  let whiskLen = (0.002 + 0.007 * pickH) * openF * step(0.45, pickH);
+  let into = max(-edge_dist, 0.0);                                  // distance into the gap
+  let slant = (hash(vec2<f32>(pickId, 11.0)) - 0.5) * 0.6;
+  let across = (fract(pickS) - 0.5 - slant * into / max(whiskLen, 1e-4)) / max(weave_freq * 0.5 * fe, 1e-4);
+  let whisk = (1.0 - smoothstep(0.6, 1.4, abs(across))) * (1.0 - smoothstep(whiskLen * 0.7, whiskLen, into))
+      * step(edge_dist, 0.0) * mask;
+  let whiskCol = vec3<f32>(0.32, 0.33, 0.42) * (0.7 + 0.6 * (1.0 - into / max(whiskLen, 1e-4)));
+  final_col = mix(final_col, whiskCol, whisk * 0.85);
 
   // ── IDEA 1 + 2: the tooth chain ─────────────────────────────────
   // Left chain centred where the left edge is narrowest (phase -0.25), right chain half a pitch later.
@@ -377,19 +383,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   finalAlpha = max(finalAlpha, mix(finalAlpha, SEAM_ALPHA, stitchCov * (1.0 - mask)));
   finalAlpha = max(finalAlpha, METAL_ALPHA * tabCov);
 
-  var outRgb = aces(max(final_col, vec3<f32>(0.0)));
-  // ── IDEA 11 (2026-12-07): slider glint streak (C read, peak-hold decay) ──
-  // When the pointer drags the slider, the steel dome's and pull tab's bright speculars
-  // leave a short streak: last frame's bright, near-neutral texels are held at ×0.72
-  // (display space; C = last A = display RGBA). Only on cloth/metal (never over the
-  // revealed image, so a video source never ghosts); max() keeps a still frame
-  // unchanged, gain < 1 keeps it bounded, zero C is a no-op.
-  let prevC = textureLoad(dataTextureC, coord, 0).rgb;
-  let prevL = dot(prevC, vec3<f32>(0.2126, 0.7152, 0.0722));
-  let neutral = 1.0 - smoothstep(0.08, 0.25, max(prevC.r, max(prevC.g, prevC.b)) - min(prevC.r, min(prevC.g, prevC.b)));
-  let glintHold = smoothstep(0.55, 0.85, prevL) * neutral * (1.0 - mask);
-  outRgb = max(outRgb, prevC * vec3<f32>(0.70, 0.72, 0.78) * glintHold);
-  let outCol = vec4<f32>(outRgb, finalAlpha);
+  var disp = aces(max(final_col, vec3<f32>(0.0)));
+
+  // ── IDEA 9: shutter drag on the swinging tab (the C read) ───────
+  // The steel pull tab swings as a pendulum (bass widens it) and the slider is dragged by the pointer; the
+  // bright, specular hardware is what moves fastest here, so it smears across the exposure like a real
+  // camera shutter: where last frame's A (C) held metal (alpha 0.98 is only ever written for metal) and
+  // this pixel no longer does, 45 % of that metal is kept for one frame. The ghost is written with this
+  // pixel's own alpha (< 0.965), so it never re-triggers: no trail build-up, no runaway, a zero C (alpha 0)
+  // adds nothing, and another effect left in C can only show for one frame inside the tab's reach.
+  // Display space (A holds post-ACES colour). Static hardware stays sharp (C metal == current metal).
+  let cMax = dims - vec2<i32>(1);
+  let prevA = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), cMax), 0);
+  let wasMetal = smoothstep(0.965, 0.975, prevA.a);
+  let isMetalNow = max(max(slider_mask, tabCov), teethCov);
+  let reach = 1.0 - smoothstep(0.10, 0.13, length(vec2<f32>(dx, dy - 0.04)));   // slider + tab sweep
+  let drag = wasMetal * (1.0 - isMetalNow) * reach;
+  disp = mix(disp, prevA.rgb, 0.45 * drag);
+
+  let outCol = vec4<f32>(disp, finalAlpha);
   textureStore(writeTexture, coord, outCol);
   textureStore(dataTextureA, coord, outCol);
 

@@ -2,9 +2,10 @@
 // Abyssal Geode Matrix
 // Category: generative
 // Features: raymarching, audio-reactive, mouse-driven, upgraded-rgba
-// Upgraded: 2026-11-15, 2026-12-06
-// Ideas: orbit-trap mineral veins (§12.2E); Beer–Lambert deep-water absorption (§12.2F); step-count AO (§12.2E); druzy terminations; cavity grit
-// A packing: ACES display RGBA (nothing reads C)
+// Upgraded: 2026-11-15, 2026-12-06, 2026-12-07
+// Ideas: orbit-trap mineral veins (§12.2E); Beer–Lambert deep-water absorption (§12.2F); step-count AO (§12.2E); druzy terminations; cavity grit; fluorite phosphorescence (C read: a vein the light has moved off keeps a fading blue-green afterglow on the same surface, real-time 0.18 s); marine snow
+// A packing: A = state, not colour: (held vein excitation H, hit distance dO, frame clock = time mod 8 s, tag -85.5); C reads it back.
+//            writeTexture = ACES display RGBA (alpha = coverage + glow), unchanged except the afterglow/snow add; depth unchanged
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
@@ -168,6 +169,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var col = vec3<f32>(0.0);
     var vein = 0.0;
+    var veinExcite = 0.0;  // Idea 6: this frame's vein excitation (0 on a miss)
     if(hit) {
         let n = getNormal(p);
         let lightDir = normalize(vec3<f32>(1.0, 2.0, -1.0));
@@ -177,7 +179,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let baseCol = vec3<f32>(0.05, 0.15, 0.25); // Deep sea
         // Idea 1: warm quartz/amber veins against the cold base; treble makes them shimmer.
         vein = 1.0 - smoothstep(0.0, 0.025, trapAt(p));
-        let veinCol = vec3<f32>(1.0, 0.62, 0.22) * vein * (0.55 + treble * 0.9);
+        veinExcite = vein * (0.55 + treble * 0.9);
+        let veinCol = vec3<f32>(1.0, 0.62, 0.22) * veinExcite;
         col = (baseCol * (0.15 + diff) + veinCol * (0.4 + 0.6 * diff)) * ao * absorb;
 
         // ── Idea: druzy terminations. Lit faces carry crystal points.
@@ -204,13 +207,51 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // ── Rescue 4: output floor — HEAD wrote only writeTexture, raw HDR, alpha a bare 1.0, no depth, no A. ──
     // ACES on display, semantic alpha (surface coverage + glow), depth (near = 1), A = display RGBA.
-    let mapped = acesToneMap(col);
+    var mapped = acesToneMap(col);
+
+    // ── Idea 6: fluorite phosphorescence (THE READ) ──────────────────────
+    // Geode veins are fluorite/calcite inclusions: excited by light they keep glowing blue-green after the
+    // excitation has moved on. Last frame's held excitation H at this texel comes back from C (A = state:
+    // H, hit distance, clock, tag -85.5). It is kept only on the SAME surface (the hit distance may change by
+    // the camera's 0.5 u/s fly-through and a little rotation), decays in REAL time (0.18 s), and only the
+    // deficit H - now glows, in display space after ACES, on writeTexture only. Zero C, another effect's C,
+    // a stale clock or a miss start from the live excitation: no fade-in, nothing to latch.
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    var held = veinExcite;
+    if (hit) {
+        let prevV = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+        let dtV = fract((u.config.x - prevV.b) / 8.0) * 8.0;
+        let sameSurf = abs(prevV.g - dO) < 0.06 + 0.55 * dtV;
+        if (prevV.a <= -85.0 && prevV.a > -86.0 && dtV <= 0.5 && sameSurf) {
+            held = max(veinExcite, clamp(prevV.r, 0.0, 1.5) * exp(-dtV / 0.18));
+        }
+    }
+    let phos = smoothstep(0.1, 0.6, held - veinExcite) * absorb.g;
+    mapped = mapped + (vec3<f32>(1.0) - mapped) * vec3<f32>(0.25, 0.95, 0.75) * phos * 0.5;
+
+    // ── Idea 7: marine snow ─────────────────────────────────────────────
+    // Organic flecks sink through the abyss water between camera and crystal: two hashed layers of soft
+    // points drifting down at different rates, faint, teal-lit, and only as dense as the water in front of
+    // the hit (deep views show more snow than a crystal face right at the lens).
+    var snow = 0.0;
+    for (var k = 0; k < 2; k = k + 1) {
+        let fk = f32(k);
+        let sc = 18.0 + 14.0 * fk;
+        let q = (uv + vec2<f32>(0.013 * fk, -u.config.x * (0.010 + 0.008 * fk))) * sc;
+        let cellS = floor(q);
+        let hS = fract(sin(vec2<f32>(dot(cellS, vec2<f32>(127.1, 311.7)), dot(cellS, vec2<f32>(269.5, 183.3))) + fk * 7.3) * 43758.5453);
+        let dS = length(q - cellS - (0.2 + 0.6 * hS));
+        snow += (1.0 - smoothstep(0.03, 0.09 - 0.02 * fk, dS)) * step(0.55, hS.x * hS.y + 0.3) * (0.6 - 0.25 * fk);
+    }
+    let water = 1.0 - exp(-min(dO, 40.0) * 0.15);
+    mapped = mapped + vec3<f32>(0.55, 0.85, 0.95) * snow * water * (0.18 + 0.25 * mids);
     let glowLum = clamp(dot(col, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
     let coverage = select(0.0, 1.0, hit);
     let alpha = clamp(0.10 + coverage * 0.72 + glowLum * 0.18, 0.10, 0.98);
     let depthOut = coverage * exp(-dO * 0.12);
-    let outCol = vec4<f32>(mapped, alpha);
+    let outCol = vec4<f32>(clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0)), alpha);
     textureStore(writeTexture, vec2<i32>(id.xy), outCol);
     textureStore(writeDepthTexture, vec2<i32>(id.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(id.xy), outCol);
+    // A carries the phosphorescence state (Idea 6), not colour: nothing but this shader reads it.
+    textureStore(dataTextureA, vec2<i32>(id.xy), vec4<f32>(select(0.0, held, hit), dO, clockNow, -85.5));
 }

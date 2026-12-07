@@ -4,8 +4,8 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-11-19, 2026-11-28, 2026-12-07
-//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams; ISCO orbiting hot-spot flare; synchrotron cooling tails (C history, reddening peak-hold)
-//  A packing: ACES display RGBA (C = last frame's display colour, read for the cooling tails)
+//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams; orbital cooling tails (C history advected along the Keplerian orbit); ISCO hot-spot QPO flare
+//  A packing: ACES display RGBA (C read back as display colour by the cooling tails)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Core Density, .y = Accretion Spin, .z = Flux Intensity, .w = Core Temp
@@ -167,6 +167,20 @@ fn plunge_streams(q: vec3<f32>, time: f32, spin: f32) -> f32 {
     return window * a2 * a2 * fall;
 }
 
+// ── Idea 11 (2026-12-07): ISCO hot-spot — a compact flare orbiting just inside
+// the stable disk (r ≈ 1.0) at its Keplerian rate, evaluated where the bent ray
+// crosses the midplane (so it is lensed like the disk). It breathes on a slow
+// quasi-period (~7 s, two incommensurate sines: no strobe).
+const HOTSPOT_R: f32 = 1.0;
+fn hot_spot(q: vec3<f32>, time: f32, spin: f32) -> f32 {
+    let phi_s = time * (0.35 + 1.2 * spin) + 1.7;
+    let s = HOTSPOT_R * vec2<f32>(cos(phi_s), sin(phi_s));
+    let dq = q.xz - s;
+    let spot = exp(-dot(dq, dq) / 0.014);
+    let breathe = 0.55 + 0.45 * sin(time * 0.9 + 1.3 * sin(time * 0.37));
+    return spot * breathe;
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
@@ -201,15 +215,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Mouse interaction (Gravitational Anomaly)
     var m = u.zoom_config.yz;
+    var cam_rot: mat3x3<f32>;
     if (u.zoom_config.w > 0.5) {
         m = (m - 0.5) * 2.0;
         let rot = rotY(m.x * 3.14) * rotX(m.y * 3.14);
         ro = rot * ro;
         rd = rot * rd;
+        cam_rot = rot;
     } else {
         let rot = rotY(u.config.x * 0.1) * rotX(-0.3);
         ro = rot * ro;
         rd = rot * rd;
+        cam_rot = rot;
     }
 
     // Parameters
@@ -320,19 +337,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 color += trans * hot * stream * gq * emit_mass * (0.9 + audio) * wound;
                 trans *= 1.0 - 0.35 * stream * gq;
             }
-        }
-        // ── Idea 10: ISCO hot-spot — one clump on the innermost stable orbit
-        // (r_xz = 1.05) circling at its Keplerian rate, seen where the bent ray
-        // crosses the midplane (so it also lenses round the far side).
-        if (prev.y * p.y < 0.0) {
-            let q2 = mix(prev, p, prev.y / (prev.y - p.y));
-            let spotAng = u.config.x * (0.35 + 1.4 * accretion_spin) * 1.7;
-            let spotP = vec2<f32>(cos(spotAng), sin(spotAng)) * 1.05;
-            let dq = q2.xz - spotP;
-            let spot = exp(-dot(dq, dq) * 60.0);
-            if (spot > 0.003) {
-                let gs = redshift_g(1.05);
-                color += trans * get_color(0.55 + 0.45 * core_temp + audio) * spot * gs * (1.6 + 2.5 * audio) * wound;
+            // ── Idea 11: ISCO hot-spot on the same midplane crossing
+            let hs = hot_spot(q, u.config.x, accretion_spin);
+            if (hs > 1e-3) {
+                let gs = redshift_g(HOTSPOT_R);
+                let spotCol = get_color((core_temp * 0.3 + 0.55 + audio * 0.3) * gs);
+                color += trans * spotCol * hs * gs * 6.0 * (1.0 + bass) * emit_mass * wound;
             }
         }
         t = t + ds;
@@ -367,15 +377,49 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ACES display + semantic alpha (plasma coverage / horizon occluder / glow)
     var display = acesToneMap(color);
-    // ── Idea 11: synchrotron cooling tails (C read). Hot plasma that moved on
-    // (hot-spot, plunge clumps, reconnection knots) leaves a cooling, reddening
-    // trail: last frame's bright display texels are held at x0.8 with a red shift
-    // and combined by max() in display space. Static texels: max(cur, 0.8·prev)
-    // = cur, so the steady disk never smears; zero C is a no-op; gain < 1.
-    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).rgb;
-    let prevL = dot(prevC, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let cooled = prevC * vec3<f32>(0.84, 0.66, 0.5) * smoothstep(0.35, 0.75, prevL);
-    display = max(display, clamp(cooled, vec3<f32>(0.0), vec3<f32>(1.0)));
+
+    // ── Idea 10 (2026-12-07): orbital cooling tails (THE READ). Gas heated at a
+    // knot (Rossby eyes, plunge streams, the hot spot) keeps glowing as it orbits on
+    // and cools. Find where the gas under this pixel was one frame ago: intersect the
+    // unbent view ray with the disk plane, turn that point BACK along the orbit by a
+    // Keplerian angle (Omega ~ r^-1.5, the same law as Idea 2), and project it to
+    // the screen. C holds last frame's ACES display colour, so the tail is mixed in
+    // display space: max(now, C·cooling) — gain < 1 (bounded, decays ≥ 8 %/frame,
+    // redder as it cools), a no-op on a zero C, and a still frame is unchanged.
+    // Rays that miss the disk plane (lensed far side, flares) read C in place; the
+    // advection angle fades in/out radially, so there is no edge where it starts.
+    let resI = vec2<i32>(resolution);
+    var cq = vec2<i32>(global_id.xy);
+    if (abs(rd.y) > 1e-3 && ro.y * rd.y < 0.0) {
+        let tp = -ro.y / rd.y;
+        let P = ro + rd * tp;
+        let rP = length(P.xz);
+        let wP = smoothstep(0.35, 0.6, rP) * (1.0 - smoothstep(2.2, 3.0, rP));
+        let omegaP = pow(1.5 / max(rP, 0.35), 1.5);
+        let dA = omegaP * (0.004 + 0.012 * accretion_spin) * wP;
+        let cA = cos(dA); let sA = sin(dA);
+        let Q = vec3<f32>(P.x * cA + P.z * sA, 0.0, -P.x * sA + P.z * cA);
+        let v = Q - ro;
+        let fw = cam_rot * cam_fwd;
+        let upv = cam_rot * cam_up;
+        let rt = cam_rot * vec3<f32>(1.0, 0.0, 0.0);
+        let zc = dot(v, fw);
+        if (zc > 1e-3) {
+            let ndcQ = vec2<f32>(dot(v, rt) * 1.5 / (zc * aspect), -dot(v, upv) * 1.5 / zc);
+            cq = clamp(vec2<i32>(floor((ndcQ * 0.5 + 0.5) * resolution)), vec2<i32>(0), resI - vec2<i32>(1));
+        }
+    }
+    let prevC = textureLoad(dataTextureC, cq, 0).rgb;
+    let lumC = dot(prevC, vec3<f32>(0.2126, 0.7152, 0.0722));
+    // Only blackbody-ordered history (R ≥ G ≥ B, the order get_color produces) cools
+    // on; a foreign picture left in C by a slot switch (magenta, grey, blue…) fails
+    // this and is dropped at once, and a warm foreign pixel fades with the tail.
+    // The photon ring and the shadow keep no tail; tails ride on the disk coverage.
+    let warm = smoothstep(-0.05, 0.0, min(prevC.r - prevC.g, prevC.g - prevC.b));
+    let offRing = smoothstep(B_CRIT + 0.03, B_CRIT + 0.16, bImp);
+    let hot = smoothstep(0.03, 0.15, lumC) * warm * offRing * (1.0 - shadow) * smoothstep(0.0, 0.08, 1.0 - trans);
+    let held = clamp(prevC, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.92, 0.72, 0.52) * hot;
+    display = max(display, held);
     let coverage = max(1.0 - trans, select(0.0, 1.0, hit_horizon));
     let alpha = clamp(max(coverage, dot(display, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.0, 1.0);
     let final_color = vec4<f32>(display, alpha);

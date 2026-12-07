@@ -4,7 +4,7 @@
   "url": "shaders/gen-luminescent-singularity-loom.wgsl",
   "category": "generative",
   "type": "generative",
-  "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void.",
+  "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void. The yarn is luminescent: shuttle beads and pluck waves leave a short glowing tail that fades in real time, and each thread carries an anisotropic fibre sheen.",
   "features": [
     "gravitational-lens",
     "fractal-threads",
@@ -14,7 +14,8 @@
     "mouse-interaction",
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "organic",

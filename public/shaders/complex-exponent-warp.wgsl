@@ -8,9 +8,9 @@
 //  Ideas: 1) Riemann-sheet crossfade at the atan2 cut 2) conformal magnification shading (|dz^w/dz| blur + brightness) 3) mirrored-repeat tiling
 //         4) conformal grid (iso-arg / iso-log|z^w| contours) 5) exponent dispersion (red sampled through w·(1+δ))
 //         6) enhanced phase-portrait relief (modulus/argument sawtooth per grid tile) 7) mirror-joint bevel along the repeat folds
-//         8) Julia-trap phosphor (C read: the gold orbit-trap glow holds and decays between pulses)
-//         9) branch-point eye (dark iris + rim at z = 0, where z^w pinches or blows up the source)
-//  A packing: ACES display RGBA; C (= last frame's A, display colour) is read for Idea 8
+//         8) iterated-map echo (C read back at the mapped coordinate: a faint z^(w²) second iterate that lags the moving map)
+//         9) domain-colouring phase hue around the branch point
+//  A packing: ACES display RGBA (C = last frame's display colour, read back at the mapped uv by Idea 8)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -131,6 +131,7 @@ struct Sheet {
     grid: f32,
     relief: f32,
     bevel: f32,
+    hue: vec3<f32>,
 };
 
 fn evalSheet(c: SheetCtx, angle: f32) -> Sheet {
@@ -171,6 +172,14 @@ fn evalSheet(c: SheetCtx, angle: f32) -> Sheet {
     let ramp = fract(vec2<f32>(modP, argP));
     let saw = ramp - smoothstep(vec2<f32>(1.0 - drop), vec2<f32>(1.0), ramp) - 0.5;
     s.relief = (saw.x + 0.7 * saw.y) * tileFade;
+
+    // ── Idea 9: domain-colouring phase hue. arg(z^w) = Re w·θ + Im w·ln|z| on this sheet, turned
+    // into the phase-portrait colour wheel (periodic in arg, so it closes on itself).
+    let argZW = c.w.x * angle + c.w.y * lnR;
+    // Faded out only in the last few pixels round z = 0, where a complex w winds the phase faster than
+    // the pixel grid can show (it would alias into confetti).
+    s.hue = (0.5 + 0.5 * cos(vec3<f32>(argZW) + vec3<f32>(0.0, 2.0943951, 4.1887902)))
+          * (1.0 - smoothstep(0.5, 1.5, phasePerPix));
 
     var rz = cmul(raw, c.rotation);
     var rzR = cmul(complex_pow(c.zr, angle, c.w * (1.0 + c.dispDelta)), c.rotation);
@@ -341,6 +350,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Idea 4: the conformal grid.
     col = mix(col, col * 0.55 + vec3<f32>(0.04, 0.05, 0.08), mix(sA.grid, sB.grid, sheetW) * 0.3);
 
+    // ── Idea 9: the phase wheel tints the picture around the branch point z = 0, where every sheet
+    // meets, and fades out with |z|. Luma is kept; only the hue of the phase portrait is laid on.
+    let hueW = 0.34 * exp(-zr * zr * 0.9);
+    let hueRGB = mix(sA.hue, sB.hue, sheetW);
+    let hueOn = max(max(hueRGB.r, hueRGB.g), hueRGB.b);   // 0 where the wheel is faded out
+    let lumaIn = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+    col = mix(col, hueRGB * (lumaIn * 1.6 + 0.03), hueW * hueOn);
+
     // Idea 7: a lit / shaded edge pair along every mirror joint.
     let bevel = clamp(mix(sA.bevel, sB.bevel, sheetW), -1.0, 1.0);
     col *= 1.0 + 0.28 * bevel;
@@ -364,27 +381,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let orbitGlow = exp(-orbit.x * 4.0) * (0.5 + 0.5 * sin(time * 2.0));
     col += vec3<f32>(0.9, 0.7, 0.5) * orbitGlow * 0.2 * p4;
 
-    // ── Idea 9: branch-point eye. At z = 0 the map z^w pinches (Re w > 1) or blows up
-    // (Re w < 1) the source; it reads as a dark iris with a thin warm rim whose radius
-    // follows |w| (the mouse) and breathes with bass.
-    let eyeR = 0.22 * (0.6 + 0.25 * length(w)) * (1.0 + 0.25 * bass);
-    let iris = 1.0 - smoothstep(eyeR * 0.35, eyeR, zr);
-    let rim = exp(-abs(zr - eyeR) / (eyeR * 0.1));
-    col = col * (1.0 - 0.55 * iris) + vec3<f32>(1.0, 0.78, 0.45) * rim * 0.35;
-
     col = acesToneMap(max(col * (1.1 + mids * 0.2), vec3<f32>(0.0)));
 
-    // ── Idea 8: Julia-trap phosphor (C read, display space after ACES). Only where the
-    // orbit trap glows (trap mask from this frame's orbit, not the source), last frame's
-    // warm colour is held at ×0.86 per frame with max(), so the trap's pulse decays slowly
-    // instead of dropping. Elsewhere (the warped image / video) C is ignored, so the source
-    // never ghosts. Zero C = no-op; gain < 1 keeps it bounded; a foreign picture in C is
-    // gone in ~0.4 s.
-    let prevC = textureLoad(dataTextureC, coord, 0).rgb;
-    let trapMask = smoothstep(0.15, 0.6, exp(-orbit.x * 2.0)) * smoothstep(0.0, 0.2, p4);
-    let warm = smoothstep(0.0, 0.12, prevC.r - prevC.b);
-    let held = prevC * vec3<f32>(0.88, 0.84, 0.76) * 0.86;
-    col = mix(col, max(col, held), trapMask * warm);
+    // ── Idea 8: iterated-map echo. C is last frame's display picture; read back at this pixel's own
+    // mapped coordinate it is src(f(f(x))) — the second iterate z^(w²) — one frame behind the map, so
+    // it trails the moving exponent / FBM warp. Both sheets are read and crossfaded (cut stays hidden).
+    // Display space (C holds ACES output). Gain ≤ 0.36 < 1: a geometric series, bounded; C alpha 0
+    // (first frame / cleared) disables it, and a foreign picture in C decays as k^n.
+    let lastPx = vec2<i32>(resolution) - vec2<i32>(1);
+    let echoA = textureLoad(dataTextureC, clamp(vec2<i32>(sA.uvOut * resolution), vec2<i32>(0), lastPx), 0);
+    var echo = echoA;
+    if (sheetW > 0.001) {
+        let echoB = textureLoad(dataTextureC, clamp(vec2<i32>(sB.uvOut * resolution), vec2<i32>(0), lastPx), 0);
+        echo = mix(echoA, echoB, sheetW);
+    }
+    // C has no LOD: where the map squeezes several C texels into one pixel the point read would
+    // sparkle, so the echo is faded out there (same footprint Idea 2 uses for the source).
+    let echoFoot = mix(sA.foot, sB.foot, sheetW);
+    let echoK = 0.36 * p4 * smoothstep(0.05, 0.3, echo.a) * (1.0 - smoothstep(1.5, 4.0, echoFoot));
+    col = mix(col, clamp(echo.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), echoK);
 
     // Floor: HEAD's 1 − |z|·0.15 hit 0 for |z| > 6.7 (most of the frame at high
     // |w|); a reciprocal falloff with a floor keeps the tiled image covered.

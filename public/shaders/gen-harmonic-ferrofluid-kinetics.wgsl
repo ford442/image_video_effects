@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15, 2026-12-06
-//  Ideas: Rosensweig tip pinch; crest glint; three-tap crevice AO; labyrinth troughs; tip transmission
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-15, 2026-12-06, 2026-12-07
+//  Ideas: Rosensweig tip pinch; crest glint; three-tap crevice AO; labyrinth troughs; tip transmission; viscous mound relaxation; flux-concentrated spikes
+//  A packing: ACES display RGBA, except texel (0,0) = mound state (strength, x, z, -143 - 0.99*fract(time/8)); C = last frame's A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -13,6 +13,10 @@
 const MAX_STEPS: i32 = 100;
 const MAX_DIST: f32 = 50.0;
 const SURF_DIST: f32 = 0.001;
+
+// Mound state for this frame (Idea 6), set once in main before any map() call.
+var<private> moundStrength: f32 = 0.0;
+var<private> moundPos: vec2<f32> = vec2<f32>(0.0, 0.0);
 
 fn aces(x: vec3<f32>) -> vec3<f32> {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -60,7 +64,11 @@ fn map(p: vec3<f32>) -> f32 {
     // ── Idea 1: Rosensweig tip pinch ────────────────────────────────
     // The inverted Voronoi spike stays. A power above 1 drops the
     // shoulders and leaves the crest, which is how a real spike pinches.
-    h += pow(max(spikeField, 0.0), 1.75);
+    // ── Idea 7: flux-concentrated spikes ────────────────────────────
+    // Under the magnet the field is stronger, so the spikes there stand
+    // taller and sharper than on the open sheet (scaled by the held mound).
+    let moundInfluence = exp(-length(p.xz - moundPos) * 1.2) * moundStrength;
+    h += pow(max(spikeField, 0.0), 1.75 + moundInfluence * 0.8) * (1.0 + moundInfluence * 0.7);
 
     // ── Idea 4: labyrinth troughs ───────────────────────────────────
     // Below the spike regime the same fluid forms a maze in the valleys.
@@ -70,13 +78,9 @@ fn map(p: vec3<f32>) -> f32 {
     let trough = 1.0 - smoothstep(0.2, 0.75, spikeField);
     h += maze * 0.18 * trough;
 
-    // Generative present flips storage row 0 to the bottom, so the
-    // pointer's vertical axis is 1 - zoom_config.z.
-    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
-    let mouse_pos = vec3<f32>((mouse.x - 0.5) * 10.0, 0.0, (mouse.y - 0.5) * 10.0);
-    let dist_to_mouse = length(p.xz - mouse_pos.xz);
-    let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
-    h += exp(-dist_to_mouse * 2.0) * 1.5 * held;
+    // The held magnetic mound now comes from the relaxed mound state (Idea 6).
+    let dist_to_mouse = length(p.xz - moundPos);
+    h += exp(-dist_to_mouse * 2.0) * 1.5 * moundStrength;
 
     return (p.y - h) * 0.5;
 }
@@ -100,6 +104,35 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let resolution = u.config.zw;
     if (f32(id.x) >= resolution.x || f32(id.y) >= resolution.y) { return; }
     let coord = vec2<i32>(id.xy);
+
+    // ── Idea 6: viscous mound relaxation (reads C) ──────────────────
+    // The carrier oil is viscous: pressing raises the mound over ~0.12 s,
+    // releasing lets it slump back over ~0.6 s, and a dragged magnet pulls the
+    // mound after it with a lag (tau 0.2 s). The state is uniform, so every
+    // thread reads the one texel (0,0) and only that thread writes it back.
+    // Generative present flips storage row 0 to the bottom, so the
+    // pointer's vertical axis is 1 - zoom_config.z.
+    let time = u.config.x;
+    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let targetPos = (mouse - 0.5) * 10.0;
+    let pressed = select(0.0, 1.0, u.zoom_config.w > 0.5);
+    var mStrength = pressed;
+    var mPos = targetPos;
+    let st = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    if (st.a <= -143.0 && st.a > -144.0) {
+        let prevClock = fract((-143.0 - st.a) / 0.99) * 8.0;
+        let dt = fract((time - prevClock) / 8.0) * 8.0;
+        if (dt <= 0.5) {
+            let prevS = clamp(st.r, 0.0, 1.0);
+            let tau = select(0.6, 0.12, pressed > prevS);
+            mStrength = mix(pressed, prevS, exp(-dt / tau));
+            let prevPos = clamp(st.gb, vec2<f32>(-6.0), vec2<f32>(6.0));
+            // A fresh press with no mound left starts where the magnet is.
+            mPos = select(mix(targetPos, prevPos, exp(-dt / 0.2)), targetPos, prevS < 0.02);
+        }
+    }
+    moundStrength = mStrength;
+    moundPos = mPos;
 
     var uv = vec2<f32>(id.xy) / resolution;
     uv = uv * 2.0 - 1.0;
@@ -169,5 +202,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let depth = select(1.0, clamp(d0 / MAX_DIST, 0.0, 1.0), surfaced);
     textureStore(writeTexture, coord, outCol);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outCol);
+    if (id.x == 0u && id.y == 0u) {
+        textureStore(dataTextureA, coord, vec4<f32>(mStrength, mPos, -143.0 - 0.99 * fract(time / 8.0)));
+    } else {
+        textureStore(dataTextureA, coord, outCol);
+    }
 }

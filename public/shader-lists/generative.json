@@ -1666,6 +1666,7 @@
     "name": "Abyssal Ferrofluid Singularity",
     "url": "shaders/gen-abyssal-ferrofluid-singularity.wgsl",
     "category": "generative",
+    "description": "Retreating spikes leave a thin wet film that glints and drains away, and the spikes stay raised briefly after a bass kick before relaxing.",
     "tags": [
       "ferrofluid",
       "magnetic",
@@ -1677,7 +1678,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -1728,7 +1730,7 @@
     "url": "shaders/gen-abyssal-geode-matrix.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "A cavernous, dark-matter crystalline structure pulsing with deep sea bioluminescence and reactive geometric fracturing. Amber veins, deep-water absorption.",
+    "description": "A cavernous, dark-matter crystalline structure pulsing with deep sea bioluminescence and reactive geometric fracturing. Amber veins, deep-water absorption. Fluorite veins keep a fading blue-green phosphorescence after the light moves off them, and marine snow drifts through the water.",
     "features": [
       "audio-reactive",
       "raymarching",
@@ -1738,7 +1740,8 @@
       "abyss",
       "aces-tone-mapping",
       "semantic-alpha",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "crystal",
@@ -2155,7 +2158,7 @@
   {
     "id": "gen-acoustic-obsidian-resonator",
     "name": "Acoustic Obsidian Resonator",
-    "description": "A towering, crystalline obsidian structure that breathes and fractures in perfect synchronization with unseen acoustic frequencies, revealing molten golden cores. Glossy glass, conchoidal scars, gold sheen. Every cavity holds a molten bead that glows with black-body colour through the openings (bass heats and swells it), and gold dust gathers into Chladni resonance figures on the faces.",
+    "description": "A towering, crystalline obsidian structure that breathes and fractures in perfect synchronization with unseen acoustic frequencies, revealing molten golden cores. Glossy glass, conchoidal scars, gold sheen. Every cavity holds a molten bead that glows with black-body colour through the openings (bass heats and swells it), and gold dust gathers into Chladni resonance figures on the faces. After a bass hit the gold and the melt keep ringing and cool red as the resonator's energy decays, and white snowflake spherulites dot the glass.",
     "category": "generative",
     "url": "/shaders/gen-acoustic-obsidian-resonator.wgsl",
     "workgroup_size": [
@@ -2207,7 +2210,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -2281,7 +2285,7 @@
       "bioluminescent",
       "liquid"
     ],
-    "description": "A hyper-magnetic temporal liquid entity that pulses and spikes to an unseen quantum beat, blending dark metallic spikes with internal bioluminescent ethereal light. Needle tips end in droplets, and a current sheet glows between the equatorial clock ticks. The needles root on the core and stand tallest under the lit hour, each strike pinches off a glowing droplet, and studio softboxes mirror in the black fluid. Faint dipole field lines trace the core's magnetism through the void (bass breathes them outward), and the lit amber tick and its strike droplet leave a cooling ember afterglow as the hour moves on.",
+    "description": "A hyper-magnetic temporal liquid entity that pulses and spikes to an unseen quantum beat, blending dark metallic spikes with internal bioluminescent ethereal light. Needle tips end in droplets, and a current sheet glows between the equatorial clock ticks. The needles root on the core and stand tallest under the lit hour, each strike pinches off a glowing droplet, and studio softboxes mirror in the black fluid. Needles under the hour the hand just left relax back slowly (magnetic remanence), and the droplet leaves a cooling amber ember streak along its flight.",
     "workgroup_size": [
       16,
       16,
@@ -2950,7 +2954,7 @@
     "name": "Astral Plasma Accretion Forge",
     "category": "generative",
     "url": "/shaders/gen-astral-plasma-accretion-forge.wgsl",
-    "description": "A noisy, Keplerian-twisted accretion disk of blackbody plasma with pole flares around a small black horizon. Upgrade: cool midplane dust lanes absorb the plasma behind them (Core Density sets extinction, Core Temp sets the dust sublimation radius); Keplerian differential rotation (Omega ~ r^-1.5) shears plasma and dust into trailing spiral lanes; gravitational redshift cools and dims the inner rim toward the well. Drag to orbit; bass/mids raise the pole flares. The view is centred on the hole; photon paths bend in the march, so the far side of the disk lenses around a black shadow bounded by the photon ring, and trailing filaments of gas plunge from the inner rim toward the horizon. A bright hot-spot circles the innermost stable orbit, and moving hot plasma leaves short reddening cooling tails.",
+    "description": "A noisy, Keplerian-twisted accretion disk of blackbody plasma with pole flares around a small black horizon. Upgrade: cool midplane dust lanes absorb the plasma behind them (Core Density sets extinction, Core Temp sets the dust sublimation radius); Keplerian differential rotation (Omega ~ r^-1.5) shears plasma and dust into trailing spiral lanes; gravitational redshift cools and dims the inner rim toward the well. Drag to orbit; bass/mids raise the pole flares. The view is centred on the hole; photon paths bend in the march, so the far side of the disk lenses around a black shadow bounded by the photon ring, and trailing filaments of gas plunge from the inner rim toward the horizon. Heated gas now cools as it orbits: knots leave short reddening tails read from the previous frame along the Keplerian orbit, and a compact hot spot circles just inside the stable disk, breathing on a slow quasi-period.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -4607,11 +4611,12 @@
         "step": 0.05
       }
     ],
-    "description": "A hyper-organic, pulsing network of luminous fungal threads that weave and branch through a dense, volumetric void, reacting dynamically to bass and treble frequencies. One line in five is a thick dark rhizomorph cord with a wet rind; the fine hyphae carry a steady green foxfire glow (Glow Intensity) that fills the shadow side, breathing slowly hypha by hypha. Subsurface Scattering wraps light past the terminator, and a held pointer pulls the lattice at its own screen position at any uptime.",
+    "description": "A hyper-organic, pulsing network of luminous fungal threads that weave and branch through a dense, volumetric void, reacting dynamically to bass and treble frequencies. One line in five is a thick dark rhizomorph cord with a wet rind; the fine hyphae carry a steady green foxfire glow (Glow Intensity) that fills the shadow side, breathing slowly hypha by hypha. Subsurface Scattering wraps light past the terminator, and a held pointer pulls the lattice at its own screen position at any uptime. A hypha the treble pulse has just lit keeps a fading teal luciferin afterglow as the camera flies on, and faint spores drift in the void.",
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -5238,7 +5243,7 @@
       16,
       1
     ],
-    "description": "A mesmerizing, infinite landscape of shifting iridescent geometric crystals that evolve like a digital, extraterrestrial coral reef.",
+    "description": "A mesmerizing, infinite landscape of shifting iridescent geometric crystals that evolve like a digital, extraterrestrial coral reef. Heat-tint quench: where the gravity well pulls or a melt drip lands, a face burns back to bare silver and, as it cools over the following frames, its oxide re-grows through straw, bronze, purple and blue before the rainbow zoning returns; each hopper riser carries a thin polished lip.",
     "tags": [
       "3d",
       "raymarching",
@@ -5289,7 +5294,8 @@
       "raymarching",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -5842,7 +5848,7 @@
       "audio-reactive",
       "nanites"
     ],
-    "description": "A majestic, slowly churning nebula constructed entirely from trillions of glowing, synchronized nanites that dynamically self-assemble into intricate, shifting geometric constellations and colossal architectural megastructures in deep space.",
+    "description": "A majestic, slowly churning nebula constructed entirely from trillions of glowing, synchronized nanites that dynamically self-assemble into intricate, shifting geometric constellations and colossal architectural megastructures in deep space. Each synchronized flash wave now leaves a short blue-shifted afterimage, and the hidden beacon star behind the swarm shows as a small hot disc that drifting dust sheets occult.",
     "workgroup_size": [
       16,
       16,
@@ -5856,7 +5862,8 @@
     "features": [
       "upgraded-rgba",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "params": [
       {
@@ -6124,7 +6131,7 @@
       "kifs",
       "plasma"
     ],
-    "description": "An infinitely branching, cosmic tree constructed from intertwining ribbons of stellar plasma and quantum circuitry that pulses with the heartbeat of the universe, fusing organic arboreal forms with intricate cosmic geometry.",
+    "description": "An infinitely branching, cosmic tree constructed from intertwining ribbons of stellar plasma and quantum circuitry that pulses with the heartbeat of the universe, fusing organic arboreal forms with intricate cosmic geometry. Each sap pulse leaves its vessel glowing behind it, cyan where it rose and amber where it fell, and beads of amber resin weep from the bark furrows.",
     "workgroup_size": [
       16,
       16,
@@ -6138,7 +6145,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -6867,11 +6875,12 @@
     "name": "Chrono-Kinetic Fractal Engine",
     "category": "generative",
     "url": "shaders/gen-chrono-kinetic-fractal-engine.wgsl",
-    "description": "A highly dynamic, continuously unfolding 4D mechanism where temporal gears and non-euclidean clockwork structures weave together into an infinite, hypnotic mandala of light and motion.",
+    "description": "A highly dynamic, continuously unfolding 4D mechanism where temporal gears and non-euclidean clockwork structures weave together into an infinite, hypnotic mandala of light and motion. Struck pallet steel keeps glowing and cools to dull red after each escapement contact, and the plates carry overlapping circular perlage graining.",
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -7321,7 +7330,7 @@
       "raymarching",
       "time-distortion"
     ],
-    "description": "A mind-bending journey through an infinite, self-folding tesseract of crystalline structures where time distortion ripples visualize as chromatic refraction patterns. This shader creates a sensation of navigating a multidimensional clockwork maze built of light, bridging organic growth algorithms with rigid geometric precision.",
+    "description": "A mind-bending journey through an infinite, self-folding tesseract of crystalline structures where time distortion ripples visualize as chromatic refraction patterns. This shader creates a sensation of navigating a multidimensional clockwork maze built of light, bridging organic growth algorithms with rigid geometric precision. As you fly on, every wall that slides past leaves a fading violet echo of where it stood, and a ghostly chlorite phantom of an older crystal glints inside each facet.",
     "workgroup_size": [
       16,
       16,
@@ -7334,7 +7343,8 @@
       "refraction",
       "audio-reactive",
       "mouse-interaction",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8325,7 +8335,7 @@
       "volumetric",
       "geometric"
     ],
-    "description": "A hyper-dimensional cosmic foundry where fractal glass formations weave starlight into geometric constellations, pulsing with crystalline refractions and deep space iridescence. The forge core ionises a breathing bubble of teal gas with a rose ionisation front inside the blue nebula, and each core beat sends a pressure front that flashes the crystals it strains. Hot crystals cool through red in a short ember afterglow, and each beat throws incandescent sparks out of the core.",
+    "description": "A hyper-dimensional cosmic foundry where fractal glass formations weave starlight into geometric constellations, pulsing with crystalline refractions and deep space iridescence. The forge core ionises a breathing bubble of teal gas with a rose ionisation front inside the blue nebula, and each core beat sends a pressure front that flashes the crystals it strains. Crystals keep a cooling violet thermoluminescent afterglow after each front and beat has passed, and dark Bok globules silhouette against the glowing gas.",
     "workgroup_size": [
       16,
       16,
@@ -8536,16 +8546,16 @@
       16,
       1
     ],
-    "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell. Sap beads stream along each hypha between the septal walls, and the sweeping cyan beams and discharge rings leave a brief phosphor wake.",
+    "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell. Swept pulsar light lingers like a radar sweep on a long-persistence phosphor (red fading first), and the tips of the root fans glow pale gold where the Spitzenkörper drives each hypha forward.",
     "features": [
-      "temporal",
       "raymarching",
       "bioluminescent",
       "mouse-interactive",
       "audio-reactive",
       "volumetric-glow",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "organic",
@@ -9559,7 +9569,7 @@
       "cymatics",
       "glass"
     ],
-    "description": "A mesmerizing, infinite hollow geode formed of shimmering, iridescent void-glass that continuously fractures and reforms based on rhythmic cymatic frequencies.",
+    "description": "A mesmerizing, infinite hollow geode formed of shimmering, iridescent void-glass that continuously fractures and reforms based on rhythmic cymatic frequencies. After a bass hit the geode keeps ringing: the cymatic relief and its nodal lines ring down over a moment instead of snapping flat, and thin agate bands line the glass.",
     "params": [
       {
         "id": "speed",
@@ -9600,7 +9610,8 @@
     ],
     "features": [
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ]
   },
   {
@@ -10853,7 +10864,7 @@
       16,
       1
     ],
-    "description": "A mesmerizing, luminescent botanical matrix that weaves organic fractal geometry with time-dilating quantum energy threads, invoking the feeling of an alien greenhouse frozen in a dimension of light. Warp-thread helices run the length of the loom, and a weft shuttle lays a bright arc at the flow speed.",
+    "description": "A mesmerizing, luminescent botanical matrix that weaves organic fractal geometry with time-dilating quantum energy threads, invoking the feeling of an alien greenhouse frozen in a dimension of light. Warp-thread helices run the length of the loom, and a weft shuttle lays a bright arc at the flow speed. Updated 2026-12-07: the luminescent flora is photo-charged by the shuttle lamp, so the petals and heddle it just passed keep a fading green-white glow, and the clock tube is woven in soft warp and weft floats.",
     "tags": [
       "organic",
       "botanical",
@@ -10864,7 +10875,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -11455,7 +11467,7 @@
       16,
       1
     ],
-    "description": "A hyper-dimensional realm where geometric crystal shards, reminiscent of bismuth hopper crystals, continuously fold and unfold like ethereal neon origami floating in a dark expanse. Each cube facet carries concentric hopper stair-steps, recesses between shards are occluded and thin-film oxide thins inside them; bass breathes the unfold and treble lifts the crease neon.",
+    "description": "A hyper-dimensional realm where geometric crystal shards, reminiscent of bismuth hopper crystals, continuously fold and unfold like ethereal neon origami floating in a dark expanse. Each cube facet carries concentric hopper stair-steps, recesses between shards are occluded and thin-film oxide thins inside them; bass breathes the unfold and treble lifts the crease neon. Valley folds glow electric blue against magenta mountain folds, and a crease that turns away leaves a fading violet neon afterglow.",
     "features": [
       "Fractal Origami Folding",
       "Dynamic Unfolding",
@@ -11464,7 +11476,8 @@
       "Glass Refraction Illusion",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "origami",
@@ -14122,7 +14135,7 @@
     "name": "Fractal Neuro-Mycelium Lattice",
     "category": "generative",
     "url": "/shaders/gen-fractal-neuro-mycelium-lattice.wgsl",
-    "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space. Action potentials leap node to node along beaded fibres between amber-nucleus somas, and fused junction knots swell and flare as they fire.",
+    "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space. Action potentials leap node to node along beaded fibres between amber-nucleus somas, and fused junction knots swell and flare as they fire. Firing flashes and knot discharges now leave short afterglow streaks that flow outward from the vanishing point as the camera flies through, and a faint field-potential haze sweeps along the bundle with each volley.",
     "params": [
       {
         "id": "branchDensity",
@@ -14164,7 +14177,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -15390,10 +15404,11 @@
     "type": "generative",
     "category": "generative",
     "url": "shaders/gen-harmonic-ferrofluid-kinetics.wgsl",
-    "description": "Raymarched ferrofluid spikes from an inverted Voronoi field, pinched at the crest, with a held magnetic mound, tip glints, and crevice occlusion.",
+    "description": "Raymarched ferrofluid spikes from an inverted Voronoi field, pinched at the crest, with a held magnetic mound, tip glints, and crevice occlusion. The magnetic mound rises and slumps with the oil's viscosity and trails a dragged pointer, and the spikes under it stand taller where the field concentrates.",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "workgroup_size": [
       16,
@@ -18344,7 +18359,7 @@
       "audio-reactive",
       "storm"
     ],
-    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo.",
+    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo. Wind strips spindrift off the flake edges and blows it downwind in glittering plumes, and each flake flashes as its flutter swings its plate through the mirror angle.",
     "workgroup_size": [
       16,
       16,
@@ -18396,7 +18411,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -20172,7 +20188,7 @@
     "url": "shaders/gen-luminescent-singularity-loom.wgsl",
     "category": "generative",
     "type": "generative",
-    "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void.",
+    "description": "A cosmic-organic loom weaving ethereal, glowing threads around a central gravitational singularity that pulses and distorts spacetime. Alternate threads open a shed, and the fat half of a bass pluck glints. The threads are twisted two-ply yarn, lit warm on the side facing the singularity. Distant threads sink into the violet void. The yarn is luminescent: shuttle beads and pluck waves leave a short glowing tail that fades in real time, and each thread carries an anisotropic fibre sheen.",
     "features": [
       "gravitational-lens",
       "fractal-threads",
@@ -20182,7 +20198,8 @@
       "mouse-interaction",
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "organic",
@@ -20736,7 +20753,7 @@
       "strange-attractor",
       "domain-warp"
     ],
-    "description": "Charged particles warped by a magnetic field with domain-warped FBM turbulence, curl-noise vortices and Clifford attractor modulation. Synchrotron emission is Doppler-beamed by gyration phase, and the image is combed along the field lines.",
+    "description": "Charged particles warped by a magnetic field with domain-warped FBM turbulence, curl-noise vortices and Clifford attractor modulation. Synchrotron emission is Doppler-beamed by gyration phase, and the image is combed along the field lines. Where the field weakens, the electrons it energised keep glowing and fade toward ember red as they cool, and Faraday rotation splits the polarisation fringes into colour.",
     "workgroup_size": [
       16,
       16,
@@ -20752,7 +20769,8 @@
       "mouse-driven",
       "upgraded-rgba",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -20952,7 +20970,7 @@
       "particles",
       "warp"
     ],
-    "description": "A dynamic magnetic field storm using divergence-free curl noise to render flowing field lines. The mouse sets the magnetic pole; bass drives flow speed and storm intensity; mids shift field-line color; treble adds sparkle. A solar-wind magnetopause with Kelvin-Helmholtz billows, streaming sheath and bow shock faces the pole, and periodic substorm surges break up the auroral oval.",
+    "description": "A dynamic magnetic field storm using divergence-free curl noise to render flowing field lines. The mouse sets the magnetic pole; bass drives flow speed and storm intensity; mids shift field-line color; treble adds sparkle. A solar-wind magnetopause with Kelvin-Helmholtz billows, streaming sheath and bow shock faces the pole, and periodic substorm surges break up the auroral oval. A passing substorm surge now leaves a fading afterglow round the oval (the green quenches first, the oxygen red lingers), and a transpolar theta arc bridges the polar cap, drifting slowly dawn to dusk.",
     "workgroup_size": [
       16,
       16,
@@ -20969,7 +20987,8 @@
       "upgraded-rgba",
       "click-reactive",
       "reconnection-flares",
-      "radiation-belt"
+      "radiation-belt",
+      "temporal"
     ],
     "params": [
       {
@@ -21324,7 +21343,7 @@
       "sphere",
       "abstract"
     ],
-    "description": "A rocky planet's iron-nickel heart: convection cells churn in slow blackbody glow. Bass erupts mantle plumes, treble cracks the crust in magma seams, mouse tilts the view.",
+    "description": "A rocky planet's iron-nickel heart: convection cells churn in slow blackbody glow. Bass erupts mantle plumes, treble cracks the crust in magma seams, mouse tilts the view. When the drive drops, swollen plume heads and torn cracks quench from orange to deep red instead of vanishing, and faint dipole field lines of the core's dynamo loop through space beside the limb.",
     "workgroup_size": [
       16,
       16,
@@ -21337,6 +21356,7 @@
     "url": "shaders/gen-molten-planetary-core.wgsl",
     "features": [
       "audio-reactive",
+      "temporal",
       "mouse-driven",
       "upgraded-rgba"
     ],
@@ -22118,7 +22138,7 @@
       "abstract",
       "psychedelic"
     ],
-    "description": "A blooming neon lotus flower with layered petals unfolding in real-time. Bass swells the bloom, mids shift the chromatic glow, treble adds iridescent shimmer on each petal edge. Pointed petals carry apex-converging veins, cupped side shading with grazing-angle neon margins, and upper whorls overlap and shade the ones beneath.",
+    "description": "A blooming neon lotus flower with layered petals unfolding in real-time. Bass swells the bloom, mids shift the chromatic glow, treble adds iridescent shimmer on each petal edge. Pointed petals carry apex-converging veins, cupped side shading with grazing-angle neon margins, and upper whorls overlap and shade the ones beneath. Rolling water beads drag a brief glint wake when the flower is moved or pulsed, and the closed bud warms its receptacle with a slow thermogenic glow.",
     "workgroup_size": [
       16,
       16,
@@ -22132,7 +22152,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -22328,7 +22349,7 @@
   {
     "id": "gen-neon-plasma-chrono-bloom",
     "name": "Neon Plasma Chrono-Bloom",
-    "description": "A hyper-vibrant, time-dilated explosion of neon plasma tendrils that bloom and interlace like a digital, cyberpunk flora. The field clock lags with radius so the bloom opens outward from the centre, and white-hot filaments ignite where two plasma sheet families cross. Hold the mouse to pull a gravity well that dilates time under the cursor; bass thickens the plasma, mids widen and treble heats the filaments. New pass adds phase-slip caustic petals and rotating sepal ribs that brighten as filament heat rises.",
+    "description": "A hyper-vibrant, time-dilated explosion of neon plasma tendrils that bloom and interlace like a digital, cyberpunk flora. The field clock lags with radius so the bloom opens outward from the centre, and white-hot filaments ignite where two plasma sheet families cross. Hold the mouse to pull a gravity well that dilates time under the cursor; bass thickens the plasma, mids widen and treble heats the filaments. New pass adds phase-slip caustic petals and rotating sepal ribs that brighten as filament heat rises. Hot plasma that drifts off a pixel keeps a red-orange neon recombination afterglow, and the filaments break into glow-discharge striations drifting outward.",
     "category": "generative",
     "type": "generative",
     "url": "shaders/gen-neon-plasma-chrono-bloom.wgsl",
@@ -22337,7 +22358,8 @@
       "audio-reactive",
       "raymarched",
       "volumetric",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -23011,7 +23033,7 @@
       "raymarching",
       "volumetric"
     ],
-    "description": "A vast, deep-sea garden of biomechanical, neon-veined flora that dynamically uncoils and pulses with quantum energy, its tendrils whipping and synchronizing to the rhythm of sound. Additional structure adds myelin pearling instability and synaptic bouton crowns at branch terminals. Boutons flash and shed an expanding vesicle shell when the saltatory spike arrives, and a violet astrocyte haze glows around the tissue. The trunks are myelinated, with pale sleeves and bare glowing nodes of Ranvier where the spike lands, and each releasing bouton lights the tissue around it.",
+    "description": "A vast, deep-sea garden of biomechanical, neon-veined flora that dynamically uncoils and pulses with quantum energy, its tendrils whipping and synchronizing to the rhythm of sound. Additional structure adds myelin pearling instability and synaptic bouton crowns at branch terminals. Boutons flash and shed an expanding vesicle shell when the saltatory spike arrives, and a violet astrocyte haze glows around the tissue. The trunks are myelinated, with pale sleeves and bare glowing nodes of Ranvier where the spike lands, and each releasing bouton lights the tissue around it. A node the spike has just left keeps a fading teal afterdepolarisation glow, and each myelin sleeve shows its Schwann cell nucleus as a lavender bulge mid-sleeve.",
     "workgroup_size": [
       16,
       16,
@@ -23076,7 +23098,8 @@
       "vesicle-release-burst",
       "astrocyte-haze",
       "myelin-nodes-of-ranvier",
-      "synaptic-flash-light"
+      "synaptic-flash-light",
+      "temporal"
     ]
   },
   {
@@ -23636,7 +23659,7 @@
       "audio-reactive",
       "raymarching"
     ],
-    "description": "An infinite, glowing network of hyper-refractive crystal neurons that fire iridescent plasma pulses with Bragg coloration, defect-cavity resonator blooms, and junction-avalanche flashes inside a dark cosmic void. Firing neurons keep a short cyan calcium afterglow, and a slow amber neuromodulator tide washes through the haze.",
+    "description": "An infinite, glowing network of hyper-refractive crystal neurons that fire iridescent plasma pulses with Bragg coloration, defect-cavity resonator blooms, and junction-avalanche flashes inside a dark cosmic void. Light that leaves a spot lingers as a green-cyan persistent-phosphor afterglow that streaks behind moving packets as the camera flies in, and each node gap a saltatory packet crosses flashes white-cyan.",
     "workgroup_size": [
       16,
       16,
@@ -23707,7 +23730,7 @@
       "cosmic",
       "hubble"
     ],
-    "description": "Golden-angle phyllotaxis spiral where each floret is a star in a galaxy. Vogel's formula arranges hundreds of stars with Hubble palette colors, Lin-Shu density waves, 3D perspective projection, and depth-of-field Gaussian rendering. A golden-angle halo of globular clusters turns around the disk, and supernovae flash with Airy disc and diffraction spikes before their light echo sweeps through the dust lanes.",
+    "description": "Golden-angle phyllotaxis spiral where each floret is a star in a galaxy. Vogel's formula arranges hundreds of stars with Hubble palette colors, Lin-Shu density waves, 3D perspective projection, and depth-of-field Gaussian rendering. A golden-angle halo of globular clusters turns around the disk, and supernovae flash with Airy disc and diffraction spikes before their light echo sweeps through the dust lanes. A stellar bar turns at its own pattern speed, and each supernova leaves a decline tail that fades from white to ember red as it turns with the disk.",
     "workgroup_size": [
       16,
       16,
@@ -23759,7 +23782,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -23841,7 +23865,7 @@
       "abstract",
       "neon"
     ],
-    "description": "A psychedelic plasma mandala with audio-driven radial symmetry, spinning petal folds, and mouse-attracted center. Bass drives spin speed, mids shift hue, treble adds sparkle.",
+    "description": "A psychedelic plasma mandala with audio-driven radial symmetry, spinning petal folds, and mouse-attracted center. Bass drives spin speed, mids shift hue, treble adds sparkle. Hot spots that move on leave a cool violet recombination afterglow, and faint flux-surface contours trace the confined plasma.",
     "workgroup_size": [
       16,
       16,
@@ -23855,7 +23879,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -24994,7 +25019,7 @@
       "refraction",
       "chromatic"
     ],
-    "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus.",
+    "description": "A hyper-reflective, slowly rotating multifaceted chrysalis floating in a void of refracted auroral light, combining harsh geometric cuts with fluid internal luminescence. A keratin cremaster hooks the posterior pole, and amber exuvial fluid pools in the chamber with a bright meniscus. Sparks and the travelling fissure leave cooling glass behind them, white fading through amber to red on the turning shell, and a dorsal heartbeat pulses through the windows, pausing and reversing direction every few seconds.",
     "params": [
       {
         "id": "refraction-index",
@@ -25036,7 +25061,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "supportsDepth": true,
     "updated": true
@@ -26617,7 +26643,7 @@
     "url": "shaders/gen-quantum-resonance-lattice.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron.",
+    "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron. Nodes now and then decay with a spontaneous-emission flash whose afterglow lingers, reprojected along the flight path, with red outlasting blue.",
     "tags": [
       "quantum",
       "lattice",
@@ -26671,7 +26697,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -26896,7 +26923,7 @@
       "audio-reactive",
       "organic"
     ],
-    "description": "A hyper-organic, infinitely spiraling chrono-glass nautilus with scalloped septal sutures, nacre growth striae, siphuncle plasma conduit flow, and chamber-sequenced radiant tides.",
+    "description": "A hyper-organic, infinitely spiraling chrono-glass nautilus with scalloped septal sutures, nacre growth striae, siphuncle plasma conduit flow, and chamber-sequenced radiant tides. Each escapement drop jolts the chamber plasma into a brief surge, and the ionised gas it leaves behind recombines as a fading violet afterglow.",
     "workgroup_size": [
       16,
       16,
@@ -26908,6 +26935,7 @@
     "id": "gen-radiant-chrono-glass-nautilus",
     "url": "shaders/gen-radiant-chrono-glass-nautilus.wgsl",
     "features": [
+      "temporal",
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba",
@@ -27175,7 +27203,7 @@
       "reactive",
       "volumetric"
     ],
-    "description": "A majestic, zero-gravity forge where infinite quantum crystals self-assemble into intricate fractal geometries, pulsating with radiant chromatic energy and refracting light in a dazzling abyssal void. Each hammer blow throws a golden-angle fan of cooling sparks, and the pits between the crystals glow with trapped forge heat while their exposed edges quench to a cold rim.",
+    "description": "A majestic, zero-gravity forge where infinite quantum crystals self-assemble into intricate fractal geometries, pulsating with radiant chromatic energy and refracting light in a dazzling abyssal void. Each hammer blow throws a golden-angle fan of cooling sparks, and the pits between the crystals glow with trapped forge heat while their exposed edges quench to a cold rim. Hammered scale leaves ember tails that cool from yellow to red after it has flown on, and the metal behind each strike front runs through temper colours from straw and bronze to purple and blue.",
     "workgroup_size": [
       16,
       16,
@@ -27192,7 +27220,8 @@
       "upgraded-rgba",
       "generated-depth",
       "semantic-alpha",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "params": [
       {
@@ -28286,6 +28315,7 @@
     "name": "Sentient Bismuth Hypercrystal",
     "category": "generative",
     "url": "/shaders/gen-sentient-bismuth-hypercrystal.wgsl",
+    "description": "A raymarched bismuth hopper crystal whose newly exposed faces flash bare silver and grow their rainbow oxide film over about a second, while gold pulses run outward ledge by ledge in time with the bass.",
     "params": [
       {
         "id": "growth",
@@ -28331,7 +28361,8 @@
       "temporal-feedback",
       "generated-depth",
       "semantic-alpha",
-      "aces-tone-map"
+      "aces-tone-map",
+      "temporal"
     ],
     "workgroup_size": [
       16,
@@ -28545,14 +28576,15 @@
     "url": "shaders/gen-sentient-holographic-neuro-lace-matrix.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "Fly down a channel of an endless teal holographic gyroid lace. A breathing lace wave swells the sheets in bass-driven crests that roll away down the flight axis, bioluminescent depth fog dissolves distant lace into haze lit by how many strands each ray grazed, and the pointer gathers the lace toward a node that travels with the camera; holding the mouse blooms it into a glowing neuron that lights the surrounding strands. A finer gyroid weaves a neurite thread network into the membrane, lit by the conduction beads, and thinned windows between the threads open onto the next lace layer behind.",
+    "description": "Fly down a channel of an endless teal holographic gyroid lace. A breathing lace wave swells the sheets in bass-driven crests that roll away down the flight axis, bioluminescent depth fog dissolves distant lace into haze lit by how many strands each ray grazed, and the pointer gathers the lace toward a node that travels with the camera; holding the mouse blooms it into a glowing neuron that lights the surrounding strands. A finer gyroid weaves a neurite thread network into the membrane, lit by the conduction beads, and thinned windows between the threads open onto the next lace layer behind. Strands a bead spike has just crossed stay potentiated with a fading gold glow, and specular glints split into a rainbow-hologram spectrum by viewing angle.",
     "features": [
       "audio-reactive",
       "raymarching",
       "cyberpunk",
       "holographic",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "cyberpunk",
@@ -28680,7 +28712,7 @@
     "url": "shaders/gen-sentient-plasma-silk-nebula-forge.wgsl",
     "category": "generative",
     "type": "generative",
-    "description": "A hyper-dimensional nebula forge that weaves luminous, reactive threads of plasma silk around a cosmic spindle. Features an ethereal plasma-silk web generated via domain warping and 3D noise.",
+    "description": "A hyper-dimensional nebula forge that weaves luminous, reactive threads of plasma silk around a cosmic spindle. Features an ethereal plasma-silk web generated via domain warping and 3D noise. Where the core glow dims, the ionised gas lingers in a fading violet afterglow, and faint protostars glow in the nebula behind the forge.",
     "features": [
       "organic",
       "cosmic",
@@ -28690,7 +28722,8 @@
       "3d",
       "audio-reactive",
       "mouse-interactive",
-      "raymarching"
+      "raymarching",
+      "temporal"
     ],
     "tags": [
       "organic",
@@ -29335,7 +29368,7 @@
       "cosmic",
       "abstract"
     ],
-    "description": "Magnetised plasma ribbons stream like coronal mass ejections caught mid-flight. Bass swells ribbon width, treble brightens edges, mouse steers the aurora curtain.",
+    "description": "Magnetised plasma ribbons stream like coronal mass ejections caught mid-flight. Bass swells ribbon width, treble brightens edges, mouse steers the aurora curtain. Moving sheets now leave an oxygen afterglow: a green-line wake that fades in about a second and a dimmer, slower crimson red-line wake behind it.",
     "workgroup_size": [
       16,
       16,
@@ -29348,6 +29381,7 @@
     "url": "shaders/gen-solar-wind-ribbons.wgsl",
     "features": [
       "audio-reactive",
+      "temporal",
       "mouse-driven",
       "upgraded-rgba"
     ],
@@ -29865,7 +29899,7 @@
       "sdf",
       "bioluminescent"
     ],
-    "description": "A hyper-organic network of glowing stardust mycelium that dynamically branches, pulses with cosmic energy, and responds to gravity wells.",
+    "description": "A hyper-organic network of glowing stardust mycelium that dynamically branches, pulses with cosmic energy, and responds to gravity wells. Each energy pulse leaves the stardust strands glowing a faint phosphorescent green as it moves on, and the deepest sheets of the lattice drift toward red.",
     "workgroup_size": [
       16,
       16,
@@ -29879,7 +29913,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -29926,7 +29961,7 @@
     "tags": [
       "generative"
     ],
-    "description": "An infinite self-consuming serpent coiling into the void: amber glass hex scales glow with the plasma river seen through them, wrapped in a blue ionised corona. A slow molt seam travels back along the coil as the serpent sheds, and bolus-heated glass leaves a brief amber cooling afterglow as the coil turns.",
+    "description": "An infinite self-consuming serpent coiling into the void: amber glass hex scales glow with the plasma river seen through them, wrapped in a blue ionised corona. Glass the bolus has heated now keeps a slowly fading red-amber afterglow from the previous frame, and magnetic loops arch out of the seams between rings, lighting up as the bolus passes.",
     "workgroup_size": [
       16,
       16,
@@ -30580,7 +30615,7 @@
       "neon",
       "sdf"
     ],
-    "description": "A mesmerizing descent into a synthetic fungal network where glowing bioluminescent fibers transmit digital pulses between pulsating data-nodes. It bridges the gap between organic growth algorithms and rigid, luminous cybernetic aesthetics.",
+    "description": "A mesmerizing descent into a synthetic fungal network where glowing bioluminescent fibers transmit digital pulses between pulsating data-nodes. It bridges the gap between organic growth algorithms and rigid, luminous cybernetic aesthetics. Each data packet drags a fading cytoplasmic afterglow along its fibre, and amber clamp connections hook beside the septa.",
     "url": "/shaders/gen-symbiotic-cyber-mycelium.wgsl",
     "workgroup_size": [
       16,
@@ -30628,7 +30663,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -33056,7 +33092,7 @@
     "name": "Holographic Interference",
     "category": "generative",
     "url": "shaders/holographic_interference.wgsl",
-    "description": "Three coherent sources: an object beam from the pointer and a planar reference, with speckle and a thin-film tint. Fringe visibility falls as the two paths diverge, and the speckle pitch follows the wave scale.",
+    "description": "Three coherent sources: an object beam from the pointer and a planar reference, with speckle and a thin-film tint. Fringe visibility falls as the two paths diverge, and the speckle pitch follows the wave scale. Moving the object exposes a live double-exposure interferogram of displacement fringes, and bass shakes the plate so fringes wash out as in time-average holography.",
     "tags": [
       "holographic",
       "interference",
@@ -35197,7 +35233,7 @@
     "id": "spec-quaternion-julia",
     "name": "Quaternion Julia",
     "url": "shaders/spec-quaternion-julia.wgsl",
-    "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms. Nested equipotential shells ring the body and its creases are ambient-occluded.",
+    "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms. Nested equipotential shells ring the body and its creases are ambient-occluded. Where a lobe retreats, the previous cut lingers as a fading chronophotographic echo, and contour lines trace where the next cut through the fourth dimension will fall.",
     "tags": [
       "quaternion",
       "julia",
@@ -35213,7 +35249,8 @@
       "mouse-driven",
       "HDR",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -35680,7 +35717,7 @@
     "name": "Tornado Vortex",
     "category": "generative",
     "url": "shaders/tornado-vortex.wgsl",
-    "description": "Rankine vortex model with viscous core, radial inflow, and vertical updraft. Lagrangian debris advection with condensation funnel and subsurface scattering. Lightning flash illumination. Audio drives Fujita-scale intensity. Mouse acts as a probe flung by vorticity. Depth controls debris perspective. Seen side-on: a rotating condensation shell with turbulent helical streaks over softer far-wall billows, orbiting suction vortices and a dust skirt at its foot.",
+    "description": "Rankine vortex model with viscous core, radial inflow, and vertical updraft. Lagrangian debris advection with condensation funnel and subsurface scattering. Lightning flash illumination. Audio drives Fujita-scale intensity. Mouse acts as a probe flung by vorticity. Depth controls debris perspective. Seen side-on: a rotating condensation shell with turbulent helical streaks over softer far-wall billows, orbiting suction vortices and a dust skirt at its foot. The funnel now hangs from a lowered, rotating wall-cloud deck, and lofted dust and debris leave short brown wisps rising behind them.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -35689,7 +35726,8 @@
       "lagrangian-debris",
       "upgraded-rgba",
       "lightning",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {

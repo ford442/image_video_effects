@@ -117,11 +117,13 @@
   {
     "id": "chromatic-swirl",
     "url": "shaders/chromatic-swirl.wgsl",
+    "description": "The stirred fluid keeps turning after the pointer moves on, unwinding where the vortex has been with a faint blue in-scattered haze, and a released click spins down instead of snapping.",
     "icon": "cyclone",
     "features": [
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -167,9 +169,8 @@
     "category": "distortion",
     "type": "compute",
     "url": "shaders/complex-exponent-warp.wgsl",
-    "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping. Both Riemann sheets crossfade together so the branch cut stays hidden; the conformal grid shades each tile as a phase portrait and the mirrored repeat shows bevelled joints. The gold Julia orbit-trap glow now leaves a slowly decaying phosphor between pulses, and the branch point at z = 0 shows as a dark iris with a warm rim that follows the exponent.",
+    "description": "Applies a complex domain distortion z -> z^p with FBM pre-warp, mouse-driven exponent, depth-aware fog, chromatic aberration, and ACES tone mapping. Both Riemann sheets crossfade together so the branch cut stays hidden; the conformal grid shades each tile as a phase portrait and the mirrored repeat shows bevelled joints. The previous frame is read back through the same map, so a faint second iterate z^(w²) echoes in the picture and trails the moving exponent, and the phase-portrait colour wheel tints the picture around the branch point.",
     "features": [
-      "temporal",
       "mouse-driven",
       "audio-reactive",
       "complex-math",
@@ -177,7 +178,8 @@
       "depth-aware",
       "julia-orbit-trap",
       "sdf-cardioid",
-      "newton-fractal"
+      "newton-fractal",
+      "temporal"
     ],
     "tags": [
       "warp",
@@ -1189,12 +1191,13 @@
     "id": "gravity-well",
     "name": "Gravity Well",
     "url": "shaders/gravity-well.wgsl",
-    "description": "Schwarzschild-inspired lensing with photon-sphere rings, gravitational redshift, and Doppler-bright accretion flow. The disk dims inside the innermost stable orbit and brightens on that lip, and higher-order lensing splits red from blue.",
+    "description": "Schwarzschild-inspired lensing with photon-sphere rings, gravitational redshift, and Doppler-bright accretion flow. The disk dims inside the innermost stable orbit and brightens on that lip, and higher-order lensing splits red from blue. Hot spots leave cooling gas glowing behind them as the disk turns or the hole is dragged, and after a bass flare the photon ring stays lit for a moment before fading.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -1406,10 +1409,12 @@
     "id": "infinite-zoom",
     "name": "Infinite Zoom",
     "url": "shaders/infinite-zoom.wgsl",
+    "description": "The etched lattice and the isometric circle leave fading long-exposure streaks along the Möbius flow, which converges on the map's marked sink and springs from its source.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -1462,11 +1467,12 @@
     "id": "interactive-rgb-split",
     "name": "Interactive RGB Split",
     "url": "shaders/interactive-rgb-split.wgsl",
-    "description": "Smooth alpha-channel translucency blending driven by a single displacement field. Spectral tint via mix, depth-aware compositing, and audio-reactive bass response. Radial mode grows its lateral colour with a Brown–Conrady r³ profile about the pointer, and each channel integrates a spectral band so fringes are continuous gradients instead of three hard ghosts.",
+    "description": "Smooth alpha-channel translucency blending driven by a single displacement field. Spectral tint via mix, depth-aware compositing, and audio-reactive bass response. Radial mode grows its lateral colour with a Brown–Conrady r³ profile about the pointer, and each channel integrates a spectral band so fringes are continuous gradients instead of three hard ghosts. The lens element under the pointer has mass: the optical axis glides after the pointer, and while it lags the decentred element drags a red/blue colour wake that closes as it settles.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2296,9 +2302,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence. In Horizontal and Vertical modes a few hashed line bands sort over four times the span; some lines let bright run ends drip on into the protected darks with a fading tail (horizontally in Angular mode).",
+    "description": "Edge-aware pixel sorting glitch with threshold masking. Creates melting pixels that flow along detected edges. Features horizontal, vertical, and angular sorting directions with adjustable window size and edge influence. In Horizontal and Vertical modes a few hashed line bands sort over four times the span; some lines let bright run ends drip on into the protected darks with a fading tail (horizontally in Angular mode). When the sort interval moves, spans that fall out of it keep sorting for a moment and relax back to the photo, and a few line bands sort their spans by hue instead of brightness.",
     "params": [
       {
         "id": "threshold",
@@ -2652,7 +2659,7 @@
     "id": "radial-rgb",
     "name": "Radial RGB",
     "url": "shaders/radial-rgb.wgsl",
-    "description": "Brown-model lens with radial chromatic aberration, Cauchy lateral colour (R/B magnify differently even with no distortion), tangential astigmatism smear, radial coma tails on highlights and a cat's-eye vignette; hold to decentre the optical axis onto the pointer. Red and blue focus on slightly different planes, fringing bright edges magenta and green, and bright sources near the axis throw a soft inverted back-element ghost.",
+    "description": "Brown-model lens with radial chromatic aberration, Cauchy lateral colour (R/B magnify differently even with no distortion), tangential astigmatism smear, radial coma tails on highlights and a cat's-eye vignette; hold to decentre the optical axis onto the pointer. Red and blue focus on slightly different planes, fringing bright edges magenta and green, and bright sources near the axis throw a soft inverted back-element ghost. Pressing or releasing makes the decentred lens element glide to its new axis instead of jumping, and the corners soften with Petzval field curvature.",
     "params": [
       {
         "id": "k1",
@@ -2691,7 +2698,8 @@
       "mouse-driven",
       "chromatic-aberration",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "lens",
@@ -2761,7 +2769,7 @@
     "id": "scan-distort-gpt52",
     "name": "Scan Distort Matrix gpt52",
     "url": "shaders/scan-distort-gpt52.wgsl",
-    "description": "High-density scanlines with smooth multi-band jitter, opposing scan heads, diagonal tear conveyors, held-pointer band pulling, bounded click shocks, curvature, domain-warped FBM, and audio-reactive chromatic grading.",
+    "description": "High-density scanlines with smooth multi-band jitter, opposing scan heads, diagonal tear conveyors, held-pointer band pulling, bounded click shocks, curvature, domain-warped FBM, and audio-reactive chromatic grading. Where a line tears or jitters sideways, the phosphor it left keeps glowing for a moment, warm red lingering longest, and bright lines fatten as the beam spot grows.",
     "updated": true,
     "params": [
       {
@@ -2803,7 +2811,8 @@
       "palette",
       "continuous-motion",
       "bounded-click-ripples",
-      "held-drag"
+      "held-drag",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3523,11 +3532,12 @@
     "id": "vortex",
     "name": "Clean Vortex",
     "url": "shaders/vortex.wgsl",
-    "description": "Four drifting Lamb-Oseen whirlpools over the picture: streamline streaks, a refracting bathtub dimple with a cool caustic shoulder, shear billows, differential-rotation winding into spiral arms and light on each funnel wall.",
+    "description": "Four drifting Lamb-Oseen whirlpools over the picture: streamline streaks, a refracting bathtub dimple with a cool caustic shoulder, shear billows, differential-rotation winding into spiral arms and light on each funnel wall. Moving water now carries what it shows: last frame's picture is fetched one step upstream along the flow, so the winding arms leave a short fading dye trail (still areas stay sharp), and entrained air bubbles spiral down into each throat.",
     "features": [
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

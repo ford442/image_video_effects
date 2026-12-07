@@ -2,7 +2,7 @@
   "id": "steampunk-gear-lens",
   "name": "Steampunk Gear Lens",
   "url": "shaders/steampunk-gear-lens.wgsl",
-  "description": "A rotating mechanical gear lens with sepia filter and audio-reactive rotation.",
+  "description": "A rotating mechanical gear lens with sepia filter and audio-reactive rotation. Spinning or dragged brass teeth smear into a fading blur like persistence of vision, and the loupe shows colour fringes that grow toward its rim.",
   "params": [
     {
       "id": "size",
@@ -39,7 +39,8 @@
     "upgraded-rgba",
     "click-reactive",
     "spring-tracking",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "filter",

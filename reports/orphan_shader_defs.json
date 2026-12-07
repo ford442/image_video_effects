@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-11-04T09:54:21.171823+00:00",
-  "definitions_scanned": 1414,
-  "wgsl_files_scanned": 1452,
+  "timestamp": "2026-12-07T08:34:20.078412+00:00",
+  "definitions_scanned": 1432,
+  "wgsl_files_scanned": 1478,
   "manifests": {
     "shader_coordinates": "public/shader_coordinates.json",
     "shader_coordinates_count": 645,
@@ -9,17 +9,17 @@
     "seed_shaders_count": 20
   },
   "summary": {
-    "local": 1414,
+    "local": 1432,
     "storage-only": 0,
     "allowlisted": 0,
     "likely-broken": 0,
     "parse-error": 0
   },
   "wgsl_summary": {
-    "cataloged": 1415,
-    "template-prefix": 7,
+    "cataloged": 1433,
+    "template-prefix": 8,
     "subgroup-variant": 0,
-    "multipass-secondary": 28,
+    "multipass-secondary": 35,
     "orphan": 2
   },
   "only_def_count": 0,
@@ -3776,6 +3776,46 @@
       "in_seed_shaders": false
     },
     {
+      "id": "gen-audio-reactive-aurora-ribbons",
+      "def_path": "shader_definitions/generative/gen-audio-reactive-aurora-ribbons.json",
+      "expected_wgsl": "gen-audio-reactive-aurora-ribbons.wgsl",
+      "local_path": "public/shaders/gen-audio-reactive-aurora-ribbons.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-audio-reactive-mycelium-pulse",
+      "def_path": "shader_definitions/generative/gen-audio-reactive-mycelium-pulse.json",
+      "expected_wgsl": "gen-audio-reactive-mycelium-pulse.wgsl",
+      "local_path": "public/shaders/gen-audio-reactive-mycelium-pulse.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-audio-reactive-quantum-pollen",
+      "def_path": "shader_definitions/generative/gen-audio-reactive-quantum-pollen.json",
+      "expected_wgsl": "gen-audio-reactive-quantum-pollen.wgsl",
+      "local_path": "public/shaders/gen-audio-reactive-quantum-pollen.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-audio-reactive-spiral-galaxy",
+      "def_path": "shader_definitions/generative/gen-audio-reactive-spiral-galaxy.json",
+      "expected_wgsl": "gen-audio-reactive-spiral-galaxy.wgsl",
+      "local_path": "public/shaders/gen-audio-reactive-spiral-galaxy.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "gen-audio-spirograph",
       "def_path": "shader_definitions/generative/gen-audio-spirograph.json",
       "expected_wgsl": "gen-audio-spirograph.wgsl",
@@ -4606,6 +4646,26 @@
       "in_seed_shaders": false
     },
     {
+      "id": "gen-cymatic-bloom-fronds",
+      "def_path": "shader_definitions/generative/gen-cymatic-bloom-fronds.json",
+      "expected_wgsl": "gen-cymatic-bloom-fronds.wgsl",
+      "local_path": "public/shaders/gen-cymatic-bloom-fronds.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-cymatic-hex-mandala",
+      "def_path": "shader_definitions/generative/gen-cymatic-hex-mandala.json",
+      "expected_wgsl": "gen-cymatic-hex-mandala.wgsl",
+      "local_path": "public/shaders/gen-cymatic-hex-mandala.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "gen-cymatic-plasma-mandalas",
       "def_path": "shader_definitions/generative/gen-cymatic-plasma-mandalas.json",
       "expected_wgsl": "gen-cymatic-plasma-mandalas.wgsl",
@@ -4620,6 +4680,16 @@
       "def_path": "shader_definitions/generative/gen-cymatic-quantum-silk-loom.json",
       "expected_wgsl": "gen-cymatic-quantum-silk-loom.wgsl",
       "local_path": "public/shaders/gen-cymatic-quantum-silk-loom.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-cymatic-void-glass-geode",
+      "def_path": "shader_definitions/generative/gen-cymatic-void-glass-geode.json",
+      "expected_wgsl": "gen-cymatic-void-glass-geode.wgsl",
+      "local_path": "public/shaders/gen-cymatic-void-glass-geode.wgsl",
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": false,
@@ -4836,6 +4906,16 @@
       "in_seed_shaders": false
     },
     {
+      "id": "gen-ethereal-cyber-aurora-mantis-shrine",
+      "def_path": "shader_definitions/generative/gen-ethereal-cyber-aurora-mantis-shrine.json",
+      "expected_wgsl": "gen-ethereal-cyber-aurora-mantis-shrine.wgsl",
+      "local_path": "public/shaders/gen-ethereal-cyber-aurora-mantis-shrine.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "gen-ethereal-cyber-chrono-nebula-phoenix",
       "def_path": "shader_definitions/generative/gen-ethereal-cyber-chrono-nebula-phoenix.json",
       "expected_wgsl": "gen-ethereal-cyber-chrono-nebula-phoenix.wgsl",
@@ -4870,6 +4950,16 @@
       "def_path": "shader_definitions/generative/gen-ethereal-glass-flora-terrarium.json",
       "expected_wgsl": "gen-ethereal-glass-flora-terrarium.wgsl",
       "local_path": "public/shaders/gen-ethereal-glass-flora-terrarium.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-ethereal-neon-bismuth-origami",
+      "def_path": "shader_definitions/generative/gen-ethereal-neon-bismuth-origami.json",
+      "expected_wgsl": "gen-ethereal-neon-bismuth-origami.wgsl",
+      "local_path": "public/shaders/gen-ethereal-neon-bismuth-origami.wgsl",
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": false,
@@ -5216,6 +5306,16 @@
       "in_seed_shaders": false
     },
     {
+      "id": "gen-fractal-lightning-canvas",
+      "def_path": "shader_definitions/generative/gen-fractal-lightning-canvas.json",
+      "expected_wgsl": "gen-fractal-lightning-canvas.wgsl",
+      "local_path": "public/shaders/gen-fractal-lightning-canvas.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "gen-fractal-neuro-mycelium-lattice",
       "def_path": "shader_definitions/generative/gen-fractal-neuro-mycelium-lattice.json",
       "expected_wgsl": "gen-fractal-neuro-mycelium-lattice.wgsl",
@@ -5393,6 +5493,16 @@
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": true,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-harmonic-ferrofluid-kinetics",
+      "def_path": "shader_definitions/generative/gen-harmonic-ferrofluid-kinetics.json",
+      "expected_wgsl": "gen-harmonic-ferrofluid-kinetics.wgsl",
+      "local_path": "public/shaders/gen-harmonic-ferrofluid-kinetics.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
       "in_seed_shaders": false
     },
     {
@@ -6176,6 +6286,16 @@
       "in_seed_shaders": false
     },
     {
+      "id": "gen-magnetic-liquid-glyphs",
+      "def_path": "shader_definitions/generative/gen-magnetic-liquid-glyphs.json",
+      "expected_wgsl": "gen-magnetic-liquid-glyphs.wgsl",
+      "local_path": "public/shaders/gen-magnetic-liquid-glyphs.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "gen-magnetic-storm",
       "def_path": "shader_definitions/generative/gen-magnetic-storm.json",
       "expected_wgsl": "gen-magnetic-storm.wgsl",
@@ -6760,6 +6880,16 @@
       "def_path": "shader_definitions/generative/gen-prismatic-quantum-glass-chrysalis-engine.json",
       "expected_wgsl": "gen-prismatic-quantum-glass-chrysalis-engine.wgsl",
       "local_path": "public/shaders/gen-prismatic-quantum-glass-chrysalis-engine.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "gen-prismatic-quantum-loom",
+      "def_path": "shader_definitions/generative/gen-prismatic-quantum-loom.json",
+      "expected_wgsl": "gen-prismatic-quantum-loom.wgsl",
+      "local_path": "public/shaders/gen-prismatic-quantum-loom.wgsl",
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": false,
@@ -12326,6 +12456,16 @@
       "in_seed_shaders": false
     },
     {
+      "id": "liquid-original",
+      "def_path": "shader_definitions/liquid-effects/liquid-original.json",
+      "expected_wgsl": "liquid-original.wgsl",
+      "local_path": "public/shaders/liquid-original.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "liquid-pass1",
       "def_path": "shader_definitions/liquid-effects/liquid-pass1.json",
       "expected_wgsl": "liquid-pass1.wgsl",
@@ -13366,6 +13506,16 @@
       "in_seed_shaders": false
     },
     {
+      "id": "murmuration",
+      "def_path": "shader_definitions/simulation/murmuration.json",
+      "expected_wgsl": "murmuration-flock.wgsl",
+      "local_path": "public/shaders/murmuration-flock.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
       "id": "nano-assembler",
       "def_path": "shader_definitions/simulation/nano-assembler.json",
       "expected_wgsl": "nano-assembler.wgsl",
@@ -13380,6 +13530,16 @@
       "def_path": "shader_definitions/simulation/optical-flow-dream.json",
       "expected_wgsl": "optical-flow-estimate.wgsl",
       "local_path": "public/shaders/optical-flow-estimate.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "photon-bins",
+      "def_path": "shader_definitions/simulation/photon-bins.json",
+      "expected_wgsl": "photon-bins-march.wgsl",
+      "local_path": "public/shaders/photon-bins-march.wgsl",
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": false,
@@ -13403,6 +13563,16 @@
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": true,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "physarum-agents",
+      "def_path": "shader_definitions/simulation/physarum-agents.json",
+      "expected_wgsl": "physarum-agents-diffuse.wgsl",
+      "local_path": "public/shaders/physarum-agents-diffuse.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
       "in_seed_shaders": false
     },
     {
@@ -13660,6 +13830,16 @@
       "def_path": "shader_definitions/simulation/spec-runge-kutta-advection.json",
       "expected_wgsl": "spec-runge-kutta-advection.wgsl",
       "local_path": "public/shaders/spec-runge-kutta-advection.wgsl",
+      "local_exists": true,
+      "classification": "local",
+      "in_shader_coordinates": false,
+      "in_seed_shaders": false
+    },
+    {
+      "id": "sph-fluid",
+      "def_path": "shader_definitions/simulation/sph-fluid.json",
+      "expected_wgsl": "sph-fluid-density.wgsl",
+      "local_path": "public/shaders/sph-fluid-density.wgsl",
       "local_exists": true,
       "classification": "local",
       "in_shader_coordinates": false,
@@ -14190,6 +14370,11 @@
     {
       "wgsl": "_prelude.wgsl",
       "stem": "_prelude",
+      "classification": "template-prefix"
+    },
+    {
+      "wgsl": "_sim_hash.wgsl",
+      "stem": "_sim_hash",
       "classification": "template-prefix"
     },
     {
@@ -16078,6 +16263,26 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "gen-audio-reactive-aurora-ribbons.wgsl",
+      "stem": "gen-audio-reactive-aurora-ribbons",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-audio-reactive-mycelium-pulse.wgsl",
+      "stem": "gen-audio-reactive-mycelium-pulse",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-audio-reactive-quantum-pollen.wgsl",
+      "stem": "gen-audio-reactive-quantum-pollen",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-audio-reactive-spiral-galaxy.wgsl",
+      "stem": "gen-audio-reactive-spiral-galaxy",
+      "classification": "cataloged"
+    },
+    {
       "wgsl": "gen-audio-spirograph-julia.wgsl",
       "stem": "gen-audio-spirograph-julia",
       "classification": "cataloged"
@@ -16508,6 +16713,16 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "gen-cymatic-bloom-fronds.wgsl",
+      "stem": "gen-cymatic-bloom-fronds",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-cymatic-hex-mandala.wgsl",
+      "stem": "gen-cymatic-hex-mandala",
+      "classification": "cataloged"
+    },
+    {
       "wgsl": "gen-cymatic-plasma-mandalas.wgsl",
       "stem": "gen-cymatic-plasma-mandalas",
       "classification": "cataloged"
@@ -16515,6 +16730,11 @@
     {
       "wgsl": "gen-cymatic-quantum-silk-loom.wgsl",
       "stem": "gen-cymatic-quantum-silk-loom",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-cymatic-void-glass-geode.wgsl",
+      "stem": "gen-cymatic-void-glass-geode",
       "classification": "cataloged"
     },
     {
@@ -16623,6 +16843,11 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "gen-ethereal-cyber-aurora-mantis-shrine.wgsl",
+      "stem": "gen-ethereal-cyber-aurora-mantis-shrine",
+      "classification": "cataloged"
+    },
+    {
       "wgsl": "gen-ethereal-cyber-chrono-nebula-phoenix.wgsl",
       "stem": "gen-ethereal-cyber-chrono-nebula-phoenix",
       "classification": "cataloged"
@@ -16640,6 +16865,11 @@
     {
       "wgsl": "gen-ethereal-glass-flora-terrarium.wgsl",
       "stem": "gen-ethereal-glass-flora-terrarium",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-ethereal-neon-bismuth-origami.wgsl",
+      "stem": "gen-ethereal-neon-bismuth-origami",
       "classification": "cataloged"
     },
     {
@@ -16808,6 +17038,11 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "gen-fractal-lightning-canvas.wgsl",
+      "stem": "gen-fractal-lightning-canvas",
+      "classification": "cataloged"
+    },
+    {
       "wgsl": "gen-fractal-neuro-mycelium-lattice.wgsl",
       "stem": "gen-fractal-neuro-mycelium-lattice",
       "classification": "cataloged"
@@ -16860,6 +17095,11 @@
     {
       "wgsl": "gen-graviton-plasma-lotus.wgsl",
       "stem": "gen-graviton-plasma-lotus",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-harmonic-ferrofluid-kinetics.wgsl",
+      "stem": "gen-harmonic-ferrofluid-kinetics",
       "classification": "cataloged"
     },
     {
@@ -17228,6 +17468,11 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "gen-magnetic-liquid-glyphs.wgsl",
+      "stem": "gen-magnetic-liquid-glyphs",
+      "classification": "cataloged"
+    },
+    {
       "wgsl": "gen-magnetic-storm.wgsl",
       "stem": "gen-magnetic-storm",
       "classification": "cataloged"
@@ -17520,6 +17765,11 @@
     {
       "wgsl": "gen-prismatic-quantum-glass-chrysalis-engine.wgsl",
       "stem": "gen-prismatic-quantum-glass-chrysalis-engine",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "gen-prismatic-quantum-loom.wgsl",
+      "stem": "gen-prismatic-quantum-loom",
       "classification": "cataloged"
     },
     {
@@ -19043,6 +19293,11 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "liquid-original.wgsl",
+      "stem": "liquid-original",
+      "classification": "cataloged"
+    },
+    {
       "wgsl": "liquid-pass1.wgsl",
       "stem": "liquid-pass1",
       "classification": "cataloged"
@@ -19498,6 +19753,16 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "murmuration-flock.wgsl",
+      "stem": "murmuration-flock",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "murmuration-render.wgsl",
+      "stem": "murmuration-render",
+      "classification": "multipass-secondary"
+    },
+    {
       "wgsl": "mycelium-network.wgsl",
       "stem": "mycelium-network",
       "classification": "cataloged"
@@ -19833,6 +20098,21 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "photon-bins-march.wgsl",
+      "stem": "photon-bins-march",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "photon-bins-present.wgsl",
+      "stem": "photon-bins-present",
+      "classification": "multipass-secondary"
+    },
+    {
+      "wgsl": "photon-bins-splat.wgsl",
+      "stem": "photon-bins-splat",
+      "classification": "multipass-secondary"
+    },
+    {
       "wgsl": "photonic-accumulate.wgsl",
       "stem": "photonic-accumulate",
       "classification": "multipass-secondary"
@@ -19855,6 +20135,21 @@
     {
       "wgsl": "photonic-trace.wgsl",
       "stem": "photonic-trace",
+      "classification": "multipass-secondary"
+    },
+    {
+      "wgsl": "physarum-agents-diffuse.wgsl",
+      "stem": "physarum-agents-diffuse",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "physarum-agents-render.wgsl",
+      "stem": "physarum-agents-render",
+      "classification": "multipass-secondary"
+    },
+    {
+      "wgsl": "physarum-agents-step.wgsl",
+      "stem": "physarum-agents-step",
       "classification": "multipass-secondary"
     },
     {
@@ -20878,6 +21173,21 @@
       "classification": "cataloged"
     },
     {
+      "wgsl": "sph-fluid-density.wgsl",
+      "stem": "sph-fluid-density",
+      "classification": "cataloged"
+    },
+    {
+      "wgsl": "sph-fluid-force.wgsl",
+      "stem": "sph-fluid-force",
+      "classification": "multipass-secondary"
+    },
+    {
+      "wgsl": "sph-fluid-render.wgsl",
+      "stem": "sph-fluid-render",
+      "classification": "multipass-secondary"
+    },
+    {
       "wgsl": "sphere-projection.wgsl",
       "stem": "sphere-projection",
       "classification": "cataloged"
@@ -21427,5 +21737,6 @@
       "stem": "zoom-burst",
       "classification": "cataloged"
     }
-  ]
+  ],
+  "ci_gate_failures": 0
 }

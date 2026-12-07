@@ -3,14 +3,17 @@
 //  Category: advanced-hybrid
 //  Features: audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-10-19, 2026-11-22, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: marched in-scatter (the discarded layer-march colour lights the fog);
 //         action-potential wavefronts through the march's depth shells;
 //         firing-shell portal (the wavefront shows the marched deeper layer);
 //         depth-crease occlusion (Step-count AO, §12.2E, along the depth-gradient direction);
 //         refractory trough behind the spike; saltatory hop between even depth shells;
-//         front-to-back shell occlusion; myelin sheen on the internodes
-//  A packing: ACES display RGBA (C not read)
+//         front-to-back shell occlusion; myelin sheen on the internodes;
+//         calcium-indicator afterglow (C read: GCaMP-style green fluorescence each spike loads into its shell, decaying behind the front);
+//         synaptic vesicle quanta (bright transmitter pops where the front meets a depth crease)
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = -26 - 0.49*F, F = calcium fluorescence 0..2
+//             (C.a in (-27, -26] = ours; zero C / any alpha in [0,1] reads F = 0). writeTexture alpha = volumetric alpha, unchanged.
 //  Rescue (2026-11-22): audio now comes from plasmaBuffer[0].xyz — HEAD used extraBuffer[0] (engine bass)
 //          raw as a UV offset (ghost images the size of the frame) and extraBuffer[10] (FFT bin 5) as a
 //          "click"; the edge glow was inverted (a +2*depth fill on every smooth-depth pixel, dark rims at
@@ -298,9 +301,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fogColor = vec3<f32>(0.02, 0.05, 0.1) + inScatter;
     let outColor = mix(myelinated, fogColor, (1.0 - fog));
     let displayColor = aces_tonemap(clamp(outColor, vec3<f32>(0.0), vec3<f32>(4.0)));
-    let display = vec4<f32>(displayColor, _e284);
-    textureStore(writeTexture, vec2<u32>(gid.xy), display);
+    // ── Idea 9: calcium-indicator afterglow (THE READ). Calcium imaging (GCaMP) is how neural
+    // activity is actually watched: each spike loads the cell with Ca2+ and the indicator glows green,
+    // rising while the spike passes and decaying over a few hundred ms after it. F integrates this
+    // pixel's action potential with a leak (x0.93 per frame, gain 0.3, clamped to 2): bounded, and a
+    // scalar on the emissive layer only, so the photo itself is never carried into the next frame.
+    // F lives in A.a (-26 - 0.49 F); a zero C or another effect's alpha (>= 0) reads as F = 0.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    let fPrev = select(0.0, (-26.0 - prevC.a) / 0.49, prevC.a <= -26.0 && prevC.a > -27.0);
+    let calcium = clamp(fPrev * 0.93 + 0.30 * actionPotential, 0.0, 2.0);
+    let fluor = vec3<f32>(0.25, 1.0, 0.42) * (calcium * (0.16 + 0.22 * glowAmt)) * fog;
+    // ── Idea 10: synaptic vesicle quanta. Where the firing front meets a depth crease, transmitter
+    // is released in quanta: sparse 3-px cells pop as tiny white-gold points inside the spike only
+    // (brightest at the crease, dimmer on smooth shells).
+    let qcell = floor(vec2<f32>(gid.xy) / 3.0);
+    let qh = hash21_(qcell + vec2<f32>(floor(time * 12.0) * 7.0, 11.0));
+    let quanta = step(0.9, qh) * spike * (0.3 + 0.7 * membrane) * glowAmt * 2.2 * fog;
+    let shown = min(displayColor + fluor + vec3<f32>(1.0, 0.92, 0.7) * quanta, vec3<f32>(1.0));
+    textureStore(writeTexture, vec2<u32>(gid.xy), vec4<f32>(shown, _e284));
     textureStore(writeDepthTexture, vec2<u32>(gid.xy), vec4<f32>(baseDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(gid.xy), display);
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(shown, -26.0 - 0.49 * calcium));
     return;
 }

@@ -12,14 +12,20 @@
 //  pressure creates bulges, and dye density tints the tile edges.
 //  The fluid state is stored in dataTextureA for temporal evolution.
 //
-//  Upgraded: 2026-11-09, 2026-12-06
+//  Upgraded: 2026-11-09, 2026-12-06, 2026-12-07
 //  Ideas: tangential stirring in the pointer force; vorticity confinement from exact C loads (§12.2D); vorticity-spun tiles;
 //         audio-driven tank eigenmodes (Faraday sloshing); pressure-bulge relief shading; Boussinesq dye buoyancy (§12.2D);
-//         recessed grout; grout pinning of the tile shift; ceramic shade on the tile face
+//         recessed grout; grout pinning of the tile shift; ceramic shade on the tile face; glaze crazing with dye wick; capillary bead in the grout
 //  A packing: raw sim state (vel.xy, pressure, density) — HEAD's, unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+fn hash21(p: vec2<f32>) -> f32 {
+    var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+    p3 = p3 + dot(p3, p3 + vec3<f32>(33.33));
+    return fract((p3.x + p3.y) * p3.z);
+}
 
 fn hsv2rgb(hsv: vec3<f32>) -> vec3<f32> {
     let h = hsv.x * 6.0;
@@ -264,6 +270,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // the tank is pressurised; this term is what you see when pressure is 0.
     let ceramic = (1.0 - groutMask) * dot(domeP, vec2<f32>(-0.55, -0.55)) * 0.11;
     color = vec4<f32>(clamp(color.rgb * (1.0 + ceramic), vec3<f32>(0.0), vec3<f32>(1.0)), color.a);
+
+    // ── Idea 10: glaze crazing. One hairline per tile, off the grout.
+    // Dye already in the tank wicks into the crack. A dry tile just shows the line.
+    let tileId = floor(uv * gridSize);
+    let crackH = hash21(tileId + vec2<f32>(11.0, 3.0));
+    let crackN = vec2<f32>(cos(crackH * 6.2831853), sin(crackH * 6.2831853));
+    let crackD = abs(dot(fract(uv * gridSize) - vec2<f32>(0.5), crackN));
+    let crackPx = crackD * resolution.x / gridSize;
+    let craze = (1.0 - groutMask) * exp(-crackPx * crackPx * 2.4) * step(0.28, crackH);
+    let wick = clamp(density * dyeIntensity, 0.0, 1.0);
+    color = vec4<f32>(mix(color.rgb * (1.0 - 0.45 * craze), dyeColor, craze * wick * 0.85), color.a);
+
+    // ── Idea 11: capillary bead. The groove centre holds a bright meniscus.
+    let gFrac = min(gridLine.x, gridLine.y) / max(lineWeight, 1e-4);
+    let bead = groutMask * exp(-(gFrac - 0.45) * (gFrac - 0.45) * 18.0);
+    color = vec4<f32>(clamp(color.rgb + vec3<f32>(bead * 0.22), vec3<f32>(0.0), vec3<f32>(1.0)), color.a);
 
     textureStore(writeTexture, coord, color);
 

@@ -3,9 +3,11 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, depth-aware, click-reactive
 //  Complexity: Medium
-//  Upgraded: 2026-10-27, 2026-12-06
-//  Ideas: height-weighted shadows; lit cut edge; hand-cut jitter; deckle; paper tooth (§12.2C); stained shadow; thick stack edge
-//  A packing: ACES display RGBA (same as writeTexture; C is not read)
+//  Upgraded: 2026-10-27, 2026-12-06, 2026-12-07
+//  Ideas: height-weighted shadows; lit cut edge; hand-cut jitter; deckle; paper tooth (§12.2C); stained shadow; thick stack edge; pressed dent memory; lamp pool
+//  A packing: STATE (r = held click-press depth, g = clock time mod 8 s, b = 0, a = tag -119.5, band (-120,-119]).
+//    writeTexture keeps ACES display RGBA with the layer-aware alpha. C read: previous A at this texel,
+//    valid when the tag is in band and dt <= 0.5 s.
 // ═══════════════════════════════════════════════════════════════════
 //  The photo is posterized by luma into stacked paper sheets (brighter = higher).
 //  The pointer is the light; sheets cast shadows away from it. Clicks emboss rings.
@@ -90,6 +92,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     clickEmboss = max(clickEmboss, ring * exp(-safeAge * 1.4) * live);
   }
   let raisedLuma = clamp(quantized_luma + clickEmboss * (0.08 + separation * 0.12), 0.0, 1.0);
+
+  // ── Idea 8: pressed dent memory ──
+  // Paper keeps the press: wherever a click ring has rolled across the stack, the sheet stays
+  // pressed down and relaxes back over ~1.2 s (real time). Held = max(press now, decayed press);
+  // only the deficit (held - now) is drawn, as a shaded dent, so a still photo is untouched.
+  let clockNow = fract(time / 8.0) * 8.0;
+  var heldPress = clickEmboss;
+  if (rippleCount > 0u) {
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    let dtC = fract((clockNow - prevC.g) / 8.0) * 8.0;
+    let okC = prevC.a > -120.0 && prevC.a <= -119.0 && dtC <= 0.5;
+    heldPress = max(clickEmboss, select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 1.2), okC));
+  }
+  let dent = heldPress - clickEmboss;
 
   // Calculate shadow
   // We sample "upstream" (towards light) to see if there is a higher layer blocking light
@@ -176,6 +192,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   final_color = final_color * (1.0 - toothAmt * tooth);
 
   final_color += vec3<f32>(1.0, 0.72, 0.38) * clickEmboss * (0.08 + treble * 0.06);
+  final_color *= 1.0 - dent * (0.34 - 0.14 * softness);
+  // ── Idea 9: lamp pool ──
+  // The pointer is a desk lamp: paper right under it catches a little more light than the far corners.
+  let lampPool = 0.94 + 0.12 * exp(-dot(dist_vec, dist_vec) / 0.12);
+  final_color *= lampPool;
   // ACES on display RGB; exposure 0.72 keeps the 0.2..0.5 midtones at HEAD's level.
   final_color = acesToneMap(clamp(final_color, vec3<f32>(0.0), vec3<f32>(2.0)) * 0.72);
 
@@ -183,10 +204,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let alpha = clamp(raisedLuma * (1.0 - shadow * 0.5) + clickEmboss * 0.15 + 0.2, 0.0, 1.0);
   let finalOut = vec4<f32>(final_color, alpha);
   textureStore(writeTexture, coord, finalOut);
-  textureStore(dataTextureA, coord, finalOut);
+  textureStore(dataTextureA, coord, vec4<f32>(heldPress, clockNow, 0.0, -119.5));
 
   // Honest paper relief: brighter/raised layers and click rings sit forward.
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
-  let depthOut = clamp(depth - raisedLuma * 0.04 - clickEmboss * 0.025, 0.0, 1.0);
+  let depthOut = clamp(depth - raisedLuma * 0.04 - clickEmboss * 0.025 + dent * 0.015, 0.0, 1.0);
   textureStore(writeDepthTexture, coord, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
 }

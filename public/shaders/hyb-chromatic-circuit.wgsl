@@ -3,9 +3,10 @@
 //  Category: hybrid
 //  Features: hex-grid, trace-edges, chromatic-aberration, pulse-glow,
 //            alpha-passthrough, depth-passthrough, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-09-10, 2026-11-20, 2026-11-29
-//  Ideas: neighbor-gated traces; traveling packet along segment h; via pads with annular ring and drill (PCB via, pad grows with node degree); copper-ridge bevel under solder mask (SDF cross-section normal, §12.2E); directed nets (driver/receiver and phase from both end-node hashes, packet crosses the whole trace, receiver pad flashes on arrival); ground pour under solder mask whose clearance follows every trace and pad; series AC-coupling chip capacitors across some net midpoints
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-10, 2026-11-20, 2026-11-29, 2026-12-07
+//  Ideas: neighbor-gated traces; traveling packet along segment h; via pads with annular ring and drill (PCB via, pad grows with node degree); copper-ridge bevel under solder mask (SDF cross-section normal, §12.2E); directed nets (driver/receiver and phase from both end-node hashes, packet crosses the whole trace, receiver pad flashes on arrival); ground pour under solder mask whose clearance follows every trace and pad; series AC-coupling chip capacitors across some net midpoints; RC discharge tail behind each packet (trace charge bleeding off, C read); thermal-relief spokes tying ground vias into the pour
+//  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(line charge) − 1e-4 (C.a < 0 marks own history;
+//             writeTexture alpha unchanged)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -317,6 +318,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Idea 4 (apply): a flat, quiet mask-green cast, a touch brighter along the copper edge.
     let pourCopper = vec3<f32>(0.12, 0.62, 0.42);
     layerRGB = mix(layerRGB, layerRGB * vec3<f32>(0.82, 0.93, 0.87) + pourCopper * (0.030 + 0.13 * pourLip), pour);
+    // ── Idea 9 (2026-12-07): thermal-relief spokes. About one live via in three is on the ground net;
+    // four short copper spokes at 45° tie its pad across the clearance gap into the pour (so the pad can
+    // be soldered without the pour sinking the heat). A spoke stops short of any trace it would touch.
+    let isGround = step(fract(rnd * 13.7 + tagSame), 0.35) * nodeLive;
+    let spokeIn = padR;
+    let spokeOut = 0.31 + traceWidth * 1.2 + 0.06;
+    let spokeW = max(traceWidth * 0.45, aa);
+    let dg = vec2<f32>(0.7071068, 0.7071068);
+    let dh = vec2<f32>(-0.7071068, 0.7071068);
+    let sp = min(min(sdSegment2(local, dg * spokeIn, dg * spokeOut).x, sdSegment2(local, -dg * spokeIn, -dg * spokeOut).x),
+                 min(sdSegment2(local, dh * spokeIn, dh * spokeOut).x, sdSegment2(local, -dh * spokeIn, -dh * spokeOut).x));
+    let spoke = (1.0 - smoothstep(spokeW - aa, spokeW + aa, sp)) * isGround
+              * smoothstep(traceWidth * 1.2, traceWidth * 1.8, traceDist) * (1.0 - annulus) * (1.0 - hole);
+    layerRGB = mix(layerRGB, layerRGB * vec3<f32>(0.78, 0.92, 0.85) + pourCopper * 0.55, spoke);
     // Idea 5 (apply): shadow first, then the part on top of the trace; the packet glows through.
     layerRGB = layerRGB * (1.0 - 0.45 * chipShadow);
     let chipBody = vec3<f32>(0.44, 0.29, 0.15) + circuitCol * packet * 0.18;
@@ -324,12 +339,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let chipLit = 1.0 + 0.28 * clamp(cSide / max(halfW, 1.0), -1.0, 1.0);
     layerRGB = mix(layerRGB, mix(chipBody, chipTin, chipCap) * chipLit, chipCover);
     layerRGB = mix(layerRGB, src.rgb * 0.25, hole); // drill: the photo shows through, darkened
+    // ── Idea 8 (2026-12-07): RC discharge tail (THE C READ). A trace is a transmission line with
+    // capacitance: after a packet passes, the line's charge bleeds off through the termination, so the
+    // copper behind the packet keeps a fading glow. The charge is a scalar field kept in A.a (stored as
+    // −charge − 1e-4; C.a < 0 is the "this is my history" test, so zero C or another effect's picture
+    // reads as no charge). charge = max(packet now, 0.975 × last frame's charge) on copper only, so it
+    // decays geometrically (bounded) and never leaves the traces; a still photo has no packets off copper
+    // and is untouched. The tail is the charge the packet no longer explains, drawn in the net's colour
+    // before ACES like the packet itself.
+    let prevC = textureLoad(dataTextureC, clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0);
+    let prevCharge = select(0.0, clamp(-prevC.a - 1e-4, 0.0, 1.0), prevC.a < 0.0);
+    let onCopper = smoothstep(0.05, 0.4, traceMask);
+    let charge = max(clamp(packet, 0.0, 1.0), prevCharge * 0.975) * onCopper;
+    let tail = max(charge - packet, 0.0);
+    layerRGB = layerRGB + circuitCol * tail * traceMask * (1.0 - hole) * (0.9 + bass * 0.3);
     let outRGB = mix(src.rgb, layerRGB, effectMix);
     let alpha = clamp(src.a + traceMask * 0.25 + packet * 0.2 + annulus * 0.25 + pour * 0.05 + chipCover * 0.25, 0.0, 1.0);
     let outColor = vec4<f32>(acesToneMap(outRGB), alpha);
 
     textureStore(writeTexture, coord, outColor);
-    textureStore(dataTextureA, coord, outColor);
+    // A.a carries the line charge (Idea 8): −charge − 1e-4, so C.a < 0 marks this shader's own history.
+    textureStore(dataTextureA, coord, vec4<f32>(outColor.rgb, -charge - 1e-4));
     // Depth: HEAD packet bump kept; raised copper (trace + pad) and the drilled hole are truthful relief.
     let relief = traceMask * 0.01 + annulus * 0.02 - hole * 0.02 + pour * 0.006 + chipCover * 0.025;
     textureStore(writeDepthTexture, coord, vec4<f32>(clamp(depth + packet * 0.03 + relief, 0.0, 1.0), 0.0, 0.0, 0.0));

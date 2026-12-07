@@ -2,9 +2,11 @@
 //  Abyssal Ferrofluid Singularity
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-26, 2026-12-06
-//  Ideas: step-count AO (§12.2E); SDF curvature wear (§12.2E); spike noses toward the magnet; satellite beads
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-26, 2026-12-06, 2026-12-07
+//  Ideas: step-count AO (§12.2E); SDF curvature wear (§12.2E); spike noses toward the magnet; satellite beads; draining film on retreating spikes; remanent spike field
+//  A packing: STATE (r = held spike-tip strength, g = remanent bass field, b = clock time mod 8 s,
+//    a = tag -118.5, band (-119,-118]). writeTexture keeps ACES display RGBA with cover alpha.
+//  C read: previous A at this texel (film) and at (0,0) (remanent field). Valid when the tag is in band and dt <= 0.5 s.
 //  Rescue: gyroid displaces the sphere. The old union against a near-zero sheet filled the frame with one wall.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -13,6 +15,11 @@
 const MAX_STEPS: i32 = 100;
 const MAX_DIST: f32 = 100.0;
 const SURF_DIST: f32 = 0.001;
+const TAG: f32 = -118.5;
+const FILM: vec3<f32> = vec3<f32>(0.22, 0.40, 0.56);
+
+// Remanent bass field for this frame (set once in main, read by getDist).
+var<private> gBass: f32;
 
 // --- MATH / NOISE HELPERS ---
 fn rot2D(angle: f32) -> mat2x2<f32> {
@@ -45,8 +52,7 @@ fn getDist(p_in: vec3<f32>) -> f32 {
     let dSphere = length(p) - 1.5;
 
     // Audio Reactivity (bass drives displacement scale)
-    let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
-    let dyn_scale = u.zoom_params.x + bass * 2.0;
+    let dyn_scale = u.zoom_params.x + gBass * 2.0;
 
     // Signed gyroid displaces the sphere. Spike density is the frequency.
     let g = gyroid(p + vec3<f32>(0.0, u.config.x * u.zoom_params.y, 0.0), dyn_scale);
@@ -98,6 +104,23 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let dims = textureDimensions(writeTexture);
     if (id.x >= dims.x || id.y >= dims.y) { return; }
     let uv = vec2<f32>(id.xy) / vec2<f32>(dims);
+
+    // History validity: tag in band and a short real-time step (also rejects C holding another effect).
+    let tNow = u.config.x;
+    let clockNow = fract(tNow / 8.0) * 8.0;
+    let prevC = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+    let prev0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let dtC = fract((clockNow - prevC.b) / 8.0) * 8.0;
+    let dt0 = fract((clockNow - prev0.b) / 8.0) * 8.0;
+    let okC = prevC.a > -119.0 && prevC.a <= -118.0 && dtC <= 0.5;
+    let ok0 = prev0.a > -119.0 && prev0.a <= -118.0 && dt0 <= 0.5;
+
+    // ── Idea 6: remanent spike field ──
+    // Ferrofluid spikes do not collapse the instant the field drops: the bass that raises
+    // them is held and relaxes with tau 0.45 s, so a kick leaves the spikes standing briefly.
+    let bassNow = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+    let heldBass = select(0.0, clamp(prev0.g, 0.0, 1.0) * exp(-dt0 / 0.45), ok0);
+    gBass = max(bassNow, heldBass);
 
     // Map to -1, 1 space correcting aspect ratio
     var p_uv = uv * 2.0 - 1.0;
@@ -178,18 +201,26 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col *= 1.0 - crease * 0.45;
         let cover = clamp(0.55 + fresnel * 0.4 + tipLight * 0.1, 0.0, 1.0);
         col = acesFilm(max(col, vec3<f32>(0.0)));
+        // ── Idea 5: draining film on retreating spikes ──
+        // Where a spike tip stood a moment ago, a thin wet film still clings and glints, then drains
+        // (tau 0.15 s, real time). Only the deficit (held tip - tip now) is drawn, in display space.
+        let heldTip = max(tipLight, select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.15), okC));
+        col = min(col + FILM * (heldTip - tipLight), vec3<f32>(1.0));
         let final_col = vec4<f32>(col, cover);
         textureStore(writeTexture, id.xy, final_col);
         textureStore(writeDepthTexture, id.xy, vec4<f32>(clamp(dO / MAX_DIST, 0.0, 1.0), 0.0, 0.0, 0.0));
-        textureStore(dataTextureA, id.xy, final_col);
+        textureStore(dataTextureA, id.xy, vec4<f32>(heldTip, gBass, clockNow, TAG));
         return;
     }
 
     col = vec3<f32>(0.01, 0.01, 0.02) * (1.0 - length(p_uv));
-    let bg = acesFilm(max(col, vec3<f32>(0.0)));
+    var bg = acesFilm(max(col, vec3<f32>(0.0)));
+    // Idea 5 off the silhouette: film left where a spike just withdrew past the edge.
+    let heldBg = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.15), okC);
+    bg = min(bg + FILM * (0.6 * heldBg), vec3<f32>(1.0));
     let bgAlpha = clamp(0.18 + (1.0 - length(p_uv)) * 0.12, 0.0, 1.0);
     let missed = vec4<f32>(bg, bgAlpha);
     textureStore(writeTexture, id.xy, missed);
     textureStore(writeDepthTexture, id.xy, vec4<f32>(clamp(dO / MAX_DIST, 0.0, 1.0), 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, id.xy, missed);
+    textureStore(dataTextureA, id.xy, vec4<f32>(heldBg, gBass, clockNow, TAG));
 }

@@ -4,9 +4,10 @@
 //  Features: edge-glow, neon, bloom, gas-discharge, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
 //  Chunks From: neon-edge-glow
-//  Upgraded: 2026-09-11, 2026-11-15, 2026-12-06
-//  Ideas: tube core + dark sheath; 60 Hz mains beat; ring-gather spill glow (native); positive-column striations along the tube tangent (native); squared-not-pow line shapes (rescue); white-hot tube core, gas colour kept in the halo (native); rolling-shutter mains band (native). REPAIR: the hue sweep ran the whole 0..1 range through the three-line neon spectrum, whose lines sit at 0.35 / 0.52 / 0.68, so the tube emitted nothing over ~30 % of the sweep (vertical dead bands); a magenta line at the wrap point now fills the gap and the live columns barely change
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-11, 2026-11-15, 2026-12-06, 2026-12-07
+//  Ideas: tube core + dark sheath; 60 Hz mains beat; ring-gather spill glow (native); positive-column striations along the tube tangent (native); squared-not-pow line shapes (rescue); white-hot tube core, gas colour kept in the halo (native); rolling-shutter mains band (native). REPAIR: the hue sweep ran the whole 0..1 range through the three-line neon spectrum, whose lines sit at 0.35 / 0.52 / 0.68, so the tube emitted nothing over ~30 % of the sweep (vertical dead bands); a magenta line at the wrap point now fills the gap and the live columns barely change; striation afterglow (C read: a travelling bright band leaves a neon-red recombination glow on the gas behind it, held per texel and fading in real time); glass-envelope glint (the tube's glass catches a fixed upper-left room light as a thin white line on the facing flank)
+//  A packing: A = state, not colour: (held striation excitation H, frame clock = time mod 8 s, 0, tag -98.5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = tube excitation) unchanged; depth unchanged
 //  By: 4-Agent Shader Upgrade Swarm
 // ═══════════════════════════════════════════════════════════════════
 
@@ -194,14 +195,39 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // gentle roll and never a full-frame strobe. It scales the tube emission, never the photo.
   let shutter = 1.0 + SHUTTER_AMP * cos(6.2831853 * (uv.y * 1.5 - time * 0.3));
 
-  var finalColor = chromaticBase * darkSheath + (emission + secondaryBloom + sputter + spill) * shutter + atmospheric;
+  // ── Idea 6: glass-envelope glint ────────────────────────────────────
+  // The tube is a glass cylinder: its envelope catches the room light as a thin white line on the
+  // flank whose normal faces the light (fixed, upper left). The gradient direction gives the
+  // normal; only where the tube itself is (tubeGeometry), faint, never on the photo.
+  let nrm = gDir / max(length(gDir), 1e-4);
+  let glint = smoothstep(0.55, 0.95, dot(nrm, vec2<f32>(0.7071, 0.7071))) * tubeGeometry * intensity * 0.45;
+
+  var finalColor = chromaticBase * darkSheath + (emission + secondaryBloom + sputter + spill) * shutter + atmospheric
+                 + vec3<f32>(0.95, 0.97, 1.0) * glint;
   finalColor = acesTonemap(finalColor * 1.2);
+
+  // ── Idea 5: striation afterglow (THE READ) ──────────────────────────
+  // The positive-column striations (Idea 2) travel along the tube. Neon recombines slowly, so a
+  // bright band leaves a neon-red afterglow on the gas behind it until the next band arrives.
+  // C holds this texel's excitation from last frame (A = (H, clock, 0, tag -98.5)): H = max(now,
+  // H_prev * exp(-dt / 0.4 s)), real time (dt from the clock). Only the deficit H - now glows, in
+  // display space after ACES, on writeTexture only. Zero C / another effect's C (tag outside
+  // (-99,-98]) / a stale clock start at H = now: no deficit, no fade-in. Gain < 1: bounded.
+  let excite = edgeMask * striBand;
+  let prevC = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+  let clockNow = time - 8.0 * floor(time / 8.0);
+  let dtGlow = fract((time - prevC.g) / 8.0) * 8.0;
+  let histOk = prevC.a <= -98.0 && prevC.a > -99.0 && dtGlow <= 0.5;
+  let heldExc = max(excite, select(0.0, clamp(prevC.r, 0.0, 1.0), histOk) * exp(-dtGlow / 0.4));
+  let afterglow = (heldExc - excite) * intensity;
+  let shown = min(finalColor + vec3<f32>(0.95, 0.22, 0.06) * afterglow * 0.85, vec3<f32>(1.0));
 
   let tubeExcitation = (edgeMask * (flicker + 0.3) + glow * 0.5 + electrodeGlow * 0.2 + spillAmt * 0.3) * shutter;
   let finalAlpha = clamp(tubeExcitation * intensity * depth, 0.25, 0.98);
-  let display = vec4<f32>(finalColor, finalAlpha);
+  let display = vec4<f32>(shown, finalAlpha);
 
   textureStore(writeTexture, vec2<i32>(gid.xy), display);
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), display);
+  // A carries the afterglow state (Idea 5), not colour: nothing but this shader reads it.
+  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(heldExc, clockNow, 0.0, -98.5));
 }

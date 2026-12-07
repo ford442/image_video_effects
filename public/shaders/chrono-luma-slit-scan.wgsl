@@ -5,9 +5,13 @@
 //  Upgraded: 2026-10-04, 2026-11-15, 2026-11-22, 2026-12-07
 //  Ideas: isochrone contour lines at integer-age seams; scan-runner windows onto the oldest frame; slit-travel smear; raised-cosine shutter; runner wake (scan-beam persistence); long-exposure integration;
 //         (2026-12-07) hand slit: while the pointer is held a crosshair of slits follows it and opens onto the oldest frame, so dragging scans through time;
-//         focal-plane curtain: rows are exposed in sequence, so the age ramps down the picture and moving verticals lean
-//  A packing: ACES display RGBA. The history ring holds the presented (ACES) frame, so every ring read is decoded
-//             with the exact ACES inverse before it is mixed; the live frame is never decoded.
+//         focal-plane curtain: rows are exposed in sequence, so the age ramps down the picture and moving verticals lean;
+//         hand-slit afterimage; drag time-dilation
+//  A packing: state, read back as C next frame — r held hand-slit swath, g that swath's drag-speed fraction,
+//             b pointer while held (x on even columns, y on odd; -1 when not held; read at texels (0,0)/(1,0)),
+//             a = band tag and frame clock, -127 - 0.99*fract(time/8) in (-128,-127]. writeTexture = ACES display
+//             RGBA. The history ring holds the presented (ACES) frame, so every ring read is decoded with the exact
+//             ACES inverse before it is mixed; the live frame is never decoded.
 //  Floor: history ring wraps at textureNumLayers (8, 4 or 1), not a
 //         hardcoded 8 — see HISTORY RING DEPTH below
 //  Requires: binding 13 (historyTexture — up to 8-layer ring buffer)
@@ -84,6 +88,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let hdy = (uv.y - mouse.y) / 0.014;
   let handSlit = max(exp(-hdx * hdx), exp(-hdy * hdy)) * handOn;
 
+  // Last frame's state (C = previous A): per-texel swath, and the pointer at texels (0,0)/(1,0).
+  // Only a ring of 3+ layers can open a window, so shallower rings skip the reads (uniform branch).
+  let clockNow = fract(time / 8.0);
+  let aspectR = res.x / res.y;
+  var swath = 0.0;
+  var swathSpeed = 0.0;
+  if (textureNumLayers(historyTexture) >= 3u) {
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    let c00 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let c10 = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+    let dtC = fract(clockNow - (-127.0 - prevC.a) / 0.99) * 8.0;
+    let validC = prevC.a <= -127.0 && prevC.a > -128.0 && dtC <= 0.5;
+    let dtP = fract(clockNow - (-127.0 - c00.a) / 0.99) * 8.0;
+    let ptrOk = c00.a <= -127.0 && c00.a > -128.0 && dtP > 0.0 && dtP <= 0.5
+      && c00.b >= 0.0 && c10.b >= 0.0 && handOn > 0.5;
+    let ptrPrev = select(mouse, vec2<f32>(c00.b, c10.b), ptrOk);
+    let sx = max(max(min(ptrPrev.x, mouse.x) - uv.x, uv.x - max(ptrPrev.x, mouse.x)), 0.0) * aspectR / 0.014;
+    let sy = max(max(min(ptrPrev.y, mouse.y) - uv.y, uv.y - max(ptrPrev.y, mouse.y)), 0.0) / 0.014;
+    let sweepNow = max(exp(-sx * sx), exp(-sy * sy)) * handOn;
+    let dragSpeed = select(0.0, length((mouse - ptrPrev) * vec2<f32>(aspectR, 1.0)) / max(dtP, 1e-3), ptrOk);
+    let speedNow = smoothstep(0.05, 1.2, dragSpeed);
+    let swathPrev = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.4), validC);
+    swath = max(sweepNow, swathPrev);
+    swathSpeed = select(select(0.0, clamp(prevC.g, 0.0, 1.0), validC), speedNow, sweepNow >= swathPrev);
+  }
+
   let lumaMapped = pow(clamp(luma, 0.0, 1.0), lumaGamma);
   let lumaAdjusted = clamp(lumaMapped + scanRunner * 0.08, 0.0, 1.0);
 
@@ -117,8 +147,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // older frames and a moving vertical edge leans. It rides the luma age only (not the windows, not
   // the long-exposure gate), changes nothing on a static scene, and stays inside the ring.
   let curtain = uv.y * 2.4 * spread * windowOpen;
+  let ageTrail = 1.0 + swathSpeed * (f32(max(reach, 1u)) - 1.001);
+  let trailGate = clamp(swath - windowGate, 0.0, 1.0) * windowOpen;
   let ageBase = min(ageLuma + curtain, f32(max(reach, 1u)) - 0.001);
-  let ageFlt  = mix(ageBase, f32(max(reach, 1u)) - 0.001, windowGate);
+  let ageHead = mix(ageBase, f32(max(reach, 1u)) - 0.001, windowGate);
+  // ── Idea (2026-12-07): hand-slit afterimage (C read). Dragging the held crosshair sweeps its two slits
+  // across the picture (swept between last frame's pointer and this one, so a fast drag leaves no gaps);
+  // the swept swath is held per texel in A and closes in real time (tau 0.4 s, frame clock in A.a), so the
+  // path keeps looking into the past for a moment after the slit has moved on. History counts only with
+  // our band tag and a gap of at most 0.5 s.
+  // ── Idea (2026-12-07): drag time-dilation. The swath remembers how fast it was swept (A.g): a slow drag
+  // opens onto the frame just gone, a fast flick onto the oldest frame the ring holds. The live crosshair
+  // itself keeps opening onto the oldest frame, as before.
+  let ageFlt = mix(ageHead, ageTrail, trailGate);
   let age     = clamp(u32(ageFlt), 1u, max(reach, 1u));
   let ageFrac = fract(ageFlt);
 
@@ -181,5 +222,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, coord, finalOut);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, finalOut);
+  let ptrCh = select(-1.0, select(mouse.y, mouse.x, (coord.x & 1) == 0), handOn > 0.5);
+  textureStore(dataTextureA, coord, vec4<f32>(swath, swathSpeed, ptrCh, -127.0 - 0.99 * clockNow));
 }

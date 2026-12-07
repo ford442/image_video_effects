@@ -2,8 +2,8 @@
 //  Nebulous Dream - Volumetric Alpha Upgrade
 //  Category: artistic
 //  Features: volumetric, depth-aware, temporal-feedback, mouse-driven, upgraded-rgba
-//  Upgraded: 2026-11-01, 2026-12-06
-//  Ideas: smooth value-noise fbm; dust-lane extinction (per-channel Beer-Lambert reddening from the warp field); ionisation-front rim (fbm gradient at density edges); embedded stars dimmed by dust; pointer stirs the existing warp; Strömgren HII spheres (bass-swollen H-alpha ionisation fronts around hot stars); reflection-nebula blue scatter from the dust column; treble-deepened star scintillation; elephant-trunk pillars; Herbig-Haro jets
+//  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
+//  Ideas: smooth value-noise fbm; dust-lane extinction (per-channel Beer-Lambert reddening from the warp field); ionisation-front rim (fbm gradient at density edges); embedded stars dimmed by dust; pointer stirs the existing warp; Strömgren HII spheres (bass-swollen H-alpha ionisation fronts around hot stars); reflection-nebula blue scatter from the dust column; treble-deepened star scintillation; elephant-trunk pillars; Herbig-Haro jets; Bok globules in the dust lane; proplyd tadpoles inside the HII sphere
 //  A packing: linear pre-ACES colour + alpha history; ACES on writeTexture only
 //  A swirling vortex of rainbow candy clouds with physically-based
 //  volumetric density and optical depth rendering.
@@ -183,6 +183,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dust = smoothstep(0.08, 0.32, length(q)) * (1.0 - 0.5 * rawDensity);
     let dustT = exp(-dust * vec3<f32>(0.45, 0.85, 1.4));
 
+    // ── Idea 9: Bok globules. Opaque knots in the dust lane, with a thin rim.
+    // Not the trunks: those are radial and sit outside a Strömgren sphere.
+    let bokP = distortedUV * cloudScale * 3.0;
+    let bokId = floor(bokP);
+    let bokH = hash21(bokId + 4.2);
+    let bokC = vec2<f32>(hash21(bokId + 1.7), hash21(bokId + 8.9)) * 0.5 + 0.25;
+    let bokD = length(fract(bokP) - bokC);
+    let bokGate = step(0.78, bokH) * smoothstep(0.02, 0.12, dust);
+    let bok = bokGate * exp(-bokD * bokD * 9.0);
+    let bokRim = bokGate * exp(-(bokD - 0.32) * (bokD - 0.32) * 55.0);
+
     // ── Idea 3: ionisation-front rim. Gradient of the same fbm field: the
     // bright rim where hot gas meets the dust-bounded edge of a cloud.
     let np = distortedUV * cloudScale;
@@ -213,6 +224,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var refl = 0.0;
     var pillarAcc = 0.0;
     var jetCol = vec3<f32>(0.0);
+    var proplydCol = vec3<f32>(0.0);
     for (var oy: i32 = 0; oy <= 1; oy = oy + 1) {
         for (var ox: i32 = 0; ox <= 1; ox = ox + 1) {
             let cid = hc + vec2<f32>(f32(ox), f32(oy));
@@ -241,6 +253,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let jetPerp = abs(sin(ang - ch * 6.2831853));
             let jet = exp(-jetPerp * jetPerp * 48.0) * smoothstep(R * 0.55, R * 1.05, d) * exp(-max(d - R, 0.0) * 1.1);
             jetCol = jetCol + vec3<f32>(0.35, 0.62, 1.0) * jet * (0.2 + 0.8 * cloudDensity);
+            // ── Idea 10: proplyd tadpole. One warm knot inside the sphere,
+            // pointing away from this star. The jet stays bipolar and exterior.
+            let tailAng = abs(sin(ang - ch * 3.14159265));
+            let along = d / max(R, 0.04);
+            let tadpole = exp(-tailAng * tailAng * 14.0) * inside * exp(-(along - 0.45) * (along - 0.45) * 8.0);
+            proplydCol = proplydCol + vec3<f32>(1.0, 0.48, 0.16) * tadpole * (0.45 + 0.55 * cloudDensity);
         }
     }
     hii *= (1.0 + 0.6 * audio.x);
@@ -249,16 +267,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Trunks shadow the gas and the photo behind them. They are outside the sphere.
     let trunk = clamp(pillarAcc, 0.0, 1.0);
     let trunkShade = 1.0 - 0.72 * trunk;
+    let globuleShade = 1.0 - 0.85 * clamp(bok, 0.0, 1.0);
 
-    // Transmitted source color (dust-reddened, trunk-shadowed)
-    let transmitted = srcColor * transmittance * dustT * trunkShade;
+    // Transmitted source color (dust-reddened, trunk-shadowed, globule-blocked)
+    let transmitted = srcColor * transmittance * dustT * trunkShade * globuleShade;
 
     // Volumetric blend
-    let blendedColor = inScattered * mix(vec3<f32>(1.0), dustT, 0.5) * trunkShade + transmitted
+    let blendedColor = inScattered * mix(vec3<f32>(1.0), dustT, 0.5) * trunkShade * globuleShade + transmitted
                      + rimColor * rim * 0.35 * blendStrength * trunkShade
                      + vec3<f32>(1.0, 0.92, 0.85) * stars * dustT.g * (1.0 - 0.7 * cloudDensity)
                      + (hii * mix(vec3<f32>(1.0), dustT, 0.6) + reflCol) * blendStrength * trunkShade
-                     + jetCol * 0.55 * blendStrength;
+                     + jetCol * 0.55 * blendStrength
+                     + proplydCol * 1.35 * blendStrength
+                     + vec3<f32>(1.0, 0.78, 0.45) * bokRim * 1.15;
     
     // ═══════════════════════════════════════════════════════════════
     //  Feedback Loop for Smoky Trails

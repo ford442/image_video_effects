@@ -3,9 +3,11 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-05-23, 2026-11-21
-//  Ideas: spring-damped focus; click speed-line bursts; angular FFT voices; radial ink dashes; stroke taper
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-05-23, 2026-11-21, 2026-12-07
+//  Ideas: spring-damped focus; click speed-line bursts; angular FFT voices; radial ink dashes; stroke taper; whip-pan surge; screentone ground
+//  A packing: ACES display RGBA, except two state texels read back through C:
+//              A(0,0) = sprung focus (pos.xy uv, vel.xy uv/s); A(1,0) = (clock = time mod 8 s, 0, 0,
+//              tag -133.5, band (-134,-133]).
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: x=BlurStrength, y=LineDensity, z=LineSpeed, w=Contrast
@@ -50,42 +52,44 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rawMouse = u.zoom_config.yz;  // raw cursor stays the spring target
 
     // ── Spring-damped focus point ────────────────────────────────────
-    // Persistent state in extraBuffer[133..137] ([0..4] reserved,
-    // [5..132] = engine FFT bins): 133/134 = sprung focus (uv space),
-    // 135/136 = spring velocity, 137 = last update time. Only thread
-    // (0,0) integrates; every other thread reads last frame's state.
-    var mouse = rawMouse;
-    let hasState = arrayLength(&extraBuffer) > 137u;
-    if (hasState) {
-        mouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-    }
-    if (global_id.x == 0u && global_id.y == 0u && hasState) {
-        let prevTime = extraBuffer[137];
-        let dt = clamp(time - prevTime, 0.001, 0.05);
-        var sPos = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-        var sVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-        if (prevTime <= 0.0) {
-            // First touch: seed the spring at the cursor so it never snaps.
-            sPos = rawMouse;
-            sVel = vec2<f32>(0.0, 0.0);
-        }
+    // RESCUE: HEAD kept this spring in extraBuffer[133..137], which the
+    // engine rewrites to zero every frame (and other threads raced thread
+    // (0,0)'s write), so the spring never ran. The state now lives in A
+    // texels (0,0)/(1,0) and comes back through C; every thread integrates
+    // the same last-frame state, so there is no race.
+    let stPos = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let stClk = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+    let clock = time - floor(time / 8.0) * 8.0;
+    let dtS = fract((clock - stClk.x) / 8.0) * 8.0;
+    let springOk = stClk.a > -134.0 && stClk.a <= -133.0 && dtS <= 0.5;
+    var sPos = rawMouse;
+    var sVel = vec2<f32>(0.0, 0.0);
+    if (springOk) {
         // Critically damped spring: stiffness = omega^2, damping = 2*omega.
+        // Two semi-implicit substeps, dt capped at 0.1 s.
         let omega = 9.0;
-        let accel = (rawMouse - sPos) * (omega * omega) - sVel * (2.0 * omega);
-        sVel = sVel + accel * dt;
-        sPos = sPos + sVel * dt;
-        extraBuffer[133] = sPos.x;
-        extraBuffer[134] = sPos.y;
-        extraBuffer[135] = sVel.x;
-        extraBuffer[136] = sVel.y;
-        extraBuffer[137] = time;
+        let h = min(dtS, 0.1) * 0.5;
+        sPos = clamp(stPos.xy, vec2<f32>(-0.5), vec2<f32>(1.5));
+        sVel = clamp(stPos.zw, vec2<f32>(-20.0), vec2<f32>(20.0));
+        for (var k = 0; k < 2; k++) {
+            let accel = (rawMouse - sPos) * (omega * omega) - sVel * (2.0 * omega);
+            sVel = sVel + accel * h;
+            sPos = sPos + sVel * h;
+        }
     }
+    let mouse = sPos;
 
     // Params (zoom_params contract: same ids/defaults as the JSON params)
-    let blurStrength = u.zoom_params.x * 0.1 * (1.0 + bass * 0.2);
+    // ── Idea 6: whip-pan surge ───────────────────────────────────────
+    // The sprung focus's own velocity (from C) is the camera whip: while
+    // the focus is still catching up, the zoom blur and the speed lines
+    // surge, then settle as the spring comes to rest.
+    let whip = length(vec2<f32>(sVel.x * resolution.x / resolution.y, sVel.y));
+    let surge = 1.0 - exp(-whip * 1.5);
+    let blurStrength = u.zoom_params.x * 0.1 * (1.0 + bass * 0.2) * (1.0 + 1.2 * surge);
     let lineDensity = u.zoom_params.y * 50.0 + 10.0;
     let lineSpeed = u.zoom_params.z * 10.0 + 2.0;
-    let contrast = (u.zoom_params.w + 0.5) * (1.0 + treble * 0.2);
+    let contrast = (u.zoom_params.w + 0.5) * (1.0 + treble * 0.2) * (1.0 + 0.6 * surge);
 
     // Center on the SPRUNG mouse so the vortex trails the cursor with
     // momentum; the 16-tap blur then smears naturally on fast moves.
@@ -104,6 +108,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         blurColor += textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
     }
     blurColor = blurColor / f32(samples);
+
+    // ── Idea 7: screentone ground ────────────────────────────────────
+    // Manga screentone under the speed lines: a 45° dot grid whose dots
+    // swell where the blurred ground is dark, kept off the clear focus.
+    let gp = vec2<f32>(global_id.xy);
+    let tq = vec2<f32>(gp.x + gp.y, gp.x - gp.y) * (0.7071 / 5.0);
+    let tf = fract(tq) - 0.5;
+    let toneL = dot(blurColor, vec3<f32>(0.299, 0.587, 0.114));
+    let dotR = sqrt(clamp(1.0 - toneL, 0.0, 1.0)) * 0.42;
+    let toneInk = 1.0 - smoothstep(dotR - 0.06, dotR + 0.06, length(tf));
+    blurColor = blurColor * (1.0 - 0.12 * toneInk * smoothstep(0.2, 0.5, dist));
 
     // Angular FFT voices: 8 sectors around the focus, each sector's line
     // intensity rides its own spectrum bin so the speed lines pulse
@@ -173,5 +188,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outColor = vec4<f32>(display, finalAlpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    var stateOut = outColor;
+    if (global_id.x == 0u && global_id.y == 0u) { stateOut = vec4<f32>(sPos, sVel); }
+    if (global_id.x == 1u && global_id.y == 0u) { stateOut = vec4<f32>(clock, 0.0, 0.0, -133.5); }
+    textureStore(dataTextureA, coord, stateOut);
 }

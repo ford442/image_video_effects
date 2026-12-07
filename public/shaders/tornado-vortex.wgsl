@@ -3,13 +3,15 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-26, 2026-11-29
+//  Upgraded: 2026-10-26, 2026-11-29, 2026-12-07
 //  Ideas: clear eye; breakdown bulb; hollow-shell optics (limb-brightened wall, near-wall helical streaks
-//         counter-drifting against soft far-wall billows); multiple suction vortices
+//         counter-drifting against soft far-wall billows); multiple suction vortices; wall-cloud base (lowered rotating
+//         cloud deck the funnel hangs from); lofted-debris wake (C read one updraft step below, warm dust/debris hues
+//         held with per-channel lag, §12.9I)
 //  Rescue (2026-11-29): Rankine core/outer branches were swapped; funnel was a screen-centred ring (now a side
 //         view: radius = distance from the axis, height = row); debris moved per pixel; ground dust and the FFT
 //         voices were dead; pointer/click y mirrored; spin phases wound up with absolute time; alpha ~0
-//  A packing: ACES display RGBA
+//  A packing: ACES display RGBA (C read back as display colour for the lofted-debris wake)
 // ═══════════════════════════════════════════════════════════════════
 // tornado-vortex.wgsl — Interactivist upgrade (Batch 16)
 // Rankine vortex with OkLab mixing, blackbody lightning, volumetric fog.
@@ -323,6 +325,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   suction = clamp(suction * ropeFade * intensity * (1.0 + mids * 0.8), 0.0, 1.0);
   color = mix(color, vec3<f32>(0.62, 0.66, 0.72), suction * 0.85);
 
+  // ── Idea 5: wall-cloud base ────────────────────────────────────────
+  // The funnel hangs from a lowered, rotating wall cloud. A dark deck closes the top of the frame,
+  // sagging round the axis; its scud striations turn with the same spin phase as the funnel wall.
+  let deckBase = 0.86 - 0.09 * exp(-axisR * axisR * 9.0) * (0.5 + intensity);
+  var deck = 0.0;
+  if (h > deckBase - 0.06) {
+    let deckPhi = atan(p.x / 0.35) - spin * 0.12;
+    let scud = vnoise(vec2<f32>(deckPhi * 4.0, (h - deckBase) * 14.0 - time * 0.05)) * 0.6
+             + vnoise(vec2<f32>(deckPhi * 9.0 + 3.0, (h - deckBase) * 31.0)) * 0.4;
+    deck = smoothstep(deckBase - 0.05 + scud * 0.04, deckBase + 0.05, h);
+    let underside = 1.0 - smoothstep(0.0, 0.12, h - deckBase);   // lit ragged lower edge
+    let deckCol = vec3<f32>(0.07, 0.08, 0.10) + vec3<f32>(0.10, 0.11, 0.13) * scud * (0.4 + 0.6 * underside);
+    color = mix(color, deckCol, deck * 0.92);
+  }
+
   // HDR bloom on lightning
   color += lightningTemp * lightning * lightning * 0.6;
 
@@ -339,11 +356,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depthFade = 1.0 - depth * 0.2;
   color = max(color * depthFade, vec3<f32>(0.0));
 
+  // ── Idea 6: lofted-debris wake (THE READ, §12.9I per-channel lag) ──
+  // Debris and the dust skirt are carried up by the updraft, so each grain leaves a short rising
+  // smear: last frame's picture is read one updraft step below (storage row 0 is the ground) and
+  // only its warm dust/debris part is held, browns lingering after blue, so plume wisps rise off
+  // the skirt (dust and debris animate with time at every slider setting: no static frame).
+  // Display space, gain < 1, max() never darkens; cool funnel/sky and foreign colours rejected.
+  if (h < 0.62 && abs(p.x) < 0.45) {
+    let gx = i32(global_id.x);
+    let gy = i32(global_id.y);
+    // updraft step ~1.5 storage rows per frame (debris rises faster than the funnel turns); the two
+    // rows are averaged so odd and even rows mix (a whole-row step leaves interlace combing)
+    // the rising air also swirls with the funnel: a +-1 texel sideways sway per row breaks the plume
+    // into wisps instead of a solid column
+    let sway = i32(round(sin(f32(gy) * 0.21 + f32(gx) * 0.05) * 1.2));
+    let cx = clamp(gx + sway, 0, i32(u.config.z) - 1);
+    let below = 0.5 * (textureLoad(dataTextureC, vec2<i32>(cx, max(gy - 1, 0)), 0).rgb
+                     + textureLoad(dataTextureC, vec2<i32>(cx, max(gy - 2, 0)), 0).rgb);
+    let warm = smoothstep(0.004, 0.03, below.r - below.b) * smoothstep(0.03, 0.10, below.r);
+    let held = below * vec3<f32>(0.95, 0.93, 0.88);
+    // lead gate: a wisp is a little brighter than the sky it rises into; history far brighter than
+    // this frame is not debris (another effect left in C after a slot switch) and is dropped at once
+    let lead = dot(held - color, vec3<f32>(0.2126, 0.7152, 0.0722));
+    // feathered column around the funnel foot (no hard box edge)
+    // thins out with height, so plumes taper into wisps instead of stacking into columns
+    let region = (1.0 - smoothstep(0.12, 0.55, h)) * (1.0 - smoothstep(0.30, 0.45, abs(p.x)));
+    color = mix(color, max(color, held), 0.75 * warm * region * (1.0 - smoothstep(0.08, 0.16, lead)));
+  }
+
   // Coverage alpha (funnel wall and shell, ropes, debris, dust) plus bloom weight
   let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
   let hot = max(0.0, luma - 0.45);
   let bloomWeight = hot * hot * 2.5 + lightning * 0.3 + satBody * 0.45;
-  let coverage = condensation * 0.6 + shellCov * 0.85 + suction * 0.7 + debrisDensity * 0.8 + dust + fling;
+  let coverage = condensation * 0.6 + shellCov * 0.85 + suction * 0.7 + debrisDensity * 0.8 + dust + fling + deck * 0.8;
   let a = clamp(bloomWeight + coverage, 0.0, 1.0);
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(color, a));

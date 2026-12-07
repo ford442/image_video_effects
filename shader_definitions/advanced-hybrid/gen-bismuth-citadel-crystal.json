@@ -2,7 +2,7 @@
   "id": "gen-bismuth-citadel-crystal",
   "name": "Gen Bismuth Citadel Crystal",
   "url": "shaders/gen-bismuth-citadel-crystal.wgsl",
-  "description": "Gen Bismuth Citadel Crystal",
+  "description": "Gen Bismuth Citadel Crystal. The cursor is a torch: faces it plays over temper to a thicker oxide that trails off the rising citadel and cools in a few seconds, and fine hopper growth lines stripe each tread.",
   "tags": [
     "raymarching",
     "crystal-growth",

@@ -1,60 +1,12 @@
 {
   "nagaCratePin": "30.0",
-  "generatedAt": "2026-11-04",
-  "total": 1452,
-  "valid": 1439,
-  "invalid": 13,
-  "known": 13,
+  "generatedAt": "2026-12-07",
+  "total": 1478,
+  "valid": 1476,
+  "invalid": 2,
+  "known": 2,
   "new": 0,
   "failures": [
-    {
-      "id": "bioluminescent-bloom",
-      "kind": "parse",
-      "line": 259,
-      "error": "redefinition of `aspect`"
-    },
-    {
-      "id": "cosmic-web",
-      "kind": "parse",
-      "line": 302,
-      "error": "redefinition of `rippleCount`"
-    },
-    {
-      "id": "crystal-illuminator",
-      "kind": "parse",
-      "line": 211,
-      "error": "redefinition of `aspect`"
-    },
-    {
-      "id": "crystalline-veins",
-      "kind": "parse",
-      "line": 273,
-      "error": "redefinition of `aspect`"
-    },
-    {
-      "id": "fractal-ice-palace",
-      "kind": "parse",
-      "line": 288,
-      "error": "redefinition of `aspect`"
-    },
-    {
-      "id": "glass-bead-curtain",
-      "kind": "parse",
-      "line": 72,
-      "error": "name `target` is a reserved keyword"
-    },
-    {
-      "id": "glass-shatter",
-      "kind": "parse",
-      "line": 85,
-      "error": "name `target` is a reserved keyword"
-    },
-    {
-      "id": "glitch-slice-mirror",
-      "kind": "parse",
-      "line": 173,
-      "error": "invalid left-hand side of assignment"
-    },
     {
       "id": "optical-flow-advect",
       "kind": "validate",
@@ -66,24 +18,6 @@
       "kind": "validate",
       "line": 61,
       "error": "Entry point main at Compute is invalid"
-    },
-    {
-      "id": "quantum-superposition",
-      "kind": "parse",
-      "line": 136,
-      "error": "redefinition of `aspect`"
-    },
-    {
-      "id": "recursion-mirror-vortex",
-      "kind": "parse",
-      "line": 271,
-      "error": "Identifier starts with a reserved prefix: `__finalRGB`"
-    },
-    {
-      "id": "stella-orbit",
-      "kind": "parse",
-      "line": 189,
-      "error": "no definition in scope for identifier: `u_zoom_dummy`"
     }
   ]
 }

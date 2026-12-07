@@ -7,9 +7,11 @@
 //  Created: 2026-04-18
 //  Updated: 2026-05-31
 //  By: Grok (AI VJ conductor's baton + living spectrogram upgrade)
-//  Upgraded: 2026-11-09, 2026-11-30
-//  Ideas: segmented LED-ladder spectrum bars with a red clip zone (native spectrum meter); beat-locked warp (bass breathes warp amplitude, treble opens the RGB split); energy-conserving bloom (§12.2F); overload lamp on the clip zone
-//  A packing: raw HDR (pre-tonemap, incl. bloom) in A, a = overexposure — unread by this shader (no history); final display premultiplied
+//  Upgraded: 2026-11-09, 2026-11-30, 2026-12-07
+//  Ideas: segmented LED-ladder spectrum bars with a red clip zone (native spectrum meter); beat-locked warp (bass breathes warp amplitude, treble opens the RGB split); energy-conserving bloom (§12.2F); overload lamp on the clip zone; peak-hold markers (C read: each bar's highest segment stays lit ~0.6 s, then falls in real time); unlit LED segments (the dark segments above each bar glow faintly)
+//  A packing: raw HDR (pre-tonemap, incl. bloom) in A, a = overexposure; EXCEPT texels (i, 0), i = 0..5, which hold bar i's
+//             peak-hold state (held peak H, frame clock = time mod 8 s, hold timer T, tag -89.5 in (-90,-89]); C reads those back.
+//             Final display premultiplied (unchanged)
 // ═══════════════════════════════════════════════════════════════════
 //  When Alucinate (AI VJ) mode is active, this acts as a visual "conductor's
 //  baton" — elegant, minimal music-reactive glyphs and spectrogram elements
@@ -43,7 +45,7 @@ fn glowFraction(c: vec3<f32>) -> f32 {
 }
 
 // ═══ Living Spectrogram / Conductor Glyphs (AI VJ meta layer) ═══
-fn vibeGlyphs(uv: vec2<f32>, bass: f32, mids: f32, treble: f32, mouse: vec2<f32>, mouseDown: f32) -> vec3<f32> {
+fn vibeGlyphs(uv: vec2<f32>, bass: f32, mids: f32, treble: f32, mouse: vec2<f32>, mouseDown: f32, peakBar: i32, peakH: f32) -> vec3<f32> {
     var col = vec3<f32>(0.0);
     let centerY = 0.5;
     let conductor = smoothstep(0.25, 0.0, distance(uv, mouse)) * (0.6 + mouseDown * 0.8);
@@ -81,6 +83,19 @@ fn vibeGlyphs(uv: vec2<f32>, bass: f32, mids: f32, treble: f32, mouse: vec2<f32>
         let clipZone = smoothstep(0.70, 0.88, hh) * smoothstep(height - 2.2 * segH, height - 1.2 * segH, segCenter);
         bandCol = mix(bandCol, vec3<f32>(1.0, 0.22, 0.18), clipZone);
         col += bandCol * inBar * (0.7 + conductor * 1.2);
+        // ── Idea 6 (2026-12-07): unlit LED segments. A real ladder shows its dark segments faintly
+        // above the lit ones, up to the meter's full scale (height at hh = 1).
+        let fullScale = 0.08 + 0.28 + fi * 0.015;
+        let unlit = (1.0 - lit) * (1.0 - smoothstep(fullScale - 0.25 * segH, fullScale + 0.25 * segH, segCenter));
+        col += bandCol * xProfile * segMask * unlit * 0.06;
+        // ── Idea 5 (2026-12-07): peak-hold marker (the held peak comes from dataTextureC, see main).
+        // The segment containing the held peak stays lit above a falling bar, a bright tint of the band.
+        if (i == peakBar) {
+            let peakSeg = (floor(peakH / segH) + 0.5) * segH;
+            let isPeak = 1.0 - smoothstep(0.25 * segH, 0.5 * segH, abs(segCenter - peakSeg));
+            let above = smoothstep(height + 0.5 * segH, height + segH, peakH);
+            col += mix(bandCol, vec3<f32>(1.0), 0.45) * xProfile * segMask * isPeak * above * (0.9 + conductor * 0.8);
+        }
         // ── Idea (2026-11-30): overload lamp. The red clip zone blooms wider than the bar.
         let lamp = smoothstep(width * 4.5, width * 0.6, distX) * clipZone * (1.0 - xProfile);
         col += vec3<f32>(1.0, 0.14, 0.07) * lamp * 0.85;
@@ -185,7 +200,36 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // === AI VJ CONDUCTOR LAYER (the high-signal meta upgrade) ===
     let mouseDown = u.zoom_config.w;
 
-    let glyphs = vibeGlyphs(uv, bass, mids, treble, mouse_uv, mouseDown);
+    // ── Idea 5 (2026-12-07): peak-hold markers (THE READ) ─────────────────
+    // Every spectrum meter has peak-hold: the highest segment a band reached stays lit for ~0.6 s,
+    // then falls at a fixed rate. Bar i's state lives in A texel (i, 0): (held peak H, frame clock,
+    // hold timer T, tag -89.5). This pixel's nearest bar reads its state texel (an offset coord) and
+    // every pixel of that bar recomputes the same H, T from the same inputs, so they agree. Real
+    // time (dt from the clock). Zero C / another effect's C (tag outside (-90,-89]) / a stale clock:
+    // H = the current height, so the marker coincides with the bar top (frame 1 = HEAD). No colour
+    // is read back; H is bounded by the bar height law.
+    let barIdx = clamp(i32(round((uv.x - 0.18) / 0.13)), 0, 5);
+    let stateBar = select(barIdx, i32(gid.x), gid.y == 0u && gid.x < 6u);
+    let fb = f32(stateBar);
+    let hBand = select(select(bass, mids, stateBar > 1), treble, stateBar > 3);
+    let heightNow = 0.08 + hBand * (0.28 + fb * 0.015);
+    // The fetch only runs where a marker can show (within reach of a bar) and on the state texels.
+    let isStateTexel = gid.y == 0u && gid.x < 6u;
+    var prevPk = vec4<f32>(0.0);
+    if (isStateTexel || abs(uv.x - (0.18 + fb * 0.13)) < 0.04) {
+        prevPk = textureLoad(dataTextureC, vec2<i32>(stateBar, 0), 0);
+    }
+    let clockNow = u.config.x - 8.0 * floor(u.config.x / 8.0);
+    let dtPk = fract((u.config.x - prevPk.g) / 8.0) * 8.0;
+    let pkOk = prevPk.a <= -89.0 && prevPk.a > -90.0 && dtPk <= 0.5 && prevPk.r >= 0.0 && prevPk.r <= 1.0;
+    var peakH = heightNow;
+    var peakT = 0.0;
+    if (pkOk && prevPk.r > heightNow) {
+        peakT = prevPk.b + dtPk;
+        peakH = max(heightNow, prevPk.r - select(0.0, 0.35 * dtPk, peakT > 0.6));
+    }
+
+    let glyphs = vibeGlyphs(uv, bass, mids, treble, mouse_uv, mouseDown, stateBar, peakH);
 
     // Blend the atmospheric HDR warp/bloom underneath elegant glyphs
     let atmosphere = ldrColor * (0.65 + mouse_effect * 0.25);
@@ -207,7 +251,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     textureStore(writeTexture, coord, vec4<f32>(finalColor * a, a));
 
     // Store HDR for downstream use if needed
-    textureStore(dataTextureA, coord, vec4<f32>(hdrColor, max(0.0, max(hdrColor.r, max(hdrColor.g, hdrColor.b)) - 1.0)));
+    var aOut = vec4<f32>(hdrColor, max(0.0, max(hdrColor.r, max(hdrColor.g, hdrColor.b)) - 1.0));
+    if (gid.y == 0u && gid.x < 6u) { aOut = vec4<f32>(peakH, clockNow, peakT, -89.5); }   // Idea 5 state texels
+    textureStore(dataTextureA, coord, aOut);
 
     let depthOut = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
