@@ -71,7 +71,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Idea 3: seam wipe wake ──────────────────────────────────────
   // The divider is a comparison wiper. Its held position chases the pointer
   // (tau 0.12 s, real time); the strip it just swept ramps between the two
-  // views instead of flipping, with a faint ghost divider. State: C texel (0,0).
+  // views instead of flipping. State: C texel (0,0).
   let seamX = u.zoom_config.y;
   let clock = u.config.x - floor(u.config.x / 8.0) * 8.0;
   let st = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
@@ -82,28 +82,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let wakeW = abs(heldX - seamX);
   let showOriginal = splitMode && (uv.x < seamX);
   var finalColor = select(simulated, color, showOriginal);
-  // Uniform branch: the wake costs nothing while the divider is still.
-  if (splitMode && wakeW > 0.002) {
-    let wakeLo = min(heldX, seamX);
-    if (uv.x >= wakeLo && uv.x <= wakeLo + wakeW) {
-      // 1 at the held edge (wipe done), 0 at the live seam (old view still showing).
-      let caughtUp = 1.0 - clamp(abs(uv.x - heldX) / wakeW, 0.0, 1.0);
-      // Swept strip: blend back toward the view it showed before the wiper passed.
-      let wasOriginal = select(simulated, color, !showOriginal);
-      finalColor = mix(wasOriginal, finalColor, smoothstep(0.0, 1.0, caughtUp));
-    }
-    let ghost = smoothstep(0.004, 0.0, abs(uv.x - heldX)) * min(wakeW * 12.0, 0.5);
-    finalColor = clamp(finalColor + ghost * 0.35, vec3<f32>(0.0), vec3<f32>(1.0));
-  }
+  // Branch-free: outside the swept strip (and with a still divider) the weight is 0.
+  let wakeLo = min(heldX, seamX);
+  let inWake = splitMode && wakeW > 0.002 && uv.x >= wakeLo && uv.x <= wakeLo + wakeW;
+  // 1 at the held edge (wipe done), 0 at the live seam (old view still showing).
+  let caughtUp = 1.0 - clamp(abs(uv.x - heldX) / max(wakeW, 1e-4), 0.0, 1.0);
+  // Swept strip: blend back toward the view it showed before the wiper passed.
+  let wasOriginal = select(color, simulated, showOriginal);
+  finalColor = mix(finalColor, wasOriginal, select(0.0, 1.0 - smoothstep(0.0, 1.0, caughtUp), inWake));
 
   // ── Idea 4: lost-colour fringe ──────────────────────────────────
   // A thin band on the simulated side of the seam adds back the colour the
   // deficiency removes, so the comparison edge shows what is lost.
   let fringeD = uv.x - seamX;
-  if (splitMode && fringeD >= 0.0 && fringeD < 0.03) {
-    finalColor = clamp(finalColor + max(color - simulated, vec3<f32>(0.0)) * smoothstep(0.03, 0.0, fringeD) * 1.2,
-                       vec3<f32>(0.0), vec3<f32>(1.0));
-  }
+  let fringeW = select(0.0, smoothstep(0.03, 0.0, fringeD) * 1.2, splitMode && fringeD >= 0.0);
+  finalColor = min(finalColor + max(color - simulated, vec3<f32>(0.0)) * fringeW, vec3<f32>(1.0));
 
   let seamDist = abs(uv.x - u.zoom_config.y);
   let seam = select(0.0, smoothstep(0.004, 0.0, seamDist) * mids, splitMode);
