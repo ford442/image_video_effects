@@ -239,9 +239,12 @@ with open('shader_definitions/.../target_shader.json', 'w') as f:
 cd /root/image_video_effects
 node scripts/generate_shader_lists.js
 node scripts/check_duplicates.js
+npm run generated:restore   # drop regenerated lists/aliases/README counts before committing
 ```
 
-Both must pass cleanly.
+Both must pass cleanly. The generator rewrites `public/shader-lists/*.json` and the alias maps;
+those are bot-owned (rebuilt on main after merge), so `generated:restore` takes them back out
+of your diff. See AGENTS.md "Avoiding merge conflicts".
 
 ---
 
@@ -397,6 +400,7 @@ grep -c 'upgraded-rgba' public/shaders/SHADER_ID.wgsl
 cd /root/image_video_effects
 node scripts/generate_shader_lists.js
 node scripts/check_duplicates.js
+npm run generated:restore   # never commit the regenerated lists/aliases
 ```
 
 Gates 2–7 without `Ideas:` in the header = hygiene, not upgraded. Full coordinator checklist: `docs/SHADER_UPGRADE_BATCH.md` §9.
@@ -409,7 +413,7 @@ Gates 2–7 without `Ideas:` in the header = hygiene, not upgraded. Full coordin
 |---|---|
 | Validate WGSL | `node scripts/verify-naga-wasm.mjs --files public/shaders/<id>.wgsl` (expands `#include`) |
 | Migrate a pasted header | `python3 scripts/migrate_to_prelude.py --files public/shaders/<id>.wgsl` |
-| Generate shader lists | `node scripts/generate_shader_lists.js` |
+| Generate shader lists (validate only; do not commit) | `node scripts/generate_shader_lists.js` then `npm run generated:restore` |
 | Check duplicates | `node scripts/check_duplicates.js` |
 | Find small un-upgraded shaders | See §5.1 discovery script |
 | Update JSON features | Python one-liner in §4 Step 7 |
