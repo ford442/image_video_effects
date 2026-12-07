@@ -62,3 +62,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 8: f6 pair committed (knitted-fabric, interactive-rgb-split [both re-time])
 - chunk 8: f4 pair committed (scan-slice, steampunk-gear-lens [re-time: fork 1.31–1.60@256, trim = lateral colour taps])
 - chunk 8: f3 pair committed (quantized-ripples, fiber-optic-weave)
+- chunk 8: f7 pair committed (rainbow-cloud, hybrid-chromatic-liquid [re-time: fork 1.25–1.73@256])

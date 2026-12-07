@@ -5,9 +5,10 @@
 //  Complexity: High
 //  Chunks From: gen_grid.wgsl (fbm2), crystal-facets.wgsl (fresnelSchlick), luma-flow-field.wgsl (flow-field pattern)
 //  Created: 2026-03-22 (Agent 2A - Shader Surgeon)
-//  Upgraded: 2026-11-20
-//  Ideas: slope-driven dispersion (§12.2F Snell direction); surface-normal Fresnel + specular glint (§12.2F)
-//  A packing: display RGBA (A is a plain copy of the output; nothing reads it as a field)
+//  Upgraded: 2026-11-20, 2026-12-07
+//  Ideas: slope-driven dispersion (§12.2F Snell direction); surface-normal Fresnel + specular glint (§12.2F); cursor wake ripples (held cursor pull in C, trailing capillary waves); churned foam in the fresh wake
+//  A packing: STATE (held cursor pull, frame clock = time mod 8 s, 0, tag -137.5 in band (-138,-137]) - read back as C by
+//             Idea 3 (validity: tag in band and dt <= 0.5 s); writeTexture keeps the display colour and HEAD's alpha
 // ═══════════════════════════════════════════════════════════════════
 //  Fluid-like distortion with RGB channel separation flowing along a
 //  noise-generated flow field. Audio swells the liquid; the cursor pulls
@@ -93,7 +94,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let distToMouse = length(toMouse);
     let clickRing = select(0.0, 1.0, isMouseDown) * sin(distToMouse * 40.0 - time * 8.0) * exp(-distToMouse * 4.0) * (1.0 + bass * 0.5);
     let cursorPull = 1.0 - smoothstep(0.0, 0.3, distToMouse);
-    let uvp = uv + (toMouse / max(distToMouse, 1e-4)) * (clickRing * 0.05 + cursorPull * 0.02);
+    var uvp = uv + (toMouse / max(distToMouse, 1e-4)) * (clickRing * 0.05 + cursorPull * 0.02);
+
+    // ── Idea 3: cursor wake ripples (C read) ───────────────────────────
+    // A moving cursor drags the liquid; where it has just been, the surface keeps ringing as the
+    // disturbance relaxes (~0.5 s). The held pull lives in A.r with a frame clock in A.g; only the
+    // deficit (held - now) acts, so a still cursor = HEAD. Its phase follows the decaying deficit,
+    // so the crests run back along the trail like a ship's transverse wake.
+    let prevC = textureLoad(dataTextureC, ci, 0);
+    let clk = time - floor(time / 8.0) * 8.0;
+    let dtC = fract((clk - prevC.g) / 8.0) * 8.0;
+    let validC = prevC.a <= -137.0 && prevC.a > -138.0 && dtC <= 0.5;
+    let heldPull = select(cursorPull, max(cursorPull, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.5)), validC);
+    let wake = clamp(heldPull - cursorPull, 0.0, 1.0);
+    if (wake > 0.002) {
+        let wdir = toMouse / max(distToMouse, 1e-4);
+        uvp = uvp + wdir * wake * sin(wake * 26.0 - distToMouse * 55.0) * 0.024;
+    }
 
     // Calculate flow field from FBM
     let flowUV = uvp * asp * flowScale + vec2<f32>(flowT);
@@ -162,6 +179,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = color + highlight + acesToneMap(glint);
     color = mix(color, vec3<f32>(0.8, 0.9, 1.0), fresnel * 0.3);
 
+    // ── Idea 4: churned foam in the fresh wake ────────────────────────
+    // Right behind the cursor the surface breaks into fine bubbles: a cheap two-scale cell
+    // speckle, only where the wake is fresh, fading as it ages.
+    if (wake > 0.08) {
+        let fresh = smoothstep(0.08, 0.5, wake);
+        let fc = displacedUV * asp * 70.0;
+        let bub = smoothstep(0.72, 0.95, hash12(floor(fc))) * 0.7 + smoothstep(0.8, 0.97, hash12(floor(fc * 2.3) + 17.0)) * 0.5;
+        color = mix(color, vec3<f32>(0.93, 0.96, 1.0), clamp(bub * fresh * 0.8, 0.0, 0.7));
+    }
+
     // Alpha based on distortion
     let luma = dot(color, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(mix(0.5, 1.0, luma + distortionMag * 2.0), 0.0, 1.0);
@@ -170,6 +197,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, gOffset, 0.0).r;
 
     textureStore(writeTexture, ci, vec4<f32>(color, alpha));
-    textureStore(dataTextureA, ci, vec4<f32>(color, alpha));
+    textureStore(dataTextureA, ci, vec4<f32>(heldPull, clk, 0.0, -137.5));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth * (1.0 - distortionMag), 0.0, 0.0, 0.0));
 }
