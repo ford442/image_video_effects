@@ -2560,7 +2560,7 @@
     "id": "cosmic-web-structure",
     "name": "Cosmic Web Structure",
     "url": "shaders/cosmic-web-structure.wgsl",
-    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them.",
+    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them. Walls the fronts have swept keep a cooling blue shock-heated glow from the previous frame, and clusters sit in a faint violet X-ray halo.",
     "tags": [
       "voronoi-filaments",
       "structure-tensor",
@@ -2576,7 +2576,8 @@
       "depth-aware",
       "aces-tonemap",
       "semantic-alpha",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8215,14 +8216,15 @@
     "id": "multi-fractal-compositor",
     "name": "Multi-Fractal Compositor",
     "url": "shaders/multi-fractal-compositor.wgsl",
-    "description": "Layered zoom tunnel of the input image: five staggered octave layers form a self-similar Droste-style zoom that composites into the picture, each layer rolled by a constant angle per octave of its zoom (Droste spiral) and weighted into the composite by a ring that grows outward with its zoom phase, with zoom-lens chroma fringing, flow-noise domain warp, depth edge glow and fog. (It is not a Mandelbrot, Julia or Newton blend, despite the name.)",
+    "description": "Layered zoom tunnel of the input image: five staggered octave layers form a self-similar Droste-style zoom that composites into the picture, each layer rolled by a constant angle per octave of its zoom (Droste spiral) and weighted into the composite by a ring that grows outward with its zoom phase, with zoom-lens chroma fringing, flow-noise domain warp, depth edge glow and fog. (It is not a Mandelbrot, Julia or Newton blend, despite the name.) Like a camera pointed at its own monitor, last frame's picture is fed back one zoom step toward the centre so each nested frame drags a short radial trail (a static frame is left untouched), and every frame throws a soft drop shadow onto the picture nested inside it.",
     "features": [
       "advanced-hybrid",
       "randomization-safe",
       "audio-reactive",
       "audio-driven",
       "layered-zoom",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

@@ -5840,7 +5840,7 @@
       "audio-reactive",
       "nanites"
     ],
-    "description": "A majestic, slowly churning nebula constructed entirely from trillions of glowing, synchronized nanites that dynamically self-assemble into intricate, shifting geometric constellations and colossal architectural megastructures in deep space.",
+    "description": "A majestic, slowly churning nebula constructed entirely from trillions of glowing, synchronized nanites that dynamically self-assemble into intricate, shifting geometric constellations and colossal architectural megastructures in deep space. Each synchronized flash wave now leaves a short blue-shifted afterimage, and the hidden beacon star behind the swarm shows as a small hot disc that drifting dust sheets occult.",
     "workgroup_size": [
       16,
       16,
@@ -5854,7 +5854,8 @@
     "features": [
       "upgraded-rgba",
       "audio-reactive",
-      "mouse-driven"
+      "mouse-driven",
+      "temporal"
     ],
     "params": [
       {
@@ -6865,11 +6866,12 @@
     "name": "Chrono-Kinetic Fractal Engine",
     "category": "generative",
     "url": "shaders/gen-chrono-kinetic-fractal-engine.wgsl",
-    "description": "A highly dynamic, continuously unfolding 4D mechanism where temporal gears and non-euclidean clockwork structures weave together into an infinite, hypnotic mandala of light and motion.",
+    "description": "A highly dynamic, continuously unfolding 4D mechanism where temporal gears and non-euclidean clockwork structures weave together into an infinite, hypnotic mandala of light and motion. Struck pallet steel keeps glowing and cools to dull red after each escapement contact, and the plates carry overlapping circular perlage graining.",
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -18340,7 +18342,7 @@
       "audio-reactive",
       "storm"
     ],
-    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo.",
+    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo. Wind strips spindrift off the flake edges and blows it downwind in glittering plumes, and each flake flashes as its flutter swings its plate through the mirror angle.",
     "workgroup_size": [
       16,
       16,
@@ -18392,7 +18394,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -22114,7 +22117,7 @@
       "abstract",
       "psychedelic"
     ],
-    "description": "A blooming neon lotus flower with layered petals unfolding in real-time. Bass swells the bloom, mids shift the chromatic glow, treble adds iridescent shimmer on each petal edge. Pointed petals carry apex-converging veins, cupped side shading with grazing-angle neon margins, and upper whorls overlap and shade the ones beneath.",
+    "description": "A blooming neon lotus flower with layered petals unfolding in real-time. Bass swells the bloom, mids shift the chromatic glow, treble adds iridescent shimmer on each petal edge. Pointed petals carry apex-converging veins, cupped side shading with grazing-angle neon margins, and upper whorls overlap and shade the ones beneath. Rolling water beads drag a brief glint wake when the flower is moved or pulsed, and the closed bud warms its receptacle with a slow thermogenic glow.",
     "workgroup_size": [
       16,
       16,
@@ -22128,7 +22131,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -23702,7 +23706,7 @@
       "cosmic",
       "hubble"
     ],
-    "description": "Golden-angle phyllotaxis spiral where each floret is a star in a galaxy. Vogel's formula arranges hundreds of stars with Hubble palette colors, Lin-Shu density waves, 3D perspective projection, and depth-of-field Gaussian rendering. A golden-angle halo of globular clusters turns around the disk, and supernovae flash with Airy disc and diffraction spikes before their light echo sweeps through the dust lanes.",
+    "description": "Golden-angle phyllotaxis spiral where each floret is a star in a galaxy. Vogel's formula arranges hundreds of stars with Hubble palette colors, Lin-Shu density waves, 3D perspective projection, and depth-of-field Gaussian rendering. A golden-angle halo of globular clusters turns around the disk, and supernovae flash with Airy disc and diffraction spikes before their light echo sweeps through the dust lanes. A stellar bar turns at its own pattern speed, and each supernova leaves a decline tail that fades from white to ember red as it turns with the disk.",
     "workgroup_size": [
       16,
       16,
@@ -23754,7 +23758,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -26612,7 +26617,7 @@
     "url": "shaders/gen-quantum-resonance-lattice.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron.",
+    "description": "A highly ordered lattice of vibrating quantum nodes with resonant band-splitting halos and standing nodal-wave sheets that shatter and reconstitute in rhythmic waves. Node faces carry particle-in-a-triangle eigenstates that beat between two energy levels, while charge pulses circulate the three square edge loops of each octahedron. Nodes now and then decay with a spontaneous-emission flash whose afterglow lingers, reprojected along the flight path, with red outlasting blue.",
     "tags": [
       "quantum",
       "lattice",
@@ -26666,7 +26671,8 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ]
   },
   {
@@ -28540,14 +28546,15 @@
     "url": "shaders/gen-sentient-holographic-neuro-lace-matrix.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "Fly down a channel of an endless teal holographic gyroid lace. A breathing lace wave swells the sheets in bass-driven crests that roll away down the flight axis, bioluminescent depth fog dissolves distant lace into haze lit by how many strands each ray grazed, and the pointer gathers the lace toward a node that travels with the camera; holding the mouse blooms it into a glowing neuron that lights the surrounding strands. A finer gyroid weaves a neurite thread network into the membrane, lit by the conduction beads, and thinned windows between the threads open onto the next lace layer behind.",
+    "description": "Fly down a channel of an endless teal holographic gyroid lace. A breathing lace wave swells the sheets in bass-driven crests that roll away down the flight axis, bioluminescent depth fog dissolves distant lace into haze lit by how many strands each ray grazed, and the pointer gathers the lace toward a node that travels with the camera; holding the mouse blooms it into a glowing neuron that lights the surrounding strands. A finer gyroid weaves a neurite thread network into the membrane, lit by the conduction beads, and thinned windows between the threads open onto the next lace layer behind. Strands a bead spike has just crossed stay potentiated with a fading gold glow, and specular glints split into a rainbow-hologram spectrum by viewing angle.",
     "features": [
       "audio-reactive",
       "raymarching",
       "cyberpunk",
       "holographic",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "cyberpunk",
@@ -35191,7 +35198,7 @@
     "id": "spec-quaternion-julia",
     "name": "Quaternion Julia",
     "url": "shaders/spec-quaternion-julia.wgsl",
-    "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms. Nested equipotential shells ring the body and its creases are ambient-occluded.",
+    "description": "4D quaternion Julia set raymarched in real time. The 3D cross-section slides through the 4th dimension so lobes grow and pinch, the lobes cast soft shadows on each other, and orbit-trap colouring is lit with specular and Fresnel terms. Nested equipotential shells ring the body and its creases are ambient-occluded. Where a lobe retreats, the previous cut lingers as a fading chronophotographic echo, and contour lines trace where the next cut through the fourth dimension will fall.",
     "tags": [
       "quaternion",
       "julia",
@@ -35207,7 +35214,8 @@
       "mouse-driven",
       "HDR",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
