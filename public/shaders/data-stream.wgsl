@@ -2,9 +2,10 @@
 //  Data Stream — Batch 61
 //  Matrix data strips: hex glyphs, cyber palette, capped ripples,
 //  held turbulence, ACES.
-//  Upgraded: 2026-10-27
-//  Ideas: leading head on each falling cell; column dropout
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: leading head on each falling cell; column dropout; phosphor glyph decay; white-hot lead glyph
+//  A packing: state — r = held glyph emission, g,b = 0, a = -198 - 0.99*fract(t/8) (band (-199,-198] tag + frame clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA (unchanged meaning).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -130,6 +131,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let dropSeed = fract(sin(stripIdx * 91.7 + floor(time * 2.5) * 13.1) * 43758.5453);
     let dropout = step(0.965, dropSeed) * turbulence;
     var outputColor = finalRGB + vec3<f32>(0.0, bright * glow * head + clickGlow * glow * 0.65, clickGlow * glow * 0.12);
+    // ── Idea 4: white-hot lead glyph — the lead row of a lit character burns toward white, like the head of a code-rain drop.
+    outputColor = outputColor + vec3<f32>(0.55, 0.15, 0.5) * bright * glow * head * head * head;
     outputColor = mix(outputColor, outputColor + cyberPalette(stripIdx * 0.05 + time * 0.03) * 0.25, glyph * glow * 0.4 * head);
     outputColor = outputColor * (1.0 - dropout * 0.88);
     outputColor = acesToneMap(outputColor * (0.95 + bass * 0.08));
@@ -138,12 +141,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let streamLuma = dot(outputColor, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(glow * 0.5 + bright * 0.3 + streamLuma * 0.3, 0.0, 1.0);
 
-    let outColor = vec4<f32>(outputColor, alpha);
+    // ── Idea 3: phosphor glyph decay — the stream is emissive green phosphor: as the strips fall, a bright run leaves a
+    // short decaying tail above it, and a lit character that blinks off or a passing click ring fades instead of cutting
+    // out (tau 0.15 s, real time). Only the deficit (held - now) is drawn, after ACES, on writeTexture only; A holds the
+    // emission state, never colour, and the strips always flow, so a still photo cannot smear.
+    let emitNow = clamp((lum * 1.5 + bright * head + clickGlow * 0.65) * glow, 0.0, 1.5);
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -198.0 && prevS.a > -199.0;
+    let prevClock = clamp(-198.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.5) * exp(-dtS / 0.15), inBand && dtS <= 0.5);
+    let heldEmit = max(emitNow, decayed);
+    let phosphor = clamp(heldEmit - emitNow, 0.0, 1.0) * 0.35;
+    let shown = min(outputColor + vec3<f32>(0.05, 1.0, 0.25) * phosphor, vec3<f32>(1.0));
+
+    let outColor = vec4<f32>(shown, alpha);
 
     textureStore(writeTexture, coord, outColor);
 
     // Passthrough depth
     let depth = textureLoad(readDepthTexture, coord, 0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(heldEmit, 0.0, 0.0, -198.0 - 0.99 * (clock / 8.0)));
 }

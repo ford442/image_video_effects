@@ -6,10 +6,11 @@
 //  Chunks From: rain
 //  Created: 2026-05-31
 //  By: 4-Agent Shader Upgrade Swarm
-//  Upgraded: 2026-11-21
-//  Ideas: per-lane terminal velocity + shutter-length streaks (bigger drops fall faster and leave longer tails; heads lead downward); Snell vector refraction through each water streak (§12.2F); Beer-Lambert mist on real scene depth (§12.2F)
+//  Upgraded: 2026-11-21, 2026-12-07
+//  Ideas: per-lane terminal velocity + shutter-length streaks (bigger drops fall faster and leave longer tails; heads lead downward); Snell vector refraction through each water streak (§12.2F); Beer-Lambert mist on real scene depth (§12.2F); drying wet track; beaded drop head
 //  Rescues: rain fell UP (rainUV.y scrolled the wrong way); droplet lens offset grew linearly with time (dropCenter.y missed the scroll); streaks sat on a perfect comb (all at local.x = 0.5); mist re-rolled as hard cells every 0.5 s and rose
-//  A packing: unchanged diagnostics (dropletAlpha, motionBlurStrength, mistLayer, finalAlpha); nothing reads C. Display RGBA on writeTexture only (ACES).
+//  A packing: state — r = held wet-film coverage, g = 0, b = 0, a = -203 - 0.99*fract(t/8) (band (-204,-203] tag + frame clock).
+//             C (previous A) is read at the same texel. Display RGBA on writeTexture only (ACES).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -93,6 +94,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let motionBlur = smoothstep(streakWidth * 2.0, 0.0, streakX) * smoothstep(tailLen, 0.15 * tailLen, behind) * (0.4 + 0.6 * gravity / 3.5) * exposure;
 
   let dropletAlpha = motionBlur * step(0.65, dropSeed);
+  // ── Idea 5: beaded drop head — a running drop carries a round bead at its leading (lower) end; the streak is
+  // only the thin film it drags. Cells are square in pixels, so the bead is round on screen.
+  let beadR = 0.05 + streakWidth * 2.0;
+  let beadD = length(vec2<f32>(local.x - xc + slant, local.y - (1.0 - beadR)));
+  let bead = step(0.65, dropSeed) * smoothstep(beadR, beadR * 0.45, beadD) * (0.5 + 0.5 * laneSeed);
+
   let splash = step(0.92, local.y) * step(0.75, dropSeed) * smoothstep(0.0, 0.06, streakX) * smoothstep(0.12, 0.0, streakX);
 
   // ── Idea 2: Snell refraction through the water streak (§12.2F) ───────
@@ -133,7 +140,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   hdrColor = mix(hdrColor, hdrColor * 0.72 + rainTint * 0.28, mistLayer);
   hdrColor = mix(hdrColor, hdrColor + vec3<f32>(splash * 0.35), splash);
-  let finalColor = acesToneMap(hdrColor * (0.9 + audio.x * 0.15));
+  // Idea 5 (cont.): the bead is a tiny ball lens — a bright tinted rim glint over a slightly darkened core.
+  hdrColor = hdrColor * (1.0 - bead * 0.25) + (rainTint * 0.35 + vec3<f32>(lightEnergy * 0.4)) * bead * smoothstep(beadR * 0.2, beadR * 0.8, beadD);
+  var finalColor = acesToneMap(hdrColor * (0.9 + audio.x * 0.15));
+
+  // ── Idea 4: drying wet track — a drop running down leaves a film of water wider than its bright streak that
+  // evaporates over ~0.35 s: wet surfaces read darker and richer. A holds film COVERAGE (state, never colour); only
+  // the deficit (held - now) is drawn, after ACES on writeTexture, so the photo itself is never smeared and a
+  // dry frame (C zero / foreign) is exactly the current rain.
+  let wetNow = step(0.65, dropSeed) * smoothstep(streakWidth * 6.0, 0.0, streakX) * smoothstep(tailLen, 0.15 * tailLen, behind);
+  let coordC = vec2<i32>(gid.xy);
+  let clock = fract(time / 8.0) * 8.0;
+  var decayedWet = 0.0;
+  // The film lies only along wet drops: this cell's own drop, or (in the lower half of the cell) the track the
+  // drop of the cell BELOW left as it scrolled down through here. Skip the history fetch everywhere else.
+  let belowCell = cell + vec2<f32>(0.0, 1.0);
+  let belowXc = 0.5 + (hash12(belowCell + vec2<f32>(5.3, 9.1)) - 0.5) * 0.5;
+  let ownWet = dropSeed >= 0.65 && streakX < 0.14;
+  let belowWet = local.y > 0.4 && hash12(belowCell) >= 0.65 && abs(local.x - belowXc + slant) < 0.14;
+  if (ownWet || belowWet) {
+    let prevS = textureLoad(dataTextureC, coordC, 0);
+    let inBand = prevS.a <= -203.0 && prevS.a > -204.0;
+    let prevClock = clamp(-203.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    decayedWet = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.35), inBand && dtS <= 0.5);
+  }
+  let heldWet = max(wetNow, decayedWet);
+  let wetTrack = clamp(heldWet - wetNow, 0.0, 1.0) * (0.25 + 0.6 * u.zoom_params.w);
+  let wetLuma = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
+  finalColor = clamp(mix(vec3<f32>(wetLuma), finalColor, 1.0 + 0.5 * wetTrack) * (1.0 - 0.3 * wetTrack), vec3<f32>(0.0), vec3<f32>(1.0));
 
   let motionBlurStrength = clamp(motionBlur + splash * 0.5, 0.0, 1.0);
   let finalAlpha = clamp(dropletAlpha * motionBlurStrength * depth + mistLayer * 0.6 + splash * 0.4, 0.04, 0.96);
@@ -142,5 +177,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(dropletAlpha, motionBlurStrength, mistLayer, finalAlpha));
+  textureStore(dataTextureA, coordC, vec4<f32>(heldWet, 0.0, 0.0, -203.0 - 0.99 * (clock / 8.0)));
 }

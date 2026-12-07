@@ -2,7 +2,7 @@
   "id": "digital-compression",
   "name": "Digital Compression",
   "url": "shaders/digital-compression.wgsl",
-  "description": "YUV block crush with a spring focus window, held widen, capped ripples, and block-edge geometry. Bit Crush quantizes the detail inside each block, and Artifacts add mosquito grain on the block edge. ACES tone map. A stores the focus diagnostic, not colour.",
+  "description": "YUV block crush with a spring focus window, held widen, capped ripples, and block-edge geometry. Bit Crush quantizes the detail inside each block, and Artifacts add mosquito grain on the block edge. ACES tone map. A stores the focus diagnostic, not colour. Blocks the focus window uncovers refine over a few frames like an encoder catching up, and busy crushed blocks show their faint DCT basis pattern.",
   "workgroup_size": [
     16,
     16,
@@ -51,7 +51,8 @@
     "click-reactive",
     "held-drag",
     "spring-cursor",
-    "aces-tone-map"
+    "aces-tone-map",
+    "temporal"
   ],
   "tags": [
     "filter",

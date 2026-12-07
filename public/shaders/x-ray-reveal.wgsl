@@ -3,9 +3,10 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, click-reactive, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-10-27
-//  Ideas: Beer-Lambert density / bone window; collimator blades with penumbra + crosshair; dose-dependent quantum mottle; anode heel; anti-scatter grid
-//  A packing: ACES display RGBA (C not read; A mirrors writeTexture)
+//  Upgraded: 2026-10-05, 2026-10-27, 2026-12-07
+//  Ideas: Beer-Lambert density / bone window; collimator blades with penumbra + crosshair; dose-dependent quantum mottle; anode heel; anti-scatter grid; image-intensifier lag; recursive-filter mottle settling
+//  A packing: state — r = held field exposure, g = field dwell time (s), b = raw field mask, a = -202 - 0.99*fract(t/8)
+//             (band (-203,-202] tag + frame clock). C (previous A) is read at the same texel. writeTexture = ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -90,10 +91,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mottleAmp = min(0.02 * inverseSqrt(dose), 0.07);
     // Wrapped so the hash input stays small: unwrapped, frameSeed * 17.13 passes 1e6 after ~40 min
     // and f32 precision turns the per-pixel mottle into blocky / striped patterns.
+    // ── Idea 7: recursive-filter mottle settling — fluoroscopes integrate frames while the field is still, so
+    // mottle drops toward ~1/sqrt(N); moving the field resets the filter and the mottle flares back. Dwell is
+    // per-texel state from the previous frame (C), never colour.
+    let coordC = vec2<i32>(global_id.xy);
+    let prevS = textureLoad(dataTextureC, coordC, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -202.0 && prevS.a > -203.0;
+    let prevClock = clamp(-202.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS <= 0.5;
+    let prevDwell = select(0.0, clamp(prevS.g, 0.0, 4.0), validS);
+    let settle = mix(1.0, 0.35, smoothstep(0.0, 0.6, prevDwell));
     let frameSeed = floor(time * 24.0) % 4096.0;
     let px = vec2<f32>(global_id.xy);
     let n = hash12(px + frameSeed * 17.13) + hash12(px * 1.37 + frameSeed * 5.71 + 41.0) - 1.0;
-    xray = max(xray + vec3<f32>(n * mottleAmp), vec3<f32>(0.0));
+    xray = max(xray + vec3<f32>(n * mottleAmp * settle), vec3<f32>(0.0));
 
     // Idea 2: collimator blades — four lead blades at 0.88 r clip the round field to circle ∩ square,
     // with a penumbra as wide as Lens Edge Softness; field SDF drives mask and rim alike.
@@ -120,6 +133,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Composite: x-ray inside the field, dimmed photo outside
     let dimmedBase = baseColor * 0.8;
     var finalColor = mix(dimmedBase, xray, mask);
+
+    // ── Idea 6: image-intensifier lag — the intensifier phosphor keeps glowing after the beam leaves, so where the
+    // collimated field just was, the plate image fades out over ~0.2 s. A holds field EXPOSURE (state), never colour;
+    // only the deficit (held - now) re-shows the current plate, so a still lens is exactly HEAD.
+    let decayed = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.2), validS);
+    let heldField = max(mask, decayed);
+    let lagW = clamp(heldField - mask, 0.0, 1.0) * 0.7;
+    finalColor = mix(finalColor, xray * vec3<f32>(0.85, 0.95, 0.9), lagW);
+    let prevMask = select(mask, clamp(prevS.b, 0.0, 1.0), validS);
+    let dwell = select(0.0, min((prevDwell + dtS) * exp(-abs(mask - prevMask) * 12.0), 4.0), validS);
     // ── Idea: anti-scatter grid — faint vertical lines, only inside the collimated field.
     let bucky = smoothstep(0.88, 0.98, sin(uv.x * resolution.x * 0.42));
     finalColor = mix(finalColor, finalColor * 0.76, bucky * mask * 0.5);
@@ -139,7 +162,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Reveal-mask alpha: field interior and ring opaque, dimmed surround recedes
     let alpha = clamp(mask * 0.7 + ringMag + dot(result, vec3<f32>(0.299, 0.587, 0.114)) * 0.3 + 0.1, 0.0, 1.0);
     textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(result, alpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(result, alpha));
+    textureStore(dataTextureA, coordC, vec4<f32>(heldField, dwell, mask, -202.0 - 0.99 * (clock / 8.0)));
 
     let reliefDepth = clamp(depth + mask * min(edges * 0.08, 0.12) + min(ringMag * 0.04, 0.08), 0.0, 1.0);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(reliefDepth, 0.0, 0.0, 0.0));
