@@ -32,10 +32,14 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 4: branch opus/cload-sweep-4 from origin/main acb0cb2 (LIST rows 71–90: 17 files; 72/83/87 excluded at freeze);
   COMMON in chunk-4/; HEAD copies in <S>/headsrc4/; forks c4f1–c4f9 launched (bands per file in chunk-4/COMMON.md)
 - chunk 4: all 9 forks done; all 17 files committed+pushed (last b3cc3e2); main has no overlap (checked vs acb0cb2..origin/main)
-- chunks 1–4 (#1786, #1787, #1788, #1790): merged into main 2026-12-07
+- chunks 1–5 (#1786, #1787, #1788, #1790, #1794): merged into main 2026-12-07
 - chunk 4: PR open #1790 (opus/cload-sweep-4); gates: rg 17/17 ≥1; precommit 17/17; naga-wasm 17/17; dead sliders PASS; extraBuffer PASS; verify:shaders:fix 11/11; ledger 17; vitest 2215; tc 0; lint 0/100; build OK
   coordinator fixes: origami real-time fade (A.b clock); temporal-rgb-ghost halo 4->2 taps (1.33/1.36 -> 1.24)
 - chunk 4 extras (rows 91–93) done: forks f10/f11, coordinator review (coord4/reviewx, timingx), gates all pass; in #1790 (now 20 files, files 61–80)
 - chunk 5: PR open #1794 (opus/cload-sweep-5, merged origin/main aba5a8e); gates: rg 20/20 ≥1; precommit 20/20; naga 20/20; dead sliders PASS;
   extraBuffer PASS; verify:shaders:fix 11/11; ledger 20; vitest 2215; tc 0; lint 0/100; build OK. Timing ≤1.27 (galaxy). No coordinator code fixes.
-- next action: chunk 6 (LIST rows with chunk 6) from fresh origin/main as opus/cload-sweep-6; copy LIST/STATE from opus/cload-sweep-5 (superset)
+- chunk 6: PR open #1795 (opus/cload-sweep-6, merged origin/main 1d0bfe9); 19 files (row 128 chrono-erosion excluded: already reads C).
+  gates: rg 19/19; precommit 19/19; naga 19/19; dead sliders/extraBuffer PASS; verify:shaders:fix 11/11; ledger 19; vitest 2215; tc 0; lint 0/100; build OK.
+  Timing ≤1.28 (gravity-lens). Coordinator fix: magnetic-field-warp Faraday relative-to-green, gain 0.6.
+- next action: chunk 7 (LIST rows with chunk 7) from fresh origin/main as opus/cload-sweep-7; copy LIST/STATE from opus/cload-sweep-6 (superset);
+  triage each file at the new main (already reads C? via helper? chain?) before launching forks

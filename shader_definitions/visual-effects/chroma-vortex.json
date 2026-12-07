@@ -5,7 +5,8 @@
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
@@ -37,7 +38,7 @@
       "max": 1
     }
   ],
-  "description": "Rotational RGB splitting effect centered on the mouse. Each channel integrates a fan of angles, so fringes grade through the spectrum like a prism; the vortex cores wobble with Kelvin waves (steadier with Center Stability). Twist now works in both directions (-1..1).",
+  "description": "Rotational RGB splitting effect centered on the mouse. Each channel integrates a fan of angles, so fringes grade through the spectrum like a prism; the vortex cores wobble with Kelvin waves (steadier with Center Stability). Twist now works in both directions (-1..1). Each vortex core leaves a fading spectral dye streak along its path, and the low-pressure eyes read darker.",
   "tags": [
     "vfx",
     "particles",

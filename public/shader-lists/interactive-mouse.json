@@ -1409,7 +1409,7 @@
     "id": "cyber-focus",
     "name": "Cyber Focus",
     "url": "shaders/cyber-focus.wgsl",
-    "description": "High-tech focus aperture with smooth scanner packets, stable block interference, chromatic defocus, and click-launched rings of clarity. Outside the aperture the glitch blocks carry 8-px block-DCT quantization banding (bitrate starves with distance, scan packets act as keyframe refreshes) and the defocus pools highlights like real bokeh.",
+    "description": "High-tech focus aperture with smooth scanner packets, stable block interference, chromatic defocus, and click-launched rings of clarity. Outside the aperture the glitch blocks carry 8-px block-DCT quantization banding (bitrate starves with distance, scan packets act as keyframe refreshes) and the defocus pools highlights like real bokeh. Starved blocks are sent as skip blocks that freeze on the previous frame for a beat, so the glitch lags behind the moving aperture, while high-contrast edges inside the in-focus pool carry a thin cyan focus-peaking trace.",
     "params": [
       {
         "id": "radius",
@@ -1446,7 +1446,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3380,6 +3381,7 @@
     "id": "gravity-lens",
     "name": "Gravity Lens",
     "url": "shaders/gravity-lens.wgsl",
+    "description": "Light from a moving picture reaches the inverted counter-image inside the Einstein ring a moment late, so that image lags behind, and the spinning hole's shadow flattens into a D on the side whose glow is brighter.",
     "params": [
       {
         "id": "mass",
@@ -3414,7 +3416,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -6704,9 +6707,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "The photo rides a Poincaré disk scrolled by a mouse Möbius transform. Horocycle gutters repeat radially, and Boundary Glow splits red and blue by a Cauchy scale. Wedge mortar narrows to a hairline toward the rim (constant hyperbolic width), neighbouring tiles alternate in value and tint, and the bass drifts the view point.",
+    "description": "The photo rides a Poincaré disk scrolled by a mouse Möbius transform. Horocycle gutters repeat radially, and Boundary Glow splits red and blue by a Cauchy scale. Wedge mortar narrows to a hairline toward the rim (constant hyperbolic width), neighbouring tiles alternate in value and tint, and the bass drifts the view point. Moving the pointer no longer teleports the view: it coasts along the hyperbolic geodesic toward the target, and brass studs mark the tile vertices where seams meet ring gutters.",
     "params": [
       {
         "id": "navigationSpeed",

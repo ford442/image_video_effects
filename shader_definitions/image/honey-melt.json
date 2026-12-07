@@ -2,7 +2,7 @@
   "id": "honey-melt",
   "name": "Honey Melt",
   "url": "shaders/honey-melt.wgsl",
-  "description": "A golden hexagonal grid that melts under the mouse.",
+  "description": "A golden hexagonal grid that melts under the mouse. A cell the heat has just left stays runny and re-sets over half a second, its cooling honey clouding with a fine sugar granulation.",
   "params": [
     {
       "id": "scale",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

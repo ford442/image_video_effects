@@ -1,9 +1,10 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Sentient Plasma-Silk Nebula Forge
 //  Category: generative
-//  Upgraded: 2026-10-10, 2026-11-21, 2026-12-06
-//  Ideas: magnetized silk braid knots; forge-shell ion bloom fronts; fold-count ply (§12.2E); SDF curvature sheen (§12.2E); shuttle glint; filament striae
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-10, 2026-11-21, 2026-12-06, 2026-12-07
+//  Ideas: magnetized silk braid knots; forge-shell ion bloom fronts; fold-count ply (§12.2E); SDF curvature sheen (§12.2E); shuttle glint; filament striae; glow-discharge afterglow (C read: where the forge's core glow just dimmed, the ionised gas keeps glowing and recombines in real time); embedded protostars
+//  A packing: A = state, not colour: (held glow emission G, frame clock = time mod 8 s, 0, tag -101.5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = hit/glow/front coverage), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -186,6 +187,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col = col + objCol * stria * 0.22;
     }
 
+    // ── Idea 8: embedded protostars ─────────────────────────────────────
+    // The nebula is a stellar nursery: sparse hashed star points behind the forge (miss pixels only),
+    // faintly reddened by the dust and drowned where the core glow is strong. Fixed in screen space
+    // (no per-frame salt), so they never twinkle-strobe.
+    if (!hit) {
+        let sc = floor(vec2<f32>(id.xy) / 3.0);
+        let sh = fract(sin(dot(sc, vec2<f32>(127.1, 311.7))) * 43758.5453);
+        let sOff = fract(sin(dot(sc, vec2<f32>(269.5, 183.3))) * 43758.5453);
+        let inCell = vec2<f32>(id.xy) - sc * 3.0 - vec2<f32>(1.0 + sOff);
+        let star = step(0.985, sh) * exp(-dot(inCell, inCell) * 1.2) * (0.6 + 0.4 * sOff);
+        col += vec3<f32>(1.0, 0.78, 0.62) * star * 0.55 / (1.0 + glow * 0.6);
+    }
+
     col += vec3<f32>(1.0, 0.4, 0.8) * glow * 0.1; // hot pink glow
     // Idea 2: expanding ion bloom fronts from the forge shell.
     let r = length(p);
@@ -199,7 +213,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let depth = clamp(1.0 - t/10.0, 0.0, 1.0);
     let alpha = clamp(select(0.12, 0.62, hit) + glow * 0.025 + ionFront * 0.18, 0.0, 0.96);
 
-    textureStore(writeTexture, coords, vec4<f32>(col, alpha));
+    // ── Idea 7: glow-discharge afterglow (THE READ) ─────────────────────
+    // The core glow is a glow discharge in the forge's gas. Where it just dimmed (a silk thread turned
+    // away, the braid moved on, a bass swell ended) the ionised gas keeps glowing for a moment while it
+    // recombines. The glow is volumetric and smooth across the frame, so a same-pixel hold has no edges
+    // to smear. Held emission G lives in A (state, not colour) and decays in REAL time (dt from the frame
+    // clock in A.g): G = max(G_now, G_prev * exp(-dt / 0.35 s)). Only the deficit G - G_now is drawn, a
+    // cooler violet, after ACES, on writeTexture only. Zero C / another effect's C (tag outside (-102,-101])
+    // / a stale clock read as G_prev = 0: frame 1 is HEAD, nothing latches. Gain < 1: bounded.
+    let prevG = textureLoad(dataTextureC, coords, 0);
+    let clockNow = time - 8.0 * floor(time / 8.0);
+    let dtG = fract((time - prevG.g) / 8.0) * 8.0;
+    let gOk = prevG.a <= -101.0 && prevG.a > -102.0 && dtG > 0.0 && dtG <= 0.5;
+    let gNow = 1.0 - exp(-glow * 0.12);
+    let gHeld = max(gNow, select(0.0, clamp(prevG.r, 0.0, 1.0), gOk) * exp(-dtG / 0.35));
+    let recomb = smoothstep(0.02, 0.25, gHeld - gNow);
+    let shown = min(col + vec3<f32>(0.62, 0.38, 1.0) * recomb * 0.3, vec3<f32>(1.0));
+
+    textureStore(writeTexture, coords, vec4<f32>(shown, alpha));
     textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coords, vec4<f32>(col, alpha));
+    textureStore(dataTextureA, coords, vec4<f32>(gHeld, clockNow, 0.0, -101.5));
 }

@@ -2,7 +2,7 @@
   "id": "cyber-focus",
   "name": "Cyber Focus",
   "url": "shaders/cyber-focus.wgsl",
-  "description": "High-tech focus aperture with smooth scanner packets, stable block interference, chromatic defocus, and click-launched rings of clarity. Outside the aperture the glitch blocks carry 8-px block-DCT quantization banding (bitrate starves with distance, scan packets act as keyframe refreshes) and the defocus pools highlights like real bokeh.",
+  "description": "High-tech focus aperture with smooth scanner packets, stable block interference, chromatic defocus, and click-launched rings of clarity. Outside the aperture the glitch blocks carry 8-px block-DCT quantization banding (bitrate starves with distance, scan packets act as keyframe refreshes) and the defocus pools highlights like real bokeh. Starved blocks are sent as skip blocks that freeze on the previous frame for a beat, so the glitch lags behind the moving aperture, while high-contrast edges inside the in-focus pool carry a thin cyan focus-peaking trace.",
   "params": [
     {
       "id": "radius",
@@ -39,7 +39,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "fast-motion"
+    "fast-motion",
+    "temporal"
   ],
   "tags": [
     "filter",
