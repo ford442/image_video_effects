@@ -54,8 +54,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | fractal-image-surf.wgsl | f5 | forked |
 | gen-celestial-nanite-swarm-nebula.wgsl | f6 | forked |
 | gen-quantum-mycelium.wgsl | f6 | forked |
-| vortex.wgsl | f7 | forked |
-| multi-fractal-compositor.wgsl | f7 | forked |
+| vortex.wgsl | f7 | fork done (dye-trace wake, upstream C read; entrained air bubbles) — awaiting coord review |
+| multi-fractal-compositor.wgsl | f7 | fork done (monitor-feedback zoom trails; inner-frame drop shadow) — awaiting coord review + re-time |
 | gen-phyllotaxis-galaxy-spiral.wgsl | f8 | forked |
 | crystal-refraction.wgsl | f8 | forked |
 | crystal-mosaic.wgsl | f9 | forked |

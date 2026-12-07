@@ -4,10 +4,12 @@
 //  Features: audio-reactive, audio-driven, upgraded-rgba
 //  Complexity: High
 //  Created: 2025-11-25
-//  Upgraded: 2026-10-05, 2026-10-26, 2026-11-29
+//  Upgraded: 2026-10-05, 2026-10-26, 2026-11-29, 2026-12-07
 //  Ideas: Lamb-Oseen profile; streamline streaks; bathtub dimple; shear-layer billows; funnel caustic;
-//         differential-rotation winding; funnel-wall light
-//  A packing: ACES display RGBA (alpha = source alpha x funnel transmission)
+//         differential-rotation winding; funnel-wall light; dye-trace wake (C read one step upstream,
+//         motion-masked); entrained air bubbles spiralling into each throat
+//  A packing: ACES display RGBA (alpha = source alpha x funnel transmission); C read back as the same
+//             display colour for the dye-trace wake
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -301,8 +303,53 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     col = col + vec3<f32>(0.80, 0.90, 1.0) * dimple.glint * 0.065
         * smoothstep(0.0, 0.35, vortexStrength);
 
+    // ── Idea 9: entrained air bubbles ──────────────────────────────────
+    // A strong bathtub vortex pulls air down its core: bubbles ride inward-
+    // spiralling orbits around each throat, faster as they near the axis
+    // (Lamb-Oseen omega rises inward), and vanish down the drain. Stateless:
+    // orbit phase from the same clock that moves the vortices.
+    var bubbles = 0.0;
+    for (var i: i32 = 0; i < 4; i = i + 1) {
+        let v = vortices[i];
+        let sizeW = v.strength / max(strengthScale, 1e-4);
+        for (var k: i32 = 0; k < 5; k = k + 1) {
+            let ph = fract(t1 * 0.35 + (f32(k) + f32(i) * 0.37) / 5.0);
+            let rB = v.coreRadius * mix(1.8, 0.15, ph);
+            let angB = v.rotationDir * (t1 * 3.0 * (1.0 + 2.0 * ph) + f32(k) * 1.2566 + f32(i));
+            let bp = v.center + rB * vec2<f32>(cos(angB), sin(angB));
+            let br = v.coreRadius * (0.17 - 0.09 * ph);
+            let db = p - bp;
+            bubbles = bubbles + exp(-dot(db, db) / max(br * br, 1e-7)) * sin(PI * ph) * sizeW;
+        }
+    }
+    col = col + vec3<f32>(0.85, 0.93, 1.0) * min(bubbles, 1.5) * 0.9
+        * smoothstep(0.1, 0.5, vortexStrength) * (1.0 + bass * 0.5);
+
     // ACES on display RGB only (negatives clamped inside acesToneMap).
-    let display = acesToneMap(col * 1.1);
+    var display = acesToneMap(col * 1.1);
+
+    // ── Idea 8: dye-trace wake (the C read) ────────────────────────────
+    // Water carries what it shows: last frame's picture is fetched one step
+    // UPSTREAM along this pixel's own velocity, so the drifting, winding arms
+    // leave a short fading trail along the streamlines. Only in moving water,
+    // only where the frame changed since last frame (a still far field or a
+    // frozen frame is untouched), history clamped to the current colour
+    // +-0.2 (a foreign picture left in C moves a pixel by at most 0.2*k),
+    // zero C (alpha 0; this shader writes alpha >= 0.2) is ignored.
+    // Display space; k <= 0.55 so the loop gain stays below 1.
+    let pix = vec2<i32>(global_id.xy);
+    let maxP = vec2<i32>(resolution) - vec2<i32>(1);
+    let prevSame = textureLoad(dataTextureC, pix, 0);
+    var upOff = velocity * toUV * resolution * 0.06;
+    upOff = upOff * min(1.0, 6.0 / max(length(upOff), 1e-4));
+    let upPix = clamp(vec2<i32>(round(vec2<f32>(pix) - upOff)), vec2<i32>(0), maxP);
+    let prevUp = textureLoad(dataTextureC, upPix, 0);
+    let dyeValid = step(0.15, prevSame.a) * step(0.15, prevUp.a);
+    let dCur = abs(display - prevSame.rgb);
+    let dyeMotion = smoothstep(0.004, 0.04, max(dCur.r, max(dCur.g, dCur.b)));
+    let dyeHist = clamp(prevUp.rgb, display - vec3<f32>(0.2), display + vec3<f32>(0.2));
+    let dyeK = 0.55 * flowMask * streakMix * dyeMotion * dyeValid * smoothstep(0.0, 0.3, vortexStrength);
+    display = mix(display, dyeHist, dyeK);
 
     // Semantic alpha: source coverage × funnel transmission × scattering loss.
     let scatteringLoss = (velMag + abs(vorticity) * 0.1) * 0.3 * vortexStrength;
