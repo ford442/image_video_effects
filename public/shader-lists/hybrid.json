@@ -162,7 +162,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-iridescent-fbm-glow.wgsl",
-    "description": "Domain-warped FBM drives a thin-film iridescent glow with audio reactivity, depth-aware fog, ACES tone mapping, IGN dither, chromatic aberration, Fresnel rim and OkLab mixing. Bright interference fringes keep glowing briefly in their own colour as the film drifts, and the film drains thicker toward the bottom so its colours stack in faint horizontal bands.",
+    "description": "Domain-warped FBM drives a thin-film iridescent glow with audio reactivity, depth-aware fog, ACES tone mapping, IGN dither, chromatic aberration, Fresnel rim and OkLab mixing.",
     "features": [
       "upgraded-rgba",
       "hybrid",
@@ -177,8 +177,7 @@
       "chromatic-aberration",
       "fresnel-rim",
       "oklab-mix",
-      "audio-reactive",
-      "temporal"
+      "audio-reactive"
     ],
     "tags": [
       "hybrid",
@@ -1059,7 +1058,7 @@
     "id": "hybrid-spectral-sorting",
     "name": "Hybrid Spectral Sorting",
     "url": "shaders/hybrid-spectral-sorting.wgsl",
-    "description": "Audio-reactive pixel sorting with frequency-based color shifts and displacement based on spectral analysis. Like analyser peak markers, a bright cap under each band holds its recent energy peak and slowly falls back.",
+    "description": "Audio-reactive pixel sorting with frequency-based color shifts and displacement based on spectral analysis",
     "features": [
       "mouse-driven",
       "hybrid",
@@ -1068,8 +1067,7 @@
       "audio-reactive",
       "hue-shift",
       "randomization-safe",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {

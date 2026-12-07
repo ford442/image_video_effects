@@ -66,13 +66,12 @@
     "name": "Bayer Dither Interactive",
     "category": "retro-glitch",
     "url": "shaders/bayer-dither-interactive.wgsl",
-    "description": "Ordered 8x8 Bayer dither with blue-noise modulation, gather-style error diffusion, retro 1-bit/4-bit/8-bit palette switching, CRT phosphor dot pitch, and chromatic aberration on dither edges. The coarse-pixel lens re-resolves to fine dither in a short wake behind the moving pointer instead of snapping back.",
+    "description": "Ordered 8x8 Bayer dither with blue-noise modulation, gather-style error diffusion, retro 1-bit/4-bit/8-bit palette switching, CRT phosphor dot pitch, and chromatic aberration on dither edges.",
     "features": [
       "mouse-driven",
       "retro-style",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -953,7 +952,7 @@
     "id": "digital-waves",
     "name": "Digital Waves",
     "url": "shaders/digital-waves.wgsl",
-    "description": "Cyber wave interference with standing nodes and crest scanlines. Posterize steps drop toward the nodes, and the pixel grid shears with the wave. Wave crests leave a short phosphor afterglow as they travel, and a moving cursor drags its disturbance out behind it like a wake.",
+    "description": "Cyber wave interference with standing nodes and crest scanlines. Posterize steps drop toward the nodes, and the pixel grid shears with the wave.",
     "workgroup_size": [
       16,
       16,
@@ -966,8 +965,7 @@
       "held-drag",
       "upgraded-rgba",
       "aces-tone-map",
-      "spring-cursor",
-      "temporal"
+      "spring-cursor"
     ],
     "tags": [
       "filter",
@@ -1099,7 +1097,7 @@
     "id": "halftone",
     "name": "Retro Halftone",
     "url": "shaders/halftone.wgsl",
-    "description": "Classic newspaper halftone dot pattern with adjustable scale, contrast, and color mode. Audio-reactive bass pulse modulates dot intensity. When the screen re-lays, wet ink on the blanket prints a faint fading ghost of the old dots, and dust on the plate leaves the odd hickey.",
+    "description": "Classic newspaper halftone dot pattern with adjustable scale, contrast, and color mode. Audio-reactive bass pulse modulates dot intensity.",
     "params": [
       {
         "id": "dotScale",
@@ -1147,8 +1145,7 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ]
   },
   {

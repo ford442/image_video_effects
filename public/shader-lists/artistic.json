@@ -1816,7 +1816,7 @@
     "id": "film-cross-process",
     "name": "Film Cross-Process",
     "url": "shaders/film-cross-process.wgsl",
-    "description": "Simulates E6 slide film developed in C41 negative chemistry. Each RGB channel is routed through a different S-curve (lifted shadows, crushed mids, blown highlights), the colour gamut is skewed so greens shift cyan and reds shift orange-yellow, film grain is layered in, and the image is pushed toward the iconic high-contrast vivid-yet-desaturated cross-processed aesthetic. Bass boosts contrast punch; mids intensify the colour skew; treble raises grain texture. Moving content develops with a lag in the red and green dye layers, so colour fringes trail moving edges and settle on a still frame, and stray light piped along the film base fogs the side edges warm.",
+    "description": "Simulates E6 slide film developed in C41 negative chemistry. Each RGB channel is routed through a different S-curve (lifted shadows, crushed mids, blown highlights), the colour gamut is skewed so greens shift cyan and reds shift orange-yellow, film grain is layered in, and the image is pushed toward the iconic high-contrast vivid-yet-desaturated cross-processed aesthetic. Bass boosts contrast punch; mids intensify the colour skew; treble raises grain texture.",
     "tags": [
       "film",
       "cross-process",
@@ -1830,8 +1830,7 @@
       "audio-reactive",
       "mouse-driven",
       "click-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -2536,7 +2535,7 @@
     "name": "Iso Hills v2",
     "category": "artistic",
     "url": "shaders/iso-hills.wgsl",
-    "description": "Topographic terrain rendering with fBm-generated hills, hydraulic erosion, contour hachures, and depth-based atmospheric haze. Mouse drops carve water channels; bass triggers rainfall. Retreating snow lingers before it melts, and fresh mouse carves fill with water that drains away.",
+    "description": "Topographic terrain rendering with fBm-generated hills, hydraulic erosion, contour hachures, and depth-based atmospheric haze. Mouse drops carve water channels; bass triggers rainfall.",
     "params": [
       {
         "name": "Contour Steps",
@@ -2572,8 +2571,7 @@
       "audio-reactive",
       "mouse-driven",
       "depth-aware",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "tags": [
       "stylized",
@@ -3305,13 +3303,12 @@
     "id": "neon-edge-diffusion",
     "name": "Neon Edge Diffusion",
     "url": "shaders/neon-edge-diffusion.wgsl",
-    "description": "Shared-memory Sobel edge detection with hex-bokeh neon glow, ACES tone mapping, and semantic alpha emission. Edges struck by the cursor hotspot de-ionise slowly into a fading pink tail after it moves on, and the strongest edges overdrive into a white-hot core.",
+    "description": "Shared-memory Sobel edge detection with hex-bokeh neon glow, ACES tone mapping, and semantic alpha emission.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "workgroup_size": [
       16,
@@ -4293,14 +4290,13 @@
     "name": "Rain",
     "category": "artistic",
     "url": "shaders/rain.wgsl",
-    "description": "Upgraded rain with gravity-accelerated streak physics, chromatic droplet lensing, HDR bloom on light sources, fog layers, and splash particles. Bass drives intensity, mouse creates wind gusts, depth controls droplet perspective. 2026-11-21: drops fall downward at size-dependent terminal velocities with exposure-length tails, each streak refracts the photo through a water-cylinder lens (Snell), and the mist follows Beer-Lambert extinction on scene depth. Running drops carry a round bead at their head and leave a darker wet track that dries within a moment.",
+    "description": "Upgraded rain with gravity-accelerated streak physics, chromatic droplet lensing, HDR bloom on light sources, fog layers, and splash particles. Bass drives intensity, mouse creates wind gusts, depth controls droplet perspective. 2026-11-21: drops fall downward at size-dependent terminal velocities with exposure-length tails, each streak refracts the photo through a water-cylinder lens (Snell), and the mist follows Beer-Lambert extinction on scene depth.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
       "atmospheric",
-      "depth-aware",
-      "temporal"
+      "depth-aware"
     ],
     "tags": [
       "rain",
@@ -4688,7 +4684,7 @@
     "id": "spec-blue-noise-stipple",
     "name": "Blue Noise Stipple",
     "url": "shaders/spec-blue-noise-stipple.wgsl",
-    "description": "Blue-noise pointillism with golden tertiary dots, treble chromatic crawl, held densification, and capped ink-splatter click fronts. The ink is wet: where a dot has just lifted, a faint stain dries off the paper, and each dot dries with a slightly darker coffee-ring rim.",
+    "description": "Blue-noise pointillism with golden tertiary dots, treble chromatic crawl, held densification, and capped ink-splatter click fronts.",
     "tags": [
       "pointillism",
       "blue-noise",
@@ -4705,8 +4701,7 @@
       "audio-reactive",
       "click-reactive",
       "fast-motion",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -5421,12 +5416,11 @@
     "id": "voronoi",
     "name": "Voronoi Tessellation",
     "url": "shaders/voronoi.wgsl",
-    "description": "Animated Voronoi reconstruction (simplified feature detection). Treble glints on the cell walls cool off instead of blinking out, and small bright nodes mark where three cells meet.",
+    "description": "Animated Voronoi reconstruction (simplified feature detection).",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "tags": [
       "geometric",

@@ -642,7 +642,7 @@
     "id": "cross-spec-alpha-spectral-bloom",
     "name": "Spectral Bloom HDR",
     "url": "shaders/cross-spec-alpha-spectral-bloom.wgsl",
-    "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha. Glare lingers like charge on a sensor: when a highlight moves on or the exposure drops, its bloom fades out over a fraction of a second instead of vanishing.",
+    "description": "Crossover shader combining spectral dispersion with HDR bloom using RGBA as independent spectral bands. Decomposes the image into wavelength channels and applies per-band bloom with exposure control in alpha.",
     "tags": [
       "crossover",
       "spectral",
@@ -657,8 +657,7 @@
       "rgba32float-exploiting",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -753,13 +752,11 @@
     "id": "cyber-grid-pulse",
     "url": "shaders/cyber-grid-pulse.wgsl",
     "icon": "grid_on",
-    "description": "Cells captured by the pulse crest keep a fading phosphor glow after it moves on, and lock-on corner brackets light up around each captured cell.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "click-reactive",
-      "temporal"
+      "click-reactive"
     ],
     "params": [
       {
@@ -1862,7 +1859,7 @@
   {
     "id": "neon-topology",
     "url": "shaders/neon-topology.wgsl",
-    "description": "Renders the image as a glowing 3D topographic map. Contours leave a brief neon phosphor persistence as they sweep, and a bass-raised tide line floods the low ground.",
+    "description": "Renders the image as a glowing 3D topographic map.",
     "params": [
       {
         "id": "density",
@@ -1897,8 +1894,7 @@
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "tags": [
       "vfx",
@@ -2230,7 +2226,7 @@
     "id": "signal-modulation",
     "name": "Signal Modulation",
     "url": "shaders/signal-modulation.wgsl",
-    "description": "AM/FM carrier from a sprung origin. The trace excursion swells with the FFT band on that row, and zero-crossing ticks mark where the carrier crosses mid-line. Bands read extraBuffer FFT bins. The trace now leaves a short phosphor afterglow as it moves, and steep flanks of the carrier are drawn dimmer than its crests, like a real scope beam.",
+    "description": "AM/FM carrier from a sprung origin. The trace excursion swells with the FFT band on that row, and zero-crossing ticks mark where the carrier crosses mid-line. Bands read extraBuffer FFT bins.",
     "workgroup_size": [
       16,
       16,
@@ -2245,8 +2241,7 @@
       "spring-cursor",
       "aces-tone-map",
       "upgraded-rgba",
-      "spectral-bands",
-      "temporal"
+      "spectral-bands"
     ],
     "params": [
       {
@@ -2297,8 +2292,7 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -2351,7 +2345,7 @@
       "audio-reactive"
     ],
     "name": "Spectral Rain",
-    "description": "Falling streaks of chromatic distortion with audio-reactive intensity and mouse-driven angle and speed controls. The glass stays wet for a moment behind each streak, refracting a fainter colour split as it dries, and every bright drop tip is a tiny bead lens.",
+    "description": "Falling streaks of chromatic distortion with audio-reactive intensity and mouse-driven angle and speed controls.",
     "updated": true
   },
   {
@@ -2609,7 +2603,7 @@
     "name": "Zipper Reveal",
     "category": "visual-effects",
     "url": "shaders/zipper-reveal.wgsl",
-    "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position. The pull tab hangs from the slider and swings on its pivot when the pointer jerks the zipper, settling back under gravity.",
+    "description": "Mechanical zipper with interlocking tooth simulation, fabric physics, metallic specular highlights, and chromatic aberration on fast-moving teeth. Bass drives zipper speed and mouse controls pull position.",
     "params": [
       {
         "id": "zipper_width",
@@ -2656,8 +2650,7 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "tags": [
       "zipper",

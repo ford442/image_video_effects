@@ -2,7 +2,7 @@
   "id": "hybrid-noise-kaleidoscope",
   "name": "Hybrid Noise Kaleidoscope",
   "url": "shaders/hybrid-noise-kaleidoscope.wgsl",
-  "description": "Domain-warped FBM noise fed through kaleidoscope symmetry with dynamic hue shifting and RGB channel splits",
+  "description": "Domain-warped FBM noise fed through kaleidoscope symmetry with dynamic hue shifting and RGB channel splits. A glint of light runs out along each mirror joint and leaves a short fading comet tail behind it.",
   "features": [
     "hybrid",
     "fbm-noise",
@@ -12,7 +12,8 @@
     "randomization-safe",
     "upgraded-rgba",
     "audio-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "params": [
     {

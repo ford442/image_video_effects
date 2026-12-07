@@ -2,7 +2,7 @@
   "id": "nano-assembler",
   "name": "Nano Assembler",
   "url": "shaders/nano-assembler.wgsl",
-  "description": "Photo rebuilt as a grid of nanobots. Mouse scatter is ballistic along the radial; docking bonds weld shared cell edges as assembly rises.",
+  "description": "Photo rebuilt as a grid of nanobots. Mouse scatter is ballistic along the radial; docking bonds weld shared cell edges as assembly rises. Bots the pointer flings need a moment to re-dock, so the scattered zone trails a moving pointer and closes up behind it at the Rebuild Speed.",
   "params": [
     {
       "id": "assembly_progress",
@@ -36,7 +36,8 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "simulation",

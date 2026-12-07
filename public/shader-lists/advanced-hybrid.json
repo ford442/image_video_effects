@@ -1917,7 +1917,7 @@
     "id": "chroma-threads-gabor",
     "name": "Chroma Threads Gabor",
     "url": "shaders/chroma-threads-gabor.wgsl",
-    "description": "Horizontal vibrating threads over the photo, each tinted from three Gabor kernel responses, that shiver near the pointer row. Each thread is a plied cord: shaded as a cylinder lit from above, with a slanted ply twist along it, and its weight follows the photo's tone (highlights fatten the thread, shadows thin it). Threads the pointer has just left keep ringing like plucked strings and settle as the vibration dies away.",
+    "description": "Horizontal vibrating threads over the photo, each tinted from three Gabor kernel responses, that shiver near the pointer row. Each thread is a plied cord: shaded as a cylinder lit from above, with a slanted ply twist along it, and its weight follows the photo's tone (highlights fatten the thread, shadows thin it).",
     "tags": [
       "chroma-threads",
       "gabor-texture-analysis",
@@ -1927,8 +1927,7 @@
       "chroma-threads",
       "gabor-texture-analysis",
       "mouse-driven",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -2768,7 +2767,7 @@
     "id": "cursor-aura-explosion",
     "name": "Cursor Aura Explosion",
     "url": "shaders/cursor-aura-explosion.wgsl",
-    "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added. A fainter second bow with the colour order reversed sits outside the ring with a darker band between the two, and sundogs flank the ring on the horizon. Where the bright ring has just been, the eye keeps a fading ghost in the complementary colours, and a small diffraction corona of coloured rings, red outermost, circles the core.",
+    "description": "A round cursor aura that splits RGB most strongly at the rim, and darkens the photo under the core before the glow is added. A fainter second bow with the colour order reversed sits outside the ring with a darker band between the two, and sundogs flank the ring on the horizon.",
     "tags": [
       "mouse-driven",
       "chromatic-aberration",
@@ -2780,8 +2779,7 @@
       "chromatic-aberration",
       "prism",
       "glow",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -4493,15 +4491,14 @@
     "id": "engraving-stipple-blue-noise",
     "name": "Engraving Stipple Blue Noise",
     "url": "shaders/engraving-stipple-blue-noise.wgsl",
-    "description": "Traditional copper-plate engraving stipple fused with blue-noise dithered pointillism. Golden-ratio low-discrepancy sequences create perceptually optimal dot distributions. Mouse acts as raking light revealing engraved depth. Ink wiped from a dot lingers briefly as plate tone, and a bevelled platemark frames the print.",
+    "description": "Traditional copper-plate engraving stipple fused with blue-noise dithered pointillism. Golden-ratio low-discrepancy sequences create perceptually optimal dot distributions. Mouse acts as raking light revealing engraved depth.",
     "features": [
       "mouse-driven",
       "blue-noise",
       "pointillism",
       "stipple",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {
@@ -5046,7 +5043,7 @@
     "id": "fractal-noise-dissolve-nlm",
     "name": "Fractal Noise Dissolve Nlm",
     "url": "shaders/fractal-noise-dissolve-nlm.wgsl",
-    "description": "Fractal-noise erosion around the pointer. Unique patches burn on a wider front, repetitive patches on a tighter one. The survivor keeps the NLM residual; the hole keeps ash under the burn. The sheet scorches brown just ahead of the front, and char left behind by a moving front glows in spots as it cools from orange to dull red.",
+    "description": "Fractal-noise erosion around the pointer. Unique patches burn on a wider front, repetitive patches on a tighter one. The survivor keeps the NLM residual; the hole keeps ash under the burn.",
     "tags": [
       "fractal-dissolve",
       "non-local-means",
@@ -5058,8 +5055,7 @@
       "self-similarity-map",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {

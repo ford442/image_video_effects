@@ -3,7 +3,7 @@
   "name": "Breathing Kaleidoscope",
   "category": "visual-effects",
   "url": "shaders/breathing-kaleidoscope.wgsl",
-  "description": "Organic breathing kaleidoscope driven by domain-warped FBM, fractional symmetry, jewel-tone palette cycling, film grain, and depth-aware sector fading.",
+  "description": "Organic breathing kaleidoscope driven by domain-warped FBM, fractional symmetry, jewel-tone palette cycling, film grain, and depth-aware sector fading. Its spinning gold petal ribs linger briefly on the eye, trailing short persistence-of-vision streaks against the spin.",
   "params": [
     {
       "id": "cycleSpeed",
@@ -41,7 +41,8 @@
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "kaleidoscope",

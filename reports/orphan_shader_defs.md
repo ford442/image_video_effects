@@ -1,6 +1,6 @@
 # Shader catalog hygiene audit
 
-Generated: 2026-12-07T13:08:58.197297+00:00
+Generated: 2026-12-07T14:54:09.871169+00:00
 
 ## Definition → WGSL
 

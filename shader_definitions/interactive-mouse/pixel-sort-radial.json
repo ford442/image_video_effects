@@ -2,7 +2,7 @@
   "id": "pixel-sort-radial",
   "name": "Radial Pixel Stretch",
   "url": "shaders/pixel-sort-radial.wgsl",
-  "description": "Kinetic radial pixel sorting with luminance gates, traveling radial runners, held stretch pressure, click fronts, chromatic separation, and spectral color.",
+  "description": "Kinetic radial pixel sorting with luminance gates, traveling radial runners, held stretch pressure, click fronts, chromatic separation, and spectral color. Sorted runs relax back to the photo instead of snapping off when the pointer moves on or the breathing rim shrinks.",
   "params": [
     {
       "id": "stretch",
@@ -41,7 +41,8 @@
     "held-pointer",
     "click-reactive",
     "psychedelic-color",
-    "display-history"
+    "display-history",
+    "temporal"
   ],
   "tags": [
     "filter",

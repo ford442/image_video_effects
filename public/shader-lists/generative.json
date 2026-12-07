@@ -2348,7 +2348,7 @@
       16,
       1
     ],
-    "description": "A hyper-dimensional, endlessly folding geometry that catches and refracts iridescent, liquid-light gradients, reacting to sound and gravity. Its wireframe edges leave a warm, quickly fading trace as the folds rotate, and a thin cool seam marks where the first mirror fold meets itself.",
+    "description": "A hyper-dimensional, endlessly folding geometry that catches and refracts iridescent, liquid-light gradients, reacting to sound and gravity.",
     "tags": [
       "geometric",
       "4d",
@@ -2397,8 +2397,7 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ]
   },
   {
@@ -18924,14 +18923,13 @@
     "name": "Liquid-Metal Chrono-Flora",
     "category": "generative",
     "url": "shaders/gen-liquid-metal-chrono-flora.wgsl",
-    "description": "A hyper-fluid, metallic botanical structure that continuously blossoms and folds in upon itself, seemingly driven by temporal anomalies and magnetic forces. Folds the metal has just left keep a violet chrono afterglow that bleeds off in a quarter second, and gold pollen drifts outward behind the bloom.",
+    "description": "A hyper-fluid, metallic botanical structure that continuously blossoms and folds in upon itself, seemingly driven by temporal anomalies and magnetic forces.",
     "features": [
       "audio-reactive",
       "mouse-driven",
       "sdf",
       "temporal-glow",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "tags": [
       "organic",
@@ -29717,7 +29715,7 @@
       "abstract",
       "atmospheric"
     ],
-    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction, with a cyan rim where the gas meets the dust. Some proto-stars are flare stars that brighten in quick bursts, and the gas they ionize lingers in a crimson Hα recombination glow after each flare.",
+    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction, with a cyan rim where the gas meets the dust.",
     "workgroup_size": [
       16,
       16,
@@ -29769,8 +29767,7 @@
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ]
   },
   {
@@ -30742,7 +30739,7 @@
     "id": "gen-symbiotic-neuro-lattice",
     "name": "Symbiotic Neuro-Lattice",
     "url": "shaders/gen-symbiotic-neuro-lattice.wgsl",
-    "description": "A biomechanical network that pulsates with glowing quantum synaptic energy, weaving organic fluid tendrils with sharp metallic structures. Fired synapses keep a fading cyan afterglow as the camera flies past, and spent nodes dim into a cool refractory undershoot until the next wave.",
+    "description": "A biomechanical network that pulsates with glowing quantum synaptic energy, weaving organic fluid tendrils with sharp metallic structures.",
     "tags": [
       "organic",
       "network",
@@ -30754,8 +30751,7 @@
       "audio-reactive",
       "mouse-control",
       "pbr-shading",
-      "upgraded-rgba",
-      "temporal"
+      "upgraded-rgba"
     ],
     "params": [
       {

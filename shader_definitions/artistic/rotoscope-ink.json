@@ -3,13 +3,14 @@
   "name": "Rotoscope Ink",
   "category": "artistic",
   "url": "shaders/rotoscope-ink.wgsl",
-  "description": "Upgraded rotoscope ink with temporal edge detection, brushstroke-tapered outlines following motion vectors, paint-bucket bleed, film grain, and chromatic separation on fast edges. Bass drives jitter, mouse paints strokes, depth controls parallax.",
+  "description": "Upgraded rotoscope ink with temporal edge detection, brushstroke-tapered outlines following motion vectors, paint-bucket bleed, film grain, and chromatic separation on fast edges. Bass drives jitter, mouse paints strokes, depth controls parallax. Like a light table, the previous drawing shows through faintly in blue pencil as the ink line moves on.",
   "features": [
     "mouse-driven",
     "audio-reactive",
     "upgraded-rgba",
     "edge-stylization",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "rotoscope",

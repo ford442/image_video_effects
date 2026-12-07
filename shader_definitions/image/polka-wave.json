@@ -1,7 +1,7 @@
 {
   "id": "polka-wave",
   "name": "Polka Wave",
-  "description": "Four-plate CMYK polka halftone with moving rosettes, held wave pressure, bounded click fronts, three-band audio, and spectral overprint.",
+  "description": "Four-plate CMYK polka halftone with moving rosettes, held wave pressure, bounded click fronts, three-band audio, and spectral overprint. Where the passing wave lifts a plate off a dot, the wet ink lingers on the paper for a moment before it lifts.",
   "url": "shaders/polka-wave.wgsl",
   "params": [
     {
@@ -44,7 +44,8 @@
     "continuous-motion",
     "held-pointer",
     "click-reactive",
-    "psychedelic-color"
+    "psychedelic-color",
+    "temporal"
   ],
   "tags": [
     "filter",

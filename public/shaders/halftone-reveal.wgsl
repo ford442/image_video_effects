@@ -3,9 +3,10 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-09, 2026-11-02
-//  Ideas: per-plate newsprint gain; highlight knockout; loupe twist; bitten dot edge
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-02, 2026-12-07
+//  Ideas: per-plate newsprint gain; highlight knockout; loupe twist; bitten dot edge; drying-ink wake; black-plate misregistration
+//  A packing: state — r = held reveal coverage (drying ink), g,b = 0, a = -232 - 0.99*fract(t/8) (band (-233,-232] tag + clock).
+//             C (previous A) is read at the same texel. writeTexture = ACES display RGBA (alpha unchanged).
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -65,6 +66,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mouseDist = distance((uv - mouse) * vec2<f32>(aspect, 1.0), vec2<f32>(0.0));
     let revealMask = 1.0 - smoothstep(revealProgress, revealProgress + 0.1, mouseDist);
 
+    // ── Idea 5: drying-ink wake — where the loupe has just passed, the screened ink is still wet and keeps showing,
+    // then soaks back into the photo (real-time tau 0.2 s). A holds the reveal coverage as STATE, never colour.
+    let coordI = vec2<i32>(global_id.xy);
+    let time = u.config.x;
+    let clock = fract(time / 8.0) * 8.0;
+    let prevS = textureLoad(dataTextureC, coordI, 0);
+    let inBand = prevS.a <= -232.0 && prevS.a > -233.0;
+    let prevClock = clamp(-232.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let heldReveal = max(revealMask, select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.2), validS));
+
     let loupe = smoothstep(0.12, 0.0, mouseDist);
     let effectiveDotSize = dotSizeBase * mix(1.0, 0.35, loupe);
 
@@ -85,7 +98,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let cGrid = rotate2d(gridPos * stippleScale, angles.x);
     let mGrid = rotate2d(gridPos * stippleScale, angles.y);
     let yGrid = rotate2d(gridPos * stippleScale, angles.z);
-    let kGrid = rotate2d(gridPos * stippleScale, angles.w);
+    // ── Idea 6: black-plate misregistration — the K plate lands a fraction of a cell off the CMY plates
+    let kGrid = rotate2d(gridPos * stippleScale, angles.w) + vec2<f32>(0.12, -0.08);
 
     // ── Idea 2: bitten dot edge — the paper tooth nibbles each plate, and only under the glass
     let cBite = (hash2(floor(cGrid)) - 0.5) * 0.07 * revealMask;
@@ -120,7 +134,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let paper = vec3<f32>(1.0, 0.98, 0.94) * (0.06 + hash2(uv * 600.0) * 0.03);
 
     let srcA = textureSampleLevel(readTexture, u_sampler, mix(uv, zoomedUV, revealMask), 0.0).a;
-    let finalColor = acesToneMap(baseColor * (1.0 - revealMask * 0.5) + halftone * revealMask + paper);
+    let finalColor = acesToneMap(baseColor * (1.0 - heldReveal * 0.5) + halftone * heldReveal + paper);
 
     let dotDensity = (cmyk.x + cmyk.y + cmyk.z + cmyk.w) * 0.25;
     let alpha = clamp(revealMask * 0.35 + dotDensity * 0.3 + depth * 0.2 + bass * 0.05 + srcA * 0.1, 0.1, 0.92);
@@ -129,5 +143,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     textureStore(writeTexture, vec2<i32>(global_id.xy), outCol);
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outCol);
+    textureStore(dataTextureA, coordI, vec4<f32>(heldReveal, 0.0, 0.0, -232.0 - 0.99 * (clock / 8.0)));
 }

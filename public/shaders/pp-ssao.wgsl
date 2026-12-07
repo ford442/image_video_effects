@@ -3,9 +3,9 @@
 //  Category: post-processing
 //  Features: depth-aware, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-15
-//  Ideas: cosine-weighted hemisphere; bent-normal color bleed; depth bias; horizon mix
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-15, 2026-12-07
+//  Ideas: cosine-weighted hemisphere; bent-normal color bleed; depth bias; horizon mix; temporal kernel accumulation
+//  A packing: state (accumulated raw AO, centre depth, 0, -235 - 0.99*fract(t/8) band tag + clock); C (previous A) read at the same texel
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -106,7 +106,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let countAO = clamp(occlusion / max(f32(sampleCount), 1.0), 0.0, 1.0);
     let horizonAO = clamp(sin(horizon), 0.0, 1.0);
-    occlusion = mix(countAO, max(countAO, horizonAO * 0.85), 0.55) * intensity;
+    let rawAO = mix(countAO, max(countAO, horizonAO * 0.85), 0.55);
+    // ── Idea 3: temporal kernel accumulation — the sample kernel rotates every frame, so one frame's estimate is noisy;
+    // accumulate the raw AO over real time (tau 0.3 s) and reject history where the depth moved (disocclusion).
+    let prevS = textureLoad(dataTextureC, coord, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -235.0 && prevS.a > -236.0;
+    let prevClock = clamp(-235.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5 && abs(prevS.g - centerDepth) < 0.02;
+    let blendW = select(1.0, 1.0 - exp(-dtS / 0.3), validS);
+    let accumAO = mix(clamp(prevS.r, 0.0, 1.0), rawAO, blendW);
+    occlusion = accumAO * intensity;
     let ao = 1.0 - occlusion;
     var finalColor = src.rgb * (0.5 + 0.5 * ao);
 
@@ -126,5 +137,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let outColor = vec4<f32>(finalColor, alpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(centerDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(accumAO, centerDepth, 0.0, -235.0 - 0.99 * (clock / 8.0)));
 }

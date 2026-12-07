@@ -129,3 +129,16 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 12: f5 pair committed (origami-fold, fractal-noise-dissolve-nlm) — all 20 chunk-12 files in; coordinator review next
 - chunk 12: coordinator review done (20/20 PASS; no rescues); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
 - chunk 12: PR open https://github.com/ford442/image_video_effects/pull/1803 (LIST rows 238–257 marked)
+- chunk 13: started opus/cload-sweep-13 from origin/main 51cabea; LIST rows 258–277 (20 files) in progress; bands (-225,-224]..(-244,-243]; 10 forks launched
+- chunk 13: f7 pair committed (hybrid-noise-kaleidoscope, polka-wave) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f5 pair committed (halftone-reveal, hyb-hex-voronoi-distort) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f8 pair committed (sonar-pulse, rotoscope-ink) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f9 pair committed (nano-assembler, interactive-rgb-split-explosion) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f6 pair committed (engraving-stipple, pp-ssao) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f4 pair committed (thermal-vision, sim-volumetric-fake) — coordinator-checked fork report; thermal-vision re-time; full review pending rest.sh
+- chunk 13: f3 pair committed (breathing-kaleidoscope, double-exposure-hdr) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f2 pair committed (spec-spherical-harmonics-light, pixel-sort-radial) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f1 pair committed (warp_drive, volumetric-god-rays) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f10 pair committed (radiating-displacement, rgb-ripple-waves) — all 20 chunk-13 files in; coordinator review next
+- chunk 13: coordinator review done (20/20 PASS; no rescues; rgb-ripple-waves at budget 1.30/1.31); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
+- chunk 13: PR open https://github.com/ford442/image_video_effects/pull/1804 (LIST rows 258–277 marked)
