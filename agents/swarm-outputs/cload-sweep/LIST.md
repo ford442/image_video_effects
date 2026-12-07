@@ -222,27 +222,27 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 214 | kintsugi-repair.wgsl | 161 | image | 10 | todo | |
 | 215 | focal-pixelate.wgsl | 161 | interactive-mouse | 10 | todo | |
 | 216 | black-hole.wgsl | 161 | distortion | 10 | todo | |
-| 217 | wave-halftone.wgsl | 159 | image | 11 | in progress | |
-| 218 | interactive-voronoi-web.wgsl | 159 | interactive-mouse | 11 | in progress | |
-| 219 | reactive-glass-grid.wgsl | 158 | interactive-mouse | 11 | in progress | |
-| 220 | phase-shift.wgsl | 158 | distortion | 11 | in progress | |
-| 221 | cross-stitch.wgsl | 158 | interactive-mouse | 11 | in progress | |
-| 222 | halftone.wgsl | 156 | retro-glitch | 11 | in progress | |
-| 223 | quantum-superposition.wgsl | 155 | interactive-mouse | 11 | in progress | |
+| 217 | wave-halftone.wgsl | 159 | image | 11 | PR open | #1802 |
+| 218 | interactive-voronoi-web.wgsl | 159 | interactive-mouse | 11 | PR open | #1802 |
+| 219 | reactive-glass-grid.wgsl | 158 | interactive-mouse | 11 | PR open | #1802 |
+| 220 | phase-shift.wgsl | 158 | distortion | 11 | PR open | #1802 |
+| 221 | cross-stitch.wgsl | 158 | interactive-mouse | 11 | PR open | #1802 |
+| 222 | halftone.wgsl | 156 | retro-glitch | 11 | PR open | #1802 |
+| 223 | quantum-superposition.wgsl | 155 | interactive-mouse | 11 | PR open | #1802 |
 | 224 | photon-bins-march.wgsl | 152 | simulation | — | excluded — intermediate pass: graph node 1/3 of photon-bins (simState only) | |
-| 225 | gen-stardust-nebula.wgsl | 152 | generative | 11 | in progress | |
-| 226 | voronoi.wgsl | 151 | artistic | 11 | in progress | |
-| 227 | magnetic-rgb.wgsl | 151 | interactive-mouse | 11 | in progress | |
-| 228 | hybrid-spectral-sorting.wgsl | 151 | hybrid | 11 | in progress | |
-| 229 | gamma-ray-burst.wgsl | 151 | image | 11 | in progress | |
-| 230 | flux-core.wgsl | 151 | interactive-mouse | 11 | in progress | |
-| 231 | digital-compression.wgsl | 151 | interactive-mouse | 11 | in progress | |
-| 232 | data-stream.wgsl | 149 | interactive-mouse | 11 | in progress | |
-| 233 | ring_slicer.wgsl | 148 | image | 11 | in progress | |
-| 234 | gen-symbiotic-neuro-lattice.wgsl | 148 | generative | 11 | in progress | |
-| 235 | bayer-dither-interactive.wgsl | 148 | retro-glitch | 11 | in progress | |
-| 236 | x-ray-reveal.wgsl | 146 | interactive-mouse | 11 | in progress | |
-| 237 | rain.wgsl | 146 | artistic | 11 | in progress | |
+| 225 | gen-stardust-nebula.wgsl | 152 | generative | 11 | PR open | #1802 |
+| 226 | voronoi.wgsl | 151 | artistic | 11 | PR open | #1802 |
+| 227 | magnetic-rgb.wgsl | 151 | interactive-mouse | 11 | PR open | #1802 |
+| 228 | hybrid-spectral-sorting.wgsl | 151 | hybrid | 11 | PR open | #1802 |
+| 229 | gamma-ray-burst.wgsl | 151 | image | 11 | PR open | #1802 |
+| 230 | flux-core.wgsl | 151 | interactive-mouse | 11 | PR open | #1802 |
+| 231 | digital-compression.wgsl | 151 | interactive-mouse | 11 | PR open | #1802 |
+| 232 | data-stream.wgsl | 149 | interactive-mouse | 11 | PR open | #1802 |
+| 233 | ring_slicer.wgsl | 148 | image | 11 | PR open | #1802 |
+| 234 | gen-symbiotic-neuro-lattice.wgsl | 148 | generative | 11 | PR open | #1802 |
+| 235 | bayer-dither-interactive.wgsl | 148 | retro-glitch | 11 | PR open | #1802 |
+| 236 | x-ray-reveal.wgsl | 146 | interactive-mouse | 11 | PR open | #1802 |
+| 237 | rain.wgsl | 146 | artistic | 11 | PR open | #1802 |
 | 238 | neon-contour-drag.wgsl | 146 | interactive-mouse | 12 | todo | |
 | 239 | dynamic-halftone.wgsl | 146 | interactive-mouse | 12 | todo | |
 | 240 | pp-bloom.wgsl | 145 | post-processing | 12 | todo | |
