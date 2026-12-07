@@ -77,3 +77,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 11: started opus/cload-sweep-11 from origin/main 51cabea; LIST rows 217–237 (20 files, row 224 excluded at freeze) in progress; bands (-185,-184]..(-204,-203]; 10 forks launched
 - chunk 11: f1 pair committed (wave-halftone, interactive-voronoi-web) — coordinator-checked fork report; full review pending rest.sh
 - chunk 11: f5 pair committed (voronoi, magnetic-rgb) — coordinator-checked fork report; magnetic-rgb re-time; full review pending rest.sh
+- chunk 11: f8 pair committed (data-stream, ring_slicer) — coordinator-checked fork report; ring_slicer re-time; full review pending rest.sh

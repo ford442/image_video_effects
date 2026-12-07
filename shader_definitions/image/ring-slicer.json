@@ -1,7 +1,7 @@
 {
   "id": "ring-slicer",
   "name": "Ring Slicer",
-  "description": "Slices the image into rotating concentric rings centered on the mouse, with organic noise-wobbled seams, palette-driven edge glow, subtle audio-reactive spin, and a mouse-down grab-and-twist.",
+  "description": "Slices the image into rotating concentric rings centered on the mouse, with organic noise-wobbled seams, palette-driven edge glow, subtle audio-reactive spin, and a mouse-down grab-and-twist. Each ring catches a turned-metal sheen, and when the cuts move the old kerf glows briefly and cools to red.",
   "url": "shaders/ring_slicer.wgsl",
   "params": [
     {
@@ -39,7 +39,8 @@
     "fbm-wobble",
     "palette-seam-glow",
     "mouse-grab-twist",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "x-meta": {
     "upgrade": {
