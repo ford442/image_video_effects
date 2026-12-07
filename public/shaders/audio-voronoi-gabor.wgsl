@@ -9,9 +9,10 @@
 //               texture detection, 4-orientation filter bank)
 //  Created: 2026-04-18
 //  By: Agent CB-7 — Flow & Multi-Pass Enhancer
-//  Upgraded: 2026-11-09, 2026-11-29, 2026-11-30
-//  Ideas: grain-lit cell membranes (F2−F1 wall embossed and lit along the Gabor texture orientation: walls facing the grain brighten, walls across it darken, walls parallel to the grain glow); rigid cell translation (displacement direction uses the Gabor orientation sampled at the cell's own seed, so each cell slides as one plate and tears only at its membrane); membrane tear fringe; orientation shear hatch; nucleation pit at the cell anchor; Gabor sidelobe one wavelength off the membrane
-//  A packing: display RGBA (ACES) + semantic alpha; C is not read
+//  Upgraded: 2026-11-09, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: grain-lit cell membranes (F2−F1 wall embossed and lit along the Gabor texture orientation: walls facing the grain brighten, walls across it darken, walls parallel to the grain glow); rigid cell translation (displacement direction uses the Gabor orientation sampled at the cell's own seed, so each cell slides as one plate and tears only at its membrane); membrane tear fringe; orientation shear hatch; nucleation pit at the cell anchor; Gabor sidelobe one wavelength off the membrane; sparkle phosphor afterglow (C read: a treble-flashed cell fades out instead of cutting off, cooling white to blue); Plateau-border junction beads (triple junctions of the cell walls)
+//  A packing: A.rgb = display RGB (ACES, = writeTexture rgb); A.a = -30 - 0.49*E (sparkle phosphor energy E 0..1,
+//             band [-30.49, -30] = ours); writeTexture alpha = semantic alpha (unchanged). C.a is read back as E.
 // ═══════════════════════════════════════════════════════════════════
 //  Audio-reactive Voronoi displacement modulated by Gabor texture
 //  analysis. Gabor responses detect local texture orientation and
@@ -107,6 +108,7 @@ fn bankStrength(r: vec4<f32>) -> f32 {
 struct Vor {
   d1: f32,
   d2: f32,
+  d3: f32,             // third-nearest seed distance (Idea 8: triple junctions)
   cellId: vec2<f32>,
   anchor: vec2<f32>,   // uv of the nearest cell's *unshifted* seed — stable per cell
   p1: vec2<f32>,       // nearest / second-nearest seed, cell-local
@@ -119,6 +121,7 @@ fn voronoiAudioGabor(p: vec2<f32>, cellSize: f32, wander: vec3<f32>, gaborOrient
   var v: Vor;
   v.d1 = 1000.0;
   v.d2 = 1000.0;
+  v.d3 = 1000.0;
   let bassMod = wander.x * 0.3;
   let midMod = wander.y * 0.2;
   // Gabor influence: rotate cell centers by texture orientation (shift bounded to stay in the 3×3 window)
@@ -136,6 +139,7 @@ fn voronoiAudioGabor(p: vec2<f32>, cellSize: f32, wander: vec3<f32>, gaborOrient
       let point = neighbor + hashVal;
       let dist = length(point - f);
       if (dist < v.d1) {
+        v.d3 = v.d2;
         v.d2 = v.d1;
         v.p2 = v.p1;
         v.d1 = dist;
@@ -143,8 +147,11 @@ fn voronoiAudioGabor(p: vec2<f32>, cellSize: f32, wander: vec3<f32>, gaborOrient
         v.cellId = cell;
         v.anchor = (cell + base) / cellSize;
       } else if (dist < v.d2) {
+        v.d3 = v.d2;
         v.d2 = dist;
         v.p2 = point;
+      } else if (dist < v.d3) {
+        v.d3 = dist;
       }
     }
   }
@@ -275,6 +282,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let fringe = exp(-abs(gap * 0.5 - lambdaCells) / max(lambdaCells * 0.55, 0.015));
   color += vec3<f32>(0.74, 0.82, 0.95) * fringe * (1.0 - ridge) * gate * 0.28;
 
+  // ── Idea 8 (2026-12-07): Plateau-border junction beads. Where three cell walls meet, a foam
+  // (or a cell sheet) thickens into a Plateau border: F3 − F1 is small only at a triple junction.
+  // A small bead, lit by the same grain gate as the membranes.
+  let junction = 1.0 - smoothstep(0.03, 0.11, vor.d3 - dist1);
+  color = color * (1.0 - 0.35 * junction) + vec3<f32>(0.9, 0.94, 1.0) * junction * junction * (0.25 + 0.35 * gate);
+
   // Cell edge glow
   let edgeGlow = (1.0 - edge) * audioBands.y * 0.5;
   color += vec3<f32>(edgeGlow * 0.8, edgeGlow * 0.6, edgeGlow);
@@ -285,13 +298,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += vec3<f32>(sparkle);
 
   // R4: display ACES (HEAD only clamped to 0..2)
-  let finalColor = aces(max(color, vec3<f32>(0.0)));
+  var finalColor = aces(max(color, vec3<f32>(0.0)));
+
+  // ── Idea 7 (2026-12-07): sparkle phosphor afterglow (THE READ). The treble sparkle switches a
+  // cell on for one step of a 6 Hz clock; on its own that is a hard on/off strobe. A scintillation
+  // flash decays like a phosphor instead: the flash energy E lives in A.a (-30 - 0.49·E, a band no
+  // other shader writes; zero C and foreign pictures read as E = 0). The held energy decays ×0.78 per
+  // frame (bounded, never feeds itself above 1) and only the deficit — light this pixel had a moment
+  // ago and lost — glows, cooling from white to blue. Display space, after ACES; a scalar, so a
+  // still photo cannot smear.
+  let prevA = textureLoad(dataTextureC, clamp(id, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0).a;
+  let ePrev = select(0.0, (-30.0 - prevA) / 0.49, prevA <= -30.0 && prevA >= -30.495);
+  let eNow = clamp(sparkle, 0.0, 1.0);
+  let eHeld = max(eNow, clamp(ePrev, 0.0, 1.0) * 0.78);
+  let tail = eHeld - eNow;
+  finalColor = min(finalColor + mix(vec3<f32>(0.35, 0.55, 1.0), vec3<f32>(1.0), tail) * tail * 0.8, vec3<f32>(1.0));
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let alpha = mix(0.7, 1.0, clamp(audioBands.x * audioReact + edgeGlow + min(textureStrength, STRENGTH_CAP) * 0.2 + pit * 0.25, 0.0, 1.0));
 
   textureStore(writeTexture, id, vec4<f32>(finalColor, alpha));
-  textureStore(dataTextureA, id, vec4<f32>(finalColor, alpha));
+  textureStore(dataTextureA, id, vec4<f32>(finalColor, -30.0 - 0.49 * eHeld));
   textureStore(writeDepthTexture, id, vec4<f32>(depth * (1.0 - audioBands.x * 0.1), 0.0, 0.0, 0.0));
 }
 

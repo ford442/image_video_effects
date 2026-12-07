@@ -16,66 +16,66 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 8 | parallax_depth_layers.wgsl | 433 | artistic | — | excluded — open PR #1785 (opus/batch-43) | |
 | 9 | gen-quantum-mycelial-neural-web.wgsl | 431 | generative | — | excluded — open PR #1785 (opus/batch-43) | |
 | 10 | gen-sentient-quantum-chrono-leviathan-moth.wgsl | 430 | generative | — | excluded — open PR #1785 (opus/batch-43) | |
-| 11 | gen-aethereal-ferrofluid-chrono-core.wgsl | 428 | generative | 1 | PR open | #1786 |
-| 12 | fabric-zipper.wgsl | 377 | interactive-mouse | 1 | PR open | #1786 |
-| 13 | complex-exponent-warp.wgsl | 376 | distortion | 1 | PR open | #1786 |
-| 14 | gen-cyber-organic-void-mycelium-pulsar.wgsl | 374 | generative | 1 | PR open | #1786 |
-| 15 | gen-photonic-crystal-brain.wgsl | 372 | generative | 1 | PR open | #1786 |
-| 16 | gen-crystalline-nebula-weaver-forge.wgsl | 372 | generative | 1 | PR open | #1786 |
-| 17 | gen-astral-plasma-accretion-forge.wgsl | 370 | generative | 1 | PR open | #1786 |
-| 18 | gen-stellar-plasma-ouroboros.wgsl | 368 | generative | 1 | PR open | #1786 |
-| 19 | soft-vignette-bloom.wgsl | 367 | post-processing | 1 | PR open | #1786 |
-| 20 | crystalline-shatter.wgsl | 365 | image | 1 | PR open | #1786 |
-| 21 | gen-magnetic-storm.wgsl | 354 | generative | 1 | PR open | #1786 |
-| 22 | vhs-chroma-bleed.wgsl | 353 | image | 1 | PR open | #1786 |
-| 23 | gen-fractal-neuro-mycelium-lattice.wgsl | 353 | generative | 1 | PR open | #1786 |
-| 24 | tornado-vortex.wgsl | 352 | generative | 1 | PR open | #1786 |
-| 25 | neural-raymarcher-gabor.wgsl | 352 | advanced-hybrid | 1 | PR open | #1786 |
-| 26 | poincare-tile.wgsl | 351 | artistic | 1 | PR open | #1786 |
-| 27 | gen-singularity-forge-blackbody.wgsl | 348 | advanced-hybrid | 1 | PR open | #1786 |
-| 28 | gen-radiant-quantum-crystalline-forge.wgsl | 348 | generative | 1 | PR open | #1786 |
-| 29 | gen-biomechanical-hive-julia.wgsl | 344 | advanced-hybrid | 1 | PR open | #1786 |
-| 30 | spec-cooperative-edge-linking.wgsl | 343 | image | 1 | PR open | #1786 |
-| 31 | gen-neon-lotus.wgsl | 343 | generative | 2 | PR open | #1787 |
-| 32 | gen-quantum-resonance-lattice.wgsl | 337 | generative | 2 | PR open | #1787 |
-| 33 | hyb-chromatic-circuit.wgsl | 336 | hybrid | 2 | PR open | #1787 |
-| 34 | gen-chrono-kinetic-fractal-engine.wgsl | 335 | generative | 2 | PR open | #1787 |
-| 35 | tensor-flow-sculpting.wgsl | 333 | image | 2 | PR open | #1787 |
-| 36 | spec-quaternion-julia.wgsl | 329 | generative | 2 | PR open | #1787 |
-| 37 | crystal-illuminator.wgsl | 329 | interactive-mouse | 2 | PR open | #1787 |
-| 38 | gen-sentient-holographic-neuro-lace-matrix.wgsl | 328 | generative | 2 | PR open | #1787 |
-| 39 | cosmic-web-structure.wgsl | 328 | advanced-hybrid | 2 | PR open | #1787 |
+| 11 | gen-aethereal-ferrofluid-chrono-core.wgsl | 428 | generative | 1 | merged | #1786 |
+| 12 | fabric-zipper.wgsl | 377 | interactive-mouse | 1 | merged | #1786 |
+| 13 | complex-exponent-warp.wgsl | 376 | distortion | 1 | merged | #1786 |
+| 14 | gen-cyber-organic-void-mycelium-pulsar.wgsl | 374 | generative | 1 | merged | #1786 |
+| 15 | gen-photonic-crystal-brain.wgsl | 372 | generative | 1 | merged | #1786 |
+| 16 | gen-crystalline-nebula-weaver-forge.wgsl | 372 | generative | 1 | merged | #1786 |
+| 17 | gen-astral-plasma-accretion-forge.wgsl | 370 | generative | 1 | merged | #1786 |
+| 18 | gen-stellar-plasma-ouroboros.wgsl | 368 | generative | 1 | merged | #1786 |
+| 19 | soft-vignette-bloom.wgsl | 367 | post-processing | 1 | merged | #1786 |
+| 20 | crystalline-shatter.wgsl | 365 | image | 1 | merged | #1786 |
+| 21 | gen-magnetic-storm.wgsl | 354 | generative | 1 | merged | #1786 |
+| 22 | vhs-chroma-bleed.wgsl | 353 | image | 1 | merged | #1786 |
+| 23 | gen-fractal-neuro-mycelium-lattice.wgsl | 353 | generative | 1 | merged | #1786 |
+| 24 | tornado-vortex.wgsl | 352 | generative | 1 | merged | #1786 |
+| 25 | neural-raymarcher-gabor.wgsl | 352 | advanced-hybrid | 1 | merged | #1786 |
+| 26 | poincare-tile.wgsl | 351 | artistic | 1 | merged | #1786 |
+| 27 | gen-singularity-forge-blackbody.wgsl | 348 | advanced-hybrid | 1 | merged | #1786 |
+| 28 | gen-radiant-quantum-crystalline-forge.wgsl | 348 | generative | 1 | merged | #1786 |
+| 29 | gen-biomechanical-hive-julia.wgsl | 344 | advanced-hybrid | 1 | merged | #1786 |
+| 30 | spec-cooperative-edge-linking.wgsl | 343 | image | 1 | merged | #1786 |
+| 31 | gen-neon-lotus.wgsl | 343 | generative | 2 | merged | #1787 |
+| 32 | gen-quantum-resonance-lattice.wgsl | 337 | generative | 2 | merged | #1787 |
+| 33 | hyb-chromatic-circuit.wgsl | 336 | hybrid | 2 | merged | #1787 |
+| 34 | gen-chrono-kinetic-fractal-engine.wgsl | 335 | generative | 2 | merged | #1787 |
+| 35 | tensor-flow-sculpting.wgsl | 333 | image | 2 | merged | #1787 |
+| 36 | spec-quaternion-julia.wgsl | 329 | generative | 2 | merged | #1787 |
+| 37 | crystal-illuminator.wgsl | 329 | interactive-mouse | 2 | merged | #1787 |
+| 38 | gen-sentient-holographic-neuro-lace-matrix.wgsl | 328 | generative | 2 | merged | #1787 |
+| 39 | cosmic-web-structure.wgsl | 328 | advanced-hybrid | 2 | merged | #1787 |
 | 40 | fractal-image-surf.wgsl | 323 | distortion | 2 | excluded — no native read (fork f5: foam-lace hold 0 % px; still photo has no moving foam) | |
-| 41 | gen-celestial-nanite-swarm-nebula.wgsl | 322 | generative | 2 | PR open | #1787 |
+| 41 | gen-celestial-nanite-swarm-nebula.wgsl | 322 | generative | 2 | merged | #1787 |
 | 42 | gen-quantum-mycelium.wgsl | 321 | generative | 2 | deferred — cost gate: HEAD rescues (speckle fbm, camera-in-geometry) needed for a meaningful read cost 1.98x HEAD; patch in chunk-2/ | |
-| 43 | vortex.wgsl | 320 | distortion | 2 | PR open | #1787 |
-| 44 | multi-fractal-compositor.wgsl | 320 | advanced-hybrid | 2 | PR open | #1787 |
-| 45 | gen-phyllotaxis-galaxy-spiral.wgsl | 319 | generative | 2 | PR open | #1787 |
-| 46 | crystal-refraction.wgsl | 318 | interactive-mouse | 2 | PR open | #1787 |
-| 47 | crystal-mosaic.wgsl | 317 | geometric | 2 | PR open | #1787 |
-| 48 | gen-koch-snowflake-storm.wgsl | 316 | generative | 2 | PR open | #1787 |
-| 49 | temporal-frequency-decomposition.wgsl | 315 | post-processing | 2 | PR open | #1787 |
-| 50 | conv-structure-tensor-flow.wgsl | 315 | image | 2 | PR open | #1787 |
-| 51 | tesseract-fold.wgsl | 314 | image | 3 | PR open | #1788 |
-| 52 | gen-neon-plasma-chrono-bloom.wgsl | 314 | generative | 3 | PR open | #1788 |
-| 53 | infinite-zoom.wgsl | 310 | distortion | 3 | PR open | #1788 |
-| 54 | gen-acoustic-obsidian-resonator.wgsl | 309 | generative | 3 | PR open | #1788 |
-| 55 | hybrid-spectral-decomposed.wgsl | 308 | advanced-hybrid | 3 | PR open | #1788 |
-| 56 | gen-prismatic-quantum-glass-chrysalis-engine.wgsl | 308 | generative | 3 | PR open | #1788 |
-| 57 | neural-raymarcher.wgsl | 306 | advanced-hybrid | 3 | PR open | #1788 |
-| 58 | gen-raptor-mini-flow.wgsl | 304 | advanced-hybrid | 3 | PR open | #1788 |
-| 59 | chromatic-focus.wgsl | 304 | artistic | 3 | PR open | #1788 |
-| 60 | gen-luminescent-singularity-loom.wgsl | 303 | generative | 3 | PR open | #1788 |
-| 61 | audio-voronoi-gabor.wgsl | 301 | advanced-hybrid | 3 | PR open | #1788 |
-| 62 | magnetic-chroma.wgsl | 298 | image | 3 | PR open | #1788 |
-| 63 | audio-reactive-rgb-dispersion.wgsl | 297 | post-processing | 3 | PR open | #1788 |
-| 64 | voronoi-dynamics.wgsl | 296 | artistic | 3 | PR open | #1788 |
-| 65 | spatio-temporal-3d-conv.wgsl | 295 | post-processing | 3 | PR open | #1788 |
-| 66 | hyperbolic-dreamweaver-julia.wgsl | 292 | advanced-hybrid | 3 | PR open | #1788 |
-| 67 | gen-bismuth-quantum-reef.wgsl | 286 | generative | 3 | PR open | #1788 |
-| 68 | audio-reactive-pyramid.wgsl | 285 | post-processing | 3 | PR open | #1788 |
-| 69 | particle_dreams_alpha.wgsl | 284 | artistic | 3 | PR open | #1788 |
-| 70 | pixel-explode.wgsl | 282 | interactive-mouse | 3 | PR open | #1788 |
+| 43 | vortex.wgsl | 320 | distortion | 2 | merged | #1787 |
+| 44 | multi-fractal-compositor.wgsl | 320 | advanced-hybrid | 2 | merged | #1787 |
+| 45 | gen-phyllotaxis-galaxy-spiral.wgsl | 319 | generative | 2 | merged | #1787 |
+| 46 | crystal-refraction.wgsl | 318 | interactive-mouse | 2 | merged | #1787 |
+| 47 | crystal-mosaic.wgsl | 317 | geometric | 2 | merged | #1787 |
+| 48 | gen-koch-snowflake-storm.wgsl | 316 | generative | 2 | merged | #1787 |
+| 49 | temporal-frequency-decomposition.wgsl | 315 | post-processing | 2 | merged | #1787 |
+| 50 | conv-structure-tensor-flow.wgsl | 315 | image | 2 | merged | #1787 |
+| 51 | tesseract-fold.wgsl | 314 | image | 3 | merged | #1788 |
+| 52 | gen-neon-plasma-chrono-bloom.wgsl | 314 | generative | 3 | merged | #1788 |
+| 53 | infinite-zoom.wgsl | 310 | distortion | 3 | merged | #1788 |
+| 54 | gen-acoustic-obsidian-resonator.wgsl | 309 | generative | 3 | merged | #1788 |
+| 55 | hybrid-spectral-decomposed.wgsl | 308 | advanced-hybrid | 3 | merged | #1788 |
+| 56 | gen-prismatic-quantum-glass-chrysalis-engine.wgsl | 308 | generative | 3 | merged | #1788 |
+| 57 | neural-raymarcher.wgsl | 306 | advanced-hybrid | 3 | merged | #1788 |
+| 58 | gen-raptor-mini-flow.wgsl | 304 | advanced-hybrid | 3 | merged | #1788 |
+| 59 | chromatic-focus.wgsl | 304 | artistic | 3 | merged | #1788 |
+| 60 | gen-luminescent-singularity-loom.wgsl | 303 | generative | 3 | merged | #1788 |
+| 61 | audio-voronoi-gabor.wgsl | 301 | advanced-hybrid | 3 | merged | #1788 |
+| 62 | magnetic-chroma.wgsl | 298 | image | 3 | merged | #1788 |
+| 63 | audio-reactive-rgb-dispersion.wgsl | 297 | post-processing | 3 | merged | #1788 |
+| 64 | voronoi-dynamics.wgsl | 296 | artistic | 3 | merged | #1788 |
+| 65 | spatio-temporal-3d-conv.wgsl | 295 | post-processing | 3 | merged | #1788 |
+| 66 | hyperbolic-dreamweaver-julia.wgsl | 292 | advanced-hybrid | 3 | merged | #1788 |
+| 67 | gen-bismuth-quantum-reef.wgsl | 286 | generative | 3 | merged | #1788 |
+| 68 | audio-reactive-pyramid.wgsl | 285 | post-processing | 3 | merged | #1788 |
+| 69 | particle_dreams_alpha.wgsl | 284 | artistic | 3 | merged | #1788 |
+| 70 | pixel-explode.wgsl | 282 | interactive-mouse | 3 | merged | #1788 |
 | 71 | radial-rgb.wgsl | 281 | distortion | 4 | PR open | #1790 |
 | 72 | quantum-foam-pass1.wgsl | 280 | simulation | — | excluded — intermediate pass: Tier-B pass 1/3 of quantum-foam (nextShader quantum-foam-pass2) | |
 | 73 | gen-neuro-kinetic-bloom.wgsl | 280 | generative | 4 | PR open | #1790 |

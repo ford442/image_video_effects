@@ -9,12 +9,16 @@
 //               frequency decomposition, multi-scale Gaussian)
 //  Created: 2026-04-18
 //  By: Agent CB-7 — Flow & Multi-Pass Enhancer
-//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: audio-spectrum band EQ (bass→low … treble→high); band-rotated
 //         sort axes; threshold-gated streak runs; crossover mud where
 //         adjacent DoG bands match; sort comet past the run;
-//         group-delay trail on the high-band axis; Nyquist foldback into the base
-//  A packing: rgba = signed DoG band lumas (low, midLow, midHigh, high)
+//         group-delay trail on the high-band axis; Nyquist foldback into the base;
+//         spectral-flux onsets (C read: last frame's band field, rising detail-band
+//         energy flares in its band tint); subband quantisation (dead-zone
+//         coded detail bands: faint texture drops out, edges come back stepped)
+//  A packing: rgba = signed DoG band lumas (low, midLow, midHigh, high); C read back as
+//             last frame's band field for the spectral flux (never as colour)
 // ═══════════════════════════════════════════════════════════════════
 //  4-band spectral decomposition meets audio-reactive pixel sorting.
 //  Image decomposed into low/mid-low/mid-high/high frequency bands.
@@ -165,6 +169,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Store decomposition
   textureStore(dataTextureA, id, vec4<f32>(bandR, bandG, bandB, bandA));
 
+  // ── Idea 8 (2026-12-07): spectral-flux onsets (THE READ). An audio onset
+  // detector measures spectral flux: the half-wave-rectified frame-to-frame
+  // RISE of each band's energy. This image filter bank does the same: C holds
+  // last frame's band field (raw signed DoG lumas, not colour), so every
+  // detail band that gained energy since the last frame flares in its own
+  // tint below. A moving edge lights its leading rim; a still photo has zero
+  // flux and stays sharp. One frame only, no loop: nothing can run away. A
+  // zero C (first frame / resize) is skipped; a foreign C can only flare once.
+  let prevBands = textureLoad(dataTextureC, clamp(id, vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1)), 0);
+  let fluxValid = select(1.0, 0.0, all(prevBands == vec4<f32>(0.0)));
+  let flux = max(abs(vec3<f32>(bandG, bandB, bandA)) - abs(prevBands.yzw) - vec3<f32>(0.006), vec3<f32>(0.0)) * fluxValid;
+
   // ═══ PER-BAND PIXEL SORTING ═══
   // Idea: band-rotated sort axes — each frequency band sorts along its own
   // angle (low ↓, midLow ↘, midHigh →, high ↗) so streaks cross-hatch by
@@ -233,11 +249,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Low band carries colour (sorted + tinted); the three DoG detail bands
   // are re-added as tinted signed luma so recomposition ≈ source at gain 1.
   let lowCol = tintedLow * (lowLuma / max(rgb2luma(sortedLow), 1e-3));
+  // ── Idea 9 (2026-12-07): subband quantisation. A subband coder snaps each
+  // detail band to a coarse step with a dead zone: faint texture drops out
+  // (flat areas go clean) and strong edges come back in steps (mosquito
+  // noise). Only the three re-added detail bands are coded; the base, A and
+  // the flux keep the exact bands.
+  let qStep = 0.022;
+  let qBands = sign(vec3<f32>(bandG, bandB, bandA)) * floor(abs(vec3<f32>(bandG, bandB, bandA)) / qStep + 0.3) * qStep;
   var recomposed = vec3<f32>(0.0);
   recomposed += mix(sourceColor, lowCol, 0.85) * (srcLuma - bandG - bandB - bandA) / max(srcLuma, 1e-3) * gainLow;
-  recomposed += vec3<f32>(0.6, 1.0, 0.7) * normalize(tintedMidLow + 1e-3) * 1.732 * bandG * gainMidLow;
-  recomposed += vec3<f32>(0.5, 0.7, 1.0) * normalize(tintedMidHigh + 1e-3) * 1.732 * bandB * gainMidHigh;
-  recomposed += normalize(tintedHigh + 1e-3) * 1.732 * bandA * gainHigh;
+  recomposed += vec3<f32>(0.6, 1.0, 0.7) * normalize(tintedMidLow + 1e-3) * 1.732 * qBands.x * gainMidLow;
+  recomposed += vec3<f32>(0.5, 0.7, 1.0) * normalize(tintedMidHigh + 1e-3) * 1.732 * qBands.y * gainMidHigh;
+  recomposed += normalize(tintedHigh + 1e-3) * 1.732 * qBands.z * gainHigh;
   // Sorted streaks of the detail bands show through as their own layer.
   let sortedDetail = (sortedMidLow + sortedMidHigh + sortedHigh) / 3.0 - sourceColor;
   recomposed += sortedDetail * 0.8;
@@ -287,6 +310,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let glow = bandEnergy * audio * 0.4;
   recomposed += colorMidHigh * glow;
   recomposed += colorHigh * mouseGravity * 0.3 * select(0.35, 1.0, isMouseDown);
+  // Idea 8: onset flare, each band in its own spectral tint (treble sharpens the hats' band)
+  let onset = colorMidLow * flux.x * 8.0 + colorMidHigh * flux.y * 10.0 + colorHigh * flux.z * (12.0 + treble * 6.0);
+  recomposed += min(onset, vec3<f32>(0.9));
 
   // Glitch on beat
   let beat = step(0.7, audio);

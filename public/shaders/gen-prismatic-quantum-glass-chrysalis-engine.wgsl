@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
-//  Ideas: chrysalis chamber ribs; internal TIR caustics; helical emergence fissure; dichroic aurora backdrop; crack-junction sparks; inter-rib windows; photoelastic cracks; cremaster hook; exuvial fluid meniscus
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30, 2026-12-07
+//  Ideas: chrysalis chamber ribs; internal TIR caustics; helical emergence fissure; dichroic aurora backdrop; crack-junction sparks; inter-rib windows; photoelastic cracks; cremaster hook; exuvial fluid meniscus; cooling glass afterglow (C read: spark and fissure heat kept in A.a, reprojected through last frame's rotation, cools white to amber to red); dorsal heartbeat with reversal (pupal dorsal-vessel pulse that pauses and flips direction)
+//  A packing: A.rgb = ACES display RGB without the cooling glow (writeTexture rgb adds it); A.a = -24 - heat (heat 0..0.99,
+//             C.a in (-25, -24] = ours). writeTexture alpha = surface coverage, unchanged.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: Refraction Index, Plasma Intensity, Core Rotation Speed, Chromatic Dispersion
@@ -196,6 +197,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var surfaceAlphaBg = 0.18 * curtain;
     var surfaceAlpha = clamp(surfaceAlphaBg, 0.0, 1.0);
     var sceneDepth = 1.0;
+    var heatHere = 0.0;              // Idea 10: spark + fissure heat at this hit, 0..1
+    var pixPrev = vec2<i32>(-1);     // Idea 10: this hit in last frame's picture (x < 0 = none)
 
     if (hit) {
         let p = ro + rd * t;
@@ -277,6 +280,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let junction = exp(-(surfCells.y - surfCells.x) * 40.0);
         let blink = step(0.82, fract(hash3(floor(localP * 2.0)).x + time * 0.35));
         let sparks = vec3<f32>(0.9, 0.95, 1.0) * junction * blink * (0.6 + audio.z * 1.2);
+        // ── Idea 10 (heat source): the sparks and the travelling fissure are the hot glass.
+        heatHere = clamp(junction * blink * (0.6 + audio.z * 1.2) + fissure * 0.5, 0.0, 1.0);
+        // Where this body point sat one 60 fps step ago: undo chrysalisSpace at time - 1/60
+        // (yz turn, then xy turn), then project through the (static) camera.
+        let aPrev1 = (time - 1.0 / 60.0) * u.zoom_params.z * 0.5;
+        let aPrev2 = (time - 1.0 / 60.0) * u.zoom_params.z * 0.7;
+        let wYZ = rot(-aPrev2) * localP.yz;
+        let pPrevXY = rot(-aPrev1) * vec2<f32>(localP.x, wYZ.x);
+        let vPrev = vec3<f32>(pPrevXY, wYZ.y) - ro;
+        let zPrev = dot(vPrev, cw);
+        if (zPrev > 0.1) {
+            let uvPrev = vec2<f32>(dot(vPrev, cu), -dot(vPrev, cv)) * 1.5 / zPrev;
+            pixPrev = clamp(vec2<i32>(floor(uvPrev * min(dims.x, dims.y) + 0.5 * dims + 0.5)),
+                            vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
+        }
+        // ── Idea 11: dorsal heartbeat with reversal. A pupa's dorsal vessel keeps beating,
+        // and the beat periodically reverses (head-ward, then tail-ward). A plasma-pink pulse
+        // train runs along the dorsal midline (+y in chrysalis space) inside the inter-rib
+        // windows; it pauses and flips direction every 6 s.
+        let beatCycle = time - 12.0 * floor(time / 12.0);
+        let beatDir = select(-1.0, 1.0, beatCycle < 6.0);
+        let beatT = beatCycle - 6.0 * floor(beatCycle / 6.0);
+        let beatAmp = smoothstep(0.0, 0.6, min(beatT, 6.0 - beatT));
+        let dorsalOff = (helixAngle - 1.5707963) / 0.32;
+        let dorsal = exp(-dorsalOff * dorsalOff) * smoothstep(1.9, 0.9, abs(localP.z));
+        let beat = pow(0.5 + 0.5 * sin(localP.z * 5.0 - beatDir * time * 3.0), 6.0);
+        let heartbeat = clamp(dorsal * beat * beatAmp * windowMask * plasmaGain * (0.75 + audio.x * 0.3), 0.0, 0.8);
         // ── Idea: photoelastic cracks. Stressed glass colours along the crack,
         // following the surface tangent, separate from the thin-film term.
         let stress = exp(-(surfCells.y - surfCells.x) * 14.0);
@@ -289,6 +319,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
           length(localP - vec3<f32>(0.0, 0.18, -1.84)) - 0.042);
         let cremMask = exp(-max(cremD, 0.0) * 36.0);
         col = glass + plasmaCol + cyanCore + ribLight + causticThreads + fissureCol + sparks + photoelastic;
+        // Idea 11: the haemolymph pulse tints the window it passes (a tint, so the white
+        // glass does not simply clip brighter under ACES)
+        col = mix(col, vec3<f32>(1.1, 0.22, 0.55) * (0.6 + plasmaGain * 0.4), heartbeat);
         col += vec3<f32>(0.95, 0.78, 0.42) * meniscus * 0.45;
         col = mix(col, vec3<f32>(0.48, 0.30, 0.14) * (0.55 + fresnel), cremMask * 0.9);
         surfaceAlpha = clamp(
@@ -301,8 +334,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let displayColor = acesToneMap(max(col, vec3<f32>(0.0)));
-    let display = vec4<f32>(displayColor, surfaceAlpha);
-    textureStore(writeTexture, coord, display);
+
+    // ── Idea 10: cooling glass afterglow (THE READ, §12.9 I per-channel lag) ──────────
+    // Hot glass does not go dark the moment a spark blinks off or the fissure moves on: it
+    // cools white -> amber -> deep red, blue fading first. Last frame's heat lives in A.a as
+    // -24 - heat (window (-25, -24]: zero C, other effects' alphas and other sweep keys read
+    // as no heat). It is read where this glass point sat last frame (reprojected above), so the
+    // glow stays on the turning shell. A.rgb is the glow-free display colour, so the surface
+    // gate compares like with like (a tap landing on other glass is dropped). Display space,
+    // heat <= 1 and x0.82 per frame: bounded; zero C adds nothing.
+    var heatNow = heatHere;
+    var shown = displayColor;
+    if (pixPrev.x >= 0) {
+        let prevC = textureLoad(dataTextureC, pixPrev, 0);
+        let lumW = vec3<f32>(0.2126, 0.7152, 0.0722);
+        let lp = dot(prevC.rgb, lumW) + 0.03;
+        let ln = dot(displayColor, lumW) + 0.03;
+        let sameSurf = 1.0 - smoothstep(1.2, 1.6, max(lp, ln) / min(lp, ln));
+        let heatPrev = select(0.0, -prevC.a - 24.0, prevC.a <= -24.0 && prevC.a > -25.0);
+        heatNow = max(heatHere, heatPrev * 0.82 * sameSurf);
+        let glow = heatNow - heatHere;
+        let coolCol = mix(mix(vec3<f32>(0.55, 0.07, 0.02), vec3<f32>(1.0, 0.52, 0.12), smoothstep(0.08, 0.45, heatNow)),
+                          vec3<f32>(1.0, 0.93, 0.8), smoothstep(0.5, 0.9, heatNow));
+        shown = mix(displayColor, coolCol, clamp(glow * 1.5, 0.0, 0.85));
+    }
+    textureStore(writeTexture, coord, vec4<f32>(shown, surfaceAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(sceneDepth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, display);
+    textureStore(dataTextureA, coord, vec4<f32>(displayColor, -24.0 - min(heatNow, 0.99)));
 }

@@ -3,12 +3,14 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10; 2026-11-19, 2026-11-29
-//  Ideas: gravitational ray-bending; shuttle beads; bass pluck; heddle shed; pluck antinode glint; spun-yarn ply twist on the threads; singularity key light (soft inverse-square, §12.2F)
+//  Upgraded: 2026-10-10; 2026-11-19, 2026-11-29, 2026-12-07
+//  Ideas: gravitational ray-bending; shuttle beads; bass pluck; heddle shed; pluck antinode glint; spun-yarn ply twist on the threads; singularity key light (soft inverse-square, §12.2F); weft afterglow (C read: shuttle-bead and pluck-antinode excitation kept in A.a, the luminescent yarn keeps glowing behind each bead and pluck wave); yarn sheen (Kajiya-Kay anisotropic fibre highlight across each thread)
 //  Rescue (2026-11-29): overshooting rays were shaded as hits (salt-and-pepper halo); mids no longer multiplies loom time;
 //    camera clearing so low Thread Density no longer renders one flat colour;
 //    far-weave sparkle faded into the void; flat-sided (octagon) core rounded
-//  A packing: ACES+gamma display RGBA (C is never read)
+//  A packing: A.rg = ACES+gamma display RG without the weft afterglow; A.b = frame clock (time mod 4 s, for the afterglow's dt);
+//    A.a = -28 - E, E = bead/pluck excitation 0..0.98 (C.a in (-29,-28] = ours; zero C / other effects read as E = 0).
+//    writeTexture = display RGBA with the afterglow, alpha unchanged (semantic). No other reader of A.
 // ═══════════════════════════════════════════════════════════════════
 // zoom_params: x = Thread Density, y = Loom Speed, z = Glow Intensity, w = Color Shift
 
@@ -209,6 +211,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var normal = vec3<f32>(0.0);
     var beadAmt: f32 = 0.0;
     var sssOut: f32 = 0.0;
+    var beadCol = vec3<f32>(0.0);   // Idea 8: this thread's bead colour (the afterglow's hue)
+    var onThread: f32 = 0.0;        // Idea 8: thread coverage of this pixel (afterglow lives only here)
+    var exciteAmt: f32 = 0.0;       // Idea 8: bead-packet excitation that charges the afterglow, 0..1
 
     if (isHit) {
         normal = get_normal(p);
@@ -271,13 +276,49 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let beadNear = 1.0 - 0.85 * smoothstep(3.8, 6.2, t);
         let bead = smoothstep(0.92, 1.0, beadWave) * threadMask * beadNear * facing;
         beadAmt = bead;
-        col += palette(m + 0.35 + th.idx * 0.12, u.zoom_params.w) * bead * (1.2 + u.zoom_params.z * 1.5) * (1.0 + treble * 0.4);
+        // Idea 8: the afterglow is charged by the bead's full packet (a slightly wider window
+        // than the visible bead core), so the tail starts where the bead's light falls off
+        exciteAmt = smoothstep(0.82, 1.0, beadWave) * threadMask * beadNear * facing;
+        beadCol = palette(m + 0.35 + th.idx * 0.12, u.zoom_params.w);
+        onThread = threadMask * beadNear * facing * cover;
+        col += beadCol * bead * (1.2 + u.zoom_params.z * 1.5) * (1.0 + treble * 0.4);
+
+        // ── Idea 9 (2026-12-07): yarn sheen (Kajiya-Kay anisotropic fibre highlight) ──
+        // Spun fibres scatter the key light into a highlight band running ACROSS the thread,
+        // set by the fibre direction rather than the surface normal (the Kajiya-Kay hair/yarn
+        // model). The fibre tangent lies in the surface plane, so the gradient of the thread-axis
+        // coordinate is taken along two in-plane directions only (2 extra threadField calls);
+        // where the nearest thread or the fold changes inside the stencil it is unreliable, so
+        // the sheen fades out there. Near weave only (the far weave would alias).
+        let sheenReach = threadMask * exp(-max(t - 3.5, 0.0) * 0.55);
+        var sheen = 0.0;
+        if (sheenReach > 0.02) {
+            let eT = 0.004;
+            let tu = normalize(cross(normal, select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(normal.y) > 0.9)));
+            let tv = cross(normal, tu);
+            let thu = threadField(p + tu * eT);
+            let thv = threadField(p + tv * eT);
+            let du = thu.axis - th.axis;
+            let dv = thv.axis - th.axis;
+            let gLen = length(vec2<f32>(du, dv));
+            let sameThread = select(0.0, 1.0, thu.idx == th.idx && thv.idx == th.idx)
+                           * (1.0 - smoothstep(1.5, 3.0, gLen / eT));   // |grad axis| ~1 on a clean thread
+            let fibre = (tu * du + tv * dv) / max(gLen, 1e-6);
+            let halfV = normalize(l - rd);
+            let tDotH = dot(fibre, halfV);
+            sheen = pow(max(1.0 - tDotH * tDotH, 0.0), 24.0)   // sin^48(T,H) = (1 - cos^2)^24
+                  * smoothstep(-0.1, 0.4, dot(normal, l)) * sameThread * sheenReach;
+        }
+        col += vec3<f32>(1.0, 0.94, 0.82) * sheen * (0.22 + 0.25 * u.zoom_params.z);
         // ── Idea 2: pluck antinode glint ─────────────────────────────
         // threadPluck already swells the radius. The fat half of that
         // wave catches a cool highlight on the thread surface.
         let pluck = threadPluck(th.axis, th.idx, loomT);
         let antinode = smoothstep(0.1, 0.48, pluck) * smoothstep(0.09, 0.0, th.d);
         col += vec3<f32>(0.7, 0.9, 1.0) * antinode * (0.3 + u.zoom_params.z * 0.45);
+        // Idea 8: the pluck's bright antinode charges the luminescent yarn too, so a bass twang
+        // leaves a fading shimmer behind its travelling wave
+        exciteAmt = max(exciteAmt, antinode * 0.8 * beadNear * facing);
 
         depth = t / 20.0;
         col = mix(vec3<f32>(0.05, 0.0, 0.1), col, cover);
@@ -295,9 +336,29 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Semantic alpha: surface coverage, subsurface glow, beads, lensing halo
     let hitMask = cover;
     let alpha = clamp(0.06 + hitMask * 0.82 + sssOut * 0.03 + beadAmt * 0.12 + min(bend, 1.0) * 0.1, 0.0, 1.0);
-    let outColor = vec4<f32>(mapped, alpha);
+
+    // ── Idea 8 (2026-12-07): weft afterglow (THE READ) ──
+    // The yarn is luminescent: where a shuttle bead has just run, the thread keeps glowing in the
+    // bead's colour and fades over a few frames, so every shuttle trails a short comet tail.
+    // Last frame's bead excitation E lives in A.a as -28 - E (band (-29,-28]); a zero C or another
+    // effect's alpha reads as E = 0. Deficit form: only the light the bead has moved off glows,
+    // so a resting bead adds nothing, and it is kept only on thread pixels, so the tail cannot
+    // smear into the void. The fade is in TIME, not frames: A.b keeps the frame clock (time mod 4 s),
+    // so dt is known and E falls as exp(-dt / 0.11 s) minus a floor (f16 storage cannot stall it):
+    // the same short tail at 60 fps and on a slow 10 fps device, and none after a pause (dt > 0.5 s).
+    // Added in display space after ACES+gamma; A keeps the tail-free colour (no self-feeding).
+    let prevC = textureLoad(dataTextureC, vec2<i32>(id.xy), 0);
+    let ePrev = select(0.0, -28.0 - prevC.a, prevC.a <= -28.0 && prevC.a > -29.0);
+    let clock = u.config.x - 4.0 * floor(u.config.x * 0.25);
+    var dt = clock - prevC.b;
+    dt = select(dt, dt + 4.0, dt < 0.0);
+    let keep = select(0.0, exp(-dt / 0.11), dt < 0.5);
+    let eNow = min(max(exciteAmt, (ePrev * keep - 0.9 * dt) * onThread), 0.98);
+    let trail = max(eNow - exciteAmt, 0.0) * onThread;
+    let shown = min(mapped + beadCol * trail * (0.55 + 0.35 * u.zoom_params.z) * (1.0 + treble * 0.3), vec3<f32>(1.0));
+    let outColor = vec4<f32>(shown, alpha);
 
     textureStore(writeTexture, vec2<i32>(id.xy), outColor);
     textureStore(writeDepthTexture, vec2<i32>(id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, vec2<i32>(id.xy), outColor);
+    textureStore(dataTextureA, vec2<i32>(id.xy), vec4<f32>(mapped.rg, clock, -28.0 - eNow));
 }

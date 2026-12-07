@@ -3,7 +3,7 @@
   "name": "Fractal Neuro-Mycelium Lattice",
   "category": "generative",
   "url": "/shaders/gen-fractal-neuro-mycelium-lattice.wgsl",
-  "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space. Action potentials leap node to node along beaded fibres between amber-nucleus somas, and fused junction knots swell and flare as they fire.",
+  "description": "A hyper-connected, pulsating network of organic filaments that endlessly branches and bridges across void space. Action potentials leap node to node along beaded fibres between amber-nucleus somas, and fused junction knots swell and flare as they fire. Firing flashes and knot discharges now leave short afterglow streaks that flow outward from the vanishing point as the camera flies through, and a faint field-potential haze sweeps along the bundle with each volley.",
   "params": [
     {
       "id": "branchDensity",
@@ -45,6 +45,7 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ]
 }

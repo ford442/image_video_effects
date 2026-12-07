@@ -3,11 +3,12 @@
   "name": "Chrono-Kinetic Fractal Engine",
   "category": "generative",
   "url": "shaders/gen-chrono-kinetic-fractal-engine.wgsl",
-  "description": "A highly dynamic, continuously unfolding 4D mechanism where temporal gears and non-euclidean clockwork structures weave together into an infinite, hypnotic mandala of light and motion.",
+  "description": "A highly dynamic, continuously unfolding 4D mechanism where temporal gears and non-euclidean clockwork structures weave together into an infinite, hypnotic mandala of light and motion. Struck pallet steel keeps glowing and cools to dull red after each escapement contact, and the plates carry overlapping circular perlage graining.",
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

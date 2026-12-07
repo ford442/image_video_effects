@@ -4,14 +4,17 @@
 //  Features: mouse-driven, upgraded-rgba, audio-reactive, depth-aware
 //  Upgrade: distance-based LOD, precomputed 4D/fold constants,
 //           branchless safe divisors
-//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-11-08, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: true 4D XW/YW double rotation with perspective divide; crease-trap lead came (orbit trap, §12.2E); fold-count as glass thickness (§12.2E);
 //         far cell seen through the near glass (opposite-w projection through the same folds); soldered joints where the cames cross;
-//         seed bubbles in the pane hash; silver stain on odd fold-count faces
+//         seed bubbles in the pane hash; silver stain on odd fold-count faces;
+//         hypercube came echo (C read: the lattice the 4D turn just swept off a pane stays as a fading shadow line);
+//         grozed pane edges (chipped, frosted fringe where the glass was nibbled to fit the came)
 //  Rescue: noise octaves stepped with distance from the pointer and drew hard stair-stepped seams (now faded
 //          continuously, unchanged where distance/scale <= 1); the early-exit showed the raw photo outside a hard
 //          circle at low Edge Glow + Face Opacity (removed)
-//  A packing: display RGBA (post-ACES, gamma-encoded); no history is read
+//  A packing: A.rgb = display RGB (post-ACES, gamma-encoded, = writeTexture rgb); A.a = -20 - 0.48*E, E = came echo
+//             coverage 0..1 (C.a in (-20.49, -20] = ours; zero C / other effects read as E = 0). writeTexture alpha unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -251,6 +254,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color *= 1.0 - came * 0.5;
   color += glass * bevel * 0.10;
 
+  // ── Idea 9 (2026-12-07): grozed pane edges ─────────────────────────────
+  // A glazier nibbles each pane to fit the came with grozing pliers: the glass just outside the
+  // lead is chipped and frosted, a fringe whose width wanders bite by bite along the crease.
+  if (creaseTrap < cameW * 3.8) {
+    let bite = hash21(floor(p * 90.0) + vec2<f32>(2.3, 7.7));
+    let grozeW = cameW * (1.6 + 1.6 * bite);
+    let grozed = smoothstep(cameW * 1.1, cameW * 1.5, creaseTrap) * (1.0 - smoothstep(grozeW, grozeW + cameW * 0.6, creaseTrap));
+    color = mix(color, color * 0.72 + vec3<f32>(0.05, 0.055, 0.06) * (0.6 + 0.8 * bite), grozed * 0.55);
+  }
+
   // ── Idea 3: fold count as glass thickness (§12.2E) ─────────────────────
   // Panes reflected more often read as thicker glass: Beer-Lambert absorption toward the
   // pane's own colour, with a touch of density darkening.
@@ -307,8 +320,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lum = luma(color);
   let bloom = pow(max(0.0, lum - 0.5), 2.0) * 3.0 * (1.0 + treble);
   let alpha = clamp(mix(p4 * (0.4 + bloom) * (0.8 + 0.4 * thickness), 1.0, max(max(edgeGlow, came), max(bead, max(farSeen * 0.6, bubbleRim))) * 0.45), 0.0, 1.0);
+  // ── Idea 8 (2026-12-07): hypercube came echo (THE READ) ──────────────────
+  // The 4D turn sweeps the lead lattice across the glass; a chronophotograph keeps where it just
+  // was. Came coverage E lives in A.a as -20 - 0.48*E (band (-20.49, -20]: zero C, another
+  // effect's alpha or its key read as E = 0). E_now = max(came now, E_prev * 0.72): only the deficit
+  // (lead that has moved off this pixel) shows, as a dim cool shadow line on the open glass, so a
+  // still lattice adds nothing and the photo itself is never carried. E <= 1, gain < 1: bounded.
+  let prevA = textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1)), 0).a;
+  let ePrev = select(0.0, (-20.0 - prevA) / 0.48, prevA <= -20.0 && prevA > -20.49);
+  let cameNow = came;
+  let eNow = max(cameNow, clamp(ePrev, 0.0, 1.0) * 0.72);
+  let echo = (eNow - cameNow) * vignette;
+  color = mix(color, color * vec3<f32>(0.62, 0.66, 0.74), echo * 0.85);
+
   textureStore(writeTexture, pixel, vec4<f32>(color, alpha));
-  textureStore(dataTextureA, pixel, vec4<f32>(color, alpha));
+  textureStore(dataTextureA, pixel, vec4<f32>(color, -20.0 - 0.48 * eNow));
 
   textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

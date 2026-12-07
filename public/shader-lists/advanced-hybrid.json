@@ -701,7 +701,7 @@
     "id": "audio-voronoi-gabor",
     "name": "Audio Voronoi Gabor",
     "url": "shaders/audio-voronoi-gabor.wgsl",
-    "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane.",
+    "description": "Audio-reactive Voronoi displacement modulated by Gabor texture analysis. Gabor filter banks detect local texture orientation and strength, rotating and scaling cell displacement. Edges and textured regions displace differently than smooth areas. Each cell keeps a dark pit at its seed, and a faint fringe sits one Gabor wavelength off the membrane. A treble-flashed cell now fades out like a phosphor, cooling from white to blue, instead of cutting off, and small beads sit where three cell walls meet.",
     "features": [
       "audio-reactive",
       "voronoi",
@@ -711,7 +711,8 @@
       "depth-aware",
       "randomization-safe",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2562,7 +2563,7 @@
     "id": "cosmic-web-structure",
     "name": "Cosmic Web Structure",
     "url": "shaders/cosmic-web-structure.wgsl",
-    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them.",
+    "description": "Cosmic dark-matter web: Voronoi filaments with glowing cluster knots at cell junctions and redshifted voids, streaked by LIC along the true filament tangent blended with the image's structure tensor; mouse gravity well, click turbulence, bass-pulsed density. Blue disk galaxies string along the filaments, redder ellipticals crowd the knots, and accretion fronts drain along the walls into them. Walls the fronts have swept keep a cooling blue shock-heated glow from the previous frame, and clusters sit in a faint violet X-ray halo.",
     "tags": [
       "voronoi-filaments",
       "structure-tensor",
@@ -2578,7 +2579,8 @@
       "depth-aware",
       "aces-tonemap",
       "semantic-alpha",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5578,7 +5580,7 @@
     "id": "gen-biomechanical-hive-julia",
     "name": "Biomechanical Hive Julia",
     "url": "shaders/gen-biomechanical-hive-julia.wgsl",
-    "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence. A peristaltic contraction ring travels down the tunnel and squeezes the chitin (bass deepens it), and thin membrane lets the cores' light glow through (mids brighten it).",
+    "description": "A biomechanical hive where each cell contains a living quaternion Julia fractal core. The chitinous exoskeleton surrounds morphing 4D fractal organisms that pulse with bioluminescence. A peristaltic contraction ring travels down the tunnel and squeezes the chitin (bass deepens it), and thin membrane lets the cores' light glow through (mids brighten it). The cores' bioluminescence now fades slowly (a luciferin afterglow read from the previous frame at the camera-reprojected position, so the walls stay sharp), and amber haemolymph pulses run along the rib grooves toward each core.",
     "tags": [
       "biomechanical",
       "fractal",
@@ -5809,7 +5811,7 @@
     "id": "gen-raptor-mini-flow",
     "name": "Raptor Mini Flow",
     "url": "shaders/gen-raptor-mini-flow.wgsl",
-    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm. Each animal takes the sense of its flow lane that closes on the cursor, creeps and then pounces, and its eyes flare when it looks at its prey.",
+    "description": "Predatory raptor agents navigate structure-tensor flow fields, hunting along image edges and orientations toward the cursor. Strongly oriented regions stretch them into streamlined bodies, each drags a pursuit wake behind it, and audio rage pulses through the swarm. Each animal takes the sense of its flow lane that closes on the cursor, creeps and then pounces, and its eyes flare when it looks at its prey. Each pounce kicks up dust from the hind feet that hangs and settles where it was kicked, and an airborne raptor's shadow stays on the ground below it.",
     "tags": [
       "predator",
       "flow-field",
@@ -5823,7 +5825,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5864,7 +5867,7 @@
     "id": "gen-singularity-forge-blackbody",
     "name": "Gen Singularity Forge Blackbody",
     "url": "shaders/gen-singularity-forge-blackbody.wgsl",
-    "description": "Gen Singularity Forge Blackbody. A black hole with a dark shadow, a thin photon ring, a blackbody accretion disk and cooling jet knots. The far side of the disk is lensed into an arc over and under the shadow, and turbulence lanes shear around the disk at orbital speed. The disk cools from a white-hot inner edge through gold and orange to a deep red rim.",
+    "description": "Gen Singularity Forge Blackbody. A black hole with a dark shadow, a thin photon ring, a blackbody accretion disk and cooling jet knots. The far side of the disk is lensed into an arc over and under the shadow, and turbulence lanes shear around the disk at orbital speed. The disk cools from a white-hot inner edge through gold and orange to a deep red rim. Plasma streams outward through the jet's standing knots, each knot shedding a plume that reddens as it cools, and the photon ring is Doppler-beamed brighter on the side where the gas orbits toward you.",
     "tags": [
       "generative",
       "raymarched",
@@ -5877,7 +5880,8 @@
       "blackbody-radiation",
       "HDR",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -6897,7 +6901,7 @@
     "id": "hybrid-spectral-decomposed",
     "name": "Hybrid Spectral Decomposed",
     "url": "shaders/hybrid-spectral-decomposed.wgsl",
-    "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ. The high band trails one step along its sort axis, and energy past the sort threshold folds back into a darker base.",
+    "description": "Splits the image into four difference-of-Gaussian frequency bands, pixel-sorts each along its own angle in threshold-gated streak runs, tints them with spectral palettes and recombines them with bass/mids/treble as a live 4-band EQ. The high band trails one step along its sort axis, and energy past the sort threshold folds back into a darker base. Moving edges flare in their band tint wherever a detail band gains energy since the last frame (spectral flux), and the detail bands are coded in coarse dead-zone steps so faint texture drops out.",
     "features": [
       "advanced-hybrid",
       "pixel-sorting",
@@ -6906,7 +6910,8 @@
       "mouse-driven",
       "randomization-safe",
       "audio-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -7157,7 +7162,7 @@
     "id": "hyperbolic-dreamweaver-julia",
     "name": "Hyperbolic Dreamweaver Julia",
     "url": "shaders/hyperbolic-dreamweaver-julia.wgsl",
-    "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog.",
+    "description": "A 4D quaternion Julia set raymarched through a Poincare-disk view. Rays follow hyperbolic perspective so the scene compresses toward the rim, the input photo shows through the surface refracted by Snell's law with a chromatic split, and horocycle fog thickens toward the edge. Orbit-trap threads weave warp and weft veins across the body, and rays that graze it leave a soft halo that fades into the fog. As the shape morphs, a thread that slips off leaves a pale afterimage that fades on the skin, and faint contour circles equally spaced in hyperbolic distance crowd toward the rim and drift with the disk.",
     "tags": [
       "hyperbolic-geometry",
       "quaternion-julia",
@@ -7170,7 +7175,8 @@
       "quaternion-julia",
       "raymarched",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8217,14 +8223,15 @@
     "id": "multi-fractal-compositor",
     "name": "Multi-Fractal Compositor",
     "url": "shaders/multi-fractal-compositor.wgsl",
-    "description": "Layered zoom tunnel of the input image: five staggered octave layers form a self-similar Droste-style zoom that composites into the picture, each layer rolled by a constant angle per octave of its zoom (Droste spiral) and weighted into the composite by a ring that grows outward with its zoom phase, with zoom-lens chroma fringing, flow-noise domain warp, depth edge glow and fog. (It is not a Mandelbrot, Julia or Newton blend, despite the name.)",
+    "description": "Layered zoom tunnel of the input image: five staggered octave layers form a self-similar Droste-style zoom that composites into the picture, each layer rolled by a constant angle per octave of its zoom (Droste spiral) and weighted into the composite by a ring that grows outward with its zoom phase, with zoom-lens chroma fringing, flow-noise domain warp, depth edge glow and fog. (It is not a Mandelbrot, Julia or Newton blend, despite the name.) Like a camera pointed at its own monitor, last frame's picture is fed back one zoom step toward the centre so each nested frame drags a short radial trail (a static frame is left untouched), and every frame throws a soft drop shadow onto the picture nested inside it.",
     "features": [
       "advanced-hybrid",
       "randomization-safe",
       "audio-reactive",
       "audio-driven",
       "layered-zoom",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8339,7 +8346,7 @@
     "id": "neural-raymarcher-gabor",
     "name": "Neural Raymarcher Gabor",
     "url": "shaders/neural-raymarcher-gabor.wgsl",
-    "description": "Raymarched neural network visualization with Gabor oriented texture detection. Gabor responses highlight connection directions and layer boundaries with psychedelic color mapping. The Gabor bank is zero-mean (flat areas no longer light up), polarity-coloured (ridge vs step edge), and uniform-orientation texture is suppressed so orientation boundaries pop out. Bass splits the colour channels, mids spin the layers. Pulses travel along detected contours like spikes along axons, and cell bodies light up at corners and line ends where orientations disagree (both scaled by Activation Visualization).",
+    "description": "Raymarched neural network visualization with Gabor oriented texture detection. Gabor responses highlight connection directions and layer boundaries with psychedelic color mapping. The Gabor bank is zero-mean (flat areas no longer light up), polarity-coloured (ridge vs step edge), and uniform-orientation texture is suppressed so orientation boundaries pop out. Bass splits the colour channels, mids spin the layers. Pulses travel along detected contours like spikes along axons, and cell bodies light up at corners and line ends where orientations disagree (both scaled by Activation Visualization). Each spike leaves a fading calcium tail along its contour, and corner cell bodies flash when that calcium reaches them.",
     "features": [
       "advanced-hybrid",
       "neural-raymarching",
@@ -8348,7 +8355,8 @@
       "randomization-safe",
       "upgraded-rgba",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -8405,7 +8413,7 @@
     "id": "neural-raymarcher",
     "name": "Neural Raymarcher",
     "url": "shaders/neural-raymarcher.wgsl",
-    "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum.",
+    "description": "Raymarched neural network with activation visualization. Glowing 3D structure with weights as connection thickness. The rim glow follows true depth edges, action-potential wavefronts open onto the deeper marched layer, and depth creases occlude. Nearer shells occlude the ones behind them, and the internodes carry a cool myelin sheen. Audio (bass: chroma split, mids: vortex) comes from the live spectrum. Each spike loads its shell with a slow green calcium-indicator glow that lingers behind the front, and transmitter quanta pop where the front meets a depth crease.",
     "features": [
       "advanced-hybrid",
       "sdf-raymarching",
@@ -8414,7 +8422,8 @@
       "randomization-safe",
       "upgraded-rgba",
       "audio-reactive",
-      "audio-driven"
+      "audio-driven",
+      "temporal"
     ],
     "params": [
       {

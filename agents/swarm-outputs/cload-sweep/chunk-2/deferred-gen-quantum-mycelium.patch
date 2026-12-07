@@ -1,0 +1,164 @@
+diff --git a/public/shaders/gen-quantum-mycelium.wgsl b/public/shaders/gen-quantum-mycelium.wgsl
+index 8bfdff8..b0deecf 100644
+--- a/public/shaders/gen-quantum-mycelium.wgsl
++++ b/public/shaders/gen-quantum-mycelium.wgsl
+@@ -3,12 +3,13 @@
+ //  Category: generative
+ //  Features: mouse-driven, audio-reactive, upgraded-rgba
+ //  Complexity: High
+-//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30
++//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30, 2026-12-07
+ //  Ideas: septate rings along cylinder axis; neighbor-cell fusion bridges; cytoplasmic streaming granules; melanized wound rim;
+ //         clamp-connection hooks beside each septum; compartment-quantized pulse stepping between septa;
+ //         apical vesicles at the bridge tip; hyphal sheath on near-miss rays;
+-//         subapical branch behind the bridge tip; Woronin body on the septum flank
+-//  A packing: ACES display RGBA (C unused)
++//         subapical branch behind the bridge tip; Woronin body on the septum flank;
++//         luciferin afterglow (C read, camera-reprojected, per-channel lag); dikaryon nuclei
++//  A packing: ACES display RGBA; C read back as display colour (luciferin afterglow)
+ // ═══════════════════════════════════════════════════════════════════
+ 
+ #include "_prelude.wgsl"
+@@ -26,14 +27,18 @@ fn hash33(p: vec3<f32>) -> vec3<f32> {
+     return fract((p3.xxy + p3.yxx) * p3.zyx);
+ }
+ 
++// Rescue (2026-12-07): HEAD summed raw hash33(p) per octave — white noise per sample point, so the Growth Chaos
++// warp re-randomised the SDF at every march step and the whole frame rendered as salt-and-pepper speckle (since
++// the file was created). Now a continuous 3-octave sine fbm with the same role and range (0..~0.88, mean ~0.44),
++// low enough in frequency that the 0.7 march step still converges on the warped threads.
+ fn fbm(p: vec3<f32>) -> f32 {
+     var f = 0.0;
+     var bp = p;
+     var amp = 0.5;
+-    for (var i = 0; i < 4; i++) {
+-        let h = hash33(bp);
+-        f += amp * h.x;
+-        bp *= 2.0;
++    for (var i = 0; i < 3; i++) {
++        let s = sin(bp.x * 1.31 + sin(bp.y * 1.73) * 1.1) * sin(bp.z * 1.57 + sin(bp.x * 1.19) * 1.1);
++        f += amp * (0.5 + 0.5 * s);
++        bp = bp * 2.03 + vec3<f32>(1.7, 9.2, 3.1);
+         amp *= 0.5;
+     }
+     return f;
+@@ -74,6 +79,8 @@ var<private> g_compartment: f32;
+ var<private> g_vesicle: f32;
+ var<private> g_plug: f32;
+ var<private> g_plugSeal: f32;
++var<private> g_nucleus: f32;
++var<private> g_ro: vec3<f32>;
+ 
+ // returns (sdf, septum, threadCenterDist)
+ fn map(p: vec3<f32>) -> vec3<f32> {
+@@ -152,6 +159,21 @@ fn map(p: vec3<f32>) -> vec3<f32> {
+     let dBranch = sdCapsule(q, branchBase, branchBase + branchDir * radius * 3.4, radius * 0.36);
+     d = smin(d, dBranch, radius * 0.28);
+ 
++    // ── Idea 12 (2026-12-07): dikaryon nuclei. Clamp connections exist to keep two nuclei paired in every
++    // compartment; the pair drifts slowly along the axis inside each compartment (hashed phase per compartment).
++    // Not part of the SDF: it glows through the translucent wall in shading.
++    let compLocal = fract(q.y * septFreq - 0.5);
++    let nPhase = fract(sin(g_compartment * 12.9898) * 43758.5453) * 6.2831;
++    let nCenter = 0.5 + 0.22 * sin(g_time * 0.45 + nPhase);
++    // The two nuclei sit against opposite flanks of the wall (±x), so each reads as a discrete violet dot, not a band.
++    let nRad = radius * 0.30;
++    let dyA = (compLocal - nCenter - 0.09) / septFreq;
++    let dyB = (compLocal - nCenter + 0.09) / septFreq;
++    let dNA = length(vec3<f32>(q.x - radius * 0.55, dyA, q.z));
++    let dNB = length(vec3<f32>(q.x + radius * 0.55, dyB, q.z));
++    let dN = max(min(dNA, dNB) - nRad, 0.0) / max(radius * 0.22, 1e-4);
++    g_nucleus = exp(-dN * dN);
++
+     // Idea 3 — cytoplasmic streaming: organelle beads flow along the thread
+     // axis (q.y) at Pulse Speed and pile up against each septum wall.
+     let flowY = q.y * septFreq * 3.0 - g_time * u.zoom_params.z * 1.2;
+@@ -179,6 +201,10 @@ fn map(p: vec3<f32>) -> vec3<f32> {
+     // wins the max), the cut face darkens.
+     g_wound = exp(-abs(repulsionSphere) * 7.0) * step(d, -repulsionSphere + 0.002);
+     d = max(d, -repulsionSphere);
++    // Rescue (2026-12-07): the flying camera periodically entered a thread or a fused blob and the frame went one
++    // flat colour for a moment (t ≈ 3.2, 4.6, 8, 10, 15 s at defaults). A small clear bubble around the camera keeps
++    // the eye in the air between hyphae; the near cut face is never seen from inside.
++    d = max(d, 0.9 - length(bp - g_ro));
+ 
+     return vec3<f32>(d, septum, threadCenterDist);
+ }
+@@ -216,6 +242,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+     ro = vec3<f32>(ro.x + g_mouse.x * 2.0, ro.y - g_mouse.y * 2.0, ro.z);
+ 
+     let rd = normalize(vec3<f32>(uv, 1.0));
++    g_ro = ro;
+     // Point 5 units ahead along the cursor's own view ray.
+     g_mouse3D = ro + vec3<f32>(g_mouse.x * (dims.x / dims.y), g_mouse.y, 1.0) * 5.0;
+ 
+@@ -256,6 +283,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+         let granule = g_granule;
+         let vesicle = g_vesicle;
+         let plug = g_plug;
++        let nucleus = g_nucleus;
+         let plugSeal = g_plugSeal;
+         let wound = g_wound;
+         let compartment = g_compartment;
+@@ -293,6 +321,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+         // Streaming granules glow through the translucent flesh (SSS-weighted).
+         col += vec3<f32>(1.0, 0.72, 0.42) * granule * (0.35 + sss * 1.2) * (1.0 + bass * 0.4);
+         col += vec3<f32>(0.95, 0.84, 0.42) * vesicle * (0.45 + sss);
++        // Idea 12: paired nuclei glow violet through the wall, brighter in the compartment the pulse has lit.
++        col += vec3<f32>(0.55, 0.35, 1.0) * nucleus * (0.6 + sss * 0.9) * (0.6 + compLit * 0.8) * (1.0 - res.y);
+         col = mix(col, vec3<f32>(0.62, 0.46, 0.22), plug * 0.5);
+         col = mix(col, vec3<f32>(0.10, 0.035, 0.015), plugSeal * 0.85);
+         // Melanin: cut faces brown to dark amber with a thin hot rim.
+@@ -309,7 +339,28 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+ 
+     alpha = clamp(alpha + min(accumDens, 1.0) * 0.25 + septumLit * 0.2 + min(accumSheath, 1.0) * 0.15, 0.04, 1.0);
+ 
+-    let display = acesToneMap(col);
++    var display = acesToneMap(col);
++
++    // ── Idea 11 (2026-12-07): luciferin afterglow (THE READ, §12.9 I per-channel lag) ──
++    // Fungal bioluminescence (Mycena, Panellus) is green and fades slowly: when the compartment pulse steps on, the
++    // cyan-green light it leaves lingers. A holds ACES display colour, so C is mixed in display space. C is fetched
++    // where this hit point sat in last frame's camera (the camera flies -z at 2 u/s, so it was 2/60 u further +z):
++    // the threads stay registered and only the light that changed leaves a glow — no same-pixel smear of the flight.
++    // Only green-dominant history counts; red drops first (0.80), green last (0.94). max() never darkens; the hold is
++    // capped at 1.8 x this frame + 0.04, so a foreign C (slot switch) cannot paint the frame and a zero C adds nothing.
++    // Hits only (fog / sky never latch). Decay is per frame (frame-rate bound; reprojection assumes ~60 fps).
++    if (hit) {
++        let v = rd * t + vec3<f32>(0.0, 0.0, -2.0 / 60.0);
++        if (v.z > 1e-3) {
++            let uvPrev = v.xy / v.z;
++            let pix = vec2<i32>(floor((uvPrev * dims.y + dims) * 0.5));
++            let pc = clamp(pix, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
++            let prev = textureLoad(dataTextureC, pc, 0);
++            let lumi = smoothstep(0.03, 0.12, prev.g - max(prev.r, prev.b * 0.85));
++            let held = min(prev.rgb * vec3<f32>(0.80, 0.94, 0.90), display * 1.8 + vec3<f32>(0.04));
++            display = max(display, held * lumi);
++        }
++    }
+     let screenUV = fragCoord / dims;
+     let readDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, screenUV, 0.0).r;
+     let depth = select(readDepth, clamp(1.0 - t / maxT, 0.0, 1.0), hit);
+diff --git a/shader_definitions/generative/gen-quantum-mycelium.json b/shader_definitions/generative/gen-quantum-mycelium.json
+index f7c0f06..50f2c7a 100644
+--- a/shader_definitions/generative/gen-quantum-mycelium.json
++++ b/shader_definitions/generative/gen-quantum-mycelium.json
+@@ -11,7 +11,7 @@
+     "music",
+     "reactive"
+   ],
+-  "description": "A hyper-organic, microscopic journey through an infinitely growing, glowing fungal network that pulses with data-like energy and branches dynamically based on spatial noise. Clamp-connection hooks bypass each septum and the pulse steps compartment by compartment. A short branch leaves each bridge behind its tip, and a Woronin bead on the septum swells dark where the pointer cuts a thread.",
++  "description": "A hyper-organic, microscopic journey through an infinitely growing, glowing fungal network that pulses with data-like energy and branches dynamically based on spatial noise. Clamp-connection hooks bypass each septum and the pulse steps compartment by compartment. A short branch leaves each bridge behind its tip, and a Woronin bead on the septum swells dark where the pointer cuts a thread. Lit compartments now leave a slowly fading green luciferin afterglow on the flying threads, and a pair of violet nuclei drifts inside every compartment.",
+   "workgroup_size": [
+     16,
+     16,
+@@ -25,7 +25,8 @@
+   "features": [
+     "audio-reactive",
+     "mouse-driven",
+-    "upgraded-rgba"
++    "upgraded-rgba",
++    "temporal"
+   ],
+   "params": [
+     {

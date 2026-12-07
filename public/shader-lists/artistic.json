@@ -861,7 +861,7 @@
     "name": "Chromatic Focus",
     "category": "artistic",
     "url": "shaders/chromatic-focus.wgsl",
-    "description": "Breathing spectral focus keeps the cursor region crisp while the outer image blooms into chromatic bokeh. The circle of confusion grows with the depth gap to the cursor's focus plane, discs go bright-edged behind it and soft in front, highlights swell into rimmed cat's-eye discs, and fringes are keyed to depth. OkLab split-tone, thin-film halo, ACES.",
+    "description": "Breathing spectral focus keeps the cursor region crisp while the outer image blooms into chromatic bokeh. The circle of confusion grows with the depth gap to the cursor's focus plane, discs go bright-edged behind it and soft in front, highlights swell into rimmed cat's-eye discs, and fringes are keyed to depth. OkLab split-tone, thin-film halo, ACES. Focus racks rather than jumps: when the cursor or the bass moves the focus, last frame's focus mask pulls toward the new subject over a few frames, and off-axis bokeh swirls round the frame centre like an old Petzval portrait lens.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -871,7 +871,8 @@
       "split-tone",
       "aces-tone-map",
       "volumetric-haze",
-      "iridescent-halo"
+      "iridescent-halo",
+      "temporal"
     ],
     "tags": [
       "focus",
@@ -3538,7 +3539,7 @@
       1
     ],
     "supportsDepth": true,
-    "description": "Layered zoom tunnel over the image: five depth-weighted zoom layers with click-driven vortex spin, flow-noise wobble and depth-parallax zoom. Hue-shifted layer ghosts fade in and out over their zoom cycle, with a depth-based chroma split, edge glow and fog.",
+    "description": "Layered zoom tunnel over the image: five depth-weighted zoom layers with click-driven vortex spin, flow-noise wobble and depth-parallax zoom. Hue-shifted layer ghosts fade in and out over their zoom cycle, with a depth-based chroma split, edge glow and fog. Sparse dream motes ride the tunnel outward, growing as they fly, and each one trails a short comet tail held over from the previous frames.",
     "tags": [
       "particles",
       "alpha",
@@ -3550,7 +3551,8 @@
       "rgba",
       "mouse-attraction",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -3799,7 +3801,7 @@
     "id": "poincare-tile",
     "name": "Hyperbolic Tiling",
     "url": "shaders/poincare-tile.wgsl",
-    "description": "Poincaré disk hyperbolic geometry with Möbius transformations and animated tilings. The true {p,q} polygon net (circle-arc edges orthogonal to the rim) is inked over the tiling (bass thickens it) and tiles are two-coloured by reflection parity (mids deepen it).",
+    "description": "Poincaré disk hyperbolic geometry with Möbius transformations and animated tilings. The true {p,q} polygon net (circle-arc edges orthogonal to the rim) is inked over the tiling (bass thickens it) and tiles are two-coloured by reflection parity (mids deepen it). The polygon net leaves a short cooling wake along the tiling's motion, and each inversion generation toward the rim is one shade deeper.",
     "params": [
       {
         "id": "curvature",
@@ -3835,7 +3837,8 @@
       "mathematical",
       "mouse-driven",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "tags": [
       "geometric",
@@ -5358,7 +5361,7 @@
     "id": "voronoi-dynamics",
     "name": "Voronoi Bubbles",
     "url": "shaders/voronoi-dynamics.wgsl",
-    "description": "Dynamic Voronoi cells with bubble physics, iridescent edges, and interactive centroids. The black film drains thinner toward the top of each cell, and a coloured Newton ring sits just inward of that band.",
+    "description": "Dynamic Voronoi cells with bubble physics, iridescent edges, and interactive centroids. The black film drains thinner toward the top of each cell, and a coloured Newton ring sits just inward of that band. A border that sweeps over the film leaves a fading wake of freshly drawn film in its interference hue (strongest behind the pointer bubble), and each bubble faintly magnifies the photo beneath it like a shallow dome.",
     "params": [
       {
         "id": "centroidCount",
@@ -5395,7 +5398,8 @@
       "physics",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "geometric",

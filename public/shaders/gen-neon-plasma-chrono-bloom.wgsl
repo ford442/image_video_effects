@@ -3,9 +3,12 @@
 //  Category: generative
 //  Features: raymarched, volumetric, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-27
-//  Ideas: phase-slip caustic petals; rotating sepal ribs on sheet intersections
-//  A packing: ACES display RGBA (rgb = toned + gamma-encoded colour, a = density/filament coverage); C not read
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: phase-slip caustic petals; rotating sepal ribs on sheet intersections; neon recombination afterglow (C read:
+//         hot plasma that moves off a pixel keeps glowing red-orange as the gas recombines, §12.9 I per-channel lag);
+//         glow-discharge striations (standing bright/dark bands on the filaments, drifting outward)
+//  A packing: A.rgb = ACES display RGB (toned + gamma-encoded, = writeTexture rgb); A.a = -20.5 - 0.48*alpha (tag: C.a in
+//             (-20.99, -20.5] = our history, read by the afterglow); writeTexture alpha = density/filament coverage, unchanged
 // ═══════════════════════════════════════════════════════════════════
 //  Kept verbatim: 64-step march through the unbounded, domain-warped 3-octave simplex field
 //  whose thin sheets are |noise| < 0.3*Intensity; cosine neon palette indexed by accumulated
@@ -256,7 +259,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
             // Idea 2: filament ignition, front-to-back weighted so filaments behind
             // an already-dense sheet stay hidden.
-            filamentGlow += m.y * 0.05 * filHeat * max(1.0 - accumulatedDensity, 0.0);
+            // Idea 4 (2026-12-07): glow-discharge striations. A glow-discharge column breaks into
+            // standing bright and dark bands; here they sit on shells of the bloom radius and drift
+            // outward with the field clock, so the filaments read as beaded neon tubes.
+            let striation = 0.55 + 0.45 * sin(length(p.xy) * 26.0 - t * 2.2 * u.zoom_params.y);
+            filamentGlow += m.y * 0.05 * filHeat * max(1.0 - accumulatedDensity, 0.0) * (0.35 + 1.1 * striation * striation);
             let angle = atan2(p.y, p.x + 0.00001);
             let radius = length(p.xy);
             let phaseSlip = radius * 4.0 - t * u.zoom_params.y * 0.5;
@@ -307,8 +314,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Depth: near = 1 at the first sheet entry, 0 where the ray found nothing.
     let depth = 1.0 - clamp(firstHit / MAX_DIST, 0.0, 1.0);
 
+    // ── Idea 3 (2026-12-07): neon recombination afterglow (THE READ, §12.9 I per-channel lag) ──
+    // When a hot sheet or filament moves off a pixel the ionised gas recombines and keeps glowing;
+    // neon's metastable afterglow is red-orange, so history fades per channel (red lingers, blue
+    // goes first). The camera is fixed, so C is read at this pixel (display colour, after ACES and
+    // gamma). Only bright history is held (max(): it can never darken this frame); a lead gate drops
+    // history far brighter than this frame, and only C tagged by this shader (A.a in (-20.99, -20.5])
+    // counts, so a zero C or another effect left in C adds nothing. Gain < 1 per frame: bounded.
+    let prevC = textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), vec2<i32>(res) - vec2<i32>(1)), 0);
+    let lw = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let ours = select(0.0, 1.0, prevC.a <= -20.5 && prevC.a > -20.99);
+    let held = prevC.rgb * vec3<f32>(0.93, 0.86, 0.78);
+    let hot = smoothstep(0.6, 0.9, dot(prevC.rgb, lw)) * ours;
+    let leadL = dot(held - col, lw);
+    col = max(col, mix(col, held, hot * (1.0 - smoothstep(0.2, 0.4, leadL))));
+
     textureStore(writeTexture, pixel, vec4<f32>(col, alpha));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    // A = ACES display RGBA (not read back; no trail).
-    textureStore(dataTextureA, pixel, vec4<f32>(col, alpha));
+    // A = display RGB + a history tag in alpha (read back next frame as C by Idea 3).
+    textureStore(dataTextureA, pixel, vec4<f32>(col, -20.5 - 0.48 * alpha));
 }
