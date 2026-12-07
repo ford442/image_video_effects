@@ -80,3 +80,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 13: f8 pair committed (sonar-pulse, rotoscope-ink) — coordinator-checked fork report; full review pending rest.sh
 - chunk 13: f9 pair committed (nano-assembler, interactive-rgb-split-explosion) — coordinator-checked fork report; full review pending rest.sh
 - chunk 13: f6 pair committed (engraving-stipple, pp-ssao) — coordinator-checked fork report; full review pending rest.sh
+- chunk 13: f4 pair committed (thermal-vision, sim-volumetric-fake) — coordinator-checked fork report; thermal-vision re-time; full review pending rest.sh
