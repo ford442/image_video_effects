@@ -275,22 +275,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let inStone = (1.0 - smoothstep(0.80, 0.86, rr)) * falloff;
     if (inStone > 0.0) {
         let q = toCenter - displaceAmount * aspectVec * 0.6;
-        // 7 golden-angle pinpoints (direction xy, radius fraction z; precomputed)
-        let PINS = array<vec3<f32>, 7>(
-            vec3<f32>(0.7648, 0.6442, 0.2354),
-            vec3<f32>(-0.9991, 0.0416, 0.5938),
-            vec3<f32>(0.7086, -0.7056, 0.3723),
-            vec3<f32>(-0.0459, 0.9989, 0.7307),
-            vec3<f32>(-0.6409, -0.7676, 0.5092),
-            vec3<f32>(0.9911, 0.1330, 0.2876),
-            vec3<f32>(-0.8207, 0.5714, 0.6460));
-        var pin = 0.0;
-        for (var k = 0; k < 7; k = k + 1) {
-            let pk = PINS[k];
-            let d = q - pk.xy * (lensRadius * pk.z);
-            let dd = dot(d, d);
-            if (dd < 0.0005) { pin += exp(-dd / 0.00004); }   // exp(-12.5) beyond: skip
-        }
+        // pinpoints: one candidate per 0.05-wide cell of the stone, ~1 in 16 cells holds a crystal
+        // at a hashed spot (one hash + one exp per pixel, no per-pin loop)
+        let pc = floor(q * 20.0);
+        let ph = hash21(pc + vec2<f32>(17.0, 5.0));
+        let pinPos = (pc + 0.25 + 0.5 * vec2<f32>(fract(ph * 13.7), fract(ph * 71.3))) / 20.0;
+        let pd = q - pinPos;
+        let pin = step(0.94, ph) * exp(-dot(pd, pd) / 0.00004);
         // feather: a short curved, frayed plane that catches light along its length
         let fq = q - vec2<f32>(0.11, -0.07);
         let fa = vec2<f32>(fq.x * 0.80 + fq.y * 0.60, fq.y * 0.80 - fq.x * 0.60);

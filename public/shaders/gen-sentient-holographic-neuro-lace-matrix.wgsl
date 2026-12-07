@@ -28,13 +28,12 @@ fn rot(a: f32) -> mat2x2<f32> {
 
 // ── Idea 13: rainbow-hologram highlights ─────────────────────────────────────
 // A rainbow (Benton) hologram throws white light into a spectrum fanned out vertically, so
-// the hue of a glint is set by the vertical angle it leaves at. x = 0 violet .. 1 red; three
-// Gaussian cone-like bumps plus a small violet red lobe; about unit luma across the fan.
+// the hue of a glint is set by the vertical angle it leaves at. x = 0 violet .. 1 red; a
+// violet-green-red fan of roughly even luma.
 fn spectrumRGB(x: f32) -> vec3<f32> {
-    // three Gaussian lobes (r has a small violet return); squares, no pow()
-    let d = (vec4<f32>(x) - vec4<f32>(0.78, 0.52, 0.24, 0.05)) * vec4<f32>(6.25, 6.6667, 6.6667, 12.5);
-    let e = exp(-d * d);
-    return vec3<f32>(e.x + 0.35 * e.w, e.y, e.z) * 1.45;
+    // violet -> green -> red fan from two linear ramps (a handful of MADs per pixel)
+    let lo = mix(vec3<f32>(0.55, 0.25, 1.35), vec3<f32>(0.2, 1.3, 0.45), clamp(x * 2.0, 0.0, 1.0));
+    return mix(lo, vec3<f32>(1.45, 0.35, 0.15), clamp(x * 2.0 - 1.0, 0.0, 1.0));
 }
 
 fn acesFilm(x: vec3<f32>) -> vec3<f32> {
@@ -200,6 +199,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var laceLit = 0.0;   // lit-lace term (diffuse * step-AO + spec) reused by the scan-lit lace
     var windowT = 0.0;   // Idea 11: fraction of the lace behind that shows through this pixel
     var beadExcite = 0.0; // Idea 12: bead light on the strand at this hit, 0..2
+    var pixPrev = vec2<i32>(-1); // Idea 12: this hit in last frame's camera (x < 0 = none)
 
     if (hit) {
         let surf = getSurface(p, pull);
@@ -214,7 +214,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Idea 13: the glint keeps its strength (laceLit below still uses the scalar spec) but
         // is split into a spectrum by the vertical angle of the reflected ray.
         let rainbowX = clamp(0.5 + 0.9 * reflect(rd, n).y, 0.0, 1.0);
-        col = baseColor * diff * ao + spec * mix(vec3<f32>(1.0), spectrumRGB(rainbowX), 0.75);
+        col = baseColor * diff * ao + spec * (0.25 + 0.75 * spectrumRGB(rainbowX));
         laceLit = clamp(diff * ao + 0.5 * spec, 0.0, 1.0);
 
         // Idea 3 — the gathered lace around the held node is lit by it
@@ -244,6 +244,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col *= 1.0 - 0.15 * refractory * strand;
         col += vec3<f32>(1.0, 0.9, 0.55) * beads * strand * (0.1 + mids * 0.2);
         beadExcite = clamp(beads * strand, 0.0, 2.0);
+        // Idea 12: reproject the hit into last frame's dolly camera (one 60 fps step back) now,
+        // so only a pixel coordinate stays live until the trace is applied after ACES.
+        let v = p - (ro + vec3<f32>(0.0, 0.0, u.zoom_params.z * 0.5 / 60.0));
+        if (v.z > 0.05) {
+            let uvPrev = vec2<f32>(v.x, -v.y) / v.z;
+            pixPrev = clamp(vec2<i32>(floor(uvPrev * res.y + 0.5 * res + 0.5)),   // round: id = uv*res.y + res/2
+                            vec2<i32>(0), vec2<i32>(dimensions) - vec2<i32>(1));
+        }
 
         // ── Idea 10 (cont.): draw the threads, fading them out before they alias ──
         let ndv = clamp(abs(dot(n, rd)), 0.0, 1.0);
@@ -348,19 +356,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // like and a mis-reprojected tap cannot validate itself at low frame rates.
     var eNow = 0.0;
     let cleanCol = outCol;
-    if (hit) {
-        let roPrev = ro + vec3<f32>(0.0, 0.0, u.zoom_params.z * 0.5 / 60.0);
-        let v = p - roPrev;
-        let uvPrev = vec2<f32>(v.x, -v.y) / max(v.z, 1e-3);
-        let pixPrev = vec2<i32>(floor(uvPrev * res.y + 0.5 * res + 0.5));   // round: id = uv*res.y + res/2
-        let prevC = textureLoad(dataTextureC, clamp(pixPrev, vec2<i32>(0), vec2<i32>(dimensions) - vec2<i32>(1)), 0);
+    if (pixPrev.x >= 0 && fog < 0.5) {   // a strand half lost in the fog shows no trace: skip its history
+        let prevC = textureLoad(dataTextureC, pixPrev, 0);
         // Disocclusion gate: a reprojected tap that lands on a different strand (lit edge vs
         // fogged layer behind it) differs in brightness by far more than the scanline ripple,
         // so its history is dropped instead of ghosting the silhouette.
         let lumW = vec3<f32>(0.2126, 0.7152, 0.0722);
-        let lumRatio = abs(log((dot(prevC.rgb, lumW) + 0.03) / (dot(outCol, lumW) + 0.03)));
-        let sameSurf = 1.0 - smoothstep(0.15, 0.4, lumRatio);
-        let ePrev = select(0.0, -prevC.a - 12.0, prevC.a < -11.99 && prevC.a > -14.1 && v.z > 0.05) * sameSurf;
+        let lp = dot(prevC.rgb, lumW) + 0.03;
+        let ln = dot(cleanCol, lumW) + 0.03;
+        let lumRatio = max(lp, ln) / min(lp, ln);                 // exp(|log ratio|), no log()
+        let sameSurf = 1.0 - smoothstep(1.16, 1.49, lumRatio);    // = |log| 0.15 .. 0.4
+        let ePrev = select(0.0, -prevC.a - 12.0, prevC.a < -11.99 && prevC.a > -14.1) * sameSurf;
         eNow = max(beadExcite, min(ePrev, 2.0) * 0.8);
         let trace = (eNow - beadExcite) * (1.0 - fog) * (0.4 + 0.5 * mids);
         outCol = min(outCol + vec3<f32>(1.0, 0.78, 0.32) * trace, vec3<f32>(1.0));
