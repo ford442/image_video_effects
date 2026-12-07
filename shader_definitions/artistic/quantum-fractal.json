@@ -2,7 +2,7 @@
   "id": "quantum-fractal",
   "name": "Quantum Fractal",
   "url": "shaders/quantum-fractal.wgsl",
-  "description": "Fractal quantum interference patterns.",
+  "description": "Fractal quantum interference patterns. Swept nodal lines leave a fading violet decoherence wake, and the probability field carries thin bright eigenstate shells.",
   "tags": [
     "filter",
     "image-processing",
@@ -14,7 +14,8 @@
     "audio-reactive",
     "audio-driven",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {
