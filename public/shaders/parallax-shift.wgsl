@@ -2,9 +2,10 @@
 //  Parallax Shift
 //  Category: distortion
 //  Features: advanced-alpha, parallax, depth-aware, mouse-driven, audio-reactive, upgraded-rgba
-//  Upgraded: 2026-10-27
-//  Ideas: occlusion peel; focus-plane CoC; relief step from the depth residual; disocclusion gap
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: occlusion peel; focus-plane CoC; relief step from the depth residual; disocclusion gap; viewpoint inertia; motion-parallax streak
+//  A packing: state — every texel = (viewpoint.x, viewpoint.y, 0, -211 - 0.99*fract(t/8)) (band (-212,-211] tag + clock).
+//             C is read at texel (0,0) only (uniform state). writeTexture = ACES display RGB + advanced alpha.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -73,7 +74,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let focusPlane = u.zoom_params.w;            // Focus plane depth
     
     // Mouse position for parallax center
-    let mousePos = u.zoom_config.yz;
+    let pointer = u.zoom_config.yz;
+
+    // ── Idea 5: viewpoint inertia — a viewer's head cannot jump: the parallax viewpoint follows the pointer with an exact
+    // first-order lag (tau 0.12 s). Uniform state, read from one C texel; accepted only with this file's tag and
+    // 0 < dt <= 0.5 s, otherwise the viewpoint snaps to the pointer (no fade-in, foreign C ignored).
+    let prevS = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -211.0 && prevS.a > -212.0;
+    let prevClock = clamp(-211.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let validS = inBand && dtS > 0.0 && dtS <= 0.5;
+    let prevView = select(pointer, clamp(prevS.xy, vec2<f32>(-0.5), vec2<f32>(1.5)), validS);
+    let mousePos = select(pointer, pointer + (prevView - pointer) * exp(-dtS / 0.12), validS);
+    // ── Idea 6: motion-parallax streak — while the viewpoint travels, off-plane layers sweep further than on-plane ones
+    // and blur along their own parallax motion (added to the existing CoC smear; no new fetches).
+    let viewStep = mousePos - prevView;
     
     // Sample depth
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
@@ -103,11 +119,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let residual = (layerDepth - impliedDepth) * shiftAmount;
         let reliefUV = clamp(layerUV + parallaxDir * residual, vec2<f32>(0.0), vec2<f32>(1.0));
         let coc = abs(layerDepth - focusPlane) * shiftAmount * 12.0;
-        let smear = parallaxDir * coc * 0.35;
+        let streakLen = min(length(viewStep) * abs(layerDepth - focusPlane) * shiftAmount * 40.0, 0.03);
+        let smear = parallaxDir * coc * 0.35 + normalize(viewStep + vec2<f32>(1e-6, 0.0)) * streakLen;
         let layerSample = textureSampleLevel(readTexture, u_sampler, reliefUV, 0.0);
         let smearA = textureSampleLevel(readTexture, u_sampler, clamp(reliefUV + smear, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
         let smearB = textureSampleLevel(readTexture, u_sampler, clamp(reliefUV - smear, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-        var layerRgb = mix(layerSample.rgb, (smearA.rgb + smearB.rgb) * 0.5, clamp(coc, 0.0, 0.85));
+        var layerRgb = mix(layerSample.rgb, (smearA.rgb + smearB.rgb) * 0.5, clamp(coc + streakLen * 25.0, 0.0, 0.85));
         // ── Idea: disocclusion gap — a layer the nearer surface rejected goes dark.
         layerRgb = mix(layerRgb * 0.38, layerRgb, occlude);
         accumulatedColor += layerRgb * layerWeight;
@@ -136,7 +153,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let outColor = vec4<f32>(acesToneMap(finalColor), alpha);
     textureStore(writeTexture, vec2<i32>(global_id.xy), outColor);
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), outColor);
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(mousePos, 0.0, -211.0 - 0.99 * (clock / 8.0)));
 
     // Pass through depth
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
