@@ -1240,7 +1240,7 @@
     "id": "temporal-layered-time-stamps",
     "name": "Temporal Layered Time-Stamps",
     "url": "shaders/temporal-layered-time-stamps.wgsl",
-    "description": "Psychedelic temporal echo: blends 4–8 past frames from the history ring buffer (binding 13) with per-layer hue rotation and spiral UV distortion Older layers spiral around the cursor, and each of the four newest layers is outlined in its own hue like an onion skin (traced from a clean luma history, so the ink never feeds back into the outlines).",
+    "description": "Psychedelic temporal echo: blends 4–8 past frames from the history ring buffer (binding 13) with per-layer hue rotation and spiral UV distortion. Older layers spiral around the cursor, and each of the four newest layers is outlined in its own hue like an onion skin (traced from a clean luma history, so the ink never feeds back into the outlines). A light table glows through pale paper, and each sheet carries peg-bar punches that slide with its registration.",
     "tags": [
       "temporal",
       "psychedelic",
@@ -1253,7 +1253,8 @@
       "temporal",
       "history-ring",
       "mouse-driven",
-      "audio-reactive"
+      "audio-reactive",
+      "upgraded-rgba"
     ],
     "requiresHistoryRing": true,
     "params": [

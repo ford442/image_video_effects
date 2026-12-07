@@ -5,8 +5,8 @@
 //  Complexity: Very High
 //  Upgraded by: Visualist Agent
 //  Date: 2026-05-03
-//  Upgraded: 2026-11-21, 2026-11-28
-//  Ideas: reaction-front luminescence (cells that jump between frames light a front that decays through C); conformal dilation tint (hue follows the map's log magnification); mirror-cell chirality (IFS fold count flips the chromatic offsets per mirror facet, §12.2E fold count as material); IFS orbit-trap filigree (veins from the inversion's fixed circle brighten the rainbow overlay, §12.2E orbit trap); Turing-cell lenslets (pattern gradient refracts the R/G/B taps with a +1/0/-1 dispersion spread)
+//  Upgraded: 2026-11-21, 2026-11-28, 2026-12-06
+//  Ideas: reaction-front luminescence (cells that jump between frames light a front that decays through C); conformal dilation tint (hue follows the map's log magnification); mirror-cell chirality (IFS fold count flips the chromatic offsets per mirror facet, §12.2E fold count as material); IFS orbit-trap filigree (veins from the inversion's fixed circle brighten the rainbow overlay, §12.2E orbit trap); Turing-cell lenslets (pattern gradient refracts the R/G/B taps with a +1/0/-1 dispersion spread); reaction pitch follows the photograph; inhibitor stain behind the front
 //  A packing: raw field (a, b, |grad a|, front glow); this file reads a, b and front back; ACES on writeTexture only
 //  Rescues: click ripples used a half-rate clock against session-time ripple starts (picture replaced by rings)
 //  ACES: fitted exposure/contrast pair (see acesDisplay) so the high-key remix keeps its spread
@@ -77,7 +77,11 @@ fn conformalMap(z: vec2<f32>, time: f32) -> vec3<f32> {
 }
 
 fn grayScott(uv: vec2<f32>, time: f32) -> vec2<f32> {
-  let scale = 12.0;
+  // ── Idea 6: reaction pitch follows the photograph ─────────────────
+  // HEAD locked the lattice at 12. Mid-grey is still 12. Highlights grow
+  // a finer Turing pitch, shadows a coarser one.
+  let srcL = dot(textureSampleLevel(readTexture, u_sampler, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+  let scale = mix(8.0, 16.0, clamp(srcL, 0.0, 1.0));
   let p = uv * scale;
   let feed = 0.037 + sin(time * 0.3) * 0.005;
   let kill = 0.06 + cos(time * 0.25) * 0.003;
@@ -144,8 +148,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let aspect = resolution.x / resolution.y;
   let ca = vec2<f32>(centered.x * aspect, centered.y);
 
-  var warped = domainWarp(ca * (0.5 + param3 * 1.5), time * (0.3 + param2 * 0.7));
-  let ifs = kaleidoscopeIFS(warped, time * (0.1 + param2 * 0.2));
+  // Rescue: Speed used to multiply both clocks. Default 0.5 keeps the old
+  // rates (0.65 and 0.2 on the half-rate time). The slider offsets phase.
+  let warpClock = time * 0.65 + (param2 - 0.5) * 2.5;
+  let ifsClock = time * 0.2 + (param2 - 0.5) * 8.0;
+  var warped = domainWarp(ca * (0.5 + param3 * 1.5), warpClock);
+  let ifs = kaleidoscopeIFS(warped, ifsClock);
   warped = ifs.xy;
   // Idea 1: +1 on even-fold cells, -1 on odd-fold (mirrored) cells. Idea 2: vein strength.
   let chirality = 1.0 - 4.0 * fract(ifs.w * 0.5);
@@ -221,6 +229,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let jump = (abs(patternA - prev.x) + abs(patternB - prev.y)) * seeded;
   let front = max(smoothstep(0.08, 0.45, jump), clamp(prev.w, 0.0, 1.0) * 0.86 - 0.004);
   color += hsv2rgb(vec3<f32>(fract(hue + 0.45), 0.75, 1.0)) * front * 0.45;
+
+  // ── Idea 7: inhibitor stain ─────────────────────────────────────────
+  // pattern B is the inhibitor. Where it is high and the front is not
+  // glowing, the remix cools and dims — the reagent left behind the light.
+  let stain = smoothstep(0.34, 0.50, patternB) * (1.0 - front);
+  color = mix(color, color * vec3<f32>(0.70, 0.80, 0.92), stain * 0.65);
 
   textureStore(writeTexture, coord, vec4<f32>(acesDisplay(color), finalAlpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
