@@ -2355,7 +2355,7 @@
     "id": "chronos-brush-explosion",
     "name": "Chronos Brush Explosion",
     "url": "shaders/chronos-brush-explosion.wgsl",
-    "description": "A held brush freezes the photo. The thawing rim splits into a prism and melts before the middle of the stroke. A pointer held on one spot freezes deeper, so a slow stroke leaves a longer tail than a flick, and the melting edge bends the picture like the rim of a water drop.",
+    "description": "A held brush freezes the photo. The thawing rim splits into a prism and melts before the middle of the stroke. A pointer held on one spot freezes deeper, so a slow stroke leaves a longer tail than a flick, and the melting edge bends the picture like the rim of a water drop. A stroke that dwells deep cracks into shards with pale seams, and a frozen stroke that has fallen behind a moving scene takes a cool cast. Bass holds the thaw, mids slosh the meltwater, treble shivers the shards.",
     "tags": [
       "time-freeze",
       "chromatic-explosion",
@@ -2367,6 +2367,7 @@
       "chromatic-explosion",
       "mouse-driven",
       "temporal",
+      "audio-reactive",
       "upgraded-rgba"
     ],
     "params": [
@@ -7602,7 +7603,7 @@
     "id": "interactive-pixel-wind-structure",
     "name": "Interactive Pixel Wind Structure",
     "url": "shaders/interactive-pixel-wind-structure.wgsl",
-    "description": "Interactive Pixel Wind Structure",
+    "description": "Wind that follows the photo's own structure tensor: LIC streaks, a pointer vortex and held-press gust, a feedback trail and saltating grit that now streaks into dashes downwind. Turbulence is a two-octave eddy cascade. Audio: bass sends gust cells across the scene, mid deepens the small eddies, treble lifts more grit.",
     "tags": [
       "mouse-driven",
       "feedback",
@@ -7614,6 +7615,7 @@
       "feedback",
       "structure-tensor",
       "flow",
+      "audio-reactive",
       "upgraded-rgba"
     ],
     "params": [

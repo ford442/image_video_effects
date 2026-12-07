@@ -3771,7 +3771,7 @@
     "id": "impasto-swirl",
     "name": "Impasto Swirl",
     "url": "shaders/impasto-swirl.wgsl",
-    "description": "Wet oil paint the pointer stirs into a swirl. The stroke thickens under the knife, dries back toward the photo, catches a ridge from the stored thickness, and beads at the brush lip. Pigments mix the way paint does, raised paint casts a shadow on the canvas, and a linen weave shows through thin paint.",
+    "description": "Wet oil paint the pointer stirs into a swirl. The stroke thickens under the knife, dries back toward the photo, catches a ridge from the stored thickness, and beads at the brush lip. Pigments mix the way paint does, raised paint casts a shadow on the canvas, and a linen weave shows through thin paint. An unloaded knife only catches on the tops of the weave (the Canvas Texture slider sets how coarse the tooth is), so the stroke breaks up into canvas grain, and thick paint crazes into hairline cracks until the film relaxes. Audio: bass leans the knife in (wider, heavier, presses paint into the weave), mids drive the hand harder, treble brightens the wet glint.",
     "params": [
       {
         "id": "brush",
@@ -3804,6 +3804,7 @@
     ],
     "features": [
       "mouse-driven",
+      "audio-reactive",
       "upgraded-rgba"
     ],
     "tags": [
