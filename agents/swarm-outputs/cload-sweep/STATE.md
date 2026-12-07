@@ -80,3 +80,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 11: f8 pair committed (data-stream, ring_slicer) — coordinator-checked fork report; ring_slicer re-time; full review pending rest.sh
 - chunk 11: f6 pair committed (hybrid-spectral-sorting, gamma-ray-burst) — coordinator-checked fork report; gamma-ray-burst re-time; full review pending rest.sh
 - chunk 11: f4 pair committed (quantum-superposition, gen-stardust-nebula) — coordinator-checked fork report; full review pending rest.sh
+- chunk 11: f10 pair committed (x-ray-reveal, rain) — coordinator-checked fork report; rain re-time; full review pending rest.sh
