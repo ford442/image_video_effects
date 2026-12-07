@@ -94,3 +94,6 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 10: f8 pair committed (gen-liquid-metal-chrono-flora, pixel-focus [alpha follows held focus])
 - chunk 10: f10 pair committed (focal-pixelate, black-hole [COORD FIX: Doppler beta 0.3->0.2, meanAbs 0.020->0.014])
 - chunk 10: f6 pair committed (virtual-lens, signal-modulation)
+- chunk 10: f1 pair committed (foil-impression, engraving-stipple-blue-noise) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f3 pair committed (neon-topology, quantum-tunnel-interactive) — coordinator-checked fork report; full review pending rest.sh
+- chunk 10: f5 pair committed (kaleido-scope, cursor-aura) — coordinator-checked fork report; full review pending rest.sh
