@@ -243,7 +243,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-kaleidoscope-pulse.wgsl",
-    "description": "Mirrors the input image into FBM-domain-warped kaleidoscope segments, adds an ACES-tonemapped radial pulse, and writes semantic alpha encoding pulse energy and depth. Mirror-bounce material: each reflection tints/dims the wedge and a hairline groove marks the mirror joints (strength rides Effect Mix); the object cell slowly twists with radius at the pulse speed; wedge count is now a whole number so the mirrors close without a seam.",
+    "description": "Mirrors the input image into FBM-domain-warped kaleidoscope segments, adds an ACES-tonemapped radial pulse, and writes semantic alpha encoding pulse energy and depth. Mirror-bounce material: each reflection tints/dims the wedge and a hairline groove marks the mirror joints (strength rides Effect Mix); the object cell slowly twists with radius at the pulse speed; wedge count is now a whole number so the mirrors close without a seam. Each pulse now leaves a fading wake glow in the glass behind it, and the passing ring bends the wedge picture like a lens ripple.",
     "features": [
       "hybrid",
       "kaleidoscope",
@@ -254,7 +254,8 @@
       "randomization-safe",
       "sdf-primitives",
       "strange-attractor",
-      "chromatic-split"
+      "chromatic-split",
+      "temporal"
     ],
     "tags": [
       "hybrid",

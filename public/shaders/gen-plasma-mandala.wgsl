@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-12-06
-//  Ideas: diocotron ring; dihedral click pulses; petal-midline current filaments; Debye sheath gap; X-point reconnection; density cavity; cyclotron beads; inner column
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-12-06, 2026-12-07
+//  Ideas: diocotron ring; dihedral click pulses; petal-midline current filaments; Debye sheath gap; X-point reconnection; density cavity; cyclotron beads; inner column; recombination afterglow (C read: hot spots that move on leave a cooler glow that fades in real time); magnetic flux-surface contours
+//  A packing: A = state, not colour: (held emission E, frame clock = time mod 8 s, 0, tag -100.5); C reads it back.
+//             writeTexture = ACES display RGBA (alpha = coverage), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -188,6 +189,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   col += vec3<f32>(0.4, 0.72, 1.0) * innerGlow;
   col += (vec3<f32>(1.0) - col * 0.5) * pulse * 0.45 * (0.8 + treble * 0.4);
 
+  // ── Idea 9: magnetic flux-surface contours ───────────────────────────
+  // Confined plasma sits on nested flux surfaces: thin faint contour lines of the plasma field the colour
+  // already uses, strongest inside the column and fading outward. No extra fetches.
+  let fluxLine = exp(-abs(fract(field * 7.0) - 0.5) * 30.0) * (1.0 - smoothstep(0.35, 0.95, r));
+  col += vec3<f32>(0.55, 0.75, 1.0) * fluxLine * 0.16 * glow_scale;
+
   // Rescue: the old hash was a new salt every frame. This one drifts.
   let spark = noise2(uv * 28.0 + vec2<f32>(t * 0.35, 0.0)) * treble * 0.12;
   col += spark;
@@ -198,8 +205,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let depth = clamp(1.0 - r * 0.5, 0.0, 1.0);
 
   let mapped = acesToneMap(col * glow_scale * 1.05);
-  let final_color = vec4<f32>(mapped, alpha);
+
+  // ── Idea 8: recombination afterglow (THE READ) ───────────────────────
+  // The column's hot spots (plasma-wave crests, cyclotron beads, vortex cores, X-points, click fronts) move on;
+  // the plasma they leave recombines and glows dimly in a cooler line before it goes dark. The raw
+  // emission E is held in A (state, not colour) and decays in REAL time (dt from the frame clock in A.g):
+  // E = max(E_now, E_prev * exp(-dt / 0.3 s)). Only the deficit E - E_now is drawn, violet-blue, after
+  // ACES, on writeTexture only. Zero C, another effect's C (tag outside (-101,-100]) or a stale clock
+  // read as E_prev = 0: frame 1 is HEAD, nothing latches. Gain < 1: bounded.
+  let prevE = textureLoad(dataTextureC, coord, 0);
+  let clockNow = t - 8.0 * floor(t / 8.0);
+  let dtE = fract((t - prevE.g) / 8.0) * 8.0;
+  let eOk = prevE.a <= -100.0 && prevE.a > -101.0 && dtE > 0.0 && dtE <= 0.5;
+  // Hot spots: the travelling plasma-wave crests (the trig field moves every frame), the cyclotron beads,
+  // the vortex cores, X-points and click fronts.
+  let crest = smoothstep(0.45, 0.85, plasma_val) * vignette;
+  let eNow = crest + bead * 0.5 + vortex_core + xpoint + pulse * 0.6;
+  let eHeld = max(eNow, select(0.0, clamp(prevE.r, 0.0, 4.0), eOk) * exp(-dtE / 0.3));
+  let recomb = clamp(eHeld - eNow, 0.0, 1.5);
+  let shown = min(mapped + vec3<f32>(0.42, 0.36, 1.0) * recomb * 0.35 * glow_scale, vec3<f32>(1.0));
+
+  let final_color = vec4<f32>(shown, alpha);
   textureStore(writeTexture,      coord, final_color);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA,      coord, final_color);
+  textureStore(dataTextureA,      coord, vec4<f32>(eHeld, clockNow, 0.0, -100.5));
 }

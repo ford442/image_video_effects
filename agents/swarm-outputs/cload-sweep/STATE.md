@@ -69,3 +69,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 8: f2 pair committed (gravity-well-em [RESCUE: extraBuffer[133..134] prev-mouse race -> tiled strobe; now from C], chrono-luma-slit-scan [ring-depth gated, no rescue needed])
 - chunk 8: f1 pair committed (breathing-kaleidoscope-morph, radial-hex-lens)
 - chunk 8: f5 pair committed (pixel-stretch-interactive, speed-lines-focus [RESCUE: extraBuffer[133..137] spring race -> torn bands; state now in C (0,0)/(1,0)]); all 20 committed
+- chunks 6–7 (#1795, #1796): merged into main 2026-12-07; opus/cload-sweep-8 merged origin/main a706f06

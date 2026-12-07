@@ -1,11 +1,11 @@
 // ═══════════════════════════════════════════════════════════════════
 //  astral-kaleidoscope-julia
 //  Category: advanced-hybrid
-//  Features: kaleidoscope, quaternion-julia, raymarching, depth-aware
+//  Features: kaleidoscope, quaternion-julia, raymarching, depth-aware, audio-reactive
 //  Complexity: Very High
 //  Chunks From: astral-kaleidoscope.wgsl, spec-quaternion-julia.wgsl
 //  Upgraded: 2026-11-01, 2026-12-06, 2026-12-07
-//  Ideas: photo-mapped Schlick reflection on the Julia surface; mirror-gap seam (dark line + bevel at the fold seams); quaternion w-slice; skim filament; filament afterglow (C read: a glowing filament that sweeps off a pixel leaves a short fading afterglow, real-time 0.12 s); reflection-order dimming (each mirror reflection returns ~96% with a faint green cast, so the fan dims sector by sector)
+//  Ideas: photo-mapped Schlick reflection on the Julia surface; mirror-gap seam (dark line + bevel at the fold seams); quaternion w-slice; skim filament; mirror catchlight beside the bevel; exterior dust on the skim; filament afterglow (C read); reflection-order dimming
 //  A packing: A = state, not colour: (held filament glow G 0..1, frame clock = time mod 8 s, 0, tag -76.5 in (-77,-76]);
 //             C reads it back (Idea 5). writeTexture = ACES display RGB + alpha (unchanged); depth pass-through
 //  Created: 2026-04-18
@@ -144,7 +144,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
 
     // ── Idea 1: quaternion w-slice. The march used to pin q.w at 0.
-    let slice = 0.12 * sin(time * 0.17);
+    // Bass adds a second slow term. Silence leaves the original slice.
+    let audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(1.0));
+    let slice = 0.12 * sin(time * 0.17) + audio.x * 0.05 * sin(time * 0.11 + 1.3);
     var t_dist = 0.0;
     var hit = false;
     var steps = 0;
@@ -201,7 +203,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             0.5 + 0.5 * cos(6.28318 * (skimHue + 0.33)),
             0.5 + 0.5 * cos(6.28318 * (skimHue + 0.67))
         );
-        col = col + filament * skim * 0.9;
+        col = col + filament * skim * (0.9 + audio.z * 0.45);
         alpha = max(0.5, skim);
         glowNow = skim;
     }
@@ -225,6 +227,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let seamBevel = smoothstep(gapW, gapW * 2.0, seamDist) * (1.0 - smoothstep(gapW * 2.0, gapW * 3.5, seamDist));
     col = col * (1.0 - 0.6 * seamGap) + vec3<f32>(0.08) * seamBevel;
     col = col * mirrorLoss;
+
+    // ── Idea 3: mirror catchlight. A thin line just outside the bevel, tinted
+    // by the photo. The dark gap above is unchanged. Mids brighten it.
+    let catchD = abs(seamDist - gapW * 4.2) / max(gapW, 1e-4);
+    let catchLine = exp(-catchD * catchD * 4.0) * (1.0 + audio.y);
+    let catchPhoto = textureSampleLevel(readTexture, u_sampler, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+    col = col + catchPhoto * catchLine * 0.55 + vec3<f32>(0.85) * catchLine * 0.15;
+
+    // ── Idea 4: exterior dust. Sparse static motes only where the ray grazed
+    // the set. A miss far from the surface stays the dim photo.
+    let moteH = hash22(floor(uv * res)).x;
+    let mote = step(0.972, moteH) * exp(-max(minD, 0.0) * 6.0);
+    col = col + vec3<f32>(0.95, 0.92, 1.0) * mote;
 
     let display0 = toneMapACES(col);
 

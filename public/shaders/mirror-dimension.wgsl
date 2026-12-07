@@ -3,10 +3,11 @@
 //  Category: artistic
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, click-spin
 //  Complexity: Medium
-//  Upgraded: 2026-05-17, 2026-11-19, 2026-12-06
-//  Ideas: mirror bevel; tube caustic; fold fringe; reflection loss with a glass tint (per-bounce, green); object-cell tumble (the bead chamber turns against the tube)
+//  Upgraded: 2026-05-17, 2026-11-19, 2026-12-06, 2026-12-07
+//  Ideas: mirror bevel; tube caustic; fold fringe; reflection loss with a glass tint (per-bounce, green); object-cell tumble (the bead chamber turns against the tube); seam persistence; eyepiece aperture
 //  REPAIR: the "spring" in extraBuffer[133..138] was zeroed every frame and raced (16x16 tiles tore); per-segment shimmer read plasmaBuffer[1..8] (always 0, a constant x0.92); time x bass phase jump; clamp smear beyond the photo (now mirror cell); bevel / fringe / glow marked n of the 2n mirror lines
-//  A packing: ACES display RGBA
+//  A packing: STATE (r = held seam shade, the bevel of the mirror lines; g = frame clock, time mod 8 s; b = 0;
+//             a = tag -111.5, band (-112,-111]). C (previous A) is read by the seam persistence.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -187,12 +188,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let seamGlow = pow(1.0 - clamp(crease / max(hs, 0.001), 0.0, 1.0), 6.0) * treble * 0.45;
     let glowColor = vec3<f32>(0.9, 0.95, 1.0) * seamGlow;
 
-    let finalColor = vec4<f32>(aces(sampled.rgb + glowColor), alpha);
+    // ── Idea 7: eyepiece aperture ─────────────────────────────────
+    // A kaleidoscope is seen through a round eyepiece: the image falls off past its rim. The rim
+    // follows the symmetry centre (r) and is sized to the short side, so the corners dim, not vanish.
+    let eyepiece = mix(1.0, 0.55, smoothstep(0.5, 0.86, r));
+
+    var display = aces(sampled.rgb + glowColor) * eyepiece;
+
+    // ── Idea 6: seam persistence ──────────────────────────────────
+    // The mirror lines turn with the tube; the eye keeps each dark seam a moment, so a turning (or
+    // click-whirled) tube drags a fading shadow behind its seams. A holds the seam shade (bevel), not
+    // colour: only the deficit (held - now) darkens, in display space, so a still tube adds nothing.
+    let prevA = textureLoad(dataTextureC, coord, 0);
+    let clockNow = time - floor(time / 8.0) * 8.0;
+    let dtHold = fract((clockNow - prevA.g) / 8.0) * 8.0;
+    let holdOk = prevA.a <= -111.0 && prevA.a > -112.0 && dtHold <= 0.5;
+    let heldPrev = select(0.0, clamp(prevA.r, 0.0, 1.0) * exp(-dtHold / 0.15), holdOk);
+    let seamHeld = max(bevel, heldPrev);
+    let seamEcho = seamHeld - bevel;
+    display = display * (1.0 - seamEcho * 0.5);
+
+    let finalColor = vec4<f32>(display, alpha);
 
     textureStore(writeTexture, coord, finalColor);
 
     // Depth pass-through
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, finalColor);
+    textureStore(dataTextureA, coord, vec4<f32>(seamHeld, clockNow, 0.0, -111.5));
 }

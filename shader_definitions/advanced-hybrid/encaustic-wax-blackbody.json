@@ -2,7 +2,7 @@
   "id": "encaustic-wax-blackbody",
   "name": "Encaustic Wax Blackbody",
   "url": "shaders/encaustic-wax-blackbody.wgsl",
-  "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots.",
+  "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots. Wax the moving pool leaves behind stays molten and glows as it cools in real time, and a pale crust line marks where that wake skins over as it re-solidifies.",
   "features": [
     "mouse-driven",
     "blackbody-radiation",
@@ -10,7 +10,8 @@
     "physical-color",
     "texture",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

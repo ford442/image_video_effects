@@ -2,10 +2,11 @@
   "id": "chroma-shift-grid",
   "name": "Chroma Shift Grid",
   "url": "shaders/chroma-shift-grid.wgsl",
-  "description": "Grid-based multi-mode chromatic aberration. Each cell still lens-distorts, then splits R/G/B along that offset by a Cauchy spectrum. The pointer locally raises lens and chroma amount. Alpha encodes grid distortion strength * cell activity.",
+  "description": "Grid-based multi-mode chromatic aberration. Each cell still lens-distorts, then splits R/G/B along that offset by a Cauchy spectrum. The pointer locally raises lens and chroma amount. Alpha encodes grid distortion strength * cell activity. Cells the pointer crosses keep their raised lens and chroma gain for a moment and relax back, and a press bows the cells under the finger the other way.",
   "features": [
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

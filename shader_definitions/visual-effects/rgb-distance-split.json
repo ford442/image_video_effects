@@ -3,10 +3,11 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "url": "shaders/rgb-distance-split.wgsl",
-  "description": "RGB split that grows with distance from the cursor: a 7-wavelength rainbow fringe plus faint diffraction-grating ghosts far from the pointer. Lopsided secondary spectrum (red +1.3 : blue −0.7), axial defocus.",
+  "description": "RGB split that grows with distance from the cursor: a 7-wavelength rainbow fringe plus faint diffraction-grating ghosts far from the pointer. Lopsided secondary spectrum (red +1.3 : blue −0.7), axial defocus. The split's optical axis glides after the pointer like a lens element with mass, and the off-axis field dims with cos⁴ vignetting.",
   "params": [
     {
       "id": "split",

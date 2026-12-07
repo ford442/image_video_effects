@@ -51,7 +51,8 @@
     "url": "shaders/ascii-decode.wgsl",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "description": "Renders the view as a digital ASCII matrix. Mouse movement acts as a decoding lens. Rain streams carry a fading tail of mutating glyphs, and cells scramble through wrong glyphs around the decode window before they resolve.",
     "params": [
@@ -694,10 +695,11 @@
     "id": "chroma-shift-grid",
     "name": "Chroma Shift Grid",
     "url": "shaders/chroma-shift-grid.wgsl",
-    "description": "Grid-based multi-mode chromatic aberration. Each cell still lens-distorts, then splits R/G/B along that offset by a Cauchy spectrum. The pointer locally raises lens and chroma amount. Alpha encodes grid distortion strength * cell activity.",
+    "description": "Grid-based multi-mode chromatic aberration. Each cell still lens-distorts, then splits R/G/B along that offset by a Cauchy spectrum. The pointer locally raises lens and chroma amount. Alpha encodes grid distortion strength * cell activity. Cells the pointer crosses keep their raised lens and chroma gain for a moment and relax back, and a press bows the cells under the finger the other way.",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -1409,7 +1411,7 @@
     "id": "cyber-focus",
     "name": "Cyber Focus",
     "url": "shaders/cyber-focus.wgsl",
-    "description": "High-tech focus aperture with smooth scanner packets, stable block interference, chromatic defocus, and click-launched rings of clarity. Outside the aperture the glitch blocks carry 8-px block-DCT quantization banding (bitrate starves with distance, scan packets act as keyframe refreshes) and the defocus pools highlights like real bokeh.",
+    "description": "High-tech focus aperture with smooth scanner packets, stable block interference, chromatic defocus, and click-launched rings of clarity. Outside the aperture the glitch blocks carry 8-px block-DCT quantization banding (bitrate starves with distance, scan packets act as keyframe refreshes) and the defocus pools highlights like real bokeh. Starved blocks are sent as skip blocks that freeze on the previous frame for a beat, so the glitch lags behind the moving aperture, while high-contrast edges inside the in-focus pool carry a thin cyan focus-peaking trace.",
     "params": [
       {
         "id": "radius",
@@ -1446,7 +1448,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "fast-motion"
+      "fast-motion",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3380,6 +3383,7 @@
     "id": "gravity-lens",
     "name": "Gravity Lens",
     "url": "shaders/gravity-lens.wgsl",
+    "description": "Light from a moving picture reaches the inverted counter-image inside the Einstein ring a moment late, so that image lags behind, and the spinning hole's shadow flattens into a D on the side whose glow is brighter.",
     "params": [
       {
         "id": "mass",
@@ -3414,7 +3418,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -5435,7 +5440,7 @@
     "id": "liquid-volumetric-zoom",
     "name": "Liquid Volumetric Zoom",
     "url": "shaders/liquid-volumetric-zoom.wgsl",
-    "description": "Unified 3D fluid zoom that merges parallax, vortex dynamics, plasma flow and chromatic aberration into a single volumetric zoom.",
+    "description": "Unified 3D fluid zoom that merges parallax, vortex dynamics, plasma flow and chromatic aberration into a single volumetric zoom. Highlights of the zooming front layer now leave short radial zoom-burst streaks that fade in real time, and the liquid absorbs red first past mid-depth (warm near, cool far).",
     "params": [
       {
         "id": "fg_speed",
@@ -5472,7 +5477,8 @@
       "fluid",
       "single-pass-multilayer",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -5652,7 +5658,7 @@
     "name": "Luma Magnetism",
     "url": "shaders/luma-magnetism.wgsl",
     "category": "interactive-mouse",
-    "description": "Magnetic field lines traced with bidirectional Runge-Kutta streamlines. Bright pixels act as north poles, dark as south; hold the mouse to turn the swirl into a pole.",
+    "description": "Magnetic field lines traced with bidirectional Runge-Kutta streamlines. Bright pixels act as north poles, dark as south; hold the mouse to turn the swirl into a pole. Moved filings leave a fading remanent print where the field used to be, and the bands break into field-aligned needle grains.",
     "params": [
       {
         "id": "field-strength",
@@ -5687,7 +5693,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "magnetic",
@@ -6704,9 +6711,10 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "The photo rides a Poincaré disk scrolled by a mouse Möbius transform. Horocycle gutters repeat radially, and Boundary Glow splits red and blue by a Cauchy scale. Wedge mortar narrows to a hairline toward the rim (constant hyperbolic width), neighbouring tiles alternate in value and tint, and the bass drifts the view point.",
+    "description": "The photo rides a Poincaré disk scrolled by a mouse Möbius transform. Horocycle gutters repeat radially, and Boundary Glow splits red and blue by a Cauchy scale. Wedge mortar narrows to a hairline toward the rim (constant hyperbolic width), neighbouring tiles alternate in value and tint, and the bass drifts the view point. Moving the pointer no longer teleports the view: it coasts along the hyperbolic geodesic toward the target, and brass studs mark the tile vertices where seams meet ring gutters.",
     "params": [
       {
         "id": "navigationSpeed",
@@ -7036,7 +7044,8 @@
     "features": [
       "mouse-driven",
       "temporal",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "description": "A virtual neural network grid activates around the mouse. Neurons glow and synapse connections pulse with activation. Click ripples send waves through the network.",
     "params": [
@@ -7281,9 +7290,10 @@
     "url": "shaders/mouse-voronoi-mosaic.wgsl",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Click positions seed Voronoi cells that rotate, shift, and scale independently. Stained-glass edge effects with per-cell color tinting create an evolving mosaic.",
+    "description": "Click positions seed Voronoi cells that rotate, shift, and scale independently. Stained-glass edge effects with per-cell color tinting create an evolving mosaic. When a click re-cuts the panes, the old lead fades out instead of vanishing, and the new seams glow as hot solder that cools from amber to dull red.",
     "params": [
       {
         "id": "shatterStrength",
@@ -8375,7 +8385,7 @@
     "id": "paper-cutout",
     "name": "Paper Cutout",
     "url": "shaders/paper-cutout.wgsl",
-    "description": "Quantizes the image into hand-cut, slightly off-register paper layers lit from the pointer: taller stacks cast darker shadows, the lit core is a torn deckle, fibre shows in the shadow, and clicks punch emboss rings.",
+    "description": "Quantizes the image into hand-cut, slightly off-register paper layers lit from the pointer: taller stacks cast darker shadows, the lit core is a torn deckle, fibre shows in the shadow, and clicks punch emboss rings. Paper keeps the press for a moment, so a fading dent stays where a click ring rolled across the sheets, and the lamp at the pointer pools a little extra light on the paper beneath it.",
     "params": [
       {
         "id": "layers",
@@ -8411,7 +8421,8 @@
       "upgraded-rgba",
       "audio-reactive",
       "depth-aware",
-      "click-reactive"
+      "click-reactive",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -8507,7 +8518,8 @@
       "mouse-driven",
       "physics",
       "interactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "audio-reactive"
     ],
     "tags": [
       "filter",
@@ -10104,11 +10116,12 @@
     "id": "reality-tear",
     "name": "Reality Tear",
     "url": "shaders/reality-tear.wgsl",
-    "description": "Rips a hole in the image to reveal a static void underneath.",
+    "description": "Rips a hole in the image to reveal a static void underneath. The burn edge leaves an ember wake that cools from orange to dark red wherever the tear moves on, and a slower scorch trail browns the photo behind it before fading.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

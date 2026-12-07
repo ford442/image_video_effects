@@ -9,7 +9,7 @@
     "raymarching",
     "time-distortion"
   ],
-  "description": "A mind-bending journey through an infinite, self-folding tesseract of crystalline structures where time distortion ripples visualize as chromatic refraction patterns. This shader creates a sensation of navigating a multidimensional clockwork maze built of light, bridging organic growth algorithms with rigid geometric precision.",
+  "description": "A mind-bending journey through an infinite, self-folding tesseract of crystalline structures where time distortion ripples visualize as chromatic refraction patterns. This shader creates a sensation of navigating a multidimensional clockwork maze built of light, bridging organic growth algorithms with rigid geometric precision. As you fly on, every wall that slides past leaves a fading violet echo of where it stood, and a ghostly chlorite phantom of an older crystal glints inside each facet.",
   "workgroup_size": [
     16,
     16,
@@ -22,7 +22,8 @@
     "refraction",
     "audio-reactive",
     "mouse-interaction",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

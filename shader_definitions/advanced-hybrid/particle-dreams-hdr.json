@@ -2,7 +2,7 @@
   "id": "particle-dreams-hdr",
   "name": "Particle Dreams HDR",
   "url": "shaders/particle-dreams-hdr.wgsl",
-  "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping.",
+  "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping. Bright layer highlights linger for a moment as warm radial warp streaks behind their flight, and the dream motes twinkle on their own phases.",
   "features": [
     "advanced-hybrid",
     "multi-pass-accumulation",

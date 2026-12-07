@@ -4,7 +4,7 @@
   "url": "shaders/gen-abyssal-geode-matrix.wgsl",
   "type": "generative",
   "category": "generative",
-  "description": "A cavernous, dark-matter crystalline structure pulsing with deep sea bioluminescence and reactive geometric fracturing. Amber veins, deep-water absorption.",
+  "description": "A cavernous, dark-matter crystalline structure pulsing with deep sea bioluminescence and reactive geometric fracturing. Amber veins, deep-water absorption. Fluorite veins keep a fading blue-green phosphorescence after the light moves off them, and marine snow drifts through the water.",
   "features": [
     "audio-reactive",
     "raymarching",
@@ -14,7 +14,8 @@
     "abyss",
     "aces-tone-mapping",
     "semantic-alpha",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "crystal",

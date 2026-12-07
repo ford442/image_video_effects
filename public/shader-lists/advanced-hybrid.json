@@ -128,7 +128,7 @@
     "name": "Alucinate HDR",
     "url": "shaders/alucinate-hdr.wgsl",
     "category": "advanced-hybrid",
-    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp.",
+    "description": "When Alucinate (AI VJ) mode is active, this serves as a visual 'conductor's baton' — elegant, minimal music-reactive glyphs and a living spectrogram that represent the current vibe stack. The psychedelic warp + HDR bloom provides a rich atmospheric underlayer. Mouse acts as the conductor's hand. LED-ladder bars with a clip zone; bass breathes the warp. Bloom takes its light from the highlight, and a clipped bar throws a red overload lamp. Each bar keeps a peak-hold segment lit for a moment before it falls, and the dark segments of the ladder show faintly above the bars.",
     "features": [
       "ai-vj-conductor",
       "music-reactive-glyphs",
@@ -137,7 +137,8 @@
       "meta-visualizer",
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "ai-vj",
@@ -472,6 +473,7 @@
       "depth-aware",
       "upgraded-rgba",
       "mouse-driven",
+      "audio-reactive",
       "temporal"
     ],
     "params": [
@@ -2458,13 +2460,15 @@
     "id": "cmyk-halftone-explosion",
     "name": "CMYK Halftone Explosion",
     "url": "shaders/cmyk-halftone-explosion.wgsl",
-    "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock.",
+    "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock. Moving plates leave a brief wet-ink double impression, and solid ink prints with a slow mottle.",
     "features": [
       "mouse-driven",
       "chromatic",
       "prism",
       "print-simulation",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal",
+      "audio-reactive"
     ],
     "params": [
       {
@@ -3948,7 +3952,7 @@
     "id": "dimension-slicer-guided",
     "name": "Dimension Slicer Guided",
     "url": "shaders/dimension-slicer-guided.wgsl",
-    "description": "Dimension Slicer Guided",
+    "description": "Dimension Slicer Guided. When the rift is dragged, the ground it leaves keeps a fading cyan scar with a shrinking chromatic split for a moment before space knits back.",
     "tags": [
       "dimensional-slice",
       "guided-filter",
@@ -3962,7 +3966,8 @@
       "depth-aware",
       "edge-preserving",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4373,7 +4378,7 @@
     "id": "encaustic-wax-blackbody",
     "name": "Encaustic Wax Blackbody",
     "url": "shaders/encaustic-wax-blackbody.wgsl",
-    "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots.",
+    "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots. Wax the moving pool leaves behind stays molten and glows as it cools in real time, and a pale crust line marks where that wake skins over as it re-solidifies.",
     "features": [
       "mouse-driven",
       "blackbody-radiation",
@@ -4381,7 +4386,8 @@
       "physical-color",
       "texture",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -7225,7 +7231,7 @@
     "id": "impasto-swirl-bilateral",
     "name": "Impasto Swirl Bilateral",
     "url": "shaders/impasto-swirl-bilateral.wgsl",
-    "description": "Impasto Swirl Bilateral",
+    "description": "Impasto Swirl Bilateral. Raised dots that the swirl drags away slump and level out over a moment, leaving soft troughs, and the wet ink strokes glint on their light-facing flank.",
     "tags": [
       "bilateral-filter",
       "halftone-impasto",
@@ -7236,7 +7242,8 @@
       "bilateral-filter",
       "halftone-impasto",
       "edge-aware",
-      "hue-shift"
+      "hue-shift",
+      "temporal"
     ],
     "params": [
       {
@@ -8546,7 +8553,7 @@
     "id": "particle-dreams-hdr",
     "name": "Particle Dreams HDR",
     "url": "shaders/particle-dreams-hdr.wgsl",
-    "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping.",
+    "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping. Bright layer highlights linger for a moment as warm radial warp streaks behind their flight, and the dream motes twinkle on their own phases.",
     "features": [
       "advanced-hybrid",
       "multi-pass-accumulation",

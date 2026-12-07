@@ -15,9 +15,10 @@
     "held-charge",
     "fft-band-arcs",
     "treble-sparkle",
-    "aces-tone-mapping"
+    "aces-tone-mapping",
+    "temporal"
   ],
-  "description": "Electric field line tracing with equipotential surfaces, capped click spark charges from ripples, held mouse charge boost, corona bloom packets, FFT band arcs, and treble sparkle. Display is ACES-tonemapped; A stores raw field diagnostics (potential, |E|, edge/spark, dielectric energy).",
+  "description": "Electric field line tracing with equipotential surfaces, capped click spark charges from ripples, held mouse charge boost, corona bloom packets, FFT band arcs, and treble sparkle. Display is ACES-tonemapped; A stores raw field diagnostics (potential, |E|, edge/spark, dielectric energy). The dielectric relaxes: the field eases after the pointer and ramps when you press instead of jumping, and short grass seeds floating in the field line up along it.",
   "params": [
     {
       "id": "edge_threshold",

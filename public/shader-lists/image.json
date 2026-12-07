@@ -869,7 +869,7 @@
   {
     "id": "conv-fractal-kernel",
     "name": "Fractal Kernel",
-    "description": "Convolution kernel shaped by Mandelbrot set membership. Pixels inside the fractal are sampled, creating alien mathematically beautiful blur patterns. Alpha stores fractal iteration depth. Mouse warps the Mandelbrot center live. Interior taps carry circle orbit-trap ring weighting (the kernel is no longer a flat box inside the set), and the same fractal aperture grows with defocus away from the depth under the pointer. Each pixel's window sits at its own place in the field, so the kernel shape, the palette tint and alpha map the set across the frame (the centre keeps the interior kernel, the edges reach the cardioid boundary and the period-2 bulb), and the lens axis follows the pointer by Mouse Warp, so the fractal map pans with it.",
+    "description": "Convolution kernel shaped by Mandelbrot set membership. Pixels inside the fractal are sampled, creating alien mathematically beautiful blur patterns. Alpha stores fractal iteration depth. Mouse warps the Mandelbrot center live. Interior taps carry circle orbit-trap ring weighting (the kernel is no longer a flat box inside the set), and the same fractal aperture grows with defocus away from the depth under the pointer. Each pixel's window sits at its own place in the field, so the kernel shape, the palette tint and alpha map the set across the frame (the centre keeps the interior kernel, the edges reach the cardioid boundary and the period-2 bulb), and the lens axis follows the pointer by Mouse Warp, so the fractal map pans with it. Focus racks smoothly toward the depth under the pointer instead of snapping (a focus pull held across frames), and the picture breathes in scale with the focal distance as it settles.",
     "url": "shaders/conv-fractal-kernel.wgsl",
     "features": [
       "advanced-convolution",
@@ -877,7 +877,8 @@
       "mouse-driven",
       "depth-aware",
       "upgraded-rgba",
-      "audio-reactive"
+      "audio-reactive",
+      "temporal"
     ],
     "params": [
       {
@@ -2290,7 +2291,7 @@
     "id": "fractal-noise-dissolve",
     "name": "Fractal Noise Dissolve",
     "url": "shaders/fractal-noise-dissolve.wgsl",
-    "description": "Dissolves the image into fractal noise around the mouse.",
+    "description": "Dissolves the image into fractal noise around the mouse. Paper the front has left keeps smouldering as a cooling charred wake, and soot from the flame edge rises up the unburnt paper.",
     "params": [
       {
         "id": "scale",
@@ -2326,7 +2327,8 @@
       "audio-reactive",
       "click-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2870,7 +2872,7 @@
     "id": "honey-melt",
     "name": "Honey Melt",
     "url": "shaders/honey-melt.wgsl",
-    "description": "A golden hexagonal grid that melts under the mouse.",
+    "description": "A golden hexagonal grid that melts under the mouse. A cell the heat has just left stays runny and re-sets over half a second, its cooling honey clouding with a fine sugar granulation.",
     "params": [
       {
         "id": "scale",
@@ -2904,7 +2906,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -2965,7 +2968,7 @@
     "id": "lenticular-holographic-shift",
     "name": "Lenticular Holographic Shift",
     "url": "shaders/lenticular-holographic-shift.wgsl",
-    "description": "Simulates a lenticular/holographic print that dramatically shifts perspective, color, and moiré interference as you move the mouse or as audio beats. Each lenticule magnifies its own slice and the neighbouring view ghosts in at the seams. Stunning on portraits and detailed imagery.",
+    "description": "Simulates a lenticular/holographic print that dramatically shifts perspective, color, and moiré interference as you move the mouse or as audio beats. Each lenticule magnifies its own slice and the neighbouring view ghosts in at the seams. Stunning on portraits and detailed imagery. Rocking the print leaves a brief rainbow streak behind each lens-ridge glint that fades in a fraction of a second.",
     "tags": [
       "lenticular",
       "holographic",
@@ -2980,7 +2983,8 @@
       "audio-driven",
       "mouse-driven",
       "semantic-alpha",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "params": [
       {
@@ -3741,7 +3745,7 @@
     "name": "Pixel Tornado",
     "url": "shaders/pixel-tornado.wgsl",
     "category": "image",
-    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall.",
+    "description": "A pixel-level tornado vortex whose eye tracks the mouse. Bass energy widens the funnel; treble adds turbulent jitter. Click ripples send radial shockwaves through the frame. The wind field is lopsided like a travelling storm (fastest on the right of a slowly meandering heading), and the Turbulence slider spawns dusty suction vortices that orbit the eye wall. The funnel has weight: it trails the pointer instead of jumping, and the dust its debris wall flings hangs in the air and settles, leaving a fading damage path behind a moving storm.",
     "tags": [
       "vortex",
       "tornado",
@@ -3754,7 +3758,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {

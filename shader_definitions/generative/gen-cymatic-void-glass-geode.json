@@ -6,7 +6,7 @@
   "url": "shaders/gen-cymatic-void-glass-geode.wgsl",
   "workgroup_size": [16, 16, 1],
   "tags": ["raymarching", "fractal", "iridescent", "cymatics", "glass"],
-  "description": "A mesmerizing, infinite hollow geode formed of shimmering, iridescent void-glass that continuously fractures and reforms based on rhythmic cymatic frequencies.",
+  "description": "A mesmerizing, infinite hollow geode formed of shimmering, iridescent void-glass that continuously fractures and reforms based on rhythmic cymatic frequencies. After a bass hit the geode keeps ringing: the cymatic relief and its nodal lines ring down over a moment instead of snapping flat, and thin agate bands line the glass.",
   "params": [
     {
       "id": "speed",
@@ -45,7 +45,7 @@
       "mapping": "zoom_params.w"
     }
   ],
-  "features": ["audio-reactive", "mouse-driven"],
+  "features": ["audio-reactive", "mouse-driven", "temporal"],
   "x-meta": {
     "upgrade": {
       "params": [
