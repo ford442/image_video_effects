@@ -17,8 +17,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 ## Chunk 1 per-file status
 | file | fork | status |
 |---|---|---|
-| gen-aethereal-ferrofluid-chrono-core.wgsl | f1 | forked (retry) |
-| fabric-zipper.wgsl | f1 | forked (retry) |
+| gen-aethereal-ferrofluid-chrono-core.wgsl | f1 | fork done (strike-ember trail; magnetic remanence) — C-read idea WEAK (0.1–0.2% px): coord review |
+| fabric-zipper.wgsl | f1 | fork done (shutter drag; frayed weft whiskers) — C-read idea WEAK (0% px at still pointer, shows when dragging): coord review |
 | complex-exponent-warp.wgsl | f2 | fork done (echo of iterated map; phase hue) — awaiting coord review |
 | gen-cyber-organic-void-mycelium-pulsar.wgsl | f2 | fork done (sweep phosphor; tip glow) — awaiting coord review |
 | gen-photonic-crystal-brain.wgsl | f3 | fork done (persistent-phosphor afterglow streaks, flight-reprojected; nodal regeneration flash) — awaiting coord review + re-time |
