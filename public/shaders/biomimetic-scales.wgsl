@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-10
-//  Ideas: circuli growth ridges on each scale; imbricate contact shadow from the scale above
-//  A packing: raw lighting terms (diff, spec, 1, alpha); display RGB in writeTexture only
+//  Upgraded: 2026-11-10, 2026-12-07
+//  Ideas: circuli growth ridges on each scale; imbricate contact shadow from the scale above; erector-muscle settle; lateral-line pores
+//  A packing: STATE (held lift force, held push angle, clock = time mod 8 s, tag -141.5); display RGBA in writeTexture only
 //  Chunks From: biomimetic-scales
 //  Created: 2026-05-30
 //  By: Copilot CLI
@@ -53,6 +53,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var maxLayer = -100.0;
     var finalNormal = vec3<f32>(0.0, 0.0, 1.0);
     var finalCenter = vec2<f32>(0.0);
+    var finalLocalN = vec3<f32>(0.0, 0.0, 1.0);
+    var finalForce = 0.0;
+    var finalPush = vec2<f32>(0.0);
+    var finalDist = 1.0;
 
     // Iterate 3x3 neighbors
     for (var y = -1; y <= 1; y++) {
@@ -109,18 +113,42 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                     let mouseDist = length(mouseVec * vec2<f32>(aspect, 1.0));
 
                     var interact = vec3<f32>(0.0);
+                    var force = 0.0;
+                    let pushDir = mouseVec / max(length(mouseVec), 0.0001);
                     if (mouseDist < reactionRadius) {
-                        let force = smoothstep(reactionRadius, 0.0, mouseDist) * liftStrength;
+                        force = smoothstep(reactionRadius, 0.0, mouseDist) * liftStrength;
                         // Tilt away from mouse
-                        let pushDir = mouseVec / max(length(mouseVec), 0.0001);
                         interact = vec3<f32>(pushDir.x, pushDir.y, 0.0) * force;
                     }
 
                     finalNormal = normalize(localN - interact);
+                    finalLocalN = localN;
+                    finalForce = force;
+                    finalPush = pushDir;
+                    finalDist = dist;
                     finalCenter = vec2<f32>(cellCenter.x / aspect, cellCenter.y); // Actual UV
                 }
             }
         }
+    }
+
+    // ── Idea 3: erector-muscle settle — a scale the pointer lifted does not drop at once: its lift
+    // force and push direction are held in A (one value per scale, since every texel of a scale
+    // computes the same force) and relax in real time (τ 0.45 s). History is accepted only with this
+    // shader's tag and dt ≤ 0.5 s, so a still pointer (held = now) or a foreign C changes nothing.
+    let time = u.config.x;
+    let clk = time - floor(time / 8.0) * 8.0;
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let dtC = fract((clk - prevC.b) / 8.0) * 8.0;
+    let validC = prevC.a > -142.0 && prevC.a <= -141.0 && dtC > 0.0 && dtC <= 0.5;
+    let heldForce = select(0.0, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.45), validC);
+    var keptForce = finalForce;
+    var keptAngle = atan2(finalPush.y, finalPush.x);
+    if (hit && heldForce > finalForce) {
+        keptForce = heldForce;
+        keptAngle = prevC.g;
+        let heldPush = vec2<f32>(cos(prevC.g), sin(prevC.g));
+        finalNormal = normalize(finalLocalN - vec3<f32>(heldPush, 0.0) * heldForce);
     }
 
     if (hit) {
@@ -152,7 +180,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         var texColor = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0).rgb;
 
         // Apply roughness/lighting
-        let lighting = (diff * 0.8 + 0.2) + spec * (1.0 - roughness + treble * 0.1);
+        var lighting = (diff * 0.8 + 0.2) + spec * (1.0 - roughness + treble * 0.1);
+
+        // ── Idea 4: lateral-line pores — one row of scales along the flank carries the lateral-line
+        // canal: each of its scales is pierced by a dark pore with a lit lip at the scale centre.
+        let lateralRow = floor(mix(10.0, 60.0, u.zoom_params.x) * 0.55);
+        if (maxLayer == lateralRow) {
+            let pore = 1.0 - smoothstep(0.09, 0.14, finalDist);
+            let lip = smoothstep(0.11, 0.14, finalDist) * (1.0 - smoothstep(0.14, 0.22, finalDist));
+            lighting = lighting * (1.0 - 0.75 * pore) + 0.22 * lip;
+        }
 
         // Add subtle edge darkening for scale definition
         // (Implicit in the curvature normal, but we can boost it)
@@ -162,13 +199,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let depth = clamp(textureSampleLevel(readDepthTexture, non_filtering_sampler, sampleUV, 0.0).r + spec * 0.05, 0.0, 1.0);
         textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
         textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-        textureStore(dataTextureA, global_id.xy, vec4<f32>(diff, spec, 1.0, alpha));
+        textureStore(dataTextureA, global_id.xy, vec4<f32>(keptForce, keptAngle, clk, -141.5));
     } else {
         // Gap between scales (shouldn't happen with sufficient overlap/radius)
         finalColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb * 0.2;
         let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
         textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, 0.14));
         textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-        textureStore(dataTextureA, global_id.xy, vec4<f32>(0.0, 0.0, 0.0, 0.14));
+        textureStore(dataTextureA, global_id.xy, vec4<f32>(0.0, 0.0, clk, -141.5));
     }
 }
