@@ -81,3 +81,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 9: f7 pair committed (vhs-tracking-mouse, perspective-tilt [RE-TIME: fork 1.38@384; trim = gloss])
 - chunk 9: f8 pair committed (cursor-aura-explosion, mouse-polarized-light-field [Michel-Levy wash 28% px; both re-time])
 - chunk 9: f2 pair committed (hex-mosaic, galaxy-compute [beat-only echo, weak at defaults])
+- chunk 9: f6 pair committed (split-dimension [RE-TIME: fork 1.28–1.38@256], moire-interference [flat-window lift while moving])

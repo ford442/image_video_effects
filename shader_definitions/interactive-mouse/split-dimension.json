@@ -2,14 +2,15 @@
   "id": "split-dimension",
   "name": "Split Dimension",
   "url": "shaders/split-dimension.wgsl",
-  "description": "Splits the screen into normal and glitched-negative dimensions with a spring-weighted mouse seam and click-triggered fractures.",
+  "description": "Splits the screen into normal and glitched-negative dimensions with a spring-weighted mouse seam and click-triggered fractures. Where the seam has just swept, a sliver of the old dimension lingers and lets go, and a fast-dragged seam tears its lip wider and brighter.",
   "features": [
     "mouse-driven",
     "glitch",
     "upgraded-rgba",
     "audio-reactive",
     "click-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "params": [
     {
