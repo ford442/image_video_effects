@@ -7,9 +7,11 @@
 //  Created: 2026-05-23
 //  By: Claude Sonnet 4.6 (swarm optimization pass 2026-05-31)
 //  upgraded-rgba
-//  Upgraded: 2026-10-28
-//  Ideas: coherence-steered tensor noise; depth-edge-aware detail restoration
-//  A packing: raw positive/negative eigenvalues, warp magnitude, validity
+//  Upgraded: 2026-10-28, 2026-12-07
+//  Ideas: coherence-steered tensor noise; depth-edge-aware detail restoration; viscoplastic creep (released dents
+//         creep back over a few frames, C read of the stored warp field); craze whitening (tensile micro-cracks)
+//  A packing: raw warp field (warp.x, warp.y, |warp|, validity 1) — read back from C by the creep (HEAD stored the
+//         eigenvalues here, which nothing read)
 // ═══════════════════════════════════════════════════════════════════
 //  CHUNK: IGN dither (Interleaved Gradient Noise, added 2026-05-31)
 #include "_prelude.wgsl"
@@ -276,7 +278,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let normalFlow = vec2<f32>(dX, dY) * strainScale * 3.0 * sinT; // reuse sinT (t*0.2 is close enough at low freq)
     let rDisp = rippleDisp(uv, t, u32(u.config.y), lodFactor);
 
-    let totalWarp = tensorWarp + normalFlow + rDisp;
+    let targetWarp = tensorWarp + normalFlow + rDisp;
+
+    // ── Idea 3 (2026-12-07): viscoplastic creep (THE READ) ───────────────
+    // Clay does not spring back: when the strain field releases (the flow noise easing, a bass pulse
+    // ending, a click ripple passing on), the dent creeps back over a few frames instead of snapping.
+    // A holds the warp field the photo was sampled with, so C is last frame's warp (field space, never
+    // colour). History counts only if it is self-consistent — validity 1 and |C.xy| == C.z — so a zero
+    // C or another effect's picture is ignored. Loading follows the target at once; only the part of the
+    // old dent LARGER than now is held, 0.9 per frame toward the target (bounded, converges). A still
+    // photo with still depth has a constant target, so it is unchanged.
+    let cMax = vec2<i32>(res) - vec2<i32>(1);
+    let prevF = textureLoad(dataTextureC, clamp(vec2<i32>(gid.xy), vec2<i32>(0), cMax), 0);
+    let prevLen = length(prevF.xy);
+    let selfConsistent = (1.0 - step(1e-3, abs(prevF.w - 1.0))) * (1.0 - step(1e-4, abs(prevF.z - prevLen)))
+        * (1.0 - step(0.25, prevLen));
+    let creepK = 0.9 * selfConsistent * smoothstep(0.0, 0.002, prevLen - length(targetWarp));
+    let totalWarp = mix(targetWarp, prevF.xy, creepK);
     let warpedUV  = clamp(uv + totalWarp, vec2<f32>(0.0), vec2<f32>(1.0));
 
     let warpMag = length(totalWarp);
@@ -317,6 +335,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var finalResult = mix(result, colFBM.rgb, fbmBlend);
     finalResult = mix(finalResult, finalResult + lap * 1.5, edgeMask * safeDetail * 0.5);
     finalResult = finalResult * NdotL + sColor * clamp(sBlend, 0.0, 0.15);
+
+    // ── Idea 4 (2026-12-07): craze whitening ─────────────────────────────
+    // Glassy polymers under tension craze before they crack: fine pale micro-cracks open perpendicular
+    // to the principal tensile direction (they run along vec_neg and stack along vec_pos), broken into
+    // short dashes. Only where the tensor is tensile and coherent; Strain Scale opens them further.
+    // The stress zone of a sculpted relief is wider than one texel: the tensor is re-taken at a 6-texel
+    // baseline (5 depth taps) so crazes fill the band around a ridge, not a 1-px line.
+    let cs = tx * 6.0;
+    let cR = sampleDepth(uv + vec2<f32>(cs.x, 0.0));
+    let cL = sampleDepth(uv - vec2<f32>(cs.x, 0.0));
+    let cU = sampleDepth(uv + vec2<f32>(0.0, cs.y));
+    let cD = sampleDepth(uv - vec2<f32>(0.0, cs.y));
+    let cRU = sampleDepth(uv + cs);
+    let craze = tensorEigen(cR - 2.0 * h + cL, (cRU - cR - cU + h) * 0.5, cU - 2.0 * h + cD);
+    let tensileK = smoothstep(0.01, 0.06, craze.lam_pos * (0.6 + u.zoom_params.x));
+    if (tensileK > 0.001) {
+        let pxp = vec2<f32>(gid.xy);
+        let across = dot(pxp, craze.vec_pos) / 4.0;
+        let along = dot(pxp, craze.vec_neg);
+        let crack = 1.0 - smoothstep(0.08, 0.22, abs(fract(across) - 0.5));
+        let dash = smoothstep(0.4, 0.6, vnoise(vec2<f32>(along * 0.15, floor(across) * 3.7)));
+        finalResult = mix(finalResult, vec3<f32>(0.93, 0.94, 0.96), crack * dash * tensileK * 0.5);
+    }
     finalResult = clamp(finalResult, vec3<f32>(0.0), vec3<f32>(1.0));
 
     // IGN dither to suppress banding in shadow/edge compression zones
@@ -328,6 +369,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let finalAlpha = mix(colCenter.a, 1.0, effectIntensity * 0.7);
 
     textureStore(writeTexture, gid.xy, vec4<f32>(dithered, finalAlpha));
-    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(eigen.lam_pos, eigen.lam_neg, warpMag, 1.0));
+    textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(totalWarp, warpMag, 1.0));
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(h, 0.0, 0.0, 1.0));
 }

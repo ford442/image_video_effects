@@ -2,7 +2,7 @@
   "id": "tensor-flow-sculpting",
   "name": "Tensor Flow Sculpting",
   "url": "shaders/tensor-flow-sculpting.wgsl",
-  "description": "Depth is treated as a 4-D strain tensor that warps and sculpts the image like clay \u2014 bulk regions bend dramatically while high-frequency edge details stay crisp.",
+  "description": "Depth is treated as a 4-D strain tensor that warps and sculpts the image like clay \u2014 bulk regions bend dramatically while high-frequency edge details stay crisp. Where the relief lets go, the sculpted surface creeps back slowly instead of snapping, and white crazes open across the most stretched rings.",
   "tags": [
     "depth",
     "tensor",
@@ -19,7 +19,8 @@
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

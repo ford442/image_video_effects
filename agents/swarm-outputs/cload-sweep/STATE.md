@@ -46,8 +46,8 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 | gen-quantum-resonance-lattice.wgsl | f1 | fork done (spontaneous-emission flashes; radiative-decay afterglow) — CHECK brightness (+0.04 meanL, T600 +0.06) + re-time |
 | hyb-chromatic-circuit.wgsl | f2 | fork done (RC discharge tail, charge in A.a<0; thermal-relief spokes) — awaiting coord review |
 | gen-chrono-kinetic-fractal-engine.wgsl | f2 | fork done (pallet-strike afterglow, heat in A.a<0; perlage) — awaiting coord review; HEAD flat-pink camera-in-geometry at t≈3.9 (open call) |
-| tensor-flow-sculpting.wgsl | f3 | forked |
-| spec-quaternion-julia.wgsl | f3 | forked |
+| tensor-flow-sculpting.wgsl | f3 | fork done (viscoplastic creep, warp field in A; craze whitening) — read weak on stills (video-visible); TIMING borderline 1.22–1.33: re-time/trim |
+| spec-quaternion-julia.wgsl | f3 | fork done (chronophotographic slice echo, A.a band [-5,-4] = koch band; 4D contour lines) — read weak |
 | crystal-illuminator.wgsl | f4 | forked |
 | gen-sentient-holographic-neuro-lace-matrix.wgsl | f4 | forked |
 | cosmic-web-structure.wgsl | f5 | forked |
