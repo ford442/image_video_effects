@@ -3,9 +3,11 @@
 //  Category: retro-glitch
 //  Features: mouse-focus, screen-rotation, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-09, 2026-11-02
-//  Ideas: highlight skip (newsprint shine); overprint gain on plate overlap; Murray-Davies midtone gain; black trap under the K plate
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-09, 2026-11-02, 2026-12-07
+//  Ideas: highlight skip (newsprint shine); overprint gain on plate overlap; Murray-Davies midtone gain; black trap under the K plate; wet-ink ghosting; plate hickeys
+//  A packing: state — r = held ink coverage (1 - luminance of the inked sheet, before grain), g = b = 0,
+//             a = -189 - 0.99*fract(t/8) (band (-190,-189] tag + clock). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGBA (alpha = coverage mix, as before).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -138,6 +140,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let isMono = select(0.0, 1.0, u.zoom_params.z < 0.5);
     var outColor = mix(cmykColor, monoColor, isMono);
 
+    // ── Idea 6: plate hickeys — dust on the plate prints a solid ink speck inside a clean white doughnut, fixed on the
+    // plate (screen space), sparse.
+    let hp = uv * vec2<f32>(aspect, 1.0) * 22.0;
+    let hCell = floor(hp);
+    if (paperHash(hCell + vec2<f32>(7.3, 1.9)) > 0.975) {
+        let hCtr = hCell + 0.5 + (vec2<f32>(paperHash(hCell + 3.1), paperHash(hCell + 5.7)) - 0.5) * 0.5;
+        let hr = length(hp - hCtr);
+        let speck = 1.0 - smoothstep(0.05, 0.07, hr);
+        let ring = smoothstep(0.06, 0.08, hr) * (1.0 - smoothstep(0.17, 0.21, hr));
+        outColor = mix(outColor, vec3<f32>(1.0), ring);
+        outColor = mix(outColor, vec3<f32>(0.06, 0.06, 0.08), speck);
+    }
+
+    // ── Idea 5: wet-ink ghosting — the blanket still carries wet ink from the last impression, so when the screen
+    // re-lays (focus lens rescales the dots, bass turns the screen) the old dots print a faint fading phantom. C holds
+    // only the held ink coverage (state); only the deficit (held - now) is drawn, after ACES, on writeTexture.
+    let inkNow = clamp(1.0 - luminance(outColor), 0.0, 1.0);
+    let prevS = textureLoad(dataTextureC, coords, 0);
+    let clock = fract(time / 8.0) * 8.0;
+    let inBand = prevS.a <= -189.0 && prevS.a > -190.0;
+    let prevClock = clamp(-189.0 - prevS.a, 0.0, 0.99) / 0.99 * 8.0;
+    let dtS = fract((clock - prevClock) / 8.0) * 8.0;
+    let heldPrev = select(0.0, clamp(prevS.r, 0.0, 1.0) * exp(-dtS / 0.15), inBand && dtS <= 0.5);
+    let heldInk = max(inkNow, heldPrev);
+    let ghost = clamp(heldInk - inkNow, 0.0, 1.0) * 0.22;
+
     // Paper fibre grain — multiplies the ink so the white paper shows its texture
     // and ink density varies slightly across the sheet (cheap-stock authenticity).
     let grain = paperGrain(uv);
@@ -146,10 +174,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let coverage = 1.0 - luminance(outColor);
     let srcA = textureSampleLevel(readTexture, u_sampler, uv, 0.0).a;
     let alpha = clamp(coverage * 0.85 + focus * 0.15 + srcA * 0.08 + 0.05, 0.0, 1.0);
-    let finalColor = vec4<f32>(acesToneMap(outColor), alpha);
+    let finalColor = vec4<f32>(acesToneMap(outColor) * (1.0 - ghost), alpha);
 
     textureStore(writeTexture, coords, finalColor);
-    textureStore(dataTextureA, global_id.xy, finalColor);
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(heldInk, 0.0, 0.0, -189.0 - 0.99 * (clock / 8.0)));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
