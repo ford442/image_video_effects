@@ -210,10 +210,12 @@
     "id": "biomimetic-scales",
     "name": "Biomimetic Scales",
     "url": "shaders/biomimetic-scales.wgsl",
+    "description": "Scales the pointer lifts settle back slowly instead of dropping at once, and one row along the flank carries the dark pores of a lateral line.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -2940,7 +2942,7 @@
     "id": "fiber-optic-weave",
     "name": "Fiber Optic Weave",
     "url": "shaders/fiber-optic-weave.wgsl",
-    "description": "Deconstructs the image into glowing optical fibers with weighted mouse plucks, click-launched pulses, and per-fiber audio voices.",
+    "description": "Deconstructs the image into glowing optical fibers with weighted mouse plucks, click-launched pulses, and per-fiber audio voices. Fibres the pointer lets go of keep vibrating and ring down like released strings, leaking a little orange light at the bends.",
     "params": [
       {
         "id": "density",
@@ -2976,7 +2978,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -5066,7 +5069,7 @@
     "name": "Knitted Fabric",
     "category": "interactive-mouse",
     "url": "shaders/knitted-fabric.wgsl",
-    "description": "Knitted wool with two-ply yarn and heather. Odd courses are purl, fibres lint into the gaps, and the pointer pulls stitches open onto the backing. Yarn is shaded as a round tube with a fibre sheen, and each loop casts a soft shadow onto the stitch behind it.",
+    "description": "Knitted wool with two-ply yarn and heather. Odd courses are purl, fibres lint into the gaps, and the pointer pulls stitches open onto the backing. Yarn is shaded as a round tube with a fibre sheen, and each loop casts a soft shadow onto the stitch behind it. The wool bags out under the pull and recovers slowly, so the opened stitches linger behind the pointer, and the hand-spun yarn thickens and thins from stitch to stitch.",
     "params": [
       {
         "id": "scale",
@@ -5103,7 +5106,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "woven",
@@ -9433,7 +9437,7 @@
     "id": "quantized-ripples",
     "name": "Haptic Ripple Field",
     "url": "shaders/quantized-ripples.wgsl",
-    "description": "Piezo-inspired ripple interference field with velocity-sensitive impulse strength, blended damping models, rough touch-texture modulation, and quantized color bands. Ring crests are cel-lit in five bands and each tap presses a flat dimple into the surface.",
+    "description": "Piezo-inspired ripple interference field with velocity-sensitive impulse strength, blended damping models, rough touch-texture modulation, and quantized color bands. Ring crests are cel-lit in five bands and each tap presses a flat dimple into the surface. Surface a crest has just crossed stays wet for a moment, darker with a faint glint, and dries back to the photo.",
     "params": [
       {
         "id": "stiffness",
@@ -9469,7 +9473,8 @@
       "depth-aware",
       "haptic-response",
       "multi-touch-interference",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -9805,14 +9810,15 @@
     "id": "radial-hex-lens",
     "name": "Radial Hex Lens",
     "url": "shaders/radial-hex-lens.wgsl",
-    "description": "Interactive compound-eye lens: inside the radial magnifier every hex cell is a tiny domed lens with its own magnified, slightly parallaxed view, lit from the cursor side. Cells aligned with the cursor go dark (pseudopupil) and the fringing cells glint with a hashed gold/green tapetum eyeshine. FBM warp, hex bokeh, depth-aware fog and semantic alpha.",
+    "description": "Interactive compound-eye lens: inside the radial magnifier every hex cell is a tiny domed lens with its own magnified, slightly parallaxed view, lit from the cursor side. Cells aligned with the cursor go dark (pseudopupil) and the fringing cells glint with a hashed gold/green tapetum eyeshine. FBM warp, hex bokeh, depth-aware fog and semantic alpha. The facets adapt to light like real photoreceptors, so cells flare or dim for a moment when the view under them changes, and the dome rims carry a faint thin-film iridescence.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
       "hex-bokeh",
       "pseudopupil",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "workgroup_size": [
       16,
@@ -10587,7 +10593,7 @@
     "id": "scan-slice",
     "name": "Scan Slice",
     "url": "shaders/scan-slice.wgsl",
-    "description": "A spring-weighted mouse selects a bank of vertical slices; click stamps add temporary slices while independent audio bins color their chromatic edges.",
+    "description": "A spring-weighted mouse selects a bank of vertical slices; click stamps add temporary slices while independent audio bins color their chromatic edges. The scanner lamp's bright line leaves a brief cyan phosphor wake where a slice has just moved on, and each recorded slice carries the faint horizontal streaks of its line sensor.",
     "params": [
       {
         "id": "width",
@@ -10623,7 +10629,8 @@
       "audio-reactive",
       "upgraded-rgba",
       "click-reactive",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",

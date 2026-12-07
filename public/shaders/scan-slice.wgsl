@@ -4,9 +4,10 @@
 //  Features: multi-slice, hyperbolic-decay, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-05-23
-//  Upgraded: 2026-05-23, 2026-11-09
-//  Ideas: slit-scan stretch (content pulled toward the winning slice's centre column); per-channel slit aperture (R/B slice masks shifted by Aberration → coloured edge fringe)
-//  A packing: display RGBA (HEAD's)
+//  Upgraded: 2026-05-23, 2026-11-09, 2026-12-07
+//  Ideas: slit-scan stretch (content pulled toward the winning slice's centre column); per-channel slit aperture (R/B slice masks shifted by Aberration → coloured edge fringe); scan-lamp wake (C read: held lamp line, real-time decay); line-sensor fixed-pattern streaks
+//  A packing: state — r = held lamp line (pow(maxBand, 8)), g = frame clock (time mod 8 s), b = 0, a = tag -130.5 (band (-131,-130]);
+//             C = previous frame's A (read per texel). writeTexture keeps ACES display + HEAD's alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -144,6 +145,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let palettePhase = fract(bestIndex * 0.15 + 0.5 + time * 0.05);
     let palette = 0.55 + 0.45 * cos(2.0 * PI * (palettePhase + vec3<f32>(0.0, 0.33, 0.67)));
     var sliceCol = vec3<f32>(r, g, b);
+
+    // ── Idea 4: line-sensor fixed-pattern streaks ──
+    // A slit camera records each row with the SAME sensor pixel for the whole
+    // exposure, so that pixel's gain mismatch (PRNU) is drawn out into a
+    // horizontal streak across the recorded slice. Fixed pattern per row, only
+    // inside the slice (the background is the live picture, not a recording).
+    let rowHash = fract(sin(f32(global_id.y) * 91.3458 + 47.123) * 43758.5453);
+    sliceCol = sliceCol * (1.0 + 0.07 * (rowHash - 0.5) * 2.0 * smoothstep(0.0, 0.3, maxBand));
     sliceCol = mix(sliceCol, sliceCol * (0.6 + palette * (0.7 + sliceVoice * 0.2)), maxBand * 0.3);
     let edge = pow(maxBand, 8.0);
     sliceCol = sliceCol + vec3<f32>(0.4, 0.7, 1.0) * edge * (0.6 + mids * 0.12 + treble * 0.18 + clickGlow * 0.2);
@@ -171,8 +180,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let luma = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(0.5 + maxBand * 0.4 + luma * 0.2, 0.0, 1.0);
 
-    textureStore(writeTexture, coord, vec4<f32>(acesToneMap(finalColor), alpha));
-    textureStore(dataTextureA, global_id.xy, vec4<f32>(finalColor, alpha));
+    // ── Idea 3: scan-lamp wake (dataTextureC) ──
+    // The slit is lit by a cold-cathode lamp whose phosphor does not go dark the
+    // instant the bar moves on. A holds the lamp line (HEAD's `edge`, the
+    // bright line at each slit's centre) with a real-time decay; where the line
+    // has just left, the deficit (held − now) glows as the lamp's cyan, after
+    // ACES, on the display only. History counts
+    // only if C carries this shader's tag and is ≤ 0.5 s old: a zero C or
+    // another effect's picture is ignored (no fade-in, no latch).
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    let clock = time - 8.0 * floor(time / 8.0);
+    let dtC = fract((clock - prevC.g) / 8.0) * 8.0;
+    let ownC = prevC.a <= -130.0 && prevC.a > -131.0 && dtC <= 0.5;
+    let decay = exp(-dtC / 0.4);
+    let held = select(edge, max(edge, clamp(prevC.r, 0.0, 1.0) * decay), ownC);
+    let lampWake = max(held - edge, 0.0);
+    var display = acesToneMap(finalColor);
+    display = display + vec3<f32>(0.4, 0.7, 1.0) * lampWake * (0.36 + treble * 0.08);
+    display = clamp(display, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(display, alpha));
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(held, clock, 0.0, -130.5));
 
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, sampleUV, 0.0).r;
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));

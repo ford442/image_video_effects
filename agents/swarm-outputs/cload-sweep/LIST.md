@@ -160,27 +160,27 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 152 | mouse-voronoi-mosaic.wgsl | 191 | interactive-mouse | 7 | merged | #1796 |
 | 153 | dimension-slicer-guided.wgsl | 191 | advanced-hybrid | 7 | merged | #1796 |
 | 154 | lenticular-holographic-shift.wgsl | 190 | image | 7 | merged | #1796 |
-| 155 | breathing-kaleidoscope-morph.wgsl | 189 | advanced-hybrid | 8 | PR open | #1798 |
-| 156 | radial-hex-lens.wgsl | 187 | interactive-mouse | 8 | PR open | #1798 |
-| 157 | gravity-well-em.wgsl | 187 | advanced-hybrid | 8 | PR open | #1798 |
+| 155 | breathing-kaleidoscope-morph.wgsl | 189 | advanced-hybrid | 8 | merged | #1798 |
+| 156 | radial-hex-lens.wgsl | 187 | interactive-mouse | 8 | merged | #1798 |
+| 157 | gravity-well-em.wgsl | 187 | advanced-hybrid | 8 | merged | #1798 |
 | 158 | murmuration-flock.wgsl | 186 | simulation | — | excluded — intermediate pass: graph node 1/2 of murmuration (render node reads dataC) | |
-| 159 | chrono-luma-slit-scan.wgsl | 185 | post-processing | 8 | PR open | #1798 |
-| 160 | quantized-ripples.wgsl | 184 | interactive-mouse | 8 | PR open | #1798 |
-| 161 | fiber-optic-weave.wgsl | 181 | interactive-mouse | 8 | PR open | #1798 |
-| 162 | scan-slice.wgsl | 179 | interactive-mouse | 8 | PR open | #1798 |
-| 163 | steampunk-gear-lens.wgsl | 178 | image | 8 | PR open | #1798 |
-| 164 | pixel-stretch-interactive.wgsl | 178 | image | 8 | PR open | #1798 |
-| 165 | speed-lines-focus.wgsl | 177 | artistic | 8 | PR open | #1798 |
-| 166 | knitted-fabric.wgsl | 177 | interactive-mouse | 8 | PR open | #1798 |
-| 167 | interactive-rgb-split.wgsl | 177 | distortion | 8 | PR open | #1798 |
-| 168 | rainbow-cloud.wgsl | 176 | artistic | 8 | PR open | #1798 |
-| 169 | hybrid-chromatic-liquid.wgsl | 175 | hybrid | 8 | PR open | #1798 |
-| 170 | gravity-well.wgsl | 175 | distortion | 8 | PR open | #1798 |
-| 171 | chromatic-swirl.wgsl | 175 | distortion | 8 | PR open | #1798 |
-| 172 | cyber-halftone-scanner.wgsl | 174 | image | 8 | PR open | #1798 |
-| 173 | biomimetic-scales.wgsl | 174 | interactive-mouse | 8 | PR open | #1798 |
-| 174 | neon-contour-interactive.wgsl | 173 | artistic | 8 | PR open | #1798 |
-| 175 | gen-harmonic-ferrofluid-kinetics.wgsl | 173 | generative | 8 | PR open | #1798 |
+| 159 | chrono-luma-slit-scan.wgsl | 185 | post-processing | 8 | merged | #1798 |
+| 160 | quantized-ripples.wgsl | 184 | interactive-mouse | 8 | merged | #1798 |
+| 161 | fiber-optic-weave.wgsl | 181 | interactive-mouse | 8 | merged | #1798 |
+| 162 | scan-slice.wgsl | 179 | interactive-mouse | 8 | merged | #1798 |
+| 163 | steampunk-gear-lens.wgsl | 178 | image | 8 | merged | #1798 |
+| 164 | pixel-stretch-interactive.wgsl | 178 | image | 8 | merged | #1798 |
+| 165 | speed-lines-focus.wgsl | 177 | artistic | 8 | merged | #1798 |
+| 166 | knitted-fabric.wgsl | 177 | interactive-mouse | 8 | merged | #1798 |
+| 167 | interactive-rgb-split.wgsl | 177 | distortion | 8 | merged | #1798 |
+| 168 | rainbow-cloud.wgsl | 176 | artistic | 8 | merged | #1798 |
+| 169 | hybrid-chromatic-liquid.wgsl | 175 | hybrid | 8 | merged | #1798 |
+| 170 | gravity-well.wgsl | 175 | distortion | 8 | merged | #1798 |
+| 171 | chromatic-swirl.wgsl | 175 | distortion | 8 | merged | #1798 |
+| 172 | cyber-halftone-scanner.wgsl | 174 | image | 8 | merged | #1798 |
+| 173 | biomimetic-scales.wgsl | 174 | interactive-mouse | 8 | merged | #1798 |
+| 174 | neon-contour-interactive.wgsl | 173 | artistic | 8 | merged | #1798 |
+| 175 | gen-harmonic-ferrofluid-kinetics.wgsl | 173 | generative | 8 | merged | #1798 |
 | 176 | spectral-rain.wgsl | 172 | visual-effects | 9 | in progress | |
 | 177 | mouse-julia-morph.wgsl | 172 | interactive-mouse | 9 | in progress | |
 | 178 | hex-mosaic.wgsl | 172 | interactive-mouse | 9 | in progress | |

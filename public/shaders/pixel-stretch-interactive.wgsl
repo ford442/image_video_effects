@@ -3,9 +3,11 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, anisotropic-stretch, depth-aware, upgraded-rgba, semantic-alpha
 //  Complexity: High
-//  Upgraded: 2026-10-06, 2026-11-01
-//  Ideas: coherence tear length; luma-sorted streak; Cauchy channel scale (§12.2F); coherence gutter
-//  A packing: ACES display RGBA (C is not read)
+//  Upgraded: 2026-10-06, 2026-11-01, 2026-12-07
+//  Ideas: coherence tear length; luma-sorted streak; Cauchy channel scale (§12.2F); coherence gutter; tear inertia; streak grain
+//  A packing: STATE (rg = held stretch direction; b = clock, time mod 8 s; a = tag -132.5, band
+//              (-133,-132]). C = last frame's A, read per texel. writeTexture keeps ACES display RGB
+//              + semantic alpha.
 //  History: created 2026-05-17 (pixel-stretch + structure-tensor + aces chunks); upgraded 2026-05-31
 // ═══════════════════════════════════════════════════════════════════
 
@@ -67,6 +69,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let chromaScale = u.zoom_params.w;
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
+
+  // History (state, not colour): valid only if this shader wrote it (tag band) within 0.5 s.
+  let prevC = textureLoad(dataTextureC, coord, 0);
+  let clock = time - floor(time / 8.0) * 8.0;
+  let dtH = fract((clock - prevC.b) / 8.0) * 8.0;
+  let histOk = prevC.a > -133.0 && prevC.a <= -132.0 && dtH <= 0.5;
   let depthFactor = mix(0.35, 1.0, depth);
 
   // Structure tensor for edge-directed anisotropic stretch
@@ -104,7 +112,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // FIX: eigenvectors are sign-free; fold edgeDir into mouseDir's half-plane so the mix cannot cancel.
   edgeDir = edgeDir * select(1.0, -1.0, dot(edgeDir, mouseDir) < 0.0);
   let dirMix = mix(mouseDir, edgeDir, 0.55);
-  let stretchDir = dirMix / max(length(dirMix), 1e-4);
+  let stretchDirNow = dirMix / max(length(dirMix), 1e-4);
+  // ── Idea 5: tear inertia ───────────────────────────────────────
+  // A pulled streak has mass: when the pointer swings, the tear axis
+  // follows it in real time (τ 0.2 s) instead of jumping, so streaks
+  // sweep round like stretched taffy. A still pointer converges to HEAD.
+  var stretchDir = stretchDirNow;
+  if (histOk) {
+    let lagDir = mix(stretchDirNow, prevC.rg, exp(-dtH / 0.2));
+    let lagLen = length(lagDir);
+    if (lagLen > 0.2) { stretchDir = lagDir / lagLen; }
+  }
 
   // Idea 1: coherent structure tears long streaks, isotropic texture only a quarter as far.
   let tearReach = mix(0.25, 1.0, coherence);
@@ -165,8 +183,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ACES tone mapping
   color = aces(max(color, vec3(0.0)) * 1.15);
 
+
   // Film grain
-  let grain = (hash12(uv * resolution + fract(time * 0.7)) - 0.5) * grainStr;
+  let grainIso = hash12(uv * resolution + fract(time * 0.7)) - 0.5;
+  // ── Idea 6: streak grain ───────────────────────────────────────
+  // Grain on a torn streak is dragged with it: where the tear is long the
+  // grain cells stretch ~6 px along the tear axis (1 px across), so the
+  // emulsion reads as pulled fibres that swing with the tear.
+  let gp = uv * resolution;
+  let gCell = vec2(floor(dot(gp, stretchDir) / 6.0), floor(dot(gp, vec2(-stretchDir.y, stretchDir.x))));
+  let grainStreak = hash12(gCell * 0.731 + vec2(fract(time * 0.7) * 17.0, 3.1)) - 0.5;
+  let streakW = clamp(stretchAmt * 12.0, 0.0, 1.0);
+  let grain = mix(grainIso, grainStreak, streakW) * grainStr;
   color = clamp(color + grain, vec3(0.0), vec3(1.0));
 
   // Semantic alpha: full coverage, nudged up where a streak is actively tearing.
@@ -174,5 +202,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, coord, vec4(color, alpha));
   textureStore(writeDepthTexture, coord, vec4(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4(color, alpha));
+  textureStore(dataTextureA, coord, vec4(stretchDir, clock, -132.5));
 }

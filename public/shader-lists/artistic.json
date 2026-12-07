@@ -3252,13 +3252,14 @@
     "id": "neon-contour-interactive",
     "name": "Neon Contour",
     "url": "shaders/neon-contour-interactive.wgsl",
-    "description": "Interactive edge detection with neon glow responsive to mouse proximity.",
+    "description": "Interactive edge detection with neon glow responsive to mouse proximity. A tube that dims keeps a brief, redder de-ionization afterglow, and contours just under the strike threshold show as faint unlit glass.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "audio-driven",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {
@@ -4343,14 +4344,15 @@
     "name": "Rainbow Cloud",
     "category": "artistic",
     "url": "shaders/rainbow-cloud.wgsl",
-    "description": "Ray-marched volumetric clouds with 3D Perlin noise density, Mie scattering, iridescent nacreous colors, HDR god rays through cloud gaps, ACES tone mapping, and atmospheric perspective. Bass drives cloud turbulence, mouse scatters cloud particles, depth controls density layering.",
+    "description": "Ray-marched volumetric clouds with 3D Perlin noise density, Mie scattering, iridescent nacreous colors, HDR god rays through cloud gaps, ACES tone mapping, and atmospheric perspective. Bass drives cloud turbulence, mouse scatters cloud particles, depth controls density layering. Where the pointer has passed, the veil is left with a clear fallstreak channel that re-condenses over a moment, with faint virga streaks hanging in the freshest part.",
     "features": [
       "mouse-driven",
       "audio-reactive",
       "volumetric-cloud",
       "mie-scattering",
       "upgraded-rgba",
-      "atmospheric"
+      "atmospheric",
+      "temporal"
     ],
     "tags": [
       "rainbow",
@@ -4976,7 +4978,7 @@
     "id": "speed-lines-focus",
     "name": "Speed Lines Focus",
     "url": "shaders/speed-lines-focus.wgsl",
-    "description": "Applies a radial zoom blur and manga-style speed lines focused on the mouse.",
+    "description": "Applies a radial zoom blur and manga-style speed lines focused on the mouse. The focus now really springs after the cursor, and while it is still catching up the blur and speed lines surge like a whip-pan, over a manga screentone ground.",
     "params": [
       {
         "name": "Blur Strength",
@@ -5010,7 +5012,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",

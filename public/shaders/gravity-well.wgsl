@@ -4,9 +4,9 @@
 //  Features: upgraded-rgba, depth-aware, audio-reactive, mouse-driven, photon-sphere, relativistic-doppler
 //  Complexity: Very High
 //  Scientific: Schwarzschild-like radial lensing with photon-sphere rings, gravitational redshift, and Doppler-bright accretion flow.
-//  Upgraded: 2026-10-26 (prev 2026-09-21)
-//  Ideas: lensed far-side disk halo over the shadow; Keplerian shear streaks (Ω ∝ r^-1.5); ISCO lip; chromatic deflection
-//  A packing: lensing fields (deflection/3, rings, diskMask, shadow); C unread; ACES on display only
+//  Upgraded: 2026-10-26 (prev 2026-09-21), 2026-12-07
+//  Ideas: lensed far-side disk halo over the shadow; Keplerian shear streaks (Ω ∝ r^-1.5); ISCO lip; chromatic deflection; orbital hot-spot afterglow; photon-ring ring-down
+//  A packing: state (held disk heat in display units, clock = time mod 8 s, held bass, tag -138.5); C read; ACES on display only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -169,7 +169,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let finalAlpha = clamp(max(background.a, diskMask * 0.55 + einsteinRing * 0.35 + haloBand * haloArc * 0.3 + shadow), 0.0, 1.0);
   let outDepth = clamp(backgroundDepth * (1.0 - shadow) + shadow, 0.0, 1.0);
 
-  textureStore(writeTexture, coord, vec4<f32>(acesFilm(max(finalColor, vec3<f32>(0.0))), finalAlpha));
-  textureStore(dataTextureA, coord, vec4<f32>(deflection / 3.0, einsteinRing + photonRing, diskMask, shadow));
+  var display = acesFilm(max(finalColor, vec3<f32>(0.0)));
+
+  // ── Idea 5: orbital hot-spot afterglow — the Keplerian streaks are hot spots; the gas they
+  // leave behind cools instead of vanishing. A holds the disk heat (display units) and a frame
+  // clock; history counts only with our tag and a real-time gap ≤ 0.5 s, so a foreign or stale
+  // C reads as zero. Only the deficit (held − now) is drawn, after ACES, as cooler 2600 K glow.
+  let prev = textureLoad(dataTextureC, coord, 0);
+  let clock = u.config.x - floor(u.config.x / 8.0) * 8.0;
+  let dt = fract((clock - prev.g) / 8.0) * 8.0;
+  let valid = prev.a > -139.0 && prev.a <= -138.0 && dt <= 0.5;
+  // Only the hot part of the emission (L above 0.35) is held, so faint outer disk light leaves no haze.
+  let heatNow = 1.0 - exp(-max(dot(diskEmission + haloEmission, vec3<f32>(0.2126, 0.7152, 0.0722)) - 0.35, 0.0));
+  let heatPrev = select(0.0, clamp(prev.r, 0.0, 1.0), valid);
+  let heatHeld = max(heatNow, heatPrev * exp(-dt / 0.3));
+  let cooling = (heatHeld - heatNow) * (1.0 - shadow);
+  display += vec3<f32>(1.0000, 0.6391, 0.3098) * cooling * 0.5; // blackbodyRGB(2600 K)
+
+  // ── Idea 6: photon-ring ring-down — light trapped near the photon sphere leaks out late, so
+  // after a bass flare the ring stays lit and decays (held bass, τ 0.5 s; every texel computes
+  // the same value). Beat-driven: steady bass gives no ring-down.
+  let bassPrev = select(0.0, clamp(prev.b, 0.0, 1.0), valid);
+  let bassHeld = max(bass, bassPrev * exp(-dt / 0.5));
+  display += vec3<f32>(0.7787, 0.8476, 1.0000) * photonRing * (bassHeld - bass) * 0.6 * (1.0 - shadow); // blackbodyRGB(10500 K)
+
+  textureStore(writeTexture, coord, vec4<f32>(clamp(display, vec3<f32>(0.0), vec3<f32>(1.0)), finalAlpha));
+  textureStore(dataTextureA, coord, vec4<f32>(heatHeld, clock, bassHeld, -138.5));
   textureStore(writeDepthTexture, coord, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
 }

@@ -3,9 +3,10 @@
 //  Category: distortion
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-08, 2026-11-20
-//  Ideas: wavelength-scaled R/G/B split along the existing offset; lateral vs longitudinal mix; Brown–Conrady radial growth of the lateral split (§12.2B); per-channel spectral band smear
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-11-20, 2026-12-07
+//  Ideas: wavelength-scaled R/G/B split along the existing offset; lateral vs longitudinal mix; Brown–Conrady radial growth of the lateral split (§12.2B); per-channel spectral band smear; lens-element inertia (optical axis trails the pointer); decentred-element lateral colour
+//  A packing: STATE, uniform over the frame (rg held optical axis, b clock = time mod 8 s, a tag -135.5);
+//             C is read at texel (0,0) only. writeTexture stays ACES display RGBA.
 // ═══════════════════════════════════════════════════════════════════
 //  Mouse-localized chromatic split. Mode < 0.5 is radial (longitudinal);
 //  mode >= 0.5 is directional (lateral). Ripples perturb the field.
@@ -74,6 +75,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var mouse = u.zoom_config.yz;
   if (mouse.x < 0.0) { mouse = vec2<f32>(0.5, 0.5); }
 
+  // ── Idea 3: lens-element inertia. The pointer moves a real lens element, which has
+  // mass: the optical axis glides after it (tau 0.15 s, real time) instead of
+  // teleporting. The axis is uniform state, so ONE texel of C holds it; it is trusted
+  // only with our tag and a frame gap <= 0.5 s, otherwise it snaps to the pointer
+  // (zero / foreign C or a resize renders exactly as before).
+  let prevAx = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let clock = time - floor(time / 8.0) * 8.0;
+  let dtAx = fract((clock - prevAx.b) / 8.0) * 8.0;
+  let validAx = prevAx.a > -136.0 && prevAx.a <= -135.0 && dtAx <= 0.5
+             && all(prevAx.rg >= vec2<f32>(-0.5)) && all(prevAx.rg <= vec2<f32>(1.5));
+  let pointer = mouse;
+  mouse = select(pointer, mix(pointer, prevAx.rg, exp(-dtAx / 0.15)), validAx);
+  // ── Idea 4: decentred-element lateral colour. While the element lags, it sits off
+  // the pointer's axis by `decentre`; a decentred element adds a uniform lateral
+  // colour shift along the decentring, so a fast sweep drags a colour wake that
+  // closes as the element settles. Applied relative to green (no image shift, no
+  // repaint); zero when the pointer is still.
+  let decentreShift = (pointer - mouse) * clamp(u.zoom_params.x, 0.0, 1.0) * 0.35;
+
   let strength = u.zoom_params.x * 0.05 * (1.0 + bass * 0.3);
   let falloff = clamp(u.zoom_params.y, 0.0, 1.0);
   let mode = clamp(u.zoom_params.z, 0.0, 1.0);
@@ -138,14 +158,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let splitAxis = field * longW + lateral;
   // R / G / B keep HEAD's scales 1.15 / 0.70 / 1.35 as band centres.
   let bandW = 0.22;
+  // Idea 4: the decentring joins the split axis, with uv pulled back by green's 0.70
+  // share so green does not move: R and B shift by +0.45 / +0.65 of it.
+  let splitAxisD = splitAxis + decentreShift;
+  let uvD = uv - decentreShift * 0.70;
   let splitColor = vec3<f32>(
-    bandSample(uv, splitAxis, 1.15, bandW).r,
-    bandSample(uv, splitAxis, 0.70, bandW).g,
-    bandSample(uv, splitAxis, 1.35, bandW).b
+    bandSample(uvD, splitAxisD, 1.15, bandW).r,
+    bandSample(uvD, splitAxisD, 0.70, bandW).g,
+    bandSample(uvD, splitAxisD, 1.35, bandW).b
   );
   let displacedUV = clamp(uv + field, vec2<f32>(0.0), vec2<f32>(1.0));
   let baseColor = textureSampleLevel(readTexture, u_sampler, displacedUV, 0.0).rgb;
-  let splitMix = clamp(length(field) * 8.0, 0.0, 1.0);
+  let splitMix = clamp((length(field) + length(decentreShift)) * 8.0, 0.0, 1.0);
   let sampled = mix(baseColor, splitColor, splitMix);
 
   let displacementMagnitude = length(smoothOffset + rippleOffset);
@@ -171,7 +195,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pixel = vec2<i32>(global_id.xy);
   let outColor = vec4<f32>(vignettedColor, finalAlpha);
   textureStore(writeTexture, pixel, outColor);
-  textureStore(dataTextureA, pixel, outColor);
+  textureStore(dataTextureA, pixel, vec4<f32>(mouse, clock, -135.5));
 
   textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

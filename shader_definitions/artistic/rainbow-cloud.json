@@ -3,14 +3,15 @@
   "name": "Rainbow Cloud",
   "category": "artistic",
   "url": "shaders/rainbow-cloud.wgsl",
-  "description": "Ray-marched volumetric clouds with 3D Perlin noise density, Mie scattering, iridescent nacreous colors, HDR god rays through cloud gaps, ACES tone mapping, and atmospheric perspective. Bass drives cloud turbulence, mouse scatters cloud particles, depth controls density layering.",
+  "description": "Ray-marched volumetric clouds with 3D Perlin noise density, Mie scattering, iridescent nacreous colors, HDR god rays through cloud gaps, ACES tone mapping, and atmospheric perspective. Bass drives cloud turbulence, mouse scatters cloud particles, depth controls density layering. Where the pointer has passed, the veil is left with a clear fallstreak channel that re-condenses over a moment, with faint virga streaks hanging in the freshest part.",
   "features": [
     "mouse-driven",
     "audio-reactive",
     "volumetric-cloud",
     "mie-scattering",
     "upgraded-rgba",
-    "atmospheric"
+    "atmospheric",
+    "temporal"
   ],
   "tags": [
     "rainbow",

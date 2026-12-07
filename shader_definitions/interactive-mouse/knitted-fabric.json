@@ -3,7 +3,7 @@
   "name": "Knitted Fabric",
   "category": "interactive-mouse",
   "url": "shaders/knitted-fabric.wgsl",
-  "description": "Knitted wool with two-ply yarn and heather. Odd courses are purl, fibres lint into the gaps, and the pointer pulls stitches open onto the backing. Yarn is shaded as a round tube with a fibre sheen, and each loop casts a soft shadow onto the stitch behind it.",
+  "description": "Knitted wool with two-ply yarn and heather. Odd courses are purl, fibres lint into the gaps, and the pointer pulls stitches open onto the backing. Yarn is shaded as a round tube with a fibre sheen, and each loop casts a soft shadow onto the stitch behind it. The wool bags out under the pull and recovers slowly, so the opened stitches linger behind the pointer, and the hand-spun yarn thickens and thins from stitch to stitch.",
   "params": [
     {
       "id": "scale",
@@ -40,7 +40,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "woven",

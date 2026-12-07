@@ -6,9 +6,10 @@
 //  Complexity: Medium
 //  Phase A Upgrade Swarm
 //  Created: 2026-05-10
-//  Upgraded: 2026-08-01 (Batch 23), 2026-11-10
-//  Ideas: Brown-Conrady barrel magnification inside the gear (§12.2B); turned-brass anisotropic rim highlight
-//  A packing: display RGBA
+//  Upgraded: 2026-08-01 (Batch 23), 2026-11-10, 2026-12-07
+//  Ideas: Brown-Conrady barrel magnification inside the gear (§12.2B); turned-brass anisotropic rim highlight; tooth persistence blur (C read: held brass rim luminance, real-time decay); loupe lateral colour
+//  A packing: state — r = held brass rim luminance, g = frame clock (time mod 8 s), b = 0, a = tag -131.5
+//             (band (-132,-131]); C = previous frame's A (read per texel). writeTexture keeps ACES display + HEAD's alpha.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -129,7 +130,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv_lens = clamp(center + p_rot / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0));
 
     // Sample both inside and outside
-    let col_lens = textureSampleLevel(readTexture, u_sampler, uv_lens, 0.0);
+    var col_lens = textureSampleLevel(readTexture, u_sampler, uv_lens, 0.0);
+
+    // ── Idea 4: loupe lateral colour ─────────────────────────────────────
+    // A single-element loupe has lateral chromatic aberration: red is magnified
+    // a touch less than blue, so colour fringes grow toward the rim (∝ rho²) and
+    // vanish at the optical centre. R and B are re-sampled at the barrel position
+    // scaled by (1 ∓ 0.03 rho²) relative to G, which keeps HEAD's sample, so a
+    // neutral subject stays neutral away from edges. Only inside the gear.
+    if (mask > 0.001) {
+        let lat = 0.03 * rho * rho;
+        let pR = p_rot * (1.0 - lat);
+        let pB = p_rot * (1.0 + lat);
+        let uvR = clamp(center + pR / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0));
+        let uvB = clamp(center + pB / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0));
+        col_lens = vec4<f32>(
+            textureSampleLevel(readTexture, u_sampler, uvR, 0.0).r,
+            col_lens.g,
+            textureSampleLevel(readTexture, u_sampler, uvB, 0.0).b,
+            col_lens.a);
+    }
     let col_bg = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
 
     // Sepia Filter (applied to lens sample)
@@ -172,7 +192,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let relief = mask * 0.025 + rim * (0.08 + toothLight * 0.035) + rimFlare * 0.06;
     let depthOut = clamp(depth + relief, 0.0, 1.0);
 
-    textureStore(writeTexture, coord, vec4<f32>(acesToneMap(outColor.rgb), outColor.a));
+    // ── Idea 3: tooth persistence blur (dataTextureC) ────────────────────
+    // A spinning or dragged brass gear smears its bright teeth and rim on the
+    // eye. A holds the brass rim luminance (rim × tooth light + click flare)
+    // with a real-time decay; where the teeth have just passed, the deficit
+    // (held − now) is drawn in brass after ACES, on the display only. History
+    // counts only if C carries this shader's tag and is ≤ 0.5 s old: a zero C or
+    // another effect's picture is ignored (no fade-in, no latch).
+    let brassNow = clamp(rim * (0.35 + toothLight * 0.5) + rimFlare * 0.4, 0.0, 1.0);
+    let prevC = textureLoad(dataTextureC, coord, 0);
+    let clock = time - 8.0 * floor(time / 8.0);
+    let dtC = fract((clock - prevC.g) / 8.0) * 8.0;
+    let ownC = prevC.a <= -131.0 && prevC.a > -132.0 && dtC <= 0.5;
+    let held = select(brassNow, max(brassNow, clamp(prevC.r, 0.0, 1.0) * exp(-dtC / 0.12)), ownC);
+    let smear = max(held - brassNow, 0.0);
+    let display = clamp(acesToneMap(outColor.rgb) + vec3<f32>(0.85, 0.58, 0.26) * smear * 0.5,
+                        vec3<f32>(0.0), vec3<f32>(1.0));
+
+    textureStore(writeTexture, coord, vec4<f32>(display, outColor.a));
     textureStore(writeDepthTexture, coord, vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    textureStore(dataTextureA, coord, vec4<f32>(held, clock, 0.0, -131.5));
 }

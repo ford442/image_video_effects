@@ -2,13 +2,14 @@
   "id": "neon-contour-interactive",
   "name": "Neon Contour",
   "url": "shaders/neon-contour-interactive.wgsl",
-  "description": "Interactive edge detection with neon glow responsive to mouse proximity.",
+  "description": "Interactive edge detection with neon glow responsive to mouse proximity. A tube that dims keeps a brief, redder de-ionization afterglow, and contours just under the strike threshold show as faint unlit glass.",
   "features": [
     "mouse-driven",
     "audio-reactive",
     "audio-driven",
     "upgraded-rgba",
-    "semantic-alpha"
+    "semantic-alpha",
+    "temporal"
   ],
   "params": [
     {

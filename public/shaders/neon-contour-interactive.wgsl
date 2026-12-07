@@ -4,9 +4,9 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, semantic-alpha,
 //            edge-detection, depth-aware
 //  Complexity: Medium
-//  Upgraded: 2026-10-05, 2026-11-02
-//  Ideas: radial pulse front; starter-flicker cells; six-tube palette; electrode caps; mercury bead
-//  A packing: diagnostic (isEdge, glowStrength pre-ACES, cursor proximity, alpha)
+//  Upgraded: 2026-10-05, 2026-11-02, 2026-12-07
+//  Ideas: radial pulse front; starter-flicker cells; six-tube palette; electrode caps; mercury bead; de-ionization afterglow; unlit tube glass
+//  A packing: state (held tube display RGB, A.a = -142 - 0.99*fract(time/8): band tag + frame clock); C = last frame's A
 // ═══════════════════════════════════════════════════════════════════
 //  Sobel neon tubes on black. Hue cycles with edge strength and cursor
 //  distance; the tubes breathe on a sine pulse. Created 2026-05-30 (Copilot
@@ -166,8 +166,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
 
     // FIX: clamp then ACES on display only; A keeps the diagnostic packing.
-    let display = acesToneMap(clamp(emission, vec3<f32>(0.0), vec3<f32>(16.0)));
+    var display = acesToneMap(clamp(emission, vec3<f32>(0.0), vec3<f32>(16.0)));
+
+    // ── Idea 7: unlit tube glass ──
+    // Contours just under the strike threshold are glass tubes that did not
+    // light: a faint cool-grey line catching the room light, never on a lit tube.
+    let unlit = smoothstep(localThreshold * 0.6, localThreshold * 0.95, edge) * (1.0 - isEdge);
+    display += vec3<f32>(0.045, 0.05, 0.06) * unlit * (0.6 + 0.4 * u.zoom_params.y);
+
+    // ── Idea 6: de-ionization afterglow (reads C) ──
+    // A tube that dims (a failing starter cell, a passing pulse crest, a contour
+    // the cursor stopped striking) does not go dark at once: the gas keeps a short,
+    // redder glow. A holds the lit tube colour; it decays in real time
+    // (tau 0.12 s) and only the deficit (held - now) is added, after ACES.
+    let tubeNow = display;
+    var held = tubeNow;
+    let prev = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+    if (prev.a <= -142.0 && prev.a > -143.0) {
+        let prevClock = fract((-142.0 - prev.a) / 0.99) * 8.0;
+        let dt = fract((time - prevClock) / 8.0) * 8.0;
+        if (dt <= 0.5) {
+            held = max(tubeNow, clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * exp(-dt / 0.12));
+        }
+    }
+    let afterglow = max(held - tubeNow, vec3<f32>(0.0));
+    display = clamp(display + afterglow * vec3<f32>(0.85, 0.5, 0.32), vec3<f32>(0.0), vec3<f32>(1.0));
+
     textureStore(writeTexture, vec2<i32>(gid.xy), vec4<f32>(display, finalAlpha));
     textureStore(writeDepthTexture, gid.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, gid.xy, vec4<f32>(isEdge, glowStrength, 1.0 - smoothstep(0.0, 0.2, dist), finalAlpha));
+    let clockTag = -142.0 - 0.99 * fract(time / 8.0);
+    textureStore(dataTextureA, gid.xy, vec4<f32>(held, clockTag));
 }

@@ -1811,7 +1811,7 @@
     "id": "cyber-halftone-scanner",
     "name": "Cyber Halftone Scanner",
     "url": "shaders/cyber-halftone-scanner.wgsl",
-    "description": "CMYK-style halftone pattern with a scanning glitch line.",
+    "description": "CMYK-style halftone pattern with a scanning glitch line. The scan head keeps its charge for a moment, so hard dots and a cyan phosphor wake trail behind the sweep, and ink spreads into the paper so mid-tone dots print slightly larger.",
     "params": [
       {
         "id": "scale",
@@ -1846,7 +1846,8 @@
       "audio-reactive",
       "mouse-driven",
       "click-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -3688,7 +3689,7 @@
     "id": "pixel-stretch-interactive",
     "name": "Pixel Stretch Interactive",
     "category": "image",
-    "description": "Anisotropic pixel stretching guided by image structure tensor, with chromatic smear along edge directions, HDR bloom on highlights, ACES tone mapping, and film grain. Bass drives stretch magnitude, mouse controls direction, depth creates parallax layering.",
+    "description": "Anisotropic pixel stretching guided by image structure tensor, with chromatic smear along edge directions, HDR bloom on highlights, ACES tone mapping, and film grain. Bass drives stretch magnitude, mouse controls direction, depth creates parallax layering. Torn streaks have inertia: when the pointer swings, the tear axis follows it smoothly instead of jumping, and the film grain on a long tear is dragged into fibres along it.",
     "url": "shaders/pixel-stretch-interactive.wgsl",
     "params": [
       {
@@ -3730,7 +3731,8 @@
       "anisotropic-stretch",
       "depth-aware",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -4560,7 +4562,7 @@
     "id": "steampunk-gear-lens",
     "name": "Steampunk Gear Lens",
     "url": "shaders/steampunk-gear-lens.wgsl",
-    "description": "A rotating mechanical gear lens with sepia filter and audio-reactive rotation.",
+    "description": "A rotating mechanical gear lens with sepia filter and audio-reactive rotation. Spinning or dragged brass teeth smear into a fading blur like persistence of vision, and the loupe shows colour fringes that grow toward its rim.",
     "params": [
       {
         "id": "size",
@@ -4597,7 +4599,8 @@
       "upgraded-rgba",
       "click-reactive",
       "spring-tracking",
-      "depth-aware"
+      "depth-aware",
+      "temporal"
     ],
     "tags": [
       "filter",

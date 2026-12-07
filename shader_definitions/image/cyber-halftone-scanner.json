@@ -2,7 +2,7 @@
   "id": "cyber-halftone-scanner",
   "name": "Cyber Halftone Scanner",
   "url": "shaders/cyber-halftone-scanner.wgsl",
-  "description": "CMYK-style halftone pattern with a scanning glitch line.",
+  "description": "CMYK-style halftone pattern with a scanning glitch line. The scan head keeps its charge for a moment, so hard dots and a cyan phosphor wake trail behind the sweep, and ink spreads into the paper so mid-tone dots print slightly larger.",
   "params": [
     {
       "id": "scale",
@@ -37,7 +37,8 @@
     "audio-reactive",
     "mouse-driven",
     "click-reactive",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "tags": [
     "filter",

@@ -2,7 +2,7 @@
   "id": "fiber-optic-weave",
   "name": "Fiber Optic Weave",
   "url": "shaders/fiber-optic-weave.wgsl",
-  "description": "Deconstructs the image into glowing optical fibers with weighted mouse plucks, click-launched pulses, and per-fiber audio voices.",
+  "description": "Deconstructs the image into glowing optical fibers with weighted mouse plucks, click-launched pulses, and per-fiber audio voices. Fibres the pointer lets go of keep vibrating and ring down like released strings, leaking a little orange light at the bends.",
   "params": [
     {
       "id": "density",
@@ -38,7 +38,8 @@
     "audio-reactive",
     "upgraded-rgba",
     "click-reactive",
-    "depth-aware"
+    "depth-aware",
+    "temporal"
   ],
   "tags": [
     "filter",
