@@ -80,3 +80,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 12: f3 pair committed (velvet-vortex, posterize-neon-edges) — coordinator-checked fork report; full review pending rest.sh
 - chunk 12: f1 pair committed (neon-contour-drag, dynamic-halftone) — coordinator-checked fork report; full review pending rest.sh
 - chunk 12: f7 pair committed (hyb-iridescent-fbm-glow, tilt-shift) — coordinator-checked fork report; full review pending rest.sh
+- chunk 12: f6 pair committed (spec-blue-noise-stipple, plastic-bricks) — coordinator-checked fork report; plastic-bricks re-time; full review pending rest.sh

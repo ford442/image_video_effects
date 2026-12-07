@@ -3,9 +3,11 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-08, 2026-11-01
-//  Ideas: hollow underside tubes; injection knit-line; stud pip; parting line
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-09-08, 2026-11-01, 2026-12-07
+//  Ideas: hollow underside tubes; injection knit-line; stud pip; parting line; re-assembly lag; stud cast shadow
+//  A packing: state — r = held deconstruct (bricks knocked loose by the pointer), g = clock (time mod 8 s), b = 0,
+//             a = -215.5 (band (-216,-215] tag). C (previous A) is read at the same texel.
+//             writeTexture = ACES display RGBA (alpha = plastic gloss x depth).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -66,7 +68,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let assemblyWave = sin(time * 2.0 + bass * 4.0 + brickId.x * 0.3 + brickId.y * 0.2) * 0.5 + 0.5;
   let assemblyMask = smoothstep(0.0, 0.3, assemblyWave);
 
-  let mortar = smoothstep(0.44, 0.50, max(abs(cell.x), abs(cell.y)));
+  let mouseDist = length((uv - mouse) * vec2<f32>(aspect, 1.0));
+  let mousePush = 1.0 - smoothstep(0.0, 0.35, mouseDist);
+  // ── Idea 5: re-assembly lag — the hand knocks bricks loose; once it moves on they click back into place over ~0.3 s
+  // instead of instantly, leaving a fading trail of loosened bricks behind the pointer. Held state only, never colour:
+  // bricks still re-seating (held - now) stand slightly proud, so a seam gap opens around them and closes as they click in.
+  let deconstructNow = mousePush * 0.4;
+  let prevS = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
+  let clock = fract(time / 8.0) * 8.0;
+  let dtS = fract((clock - prevS.g) / 8.0) * 8.0;
+  let validS = prevS.a <= -215.0 && prevS.a > -216.0 && dtS > 0.0 && dtS <= 0.5;
+  let deconstruct = max(deconstructNow, select(0.0, clamp(prevS.r, 0.0, 0.4) * exp(-dtS / 0.3), validS));
+
+  let reseatGap = (deconstruct - deconstructNow) * 0.3;
+
+  let mortar = smoothstep(0.44 - reseatGap, 0.50 - reseatGap, max(abs(cell.x), abs(cell.y)));
   let studDist = length(cell);
   let studMask = 1.0 - smoothstep(studSize, studSize + bevel, studDist);
   let bodyMask = 1.0 - mortar;
@@ -88,10 +104,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let centerUV = clamp((brickId + 0.5) / density, vec2<f32>(0.0), vec2<f32>(1.0));
   let baseColor = textureSampleLevel(readTexture, u_sampler, centerUV, 0.0).rgb;
-
-  let mouseDist = length((uv - mouse) * vec2<f32>(aspect, 1.0));
-  let mousePush = 1.0 - smoothstep(0.0, 0.35, mouseDist);
-  let deconstruct = mousePush * 0.4;
 
   let huePulse = hash12(brickId + vec2<f32>(floor(time), 0.0));
   let toyTint = mix(vec3<f32>(1.0, 0.22, 0.15), vec3<f32>(0.05, 0.72, 1.0), huePulse + treble * 0.25);
@@ -117,7 +129,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   finalColor = finalColor + sss;
 
   let reliefMask = clamp(bodyMask * relief + studMask * (relief + 0.3), 0.0, 1.0);
-  let ao = studCavityAO * (1.0 - cornerAO) * (1.0 - tubes * 0.45) * (1.0 - pip * 0.25);
+  // ── Idea 6: stud cast shadow — each stud throws a short soft shadow on the brick top, away from the key light
+  let shadowDist = length(cell + lightDir * studSize * 0.55);
+  let studShadow = (1.0 - smoothstep(studSize * 0.9, studSize * 0.9 + bevel + 0.03, shadowDist))
+    * bodyMask * (1.0 - studMask);
+  let ao = studCavityAO * (1.0 - cornerAO) * (1.0 - tubes * 0.45) * (1.0 - pip * 0.25) * (1.0 - studShadow * 0.12);
   finalColor = finalColor * ao;
   finalColor = mix(finalColor, finalColor * vec3<f32>(0.55, 0.58, 0.62), tubes * 0.7);
   finalColor = mix(finalColor, finalColor * vec3<f32>(0.72, 0.74, 0.78), knit * 0.55);
@@ -137,5 +153,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let display = vec4<f32>(finalColor, finalAlpha);
   textureStore(writeTexture, vec2<i32>(gid.xy), display);
   textureStore(writeDepthTexture, vec2<i32>(gid.xy), vec4<f32>(depthOut, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(gid.xy), display);
+  textureStore(dataTextureA, vec2<i32>(gid.xy), vec4<f32>(deconstruct, clock, 0.0, -215.5));
 }
