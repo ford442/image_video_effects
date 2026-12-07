@@ -1,15 +1,18 @@
 // ═══════════════════════════════════════════════════════════════════
 //  RD on Video (Pass 2: Turing Color Map)
 //  Category: simulation
-//  Features: multi-pass-2, temporal, turing-color-map, mouse-driven, upgraded-rgba
-//  Upgraded: 2026-10-17, 2026-11-30
+//  Features: multi-pass-2, temporal, turing-color-map, mouse-driven, audio-reactive, upgraded-rgba
+//  Upgraded: 2026-10-17, 2026-11-30, 2026-12-07
 //  Ideas: isochrone threads at one-third and two-thirds; substrate core where U is depleted;
 //         (2026-11-30) held-pointer counter-stain objective (safranin U-depletion over a
 //         crystal-violet V ground, dark field-stop ring); young-growth tint from pass 1's
-//         reaction-activity channel
-//  A packing: B = pre-ACES palette rgb + pattern. Does not write A.
+//         reaction-activity channel; (2026-12-07) colony halo: the Laplacian front glows (HDR, treble lifts it);
+//         scan thread: a travelling contour that sweeps the Turing field's levels, bass pushes it by a bounded offset
+//  A packing: B = pre-ACES palette rgb + pattern (halo and scan thread included). Does not write A.
 //  Pass graph: reads previous-frame chemistry from dataTextureC and writes
-//              the colorized field to dataTextureB.
+//              the colorized field to dataTextureB. In the Tier B chain pass 3's writeTexture is the
+//              one on screen and the A -> C copy (pass 1's chemistry) wins over B, so this stage is
+//              only seen when the chain ends here; its writes were left exactly as they were.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -42,6 +45,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let coord = vec2<i32>(gid.xy);
   let maxCoord = vec2<i32>(i32(res.x) - 1, i32(res.y) - 1);
 
+  let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
+  let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
+  let time = u.config.x;
+
   let state = textureLoad(dataTextureC, coord, 0);
   let b = clamp(state.g, 0.0, 1.0);
   let lumaSeed = clamp(state.b, 0.0, 1.0);
@@ -63,7 +70,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let iso = clamp(exp(-abs(pattern - 0.33) * 48.0) + exp(-abs(pattern - 0.66) * 48.0), 0.0, 1.0);
   colorized = mix(colorized, palette(fract(pattern + hueOffset + 0.12)), iso * 0.7);
   // Idea 2: substrate core — depleted U (state.r low) cools the interior of a high-V spot.
-  let substrate = smoothstep(0.32, 0.62, b) * smoothstep(0.9, 0.4, state.r);
+  let substrate = smoothstep(0.32, 0.62, b) * (1.0 - smoothstep(0.4, 0.9, state.r));
   colorized = mix(colorized, colorized * vec3<f32>(0.45, 0.72, 1.25), substrate * 0.6);
 
   // Idea 3 (2026-11-30): young-growth tint. Pass 1 stores reaction activity
@@ -72,6 +79,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let young = smoothstep(0.08, 0.6, state.a) * smoothstep(0.05, 0.3, b);
   let paleTone = vec3<f32>(dot(colorized, vec3<f32>(0.3333))) * 0.6 + vec3<f32>(0.55, 0.6, 0.5);
   colorized = mix(colorized, paleTone, young * 0.45);
+
+  // Idea 5 (2026-12-07): colony halo. `edge` is the Laplacian of V, large on a colony's front
+  // (both sides of the boundary). That front glows like a fluorescent stain at the growing margin:
+  // a warm HDR rim (above 1, ACES rolls it off) that only lands where V is present. Treble lifts it.
+  let halo = smoothstep(0.6, 1.0, edge) * smoothstep(0.12, 0.4, b);
+  colorized = colorized + vec3<f32>(1.0, 0.80, 0.52) * halo * (0.22 + 0.55 * treble);
+
+  // Idea 6 (2026-12-07): scan thread. One more contour of the Turing field, but travelling: its level
+  // sweeps 0.1 .. 0.9 and back (constant rate on absolute time, bass adds a bounded phase offset), so
+  // the field's topography is read level by level instead of at the two fixed isochrones.
+  let scanLevel = 0.5 + 0.4 * sin(time * 0.35 + bass * 1.2);
+  let scanThread = exp(-abs(pattern - scanLevel) * 56.0);
+  colorized = colorized + vec3<f32>(0.85, 0.95, 1.0) * scanThread * 0.26;
 
   // Idea 4 (2026-11-30): counter-stain objective. While the pointer is held (the
   // press that makes pass 1 inoculate V), a circular objective re-stains the slide:
@@ -82,7 +102,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let lensD = length((uv - u.zoom_config.yz) * vec2<f32>(aspect, 1.0));
   let lensR = 0.16;
   let field = (1.0 - smoothstep(lensR - 0.012, lensR, lensD)) * held;
-  let fieldStop = exp(-pow((lensD - lensR) / 0.006, 2.0)) * held;
+  let stopQ = (lensD - lensR) / 0.006;
+  let fieldStop = exp(-stopQ * stopQ) * held;
   let depletion = clamp(1.0 - state.r, 0.0, 1.0);
   let violet = vec3<f32>(0.22, 0.10, 0.42) * (0.35 + b * 1.4);
   let safranin = vec3<f32>(1.05, 0.22, 0.30) * smoothstep(0.05, 0.55, depletion);

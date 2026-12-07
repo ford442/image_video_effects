@@ -2,13 +2,14 @@
   "id": "rd-on-video-pass2",
   "name": "RD on Video (Pass 2: Turing Color Map)",
   "url": "shaders/rd-on-video-pass2.wgsl",
-  "description": "Color-maps reaction-diffusion chemistry into vivid Turing pattern fields, with isochrone threads, a cooler substrate core inside high-V spots, a pale young-growth tint where the reaction is still active, and a held-pointer counter-stain objective that shows U depletion in safranin red over a crystal-violet V ground.",
+  "description": "Color-maps reaction-diffusion chemistry into vivid Turing pattern fields, with isochrone threads, a cooler substrate core inside high-V spots, a pale young-growth tint where the reaction is still active, and a held-pointer counter-stain objective that shows U depletion in safranin red over a crystal-violet V ground. Colony fronts now glow like a fluorescent margin stain (treble lifts it), and a travelling scan thread sweeps the field's levels (bass pushes it by a bounded offset).",
   "features": [
     "multi-pass-2",
     "temporal",
     "color-map",
     "upgraded-rgba",
-    "mouse-driven"
+    "mouse-driven",
+    "audio-reactive"
   ],
   "multipass": {
     "pass": 2,

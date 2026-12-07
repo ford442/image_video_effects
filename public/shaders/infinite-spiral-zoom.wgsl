@@ -3,9 +3,13 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, click-reactive, audio-reactive, temporal, chromatic, depth-aware
 //  Complexity: Very High
-//  Upgraded: 2026-10-27
-//  Ideas: Droste frame on the log wrap; zoom trail loaded upstream along the radius
-//  A packing: soft-ceiling display RGBA. History is an exact load.
+//  Upgraded: 2026-10-27, 2026-12-07
+//  Ideas: Droste frame on the log wrap; zoom trail loaded upstream along the radius;
+//         (2026-12-07) moulded frame bevel lit from the top-left (outer lip catches light on one
+//         side of each ring, inner lip on the other); pole star at the vanishing point whose
+//         spikes number the symmetry folds, treble lifts it, ACES rolls it off
+//  A packing: pre-ACES colour (positive, bounded; HEAD stored a soft-ceiled display colour).
+//             writeTexture is the ACES display colour. History is an exact load of the pre-ACES colour.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -19,22 +23,24 @@ fn cdiv(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
     return vec2<f32>((a.x*b.x + a.y*b.y)/d, (a.y*b.x - a.x*b.y)/d);
 }
 
-fn soft_ceiling(color: vec3<f32>) -> vec3<f32> {
-    let positive = max(color, vec3<f32>(0.0));
-    let peak = max(positive.x, max(positive.y, positive.z));
-    return positive / (1.0 + max(peak - 1.0, 0.0));
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    return clamp((x * (2.51 * x + vec3<f32>(0.03))) / (x * (2.43 * x + vec3<f32>(0.59)) + vec3<f32>(0.14)), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn mobius(z: vec2<f32>, a: vec2<f32>, b: vec2<f32>, c: vec2<f32>, d: vec2<f32>) -> vec2<f32> {
     return cdiv(cmul(a, z) + b, cmul(c, z) + d);
 }
 
-fn logPolarUV(z: vec2<f32>, zoomSpeed: f32, twist: f32, time: f32, branches: f32) -> vec2<f32> {
+// phase = time * zoomRate + bounded audio offset. The slider twist rides the whole log coordinate
+// (it is what makes the arms rotate as the zoom runs); the mids twist rides log(r) only, so a
+// change in mids bends the arms without re-phasing them by mids * time.
+fn logPolarUV(z: vec2<f32>, phase: f32, twist: f32, midsTwist: f32, branches: f32) -> vec2<f32> {
     let r = length(z);
     if (r < 0.0001) { return vec2<f32>(0.5); }
-    var u_c = log(r) - time * zoomSpeed;
+    let logR = log(r);
+    var u_c = logR - phase;
     var v_c = atan2(z.y, z.x) / 6.28318;
-    v_c += u_c * twist * 0.15;
+    v_c += u_c * twist * 0.15 + logR * midsTwist * 0.15;
     return fract(vec2<f32>(u_c, v_c * branches));
 }
 
@@ -43,7 +49,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let resolution = u.config.zw;
     if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
 
-    let uv     = vec2<f32>(global_id.xy) / resolution;
+    let uv     = (vec2<f32>(global_id.xy) + 0.5) / resolution;
     let time   = u.config.x;
     let aspect = resolution.x / resolution.y;
     let bass   = plasmaBuffer[0].x;
@@ -51,29 +57,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let treble = plasmaBuffer[0].z;
     let depth  = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
-    let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-    let stateReady = extraBuffer[137] > 0.5;
-    var mouse = select(rawMouse, vec2<f32>(extraBuffer[133], extraBuffer[134]), stateReady);
-    var mouseVelocity = select(vec2<f32>(0.0), vec2<f32>(extraBuffer[135], extraBuffer[136]), stateReady);
-    let dt = select(0.016, clamp(time - extraBuffer[138], 0.001, 0.05), stateReady);
-    let omega = 9.0;
-    mouseVelocity += ((rawMouse - mouse) * (omega * omega) - mouseVelocity * (2.0 * omega)) * dt;
-    mouse += mouseVelocity * dt;
+    // The app parks the pointer at (-1,-1) when it leaves the canvas: treat that as "no pointer"
+    // (centre), not as the top-left corner. The HEAD spring lived in extraBuffer[133..139], which
+    // the engine rewrites with zeros every frame, so it never ran; the pointer is used directly.
+    let pointerOn = u.zoom_config.y >= 0.0 && u.zoom_config.z >= 0.0;
+    let mouse = select(vec2<f32>(0.5), clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0)), pointerOn);
+    let thetaState = time * 0.4 + bass * 0.8;
 
-    let thetaTarget = time * 0.4 + bass * 0.8;
-    let previousTheta = select(thetaTarget, extraBuffer[139], stateReady);
-    let thetaState = mix(previousTheta, thetaTarget, clamp(dt * (2.5 + mids), 0.0, 1.0));
-    if (global_id.x == 0u && global_id.y == 0u) {
-        extraBuffer[133] = mouse.x;
-        extraBuffer[134] = mouse.y;
-        extraBuffer[135] = mouseVelocity.x;
-        extraBuffer[136] = mouseVelocity.y;
-        extraBuffer[137] = 1.0;
-        extraBuffer[138] = time;
-        extraBuffer[139] = thetaState;
-    }
-
-    let zoomSpeed  = (u.zoom_params.x - 0.5) * 4.0 * (1.0 + bass * 0.2);
+    let zoomSpeed  = (u.zoom_params.x - 0.5) * 4.0;
+    // Constant rate on absolute time plus a bounded bass push (HEAD multiplied time by 1 + bass * 0.2).
+    let zoomPhase  = time * zoomSpeed + bass * 0.25 * sign(zoomSpeed);
     let mobStrength= mix(0.0, 0.8, u.zoom_params.y) * (1.0 + mids * 0.15);
     let branches   = floor(u.zoom_params.z * 5.0) + 1.0;
     let chromatic  = u.zoom_params.w * 0.08 + treble * 0.03;
@@ -104,8 +97,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let cVec  = mobStrength * vec2<f32>(cos(-theta), sin(-theta));
     p = mobius(p, vec2<f32>(1.0, 0.0), bVec, cVec, vec2<f32>(1.0, 0.0));
 
-    let twist  = (mids - 0.5) * 1.5 + 0.3;
-    let uvBase = logPolarUV(p, zoomSpeed, twist, time, branches);
+    let twist  = -0.45;            // HEAD: (mids - 0.5) * 1.5 + 0.3 at mids = 0; the mids part is midsTwist
+    let midsTwist = mids * 1.5;
+    let uvBase = logPolarUV(p, zoomPhase, twist, midsTwist, branches);
     // Dead bins: plasmaBuffer[1..] is never uploaded. Treble still ticks the branch seams.
     let fftVoice = clamp(plasmaBuffer[0].z, 0.0, 1.0) * (0.5 + 0.5 * sin(uvBase.y * 18.0));
 
@@ -116,13 +110,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let cR = (mobStrength + depthChroma * 0.1) * vec2<f32>(cos(-theta - dtheta), sin(-theta - dtheta));
     var pR = (uv - mouse) * vec2<f32>(aspect, 1.0);
     pR = mobius(pR, vec2<f32>(1.0, 0.0), bR, cR, vec2<f32>(1.0, 0.0));
-    let uvR = logPolarUV(pR, zoomSpeed, twist, time, branches);
+    let uvR = logPolarUV(pR, zoomPhase, twist, midsTwist, branches);
 
     let bB = (mobStrength - depthChroma * 0.1) * vec2<f32>(cos(theta - dtheta), sin(theta - dtheta));
     let cB = (mobStrength - depthChroma * 0.1) * vec2<f32>(cos(-theta + dtheta), sin(-theta + dtheta));
     var pB = (uv - mouse) * vec2<f32>(aspect, 1.0);
     pB = mobius(pB, vec2<f32>(1.0, 0.0), bB, cB, vec2<f32>(1.0, 0.0));
-    let uvB = logPolarUV(pB, zoomSpeed, twist, time, branches);
+    let uvB = logPolarUV(pB, zoomPhase, twist, midsTwist, branches);
 
     let sR  = textureSampleLevel(readTexture, u_sampler, uvR,   0.0);
     let sG  = textureSampleLevel(readTexture, u_sampler, uvBase, 0.0);
@@ -133,19 +127,43 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let prevCol = prev.rgb;
     color = mix(color, prevCol * 0.9, 0.04 + bass * 0.015);
     // ── Idea: Droste frame where the log-radius fractional part wraps.
-    let frameBand = smoothstep(0.045, 0.0, fract(uvBase.x)) + smoothstep(0.955, 1.0, fract(uvBase.x));
+    let fxw = fract(uvBase.x);
+    let frameBand = (1.0 - smoothstep(0.0, 0.045, fxw)) + smoothstep(0.955, 1.0, fxw);
     color = mix(color, color * 0.18, clamp(frameBand, 0.0, 1.0));
+
+    // ── Idea (2026-12-07): moulded frame bevel. The dark band is the frame's recess; a lit lip
+    // hugs each side of it. The outer lip (larger radius, fxw just above the band) faces away from
+    // the centre, so it catches a top-left key light where the ring's outward normal points at
+    // it; the inner lip faces the centre and catches it on the opposite side of the ring.
+    let rP = max(length(p), 0.0001);
+    let ringN = p / rP;
+    let keyLight = normalize(vec2<f32>(-0.55, -0.83));   // uv y is down: this is up and to the left
+    let facing = dot(ringN, keyLight);
+    let lipOuter = smoothstep(0.045, 0.062, fxw) * (1.0 - smoothstep(0.062, 0.095, fxw));
+    let fwi = 1.0 - fxw;   // distance below the wrap line (inner side)
+    let lipInner = smoothstep(0.045, 0.062, fwi) * (1.0 - smoothstep(0.062, 0.095, fwi));
+    let bevel = lipOuter * max(facing, 0.0) + lipInner * max(-facing, 0.0);
+    color = color + vec3<f32>(1.0, 0.93, 0.80) * bevel * 0.45;
 
     // Tile-seam edge glow
     let fx = fract(uvBase.x * 8.0);
     let fy = fract(uvBase.y * 8.0);
     let edgeGlow = smoothstep(0.48, 0.5, fx) * smoothstep(0.48, 0.5, fy) * 0.3 * (treble + fftVoice * 0.5);
-    let finalColor = soft_ceiling(color + vec3<f32>(0.6, 0.3, 1.0) * edgeGlow);
 
-    let luma = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));
+    // ── Idea (2026-12-07): pole star. The log map sends the vanishing point to p = 0; a soft HDR
+    // core sits there and its spikes number the symmetry folds (cos(2 * branches * angle) has
+    // 2 * branches lobes and no seam because branches is an integer). Treble lifts it.
+    let ang = atan2(p.y, p.x);
+    let spikes = pow(abs(cos(ang * branches)), 18.0) * exp(-rP * 9.0);
+    let core = exp(-rP * 38.0);
+    let star = (core * 0.9 + spikes * 0.5) * (0.55 + 0.9 * clamp(treble, 0.0, 1.0));
+    let hdr = max(color + vec3<f32>(0.6, 0.3, 1.0) * edgeGlow + vec3<f32>(1.0, 0.9, 0.75) * star, vec3<f32>(0.0));
+    let shown = aces(hdr);
+
+    let luma = dot(shown, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(luma * 0.8 + edgeGlow + bass * 0.05, 0.0, 1.0);
 
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
-    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(shown, alpha));
+    textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(hdr, alpha));
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
