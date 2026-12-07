@@ -695,10 +695,11 @@
     "id": "chroma-shift-grid",
     "name": "Chroma Shift Grid",
     "url": "shaders/chroma-shift-grid.wgsl",
-    "description": "Grid-based multi-mode chromatic aberration. Each cell still lens-distorts, then splits R/G/B along that offset by a Cauchy spectrum. The pointer locally raises lens and chroma amount. Alpha encodes grid distortion strength * cell activity.",
+    "description": "Grid-based multi-mode chromatic aberration. Each cell still lens-distorts, then splits R/G/B along that offset by a Cauchy spectrum. The pointer locally raises lens and chroma amount. Alpha encodes grid distortion strength * cell activity. Cells the pointer crosses keep their raised lens and chroma gain for a moment and relax back, and a press bows the cells under the finger the other way.",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -5439,7 +5440,7 @@
     "id": "liquid-volumetric-zoom",
     "name": "Liquid Volumetric Zoom",
     "url": "shaders/liquid-volumetric-zoom.wgsl",
-    "description": "Unified 3D fluid zoom that merges parallax, vortex dynamics, plasma flow and chromatic aberration into a single volumetric zoom.",
+    "description": "Unified 3D fluid zoom that merges parallax, vortex dynamics, plasma flow and chromatic aberration into a single volumetric zoom. Highlights of the zooming front layer now leave short radial zoom-burst streaks that fade in real time, and the liquid absorbs red first past mid-depth (warm near, cool far).",
     "params": [
       {
         "id": "fg_speed",
@@ -5476,7 +5477,8 @@
       "fluid",
       "single-pass-multilayer",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -5656,7 +5658,7 @@
     "name": "Luma Magnetism",
     "url": "shaders/luma-magnetism.wgsl",
     "category": "interactive-mouse",
-    "description": "Magnetic field lines traced with bidirectional Runge-Kutta streamlines. Bright pixels act as north poles, dark as south; hold the mouse to turn the swirl into a pole.",
+    "description": "Magnetic field lines traced with bidirectional Runge-Kutta streamlines. Bright pixels act as north poles, dark as south; hold the mouse to turn the swirl into a pole. Moved filings leave a fading remanent print where the field used to be, and the bands break into field-aligned needle grains.",
     "params": [
       {
         "id": "field-strength",
@@ -5691,7 +5693,8 @@
       "mouse-driven",
       "audio-reactive",
       "depth-aware",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "tags": [
       "magnetic",
@@ -7287,9 +7290,10 @@
     "url": "shaders/mouse-voronoi-mosaic.wgsl",
     "features": [
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
-    "description": "Click positions seed Voronoi cells that rotate, shift, and scale independently. Stained-glass edge effects with per-cell color tinting create an evolving mosaic.",
+    "description": "Click positions seed Voronoi cells that rotate, shift, and scale independently. Stained-glass edge effects with per-cell color tinting create an evolving mosaic. When a click re-cuts the panes, the old lead fades out instead of vanishing, and the new seams glow as hot solder that cools from amber to dull red.",
     "params": [
       {
         "id": "shatterStrength",
@@ -8381,7 +8385,7 @@
     "id": "paper-cutout",
     "name": "Paper Cutout",
     "url": "shaders/paper-cutout.wgsl",
-    "description": "Quantizes the image into hand-cut, slightly off-register paper layers lit from the pointer: taller stacks cast darker shadows, the lit core is a torn deckle, fibre shows in the shadow, and clicks punch emboss rings.",
+    "description": "Quantizes the image into hand-cut, slightly off-register paper layers lit from the pointer: taller stacks cast darker shadows, the lit core is a torn deckle, fibre shows in the shadow, and clicks punch emboss rings. Paper keeps the press for a moment, so a fading dent stays where a click ring rolled across the sheets, and the lamp at the pointer pools a little extra light on the paper beneath it.",
     "params": [
       {
         "id": "layers",
@@ -8417,7 +8421,8 @@
       "upgraded-rgba",
       "audio-reactive",
       "depth-aware",
-      "click-reactive"
+      "click-reactive",
+      "temporal"
     ],
     "tags": [
       "filter",
@@ -10111,11 +10116,12 @@
     "id": "reality-tear",
     "name": "Reality Tear",
     "url": "shaders/reality-tear.wgsl",
-    "description": "Rips a hole in the image to reveal a static void underneath.",
+    "description": "Rips a hole in the image to reveal a static void underneath. The burn edge leaves an ember wake that cools from orange to dark red wherever the tear moves on, and a slower scorch trail browns the photo behind it before fading.",
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {

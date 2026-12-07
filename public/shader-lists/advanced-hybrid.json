@@ -2460,13 +2460,14 @@
     "id": "cmyk-halftone-explosion",
     "name": "CMYK Halftone Explosion",
     "url": "shaders/cmyk-halftone-explosion.wgsl",
-    "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock.",
+    "description": "CMYK halftone of the photo. Colour plates fly on the prism and on click shocks; the black plate stays nearer registration, and dots stretch along the shock. Moving plates leave a brief wet-ink double impression, and solid ink prints with a slow mottle.",
     "features": [
       "mouse-driven",
       "chromatic",
       "prism",
       "print-simulation",
       "upgraded-rgba",
+      "temporal",
       "audio-reactive"
     ],
     "params": [
@@ -3951,7 +3952,7 @@
     "id": "dimension-slicer-guided",
     "name": "Dimension Slicer Guided",
     "url": "shaders/dimension-slicer-guided.wgsl",
-    "description": "Dimension Slicer Guided",
+    "description": "Dimension Slicer Guided. When the rift is dragged, the ground it leaves keeps a fading cyan scar with a shrinking chromatic split for a moment before space knits back.",
     "tags": [
       "dimensional-slice",
       "guided-filter",
@@ -3965,7 +3966,8 @@
       "depth-aware",
       "edge-preserving",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -4376,7 +4378,7 @@
     "id": "encaustic-wax-blackbody",
     "name": "Encaustic Wax Blackbody",
     "url": "shaders/encaustic-wax-blackbody.wgsl",
-    "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots.",
+    "description": "Physical encaustic wax simulation combined with blackbody thermal radiation coloring. Thick wax pools glow like cooling magma with physically-correct color temperature, while thin glaze remains translucent amber. Mouse melts wax creating localized thermal hotspots. Wax the moving pool leaves behind stays molten and glows as it cools in real time, and a pale crust line marks where that wake skins over as it re-solidifies.",
     "features": [
       "mouse-driven",
       "blackbody-radiation",
@@ -4384,7 +4386,8 @@
       "physical-color",
       "texture",
       "audio-reactive",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "temporal"
     ],
     "params": [
       {
@@ -8550,7 +8553,7 @@
     "id": "particle-dreams-hdr",
     "name": "Particle Dreams HDR",
     "url": "shaders/particle-dreams-hdr.wgsl",
-    "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping.",
+    "description": "Multi-layer depth particle accumulation with HDR bloom chain. 5 depth layers with flow noise and vortex distortion, combined with exposure-based radial bloom and ACES tone mapping. Bright layer highlights linger for a moment as warm radial warp streaks behind their flight, and the dream motes twinkle on their own phases.",
     "features": [
       "advanced-hybrid",
       "multi-pass-accumulation",
