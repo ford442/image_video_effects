@@ -243,26 +243,26 @@ chunked 20 per chunk densest-first (chunk 14 = 7 files).
 | 235 | bayer-dither-interactive.wgsl | 148 | retro-glitch | 11 | todo | |
 | 236 | x-ray-reveal.wgsl | 146 | interactive-mouse | 11 | todo | |
 | 237 | rain.wgsl | 146 | artistic | 11 | todo | |
-| 238 | neon-contour-drag.wgsl | 146 | interactive-mouse | 12 | in progress | |
-| 239 | dynamic-halftone.wgsl | 146 | interactive-mouse | 12 | in progress | |
-| 240 | pp-bloom.wgsl | 145 | post-processing | 12 | in progress | |
-| 241 | chroma-threads-gabor.wgsl | 145 | advanced-hybrid | 12 | in progress | |
-| 242 | velvet-vortex.wgsl | 144 | interactive-mouse | 12 | in progress | |
-| 243 | posterize-neon-edges.wgsl | 144 | image | 12 | in progress | |
-| 244 | conv-guided-filter-depth.wgsl | 144 | image | 12 | in progress | |
-| 245 | parallax-shift.wgsl | 143 | distortion | 12 | in progress | |
-| 246 | origami-fold.wgsl | 143 | interactive-mouse | 12 | in progress | |
-| 247 | fractal-noise-dissolve-nlm.wgsl | 143 | advanced-hybrid | 12 | in progress | |
-| 248 | spec-blue-noise-stipple.wgsl | 142 | artistic | 12 | in progress | |
-| 249 | plastic-bricks.wgsl | 141 | image | 12 | in progress | |
-| 250 | hyb-iridescent-fbm-glow.wgsl | 141 | hybrid | 12 | in progress | |
-| 251 | tilt-shift.wgsl | 140 | image | 12 | in progress | |
-| 252 | zipper-reveal.wgsl | 139 | visual-effects | 12 | in progress | |
-| 253 | quantum-cursor.wgsl | 139 | interactive-mouse | 12 | in progress | |
-| 254 | interactive-ripple.wgsl | 139 | interactive-mouse | 12 | in progress | |
-| 255 | cross-spec-alpha-spectral-bloom.wgsl | 139 | visual-effects | 12 | in progress | |
-| 256 | entropy-grid.wgsl | 138 | interactive-mouse | 12 | in progress | |
-| 257 | spectral-mesh.wgsl | 137 | image | 12 | in progress | |
+| 238 | neon-contour-drag.wgsl | 146 | interactive-mouse | 12 | PR open | #1803 |
+| 239 | dynamic-halftone.wgsl | 146 | interactive-mouse | 12 | PR open | #1803 |
+| 240 | pp-bloom.wgsl | 145 | post-processing | 12 | PR open | #1803 |
+| 241 | chroma-threads-gabor.wgsl | 145 | advanced-hybrid | 12 | PR open | #1803 |
+| 242 | velvet-vortex.wgsl | 144 | interactive-mouse | 12 | PR open | #1803 |
+| 243 | posterize-neon-edges.wgsl | 144 | image | 12 | PR open | #1803 |
+| 244 | conv-guided-filter-depth.wgsl | 144 | image | 12 | PR open | #1803 |
+| 245 | parallax-shift.wgsl | 143 | distortion | 12 | PR open | #1803 |
+| 246 | origami-fold.wgsl | 143 | interactive-mouse | 12 | PR open | #1803 |
+| 247 | fractal-noise-dissolve-nlm.wgsl | 143 | advanced-hybrid | 12 | PR open | #1803 |
+| 248 | spec-blue-noise-stipple.wgsl | 142 | artistic | 12 | PR open | #1803 |
+| 249 | plastic-bricks.wgsl | 141 | image | 12 | PR open | #1803 |
+| 250 | hyb-iridescent-fbm-glow.wgsl | 141 | hybrid | 12 | PR open | #1803 |
+| 251 | tilt-shift.wgsl | 140 | image | 12 | PR open | #1803 |
+| 252 | zipper-reveal.wgsl | 139 | visual-effects | 12 | PR open | #1803 |
+| 253 | quantum-cursor.wgsl | 139 | interactive-mouse | 12 | PR open | #1803 |
+| 254 | interactive-ripple.wgsl | 139 | interactive-mouse | 12 | PR open | #1803 |
+| 255 | cross-spec-alpha-spectral-bloom.wgsl | 139 | visual-effects | 12 | PR open | #1803 |
+| 256 | entropy-grid.wgsl | 138 | interactive-mouse | 12 | PR open | #1803 |
+| 257 | spectral-mesh.wgsl | 137 | image | 12 | PR open | #1803 |
 | 258 | warp_drive.wgsl | 136 | visual-effects | 13 | todo | |
 | 259 | volumetric-god-rays.wgsl | 136 | interactive-mouse | 13 | todo | |
 | 260 | spec-spherical-harmonics-light.wgsl | 136 | advanced-hybrid | 13 | todo | |

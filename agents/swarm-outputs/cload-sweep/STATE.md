@@ -86,3 +86,4 @@ Scratch: /tmp/claude-0/s/348013241724/scratchpad (headsrc/ = HEAD copies of the 
 - chunk 12: f2 pair committed (pp-bloom, chroma-threads-gabor) — coordinator-checked fork report; full review pending rest.sh
 - chunk 12: f5 pair committed (origami-fold, fractal-noise-dissolve-nlm) — all 20 chunk-12 files in; coordinator review next
 - chunk 12: coordinator review done (20/20 PASS; no rescues); gates pass (precommit/naga/dead-sliders/extrabuffer, verify:shaders:fix, vitest 2215, typecheck, lint 0/100, build)
+- chunk 12: PR open https://github.com/ford442/image_video_effects/pull/1803 (LIST rows 238–257 marked)
