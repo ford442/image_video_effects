@@ -5,14 +5,15 @@
 //           Fresnel-rim-lighting, audio-reactive, depth-aware,
 //           upgraded-rgba, mouse-driven
 // Upgraded: 2026-06-28 — Visualist Batch (OkLab + blackbody + Fresnel)
-// Upgraded: 2026-10-19, 2026-11-28
+// Upgraded: 2026-10-19, 2026-11-28, 2026-12-07
 // Ideas: peristaltic plasma bolus hinging the scale plates outward;
 //        seam light leaking through the hex gaps, gated by the bolus phase;
 //        scale-edge sputter aurora; magnetotail streamer ribbons;
 //        glass scales transmit the plasma river (§12.2F Fresnel–Schlick + Beer–Lambert chord);
 //        plasma corona in-scatter around the coil (§12.2F soft inverse-square, HG phase);
-//        scale circuli (growth rings in the hex frame); counter-propagating Alfvén ripple on the magnetotail
-// A packing: display RGBA (ACES); alpha = shell/glow/corona coverage, 0.85 void
+//        scale circuli (growth rings in the hex frame); counter-propagating Alfvén ripple on the magnetotail;
+//        ecdysis molt seam (a slow shedding line lifting the scales); bolus-heated glass cooling afterglow (C history, per-channel lag)
+// A packing: display RGBA (ACES; C = last frame's display colour, read for the cooling afterglow); alpha = shell/glow/corona coverage, 0.85 void
 // ----------------------------------------------------------------
 
 #include "_prelude.wgsl"
@@ -309,6 +310,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let edgeSpark = pow(1.0 - smoothstep(0.0, 0.1, abs(hexD)), 2.0);
             let sputter = pow(0.5 + 0.5 * sin(p.z * 18.0 - time * 11.0 + n_fbm * 5.0), 4.0);
             col += vec3<f32>(0.32, 0.9, 1.0) * edgeSpark * sputter * (0.22 + treble * 0.28);
+            // ── Idea 9: ecdysis molt seam. The serpent sheds: a slow line travels
+            // back along the coil (against the bolus) where the old skin splits —
+            // a pale split edge with the dark fresh skin peeling beside it.
+            let moltW = fract(p.z * 0.08 + time * 0.11) - 0.5;
+            let moltEdge = exp(-moltW * moltW * 1600.0);
+            let moltPeel = smoothstep(0.0, 0.04, moltW) * (1.0 - smoothstep(0.04, 0.12, moltW));
+            col = col * (1.0 - 0.55 * moltPeel) + vec3<f32>(0.85, 0.95, 1.0) * moltEdge * (0.55 + 0.4 * mids);
             seamCov = seamGate * clamp(seamAmp, 0.0, 1.0);
             hitSurface = true;
             hitT = t;
@@ -358,6 +366,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cover = max(max(max(select(0.0, 1.0, hitSurface), glowA), seamCov), coronaA);
     let alpha = mix(0.85, 1.0, clamp(cover, 0.0, 1.0));
     col = acesToneMap(max(col, vec3<f32>(0.0)) * 0.8);
+    // ── Idea 10: bolus-heated glass cooling afterglow (C read, §12.9 I per-channel
+    // lag). Glass the bolus heated keeps glowing as the coil turns away: last
+    // frame's bright display texels decay per channel (amber holds, blue sheath
+    // drops fast) and combine by max() in display space. Steady texels are
+    // unchanged (gain < 1); zero C is a no-op; a foreign slot picture fades in ~0.5 s.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(id.xy), 0).rgb;
+    let prevL = dot(prevC, vec3<f32>(0.299, 0.587, 0.114));
+    let ember = prevC * vec3<f32>(0.86, 0.7, 0.42) * smoothstep(0.3, 0.7, prevL);
+    col = max(col, clamp(ember, vec3<f32>(0.0), vec3<f32>(1.0)));
 
     let outCol = vec4<f32>(col, alpha);
     textureStore(writeTexture, vec2<i32>(id.xy), outCol);

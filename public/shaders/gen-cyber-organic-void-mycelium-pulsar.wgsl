@@ -3,17 +3,19 @@
 //  Category: generative
 //  Features: raymarching, bioluminescent, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29, 2026-11-30
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-11-29, 2026-11-30, 2026-12-07
 //  Ideas: rhizomorphic root-fan branches sprouting from each node; electroplaque ring discharges around pulsing spores;
 //         Fresnel-Schlick obsidian sheen (§12.2F); Rayleigh-weighted subspace fog (§12.2F);
 //         pulsar dipole beams sweeping from every junction node; action-potential wavefront firing the lattice cell by cell;
-//         septal plates with an open pore; spore-fall columns under each node
+//         septal plates with an open pore; spore-fall columns under each node;
+//         cytoplasmic streaming (bright sap beads travelling along each hypha);
+//         electroplaque phosphor wake (C read: cyan beam/ring light holds and decays as the beams sweep)
 //  HEAD fixes: y-down uv (upside-down camera), held-mouse rd rotation read updated components and
 //         dropped the lookAt basis; obsidian ambient so the lattice is visible; camera was on a
 //         domain-repetition seam (1px glitch line along the centre row)
 //  HEAD fixes (2026-11-29): node bioluminescence and spore bloom never ran (the material test was
 //         false on every pixel); rays that ran out of march steps were lit with full AO
-//  A packing: ACES display RGBA
+//  A packing: ACES display RGBA; C (= last frame's A, display colour) is read for the phosphor wake
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -335,6 +337,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let pore = max(wallX * exp(-radX * radX * 420.0),
                        max(wallY * exp(-radY * radY * 420.0), wallZ * exp(-radZ * radZ * 420.0)));
         col = col * (1.0 - plate * 0.62);
+
+        // ── Idea (2026-12-07): cytoplasmic streaming. Living hyphae move sap and organelles
+        // along the tube; beads travel along each tube's own axis (the qt frame the plates use),
+        // stopping at the septal walls, faster on bass. Brightest on the tube's lit flank.
+        let flow = time * (0.7 + 0.5 * bass);
+        let beadX = exp(-radX * radX * 60.0) * pow(0.5 + 0.5 * sin(qt.x * 9.0 - flow * 6.0), 12.0);
+        let beadY = exp(-radY * radY * 60.0) * pow(0.5 + 0.5 * sin(qt.y * 9.0 + flow * 5.0), 12.0);
+        let beadZ = exp(-radZ * radZ * 60.0) * pow(0.5 + 0.5 * sin(qt.z * 9.0 - flow * 5.5), 12.0);
+        let bead = max(beadX, max(beadY, beadZ)) * (1.0 - plate);
+        col += vec3<f32>(0.75, 0.95, 0.35) * bead * (0.05 + 0.1 * spore_glow) * (0.4 + diff) * ao * nearFade;
         col = col + vec3<f32>(0.35, 0.85, 0.55) * pore * (0.12 + 0.45 * spike) * nearFade;
     }
 
@@ -365,6 +377,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let hit = dO < MAX_DIST;
     col = acesToneMap(col * 1.15);
+
+    // ── Idea (2026-12-07): electroplaque phosphor wake (C read, display space after ACES).
+    // The dipole beams sweep and the discharge rings flash; the phosphor-like light they leave
+    // is held from last frame at ×0.88 per frame via max(), but only for last frame's bright
+    // cyan texels (beam/ring hue: blue and green above red, and lit), so the obsidian, spores and fog
+    // never smear even though the camera flies forward. Zero C = no-op; gain < 1 = bounded;
+    // a foreign picture in C (slot switch) only survives where it is bright cyan, gone in ~0.6 s.
+    let prevC = textureLoad(dataTextureC, coords, 0).rgb;
+    let cyan = smoothstep(0.04, 0.18, min(prevC.g, prevC.b) - prevC.r)
+             * smoothstep(0.3, 0.55, max(prevC.g, prevC.b));
+    col = max(col, prevC * vec3<f32>(0.75, 0.9, 1.0) * 0.88 * cyan);
     let alpha = clamp(select(0.04, 0.7, hit) + bloom * 0.2 + pulseAccum * spore_glow * 0.15 + beam * 0.5 + fallAccum * spore_glow * 0.08, 0.0, 1.0);
     let depthOut = select(0.0, clamp(1.0 - depth / MAX_DIST, 0.0, 1.0), hit);
     let outColor = vec4<f32>(col, alpha);

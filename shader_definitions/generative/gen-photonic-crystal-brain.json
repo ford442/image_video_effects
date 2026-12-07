@@ -9,7 +9,7 @@
     "audio-reactive",
     "raymarching"
   ],
-  "description": "An infinite, glowing network of hyper-refractive crystal neurons that fire iridescent plasma pulses with Bragg coloration, defect-cavity resonator blooms, and junction-avalanche flashes inside a dark cosmic void.",
+  "description": "An infinite, glowing network of hyper-refractive crystal neurons that fire iridescent plasma pulses with Bragg coloration, defect-cavity resonator blooms, and junction-avalanche flashes inside a dark cosmic void. Firing neurons keep a short cyan calcium afterglow, and a slow amber neuromodulator tide washes through the haze.",
   "workgroup_size": [
     16,
     16,
@@ -23,7 +23,8 @@
   "features": [
     "audio-reactive",
     "mouse-driven",
-    "upgraded-rgba"
+    "upgraded-rgba",
+    "temporal"
   ],
   "params": [
     {

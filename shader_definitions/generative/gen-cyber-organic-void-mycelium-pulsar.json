@@ -9,8 +9,9 @@
     16,
     1
   ],
-  "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell.",
+  "description": "A hyper-intricate cybernetic fungal network expanding endlessly through an abyssal void, pulsating with neon bioluminescence and audio-reactive quantum spores. Short anastomosis bridges tie the axis tubes together, and spore pulses run out along each hypha. Every junction spins a tilted pulsar beam that sweeps the void and bands the hyphae it crosses, while a wave of electrical spikes fires the glowing junctions cell by cell. Sap beads stream along each hypha between the septal walls, and the sweeping cyan beams and discharge rings leave a brief phosphor wake.",
   "features": [
+    "temporal",
     "raymarching",
     "bioluminescent",
     "mouse-interactive",

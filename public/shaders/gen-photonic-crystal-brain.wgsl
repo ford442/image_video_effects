@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-11-28
-//  Ideas: Bragg-reflection structural color (lambda = 2 n d cos theta from lattice spacing); line-defect waveguide spikes (photon packets travelling along sparse firing rods); defect-cavity resonator blooms; synaptic junction avalanche flashes; myelin sheath + nodes of Ranvier (rods banded into sheathed internodes, packets jump saltatorily gap to gap); opal grain domains (polycrystalline Bragg mosaic: each grain's lattice constant jittered so play-of-colour changes across grain boundaries); refractory wake behind each packet; slow light piled at the stop-band edge
-//  A packing: ACES display RGBA in A (C unused)
+//  Upgraded: 2026-11-08, 2026-11-28, 2026-12-07
+//  Ideas: Bragg-reflection structural color (lambda = 2 n d cos theta from lattice spacing); line-defect waveguide spikes (photon packets travelling along sparse firing rods); defect-cavity resonator blooms; synaptic junction avalanche flashes; myelin sheath + nodes of Ranvier (rods banded into sheathed internodes, packets jump saltatorily gap to gap); opal grain domains (polycrystalline Bragg mosaic: each grain's lattice constant jittered so play-of-colour changes across grain boundaries); refractory wake behind each packet; slow light piled at the stop-band edge; calcium afterglow (C read: last frame's firing cyan texels held in display space and decaying red-first, §12.9 I per-channel lag); neuromodulator tide (slow dopamine-amber wave washing through the fog along the flight axis, swelling with bass)
+//  A packing: ACES display RGBA in A; C = last frame's A, read for the calcium afterglow
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Intensity, .y = Speed, .z = Scale, .w = Mouse Influence
@@ -353,7 +353,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     col += glow;
     // HDR fog with tone mapping
-    col = mix(col, vec3<f32>(0.0, 0.0, 0.05), 1.0 - exp(-t * 0.06));
+    // ── Idea 10: neuromodulator tide. A slow wave of dopamine-amber washes along the flight
+    // axis through the fog (world z, so the camera flies through it), swelling with bass.
+    let tideZ = ro.z + rd.z * min(t, 20.0) * 0.5;
+    let tide = smoothstep(0.7, 1.0, 0.5 + 0.5 * sin(tideZ * 0.35 - u.config.x * 0.4));
+    let fogCol = mix(vec3<f32>(0.0, 0.0, 0.05), vec3<f32>(0.022, 0.009, 0.002) * (1.0 + bass * 0.8), tide);
+    col = mix(col, fogCol, 1.0 - exp(-t * 0.06));
     // Mouse held: stimulated region brightens (synaptic excitation)
     let held = step(0.5, u.zoom_config.w);
     let mDist = length(screenUV - u.zoom_config.yz);
@@ -363,7 +368,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let glowDensity = clamp(dot(glow, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
     let _alpha = clamp(0.1 + coverage * 0.6 + glowDensity * 0.5, 0.0, 1.0);
     let controlled = applyGenerativePrimaryControls(vec4<f32>(col, _alpha));
-    let finalColor = vec4<f32>(clamp(controlled.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), controlled.a);
+    var outRgb = clamp(controlled.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    // ── Idea 9: calcium afterglow (C read, §12.9 I per-channel lag). Neurons that just fired
+    // stay lit by their calcium transient: last frame's bright cyan texels (packets, nodes,
+    // avalanches) are held in display space and decay red-first, so travelling packets draw a
+    // short cyan comet. Gain < 1 + max(): a static frame is unchanged, zero C is a no-op.
+    let prev = textureLoad(dataTextureC, coords, 0).rgb;
+    let prevFire = smoothstep(0.4, 0.75, max(prev.g, prev.b)) * smoothstep(0.0, 0.15, prev.b - prev.r);
+    outRgb = max(outRgb, clamp(prev, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.55, 0.8, 0.88) * prevFire);
+    let finalColor = vec4<f32>(outRgb, controlled.a);
     textureStore(writeTexture, coords, finalColor);
     textureStore(dataTextureA, coords, finalColor);
     // Raymarched depth (near = 1)

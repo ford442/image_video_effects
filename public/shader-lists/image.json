@@ -1753,7 +1753,7 @@
     "name": "Crystalline Shatter",
     "url": "shaders/crystalline-shatter.wgsl",
     "category": "image",
-    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer.",
+    "description": "Voronoi cell decomposition shatters the image into crystal facets, each refracting light independently with chromatic aberration. Bass pulses crack new cells; mouse proximity amplifies the shatter. Shard walls carry lit, mirrored bevels, and a radial impact fracture sits under the pointer. Crack walls show thin-film air-gap fringes, and a moved impact leaves a fading frosted scar.",
     "tags": [
       "crystal",
       "shatter",
@@ -1767,7 +1767,8 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba",
-      "semantic-alpha"
+      "semantic-alpha",
+      "temporal"
     ],
     "params": [
       {

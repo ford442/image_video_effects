@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30
-//  Ideas: Rosensweig needle sharpening; chrono clock ring; seam-routed bioluminescence; tip bulbs on the needles; equatorial current sheet between the ticks; escapement field hand (needles stand tallest under the lit hour); strike droplet pinch-off from the lit tick; studio softbox reflections in the black fluid; labyrinth ridges along the Voronoi seams; a wetting meniscus where each tick meets the fluid
-//  A packing: ACES display RGBA, a = coverage (hit) / seam halo (background); C unread
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-07
+//  Ideas: Rosensweig needle sharpening; chrono clock ring; seam-routed bioluminescence; tip bulbs on the needles; equatorial current sheet between the ticks; escapement field hand (needles stand tallest under the lit hour); strike droplet pinch-off from the lit tick; studio softbox reflections in the black fluid; labyrinth ridges along the Voronoi seams; a wetting meniscus where each tick meets the fluid; amber strike afterglow (C read); dipole field lines in the void
+//  A packing: ACES display RGBA, a = coverage (hit) / seam halo / field-line filings (background); C = last A, read for the amber afterglow
 //  Fix (2026-11-28): the picture was upside down and the pointer mirrored in
 //       Generative mode.
 // ═══════════════════════════════════════════════════════════════════
@@ -416,12 +416,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Background: faint seam halo around the silhouette
         let halo = vec3<f32>(0.0, 0.5, 0.7) * minSeamGlow * bioluminescence_intensity * 0.25;
         col = col + halo;
+        // ── Idea 11 (2026-12-07): dipole field lines in the void ─────────
+        // The core is a magnet: faint filings trace its dipole lines
+        // r = k·sin²θ (θ from the pole axis), i.e. k = r³/x². Bass breathes
+        // the lines outward; they fade at the axis where k diverges.
+        let fr = length(uv);
+        let fx2 = max(uv.x * uv.x, 1e-5);
+        let fk = log(fr * fr * fr / fx2 + 1e-4);
+        let lineD = abs(fract(fk * 2.2 - time * 0.05 - au.bass * 0.3) - 0.5);
+        let filings = smoothstep(0.08, 0.0, lineD) * smoothstep(0.02, 0.1, abs(uv.x))
+            * smoothstep(0.3, 0.42, fr) * exp(-fr * 1.6);
+        col += vec3<f32>(0.25, 0.4, 0.6) * filings * (0.35 + au.bass * 0.5);
+        alpha = max(alpha, filings * 0.3);
         alpha = clamp(minSeamGlow * bioluminescence_intensity * 0.3, 0.0, 0.6);
     }
 
-    let display = acesToneMap(max(col, vec3<f32>(0.0)));
+    var display = acesToneMap(max(col, vec3<f32>(0.0)));
 
     let store_coord = vec2<i32>(global_id.xy);
+    // ── Idea 10 (2026-12-07): amber strike afterglow (C read, peak-hold
+    // decay) ──────────────────────────────────────────────────────────────
+    // The lit tick and its strike droplet are hot amber metal: last frame's
+    // warm, bright texels are held at ×0.8 and cool toward red as the strike
+    // moves on. Combined by max() in display space (C = ACES display), so a
+    // static frame is unchanged and the gain stays < 1; zero C is a no-op.
+    let prevC = textureLoad(dataTextureC, store_coord, 0).rgb;
+    let warmth = saturate((prevC.r - prevC.b) * 3.0) * smoothstep(0.4, 0.75, prevC.r);
+    let ember = prevC * vec3<f32>(0.8, 0.62, 0.45) * warmth;
+    display = max(display, ember);
     textureStore(writeTexture, store_coord, vec4<f32>(display, alpha));
     textureStore(writeDepthTexture, store_coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, store_coord, vec4<f32>(display, alpha));

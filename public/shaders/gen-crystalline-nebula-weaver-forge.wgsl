@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-01, 2026-11-28
-//  Ideas: real crystal refraction (refract() + short interior march tinted by absorption, driven by Crystal Refraction); pulsing forge core (emissive core in the 1.5 hollow lighting the facets with 1/d² falloff, paced by Core Pulse Speed + bass); woven light threads (filaments along the fold axes, accumulated as a trap in the fold loop); Cauchy dispersion on the exit refraction (§12.2F, per-channel ior, fringes scale with Crystal Refraction); fold-count growth-sector tint (§12.2E, mirror reflections counted in the KIFS loop); step-count ambient occlusion in contact crevices (§12.2E, 5 taps); Strömgren ionisation zoning (forge core ionises an [O III] teal bubble with an H-alpha rose front inside the blue nebula, radius ∝ cbrt(core output) / density^(2/3)); piezoluminescent pressure front (one spherical front per core beat flashes the crystals it strains and compresses the gas)
-//  A packing: ACES display RGBA, a = coverage minus transmission (hit) / glow (background); C unread
+//  Upgraded: 2026-10-10, 2026-11-01, 2026-11-28, 2026-12-07
+//  Ideas: real crystal refraction (refract() + short interior march tinted by absorption, driven by Crystal Refraction); pulsing forge core (emissive core in the 1.5 hollow lighting the facets with 1/d² falloff, paced by Core Pulse Speed + bass); woven light threads (filaments along the fold axes, accumulated as a trap in the fold loop); Cauchy dispersion on the exit refraction (§12.2F, per-channel ior, fringes scale with Crystal Refraction); fold-count growth-sector tint (§12.2E, mirror reflections counted in the KIFS loop); step-count ambient occlusion in contact crevices (§12.2E, 5 taps); Strömgren ionisation zoning (forge core ionises an [O III] teal bubble with an H-alpha rose front inside the blue nebula, radius ∝ cbrt(core output) / density^(2/3)); piezoluminescent pressure front (one spherical front per core beat flashes the crystals it strains and compresses the gas); cooling-ember afterglow (C read: hot texels of last frame held in display space and cooled through red, §12.9 I per-channel lag); forge sparks (per-beat incandescent sparks thrown radially from the core through the open space, cooling white-gold to red)
+//  A packing: ACES display RGBA, a = coverage minus transmission (hit) / glow (background); C = last frame's A (display), read for the ember afterglow
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Folding Complexity, .y = Nebula Density, .z = Crystal Refraction, .w = Core Pulse Speed
@@ -360,7 +360,37 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Idea 3: woven threads — gold light, mids brighten the weave
     color += vec3<f32>(1.0, 0.78, 0.4) * threadAcc * 0.25 * (0.6 + mids * 1.2);
 
-    let display = acesToneMap(max(color, vec3<f32>(0.0)));
+    // ── Idea 10: forge sparks. Each beat throws incandescent sparks radially out of the core
+    // (screen centre, since the camera looks straight at it); they fly in the open space between
+    // the facets, cooling from white-gold to red as they travel. 40 sectors, about half carry a spark.
+    if (!hit) {
+        let ang = atan2(uv.y, uv.x);
+        let sector = floor((ang / (2.0 * PI) + 0.5) * 40.0);
+        let hs = fract(sin(sector * 127.1 + 311.7) * 43758.5453);
+        let hs2 = fract(sin(sector * 269.5 + 183.3) * 43758.5453);
+        let sAng = ((sector + 0.2 + 0.6 * hs2) / 40.0 - 0.5) * 2.0 * PI;
+        let life = fract(time * (0.35 + 0.25 * u.zoom_params.w) + hs);
+        let sr = 0.12 + life * (0.55 + 0.35 * hs);
+        let rel = vec2<f32>(cos(sAng), sin(sAng));
+        let along = dot(uv, rel) - sr;
+        let across = length(uv - rel * dot(uv, rel));
+        let tailD = max(along * 3.0, -along);
+        let live = step(0.55, hs2);
+        let streak = live * exp(-across * across * 40000.0) * exp(-tailD * tailD * 2500.0);
+        let heat = 1.0 - life;
+        let sparkCol = mix(vec3<f32>(1.0, 0.18, 0.04), vec3<f32>(1.0, 0.85, 0.5), heat);
+        color += sparkCol * streak * heat * cs.y * (1.0 + 0.8 * clamp(plasmaBuffer[0].x, 0.0, 1.0));
+    }
+
+    var display = acesToneMap(max(color, vec3<f32>(0.0)));
+    // ── Idea 9: cooling-ember afterglow (C read, §12.9 I per-channel lag). Last frame's display
+    // colour is held where it was hot (strained crystals, front, sparks, core limb) and cools
+    // through red: blue fades fastest, red slowest. max() in DISPLAY space, gain < 1, so the
+    // static frame is unchanged, zero C is a no-op and a foreign picture is gone in ~0.3 s.
+    let prev = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0);
+    let prevHot = smoothstep(0.62, 0.9, dot(prev.rgb, vec3<f32>(0.299, 0.587, 0.114)));
+    let ember = clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * vec3<f32>(0.9, 0.78, 0.6) * prevHot;
+    display = max(display, ember);
     if (!hit) {
         alpha = clamp(dot(display, vec3<f32>(0.299, 0.587, 0.114)) * 1.5, 0.0, 0.8);
     }

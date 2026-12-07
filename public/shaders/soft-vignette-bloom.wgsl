@@ -5,15 +5,16 @@
 //            chromatic-aberration, bokeh-dof, starburst-diffraction,
 //            anamorphic-streaks, enhanced-falloff, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-05-30, 2026-06-28, 2026-11-08, 2026-11-28
+//  Upgraded: 2026-05-30, 2026-06-28, 2026-11-08, 2026-11-28, 2026-12-07
 //  Ideas: cursor rack-focus (focal plane = depth under the cursor); film halation (red-orange
 //         wide-scale bloom fringe); lens dirt smudges lit only by bloom/flare energy;
 //         highlight-priority vignette (a soft, capped ember of clipping sources survives in the border);
 //         optical-axis ghost chain (dispersed reflections of real highlights mirrored through the
-//         vignette centre, 12.2F)
+//         vignette centre, 12.2F); highlight lag (tube-camera comet tails held from C, §12.9 I
+//         peak-hold decay); veiling glare (frame-brightness black lift)
 //  Rescue 2026-11-28: Vignette Strength 0 still crushed the frame edges to black (now fades out
 //         below 0.5; 0.5 and above unchanged)
-//  A packing: rgb = graded display colour, a = max(source alpha, bloom energy × vignette × 2, ghost light)
+//  A packing: rgb = graded display colour, a = max(source alpha, bloom energy × vignette × 2, ghost light); C read = last frame's A (display) for highlight lag
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -354,7 +355,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Idea 5: ghosts are reflections inside the lens, so they sit on top of the vignette ──
   let ghosts = lensGhosts(uv, vignetteCenter, aspect) * bloomIntensity * (0.24 + bass * 0.08);
   col = col + ghosts;
+  // ── Idea 7: veiling glare — light scattered by every element of the lens lifts the blacks by a
+  // share of the whole frame's brightness (a coarse 3x3 read of the source), warm-tinted by the coatings.
+  // A dark frame stays deep; a bright sky veils the shadows of everything in it.
+  var frameL = 0.0;
+  for (var gy = 0; gy < 3; gy = gy + 1) {
+    for (var gx = 0; gx < 3; gx = gx + 1) {
+      let g = (vec2<f32>(f32(gx), f32(gy)) + 0.5) / 3.0;
+      frameL = frameL + dot(textureSampleLevel(readTexture, u_sampler, g, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+    }
+  }
+  frameL = frameL / 9.0;
+  let veil = vec3<f32>(1.0, 0.93, 0.82) * smoothstep(0.15, 0.85, frameL) * 0.12 * (0.4 + bloomIntensity) * (1.0 + bass * 0.3);
+  col = col + veil * (1.0 - smoothstep(0.0, 0.5, dot(col, vec3<f32>(0.299, 0.587, 0.114))));
   col = aces_approx(max(col, vec3<f32>(0.0)));
+  // ── Idea 6: highlight lag (tube-camera comet tails) — reads last frame's display colour (C).
+  // A vidicon's target keeps charge where a highlight was: when a bright source moves, it leaves a
+  // short warm tail. Only texels that were near clipping are held, decaying x0.8 per frame; held light
+  // is combined by max(), so a static frame (prev ≈ current) is untouched and mid-tones never ghost.
+  // Gain < 1 and display-space only (no feedback into ACES); zero C = no-op; foreign picture gone in ~0.4 s.
+  let prevC = textureLoad(dataTextureC, coord, 0).rgb;
+  let prevL = dot(prevC, vec3<f32>(0.299, 0.587, 0.114));
+  let lagHold = smoothstep(0.6, 0.85, prevL) * (0.8 + bass * 0.08);
+  let lagCol = prevC * vec3<f32>(1.0, 0.86, 0.66) * lagHold;
+  col = max(col, clamp(lagCol, vec3<f32>(0.0), vec3<f32>(1.0)));
 
   // Alpha: source coverage, raised where bloom spills past it. HEAD premultiplied
   // col by an alpha that was ~0.3 on non-bloom pixels, dimming the frame to a third.

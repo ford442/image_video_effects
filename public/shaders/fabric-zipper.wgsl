@@ -3,9 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-28, 2026-11-09, 2026-11-30
-//  Ideas: lit 2/1 twill weave (diagonal ribs + warp crowns, frequency = Weave Frequency, slides with each flap); rolled tape lips (opening edges curl back: roll highlight then dark underside, soft contact shadow cast onto the revealed image); interlocking tooth chain (left/right teeth staggered half a pitch, heads mesh across the closed seam, reveal scallop follows the teeth); lit brass/steel hardware (barrel teeth + dome slider, Blinn + Fresnel-Schlick rim §12.2F, contact shadows); twin lockstitch rows following the tape edge; tape bunching at the slider (chevron folds bend the twill and its normal); swinging pull tab (pendulum on the post hole, bass widens the swing); backlit weave (image glows through the twill grooves, strongest on the tape near the opening, mids lift it)
-//  A packing: display RGBA (post-ACES colour + HEAD fabric/metal transmission alpha); C not read
+//  Upgraded: 2026-09-28, 2026-11-09, 2026-11-30, 2026-12-07
+//  Ideas: lit 2/1 twill weave (diagonal ribs + warp crowns, frequency = Weave Frequency, slides with each flap); rolled tape lips (opening edges curl back: roll highlight then dark underside, soft contact shadow cast onto the revealed image); interlocking tooth chain (left/right teeth staggered half a pitch, heads mesh across the closed seam, reveal scallop follows the teeth); lit brass/steel hardware (barrel teeth + dome slider, Blinn + Fresnel-Schlick rim §12.2F, contact shadows); twin lockstitch rows following the tape edge; tape bunching at the slider (chevron folds bend the twill and its normal); swinging pull tab (pendulum on the post hole, bass widens the swing); backlit weave (image glows through the twill grooves, strongest on the tape near the opening, mids lift it); pressed slider track (flattened glossy tape below the slider); slider glint streak (C read)
+//  A packing: display RGBA (post-ACES colour + HEAD fabric/metal transmission alpha); C = last A, read for the slider glint streak (cloth/metal only)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -233,6 +233,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let gapT = (1.0 - tw.x) * mix(0.5, 1.0, ribFade) * (0.10 + 0.22 * nearTape) * (1.0 + 0.6 * audio.y);
   fabric_col = fabric_col + backImg * gapT;
 
+  // ── IDEA 10 (2026-12-07): pressed slider track ──────────────────
+  // Below the slider the tape has just been squeezed through its throat: a slider-wide
+  // band along the closed chain is pressed flat — the twill grooves fill in and the
+  // flattened pile catches a soft glossy sheen, relaxing back over ~0.3 canvas heights.
+  let pressEnv = smoothstep(SLIDER_R * 1.25, SLIDER_R * 0.6, abs(dx)) * step(0.0, dy)
+      * exp(-dy / 0.3) * (1.0 - smoothstep(0.0, SLIDER_R, -dy));
+  let pressSheen = pow(max(dot(normalize(mix(twN, vec3<f32>(0.0, 0.0, 1.0), 0.7)), twHalf), 0.0), 8.0);
+  fabric_col = mix(fabric_col, fabric_col / max(twAO, 0.6), 0.6 * pressEnv)
+      + vec3<f32>(0.55, 0.57, 0.65) * pressSheen * 0.2 * pressEnv;
+
   // Add a seam line
   let seam = 1.0 - smoothstep(0.0, 0.005, abs(dx));
   let isSeam = seam * step(0.0, dy) > 0.5;
@@ -367,7 +377,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   finalAlpha = max(finalAlpha, mix(finalAlpha, SEAM_ALPHA, stitchCov * (1.0 - mask)));
   finalAlpha = max(finalAlpha, METAL_ALPHA * tabCov);
 
-  let outCol = vec4<f32>(aces(max(final_col, vec3<f32>(0.0))), finalAlpha);
+  var outRgb = aces(max(final_col, vec3<f32>(0.0)));
+  // ── IDEA 11 (2026-12-07): slider glint streak (C read, peak-hold decay) ──
+  // When the pointer drags the slider, the steel dome's and pull tab's bright speculars
+  // leave a short streak: last frame's bright, near-neutral texels are held at ×0.72
+  // (display space; C = last A = display RGBA). Only on cloth/metal (never over the
+  // revealed image, so a video source never ghosts); max() keeps a still frame
+  // unchanged, gain < 1 keeps it bounded, zero C is a no-op.
+  let prevC = textureLoad(dataTextureC, coord, 0).rgb;
+  let prevL = dot(prevC, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let neutral = 1.0 - smoothstep(0.08, 0.25, max(prevC.r, max(prevC.g, prevC.b)) - min(prevC.r, min(prevC.g, prevC.b)));
+  let glintHold = smoothstep(0.55, 0.85, prevL) * neutral * (1.0 - mask);
+  outRgb = max(outRgb, prevC * vec3<f32>(0.70, 0.72, 0.78) * glintHold);
+  let outCol = vec4<f32>(outRgb, finalAlpha);
   textureStore(writeTexture, coord, outCol);
   textureStore(dataTextureA, coord, outCol);
 

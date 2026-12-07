@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-19, 2026-11-28
-//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-19, 2026-11-28, 2026-12-07
+//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams; ISCO orbiting hot-spot flare; synchrotron cooling tails (C history, reddening peak-hold)
+//  A packing: ACES display RGBA (C = last frame's display colour, read for the cooling tails)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Core Density, .y = Accretion Spin, .z = Flux Intensity, .w = Core Temp
@@ -321,6 +321,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 trans *= 1.0 - 0.35 * stream * gq;
             }
         }
+        // ── Idea 10: ISCO hot-spot — one clump on the innermost stable orbit
+        // (r_xz = 1.05) circling at its Keplerian rate, seen where the bent ray
+        // crosses the midplane (so it also lenses round the far side).
+        if (prev.y * p.y < 0.0) {
+            let q2 = mix(prev, p, prev.y / (prev.y - p.y));
+            let spotAng = u.config.x * (0.35 + 1.4 * accretion_spin) * 1.7;
+            let spotP = vec2<f32>(cos(spotAng), sin(spotAng)) * 1.05;
+            let dq = q2.xz - spotP;
+            let spot = exp(-dot(dq, dq) * 60.0);
+            if (spot > 0.003) {
+                let gs = redshift_g(1.05);
+                color += trans * get_color(0.55 + 0.45 * core_temp + audio) * spot * gs * (1.6 + 2.5 * audio) * wound;
+            }
+        }
         t = t + ds;
         if (t > max_dist || trans < 0.02) {
             break;
@@ -352,7 +366,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color += get_color(clamp(core_temp, 0.0, 1.0)) * photonRing * (0.4 + flux_intensity * 0.7);
 
     // ACES display + semantic alpha (plasma coverage / horizon occluder / glow)
-    let display = acesToneMap(color);
+    var display = acesToneMap(color);
+    // ── Idea 11: synchrotron cooling tails (C read). Hot plasma that moved on
+    // (hot-spot, plunge clumps, reconnection knots) leaves a cooling, reddening
+    // trail: last frame's bright display texels are held at x0.8 with a red shift
+    // and combined by max() in display space. Static texels: max(cur, 0.8·prev)
+    // = cur, so the steady disk never smears; zero C is a no-op; gain < 1.
+    let prevC = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).rgb;
+    let prevL = dot(prevC, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let cooled = prevC * vec3<f32>(0.84, 0.66, 0.5) * smoothstep(0.35, 0.75, prevL);
+    display = max(display, clamp(cooled, vec3<f32>(0.0), vec3<f32>(1.0)));
     let coverage = max(1.0 - trans, select(0.0, 1.0, hit_horizon));
     let alpha = clamp(max(coverage, dot(display, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.0, 1.0);
     let final_color = vec4<f32>(display, alpha);

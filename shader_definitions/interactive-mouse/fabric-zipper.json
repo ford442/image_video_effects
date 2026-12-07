@@ -2,7 +2,7 @@
   "id": "fabric-zipper",
   "name": "Fabric Zipper",
   "url": "shaders/fabric-zipper.wgsl",
-  "description": "Unzip a woven fabric cover to reveal the underlying image. The zipper slider follows the mouse and the opening spreads above it. The cloth is a lit 2/1 twill whose diagonal rib scale is set by Weave Frequency and slides with each flap as it parts, and the opening's edges roll back into tape lips (roll highlight, dark underside) that cast a soft contact shadow onto the revealed image. A steel pull tab hangs from the slider and swings (bass widens the swing), and the image glows faintly through the twill grooves, most on the tape near the opening (mids lift it).",
+  "description": "Unzip a woven fabric cover to reveal the underlying image. The zipper slider follows the mouse and the opening spreads above it. The cloth is a lit 2/1 twill whose diagonal rib scale is set by Weave Frequency and slides with each flap as it parts, and the opening's edges roll back into tape lips (roll highlight, dark underside) that cast a soft contact shadow onto the revealed image. A steel pull tab hangs from the slider and swings (bass widens the swing), and the image glows faintly through the twill grooves, most on the tape near the opening (mids lift it). Below the slider the tape is pressed flat into a soft glossy track, and dragging the slider leaves a brief glint streak from its steel dome and pull tab.",
   "params": [
     {
       "id": "teeth_density",
@@ -48,7 +48,8 @@
   "features": [
     "mouse-driven",
     "upgraded-rgba",
-    "audio-reactive"
+    "audio-reactive",
+    "temporal"
   ],
   "tags": [
     "filter",

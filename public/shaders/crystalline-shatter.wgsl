@@ -3,15 +3,16 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, semantic-alpha
 //  Complexity: Medium-High
-//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29
+//  Upgraded: 2026-10-05, 2026-11-09, 2026-11-29, 2026-12-07
 //  Ideas: facet tilt Fresnel + light flash; conchoidal ribs; stress-line crack branching;
 //         wedge-scaled Cauchy dispersion (§12.2F); light-piping crack halo with energy taken from the facet (§12.2F);
 //         chamfered shard edges (mirrored interior in a ground bevel, key-lit along the true wall normal);
-//         impact star at the pointer (jittered radial cracks + chord rings, each web piece refracting on its own)
+//         impact star at the pointer (jittered radial cracks + chord rings, each web piece refracting on its own);
+//         stress-whitened scar (moved impact cracks linger and fade, held from C); air-gap thin-film fringes on crack walls
 //  Fix: mouse-proximity shatter zone aspect-corrected (round on wide screens)
 //  Fix (2026-11-29): source depth sampled by uv (the depth texture is canvas-sized, textureLoad at working
 //       coords read a crop below render scale 1); crack groove now adds depth (0 = near)
-//  A packing: ACES display RGBA (C not read)
+//  A packing: ACES display RGBA; C (last frame's A, display) read for the stress scar
 // ═══════════════════════════════════════════════════════════════════
 //  Voronoi cell decomposition gives each fragment an independent
 //  refraction vector and chromatic offset, making the image look
@@ -352,7 +353,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Semantic alpha: source coverage, cracks (incl. branches) raise it
     let alpha = clamp(a + (edgeMask + branchMask * 0.5) * 0.5 + piped * 0.1 + starMask * 0.3, 0.0, 1.0);
 
-    let display  = aces(clamp(col, vec3<f32>(0.0), vec3<f32>(1.5)));
+    var display  = aces(clamp(col, vec3<f32>(0.0), vec3<f32>(1.5)));
+    // ── Idea 9: air-gap interference — where a crack opens a sub-micron air wedge, the walls show
+    // thin-film fringes: thickness grows away from the crack line, each colour cycles at its own
+    // wavelength (4π·n·d/λ at 650/550/450 nm). A narrow band on the wall side of each crack, under Edge Glow.
+    let gapD = 0.35 + edgeDist * 6.0 + cell * 0.8;              // gap thickness in µm, per-shard offset
+    let film = 0.5 + 0.5 * cos(12.566 * gapD / vec3<f32>(0.65, 0.55, 0.45));
+    let gapBand = (1.0 - smoothstep(0.03, 0.2, edgeDist)) * smoothstep(0.0, 0.02, edgeDist) * edgeGlow;
+    display = mix(display, display * (0.55 + 0.75 * film), gapBand * 0.8 * (1.0 + mid * 0.3));
+    // ── Idea 8: stress-whitened scar — reads last frame's display colour (C). Glass under a point load
+    // does not close cleanly: when the impact star moves, the near-white fracture lines it leaves behind
+    // linger as a frosted bluish scar decaying x0.86 per frame. Held only for pale, near-white texels inside
+    // the pointer's shatter zone, combined by max() in display space: a still frame is unchanged, the photo
+    // is not smeared, zero C is a no-op, gain < 1 so nothing runs away.
+    let prevC = textureLoad(dataTextureC, coord, 0).rgb;
+    let pale = smoothstep(0.48, 0.72, min(prevC.r, min(prevC.g, prevC.b)));
+    let scar = prevC * vec3<f32>(0.86, 0.92, 1.0) * (0.86 * pale * mouseStr * smoothstep(0.0, 0.2, edgeGlow));
+    display = max(display, clamp(scar, vec3<f32>(0.0), vec3<f32>(1.0)));
     let outColor = vec4<f32>(display, alpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(dataTextureA, coord, outColor);

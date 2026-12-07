@@ -4,11 +4,13 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba,
 //            complex-math, domain-warp, depth-aware, aces-tone-map,
 //            julia-orbit-trap, sdf-cardioid, newton-fractal
-//  Upgraded: 2026-10-19, 2026-11-29
+//  Upgraded: 2026-10-19, 2026-11-29, 2026-12-07
 //  Ideas: 1) Riemann-sheet crossfade at the atan2 cut 2) conformal magnification shading (|dz^w/dz| blur + brightness) 3) mirrored-repeat tiling
 //         4) conformal grid (iso-arg / iso-log|z^w| contours) 5) exponent dispersion (red sampled through w·(1+δ))
 //         6) enhanced phase-portrait relief (modulus/argument sawtooth per grid tile) 7) mirror-joint bevel along the repeat folds
-//  A packing: ACES display RGBA
+//         8) Julia-trap phosphor (C read: the gold orbit-trap glow holds and decays between pulses)
+//         9) branch-point eye (dark iris + rim at z = 0, where z^w pinches or blows up the source)
+//  A packing: ACES display RGBA; C (= last frame's A, display colour) is read for Idea 8
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -362,7 +364,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let orbitGlow = exp(-orbit.x * 4.0) * (0.5 + 0.5 * sin(time * 2.0));
     col += vec3<f32>(0.9, 0.7, 0.5) * orbitGlow * 0.2 * p4;
 
+    // ── Idea 9: branch-point eye. At z = 0 the map z^w pinches (Re w > 1) or blows up
+    // (Re w < 1) the source; it reads as a dark iris with a thin warm rim whose radius
+    // follows |w| (the mouse) and breathes with bass.
+    let eyeR = 0.22 * (0.6 + 0.25 * length(w)) * (1.0 + 0.25 * bass);
+    let iris = 1.0 - smoothstep(eyeR * 0.35, eyeR, zr);
+    let rim = exp(-abs(zr - eyeR) / (eyeR * 0.1));
+    col = col * (1.0 - 0.55 * iris) + vec3<f32>(1.0, 0.78, 0.45) * rim * 0.35;
+
     col = acesToneMap(max(col * (1.1 + mids * 0.2), vec3<f32>(0.0)));
+
+    // ── Idea 8: Julia-trap phosphor (C read, display space after ACES). Only where the
+    // orbit trap glows (trap mask from this frame's orbit, not the source), last frame's
+    // warm colour is held at ×0.86 per frame with max(), so the trap's pulse decays slowly
+    // instead of dropping. Elsewhere (the warped image / video) C is ignored, so the source
+    // never ghosts. Zero C = no-op; gain < 1 keeps it bounded; a foreign picture in C is
+    // gone in ~0.4 s.
+    let prevC = textureLoad(dataTextureC, coord, 0).rgb;
+    let trapMask = smoothstep(0.15, 0.6, exp(-orbit.x * 2.0)) * smoothstep(0.0, 0.2, p4);
+    let warm = smoothstep(0.0, 0.12, prevC.r - prevC.b);
+    let held = prevC * vec3<f32>(0.88, 0.84, 0.76) * 0.86;
+    col = mix(col, max(col, held), trapMask * warm);
 
     // Floor: HEAD's 1 − |z|·0.15 hit 0 for |z| > 6.7 (most of the frame at high
     // |w|); a reciprocal falloff with a floor keeps the tiled image covered.
