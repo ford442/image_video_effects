@@ -672,7 +672,7 @@
       ]
     },
     "chronos-brush-explosion": {
-      "hash": "58af574aeb5760c1",
+      "hash": "43a26df2d1b9e7c3",
       "history": [
         {
           "event": "upgraded",
@@ -697,6 +697,14 @@
           "prev_hash": "d6852d4fbb9b90a8",
           "commit": "d982e0ef",
           "note": "2026-12-06 sonnet/batch-66 (sonnet 5.5) — agents/swarm-outputs/claude-2026-12-06-sonnet-batch-66"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:31:44.658Z",
+          "hash": "43a26df2d1b9e7c3",
+          "prev_hash": "58af574aeb5760c1",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 sonnet/batch-68 (sonnet) — plasma audio wired natively + 2-3 ideas each; agents/swarm-outputs/claude-2026-12-07-sonnet-batch-68"
         }
       ]
     },
@@ -2225,7 +2233,7 @@
       "history": []
     },
     "interactive-pixel-wind-structure": {
-      "hash": "7388722efb8a3c16",
+      "hash": "24fdd962e44cbb0e",
       "history": [
         {
           "event": "upgraded",
@@ -2234,6 +2242,14 @@
           "prev_hash": "be2fb6b7a69a145d",
           "commit": "d982e0ef",
           "note": "2026-12-06 cursor/batch-69 (grok) — docs/agents/swarm-outputs/grok-2026-12-06-batch-69/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:31:44.658Z",
+          "hash": "24fdd962e44cbb0e",
+          "prev_hash": "7388722efb8a3c16",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 sonnet/batch-68 (sonnet) — plasma audio wired natively + 2-3 ideas each; agents/swarm-outputs/claude-2026-12-07-sonnet-batch-68"
         }
       ]
     },
@@ -20064,7 +20080,7 @@
       ]
     },
     "impasto-swirl": {
-      "hash": "96fd9f25ec38a179",
+      "hash": "b09702554e98cc13",
       "history": [
         {
           "event": "upgraded",
@@ -20081,6 +20097,14 @@
           "prev_hash": "a27413c940cffdeb",
           "commit": "d982e0ef",
           "note": "2026-12-06 sonnet/batch-66 (sonnet 5.5) — agents/swarm-outputs/claude-2026-12-06-sonnet-batch-66"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-07T05:31:44.658Z",
+          "hash": "b09702554e98cc13",
+          "prev_hash": "96fd9f25ec38a179",
+          "commit": "acb0cb29",
+          "note": "2026-12-07 sonnet/batch-68 (sonnet) — plasma audio wired natively + 2-3 ideas each; agents/swarm-outputs/claude-2026-12-07-sonnet-batch-68"
         }
       ]
     },
