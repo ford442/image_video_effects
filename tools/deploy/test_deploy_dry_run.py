@@ -114,6 +114,24 @@ def test_deploy_app_only_skips_shaders_and_never_deletes(workdir):
     assert forced.unchanged == [] and len(forced.uploads) == 6
 
 
+def test_wof_target_is_isolated_and_requires_manifests(workdir, monkeypatch):
+    for name in ("LOCAL_DIRECTORY", "REMOTE_DIRECTORY", "MANIFEST_FILE", "SKIP_DIRS"):
+        monkeypatch.setattr(deploy_app_only, name, getattr(deploy_app_only, name))
+    deploy_app_only.select_target("wof")
+    assert deploy_app_only.LOCAL_DIRECTORY == "build-wof"
+    assert deploy_app_only.REMOTE_DIRECTORY == "weeks-on-fire.1ink.us"
+    assert deploy_app_only.MANIFEST_FILE == ".deploy_app_manifest.wof.json"
+    write(workdir / "build-wof", "index.html", INDEX_HTML)
+    write(workdir / "build-wof", ".htaccess", "# rewrite\n")
+    write(workdir / "build-wof", "shaders/a.wgsl", "// shader\n")
+    assert not deploy_app_only.verify_build()
+    for name in ("images.json", "videos.json", "songs.json"):
+        write(workdir / "build-wof", f"wof/{name}", "[]")
+    assert deploy_app_only.verify_build()
+    plan = deploy_app_only.compute_plan("build-wof", {})
+    assert "shaders/a.wgsl" in by_path(plan)
+
+
 @pytest.mark.parametrize("module", [deploy, deploy_app_only])
 def test_dry_run_touches_nothing_and_opens_no_connection(workdir, module, monkeypatch, capsys):
     def boom(*_a, **_k):

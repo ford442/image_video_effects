@@ -55,6 +55,11 @@ TARGETS = {
         "manifest": ".deploy_app_manifest.preview.json",
         "skip_dirs": set(),
     },
+    "wof": {
+        "remote": "weeks-on-fire.1ink.us",
+        "manifest": ".deploy_app_manifest.wof.json",
+        "skip_dirs": set(),
+    },
 }
 
 REMOTE_DIRECTORY = TARGETS["prod"]["remote"]
@@ -64,8 +69,9 @@ SKIP_DIRS = TARGETS["prod"]["skip_dirs"]
 
 
 def select_target(name: str) -> None:
-    global REMOTE_DIRECTORY, MANIFEST_FILE, SKIP_DIRS
+    global LOCAL_DIRECTORY, REMOTE_DIRECTORY, MANIFEST_FILE, SKIP_DIRS
     target = TARGETS[name]
+    LOCAL_DIRECTORY = "build-wof" if name == "wof" else "build"
     REMOTE_DIRECTORY = target["remote"]
     MANIFEST_FILE = target["manifest"]
     SKIP_DIRS = target["skip_dirs"]
@@ -170,6 +176,12 @@ def verify_build() -> bool:
     if not (Path(LOCAL_DIRECTORY) / ".htaccess").exists():
         print("❌  build/.htaccess not found (COOP/COEP headers). It comes from public/.htaccess.")
         return False
+    if LOCAL_DIRECTORY == "build-wof":
+        missing = [name for name in ("images.json", "videos.json", "songs.json")
+                   if not (Path(LOCAL_DIRECTORY) / "wof" / name).is_file()]
+        if missing:
+            print(f"❌  WoF manifests missing: {', '.join(missing)}. Add them and rebuild before deploying.")
+            return False
     return True
 
 
@@ -206,7 +218,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         allow_abbrev=False,
     )
     parser.add_argument("--target", choices=sorted(TARGETS), default="prod",
-                        help="prod (default) or preview (staging copy, includes shaders/)")
+                        help="prod (default), preview, or wof (self-contained)")
     parser.add_argument("--force", action="store_true", help="Re-upload all app files")
     parser.add_argument("--fresh", action="store_true", help="Clear manifest and redeploy")
     parser.add_argument("--dry-run", action="store_true",
@@ -277,8 +289,9 @@ def main(argv=None):
         print(f"   ⏭️  Skipped:  {skipped} files (unchanged)")
         print("=" * 50)
         print()
-        print("💡  Next step: sync shaders to storage manager")
-        print("    python3 tools/deploy/sync_shaders_to_storage.py")
+        if args.target == "prod":
+            print("💡  Next step: sync shaders to storage manager")
+            print("    python3 tools/deploy/sync_shaders_to_storage.py")
 
     except Exception as e:
         print(f"\n❌  Error: {e}")

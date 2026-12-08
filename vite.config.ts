@@ -77,7 +77,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: 'build',
+      outDir: mode === 'wof' ? 'build-wof' : 'build',
       emptyOutDir: true,
       target: 'es2022',
       // Hidden maps: written to build/ for private debugging, no sourceMappingURL in the
@@ -110,4 +110,3 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
-

@@ -30,9 +30,9 @@ export const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || `https://${STO
 
 // API endpoints now use VPS - All endpoints operational!
 export const SHADER_WGSL_URL = `${STORAGE_API_URL}/api/shaders`;
-export const IMAGE_MANIFEST_URL = `${STORAGE_API_URL}/api/images`;  // Clean endpoint
-export const AUDIO_MANIFEST_URL = `${STORAGE_API_URL}/api/songs?type=audio`;
-export const VIDEO_MANIFEST_URL = `${STORAGE_API_URL}/api/songs?type=video`;
+export const IMAGE_MANIFEST_URL = import.meta.env.VITE_IMAGE_MANIFEST_URL || `${STORAGE_API_URL}/api/images`;
+export const AUDIO_MANIFEST_URL = import.meta.env.VITE_AUDIO_MANIFEST_URL || `${STORAGE_API_URL}/api/songs?type=audio`;
+export const VIDEO_MANIFEST_URL = import.meta.env.VITE_VIDEO_MANIFEST_URL || `${STORAGE_API_URL}/api/songs?type=video`;
 export const MEDIA_MANIFEST_URL = `${STORAGE_API_URL}/api/songs`;
 
 // Shader ratings API

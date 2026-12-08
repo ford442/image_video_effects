@@ -1,6 +1,7 @@
 node_modules
 *.log
 build/
+build-wof/
 
 # Local deploy credentials (never commit passwords)
 .env.deploy
