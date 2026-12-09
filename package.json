@@ -27,6 +27,8 @@
     "start": "vite",
     "prebuild": "bash wasm_renderer/prebuild.sh && npm run gen",
     "build": "vite build",
+    "prebuild:wof": "bash wasm_renderer/prebuild.sh && SHADER_LIST_BASE_URL= REACT_APP_SHADER_BASE_URL= SHADER_BASE_URL= npm run gen",
+    "build:wof": "vite build --mode wof",
     "build:manifest": "tsx --tsconfig scripts/tsconfig.scripts.json scripts/build-unified-manifest.ts",
     "build:search-index": "node scripts/build-shader-search-index.mjs",
     "typecheck": "tsc --noEmit",

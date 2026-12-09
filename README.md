@@ -270,6 +270,14 @@ SFTP login reads gitignored `.env.deploy` (copy from `.env.deploy.example`) or
 scripts no longer prompt when that file is present. An authorized `DEPLOY_KEY`
 (or `~/.ssh/id_ed25519`) is used when available.
 
+The experimental WoF build uses `npm run build:wof` and writes `build-wof/`
+with relative shader paths. It expects `public/wof/images.json`, `videos.json`,
+and `songs.json`; those manifests and kiosk attract-mode behavior are not yet
+available in this branch. `scripts/deploy-wof.sh --dry-run` checks the WoF
+upload plan, and `scripts/deploy-wof.sh` uploads to the separate
+`weeks-on-fire.1ink.us` directory using the same SFTP credentials. Deployment
+refuses builds missing those manifests. Do not deploy until the kiosk is complete.
+
 **Preview a deploy without connecting** — both deploy scripts accept `--dry-run`
 (`--force` / `--fresh` behave as before and can be combined with it):
 

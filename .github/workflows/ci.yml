@@ -71,6 +71,9 @@ jobs:
       run: npm run test:ci -- --coverage
       env:
         CI: true
+
+    - name: Check WoF and default build configuration isolation
+      run: npx vitest run src/config/wofBuild.test.ts
     
     # No emcc and no SKIP_WASM_BUILD: prebuild uses the committed public/wasm/*
     # unless BUILD_WASM=1 (WASM is frozen R&D, #1329).
