@@ -10847,7 +10847,7 @@
       ]
     },
     "gen-koch-snowflake-storm": {
-      "hash": "5546ab061466ae02",
+      "hash": "17b40a6bef1929ab",
       "history": [
         {
           "event": "upgraded",
@@ -10864,6 +10864,14 @@
           "prev_hash": "b895c93997fe5267",
           "commit": "6a3f4ce",
           "note": "2026-12-07 opus/cload-sweep-2 — dataTextureC read sweep chunk 2 (18 files) — agents/swarm-outputs/cload-sweep/chunk-2/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T15:25:26.359Z",
+          "hash": "17b40a6bef1929ab",
+          "prev_hash": "5546ab061466ae02",
+          "commit": "2a71e825e",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-koch-snowflake-storm.md"
         }
       ]
     },
