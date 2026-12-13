@@ -4,14 +4,19 @@ import { expandWgslIncludes } from './wgslInclude';
 import { BUNDLED_WGSL_LIBRARIES, withBundledLibraries } from './wgslLibraries';
 
 const PRELUDE = fs.readFileSync(path.join(__dirname, '../../../public/shaders/_prelude.wgsl'), 'utf8');
+const WOF = fs.readFileSync(path.join(__dirname, '../../../public/shaders/_wof.wgsl'), 'utf8');
 
 describe('bundled WGSL libraries', () => {
   it('carries the committed _prelude.wgsl byte for byte', () => {
     expect(BUNDLED_WGSL_LIBRARIES['_prelude.wgsl']).toBe(PRELUDE);
   });
 
-  it('bundles only the prelude', () => {
-    expect(Object.keys(BUNDLED_WGSL_LIBRARIES)).toEqual(['_prelude.wgsl']);
+  it('carries the committed _wof.wgsl byte for byte', () => {
+    expect(BUNDLED_WGSL_LIBRARIES['_wof.wgsl']).toBe(WOF);
+  });
+
+  it('bundles the prelude and the Weeks on Fire helpers, nothing else', () => {
+    expect(Object.keys(BUNDLED_WGSL_LIBRARIES)).toEqual(['_prelude.wgsl', '_wof.wgsl']);
   });
 
   it('serves the prelude without calling the fallback', async () => {
