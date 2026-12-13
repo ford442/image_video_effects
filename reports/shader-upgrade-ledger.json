@@ -8784,7 +8784,7 @@
       ]
     },
     "gen-echo-dunes": {
-      "hash": "3618ec33c9eb26a9",
+      "hash": "6474abf3eed3db21",
       "history": [
         {
           "event": "upgraded",
@@ -8801,6 +8801,14 @@
           "prev_hash": "ee6c95260c106e9e",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T08:48:47.459Z",
+          "hash": "6474abf3eed3db21",
+          "prev_hash": "3618ec33c9eb26a9",
+          "commit": "00fb643ca",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-echo-dunes.md"
         }
       ]
     },
