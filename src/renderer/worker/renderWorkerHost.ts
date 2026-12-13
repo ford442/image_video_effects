@@ -15,6 +15,7 @@ import { InputRingReader, InputRingSnapshot } from './inputRing';
 import type { RendererConfig } from '../Renderer';
 import { setRuntimeGraph } from '../runtimeGraphs';
 import { getModulationRuntime } from '../../modulation/runtime';
+import { getFramePacer } from '../../output/framePacer';
 import type { WebGPURenderer } from '../WebGPURenderer';
 import type { WebGpuProbeOptions, WebGpuProbeResult, WebGpuProbeSerializable } from '../webgpuBootProbe';
 import {
@@ -224,6 +225,7 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     resolution: r.getResolutionScale(),
     canvasColor: r.getCanvasColorState(),
     outputs: r.getOutputStatus(),
+    pacing: getFramePacer().status(),
     gpuErrors: [...gpuErrors],
     liveGpuDevices: deps.liveDeviceCount?.() ?? 0,
     offlineRender: offlineActive,
@@ -324,7 +326,13 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     setModulationExternal: ({ values }) => getModulationRuntime().setExternal(values),
     setBeatGrid: ({ grid, live }) => getModulationRuntime().setBeatGrid(grid, live),
     syncBeatClock: ({ anchor }) => getModulationRuntime().syncBeatClock(anchor),
-    detachOutput: ({ id }) => withRenderer((r) => r.detachOutput(id)),
+    detachOutput: ({ id }) => {
+      // A master that is detached hands the loop back to the main canvas at once.
+      getFramePacer().release(id);
+      withRenderer((r) => r.detachOutput(id));
+    },
+    setPacingMaster: ({ id }) => getFramePacer().setMaster(id),
+    pacingTick: ({ id }) => getFramePacer().tick(id),
     setOutputConfig: ({ id, config }) => withRenderer((r) => r.setOutputConfig(id, config)),
     setOutputSize: ({ id, width, height }) => withRenderer((r) => r.setOutputSize(id, width, height)),
   };

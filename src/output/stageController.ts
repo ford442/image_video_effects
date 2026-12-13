@@ -23,6 +23,7 @@ import {
   type OutputDisplayHint,
   type OutputLayoutEntry,
 } from './outputLayout';
+import { getFramePacer, type PacingStatus } from './framePacer';
 import { getOutputLayoutStore, OutputLayoutStore, resetOutputLayoutStoreForTests } from './outputLayoutStore';
 import {
   isValidOutputId,
@@ -40,6 +41,14 @@ export interface StageOutputBackend {
   setOutputConfig(id: string, config: unknown): void;
   setOutputSize(id: string, width: number, height: number): void;
   getOutputStatus(): OutputStatus[];
+  /**
+   * Pacing master (framePacer.ts). The render-worker backend implements these (the frame loop
+   * lives in the worker); a backend without them runs the frame loop in this window's thread,
+   * where the controller talks to the thread's own pacer.
+   */
+  setPacingMaster?(id: string | null): void;
+  paceTick?(id: string): void;
+  getPacingStatus?(): PacingStatus | null;
 }
 
 export type StageState = 'opening' | 'attaching' | 'live' | 'failed' | 'closed';
@@ -59,6 +68,8 @@ export interface StageInfo {
   name: string;
   /** The show brings this output up on "reopen". */
   enabled: boolean;
+  /** Opt-in: this stage's requestAnimationFrame paces the renderer (at most one output). */
+  pacingMaster: boolean;
 }
 
 /** Minimal Window Management API surface (Chromium; permission-gated). */
@@ -112,6 +123,8 @@ export function windowFeatures(screen: ScreenPlacement | null): string {
 interface StageEntry {
   info: StageInfo;
   win: Window | null;
+  /** Whether the stage window was last told to post ticks. */
+  pacingSent: boolean;
   /** Serial of the canvas that is attached (late canvases from an older request are ignored). */
   attachedSerial: number;
 }
@@ -206,16 +219,71 @@ export class StageController {
       const saved = byId.get(stage.info.id);
       if (!saved) {
         // A window that is open is part of the show whether or not the file knew it.
-        orphans.push(this.entryOf(stage));
+        orphans.push({ ...this.entryOf(stage), pacingMaster: stage.info.pacingMaster && !entries.some((e) => e.pacingMaster) });
         continue;
       }
       stage.info.name = saved.name;
       stage.info.enabled = saved.enabled;
+      stage.info.pacingMaster = saved.pacingMaster;
       stage.info.config = entryToConfig(saved);
       if (stage.info.state === 'live') this.deps.getBackend()?.setOutputConfig(stage.info.id, stage.info.config);
     }
     for (const orphan of orphans) this.layout.upsert(orphan);
+    this.syncPacingFlags();
+    this.applyPacing();
     this.emit();
+  }
+
+  /**
+   * Make `id` the pacing master — or stop it being one. Opt-in: the main canvas loop stays the
+   * default, and it takes the loop back by itself if this stage closes or stops ticking for
+   * more than 500 ms (framePacer.ts). One master at a time: choosing one clears the others.
+   */
+  setPacingMaster(id: string, on: boolean): void {
+    if (!this.stages.has(id)) return;
+    if (!this.layout.update(id, (e) => ({ ...e, pacingMaster: on }))) return;
+    this.syncPacingFlags();
+    this.applyPacing();
+    this.emit();
+  }
+
+  /** Who paces the frame loop right now, as the thread that runs it reports it. */
+  pacingStatus(): PacingStatus | null {
+    const backend = this.deps.getBackend();
+    if (!backend) return null;
+    return backend.setPacingMaster ? (backend.getPacingStatus?.() ?? null) : getFramePacer().status();
+  }
+
+  private syncPacingFlags(): void {
+    for (const stage of this.stages.values()) stage.info.pacingMaster = this.layout.get(stage.info.id)?.pacingMaster ?? false;
+  }
+
+  /**
+   * Tell the frame loop's thread who the master is (the live stage that opted in, or nobody) and
+   * tell each stage window whether to post ticks. Re-sent after every attach: a recovered worker
+   * is a new thread with a fresh pacer.
+   */
+  private applyPacing(): void {
+    const master = [...this.stages.values()].find((s) => s.info.pacingMaster && s.info.state === 'live') ?? null;
+    const backend = this.deps.getBackend();
+    if (backend) {
+      if (backend.setPacingMaster) backend.setPacingMaster(master?.info.id ?? null);
+      else getFramePacer().setMaster(master?.info.id ?? null);
+    }
+    for (const stage of this.stages.values()) {
+      const want = stage === master;
+      if (stage.pacingSent === want || !stage.win || stage.win.closed) continue;
+      stage.pacingSent = want;
+      this.send(stage, { px: STAGE_TAG, type: 'pacing', outputId: stage.info.id, enabled: want });
+    }
+  }
+
+  private relayTick(entry: StageEntry): void {
+    if (!entry.info.pacingMaster || entry.info.state !== 'live') return;
+    const backend = this.deps.getBackend();
+    if (!backend) return;
+    if (backend.paceTick) backend.paceTick(entry.info.id);
+    else getFramePacer().tick(entry.info.id);
   }
 
   private entryOf(stage: StageEntry): OutputLayoutEntry {
@@ -271,6 +339,7 @@ export class StageController {
     this.layout.upsert({ ...saved, enabled: true, ...(display ? { display } : {}) });
     const entry: StageEntry = {
       win,
+      pacingSent: false,
       attachedSerial: 0,
       info: {
         id,
@@ -282,6 +351,7 @@ export class StageController {
         screenLabel: screen?.label ?? '',
         name: saved.name,
         enabled: true,
+        pacingMaster: saved.pacingMaster,
         ...(win ? {} : { error: 'The browser blocked the stage popup — allow popups for this site.' }),
       },
     };
@@ -374,6 +444,8 @@ export class StageController {
       delete entry.info.error;
       this.send(entry, { px: STAGE_TAG, type: 'request-canvas', outputId: entry.info.id });
     }
+    // Nothing is live until the new backend has its canvas: the loop is the main canvas's meanwhile.
+    this.applyPacing();
     this.emit();
   }
 
@@ -381,6 +453,9 @@ export class StageController {
     clearInterval(this.poll);
     this.unsubscribeLayout();
     this.deps.win.removeEventListener('message', this.onMessage);
+    const backend = this.deps.getBackend();
+    if (backend?.setPacingMaster) backend.setPacingMaster(null);
+    else if (backend) getFramePacer().setMaster(null);
     // Disposing is not the operator parking the outputs: their `enabled` flags stay as they were.
     for (const id of [...this.stages.keys()]) this.closeWindow(id);
     this.listeners.clear();
@@ -402,6 +477,7 @@ export class StageController {
     const id = entry.info.id;
     switch (msg.type) {
       case 'hello':
+        entry.pacingSent = false; // a (re)loaded stage page has no ticker
         entry.info.state = 'attaching';
         this.emit();
         this.send(entry, { px: STAGE_TAG, type: 'request-canvas', outputId: id });
@@ -431,6 +507,7 @@ export class StageController {
         entry.attachedSerial = msg.serial;
         entry.info.state = 'live';
         delete entry.info.error;
+        this.applyPacing();
         this.emit();
         return;
       }
@@ -439,6 +516,9 @@ export class StageController {
         entry.info.height = msg.height;
         if (entry.info.state === 'live') this.deps.getBackend()?.setOutputSize(id, msg.width, msg.height);
         this.emit();
+        return;
+      case 'tick':
+        this.relayTick(entry);
         return;
       case 'key':
         this.handleKey(id, msg.key, { shift: msg.shift, alt: msg.alt });
@@ -460,7 +540,14 @@ export class StageController {
     const wasAttached = entry.info.state === 'live' || entry.info.state === 'attaching';
     entry.info.state = 'closed';
     entry.win = null;
-    if (wasAttached) this.deps.getBackend()?.detachOutput(entry.info.id);
+    if (wasAttached) {
+      const backend = this.deps.getBackend();
+      // The render worker releases a detached master itself; a page renderer shares this thread's pacer.
+      if (backend && !backend.setPacingMaster) getFramePacer().release(entry.info.id);
+      backend?.detachOutput(entry.info.id);
+    }
+    entry.pacingSent = false;
+    this.applyPacing();
     this.emit();
   }
 

@@ -20,6 +20,7 @@ import {
   RenderToWorker,
   transferablesOf,
 } from './protocol';
+import { getFramePacer, resetFramePacerForTests } from '../../output/framePacer';
 import { createRenderWorkerHost, HostedRenderer, RenderWorkerHostDeps, STALE_GENERATION_ERROR } from './renderWorkerHost';
 import { createInputRingBuffer, InputRingWriter } from './inputRing';
 import { getModulationRuntime, resetModulationRuntime } from '../../modulation/runtime';
@@ -362,6 +363,30 @@ describe('render worker host ↔ client', () => {
     expect(fake.raw.detachOutput).toHaveBeenCalledWith('stage-1');
   });
 
+  it('routes the pacing master commands to the worker\'s frame pacer and releases it on detach', async () => {
+    resetFramePacerForTests();
+    const { mainPort } = setup();
+    const client = await connectRenderWorker(mainPort);
+    await client.rpc({ type: 'init', canvas: {} as OffscreenCanvas, config: CONFIG, colorOptIns: {}, appBaseUrl: 'http://app/' });
+    client.send({ type: 'setPacingMaster', id: 'stage-1' });
+    await flushPorts();
+    expect(getFramePacer().status()).toMatchObject({ mode: 'stage', master: 'stage-1' });
+    // Ticks reach the pacer (a frame waiting on the stage runs), other outputs' ticks do not.
+    let frames = 0;
+    getFramePacer().schedule(() => { frames++; });
+    client.send({ type: 'pacingTick', id: 'stage-2' });
+    await flushPorts();
+    expect(frames).toBe(0);
+    client.send({ type: 'pacingTick', id: 'stage-1' });
+    await flushPorts();
+    expect(frames).toBe(1);
+    // Detaching the master output hands the loop straight back to the main canvas.
+    client.send({ type: 'detachOutput', id: 'stage-1' });
+    await flushPorts();
+    expect(getFramePacer().status()).toMatchObject({ mode: 'main', master: null, fallback: 'stage-closed' });
+    resetFramePacerForTests();
+  });
+
   it('reports a failed probe without creating a renderer', async () => {
     const { mainPort, fake } = setup({ probeOk: false });
     const client = await connectRenderWorker(mainPort);
@@ -663,6 +688,26 @@ describe('WorkerWebGPUBackend (main-thread proxy)', () => {
     const ok = await backend.init(canvas);
     return { ...ctx, backend, canvas, ok };
   }
+
+  it('relays the stage pacing master and its ticks to the worker, and shows what paces it', async () => {
+    resetFramePacerForTests();
+    const { backend } = await backendWithWorker();
+    await flushPorts();
+    expect(backend.getPacingStatus()).toMatchObject({ mode: 'main', master: null }); // the init snapshot carries it
+    backend.setPacingMaster('stage-1');
+    await flushPorts();
+    expect(getFramePacer().status()).toMatchObject({ mode: 'stage', master: 'stage-1' });
+    let frames = 0;
+    getFramePacer().schedule(() => { frames++; });
+    backend.paceTick('stage-1');
+    await flushPorts();
+    expect(frames).toBe(1);
+    backend.setPacingMaster(null);
+    await flushPorts();
+    expect(getFramePacer().status()).toMatchObject({ mode: 'main', master: null });
+    await backend.destroy();
+    resetFramePacerForTests();
+  });
 
   it('transfers the canvas, publishes the worker probe and reports itself as worker-backed', async () => {
     const { backend, canvas, ok } = await backendWithWorker();

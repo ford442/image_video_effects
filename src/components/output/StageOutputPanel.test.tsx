@@ -67,4 +67,24 @@ describe('StageOutputPanel', () => {
     expect(screen.getByRole('status').textContent).toMatch(/placement is unavailable/);
     open.mockRestore();
   });
+
+  it('offers the pacing master as an opt-in per output, off by default', () => {
+    const { ref, backend } = managerWithBackend(true);
+    const pacing = { setPacingMaster: vi.fn(), paceTick: vi.fn(), getPacingStatus: vi.fn(() => ({ mode: 'main', master: null, fallback: null, ticks: 0, fallbacks: 0, lastTickAgeMs: null })) };
+    Object.assign(backend, pacing);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    const box = screen.getByLabelText('Pace the renderer from this output') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(screen.queryByLabelText('Pacing status')).toBeNull();
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    expect(screen.getByLabelText('Pacing status').textContent).toMatch(/waiting for the stage to go live/);
+    // Not live yet, so the renderer is not handed to it.
+    expect(pacing.setPacingMaster).toHaveBeenLastCalledWith(null);
+    open.mockRestore();
+  });
 });
+

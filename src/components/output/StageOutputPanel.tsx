@@ -131,6 +131,25 @@ function Slider({ label, value, min, max, step, onChange }: { label: string; val
     );
 }
 
+/** What actually paces the frame loop right now (refreshed with the panel's 1 s tick). */
+function PacingLine({ controller, stage }: { controller: StageController; stage: StageInfo }) {
+    const pacing = controller.pacingStatus();
+    let text = 'waiting for the stage to go live';
+    let colour = '#aaa';
+    if (stage.state === 'live' && pacing) {
+        if (pacing.mode === 'stage' && pacing.master === stage.id) {
+            text = `this output paces the renderer (${pacing.ticks} frames)`;
+            colour = '#5fd38a';
+        } else if (pacing.fallback === 'stalled') {
+            text = 'the stage stopped ticking — the control window\'s loop is running; resumes when the stage is steady again';
+            colour = '#e0b84a';
+        } else {
+            text = 'starting…';
+        }
+    }
+    return <div role="status" aria-label="Pacing status" style={{ color: colour }}>{text}</div>;
+}
+
 function StageCard({ stage, controller }: { stage: StageInfo; controller: StageController }) {
     const [name, setName] = useState('');
     const [named, setNamed] = useState<string[]>(() => controller.calibrations.listNamed());
@@ -172,6 +191,11 @@ function StageCard({ stage, controller }: { stage: StageInfo; controller: StageC
                     <label>
                         <input type="checkbox" checked={stage.config.outline} onChange={(e) => patch((c) => ({ ...c, outline: e.target.checked }))} /> Outline
                     </label>
+                    <label title="The render loop follows this output's display refresh instead of the control window's. The control window's loop takes over again if this stage closes or stops for half a second.">
+                        <input type="checkbox" aria-label="Pace the renderer from this output" checked={stage.pacingMaster}
+                            onChange={(e) => controller.setPacingMaster(stage.id, e.target.checked)} /> Pace the renderer from this output
+                    </label>
+                    {stage.pacingMaster ? <PacingLine controller={controller} stage={stage} /> : null}
                     <Slider label="Gain" value={stage.config.colour.gain} min={0} max={2} step={0.01}
                         onChange={(v) => patch((c) => ({ ...c, colour: { ...c.colour, gain: v } }))} />
                     <Slider label="Gamma" value={stage.config.colour.gamma} min={0.5} max={2} step={0.01}
