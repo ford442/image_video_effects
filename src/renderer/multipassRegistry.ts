@@ -228,7 +228,24 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
-  "gen-cosmic-slime-mold": {
+  "gen-jfa-burn-front": {
+    "maxPassesPerFrame": 10,
+    "nodes": [
+      {
+        "id": "seed",
+        "entry": "gen-jfa-burn-seed",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "flood",
+        "entry": "gen-jfa-burn-flood",
+  },
+    "gen-cosmic-slime-mold": {
     "maxPassesPerFrame": 3,
     "nodes": [
       {
@@ -248,6 +265,11 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
         "writes": [
           "dataA"
         ],
+        "repeat": 8
+      },
+      {
+        "id": "render",
+        "entry": "gen-jfa-burn-render",
         "repeat": 2
       },
       {
