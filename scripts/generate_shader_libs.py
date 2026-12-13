@@ -22,6 +22,10 @@ from their sources:
                  `#include "_prelude.wgsl"` without a network request. The app
                  deploy does not ship public/shaders and the storage sync never
                  uploads `_` libraries, so a sibling fetch is not reliable.
+                 It also carries the hand-written libraries in
+                 BUNDLED_HAND_WRITTEN (byte for byte, read from disk) for the
+                 same reason: _wof.wgsl, the Weeks on Fire face guard and drop
+                 envelope, which most hybrid shaders include.
 
 Usage:
     python3 scripts/generate_shader_libs.py           # write every output
@@ -47,6 +51,11 @@ UNIFORMS_CONTRACT_PATH = PROJECT_ROOT / "src" / "contracts" / "uniforms_layout.j
 HASH_LIBRARY_PATH = PROJECT_ROOT / "public" / "shaders" / "_hash_library.wgsl"
 HASH_PATH = PROJECT_ROOT / "public" / "shaders" / "_hash.wgsl"
 LIBRARIES_TS_PATH = PROJECT_ROOT / "src" / "wasm" / "bridge" / "wgslLibraries.ts"
+
+# Hand-written libraries that are bundled as well, in this order. They are not
+# generated: their committed text is copied into wgslLibraries.ts verbatim.
+# Keep src/contracts/wgsl_include.json bundledLibraries.names in step.
+BUNDLED_HAND_WRITTEN = ["_wof.wgsl"]
 
 HASH_HEADER = """\
 // ═══════════════════════════════════════════════════════════════════
@@ -175,14 +184,15 @@ import type {{ WgslIncludeResolver }} from './wgslInclude.js';
 /**
  * Generated WGSL libraries compiled into the bundle.
  *
- * Only `_prelude.wgsl` is here. It describes the bind-group layout of the
- * renderer in this same bundle, so the bundled copy is the authoritative one: a
- * shader served from the CDN, the storage API or a blob: URL resolves its
- * prelude without a network request. Every other library is still fetched as a
+ * `_prelude.wgsl` describes the bind-group layout of the renderer in this
+ * same bundle, so the bundled copy is the authoritative one: a shader served
+ * from the CDN, the storage API or a blob: URL resolves its prelude without a
+ * network request. The hand-written libraries after it (`_wof.wgsl`) are
+ * bundled for the same reach. Every other library is still fetched as a
  * sibling of the shader that includes it.
  */
 export const BUNDLED_WGSL_LIBRARIES: Readonly<Record<string, string>> = Object.freeze({{
-  '_prelude.wgsl': {prelude},
+{entries}
 }});
 
 /** Wraps a resolver so bundled libraries never reach the network. */
@@ -198,13 +208,24 @@ export function withBundledLibraries(fallback: WgslIncludeResolver): WgslInclude
 
 
 def render_libraries_ts() -> str:
-    return LIBRARIES_TS_TEMPLATE.format(prelude=json.dumps(render_prelude(), ensure_ascii=False))
+    contract = json.loads((PROJECT_ROOT / "src" / "contracts" / "wgsl_include.json").read_text(encoding="utf-8"))
+    expected = ["_prelude.wgsl", *BUNDLED_HAND_WRITTEN]
+    if contract["bundledLibraries"]["names"] != expected:
+        raise RuntimeError(
+            f"wgsl_include.json bundledLibraries.names is {contract['bundledLibraries']['names']}, "
+            f"but this script bundles {expected}: keep them in step"
+        )
+    entries = [("_prelude.wgsl", render_prelude())]
+    for name in BUNDLED_HAND_WRITTEN:
+        entries.append((name, (PROJECT_ROOT / "public" / "shaders" / name).read_text(encoding="utf-8")))
+    lines = "\n".join(f"  '{name}': {json.dumps(text, ensure_ascii=False)}," for name, text in entries)
+    return LIBRARIES_TS_TEMPLATE.format(entries=lines)
 
 
 OUTPUTS = [
     (PRELUDE_PATH, render_prelude, "bindgroup_checker.py EXPECTED_BINDINGS"),
     (HASH_PATH, render_hash, "_hash_library.wgsl"),
-    (LIBRARIES_TS_PATH, render_libraries_ts, "the generated _prelude.wgsl"),
+    (LIBRARIES_TS_PATH, render_libraries_ts, "the generated _prelude.wgsl and BUNDLED_HAND_WRITTEN"),
 ]
 
 
