@@ -319,6 +319,29 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-quantum-mycelium": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "march",
+        "entry": "gen-quantum-mycelium",
+        "reads": [],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "lens",
+        "entry": "gen-quantum-mycelium-lens",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [
