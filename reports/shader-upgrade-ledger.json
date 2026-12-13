@@ -12494,7 +12494,7 @@
       ]
     },
     "gen-prismatic-bismuth-lattice": {
-      "hash": "b5bf350188212631",
+      "hash": "66aa1d8e06fde755",
       "history": [
         {
           "event": "upgraded",
@@ -12511,6 +12511,14 @@
           "prev_hash": "304a6dc8d23806b6",
           "commit": "a73847ae",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:54:44.469Z",
+          "hash": "66aa1d8e06fde755",
+          "prev_hash": "b5bf350188212631",
+          "commit": "8629713b1",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-prismatic-bismuth-lattice.md"
         }
       ]
     },
