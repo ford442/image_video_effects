@@ -6801,7 +6801,7 @@
       ]
     },
     "gen-alien-flora": {
-      "hash": "bf3ba0fddb0a27e2",
+      "hash": "96ee3e143d0bf5f2",
       "history": [
         {
           "event": "upgraded",
@@ -6810,6 +6810,14 @@
           "prev_hash": "ee3f38c2a8d47517",
           "commit": "fdec3889",
           "note": "2026-11-08 opus/batch-17 procedural worlds nine (Claude Opus) — agents/swarm-outputs/claude-2026-11-08-opus-batch-17"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T07:14:06.912Z",
+          "hash": "96ee3e143d0bf5f2",
+          "prev_hash": "bf3ba0fddb0a27e2",
+          "commit": "4188dcec1",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-alien-flora.md"
         }
       ]
     },
