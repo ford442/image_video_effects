@@ -72,12 +72,19 @@
       "deferred_at": "2026-11-07",
       "expires": "2026-12-07",
       "reason": "other"
+      },
+      {
+      "id": "gen-growing-wreath-lights",
+      },
+      {
+      "id": "gen-gingerbread-sdf-village",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-growing-wreath-lights",
-    },
-    {
-      "id": "gen-gingerbread-sdf-village",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
@@ -89,6 +96,14 @@
       "deferred_at": "2026-11-06",
       "expires": "2026-12-06",
       "reason": "other"
+    },
+    {
+      "id": "gen-laser-harp-haze",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
       "id": "gen-liquid-metal-chrono-flora",
@@ -239,19 +254,19 @@
       "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
     },
     {
-      "id": "gen-snowglobe-refraction",
-      "added_by": "defer-thumbnail",
-      "deferred_at": "2026-12-13",
-      "expires": "2027-01-12",
-      "reason": "other"
-    },
-    {
       "id": "gen-silhouette-laser-rim",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
       "reason": "other",
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-snowglobe-refraction",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-solar-prominence-loops",
@@ -309,6 +324,27 @@
       "deferred_at": "2026-10-16",
       "expires": "2026-11-15",
       "reason": "gpu-capture-pending"
+    },
+    {
+      "id": "gen-wof-black-lace-veil",
+      },
+      {
+      "id": "gen-wof-porchlight-laser-duel",
+    },
+    {
+      "id": "gen-wof-silhouette-laser-cage",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
+      "id": "gen-wof-deadpan-pizza-freeze",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     }
   ]
 }
