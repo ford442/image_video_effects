@@ -33,7 +33,8 @@ import { resolveCanvasColorOptIns } from '../webgpu/device';
 import { snapNodeScale } from '../webgpu/nodeScale';
 import type { SlotMode } from '../webgpu/webgpuConstants';
 import type { WebGPUBackendApi } from '../webgpuBackendApi';
-import type { AttachOutputResult, OutputCanvas, OutputStatus } from '../webgpu/outputs';
+import type { AttachOutputResult, OutputCanvas, OutputCaptureOptions, OutputCaptureResult, OutputStatus } from '../webgpu/outputs';
+import type { PacingStatus } from '../../output/framePacer';
 import type { WebGpuProbeHandoff } from '../webgpuBootProbe';
 import {
   publishWebGpuProbeBreadcrumb,
@@ -799,6 +800,30 @@ export class WorkerWebGPUBackend implements WebGPUBackendApi {
 
   getOutputStatus(): OutputStatus[] {
     return this.snap?.outputs?.map((o) => ({ ...o })) ?? [];
+  }
+
+  /**
+   * Read back one output's warped picture from the worker's device (on demand: screenshots,
+   * warp goldens). The RGBA buffer is transferred, not copied.
+   */
+  async captureOutputFrame(id: string, options: OutputCaptureOptions = {}): Promise<OutputCaptureResult> {
+    if (!this.client || this.lost) return { ok: false, error: 'render worker is not running' };
+    return this.client.rpc({ type: 'captureOutputFrame', id, width: options.width, height: options.height });
+  }
+
+  /** Stage pacing master (null: the main canvas loop). The worker falls back by itself if the stage stalls. */
+  setPacingMaster(id: string | null): void {
+    this.client?.send({ type: 'setPacingMaster', id });
+  }
+
+  /** Relay one rAF tick of the pacing master's stage window (~60-240 Hz; a tiny message, no reply). */
+  paceTick(id: string): void {
+    this.client?.send({ type: 'pacingTick', id });
+  }
+
+  /** Who paces the worker's loop right now (refreshed with the snapshot, ~4 Hz). */
+  getPacingStatus(): PacingStatus | null {
+    return this.snap?.pacing ? { ...this.snap.pacing } : null;
   }
 
   // ── Offline render (#1401): the worker steps its own clock, no rAF ─────────

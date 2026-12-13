@@ -48,6 +48,23 @@ export interface AttachOutputResult {
   error?: string;
 }
 
+export interface OutputCaptureOptions {
+  /** Capture size in pixels; default the output canvas's. Smaller is faster and plenty for goldens. */
+  width?: number;
+  height?: number;
+}
+
+/**
+ * One output's warped picture, read back on demand (never on the frame path): tightly packed
+ * RGBA8, row 0 at the top, exactly what the output's pass writes (opaque; sRGB-encoded in-shader).
+ */
+export type OutputCaptureResult =
+  | { ok: true; id: string; width: number; height: number; format: 'rgba8unorm'; rgba: Uint8Array }
+  | { ok: false; error: string };
+
+/** A capture is a diagnostic, not a recording: bound its size. */
+export const MAX_CAPTURE_DIM = 4096;
+
 /** Hard cap: a show is a handful of projectors, not dozens of contexts. */
 export const MAX_OUTPUTS = 8;
 const MAX_OUTPUT_DIM = 8192;
@@ -228,6 +245,93 @@ export class OutputPresenter {
       pass.end();
       entry.framesPresented++;
       delete entry.lastError;
+    }
+  }
+
+  /**
+   * Read back what output `id` shows: the same pass the frame runs for it (corner pin, colour,
+   * patterns) over the same program texture, drawn once into an off-screen RGBA8 target at the
+   * requested size and copied to a mappable buffer. The swapchain is not touched and the frame
+   * loop does not wait; the caller awaits the GPU. On demand only (screenshots, warp goldens).
+   */
+  async capture(
+    id: string,
+    programTex: GPUTexture,
+    generative: boolean,
+    options: OutputCaptureOptions = {},
+  ): Promise<OutputCaptureResult> {
+    const device = this.device;
+    const entry = this.outputs.get(id);
+    if (!device || !entry || !this.layout) return { ok: false, error: `output "${id}" is not attached` };
+    const dim = (v: number | undefined, fallback: number) =>
+      Math.max(1, Math.min(MAX_CAPTURE_DIM, Math.round(Number.isFinite(v) ? (v as number) : fallback)));
+    const width = dim(options.width, entry.canvas.width);
+    const height = dim(options.height, entry.canvas.height);
+    const format: GPUTextureFormat = 'rgba8unorm';
+    const pipeline = this.pipelineFor(device, format);
+    if (!pipeline) return { ok: false, error: 'output pipeline is not ready' };
+
+    const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
+    let target: GPUTexture | null = null;
+    let uniform: GPUBuffer | null = null;
+    let readback: GPUBuffer | null = null;
+    try {
+      target = device.createTexture({
+        label: `outputCapture:${id}`,
+        size: [width, height],
+        format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      });
+      uniform = device.createBuffer({
+        label: `outputCaptureUniform:${id}`,
+        size: OUTPUT_UNIFORM_BYTES,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      // The pass reads the output's own size for pattern line widths: draw it at the capture size.
+      device.queue.writeBuffer(uniform, 0, packOutputUniform(entry.config, { generative, width, height }));
+      const bindGroup = device.createBindGroup({
+        label: `outputCaptureBG:${id}`,
+        layout: this.layout,
+        entries: [
+          { binding: 0, resource: programTex.createView() },
+          { binding: 1, resource: { buffer: uniform } },
+        ],
+      });
+      readback = device.createBuffer({
+        label: `outputCaptureReadback:${id}`,
+        size: bytesPerRow * height,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      });
+      const encoder = device.createCommandEncoder({ label: `outputCapture:${id}` });
+      const pass = encoder.beginRenderPass({
+        label: `outputCapture:${id}`,
+        colorAttachments: [{
+          view: target.createView(),
+          loadOp: 'clear',
+          storeOp: 'store',
+          clearValue: { r: 0, g: 0, b: 0, a: 1 },
+        }],
+      });
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bindGroup);
+      pass.draw(3);
+      pass.end();
+      encoder.copyTextureToBuffer({ texture: target }, { buffer: readback, bytesPerRow }, [width, height]);
+      device.queue.submit([encoder.finish()]);
+      await readback.mapAsync(GPUMapMode.READ);
+      const mapped = new Uint8Array(readback.getMappedRange());
+      const rgba = new Uint8Array(width * height * 4);
+      for (let y = 0; y < height; y++) {
+        rgba.set(mapped.subarray(y * bytesPerRow, y * bytesPerRow + width * 4), y * width * 4);
+      }
+      readback.unmap();
+      return { ok: true, id, width, height, format, rgba };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    } finally {
+      target?.destroy?.();
+      uniform?.destroy?.();
+      readback?.destroy?.();
     }
   }
 

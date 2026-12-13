@@ -10,7 +10,7 @@ function validationErrors(raw: unknown): string[] {
 }
 
 const minimalProject = (): ProjectFile => ({
-  schemaVersion: 4,
+  schemaVersion: 5,
   app: { name: 'pixelocity', version: '0.1.0' },
   createdAt: '2026-10-11T00:00:00.000Z',
   chain: { v: 1, slots: [] },
@@ -19,22 +19,23 @@ const minimalProject = (): ProjectFile => ({
   render: {},
   modulation: [],
   tempo: { bpm: 120, clockSource: 'auto' },
+  outputs: [],
 });
 
-describe('project file v4 validation', () => {
+describe('project file v5 validation', () => {
   it('keeps the JSON contract version aligned with code and SharedChain', () => {
     expect(projectFileSchema.properties.schemaVersion.const).toBe(PROJECT_FILE_SCHEMA_VERSION);
     expect(projectFileSchema.$defs.sharedChain.properties.v.const).toBe(SHARED_CHAIN_VERSION);
     expect(projectFileSchema.additionalProperties).toBe(false);
   });
 
-  it('accepts a minimal valid v4 project', () => {
+  it('accepts a minimal valid v5 project', () => {
     expect(validateProjectFile(minimalProject())).toEqual({ ok: true, project: minimalProject() });
   });
 
   it('rejects a v1 envelope (migrate first) and an unknown version', () => {
-    expect(validationErrors({ ...minimalProject(), schemaVersion: 1 })).toContain('project.schemaVersion must be 4');
-    expect(validationErrors({ ...minimalProject(), schemaVersion: 3 })).toContain('project.schemaVersion must be 4');
+    expect(validationErrors({ ...minimalProject(), schemaVersion: 1 })).toContain('project.schemaVersion must be 5');
+    expect(validationErrors({ ...minimalProject(), schemaVersion: 4 })).toContain('project.schemaVersion must be 5');
   });
 
   it('validates tempo and its beat grid (#1513)', () => {
@@ -162,5 +163,25 @@ describe('project file v4 validation', () => {
     });
     expect(errors.join(' ')).toContain('surprise');
     expect(errors.join(' ')).toContain('data/blob');
+  });
+});
+
+describe('project file v5 outputs validation (#1676)', () => {
+  it('accepts a valid outputs block as-is, with no warnings', () => {
+    const outputs = [{
+      id: 'stage-1', name: 'Left', enabled: true, pacingMaster: false,
+      corners: [[0, 0], [1, 0], [1, 1], [0, 1]], colour: { gain: 1, gamma: 1, blackLevel: 0 },
+    }];
+    const r = validateProjectFile({ ...minimalProject(), outputs });
+    expect(r.ok && r.project.outputs).toEqual(outputs);
+    expect(r.ok && r.warnings).toBeUndefined();
+  });
+
+  it('still rejects unknown top-level keys but never fails on a bad output entry', () => {
+    expect(validationErrors({ ...minimalProject(), nope: 1 }).join()).toMatch(/nope/);
+    const r = validateProjectFile({ ...minimalProject(), outputs: [{ id: 'a', corners: 7, colour: 'x' }, 'junk'] });
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.warnings?.length).toBeGreaterThan(0);
+    expect(r.ok && r.project.outputs.map((o) => o.id)).toEqual(['a']);
   });
 });

@@ -28,6 +28,7 @@ import { FrameStats, FrameStatsTracker } from './deviceCounters';
 import { createErrorRateLimiter } from './device';
 import { reportError } from '../ErrorHandling';
 import { getModulationRuntime } from '../../modulation/runtime';
+import { getFramePacer } from '../../output/framePacer';
 
 export {
   createFrameState,
@@ -304,16 +305,15 @@ export class WebGPUFrameRenderer {
   }
 }
 
-// Dedicated workers get requestAnimationFrame in Chromium (paced to the
-// OffscreenCanvas' display); fall back to a 60 Hz timer where it is missing.
+// Who ticks the loop is the frame pacer's call (output/framePacer.ts): by default the thread's
+// requestAnimationFrame (dedicated workers have it in Chromium, paced to the OffscreenCanvas'
+// display; a 60 Hz timer where it is missing), or an opted-in stage window's rAF. #1676.
 function scheduleFrame(cb: () => void): number {
-  if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(cb);
-  return setTimeout(cb, 1000 / 60) as unknown as number;
+  return getFramePacer().schedule(cb);
 }
 
 function cancelFrame(handle: number): void {
-  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle);
-  else clearTimeout(handle);
+  getFramePacer().cancel(handle);
 }
 
 export function computeScaledDimensions(

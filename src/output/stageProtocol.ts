@@ -7,8 +7,12 @@
  * worker by default). Everything travels over `window.postMessage` with the
  * page origin as target; both sides check `event.origin` and the `px` tag.
  *
- *   stage → control   hello · canvas (transfers an OffscreenCanvas) · resize · key · bye
- *   control → stage   request-canvas · identify · close
+ *   stage → control   hello · canvas (transfers an OffscreenCanvas) · resize · key · bye · tick
+ *   control → stage   request-canvas · identify · close · pacing
+ *
+ * `pacing` / `tick` are the opt-in "stage is the pacing master" path (framePacer.ts): while
+ * enabled, the stage posts one `tick` per requestAnimationFrame of its own display and the
+ * control window relays it to whichever thread runs the frame loop.
  */
 
 export const STAGE_TAG = 'pixelocity-stage' as const;
@@ -19,14 +23,18 @@ export type StageToControl =
   | { px: typeof STAGE_TAG; type: 'resize'; outputId: string; width: number; height: number }
   /** Calibration keys pressed in the stage window (operator standing at the projector). */
   | { px: typeof STAGE_TAG; type: 'key'; outputId: string; key: string; shift: boolean; alt: boolean }
-  | { px: typeof STAGE_TAG; type: 'bye'; outputId: string };
+  | { px: typeof STAGE_TAG; type: 'bye'; outputId: string }
+  /** One requestAnimationFrame of the stage's display (only while `pacing` is enabled). */
+  | { px: typeof STAGE_TAG; type: 'tick'; outputId: string; seq: number };
 
 export type ControlToStage =
   /** Make a fresh canvas and transfer it (first attach, backend switch, device-loss recovery). */
   | { px: typeof STAGE_TAG; type: 'request-canvas'; outputId: string }
   /** Flash the output's name on the stage for a moment. */
   | { px: typeof STAGE_TAG; type: 'identify'; outputId: string; label: string }
-  | { px: typeof STAGE_TAG; type: 'close'; outputId: string };
+  | { px: typeof STAGE_TAG; type: 'close'; outputId: string }
+  /** Start / stop posting `tick` on every rAF (this output is / is no longer the pacing master). */
+  | { px: typeof STAGE_TAG; type: 'pacing'; outputId: string; enabled: boolean };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64;
@@ -57,6 +65,8 @@ export function parseStageToControl(data: unknown): StageToControl | null {
       const serial = typeof data.serial === 'number' && Number.isFinite(data.serial) ? data.serial : 0;
       return { px: STAGE_TAG, type: 'canvas', outputId, canvas: canvas as OffscreenCanvas, width: data.width, height: data.height, serial };
     }
+    case 'tick':
+      return { px: STAGE_TAG, type: 'tick', outputId, seq: typeof data.seq === 'number' && Number.isFinite(data.seq) ? data.seq : 0 };
     case 'key':
       return isStr(data.key)
         ? { px: STAGE_TAG, type: 'key', outputId, key: data.key, shift: data.shift === true, alt: data.alt === true }
@@ -72,6 +82,8 @@ export function parseControlToStage(data: unknown, outputId: string): ControlToS
     case 'request-canvas':
     case 'close':
       return { px: STAGE_TAG, type: data.type, outputId };
+    case 'pacing':
+      return { px: STAGE_TAG, type: 'pacing', outputId, enabled: data.enabled === true };
     case 'identify':
       return { px: STAGE_TAG, type: 'identify', outputId, label: isStr(data.label) ? data.label : outputId };
     default:

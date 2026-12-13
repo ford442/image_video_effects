@@ -11,6 +11,7 @@ import { isSafeProjectRef, validateProjectFile } from './validate';
 import { toRoute } from '../../modulation/validate';
 import { toBeatGrid } from '../../modulation/beatGrid';
 import { DEFAULT_PROJECT_TEMPO } from './migrate';
+import { sanitizeOutputEntries } from '../../output/outputLayout';
 
 const DEFAULT_APP_VERSION = process.env.REACT_APP_VERSION || '0.1.0';
 
@@ -60,6 +61,7 @@ export function buildProjectFile(state: ProjectBuildState): ProjectFile {
       clockSource: state.tempo?.clockSource ?? DEFAULT_PROJECT_TEMPO.clockSource,
       ...(state.tempo?.beatGrid ? { beatGrid: toBeatGrid(state.tempo.beatGrid) } : {}),
     },
+    outputs: sanitizeOutputEntries(state.outputs ?? []).entries,
   };
 }
 

@@ -1,8 +1,10 @@
 import { createRef } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { RendererManager } from '../../renderer/RendererManager';
 import { resetStageControllerForTests } from '../../output/stageController';
 import { StageOutputPanel } from './StageOutputPanel';
+import { defaultOutputEntry } from '../../output/outputLayout';
+import { getOutputLayoutStore } from '../../output/outputLayoutStore';
 
 function managerWithBackend(withBackend: boolean) {
   const ref = createRef<RendererManager | null>() as { current: RendererManager | null };
@@ -21,7 +23,10 @@ function managerWithBackend(withBackend: boolean) {
 }
 
 describe('StageOutputPanel', () => {
-  afterEach(() => resetStageControllerForTests());
+  afterEach(() => {
+    resetStageControllerForTests();
+    localStorage.clear();
+  });
 
   it('opens a stage window and shows its calibration card', () => {
     const { ref } = managerWithBackend(true);
@@ -43,4 +48,43 @@ describe('StageOutputPanel', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/WebGPU renderer/);
     expect((screen.getByText('Open stage window') as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('lists saved outputs from the project file and reopens them (a missing display degrades with a note)', async () => {
+    getOutputLayoutStore().replaceAll([
+      { ...defaultOutputEntry('stage-1', 'Left'), display: { label: 'Gone', left: 4000, top: 0, width: 1920, height: 1080 } },
+      { ...defaultOutputEntry('stage-2', 'Parked'), enabled: false },
+    ], 'project');
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    expect(screen.getByText('Saved outputs')).toBeTruthy();
+    expect(screen.getByText(/Parked/).textContent).toMatch(/parked/);
+    fireEvent.click(screen.getByText('Reopen outputs'));
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(open.mock.calls[0]?.[0]).toContain('output=stage-1');
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/placement is unavailable/);
+    open.mockRestore();
+  });
+
+  it('offers the pacing master as an opt-in per output, off by default', () => {
+    const { ref, backend } = managerWithBackend(true);
+    const pacing = { setPacingMaster: vi.fn(), paceTick: vi.fn(), getPacingStatus: vi.fn(() => ({ mode: 'main', master: null, fallback: null, ticks: 0, fallbacks: 0, lastTickAgeMs: null })) };
+    Object.assign(backend, pacing);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    const box = screen.getByLabelText('Pace the renderer from this output') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(screen.queryByLabelText('Pacing status')).toBeNull();
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    expect(screen.getByLabelText('Pacing status').textContent).toMatch(/waiting for the stage to go live/);
+    // Not live yet, so the renderer is not handed to it.
+    expect(pacing.setPacingMaster).toHaveBeenLastCalledWith(null);
+    open.mockRestore();
+  });
 });
+

@@ -24,12 +24,13 @@ import {
 import { compactSlotLayerErrors } from '../../renderer/layerState';
 import { routeErrors, toRoute } from '../../modulation/validate';
 import type { Route } from '../../modulation/types';
+import { sanitizeOutputEntries } from '../../output/outputLayout';
 import { BEAT_CLOCK_SOURCES, beatGridErrors, toBeatGrid, type BeatClockSource, type BeatGrid } from '../../modulation/beatGrid';
 
 /** Accepted nits for render.hdr (a range any real panel and any sane paper white fit in). */
 export const HDR_NITS_RANGE = { min: 80, max: 10000 } as const;
 
-const TOP_LEVEL_KEYS = ['schemaVersion', 'app', 'createdAt', 'chain', 'activeSlot', 'source', 'render', 'audio', 'timeline', 'modulation', 'tempo'];
+const TOP_LEVEL_KEYS = ['schemaVersion', 'app', 'createdAt', 'chain', 'activeSlot', 'source', 'render', 'audio', 'timeline', 'modulation', 'tempo', 'outputs'];
 /** Upper bound on routes in one project. */
 export const MAX_MODULATION_ROUTES = 256;
 const SLOT_PARAM_KEYS: Array<keyof SlotParams> = [
@@ -477,6 +478,9 @@ export function validateProjectFile(raw: unknown): ProjectValidationResult {
   const timeline = validateVjSetExport(raw.timeline, errors);
   const modulation = validateModulation(raw.modulation, errors);
   const tempo = validateTempo(raw.tempo, errors);
+  // Stage outputs degrade per output and never block the load (#1676): a bad entry is
+  // repaired or dropped and reported, so an unplugged projector cannot lose the show.
+  const { entries: outputs, warnings } = sanitizeOutputEntries(raw.outputs);
 
   if (errors.length > 0 || !chain || !source || !tempo) return { ok: false, errors };
   const project: ProjectFile = {
@@ -491,6 +495,7 @@ export function validateProjectFile(raw: unknown): ProjectValidationResult {
     ...(timeline ? { timeline } : {}),
     modulation,
     tempo,
+    outputs,
   };
-  return { ok: true, project };
+  return { ok: true, project, ...(warnings.length > 0 ? { warnings } : {}) };
 }
