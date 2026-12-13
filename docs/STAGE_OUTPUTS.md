@@ -73,6 +73,45 @@ at show start.
   `src/output/outputLayoutStore.ts` (session layout in the main bundle: project export /
   import use it without loading the stage chunk; write-through to the cache).
 
+## Stage as pacing master (opt-in)
+
+By default every output presents from the renderer's own frame loop, which follows the main
+canvas. An output can opt in (**Pace the renderer from this output** in the panel; saved as
+`pacingMaster`, at most one output) so the *stage window's* `requestAnimationFrame` drives
+the loop instead: the projector's vsync, not the control window's.
+
+- The stage sends a `tick` per rAF over the stage protocol; the controller relays it to the
+  renderer (`pacingTick` command to the render worker, or the thread-local pacer for
+  `?renderer=main`). Nothing else changes: same device, no readback.
+- **Fallback is automatic.** The loop goes back to the main-canvas schedule when the stage
+  closes (`stage-closed`, straight away) or stops ticking for more than 500 ms
+  (`stalled`: hidden window, hung page). A stalled master takes the loop back again after
+  five ticks within 100 ms, so a hiccup does not flap. The panel shows who is pacing and why
+  it fell back (`Pacing status`).
+- Ticks hop through the control window's main thread, which adds some jitter; a direct
+  stage → worker `MessagePort` is the follow-up. Bursts closer than 4 ms are coalesced.
+- Code: `src/output/framePacer.ts` (pure scheduler over an injected clock; `frame.ts`
+  `scheduleFrame` asks it), `setPacingMaster` / `pacingTick` in `protocol.ts`.
+
+## Output capture and warp goldens
+
+`captureOutputFrame(id, { width?, height? })` (worker RPC, `StageController.captureOutput`)
+re-runs the output's own pass **once**, off-screen, into an RGBA8 texture at the requested
+size (up to 4096) and reads it back: the same pipeline, uniform and program texture, so it
+shows what the projector shows (corner pin, trim, patterns) without touching the swapchain.
+The reply is `{ ok: true, width, height, rgba }` (the buffer is transferred, not copied) or
+`{ ok: false, error }`. On demand only; the frame loop never reads back.
+
+Goldens: `src/output/homography.test.ts` pins the keystone matrix by hand and checks it
+against an independent 8×8 solver; `tests/stage-output-b2.swiftshader.spec.ts` renders the
+bars pattern through a known corner pin on a standalone device and compares it with a model
+built from `homography.ts` (the unwarped model must *not* match, so the check can fail), and
+repeats the comparison through the real renderer path (`captureOutputFrame`, both render
+threads) plus a colour-trim check. Some software-WebGPU Chromium builds cannot `mapAsync` on
+the renderer's presenting device at all (a plain `mapAsync` there fails with "A valid
+external Instance reference no longer exists", also on a tree without this change); the
+renderer-path checks then skip with that reason and the standalone golden still runs.
+
 ## Pieces
 
 | File | Role |
@@ -85,6 +124,8 @@ at show start.
 | `src/renderer/worker/protocol.ts` | `attachOutput` RPC (transfers the canvas), `detachOutput` / `setOutputConfig` / `setOutputSize` commands, `snapshot.outputs` |
 | `src/output/stageProtocol.ts` | Control ↔ stage window messages and their parsers |
 | `src/output/stagePage.ts` | The stage window (mounted by `index.tsx` for `?mode=stage`) |
+| `src/output/framePacer.ts` | Opt-in pacing master: scheduler with 500 ms stall fallback (injected clock) |
+| `src/output/outputLayout.ts`, `outputLayoutStore.ts` | Project-file layout entries, lenient sanitiser, session store |
 | `src/output/stageController.ts` | Opens / places stages, attaches canvases, forwards edits, re-attaches after backend switches |
 | `src/components/output/StageOutputPanel.tsx` | Calibration UI (lazy chunk `stage-outputs`) |
 
@@ -130,11 +171,9 @@ The control window's Display P3 / HDR negotiation is unaffected.
 
 ## Not yet (follow-ups from the plan)
 
-- **Pixel goldens of the warp** on a real GPU (the swiftshader harness cannot read an
-  output canvas back; an output `captureFrame` RPC would close that).
-- **Per-output pacing.** Every output presents with the renderer's frame loop, which
-  follows the main canvas. The plan's "stage is the pacing master" needs the worker loop
-  driven by the stage's `requestAnimationFrame`.
+- **Renderer-path pixel goldens on a real GPU.** They are written (above) but skip on
+  SwiftShader builds whose renderer device cannot map buffers.
+- **Direct stage → worker pacing port.** Ticks currently hop through the control window.
 - **Low-res control preview as an output**, mesh warp, edge blending, masks, slot →
   surface routing, live thumbnails in the calibration UI.
 - **Window Management fullscreen from the control window** (`requestFullscreen({ screen })`

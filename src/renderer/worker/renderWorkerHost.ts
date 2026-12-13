@@ -110,6 +110,7 @@ export type HostedRenderer = Pick<
   | 'setFatalErrorHandler'
   | 'simulateDeviceLoss'
   | 'attachOutput'
+  | 'captureOutputFrame'
   | 'detachOutput'
   | 'setOutputConfig'
   | 'setOutputSize'
@@ -418,6 +419,10 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
       if (!renderer) return { ok: false, error: lostRenderer ? 'render device lost' : 'render worker has no renderer' };
       return renderer.attachOutput(id, canvas, width, height, config);
     },
+    captureOutputFrame: async ({ id, width, height }) => {
+      if (!renderer) return { ok: false, error: lostRenderer ? 'render device lost' : 'render worker has no renderer' };
+      return renderer.captureOutputFrame(id, { width, height });
+    },
     beginOfflineRender: async ({ options }) => {
       if (!renderer) throw new Error(lostRenderer ? 'render device lost' : 'render worker has no renderer');
       // Gate first: input that arrives while the begin awaits the GPU must not land either.
@@ -465,6 +470,9 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
   const isRpc = (message: RenderToWorker): message is RenderRpc =>
     (RENDER_RPC_TYPES as readonly string[]).includes(message.type);
 
+  /** An output capture's pixels move to the page instead of being copied (an 8 MB frame at 1080p). */
+  const isOutputCapture = (value: unknown): value is { rgba: Uint8Array } =>
+    typeof value === 'object' && value !== null && (value as { rgba?: unknown }).rgba instanceof Uint8Array;
   const isVideoFrame = (value: unknown): value is VideoFrame =>
     typeof VideoFrame !== 'undefined' && value instanceof VideoFrame;
 
@@ -472,7 +480,9 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     run()
       .then((value) => deps.post(
         { type: 'rpcResult', requestId, ok: true, value },
-        isVideoFrame(value) ? [value as unknown as Transferable] : undefined,
+        isVideoFrame(value)
+          ? [value as unknown as Transferable]
+          : isOutputCapture(value) ? [value.rgba.buffer as ArrayBuffer] : undefined,
       ))
       .catch((e: unknown) =>
         deps.post({ type: 'rpcResult', requestId, ok: false, error: e instanceof Error ? e.message : String(e) }));

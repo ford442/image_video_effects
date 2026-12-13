@@ -11,7 +11,7 @@
  * main bundle eagerly: the stage panel loads it on first open.
  */
 
-import type { AttachOutputResult, OutputCanvas, OutputStatus } from '../renderer/webgpu/outputs';
+import type { AttachOutputResult, OutputCanvas, OutputCaptureOptions, OutputCaptureResult, OutputStatus } from '../renderer/webgpu/outputs';
 import { applyCalibrationKey } from './calibrationKeys';
 import { CalibrationStore } from './calibrationStore';
 import { sanitizeOutputConfig, type OutputConfig } from './outputConfig';
@@ -49,6 +49,8 @@ export interface StageOutputBackend {
   setPacingMaster?(id: string | null): void;
   paceTick?(id: string): void;
   getPacingStatus?(): PacingStatus | null;
+  /** Read one output's warped picture back (on demand; both backends implement it). */
+  captureOutputFrame?(id: string, options?: OutputCaptureOptions): Promise<OutputCaptureResult>;
 }
 
 export type StageState = 'opening' | 'attaching' | 'live' | 'failed' | 'closed';
@@ -245,6 +247,18 @@ export class StageController {
     this.syncPacingFlags();
     this.applyPacing();
     this.emit();
+  }
+
+  /**
+   * One output's warped picture as RGBA pixels, read back on demand from the renderer that
+   * draws it (screenshots, warp checks). Never on the frame path.
+   */
+  async captureOutput(id: string, options: OutputCaptureOptions = {}): Promise<OutputCaptureResult> {
+    const entry = this.stages.get(id);
+    if (!entry || entry.info.state !== 'live') return { ok: false, error: `output "${id}" is not live` };
+    const backend = this.deps.getBackend();
+    if (!backend?.captureOutputFrame) return { ok: false, error: 'this renderer cannot capture an output' };
+    return backend.captureOutputFrame(id, options);
   }
 
   /** Who paces the frame loop right now, as the thread that runs it reports it. */

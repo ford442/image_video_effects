@@ -33,7 +33,7 @@ import type { DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer
 import type { CanvasColorState, DisplayP3Result, WebGpuProbeSerializable } from '../webgpuBootProbe';
 import type { ResolvedRoute } from '../../modulation/types';
 import type { BeatClockAnchor, BeatGrid } from '../../modulation/beatGrid';
-import type { AttachOutputResult, OutputStatus } from '../webgpu/outputs';
+import type { AttachOutputResult, OutputCaptureResult, OutputStatus } from '../webgpu/outputs';
 import type { PacingStatus } from '../../output/framePacer';
 import type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
 
@@ -205,6 +205,12 @@ export type RenderRpc =
       config: unknown;
     }
   /**
+   * Stage outputs: read back one output's warped picture (the output's own pass drawn once
+   * off-screen at `width × height`, default the output's size). On demand only; the result's
+   * RGBA buffer is transferred back, never copied on the frame path (#1676).
+   */
+  | { type: 'captureOutputFrame'; requestId: number; id: string; width?: number; height?: number }
+  /**
    * Offline render (#1401): stop the rAF loop and step a fresh clock at `options.fps`, at
    * `options.width × height`. The worker drops live `frameInput` / `videoFrame` until
    * `endOfflineRender`; renderFrameAt snapshots are the only input.
@@ -235,6 +241,7 @@ export interface RenderRpcResults {
   compileCheck: CompileMessage[];
   benchmarkUncapped: UncappedBenchResult | null;
   attachOutput: AttachOutputResult;
+  captureOutputFrame: OutputCaptureResult;
   beginOfflineRender: OfflineRenderInfo;
   renderFrameAt: VideoFrame | null;
   endOfflineRender: true;
@@ -352,6 +359,7 @@ export const RENDER_RPC_TYPES = [
   'compileCheck',
   'benchmarkUncapped',
   'attachOutput',
+  'captureOutputFrame',
   'beginOfflineRender',
   'renderFrameAt',
   'endOfflineRender',

@@ -464,3 +464,30 @@ describe('stage protocol: pacing messages', () => {
   });
 });
 
+describe('StageController: output capture (#1676)', () => {
+  it('reads a live output back through the backend and refuses one that is not live or a renderer that cannot', async () => {
+    const captured = { ok: true as const, id: 'stage-1', width: 4, height: 2, format: 'rgba8unorm' as const, rgba: new Uint8Array(32) };
+    const captureOutputFrame = vi.fn(async () => captured);
+    const backend: StageOutputBackend = {
+      attachOutput: vi.fn(async () => ({ ok: true })),
+      detachOutput: vi.fn(),
+      setOutputConfig: vi.fn(),
+      setOutputSize: vi.fn(),
+      getOutputStatus: vi.fn(() => []),
+      captureOutputFrame,
+    };
+    const { controller, fromStage } = setup({ backend });
+    expect(await controller.captureOutput('stage-1')).toMatchObject({ ok: false, error: 'output "stage-1" is not live' });
+    controller.open();
+    expect(await controller.captureOutput('stage-1')).toMatchObject({ ok: false });
+    await fromStage(0, { type: 'canvas', outputId: 'stage-1', canvas: canvas(), width: 10, height: 10, serial: 1 });
+    expect(await controller.captureOutput('stage-1', { width: 4, height: 2 })).toBe(captured);
+    expect(captureOutputFrame).toHaveBeenCalledWith('stage-1', { width: 4, height: 2 });
+
+    const bare = setup(); // a backend without capture
+    bare.controller.open();
+    await bare.fromStage(0, { type: 'canvas', outputId: 'stage-1', canvas: canvas(), width: 10, height: 10, serial: 1 });
+    expect(await bare.controller.captureOutput('stage-1')).toEqual({ ok: false, error: 'this renderer cannot capture an output' });
+  });
+});
+

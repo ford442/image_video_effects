@@ -153,6 +153,10 @@ function fakeRenderer() {
     detachOutput: vi.fn((id: string) => {
       outputs.delete(id);
     }),
+    captureOutputFrame: vi.fn(async (id: string, options: { width?: number; height?: number }) =>
+      outputs.has(id)
+        ? { ok: true as const, id, width: options.width ?? 2, height: options.height ?? 2, format: 'rgba8unorm' as const, rgba: new Uint8Array((options.width ?? 2) * (options.height ?? 2) * 4).fill(9) }
+        : { ok: false as const, error: `output "${id}" is not attached` }),
     setOutputConfig: record('setOutputConfig'),
     setOutputSize: record('setOutputSize'),
     getOutputStatus: () => [...outputs].map(([id, o]) => ({
@@ -194,10 +198,12 @@ function setup(options: { probeOk?: boolean; post?: (e: RenderEvent) => void } =
   const [mainPort, workerPort] = createPortPair();
   const fake = fakeRenderer();
   const posted: RenderEvent[] = [];
+  const transfers: Array<Transferable[] | undefined> = [];
   let errorSink: ((e: RendererError) => void) | null = null;
   const deps: RenderWorkerHostDeps = {
-    post: (event) => {
+    post: (event, transfer) => {
       posted.push(event);
+      transfers.push(transfer);
       workerPort.postMessage(event);
     },
     createRenderer: vi.fn(() => fake.r),
@@ -218,7 +224,7 @@ function setup(options: { probeOk?: boolean; post?: (e: RenderEvent) => void } =
     type: 'hello',
     caps: { gpu: true, offscreenWebgpu: true, raf: true, videoFrame: true, crossOriginIsolated: false, sharedArrayBuffer: false },
   });
-  return { mainPort, workerPort, host, fake, deps, posted, emitError: (e: RendererError) => errorSink?.(e) };
+  return { mainPort, workerPort, host, fake, deps, posted, transfers, emitError: (e: RendererError) => errorSink?.(e) };
 }
 
 function fakeCanvas(): HTMLCanvasElement {
@@ -361,6 +367,24 @@ describe('render worker host ↔ client', () => {
     expect(fake.calls).toContainEqual(['setOutputConfig', ['stage-1', { outline: true }]]);
     expect(fake.calls).toContainEqual(['setOutputSize', ['stage-1', 1280, 720]]);
     expect(fake.raw.detachOutput).toHaveBeenCalledWith('stage-1');
+  });
+
+  it('reads one output\'s warped picture back over captureOutputFrame, transferring the pixels (#1676)', async () => {
+    const { mainPort, fake, transfers, posted } = setup();
+    const client = await connectRenderWorker(mainPort);
+    await client.rpc({ type: 'init', canvas: {} as OffscreenCanvas, config: CONFIG, colorOptIns: {}, appBaseUrl: 'http://app/' });
+    await client.rpc({ type: 'attachOutput', id: 'stage-1', canvas: {} as OffscreenCanvas, width: 1920, height: 1080, config: {} });
+    const r = await client.rpc({ type: 'captureOutputFrame', id: 'stage-1', width: 8, height: 4 });
+    expect(fake.raw.captureOutputFrame).toHaveBeenCalledWith('stage-1', { width: 8, height: 4 });
+    expect(r).toMatchObject({ ok: true, id: 'stage-1', width: 8, height: 4, format: 'rgba8unorm' });
+    expect(r.ok && r.rgba.length).toBe(8 * 4 * 4);
+    // The worker handed the pixel buffer over instead of copying it.
+    const i = posted.findIndex((e) => e.type === 'rpcResult' && e.ok && (e.value as { rgba?: unknown })?.rgba instanceof Uint8Array);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(transfers[i]).toHaveLength(1);
+    expect(transfers[i]?.[0]).toBeInstanceOf(ArrayBuffer);
+    // An unknown output is a result, not a crash.
+    expect(await client.rpc({ type: 'captureOutputFrame', id: 'ghost' })).toEqual({ ok: false, error: 'output "ghost" is not attached' });
   });
 
   it('routes the pacing master commands to the worker\'s frame pacer and releases it on detach', async () => {
@@ -688,6 +712,18 @@ describe('WorkerWebGPUBackend (main-thread proxy)', () => {
     const ok = await backend.init(canvas);
     return { ...ctx, backend, canvas, ok };
   }
+
+  it('proxies captureOutputFrame to the worker and answers an error once the worker is gone', async () => {
+    class FakeOffscreen {}
+    vi.stubGlobal('OffscreenCanvas', FakeOffscreen);
+    const { backend } = await backendWithWorker();
+    await backend.attachOutput('stage-1', new FakeOffscreen() as unknown as OffscreenCanvas, 64, 64, {});
+    const r = await backend.captureOutputFrame('stage-1', { width: 4, height: 2 });
+    expect(r).toMatchObject({ ok: true, width: 4, height: 2 });
+    await backend.destroy();
+    expect(await backend.captureOutputFrame('stage-1')).toMatchObject({ ok: false });
+    vi.unstubAllGlobals();
+  });
 
   it('relays the stage pacing master and its ticks to the worker, and shows what paces it', async () => {
     resetFramePacerForTests();
