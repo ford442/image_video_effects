@@ -132,7 +132,7 @@ fn roomEnv(r: vec3<f32>) -> vec3<f32> {
 }
 
 @compute @workgroup_size(16, 16, 1)
-fn main_compute(@builtin(global_invocation_id) gid: vec3<u32>) {
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
   let dimsI = vec2<i32>(dims);
   let coord = vec2<i32>(gid.xy);
