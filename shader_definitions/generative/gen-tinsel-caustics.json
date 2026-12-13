@@ -1,0 +1,35 @@
+{
+  "id": "gen-tinsel-caustics",
+  "name": "Tinsel Caustics",
+  "url": "shaders/gen-tinsel-caustics.wgsl",
+  "description": "Christmas hybrid. Scalloped swags of foil tinsel garland hang across the picture with icicle tinsel dangling underneath. Every strip twists on its own and flashes when it faces the light, and the light it bounces lands on the picture as a dancing caustic net and a scatter of bright flecks, strongest just under the garland. Tinsel adds rows, strips and icicles; Caustics sets how much light is thrown; Sway swings the garland; Foil goes from silver through gold to mixed party colours. Hover to stir the strips, hold to blow them aside like a draft, and click to tug the garland. Bass swings it, mids brighten the caustics, treble sparkles the foil. With no picture bound, the tinsel hangs over a papered living-room wall with a fireplace.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "tinsel",
+    "caustics",
+    "foil",
+    "hybrid",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "tinsel", "name": "Tinsel", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "caustics", "name": "Caustics", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "sway", "name": "Sway", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "foil", "name": "Foil", "default": 0.35, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
