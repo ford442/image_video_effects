@@ -55,17 +55,48 @@ Add these as prelude helpers or shared snippets. Nearly every Ep3 hybrid benefit
 
 ---
 
-## Upgrade work (parallel)
+## 20 generative shaders for reupgrade (choose 4 at a time)
 
-Pick ~20 existing generative shaders and collect 2–4 native idea cards per file as the day progresses. See `shader_plans/generative_upgrades.md` and the live upgrade contract. Prefer identity-preserving additions (F2–F1 bevel + specular on Voronoi, source-luminance feed/kill on RD, blackbody option on fire/plasma, AO + soft-shadow toggle on SDFs, curl-noise on feedback UVs, shared beat-onset, etc.).
+These are existing catalog shaders. Pick any 4, write Idea Cards (2–4 native, identity-preserving additions), implement, then pick the next 4. Log ideas here or in a companion file as the day progresses.
+
+| # | Shader | Notes / starting ideas |
+|---|--------|------------------------|
+| 1 | `gen-orb` / `gen_orb` | Strange-attractor trails around the existing orb |
+| 2 | `gen-grid` | Domain-warped FBM displacement on the grid |
+| 3 | `gen_reaction_diffusion` or `gen-bioluminescent-reaction-diffusion` | Source-luminance feed/kill map (default 0); extra species layer |
+| 4 | `gen-julia-set` or a Mandelbrot/Buddhabrot variant | Orbit-trap or density glow layer |
+| 5 | `gen-lenia` / `bio-lenia` | Continuous kernel or extra species |
+| 6 | `gen-cosmic-web-filament` or `gen-stellar-web-loom` | Better topology / Delaunay-style edges |
+| 7 | `gen-bismuth-hyper-crystals` or `gen-prismatic-bismuth-lattice` | Hopper growth or faceted specular |
+| 8 | `gen-ferrofluid` or `gen-auroral-ferrofluid-monolith` | Extra field / magnetic stress visualization |
+| 9 | `gen-cymatic-plasma-mandalas` or `gen-cymatic-void-glass-geode` | Extra resonant modes |
+| 10 | `gen-aurora-borealis-synthesis` or `gen-audio-reactive-aurora-ribbons` | Curtain thickness / secondary band |
+| 11 | `gen-alien-flora` or `gen-ethereal-glass-flora-terrarium` | Space-colonization growth layer |
+| 12 | `gen-bioluminescent-abyss` or `gen-bioluminescent-aether-jellyfish-swarm` | RD skin or extra creature detail |
+| 13 | `gen-celestial-forge` or `gen-astral-plasma-accretion-forge` | Accretion-disk angular momentum |
+| 14 | `gen-hyper-labyrinth` or `gen-chronos-labyrinth` or `gen-chronos-crystal-labyrinth` | Extra temporal layer |
+| 15 | `gen-quantum-mycelium` or `gen-bioluminescent-mycelial-nexus` | Pathfinding / transport network |
+| 16 | `gen-cosmic-slime-mold` or physarum-style | Chemotaxis refinement |
+| 17 | `gen-kimi-nebula` or nebula/geode style | Dust extinction / scattering |
+| 18 | `gen-art-deco-sky` | Radial tessellation / sunburst detail |
+| 19 | `gen-cyber-terminal` or cyber-organic lattice | CRT phosphor / scanline depth |
+| 20 | `gen-echo-dunes` or `gen-prismatic-fractal-dunes` | Extra dune / wind layer |
+
+**Upgrade rules (reminder):**
+- 2–4 named native ideas per file. Keep algorithm, look, and saved params.
+- New params append and default off.
+- Plumbing (prelude, ACES, alpha, sliders) is the floor, not the upgrade.
+- Log Idea Cards before touching WGSL.
+
+**Suggested first 4 (easy wins):** `gen-orb`, `gen-grid`, a Voronoi/cellular one if present, and a simple plasma/fbm fire.
 
 ---
 
 ## Next steps
 
-1. Grep and claim the four priority slugs (or close variants).
+1. Grep and claim the four priority new-shader slugs (or close variants).
 2. Implement face guard + drop envelope.
 3. Build `gen-snowglobe-refraction`, one strong laser hybrid, `gen-solar-prominence-loops`, and `gen-ritual-sand-mandala`.
-4. Keep a living Idea Card log for any upgrades worked today.
+4. Pick the first 4 from the reupgrade list above and start Idea Cards.
 
-Prototypes for many of these were generated in the planning chat (snow globe, various laser snakes, solar flares, mandala, porchlight duel, black-lace veil, etc.).
+Prototypes for many of the new ideas were generated in the planning chat (snow globe, various laser snakes, solar flares, mandala, porchlight duel, black-lace veil, etc.).
