@@ -4,10 +4,12 @@
 //  A stellar engine hammering at speed: contra-rotating greebled rings,
 //  psychedelic plasma spectra, cursor orbit, held forge surge,
 //  capped click hammer-strike shockwaves.
-//  Upgraded: 2026-10-17
+//  Upgraded: 2026-10-17, 2026-12-13
 //  Ideas: temper gradient by ring index; hammer flats on the tube; hammer scale; quench collar;
 //         pattern-welded Damascus lamination riding each ring; strike heat that
-//         travels ring-to-ring outward and cools along the blackbody locus
+//         travels ring-to-ring outward and cools along the blackbody locus;
+//         stellar photosphere on the core (limb darkening + granulation); corona streamers
+//  Rescue 2026-12-13: strike fronts and the cursor halo took the pointer without the generative y flip
 //  A packing: ACES display RGBA
 //  Contract: 13 bindings, ACES, semantic alpha, dataTextureA writeback only,
 //            exact textureLoad from dataTextureC, plasmaBuffer three-band audio,
@@ -113,6 +115,28 @@ fn fbm(p: vec3<f32>) -> f32 {
         frequency *= 2.0;
     }
     return value;
+}
+
+// Convective granulation: 3-D Worley field. Returns F2 - F1 (0 in the dark intergranular lane,
+// rising to a cell's bright interior). 27 cells, used only on the core's own pixels.
+fn granulation(p: vec3<f32>) -> f32 {
+    let i = floor(p);
+    let f = p - i;
+    var d1 = 8.0;
+    var d2 = 8.0;
+    for (var z = -1; z <= 1; z++) {
+        for (var y = -1; y <= 1; y++) {
+            for (var x = -1; x <= 1; x++) {
+                let o = vec3<f32>(f32(x), f32(y), f32(z));
+                let c = i + o;
+                let h = vec3<f32>(hash31(c), hash31(c + 31.7), hash31(c + 67.3));
+                let r = o + h - f;
+                let d = dot(r, r);
+                if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+            }
+        }
+    }
+    return sqrt(d2) - sqrt(d1);
 }
 
 // Shared ring frame (map + shading). Audio nudges phase, never the clock rate.
@@ -274,6 +298,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Raw cursor: the old extraBuffer spring never persisted (re-uploaded each frame).
     let smoothMouse = rawMouse;
+    // Rescue: generative input presents storage row 0 at the screen bottom while the pointer's y
+    // runs from the screen top, so a screen-space effect at the pointer sits at row 1 - y.
+    // The camera orbit below keeps the raw pointer: it is a control, not a position.
+    let cursorUV = vec2<f32>(rawMouse.x, 1.0 - rawMouse.y);
 
     // ── click hammer strikes (capped, bounded) ─────────────────────────
     var strike = 0.0;
@@ -286,7 +314,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             heatAge = min(heatAge, age);
         }
         if (age >= 0.0 && age < 1.1) {
-            let front = abs(length((uv01 - rp.xy) * aspect) - age * 1.05);
+            let front = abs(length((uv01 - vec2<f32>(rp.x, 1.0 - rp.y)) * aspect) - age * 1.05);
             strike = max(strike, exp(-front * 32.0) * (1.0 - age / 1.1));
         }
     }
@@ -344,6 +372,27 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var fre = 0.0;
 
+    // Idea 8: corona streamers. Rays that missed everything see the core's corona: a radial falloff
+    // from its projected silhouette (the camera always looks at the origin, so the core is at the
+    // screen centre), with streamers that rotate slowly. Integer harmonics keep the atan2 seam closed.
+    if (t >= maxDist) {
+        let dcam = max(length(ro), 1.0);
+        let coreR = 0.8 * u.zoom_params.z * (1.0 + sin(time * 6.0) * (0.12 + g_bass * 0.08));
+        let rCore = 1.8 * tan(asin(clamp(coreR / dcam, 0.0, 0.95)));
+        let rc = length(uv);
+        if (rc > rCore) {
+            let ang = atan2(uv.y, uv.x);
+            let streamer = 0.5 + 0.5 * sin(ang * 5.0 + time * 0.21 + 2.0 * sin(ang * 3.0 - time * 0.13))
+                         + 0.35 * sin(ang * 11.0 - time * 0.3);
+            let fall = exp(-(rc - rCore) / (0.55 * rCore + 0.05));
+            let rays = exp(-(rc - rCore) / (1.6 * rCore + 0.1)) * clamp(streamer, 0.0, 1.5);
+            let coronaI = u.zoom_params.w * (1.0 + g_bass * 0.8);
+            let coronaHue = fract(coreR * 0.14 + time * 0.25 + g_mids * 0.3);
+            let coronaCol = mix(vec3<f32>(1.0, 0.9, 0.8), forgePalette(coronaHue, 1.0 + g_bass), smoothstep(0.0, 0.6, rc - rCore));
+            col += coronaCol * (fall * 0.5 + rays * 0.3) * coronaI * 0.5;
+        }
+    }
+
     if (t < maxDist) {
         let p = ro + rd * t;
         let n = calcNormal(p);
@@ -362,6 +411,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         if (matId == 1.0) {
             let plasmaDetail = fbm(p * 5.0 + time * 2.0);
             col = forgePalette(hue, 1.0 + g_bass) * (1.0 + plasmaDetail * 0.4) * coreIntensity * 2.0;
+            // Idea 7: stellar photosphere. Limb darkening (the edge looks through cooler, higher
+            // layers) and convective granulation (bright cell interiors, dark intergranular lanes)
+            // that boils slowly, so the core reads as a star rather than a flat disc.
+            let mu = max(dot(n, v), 0.0);
+            let limb = 1.0 - 0.65 * (1.0 - mu);
+            let gran = smoothstep(0.0, 0.2, granulation(n * 3.4 + vec3<f32>(0.0, time * 0.12, time * 0.07)));
+            col *= limb * mix(0.55, 1.15, gran);
 
         } else if (matId == 2.0 || matId == 3.0) {
             let dif = max(dot(n, toCore), 0.0);
@@ -436,7 +492,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Hammer-strike flash + cursor forge halo
     col += forgePalette(time * 1.2, 1.0) * strike * 1.5;
-    let cursorDist = length((uv01 - smoothMouse) * aspect);
+    let cursorDist = length((uv01 - cursorUV) * aspect);
     col += forgePalette(time * 0.5 + cursorDist, g_bass) * exp(-cursorDist * 7.5) * (0.14 + g_held * 0.5);
 
     // Vignette
