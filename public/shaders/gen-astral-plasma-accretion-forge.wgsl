@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-19, 2026-11-28, 2026-12-07
-//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams; orbital cooling tails (C history advected along the Keplerian orbit); ISCO hot-spot QPO flare
+//  Upgraded: 2026-11-19, 2026-11-28, 2026-12-07, 2026-12-13
+//  Ideas: midplane dust-lane absorption (front-to-back transmittance, Core Temp sublimation radius); Keplerian shear lanes (Omega ∝ r^-1.5 two-phase flow-map); gravitational redshift of disk temperature and intensity; Rossby-vortex eye knots; polar reconnection flare knots; orbital Doppler beaming; Schwarzschild photon ring; Schwarzschild ray bending (lensed far side, true shadow); plunging-region inspiral streams; orbital cooling tails (C history advected along the Keplerian orbit); ISCO hot-spot QPO flare; specific-angular-momentum stress (inner disk brighter where Omega exceeds the centreline); circularization ring where shed angular momentum piles gas
 //  A packing: ACES display RGBA (C read back as display colour by the cooling tails)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -172,6 +172,14 @@ fn plunge_streams(q: vec3<f32>, time: f32, spin: f32) -> f32 {
 // crosses the midplane (so it is lensed like the disk). It breathes on a slow
 // quasi-period (~7 s, two incommensurate sines: no strobe).
 const HOTSPOT_R: f32 = 1.0;
+// Idea: circularization ring. Gas that has given up enough angular momentum
+// to settle piles in a thin annulus at the inner edge of the stable disk,
+// azimuthally smooth (a ring, not the orbiting hot spot).
+fn circ_ring(q: vec3<f32>, spin: f32) -> f32 {
+    let dr = length(q.xz) - 1.15;
+    return exp(-dr * dr / 0.0036) * (0.35 + 0.9 * spin);
+}
+
 fn hot_spot(q: vec3<f32>, time: f32, spin: f32) -> f32 {
     let phi_s = time * (0.35 + 1.2 * spin) + 1.7;
     let s = HOTSPOT_R * vec2<f32>(cos(phi_s), sin(phi_s));
@@ -302,7 +310,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let doppler = (1.0 + betaLos) / max(1.0 - betaLos, 0.3);
             let diskW = 1.0 - smoothstep(0.1, 0.55, abs(p.y));
             let beamed = mix(1.0, doppler * doppler, diskW);
-            let c = (get_color(local_temp) * g * (1.0 - 0.9 * dust) + vec3<f32>(1.0, 0.72, 0.35) * rossby * 0.22) * beamed;
+            // Idea: specific angular momentum. Keplerian j grows outward, so the
+            // inner disk (Omega above the centreline) is the gas that has shed
+            // angular momentum and fallen in. The stress is radial, not the
+            // left-right Doppler beam.
+            let jGrad = clamp(omegaK - 1.0, 0.0, 2.5);
+            let torque = 1.0 + 0.18 * jGrad * accretion_spin * diskW;
+            let c = (get_color(local_temp) * g * (1.0 - 0.9 * dust) + vec3<f32>(1.0, 0.72, 0.35) * rossby * 0.22) * beamed * torque;
             color = color + trans * c * dens * 0.05 * emit_mass * wound;
             trans = trans * exp(-dens * 0.05 * core_density * (1.0 + 8.0 * dust));
             if (t_surface < 0.0 && trans < 0.9) {
@@ -336,6 +350,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 let hot = get_color((core_temp * (0.35 + 0.45 / rq) + audio * 0.5) * gq);
                 color += trans * hot * stream * gq * emit_mass * (0.9 + audio) * wound;
                 trans *= 1.0 - 0.35 * stream * gq;
+            }
+            // ── Idea: circularization ring on the same midplane crossing
+            let cr = circ_ring(q, accretion_spin);
+            if (cr > 1e-3) {
+                color += trans * vec3<f32>(1.05, 0.72, 0.38) * cr * 0.28 * emit_mass * wound;
             }
             // ── Idea 11: ISCO hot-spot on the same midplane crossing
             let hs = hot_spot(q, u.config.x, accretion_spin);
