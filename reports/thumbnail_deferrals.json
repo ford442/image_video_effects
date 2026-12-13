@@ -38,6 +38,14 @@
       "failure_note": "Needs WebGPU to render"
     },
     {
+      "id": "gen-bauble-reflection-wall",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
+    },
+    {
       "id": "gen-bioluminescent-mycelial-nexus",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-11-04",
@@ -81,6 +89,14 @@
       "reason": "other"
     },
     {
+      "id": "gen-girih-mirror-halls",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
       "id": "gen-growing-wreath-lights",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -93,6 +109,14 @@
       "deferred_at": "2026-11-06",
       "expires": "2026-12-06",
       "reason": "other"
+    },
+    {
+      "id": "gen-jfa-burn-front",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
       "id": "gen-laser-harp-haze",
@@ -321,6 +345,14 @@
       "deferred_at": "2026-10-16",
       "expires": "2026-11-15",
       "reason": "gpu-capture-pending"
+    },
+    {
+      "id": "gen-tinsel-caustics",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
     },
     {
       "id": "gen-wof-black-lace-veil",

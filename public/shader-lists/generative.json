@@ -3943,6 +3943,78 @@
     ]
   },
   {
+    "id": "gen-bauble-reflection-wall",
+    "name": "Bauble Reflection Wall",
+    "url": "shaders/gen-bauble-reflection-wall.wgsl",
+    "description": "Christmas hybrid. A staggered wall of glass baubles hangs on short threads in front of the picture, and every bauble is a convex mirror holding its own small fisheye of the picture, seen from where it hangs. Silvered balls mirror it almost clean, tinted ones colour it, frosted ones barely reflect, and near the rim each one shows the wall behind it. A window glint and a warm fire glint sit on every ball, and the dimmed picture behind takes their soft shadows and coloured bounce light. Baubles sets how many hang, Mirror goes from tinted glass to silvered mirrors, Swing sets how far they swing, and Glitter adds bands, dots and stripes that turn with the swing and sparkle. Hover to nudge the baubles, hold to push them away, and click to send a knock through the wall. Bass bounces them, mids add a second swing, treble sparkles the glitter. With no picture bound, they reflect a lamp-lit living room with a tree, a window and a fireplace in front of a velvet backdrop.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "bauble",
+      "ornament",
+      "reflection",
+      "mirror",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "baubles",
+        "name": "Baubles",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "mirror",
+        "name": "Mirror",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "swing",
+        "name": "Swing",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glitter",
+        "name": "Glitter",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Belousov-Zhabotinsky Reaction",
     "category": "generative",
     "tags": [
@@ -4820,7 +4892,7 @@
     "tags": [
       "generative"
     ],
-    "description": "Boundary-safe bioluminescent reaction-diffusion with raw A/B simulation feedback, state-derived cyan-violet species color, FFT-bin shimmer, depth-scaled glow, and direct intensity, speed, scale, and mouse-influence controls.",
+    "description": "Boundary-safe bioluminescent reaction-diffusion, three substeps a frame: cyan-violet species drift on a slow ocean current, a regime map sets spots, worms and mazes side by side when no picture is bound (source luminance otherwise), and a predator species sweeps through dense colonies in amber hunting waves before the grazed ground regrows. FFT-band shimmer, depth-scaled glow, and direct intensity, speed, scale, and mouse-influence controls.",
     "workgroup_size": [
       16,
       16,
@@ -4831,11 +4903,42 @@
     "updated": true,
     "id": "gen-bioluminescent-reaction-diffusion",
     "url": "shaders/gen-bioluminescent-reaction-diffusion.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 4,
+        "nodes": [
+          {
+            "id": "step",
+            "entry": "gen-bioluminescent-reaction-diffusion-step",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 3
+          },
+          {
+            "id": "render",
+            "entry": "gen-bioluminescent-reaction-diffusion",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
     "features": [
       "audio-reactive",
       "mouse-driven",
       "simulation",
       "depth-aware",
+      "multi-pass",
+      "graph-runner",
       "upgraded-rgba"
     ],
     "params": [
@@ -7758,7 +7861,7 @@
       "veins",
       "dendritic"
     ],
-    "description": "Psychedelic slime mold growth: neon dendritic veins behind a reticulated fan-shaped front, trails settling to pale mucus. Mouse feeds the colony, which stays larger for a while after feeding.",
+    "description": "Psychedelic slime mold growth: neon dendritic veins behind a reticulated fan-shaped front, trails settling to pale mucus. A chemoattractant field diffuses from glowing oat-flake food pellets, the feeder and clicks; veins bend up its gradient, thicken where it is rich and thin where it starves, and the pellets are eaten down and move on every 24 seconds. Mouse feeds the colony, which stays larger for a while after feeding.",
     "workgroup_size": [
       16,
       16,
@@ -7769,11 +7872,43 @@
     "updated": true,
     "id": "gen-cosmic-slime-mold",
     "url": "shaders/gen-cosmic-slime-mold.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 3,
+        "nodes": [
+          {
+            "id": "chemo",
+            "entry": "gen-cosmic-slime-mold-chemo",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 2
+          },
+          {
+            "id": "render",
+            "entry": "gen-cosmic-slime-mold",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
     "features": [
       "audio-reactive",
       "mouse-interactive",
       "semantic-alpha",
       "temporal-feedback",
+      "multi-pass",
+      "graph-runner",
+      "mouse-driven",
       "upgraded-rgba"
     ],
     "params": [
@@ -9416,7 +9551,7 @@
       "music",
       "reactive"
     ],
-    "description": "A hyper-intricate, unfolding kaleidoscope of glowing liquid geometry that dances and weaves complex, sacred-geometry-inspired mandalas in direct response to audio frequencies.",
+    "description": "A hyper-intricate, unfolding kaleidoscope of glowing liquid geometry that dances and weaves complex, sacred-geometry-inspired mandalas in direct response to audio frequencies. A Chladni plate figure of fine sand lines retunes with the cymatic frequency, and the liquid film at the antinodes shifts hue with the wave height.",
     "workgroup_size": [
       16,
       16,
@@ -14671,6 +14806,63 @@
     ]
   },
   {
+    "id": "gen-girih-mirror-halls",
+    "name": "Girih Mirror Halls",
+    "url": "shaders/gen-girih-mirror-halls.wgsl",
+    "description": "A receding hall of girih straps and mirror shards, not a flat star rose. Five line directions tile the walls, the straps are dark wood, and the cells between them are small mirrors that shrink toward a warm doorway. With a picture bound, each shard holds a shifted piece of it. With none, the glass is candlelight and silver. Strap, depth, glint, and mirror change the geometry and the glass. Drag moves the doorway.",
+    "tags": [
+      "girih",
+      "mirror",
+      "hall",
+      "geometric",
+      "hybrid",
+      "generative"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "strap",
+        "name": "Strap",
+        "default": 0.42,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "depth",
+        "name": "Depth",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "glint",
+        "name": "Glint",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "mirror",
+        "name": "Mirror",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Glacial-Aether Quantum-Cavern",
     "category": "generative",
     "tags": [
@@ -18057,6 +18249,105 @@
         "step": 0.01,
         "mapping": "zoom_params.w"
       }
+    ]
+  },
+  {
+    "id": "gen-jfa-burn-front",
+    "name": "JFA Burn Front",
+    "url": "shaders/gen-jfa-burn-seed.wgsl",
+    "description": "A jump-flood burn. Ignition sits on the border and on kindling in the picture, then eight flood passes carry the nearest spark to every pixel. Over each ten-second segment the fire eats outward: char behind the front, an ember rim on it, and the source still intact ahead. With no picture bound it eats a sheet of parchment. Face Radius defaults off and spares an ellipse. Reach changes how far the front travels; it does not speed up the clock.",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 10,
+        "nodes": [
+          {
+            "id": "seed",
+            "entry": "gen-jfa-burn-seed",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "flood",
+            "entry": "gen-jfa-burn-flood",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 8
+          },
+          {
+            "id": "render",
+            "entry": "gen-jfa-burn-render",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
+    "params": [
+      {
+        "id": "reach",
+        "name": "Reach",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "kindling",
+        "name": "Kindling",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "heat",
+        "name": "Heat",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "features": [
+      "multi-pass",
+      "graph-runner",
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "tags": [
+      "jfa",
+      "fire",
+      "burn",
+      "ember",
+      "hybrid",
+      "weeks-on-fire"
     ]
   },
   {
@@ -31763,6 +32054,77 @@
         "id": "color_shift",
         "name": "Color Shift",
         "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-tinsel-caustics",
+    "name": "Tinsel Caustics",
+    "url": "shaders/gen-tinsel-caustics.wgsl",
+    "description": "Christmas hybrid. Scalloped swags of foil tinsel garland hang across the picture with icicle tinsel dangling underneath. Every strip twists on its own and flashes when it faces the light, and the light it bounces lands on the picture as a dancing caustic net and a scatter of bright flecks, strongest just under the garland. Tinsel adds rows, strips and icicles; Caustics sets how much light is thrown; Sway swings the garland; Foil goes from silver through gold to mixed party colours. Hover to stir the strips, hold to blow them aside like a draft, and click to tug the garland. Bass swings it, mids brighten the caustics, treble sparkles the foil. With no picture bound, the tinsel hangs over a papered living-room wall with a fireplace.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "tinsel",
+      "caustics",
+      "foil",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "tinsel",
+        "name": "Tinsel",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "caustics",
+        "name": "Caustics",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "sway",
+        "name": "Sway",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "foil",
+        "name": "Foil",
+        "default": 0.35,
         "min": 0,
         "max": 1,
         "step": 0.01,
