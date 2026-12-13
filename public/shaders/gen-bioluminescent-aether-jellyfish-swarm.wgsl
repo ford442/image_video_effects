@@ -3,13 +3,18 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, temporal, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
+//  Upgraded: 2026-10-18, 2026-12-13
 //  Ideas: bell-contraction jet propulsion pulsing per cell; stinger-tip glow
 //         at tentacle endpoints; startle flash on strong mouse repulsion;
 //         aequorin->GFP margin photocytes (32 green granules on the bell rim
 //         re-emitting the blue aequorin light at 509 nm, flaring on each stroke);
 //         nerve-net conduction pulse (a light front runs root-to-stinger down
-//         every tentacle after each stroke is triggered)
+//         every tentacle after each stroke is triggered);
+//         gastrovascular canals (8 radial canals + a margin ring canal, nutrient light
+//         flowing to the rim); nematocyst batteries (beaded stinging-cell clusters on the
+//         tentacles that flare as the nerve front passes); Atolla burglar-alarm pinwheel
+//         (spiralling light arms fired by pointer startle and by click waves)
+//  Rescue 2026-12-13: pointer y was mirrored (mouse_pos.y = -ndc.y); clicks were never read
 //  A packing: display RGBA (temporal color history)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -127,6 +132,7 @@ struct SceneSample {
     phi: f32,       // swim-cycle phase angle of this cell
     lp: vec3<f32>,  // jelly-local position (y = 0 at the tentacle roots)
     tentLen: f32,   // in-cell tentacle length
+    cc: vec3<f32>,  // cell centre in the swirled frame (same frame as the pointer / click positions)
 };
 
 // Jellyfish Body Modeling
@@ -209,7 +215,9 @@ fn mapScene(pos: vec3<f32>, t: f32, mids: f32, bass: f32) -> SceneSample {
 
     // Mouse Interaction
     let mouse = vec2<f32>(u.zoom_config.y, u.zoom_config.z) * 2.0 - 1.0;
-    let mouse_pos = vec3<f32>(mouse.x * 5.0, -mouse.y * 5.0, 0.0);
+    // rd = (uv.x, -uv.y, -1) with generative row 0 at the screen bottom: world -y is the screen top,
+    // and the pointer's y runs from the screen top, so world y = +ndc.y (HEAD had -ndc.y: mirrored).
+    let mouse_pos = vec3<f32>(mouse.x * 5.0, mouse.y * 5.0, 0.0);
 
     let dist_to_mouse = length(cell_center - mouse_pos);
     let repulse = normalize(cell_center - mouse_pos + vec3<f32>(0.001)) * (1.0 / (1.0 + dist_to_mouse * 1.5));
@@ -251,6 +259,7 @@ fn mapScene(pos: vec3<f32>, t: f32, mids: f32, bass: f32) -> SceneSample {
     s.phi = jelly.w;
     s.lp = local_p;
     s.tentLen = tentLen;
+    s.cc = cell_center;
     return s;
 }
 
@@ -364,7 +373,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let rimY = (0.03 - (bellR * bellR - hollowR * hollowR)) / 0.6;
         let rimRho = sqrt(max(hollowR * hollowR - (rimY + 0.1) * (rimY + 0.1), 0.0));
         let sector = 2.0 * PI / 32.0;
-        let aLocal = (fract(atan2(lp.z, lp.x) / sector + 0.5) - 0.5) * sector;
+        let az = atan2(lp.z, lp.x);
+        let aLocal = (fract(az / sector + 0.5) - 0.5) * sector;
         let rhoP = length(lp.xz);
         let gq = vec3<f32>(rhoP * cos(aLocal) - rimRho, lp.y - rimY, rhoP * sin(aLocal));
         let granule = exp(-dot(gq, gq) * 2500.0);
@@ -380,6 +390,47 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let front = age * 1.7;
         let pulse = exp(-(along - front) * (along - front) * 160.0) * (1.0 - smoothstep(0.85, 1.0, age));
         final_color += bioluminescentGlow(pulse * onTentacle * bio_intensity * (0.5 + 0.4 * audio_pulse)) * 1.3;
+
+        let cc = sceneAtHit.cc;
+        let cellH = hash1(dot(cc, vec3<f32>(12.9898, 78.233, 37.719)));
+        let onBell = smoothstep(rimY - 0.04, rimY + 0.02, lp.y);
+        let polar = atan2(rhoP, lp.y - 0.2);
+        let polN = clamp(polar / max(atan2(rimRho, rimY - 0.2), 0.3), 0.0, 1.2);
+
+        // IDEA 6: gastrovascular canals. 8 radial canals from the apex to a ring canal on the margin; nutrient
+        // light flows apex-to-margin at a constant rate, and the ring flares with each stroke's fire.
+        let canalSector = 2.0 * PI / 8.0;
+        let aC = (fract(az / canalSector + 0.5) - 0.5) * canalSector;
+        let canalD = abs(aC) * max(rhoP, 0.02);
+        let canal = exp(-canalD * canalD * 6900.0) * onBell * smoothstep(0.12, 0.35, polN);
+        let flow = pow(0.5 + 0.5 * cos((polN * 2.5 - time * 0.4 + cellH) * 2.0 * PI), 3.0);
+        let dRim = length(vec2<f32>(rhoP - rimRho, lp.y - rimY));
+        let ringCanal = exp(-dRim * dRim * 1600.0);
+        final_color += vec3<f32>(0.3, 0.85, 1.0) * (canal * (0.5 + 1.2 * flow) + ringCanal * (0.4 + 1.0 * fire)) * aequorinIn * 2.0;
+
+        // IDEA 7: nematocyst batteries. Bead-like stinging-cell clusters on the tentacles, dim at rest,
+        // flaring bead by bead as the nerve-net front passes.
+        let bead = pow(0.5 + 0.5 * cos(lp.y * 48.0 + cellH * 6.2832), 8.0);
+        final_color += bioluminescentGlow(bead * onTentacle * bio_intensity * (0.4 + 2.2 * pulse)) * 1.6;
+
+        // IDEA 8: Atolla burglar-alarm pinwheel. The pointer startle (above) and click waves fire five light arms
+        // spiralling around the bell at a constant rate. A click is an arrival-gated wave: 9 units/s plus a per-jelly lag.
+        var alarm = startle;
+        let rippleCount = min(u32(u.config.y), 50u);
+        for (var ri = 0u; ri < rippleCount; ri = ri + 1u) {
+            let rp = u.ripples[ri];
+            let rAge = time - rp.z;
+            if (rAge <= 0.0 || rAge > 5.0) { continue; }
+            let cw = vec3<f32>((rp.x * 2.0 - 1.0) * 5.0, (rp.y * 2.0 - 1.0) * 5.0, 0.0);
+            let wd = length(cc - cw);
+            let a = rAge - (wd / 9.0 + cellH * 0.3);
+            if (a > 0.0) {
+                alarm += smoothstep(0.0, 0.12, a) * exp(-a * 0.9) * exp(-wd * 0.06);
+            }
+        }
+        alarm = min(alarm, 1.5);
+        let arms = pow(0.5 + 0.5 * cos(az * 5.0 - rhoP * 16.0 + time * 5.0), 3.0);
+        final_color += vec3<f32>(0.6, 0.85, 1.0) * (arms * onBell + ringCanal * 0.8) * alarm * bio_intensity * 3.0;
 
         // Fog/Depth fade
         final_color = mix(final_color, bg_color, clamp(dist / 45.0, 0.0, 1.0));

@@ -7513,7 +7513,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "An Escher-esque maze whose cells now shift several times a second, with masonry coursing carved into every wall and chronal iridescence staining the stone. Temporal rifts fire at a treble-driven rate and glow through a psychedelic spectrum, leaving decaying echoes. The spring-smoothed cursor orbits the labyrinth, holding dilates time and pulls the camera in, and clicks send chronal shockwaves through the geometry.",
+    "description": "An Escher-esque maze whose cells now shift several times a second, with masonry coursing carved into every wall and chronal iridescence staining the stone. Floors carry a swinging clock shadow, and vertical walls show the wedge joints of an arch. Temporal rifts fire at a treble-driven rate and glow through a psychedelic spectrum, leaving decaying echoes. The spring-smoothed cursor orbits the labyrinth, holding dilates time and pulls the camera in, and clicks send chronal shockwaves through the geometry.",
     "workgroup_size": [
       16,
       16,
@@ -15329,7 +15329,7 @@
     "id": "gen-grid",
     "name": "Domain-Warped FBM Grid",
     "url": "shaders/gen_grid.wgsl",
-    "description": "Audio-reactive domain-warped FBM grid with a mouse gravity well, moiré sub-grids and chromatic edges. Overstretched lines break into dashes, a raster beam sweeps the lattice, and warp slopes emboss the cells.",
+    "description": "Audio-reactive domain-warped FBM grid with a mouse gravity well, moiré sub-grids and chromatic edges. Overstretched lines break into dashes, a raster beam sweeps the lattice, and warp slopes emboss the cells. Crossings carry a solder bead with a pin-hole, and the lines throw a short contact echo.",
     "features": [
       "mouse-driven",
       "depth-aware",
@@ -15388,7 +15388,7 @@
     ],
     "updated": true,
     "category": "generative",
-    "feedbackPacking": "A/C = ACES display RGBA history; exact same-pixel temporal load"
+    "feedbackPacking": "A/C = pre-ACES linear RGB history; ACES on writeTexture only"
   },
   {
     "id": "gen-grok4-life",
@@ -18363,7 +18363,7 @@
       "complex",
       "classic"
     ],
-    "description": "A classic escape-time Julia set with smooth iteration coloring, orbit-trap highlights, pointer-controlled complex C, and click-ripple perturbations.",
+    "description": "A classic escape-time Julia set with smooth iteration coloring, orbit-trap highlights, pointer-controlled complex C, and click-ripple perturbations. Hairline equipotentials ring the exterior, and the critical orbit of z = 0 is marked with beads.",
     "workgroup_size": [
       16,
       16,
@@ -24121,7 +24121,7 @@
     "id": "gen-orb",
     "name": "Lorenz Strange Attractor",
     "url": "shaders/gen_orb.wgsl",
-    "description": "Audio-reactive Lorenz strange attractor (σ, ρ, β) with bioluminescent depth halos and persistent scent trails. Mids drive rotation, bass adds streams, treble jitters chaos.",
+    "description": "Audio-reactive Lorenz strange attractor (σ, ρ, β) with bioluminescent depth halos and persistent scent trails. Mids drive rotation, bass adds streams, treble jitters chaos. Short whiskers leave each fixed-point eye along the wing, and a dim convection roll sits under each lobe.",
     "features": [
       "mouse-driven",
       "depth-aware",
@@ -25413,7 +25413,7 @@
       "raymarching",
       "fractal"
     ],
-    "description": "A high-speed procedural dune field with wind-conveyed ridges, smooth sand streaks, ballistic prism geysers, click-launched dust fronts, and bounded audio-reactive trails.",
+    "description": "A high-speed procedural dune field with wind-conveyed ridges, a seif ridge running with the wind, and dark playa flats in the lows. Smooth sand streaks, ballistic prism geysers, click-launched dust fronts, and bounded audio-reactive trails.",
     "workgroup_size": [
       16,
       16,
@@ -30939,7 +30939,7 @@
       "music",
       "reactive"
     ],
-    "description": "Warp-flight through a cosmic loom of plucked starlight threads: violet, amber and teal warp/weft with over/under weave, gyro-ringed knots that shine in stellar spectral colours, gold shuttles throwing the weft, speed streaks and HDR light-trails.",
+    "description": "Warp-flight through a cosmic loom of plucked starlight threads: violet, amber and teal warp/weft with over/under weave, sagging diagonal braces between some nodes, and knots that occult on their own clocks. Gyro-ringed knots shine in stellar spectral colours, gold shuttles throw the weft, with speed streaks and HDR light-trails.",
     "workgroup_size": [
       16,
       16,
@@ -33119,7 +33119,7 @@
       "music",
       "reactive"
     ],
-    "description": "Animated Voronoi crystal growth with sprung seed refraction, audio-driven iridescence, click-fractured facets, temporal polish, and generated relief depth.",
+    "description": "Animated Voronoi crystal growth with sprung seed refraction, audio-driven iridescence, click-fractured facets, temporal polish, and generated relief depth. Grains grow in square terraces, and each holds one fluid inclusion.",
     "workgroup_size": [
       16,
       16,
@@ -33130,6 +33130,44 @@
     "updated": true,
     "id": "gen-voronoi-crystal",
     "url": "shaders/gen-voronoi-crystal.wgsl",
+    "params": [
+      {
+        "id": "growth_speed",
+        "name": "Growth Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "crystal_count",
+        "name": "Crystal Count",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "irregularity",
+        "name": "Irregularity",
+        "default": 0.3,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glow_intensity",
+        "name": "Glow Intensity",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
     "features": [
       "animated-voronoi-cells",
       "sprung-seed-refraction",
