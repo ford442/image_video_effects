@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: escape-time, orbit-trap, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-15
-//  Ideas: exterior distance estimate; log|z| stripe coloring; spiral orbit traps; pseudo-3D orbit slice twist; Douady-Hubbard z/dz complex-potential 3D normal & binary external rays; Fatou interior cycle-convergence petal shells
+//  Upgraded: 2026-10-10, 2026-11-15, 2026-12-13
+//  Ideas: exterior distance estimate; log|z| stripe coloring; spiral orbit traps; pseudo-3D orbit slice twist; Douady-Hubbard z/dz complex-potential 3D normal & binary external rays; Fatou interior cycle-convergence petal shells; Green's equipotentials; critical-orbit beads
 //  A packing: raw HDR display RGBA (ACES on writeTexture)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -139,6 +139,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   raw += vec3<f32>(1.15, 0.85, 1.35) * deEdge * (0.55 + treble * 0.35);
   raw += (vec3<f32>(0.04, 0.08, 0.16) * (0.7 + orbit * 0.5) + fatouBasin) * interior;
   raw += vec3<f32>(1.1, 0.45, 1.4) * clickWarp * 0.48;
+
+  // ── Idea: Green's equipotentials. Hairlines of the final escape potential,
+  // outside the set. Not the orbit-accumulated log stripes.
+  let pot = log(max(rEsc, 1.0001));
+  let equip = exp(-abs(fract(pot * 1.35) - 0.5) * 22.0) * escapedMask * smoothstep(0.06, 0.4, normalized);
+  raw += vec3<f32>(0.72, 0.84, 1.0) * equip * 0.42;
+
+  // ── Idea: critical orbit. The iterates of z = 0 land on this Julia set.
+  var crit = vec2<f32>(0.0);
+  var beads = 0.0;
+  for (var k = 0; k < 12; k = k + 1) {
+    let nx = crit.x * crit.x - crit.y * crit.y + c.x;
+    let ny = 2.0 * crit.x * crit.y + c.y;
+    crit = vec2<f32>(nx, ny);
+    let sp = crit * (zoom / 2.45);
+    let bd = length(screenP - sp);
+    beads = max(beads, exp(-bd * bd * 1400.0));
+  }
+  raw += vec3<f32>(1.05, 0.96, 0.72) * beads;
 
   let prev = textureLoad(dataTextureC, pixel, 0);
   raw = clamp(mix(prev.rgb * 0.935, max(raw, vec3<f32>(0.0)), 0.32 + bass * 0.025), vec3<f32>(0.0), vec3<f32>(7.0));
