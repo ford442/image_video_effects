@@ -234,6 +234,14 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "chemo",
         "entry": "gen-cosmic-slime-mold-chemo",
+   },
+      {
+        "gen-bioluminescent-reaction-diffusion": {
+    "maxPassesPerFrame": 4,
+    "nodes": [
+      {
+        "id": "step",
+        "entry": "gen-bioluminescent-reaction-diffusion-step",
         "reads": [
           "dataC"
         ],
@@ -245,6 +253,11 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "render",
         "entry": "gen-cosmic-slime-mold",
+        "repeat": 3
+      },
+      {
+        "id": "render",
+        "entry": "gen-bioluminescent-reaction-diffusion",
         "reads": [
           "dataC"
         ],
