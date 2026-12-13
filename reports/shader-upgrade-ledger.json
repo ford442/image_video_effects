@@ -7488,7 +7488,7 @@
       ]
     },
     "gen-celestial-forge": {
-      "hash": "0fd663b2065f41d6",
+      "hash": "cb9a9903ad492f8c",
       "history": [
         {
           "event": "upgraded",
@@ -7505,6 +7505,14 @@
           "prev_hash": "ebb82f6f630d9d14",
           "commit": "96263e0a",
           "note": "2026-10-17 opus/batch-02 (claude opus): 2 native ideas each, cards in agents/swarm-outputs/claude-2026-10-17-opus-batch-02"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T07:22:49.455Z",
+          "hash": "cb9a9903ad492f8c",
+          "prev_hash": "0fd663b2065f41d6",
+          "commit": "a811ed2c1",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-celestial-forge.md"
         }
       ]
     },
@@ -10255,7 +10263,7 @@
       ]
     },
     "gen-hyper-labyrinth": {
-      "hash": "8e1bb84b7a5902ca",
+      "hash": "1d0d3d7a107bb90d",
       "history": [
         {
           "event": "upgraded",
@@ -10272,6 +10280,14 @@
           "prev_hash": "7fcb70b338148bd6",
           "commit": "06f35ebe",
           "note": "2026-11-08 sonnet/batch-21 depth/parallax/tunnels/labyrinths ten (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-08-sonnet-batch-21"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T06:57:00.236Z",
+          "hash": "1d0d3d7a107bb90d",
+          "prev_hash": "8e1bb84b7a5902ca",
+          "commit": "13325544f",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-hyper-labyrinth.md"
         }
       ]
     },
