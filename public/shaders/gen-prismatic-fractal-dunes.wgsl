@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: impact ripples; saltation glints; slip-face avalanche tongue; grainfall bedding; geyser caustic halos; Cauchy prism fire
+//  Upgraded: 2026-12-13
+//  Ideas: impact ripples; saltation glints; slip-face avalanche tongue; grainfall bedding; geyser caustic halos; Cauchy prism fire; seif ridge across the wind; interdune playa
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -101,7 +101,12 @@ fn map(p: vec3<f32>, time: f32, audio: f32, duneComplexity: f32, windSpeed: f32,
     let warped_uv = p.xz * (0.2 * duneComplexity) + vec2<f32>(warpX, warpY) * 2.0;
     let duneOctaves = clamp(i32(2.0 + duneComplexity * 0.4), 2, 6);
     let racingRidge = sin(p.x * 1.3 + p.z * 0.65 - time * windSpeed * 7.0) * 0.18;
-    let dune_h = fbm(warped_uv, duneOctaves) * 3.0 + racingRidge;
+    // Idea: seif ridge — a long dune running with the wind, crossing the
+    // transverse ridges. Spatial only, so a calm wind still holds the shape.
+    let windNseif = normalize(vec2<f32>(1.15, 0.48));
+    let across = vec2<f32>(-windNseif.y, windNseif.x);
+    let seif = sin(dot(p.xz, across) * 0.38) * 0.5;
+    let dune_h = fbm(warped_uv, duneOctaves) * 3.0 + racingRidge + seif;
 
     d -= dune_h;
 
@@ -269,6 +274,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             // Idea: grainfall bedding — fine layers on the same lee face.
             let bedding = leeShade * (0.5 + 0.5 * sin(p.y * 46.0 + dot(p.xz, windN) * 3.0));
             col = mix(col, col * vec3<f32>(0.78, 0.68, 0.52), bedding * 0.45);
+            // Idea: interdune playa — the low flats between ridges stay damp and dark.
+            let playa = smoothstep(0.72, 0.95, n.y) * smoothstep(1.4, 0.15, p.y);
+            col = mix(col, vec3<f32>(0.42, 0.36, 0.3), playa * 0.5);
             // ── Idea 5: geyser caustic halos — each active prism geyser throws a
             // dispersed rainbow ring onto the sand around its vent (Prism Dispersion
             // spreads the bands), breathing with its ballistic launch.

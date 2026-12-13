@@ -5,11 +5,12 @@
 //           warp-speed-streaks, hdr-feedback-trails, audio-transient-burst,
 //           audio-color-temperature, aces-tone-map, semantic-alpha,
 //           generated-depth, fast-motion
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-12-13
 //  Ideas: plucked standing-wave strings pinned at lattice nodes;
 //         warp/weft hues + over/under weave thickness; gyro ring per node;
 //         shuttle pick racing along every weft thread with a cooling laid pick;
-//         stellar-class knots (§12.2E orbit trap of node distance → blackbody)
+//         stellar-class knots (§12.2E orbit trap of node distance → blackbody);
+//         catenary web braces on the cell diagonal; knot occultation
 //  A packing: A.rgb = HDR trail colour (clamped), A.a = march depth; writeTexture alpha = 0.85 void + 0.15 thread intensity
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
@@ -212,10 +213,23 @@ fn map(pos: vec3<f32>) -> vec2<f32> {
     rp = vec3<f32>(rxz.x, rp.y, rxz.y);
     let ringDist = length(vec2<f32>(length(vec2<f32>(rp.x, rp.z)) - 0.36, rp.y)) - 0.022;
 
-    let d = min(ringDist, min(nodeDist, threadDist));
-    // mat_id: 0 node, 1/2/3 thread family (z/x/y, +0.5 when passing under), 4 ring
+    // Idea: web brace — a catenary along the cell diagonal, the extra edge a
+    // stellar web has between nodes the orthogonal loom does not connect.
+    // Hashed so only some bays are braced and the warp/weft stay readable.
+    let half = sp * 0.5;
+    let braceS = clamp((q.x + q.y) * 0.5, -half, half);
+    let braceU = braceS / max(half, 1e-3);
+    let sag = 0.09 * (1.0 - braceU * braceU);
+    let braceDist = length(q - vec3<f32>(braceS, braceS - sag, 0.0)) - 0.016;
+    let braceOn = hash31(cell + vec3<f32>(1.1, 2.2, 3.3)) > 0.42;
+    let brace = select(1e3, braceDist, braceOn);
+
+    let d = min(brace, min(ringDist, min(nodeDist, threadDist)));
+    // mat_id: 0 node, 1/2/3 thread family (z/x/y, +0.5 when passing under), 4 ring, 5 brace
     var mat_id = 0.0;
-    if (ringDist < nodeDist && ringDist < threadDist) {
+    if (brace < ringDist && brace < nodeDist && brace < threadDist) {
+        mat_id = 5.0;
+    } else if (ringDist < nodeDist && ringDist < threadDist) {
         mat_id = 4.0;
     } else if (threadDist < nodeDist) {
         if (cylDistX <= cylDistY && cylDistX <= cylDistZ) {
@@ -315,7 +329,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if (mat_id == 0.0) {
             // IDEA 5: the knot's glow takes its star's spectral colour (HEAD: flat blue).
             let knotHue = mix(vec3<f32>(0.1, 0.3, 0.8) * tempTint, starColour(g_nodeCell) * 0.22, 0.75);
-            colorAccum += knotHue * curGlow * plasmaGlow * 0.02 * (1.0 + bass + burst);
+            // Idea: occultation — each knot dims on its own slow clock.
+            let occ = 0.6 + 0.4 * sin(g_time * 0.35 + hash31(g_nodeCell) * 6.2831853);
+            colorAccum += knotHue * curGlow * plasmaGlow * 0.02 * (1.0 + bass + burst) * occ;
+        } else if (mat_id >= 5.0) {
+            // Idea: web brace, pale and slightly cooler than the warp.
+            colorAccum += vec3<f32>(0.72, 0.78, 1.0) * tempTint * curGlow * plasmaGlow * 0.016 * (1.0 + bass * 0.4);
         } else if (mat_id >= 4.0) {
             // IDEA 3: gyro ring, pale cyan-white
             colorAccum += vec3<f32>(0.6, 0.85, 1.0) * tempTint * curGlow * plasmaGlow * 0.02 * (1.0 + bass + burst);
@@ -343,7 +362,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // toward cool K/M stars with rare hot O/B ones, and shines through the trap.
     // The trap's minimum gives the corona of the knot the ray grazed most closely.
     let knot = exp(-max(nodeTrap, 0.0) * 14.0);
-    colorAccum += starColour(trapCell) * knot * plasmaGlow * 0.05 * (1.0 + bass * 0.6 + burst * 0.5);
+    let trapOcc = 0.6 + 0.4 * sin(g_time * 0.35 + hash31(trapCell) * 6.2831853);
+    colorAccum += starColour(trapCell) * knot * plasmaGlow * 0.05 * (1.0 + bass * 0.6 + burst * 0.5) * trapOcc;
 
     var col = colorAccum + starCol * exp(-t * 0.1);
 
