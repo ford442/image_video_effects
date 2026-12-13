@@ -2889,7 +2889,7 @@
       "audio",
       "music"
     ],
-    "description": "Infinite vertical ascent up a monumental Art Deco tower with gold fluting, drag-steered searchlights, click-launched skyline halos, a stepped sunburst sky, climbing elevator cabs, and bounded display history.",
+    "description": "Infinite vertical ascent up a monumental Art Deco tower with gold fluting, drag-steered searchlights, click-launched skyline halos, a stepped sunburst sky tiled as a gold-grouted fan vault with minor rays and chevron tips, engraved sunburst fans on the gold bands, climbing elevator cabs, and bounded display history.",
     "workgroup_size": [
       16,
       16,
@@ -5173,7 +5173,7 @@
     "url": "shaders/gen-bismuth-hyper-crystals.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "Witness the mesmerizing growth of non-Euclidean hopper crystals that refract light into a shifting, iridescent spectrum. This shader creates a slowly mutating, metallic fractal geometry inspired by the stepped, stair-like structure of bismuth crystals. Each hopper terrace carries its own oxide-film band, and a molten growth shell sweeps outward with the growth cycle.",
+    "description": "Witness the mesmerizing growth of non-Euclidean hopper crystals that refract light into a shifting, iridescent spectrum. This shader creates a slowly mutating, metallic fractal geometry inspired by the stepped, stair-like structure of bismuth crystals. Each hopper terrace carries its own oxide-film band, a molten growth shell sweeps outward with the growth cycle, each face sinks into a stepped hopper pit as it grows, and flat facets flash with film-tinted mirror specular and glinting terrace lips.",
     "features": [
       "bismuth",
       "iridescent",
@@ -14335,6 +14335,67 @@
     "feedbackPacking": "dataTextureA/C = tone-mapped display RGBA history"
   },
   {
+    "id": "gen-frost-fern-dla",
+    "name": "Frost Fern DLA",
+    "category": "generative",
+    "url": "shaders/gen-frost-fern-dla.wgsl",
+    "description": "Fern frost creeps across a window pane and stays. Growth is diffusion-limited: vapour diffuses toward the ice and the ice drinks it, so exposed tips outgrow sheltered pockets. Each crystal keeps the hexagonal axis it inherited, which gives long stems with fronds branching off at 60 degrees. Fresh fronts glow cyan before they cool to white, the ice catches sparkle, and what lies behind the glass is frosted and refracted through it. Click to seed a new crystal, or hold the mouse down to breathe a clear hole that refreezes from its rim. Bass speeds the growth. With no image or video bound, you look out at a night street with festive lights.",
+    "tags": [
+      "christmas",
+      "frost",
+      "ice",
+      "dla",
+      "crystal",
+      "growth",
+      "hybrid",
+      "generative"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "growthSpeed",
+        "name": "Growth Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "fernSharpness",
+        "name": "Fern Sharpness",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "breathRadius",
+        "name": "Breath Radius",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "frostOpacity",
+        "name": "Frost Opacity",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Galactic Aether-Crystal Geode-Core",
     "category": "generative",
     "tags": [
@@ -14477,6 +14538,77 @@
       "aces-tone-map"
     ],
     "feedbackPacking": "dataTextureA/C = temperature, fuel, horizontal velocity, age; extraBuffer[133..134] = smoothed bass/RMS envelopes"
+  },
+  {
+    "id": "gen-gingerbread-sdf-village",
+    "name": "Gingerbread SDF Village",
+    "url": "shaders/gen-gingerbread-sdf-village.wgsl",
+    "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. The camera slowly orbits; drag sideways to swing around and the bass warms the windows.",
+    "category": "generative",
+    "tags": [
+      "generative",
+      "christmas",
+      "holiday",
+      "winter",
+      "snow",
+      "gingerbread",
+      "3d",
+      "raymarching",
+      "sdf",
+      "procedural",
+      "audio"
+    ],
+    "features": [
+      "procedural",
+      "raymarching",
+      "mouse-driven",
+      "audio-reactive",
+      "generated-depth"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "village_size",
+        "name": "Village Size",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "snowfall",
+        "name": "Snowfall",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "window_glow",
+        "name": "Window Glow",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "camera_height",
+        "name": "Camera Height",
+        "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "name": "Glacial-Aether Quantum-Cavern",
@@ -15398,6 +15530,76 @@
     "updated": true,
     "category": "generative",
     "feedbackPacking": "A/C = cell id x, cell id y, edge mask, F1 distance; exact edge-afterglow telemetry load"
+  },
+  {
+    "id": "gen-growing-wreath-lights",
+    "name": "Growing Wreath Lights",
+    "url": "shaders/gen-growing-wreath-lights.wgsl",
+    "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost.",
+    "category": "generative",
+    "tags": [
+      "generative",
+      "christmas",
+      "holiday",
+      "winter",
+      "wreath",
+      "lights",
+      "growth",
+      "procedural",
+      "audio"
+    ],
+    "features": [
+      "procedural",
+      "temporal",
+      "mouse-driven",
+      "click-reactive",
+      "audio-reactive",
+      "generated-depth"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "growth_speed",
+        "name": "Growth Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "light_density",
+        "name": "Light Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "twinkle",
+        "name": "Twinkle",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glow",
+        "name": "Glow",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-harmonic-ferrofluid-kinetics",
@@ -28166,6 +28368,64 @@
     ]
   },
   {
+    "id": "gen-ritual-sand-mandala",
+    "name": "Ritual Sand Mandala",
+    "url": "shaders/gen-ritual-sand-mandala.wgsl",
+    "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre.",
+    "tags": [
+      "mandala",
+      "sand",
+      "ritual",
+      "symmetry",
+      "generative",
+      "christmas"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "symmetry",
+        "name": "Symmetry",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "build",
+        "name": "Build",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "grain",
+        "name": "Grain",
+        "default": 0.62,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "palette",
+        "name": "Palette",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Sentient Aether-Flora Biosphere",
     "category": "generative",
     "tags": [
@@ -29210,6 +29470,64 @@
     ]
   },
   {
+    "id": "gen-silhouette-laser-rim",
+    "name": "Silhouette Laser Rim",
+    "url": "shaders/gen-silhouette-laser-rim.wgsl",
+    "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp.",
+    "tags": [
+      "laser",
+      "neon",
+      "silhouette",
+      "portrait",
+      "hybrid",
+      "weeks-on-fire"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "rim",
+        "name": "Rim",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "beams",
+        "name": "Beams",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "decay",
+        "name": "Decay",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Silica Tsunami",
     "category": "generative",
     "tags": [
@@ -29353,6 +29671,125 @@
         "min": 0.1,
         "max": 2,
         "step": 0.1,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-snowglobe-refraction",
+    "name": "Snowglobe Refraction",
+    "url": "shaders/gen-snowglobe-refraction.wgsl",
+    "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
+    "tags": [
+      "christmas",
+      "snow",
+      "snow-globe",
+      "refraction",
+      "glass",
+      "particles",
+      "hybrid",
+      "generative"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "globeSize",
+        "name": "Globe Size",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "snowAmount",
+        "name": "Snow Amount",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "shakeSensitivity",
+        "name": "Shake Sensitivity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "refraction",
+        "name": "Refraction",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "category": "generative"
+  },
+  {
+    "id": "gen-solar-prominence-loops",
+    "name": "Solar Prominence Loops",
+    "url": "shaders/gen-solar-prominence-loops.wgsl",
+    "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves.",
+    "tags": [
+      "solar",
+      "plasma",
+      "prominence",
+      "magnetic",
+      "generative",
+      "weeks-on-fire"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "loopHeight",
+        "name": "Loop Height",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "density",
+        "name": "Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "snap",
+        "name": "Snap",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "heat",
+        "name": "Heat",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
         "mapping": "zoom_params.w"
       }
     ]
