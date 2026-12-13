@@ -228,6 +228,33 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-bioluminescent-reaction-diffusion": {
+    "maxPassesPerFrame": 4,
+    "nodes": [
+      {
+        "id": "step",
+        "entry": "gen-bioluminescent-reaction-diffusion-step",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 3
+      },
+      {
+        "id": "render",
+        "entry": "gen-bioluminescent-reaction-diffusion",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [
