@@ -8,7 +8,7 @@
     "raymarching",
     "fractal"
   ],
-  "description": "A high-speed procedural dune field with wind-conveyed ridges, smooth sand streaks, ballistic prism geysers, click-launched dust fronts, and bounded audio-reactive trails.",
+  "description": "A high-speed procedural dune field with wind-conveyed ridges, a seif ridge running with the wind, and dark playa flats in the lows. Smooth sand streaks, ballistic prism geysers, click-launched dust fronts, and bounded audio-reactive trails.",
   "workgroup_size": [
     16,
     16,
