@@ -228,6 +228,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-jfa-burn-front": {
+    "maxPassesPerFrame": 10,
+    "nodes": [
+      {
+        "id": "seed",
+        "entry": "gen-jfa-burn-seed",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "flood",
+        "entry": "gen-jfa-burn-flood",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 8
+      },
+      {
+        "id": "render",
+        "entry": "gen-jfa-burn-render",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [
