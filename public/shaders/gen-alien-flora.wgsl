@@ -3,8 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-08
-//  Ideas: gill ridges; spore motes; margin bioluminescence; mycelial veins
+//  Upgraded: 2026-11-08, 2026-12-13
+//  Ideas: gill ridges; spore motes; margin bioluminescence; mycelial veins; mycelial signal pulses; spore print under each cap
+//  Rescue 2026-12-13: spore lift and stem pulse multiplied absolute time by audio (the phase jumped by t * k * dAudio); now constant rate + bounded audio offset, identical when silent
 //  A packing: linear history RGB + organic alpha (ACES on display)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -123,7 +124,7 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     for (var s = 0; s < 3; s = s + 1) {
         let sf = f32(s);
         let ang = rand * 6.2831853 + sf * 2.094395;
-        let lift = fract(time * (0.12 + bass * 0.22) + rand * 3.1 + sf * 0.37);
+        let lift = fract(time * 0.12 + bass * 0.18 + rand * 3.1 + sf * 0.37);   // rescue: bass is an offset, not a clock multiplier
         let sporeP = vec3<f32>(
             cos(ang) * capRadius * 0.82,
             stemHeight + lift * (1.5 + bass * 0.9),
@@ -287,7 +288,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let capR = 1.0 + crand * 1.5;
             let rimBand = smoothstep(0.65, 0.95, length(cq) / capR) * smoothstep(-0.4, 0.2, p.y - gy - stemH);
             let hgt = clamp((p.y - gy) / stemH, 0.0, 1.0);
-            let pulse = smoothstep(0.85, 1.0, sin(hgt * 9.0 + u.config.x * (1.5 + plasmaBuffer[0].y * 2.5) + crand * 6.28) * 0.5 + 0.5);
+            let pulse = smoothstep(0.85, 1.0, sin(hgt * 9.0 + u.config.x * 1.5 + plasmaBuffer[0].y * 3.0 + crand * 6.28) * 0.5 + 0.5);
             let stemMask = 1.0 - smoothstep(0.85, 1.0, hgt);
             baseColor += hueColor * glow * (rimBand * 1.4 + pulse * stemMask * 0.6);
         } else if (mat == 3.0) {
@@ -308,12 +309,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let gid2 = floor(p.xz / cellSzG);
             let gq = (fract(p.xz / cellSzG) - 0.5) * cellSzG;
             let gr = length(gq);
-            let gang = atan2(gq.y, gq.x) + hash(gid2) * 6.28;
+            let ang0 = atan2(gq.y, gq.x);
+            let gang = ang0 + hash(gid2) * 6.28;
             let vein = smoothstep(0.82, 1.0, abs(sin(gang * 4.0 + log(gr + 0.3) * 3.0)))
                      + smoothstep(0.9, 1.0, abs(sin(gang * 9.0 - log(gr + 0.3) * 5.0))) * 0.5;
             let reach = exp(-gr / (cellSzG * 0.22));
             let veinCol = mix(vec3<f32>(0.2, 0.8, 0.9), vec3<f32>(0.6, 0.3, 1.0), fract(u.zoom_params.w));
-            baseColor += veinCol * vein * reach * u.zoom_params.z * 0.35 * (0.6 + plasmaBuffer[0].x * 0.8);
+            // Idea 7 — mycelial signal pulses. Mycelium carries travelling electrical spikes: each
+            // plant's root net fires on its own beat and a front runs out along the veins from the
+            // foot, fading as it goes. Constant rate, per-plant phase; the veins lit are the ones
+            // above, so with no front the picture is the one it was.
+            let beat = fract(u.config.x * 0.17 + hash(gid2 + vec2<f32>(3.1, 7.7)) * 5.0);
+            let frontD = gr - beat * cellSzG * 0.5;
+            let signal = exp(-(frontD * frontD) / (cellSzG * cellSzG * 0.0016)) * (1.0 - beat) * smoothstep(0.0, 0.08, beat);
+            let veinLit = vein * (reach + 5.0 * signal * exp(-gr / (cellSzG * 0.4)));
+            baseColor += veinCol * veinLit * u.zoom_params.z * 0.35 * (0.6 + plasmaBuffer[0].x * 0.8);
+            // Idea 8 — spore print. A mature cap drops its spores in its own gill pattern: pale radial
+            // dust on the ground under the cap, the same 12 gills as idea 1 (24 blades of |sin|, same
+            // polar angle as map()), fading out past the cap's radius.
+            let capRg = 1.0 + hash(gid2) * 1.5;
+            let printMask = smoothstep(capRg * 1.08, capRg * 0.55, gr) * smoothstep(0.1, 0.3, gr / capRg);
+            let spokes = 0.3 + 0.7 * smoothstep(0.5, 0.95, abs(sin(ang0 * 12.0)));
+            baseColor += vec3<f32>(0.78, 0.95, 0.85) * printMask * spokes * 0.28 * (0.5 + u.zoom_params.z * 0.5);
         }
 
         // Shading
