@@ -166,6 +166,12 @@ async function main() {
     const p = path.join(SHADER_DIR, name);
     return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
   };
+  // A `_` library that reads the prelude's bindings (u, extraBuffer, ...) says
+  // so with a `// @requires prelude` header line, as the _std modules do. It is
+  // validated the way a shader sees it: after the prelude, which it must not
+  // include itself (a shader includes both, and a second copy cannot compile).
+  const REQUIRES_PRELUDE_RE = /^[ \t]*\/\/[ \t]*@requires[ \t]+prelude\b/m;
+  const preludeText = fs.readFileSync(path.join(SHADER_DIR, '_prelude.wgsl'), 'utf8');
 
   const started = Date.now();
   const results = [];
@@ -183,6 +189,10 @@ async function main() {
         results.push({ id, file: rel, ok: false, kind: 'parse', message: `error: ${err.message}`, line: 0, pos: 0 });
         continue;
       }
+    }
+
+    if (path.basename(file).startsWith('_') && REQUIRES_PRELUDE_RE.test(raw)) {
+      source = `${preludeText}\n${source}`;
     }
 
     const result = validate(source);
