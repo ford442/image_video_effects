@@ -13033,7 +13033,7 @@
       ]
     },
     "gen-quantum-mycelium": {
-      "hash": "ab8d3dcc98ae70b7",
+      "hash": "c37ccf5dc94f0d46",
       "history": [
         {
           "event": "upgraded",
@@ -13058,6 +13058,14 @@
           "prev_hash": "78928573d8d10945",
           "commit": "498898d5",
           "note": "2026-11-30 cursor/batch-65 (grok) — docs/agents/swarm-outputs/cursor-2026-11-30-batch-65"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:03:34.090Z",
+          "hash": "c37ccf5dc94f0d46",
+          "prev_hash": "ab8d3dcc98ae70b7",
+          "commit": "61788ea71",
+          "note": "2026-12-13 WoF day multipass re-upgrade (opus) — march G-buffer + lens pass: focus pull, depth-aware bloom, SSAO; rescues: white-noise fbm speckle, carve sphere y-mirror, camera inside geometry"
         }
       ]
     },
