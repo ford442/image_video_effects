@@ -228,6 +228,33 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-cosmic-slime-mold": {
+    "maxPassesPerFrame": 3,
+    "nodes": [
+      {
+        "id": "chemo",
+        "entry": "gen-cosmic-slime-mold-chemo",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 2
+      },
+      {
+        "id": "render",
+        "entry": "gen-cosmic-slime-mold",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "byte-mosh": {
     "maxPassesPerFrame": 8,
     "nodes": [

@@ -8169,7 +8169,7 @@
       ]
     },
     "gen-cosmic-slime-mold": {
-      "hash": "3816ec9b1767a871",
+      "hash": "b1dc7e51b3363f99",
       "history": [
         {
           "event": "upgraded",
@@ -8178,6 +8178,14 @@
           "prev_hash": "2fe282783033a086",
           "commit": "7d474177",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T06:50:40.361Z",
+          "hash": "b1dc7e51b3363f99",
+          "prev_hash": "3816ec9b1767a871",
+          "commit": "eafa78584",
+          "note": "2026-12-13 WoF day multipass re-upgrade (opus) — chemo pass + chemotaxis/tube/pellets; rescues: pointer y-flip, mids×time"
         }
       ]
     },
