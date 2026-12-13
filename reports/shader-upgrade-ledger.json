@@ -7066,7 +7066,7 @@
       ]
     },
     "gen-auroral-ferrofluid-monolith": {
-      "hash": "55d2dfef7e6fa199",
+      "hash": "18d15bb731bad987",
       "history": [
         {
           "event": "upgraded",
@@ -7107,6 +7107,14 @@
           "prev_hash": "65dc86d47c23d2c2",
           "commit": "d982e0ef",
           "note": "2026-12-06 opus/batch-42 densest missing-the-read ten (claude-opus-5-5) — agents/swarm-outputs/claude-2026-12-06-opus-batch-42/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T15:07:10.234Z",
+          "hash": "18d15bb731bad987",
+          "prev_hash": "55d2dfef7e6fa199",
+          "commit": "fbf8f2a39",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-auroral-ferrofluid-monolith.md"
         }
       ]
     },
