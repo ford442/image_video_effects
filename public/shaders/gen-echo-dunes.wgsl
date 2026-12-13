@@ -6,8 +6,10 @@
 //            ridge-sdf-shadows, sunset-palette
 //  Complexity: High
 //  Created: 2026-05-31
-//  Upgraded: 2026-10-25
-//  Ideas: leeward slipface shade; along-wind sand streaks; crest saltation; avalanche tongue; stoss ripples; cornice lip
+//  Upgraded: 2026-10-25, 2026-12-13
+//  Ideas: leeward slipface shade; along-wind sand streaks; crest saltation; avalanche tongue; stoss ripples; cornice lip;
+//         rolling skyline of distant dunes; sky-lit cool shadows; spindrift plumes streaming off the crests; echo returns flaring on crests
+//  Rescue 2026-12-13: echo rings and click ripples took the pointer without the generative y flip; ridge phase and echo-ring phase multiplied absolute time by audio
 //  A packing: HDR display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -54,7 +56,8 @@ fn palette(t: f32, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> ve
 }
 
 fn ridgeHeight(x: f32, scale: f32, time: f32, wind: f32, bass: f32) -> f32 {
-  return sin(x * scale + time * wind * (1.0 + bass)) * 0.12;
+  // Audio nudges the phase by a bounded offset; it never scales the clock (time * bass jumps at late t).
+  return sin(x * scale + time * wind + bass * 2.0) * 0.12;
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -94,7 +97,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let echo = clamp(u.zoom_params.w, 0.0, 1.0);
 
   let aspect = f32(dims.x) / max(f32(dims.y), 1.0);
-  let mouse = (u.zoom_config.yz * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+  // Generative rows run bottom-up while the pointer's y runs top-down: flip the pointer into the shader's frame.
+  let mouse = (vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
   var p = uv * 2.0 - 1.0;
   p.x = p.x * aspect;
 
@@ -105,13 +109,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   );
   let warpedP = p + (warp - 0.5) * 0.45;
 
-  let ridgeA = sin(warpedP.x * duneScale * 5.0 + time * windSpeed * (1.0 + smoothBass));
+  let ridgeA = sin(warpedP.x * duneScale * 5.0 + time * windSpeed + smoothBass * 2.0);
   let ridgeB = sin(warpedP.x * duneScale * 2.8 + warpedP.y * 3.0 - time * windSpeed * 0.7);
   let ridgeC = sin((warpedP.x + warpedP.y * 0.25) * duneScale * 7.0 + time * 0.3);
   let dunes = ridgeA * 0.5 + ridgeB * 0.35 + ridgeC * 0.15;
   let duneHeight = sat(0.5 + 0.5 * dunes);
   // Idea 1 — slipface: leeward (negative d(ridgeA)/dx) is the steep dark face
-  let ridgePhase = warpedP.x * duneScale * 5.0 + time * windSpeed * (1.0 + smoothBass);
+  let ridgePhase = warpedP.x * duneScale * 5.0 + time * windSpeed + smoothBass * 2.0;
   let slipface = sat(-cos(ridgePhase));
   // Idea 2 — wind streaks along +x (grain varies in y)
   let windStreaks = pow(abs(sin(warpedP.y * 42.0 + warp.x * 6.0)), 8.0) * duneHeight * (0.35 + 0.65 * sat(dunes));
@@ -133,14 +137,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let warped = noise2((p + mirageWarp) * 9.0);
 
   let md = length(p - mouse);
-  let echoRings = sin(md * 50.0 - time * (2.0 + mids * 8.0));
+  let echoRings = sin(md * 50.0 - time * 2.0 - mids * 8.0);
   var echoField = smoothstep(0.6, 1.0, echoRings) * exp(-md * 3.0) * echo;
   let rippleCount = min(u32(max(u.config.y, 0.0)), 50u);
   for (var ri = 0u; ri < rippleCount; ri++) {
     let ripple = u.ripples[ri];
     let age = time - ripple.z;
     if (age > 0.0 && age < 4.0) {
-      let center = (ripple.xy * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+      let center = (vec2<f32>(ripple.x, 1.0 - ripple.y) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
       echoField += exp(-abs(distance(p, center) - age * 0.24) * 65.0) * exp(-age * 1.15) * echo;
     }
   }
@@ -157,10 +161,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sandHigh = vec3<f32>(0.95, 0.72, 0.35);
   let sandColor = mix(sandLow, sandHigh, duneHeight);
 
-  let horizon = smoothstep(-0.1, 0.35, p.y);
+  // Idea 7 — rolling skyline: the distant dunes undulate the sky / sand boundary instead of a straight band.
+  let skylineY = p.y + 0.10 * sin(p.x * 2.1 + 0.7) + 0.05 * sin(p.x * 5.3 + 2.0) + 0.04 * (noise2(vec2<f32>(p.x * 3.7, 2.3)) - 0.5);
+  let horizon = smoothstep(-0.1, 0.35, skylineY);
   var color = mix(skyColor, sandColor, horizon);
   color = color * (0.55 + 0.45 * shadow);
   color = color * (1.0 - slipface * 0.28 * horizon);
+  // Idea 8 — sky-lit shadows: shade is lit by the sky, not by nothing, so shadows and slipfaces go cool.
+  let shade = sat((1.0 - shadow) * 4.0 + slipface * 0.85);
+  color = mix(color, color * vec3<f32>(0.50, 0.64, 1.18) + skyColor * 0.10, shade * 0.9 * horizon);
   color = color + vec3<f32>(1.0, 0.82, 0.45) * slipface * horizon * 0.06;
   color = color + vec3<f32>(0.92, 0.78, 0.48) * windStreaks * 0.14 * horizon;
   // Idea: crest saltation — grains only on the ridge crest.
@@ -173,12 +182,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Idea: cornice — bright lip where the crest becomes the slipface ──
   let cornice = crest * smoothstep(0.2, 0.55, slipface) * (1.0 - smoothstep(0.55, 0.9, slipface));
   color = color + vec3<f32>(1.0, 0.92, 0.72) * cornice * 0.4 * horizon;
+  // Idea 9 — spindrift plumes: wind lifts sand off each crest and streams it downwind in thin streamers that fade.
+  let downwind = fract((ridgePhase - 1.5708) / 6.28318);
+  let plumeBody = (1.0 - exp(-downwind * 30.0)) * exp(-downwind * 4.5);
+  let plumeStreak = smoothstep(0.38, 0.8, noise2(vec2<f32>(downwind * 7.0 - time * 1.3, warpedP.y * 26.0 + warp.y * 4.0)));
+  let gust = 0.65 + 0.35 * sin(time * 0.5 + p.y * 2.0);
+  color = color + vec3<f32>(1.0, 0.86, 0.58) * plumeBody * plumeStreak * gust * 0.95 * horizon;
   // Idea: avalanche tongue — a darker grainflow down the existing slipface.
   let tongue = slipface * smoothstep(0.62, 0.9, noise2(warpedP * vec2<f32>(2.5, 14.0) + vec2<f32>(time * windSpeed, 0.0)));
   color = color * (1.0 - tongue * 0.38 * horizon);
   color = color + vec3<f32>(1.0, 0.85, 0.55) * shimmer * 0.18;
   color = color + vec3<f32>(0.4, 0.7, 1.0) * warped * mirage * 0.35 * (1.0 + treble * 0.15);
   color = color + vec3<f32>(0.65, 0.9, 1.0) * echoField * (0.4 + treble * 0.9);
+  // Idea 10 — echo returns: an acoustic ring flares warm-white where it crosses a crest or cornice lip.
+  color = color + vec3<f32>(1.0, 0.9, 0.7) * echoField * (crest * 5.0 + cornice * 3.0) * horizon * (0.6 + treble * 0.8);
 
   // Temporal echo persistence: rings decay slowly
   let prev = textureLoad(dataTextureC, coord, 0);
