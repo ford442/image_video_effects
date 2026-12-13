@@ -31,9 +31,47 @@ as the control window: no second device, no readback.
 4. Gain / gamma / black level trim each output. Calibrations can be saved by name and
    loaded into any output.
 
-The last config of each output id is saved (`localStorage`, `pixelocity.stageOutputs.v1`)
-and restored when a stage with that id opens again, so a calibration survives a reload.
-Named calibrations live under `pixelocity.outputCalibrations.v1`.
+The output layout lives in the **project file** (schema v5, below). The last layout is also
+cached in `localStorage` (`pixelocity.stageOutputs.v1`) so a reload brings it back even
+without a project; the project file wins when one is loaded. Named calibrations live under
+`pixelocity.outputCalibrations.v1` and are not part of the project.
+
+## Project file (schema v5)
+
+`project.outputs[]` (`src/contracts/project_file.json`, validated in
+`src/services/project/validate.ts`) stores, per output:
+
+| Field | Meaning |
+|---|---|
+| `id` | `stage-1`… (also the window's `?output=`) |
+| `name` | operator-facing name |
+| `enabled` | "Reopen outputs" brings it up; **Close** parks it (`false`) |
+| `corners` | the four corner-pin points (output UV, TL/TR/BR/BL); the homography is derived from them |
+| `colour` | gain / gamma / black level |
+| `pacingMaster` | opt-in pacing master (see below); at most one output |
+| `display` | optional hint `{ label, left, top, width, height }` of where it was shown |
+
+Test patterns and the outline are **not** saved: a grid must never come back on a projector
+at show start.
+
+- **v4 → v5** (`migrateV4ToV5`) adds `outputs: []`. A file that was *migrated* never said
+  anything about outputs, so importing it **leaves the session's layout alone**; a real v5
+  file, even with `outputs: []`, replaces it (the file wins; the localStorage cache is
+  rewritten to match).
+- **Degrades per output, never blocks the load.** A bad corner, colour, name or display is
+  repaired to its default with a warning; an entry without a valid id, a duplicate id, an
+  entry past the 8-output cap or a second pacing master is dropped / demoted with a warning;
+  an `outputs` that is not an array, or missing, is "no outputs". Warnings show in the
+  import result.
+- **Loading never opens windows** (popups need a user gesture). The stage panel lists the
+  saved outputs and **Reopen outputs** opens every `enabled` one, each on its saved display
+  when the Window Management API lists it (label, then exact geometry). A display that is
+  not found, or placement being unavailable, opens that one output on a plain window with a
+  note; the others are unaffected. A window that is open when a project loads takes the
+  file's calibration, and stays in the show even if the file did not name it.
+- Code: `src/output/outputLayout.ts` (entry type, lenient sanitiser, display matching),
+  `src/output/outputLayoutStore.ts` (session layout in the main bundle: project export /
+  import use it without loading the stage chunk; write-through to the cache).
 
 ## Pieces
 
@@ -99,8 +137,6 @@ The control window's Display P3 / HDR negotiation is unaffected.
   driven by the stage's `requestAnimationFrame`.
 - **Low-res control preview as an output**, mesh warp, edge blending, masks, slot →
   surface routing, live thumbnails in the calibration UI.
-- **Project-file persistence** (`src/contracts/project_file.json`) of the output layout;
-  today it is `localStorage`.
 - **Window Management fullscreen from the control window** (`requestFullscreen({ screen })`
   needs a gesture in the stage); the stage is placed on the chosen display and F there
   makes it fullscreen.

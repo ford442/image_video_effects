@@ -140,7 +140,7 @@ function StageCard({ stage, controller }: { stage: StageInfo; controller: StageC
     return (
         <div style={{ border: '1px solid #2a2a38', borderRadius: 6, padding: 8, marginTop: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <strong>{stage.id}</strong>
+                <strong title={stage.id}>{stage.name || stage.id}</strong>
                 <span style={{ color: STATE_COLOURS[stage.state] }}>● {stage.state}</span>
                 <span style={{ color: '#888' }}>{stage.width}×{stage.height}{stage.screenLabel ? ` · ${stage.screenLabel}` : ''}</span>
                 {status ? <span style={{ color: '#888' }}>{status.framesPresented} frames</span> : null}
@@ -224,6 +224,7 @@ export function StageOutputPanel({ rendererRef, onClose }: StageOutputPanelProps
     const [screens, setScreens] = useState<ScreenPlacement[] | null | undefined>(undefined);
     const [screenIndex, setScreenIndex] = useState(-1);
     const [, setTick] = useState(0);
+    const [reopenNotes, setReopenNotes] = useState<string[]>([]);
 
     useEffect(() => controller.subscribe(setStages), [controller]);
     // Frame counters come from the renderer snapshot; refresh them while the panel is open.
@@ -245,6 +246,16 @@ export function StageOutputPanel({ rendererRef, onClose }: StageOutputPanelProps
     }, []);
 
     const noBackend = !rendererRef.current?.getOutputBackend();
+    // Saved in the project file / localStorage cache but with no window yet (listing re-reads on every stage change).
+    const saved = controller.savedOutputs();
+    const reopen = async (all: boolean) => {
+        // Placement needs the display list; ask once (a permission prompt on first use). A refusal
+        // just means every output opens on the default window, with a note.
+        const list = screens === undefined ? await listScreens(window) : screens;
+        if (screens === undefined) setScreens(list);
+        const result = controller.reopenSaved({ screens: list, all });
+        setReopenNotes(result.warnings);
+    };
 
     return (
         <div role="dialog" aria-label="Stage outputs" className="glass-card"
@@ -282,6 +293,26 @@ export function StageOutputPanel({ rendererRef, onClose }: StageOutputPanelProps
             <p style={{ color: '#777', margin: '6px 0 0' }}>
                 In a stage window: F or double-click toggles fullscreen · 1–4 / Tab select a corner · arrows nudge (Shift ×10) · T test pattern · O outline.
             </p>
+            {saved.length > 0 ? (
+                <div style={{ border: '1px dashed #3a3a50', borderRadius: 6, padding: 8, marginTop: 8 }}>
+                    <strong>Saved outputs</strong>
+                    <span style={{ color: '#888' }}> — from the project file or the last session</span>
+                    <ul style={{ margin: '6px 0', paddingLeft: 18 }}>
+                        {saved.map((e) => (
+                            <li key={e.id}>
+                                {e.name}{e.name !== e.id ? ` (${e.id})` : ''}
+                                {e.display ? <span style={{ color: '#888' }}> · {e.display.label || `${e.display.width}×${e.display.height}`}</span> : null}
+                                {e.enabled ? null : <span style={{ color: '#888' }}> · parked</span>}
+                            </li>
+                        ))}
+                    </ul>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                        <button disabled={noBackend || !saved.some((e) => e.enabled)} onClick={() => void reopen(false)}>Reopen outputs</button>
+                        <button disabled={noBackend} onClick={() => void reopen(true)}>Reopen all (incl. parked)</button>
+                    </div>
+                </div>
+            ) : null}
+            {reopenNotes.map((n) => <div key={n} role="status" style={{ color: '#e0b84a', marginTop: 4 }}>{n}</div>)}
             {stages.map((s) => <StageCard key={s.id} stage={s} controller={controller} />)}
         </div>
     );

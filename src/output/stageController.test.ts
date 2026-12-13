@@ -1,4 +1,6 @@
 import { CalibrationStore } from './calibrationStore';
+import { defaultOutputEntry } from './outputLayout';
+import { OutputLayoutStore } from './outputLayoutStore';
 import { defaultOutputConfig, nudgeCorner } from './outputConfig';
 import { StageController, windowFeatures, type StageOutputBackend } from './stageController';
 import {
@@ -17,7 +19,7 @@ function memoryStore() {
   return new CalibrationStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); } });
 }
 
-function setup(opts: { blockPopup?: boolean; backend?: StageOutputBackend | null; store?: CalibrationStore } = {}) {
+function setup(opts: { blockPopup?: boolean; backend?: StageOutputBackend | null; store?: CalibrationStore; layout?: OutputLayoutStore } = {}) {
   const listeners = new Set<(e: MessageEvent) => void>();
   const stages: Array<{ closed: boolean; postMessage: ReturnType<typeof vi.fn>; focus: () => void; close: () => void }> = [];
   const control = {
@@ -46,6 +48,7 @@ function setup(opts: { blockPopup?: boolean; backend?: StageOutputBackend | null
     win: control as unknown as Window,
     getBackend: () => (opts.backend === null ? null : backend),
     store: opts.store ?? memoryStore(),
+    ...(opts.layout ? { layout: opts.layout } : {}),
     pollMs: 60_000,
   });
   const fromStage = async (i: number, data: Record<string, unknown>, origin = ORIGIN) => {
@@ -56,6 +59,7 @@ function setup(opts: { blockPopup?: boolean; backend?: StageOutputBackend | null
 }
 
 const canvas = () => ({}) as OffscreenCanvas;
+const openCalls = (control: { open: unknown }) => (control.open as { mock: { calls: unknown[][] } }).mock.calls;
 
 describe('StageController', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -90,7 +94,10 @@ describe('StageController', () => {
     const next = { ...defaultOutputConfig(), testPattern: 'grid' as const };
     controller.setConfig('stage-1', next);
     expect(backend.setOutputConfig).toHaveBeenCalledWith('stage-1', next);
-    expect(store.loadLayout('stage-1')?.testPattern).toBe('grid');
+    // Corners and colour persist; a calibration pattern is session-only (never restored on a projector).
+    const cached = store.loadLayout('stage-1');
+    expect(cached?.corners).toEqual(next.corners);
+    expect(cached?.testPattern).toBe('none');
   });
 
   it('applies calibration keys forwarded from the stage window', async () => {
@@ -191,3 +198,95 @@ describe('stageProtocol', () => {
     expect(devicePixelSize(0, 0, NaN)).toEqual({ width: 1, height: 1 });
   });
 });
+
+describe('StageController: project-file layout (#1676)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const dell = { label: 'DELL', left: 1920, top: 0, width: 1920, height: 1080, isPrimary: false };
+
+  it('opening saves the output (enabled, with its display) and closing it parks it; a window that just goes away does not', async () => {
+    const layout = new OutputLayoutStore(null);
+    const { controller, fromStage } = setup({ layout });
+    controller.open({ screen: dell });
+    expect(layout.get('stage-1')).toMatchObject({ enabled: true, display: { label: 'DELL', left: 1920, width: 1920 } });
+    await fromStage(0, { type: 'canvas', outputId: 'stage-1', canvas: canvas(), width: 10, height: 10, serial: 1 });
+    await fromStage(0, { type: 'bye', outputId: 'stage-1' });
+    expect(layout.get('stage-1')?.enabled).toBe(true); // reload / crash: the show still wants it
+    controller.open({ id: 'stage-1' });
+    controller.close('stage-1');
+    expect(layout.get('stage-1')?.enabled).toBe(false); // the operator parked it
+    expect(controller.get('stage-1')?.enabled).toBe(false);
+  });
+
+  it('reopens saved outputs per output: matched display, missing display, parked, blocked popup', () => {
+    const layout = new OutputLayoutStore(null);
+    layout.replaceAll([
+      { ...defaultOutputEntry('stage-1', 'Left'), display: { label: 'DELL', left: 1920, top: 0, width: 1920, height: 1080 } },
+      { ...defaultOutputEntry('stage-2', 'Wall'), display: { label: 'Unplugged LED', left: 5000, top: 0, width: 3840, height: 2160 } },
+      { ...defaultOutputEntry('stage-3', 'Spare'), enabled: false },
+      defaultOutputEntry('stage-4', 'Floor'),
+    ], 'project');
+    const { controller, control } = setup({ layout });
+    expect(controller.savedOutputs().map((e) => e.id)).toEqual(['stage-1', 'stage-2', 'stage-3', 'stage-4']);
+
+    const r = controller.reopenSaved({ screens: [{ label: 'Built-in', left: 0, top: 0, width: 1440, height: 900, isPrimary: true }, dell] });
+    expect(r.opened).toEqual(['stage-1', 'stage-2', 'stage-4']);
+    expect(control.open).toHaveBeenCalledTimes(3);
+    expect(openCalls(control)[0]?.[2]).toBe('popup,left=1920,top=0,width=1920,height=1080');
+    // The unplugged display degrades that one output to a plain window and says so; the others are unaffected.
+    expect(openCalls(control)[1]?.[2]).toBe('popup,width=960,height=540');
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/Unplugged LED.*Wall.*not found/);
+    expect(controller.get('stage-2')?.state).toBe('opening');
+    expect(controller.savedOutputs().map((e) => e.id)).toEqual(['stage-3']);
+
+    expect(controller.reopenSaved({ screens: null, all: true }).opened).toEqual(['stage-3']);
+  });
+
+  it('without Window Management a saved display cannot be matched: it opens anyway, with a note', () => {
+    const layout = new OutputLayoutStore(null);
+    layout.replaceAll([{ ...defaultOutputEntry('stage-1'), display: { label: 'DELL', left: 1, top: 0, width: 1920, height: 1080 } }], 'project');
+    const { controller } = setup({ layout });
+    const r = controller.reopenSaved({ screens: null });
+    expect(r.opened).toEqual(['stage-1']);
+    expect(r.warnings[0]).toMatch(/placement is unavailable/);
+  });
+
+  it('reports a blocked popup per output and keeps going', () => {
+    const layout = new OutputLayoutStore(null);
+    layout.replaceAll([defaultOutputEntry('stage-1', 'A'), defaultOutputEntry('stage-2', 'B')], 'project');
+    const { controller } = setup({ layout, blockPopup: true });
+    const r = controller.reopenSaved();
+    expect(r.opened).toEqual([]);
+    expect(r.warnings).toHaveLength(2);
+  });
+
+  it('a loaded project wins: live windows take the file calibration, and a window the file does not know stays in the show', async () => {
+    const layout = new OutputLayoutStore(null);
+    const { controller, backend, fromStage } = setup({ layout });
+    controller.open();
+    controller.open();
+    await fromStage(0, { type: 'canvas', outputId: 'stage-1', canvas: canvas(), width: 100, height: 100, serial: 1 });
+    await fromStage(1, { type: 'canvas', outputId: 'stage-2', canvas: canvas(), width: 100, height: 100, serial: 1 });
+    controller.setConfig('stage-1', { ...defaultOutputConfig(), testPattern: 'grid' });
+    (backend.setOutputConfig as ReturnType<typeof vi.fn>).mockClear();
+
+    const fromFile = { ...defaultOutputEntry('stage-1', 'Left (file)'), colour: { gain: 1.5, gamma: 1, blackLevel: 0 } };
+    layout.replaceAll([fromFile], 'project');
+
+    expect(controller.get('stage-1')).toMatchObject({ name: 'Left (file)', config: { testPattern: 'none', colour: { gain: 1.5 } } });
+    expect(backend.setOutputConfig).toHaveBeenCalledTimes(1);
+    expect((backend.setOutputConfig as ReturnType<typeof vi.fn>).mock.calls[0]?.[1]).toMatchObject({ colour: { gain: 1.5 } });
+    expect(layout.snapshot().map((e) => e.id).sort()).toEqual(['stage-1', 'stage-2']);
+  });
+
+  it('a project load cannot open windows by itself (needs a gesture)', () => {
+    const layout = new OutputLayoutStore(null);
+    const { controller, control } = setup({ layout });
+    layout.replaceAll([defaultOutputEntry('stage-1')], 'project');
+    expect(control.open).not.toHaveBeenCalled();
+    expect(controller.list()).toEqual([]);
+    expect(controller.savedOutputs()).toHaveLength(1);
+  });
+});
+

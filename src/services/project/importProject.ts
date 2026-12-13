@@ -9,11 +9,17 @@ import type {
 import { validateProjectFile } from './validate';
 import { PROJECT_FILE_SCHEMA_VERSION } from './types';
 import { toBeatGrid } from '../../modulation/beatGrid';
+import { cloneEntry } from '../../output/outputLayout';
 
 export interface ProjectImportEnvironment {
   knownShaderIds: ReadonlySet<string>;
   /** Runtime/catalog availability check. URL fetching is deliberately not performed here. */
   isMediaRefAvailable?: (source: ProjectSource) => boolean;
+  /**
+   * `migratedFrom` of the parse result. A file migrated from before v5 never said anything
+   * about stage outputs, so the plan leaves the session's layout alone instead of clearing it.
+   */
+  migratedFrom?: number;
 }
 
 const structuredCloneRoute = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -41,6 +47,8 @@ export function parseProjectFile(serialized: string): ProjectParseResult {
     ok: true,
     project: validated.project,
     ...(migrationReason ? { migrationReason } : {}),
+    ...(migrated.migratedFrom !== undefined ? { migratedFrom: migrated.migratedFrom } : {}),
+    ...(validated.warnings ? { warnings: validated.warnings } : {}),
   };
 }
 
@@ -102,6 +110,7 @@ export function createProjectApplyPlan(
       clockSource: project.tempo.clockSource,
       ...(project.tempo.beatGrid ? { beatGrid: toBeatGrid(project.tempo.beatGrid) } : {}),
     },
+    ...(env.migratedFrom === undefined ? { outputs: project.outputs.map(cloneEntry) } : {}),
     warnings,
   };
 }

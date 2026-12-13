@@ -94,7 +94,7 @@ Project schema v2 is an envelope around the existing formats, not another shader
 - Unknown shader ids become empty slots with a warning. A source that is not in the current media catalog becomes `none` with a relink warning.
 - Media bytes, `data:`/`blob:` URLs, camera or microphone permission state, device/track handles, transient GPU objects, and adaptive render-scale telemetry are never saved. Webcam projects save only the source choice and ask the browser for permission again when applied.
 
-The contract is [`src/contracts/project_file.json`](../src/contracts/project_file.json) (JSON Schema draft 2020-12). Project migrations are explicit one-version steps. Version 0 compatibility accepts a bare `SharedChain` or existing v1 `.vjset.json` and lifts it into project v1; v1 steps to v2 by its version number alone (a slot without layer fields is a replace layer, #1512). Unknown future versions are rejected with a reason. Chain URLs, preset packs, and the older VJ-set export remain separate and backward-compatible.
+The contract is [`src/contracts/project_file.json`](../src/contracts/project_file.json) (JSON Schema draft 2020-12). Project migrations are explicit one-version steps. Version 0 compatibility accepts a bare `SharedChain` or existing v1 `.vjset.json` and lifts it into project v1; v1 steps to v2 by its version number alone (a slot without layer fields is a replace layer, #1512). v2 → v3 adds `modulation`, v3 → v4 `tempo`, and v4 → v5 an empty `outputs` (stage output layout, see [STAGE_OUTPUTS.md](STAGE_OUTPUTS.md#project-file-schema-v5)). Unknown future versions are rejected with a reason. Chain URLs, preset packs, and the older VJ-set export remain separate and backward-compatible.
 
 ## Cue crossfade
 
