@@ -7262,7 +7262,7 @@
       ]
     },
     "gen-bioluminescent-reaction-diffusion": {
-      "hash": "2e907b87b1b003a8",
+      "hash": "73abafc8ca221ea9",
       "history": [
         {
           "event": "upgraded",
@@ -7271,6 +7271,14 @@
           "prev_hash": "4afab0887d2ec6b9",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T06:58:27.490Z",
+          "hash": "73abafc8ca221ea9",
+          "prev_hash": "2e907b87b1b003a8",
+          "commit": "eafa78584",
+          "note": "2026-12-13 WoF day multipass re-upgrade (opus) — step pass x3: predator species, ocean current, regime map; rescues: blank gen default, dead plasmaBuffer[1..8], pointer y-flip"
         }
       ]
     },
