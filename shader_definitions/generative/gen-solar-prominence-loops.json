@@ -1,0 +1,26 @@
+{
+  "id": "gen-solar-prominence-loops",
+  "name": "Solar Prominence Loops",
+  "url": "shaders/gen-solar-prominence-loops.wgsl",
+  "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves.",
+  "tags": [
+    "solar",
+    "plasma",
+    "prominence",
+    "magnetic",
+    "generative",
+    "weeks-on-fire"
+  ],
+  "features": [
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "params": [
+    { "id": "loopHeight", "name": "Loop Height", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "density", "name": "Density", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "snap", "name": "Snap", "default": 0.45, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "heat", "name": "Heat", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
