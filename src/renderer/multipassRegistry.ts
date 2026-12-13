@@ -377,6 +377,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-wof-stage-haze-fluid": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-wof-stage-haze-fluid-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-wof-stage-haze-fluid-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-wof-stage-haze-fluid",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "byte-mosh": {
     "maxPassesPerFrame": 8,
     "nodes": [

@@ -7,8 +7,9 @@
 //  Created: 2026-05-23
 //  Updated: 2026-05-31
 //  By: Grok (seasonal audio ecosystem + submarine light mouse upgrade)
-//  Upgraded: 2026-10-17
-//  Ideas: tube-worm plume crown (radial gill lamellae bump, retracts under spotlight/click); chemosynthetic bacterial mats zoned around the nearest vent; arrival-gated click chain-reaction hopping worm to worm; black-smoker plumes billowing from each vent over a glowing orange mouth; tip-light pools where each worm crown lights the seabed around its base
+//  Upgraded: 2026-10-17, 2026-12-13
+//  Ideas: tube-worm plume crown (radial gill lamellae bump, retracts under spotlight/click); chemosynthetic bacterial mats zoned around the nearest vent; arrival-gated click chain-reaction hopping worm to worm; black-smoker plumes billowing from each vent over a glowing orange mouth; tip-light pools where each worm crown lights the seabed around its base; marine snow sinking along world-down; peristaltic light pulses climbing the segmented tubes
+//  Rescue 2026-12-13: bass now deepens the sway (seasonHarsh was computed and never used)
 //  A packing: ACES display RGBA (rgb trail + alpha trail)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -168,7 +169,7 @@ fn wormFrame(p: vec3<f32>) -> WormFrame {
     let ground_y = -4.0 - fbm(center * 0.2) * 2.0;
     var q = vec3<f32>(q_xz.x, p.y - ground_y, q_xz.y);
     let time = u.config.x;
-    let sway_amount = (q.y * 0.15) * u.zoom_params.y;
+    let sway_amount = (q.y * 0.15) * swayGain();
     q.x -= sin(time * 0.5 + h * 10.0) * sway_amount;
     q.z -= cos(time * 0.3 + h * 10.0) * sway_amount;
     var f: WormFrame;
@@ -249,10 +250,49 @@ fn plumeField(p: vec3<f32>, clock: f32, bass: f32) -> vec3<f32> {
     return vec3<f32>(dens, mouth, 1.0);
 }
 
+// Sway gain shared by map() and wormFrame() (keep in sync). Bass deepens the current, as the audio-season note
+// always said (an amplitude: no time x audio).
+fn swayGain() -> f32 {
+    return u.zoom_params.y * (1.0 + plasmaBuffer[0].x * 0.55);
+}
+
 fn tipHue(hue: f32) -> vec3<f32> {
     let k = vec3<f32>(1.0, 2.0/3.0, 1.0/3.0);
     let p_col = abs(fract(vec3<f32>(hue) + k) * 6.0 - 3.0);
     return clamp(p_col - 1.0, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// IDEA 8: peristaltic light pulse. x = the wave's band at this height, y = the tube's growth-ring phase.
+// The front climbs from the base to the crown at a constant rate (period 4.5 s, a per-worm phase).
+fn tubePulse(wf: WormFrame, clock: f32) -> vec2<f32> {
+    let phase = fract(clock / 4.5 + wf.h * 7.0);
+    let front = phase * (wf.height + 0.8);
+    let dy = (wf.q.y - front) / 0.3;
+    return vec2<f32>(exp(-dy * dy), 0.5 + 0.5 * cos(wf.q.y * 28.0));
+}
+
+// IDEA 7: marine snow. A world-fixed lattice of flakes sinking along world -y (so the drift is right in any
+// camera orientation) and drifting a little with the current. 14 depth slices, each tests the lattice cell it
+// lands in with the exact ray-to-flake distance, so flakes keep perspective size; slices past the hit are skipped.
+fn marineSnow(ro: vec3<f32>, rd: vec3<f32>, tHit: f32, clock: f32) -> f32 {
+    let cs = 1.7;
+    let drift = vec3<f32>(-0.05, 0.22, 0.0) * clock / cs;
+    var acc = 0.0;
+    for (var k = 0; k < 14; k++) {
+        let D = 2.0 + f32(k) * 1.15;
+        if (D >= tHit) { break; }
+        let cell = floor((ro + rd * D) / cs + drift);
+        let h = hash(cell.xy + cell.z * 17.3);
+        if (h > 0.7) {
+            let jit = vec3<f32>(hash(cell.xy * 1.7 + cell.z), hash(cell.yz * 2.3 + 3.1), hash(cell.zx * 1.3 + 7.7));
+            let C = (cell + 0.2 + 0.6 * jit - drift) * cs;
+            let d = length(cross(rd, C - ro));
+            let r = 0.05 + 0.06 * hash(cell.xy + 9.1);
+            let twinkle = 0.6 + 0.4 * sin(clock * 2.5 + h * 60.0);
+            acc += exp(-(d * d) / (r * r)) * twinkle * exp(-D * 0.09);
+        }
+    }
+    return acc;
 }
 
 // --- Map Function ---
@@ -277,7 +317,7 @@ fn map(p: vec3<f32>) -> vec2<f32> {
 
     // Swaying Logic
     var time = u.config.x;
-    let current_strength = u.zoom_params.y;
+    let current_strength = swayGain();
     let sway_amount = (q.y * 0.15) * current_strength;
     let sway = vec3<f32>(
         sin(time * 0.5 + h * 10.0) * sway_amount,
@@ -468,6 +508,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             // Add marine organism SSS
             let sss = marineOrganismSSS(n, lightDir, thickness, baseColor, false);
             baseColor += sss * 0.3;
+
+            // IDEA 8: a luminous wave climbs the tube, lighting its growth rings one segment at a time.
+            let wfb = wormFrame(p);
+            let tp = tubePulse(wfb, clock);
+            matGlow += tipHue(p.y * 0.1) * tp.x * (0.3 + 0.7 * tp.y) * 1.6 * u.zoom_params.z * (1.0 + seasonVolatile * 0.6);
             
         } else if (mat == 3.0) { // Worm Tip
             isGlowing = true;
@@ -483,6 +528,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             clickBloom = cf.x;
             let chain = cf.y;
             glowIntensity += clickBloom + chain * 1.4;
+            glowIntensity += tubePulse(wf, clock).x * 0.9; // IDEA 8: the crown flares as the pulse arrives
 
             let hue = p.y * 0.1;
             var glowColor = tipHue(hue);
@@ -596,6 +642,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color = mix(color, smokeScatter, smokeOpacity * 0.85);
     color += vec3<f32>(1.0, 0.38, 0.08) * min(res.mouth, 2.0) * 0.8 * (0.6 + u.zoom_params.z * 0.5 + bass * 0.5);
     alpha = max(alpha, smokeOpacity * 0.7);
+
+    // IDEA 7: marine snow, in front of anything the ray did not reach first.
+    let snow = marineSnow(ro, rd, t, clock);
+    color += vec3<f32>(0.5, 0.72, 0.9) * snow * (0.5 + mids * 0.5);
+    alpha = max(alpha, clamp(snow, 0.0, 1.0) * 0.7);
 
     // Temporal feedback via dataTextureA
     let decay = 0.96;
