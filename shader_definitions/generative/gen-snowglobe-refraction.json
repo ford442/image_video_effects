@@ -1,0 +1,61 @@
+{
+  "id": "gen-snowglobe-refraction",
+  "name": "Snowglobe Refraction",
+  "url": "shaders/gen-snowglobe-refraction.wgsl",
+  "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
+  "tags": [
+    "christmas",
+    "snow",
+    "snow-globe",
+    "refraction",
+    "glass",
+    "particles",
+    "hybrid",
+    "generative"
+  ],
+  "features": [
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "params": [
+    {
+      "id": "globeSize",
+      "name": "Globe Size",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "snowAmount",
+      "name": "Snow Amount",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "shakeSensitivity",
+      "name": "Shake Sensitivity",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "refraction",
+      "name": "Refraction",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ],
+  "category": "generative"
+}

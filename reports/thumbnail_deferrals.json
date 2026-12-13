@@ -74,6 +74,16 @@
       "reason": "other"
     },
     {
+      "id": "gen-growing-wreath-lights",
+    },
+    {
+      "id": "gen-gingerbread-sdf-village",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
       "id": "gen-harmonic-ferrofluid-kinetics",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-11-06",
@@ -211,6 +221,14 @@
       "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
     },
     {
+      "id": "gen-ritual-sand-mandala",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
       "id": "gen-sentient-cyber-chrono-void-serpent",
       "added_by": "thumbnail-campaign",
       "deferred_at": "2026-09-26",
@@ -219,6 +237,29 @@
       "renewals": 1,
       "renewed_at": "2026-09-26",
       "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
+    },
+    {
+      "id": "gen-snowglobe-refraction",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
+      "id": "gen-silhouette-laser-rim",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-solar-prominence-loops",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
       "id": "gen-stellar-cyber-lotus-forge",

@@ -1,0 +1,70 @@
+{
+  "id": "gen-growing-wreath-lights",
+  "name": "Growing Wreath Lights",
+  "url": "shaders/gen-growing-wreath-lights.wgsl",
+  "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost.",
+  "category": "generative",
+  "tags": [
+    "generative",
+    "christmas",
+    "holiday",
+    "winter",
+    "wreath",
+    "lights",
+    "growth",
+    "procedural",
+    "audio"
+  ],
+  "features": [
+    "procedural",
+    "temporal",
+    "mouse-driven",
+    "click-reactive",
+    "audio-reactive",
+    "generated-depth"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "growth_speed",
+      "name": "Growth Speed",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "light_density",
+      "name": "Light Density",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "twinkle",
+      "name": "Twinkle",
+      "default": 0.4,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "glow",
+      "name": "Glow",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}

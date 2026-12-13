@@ -61,6 +61,8 @@ TEMPLATE_FILES = [
     "_hash.wgsl",
     # Half-precision helpers (#1512, shader-f16): functions + aliases, no bindings.
     "_half.wgsl",
+    # Weeks on Fire hybrid helpers (face guard, drop envelope): functions, no bindings.
+    "_wof.wgsl",
     "_template_canonical_compute.wgsl",
     "_template_shared_memory.wgsl",
     "_template_workgroup_atomics.wgsl",
