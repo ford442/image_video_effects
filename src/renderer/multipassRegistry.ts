@@ -228,6 +228,41 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-wof-silhouette-laser-cage": {
+    "maxPassesPerFrame": 11,
+    "nodes": [
+      {
+        "id": "seed",
+        "entry": "gen-wof-silhouette-laser-cage-seed",
+        "reads": [],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "flood",
+        "entry": "gen-wof-silhouette-laser-cage-flood",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 9
+      },
+      {
+        "id": "render",
+        "entry": "gen-wof-silhouette-laser-cage",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "byte-mosh": {
     "maxPassesPerFrame": 8,
     "nodes": [
