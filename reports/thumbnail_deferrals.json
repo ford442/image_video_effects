@@ -72,11 +72,8 @@
       "deferred_at": "2026-11-07",
       "expires": "2026-12-07",
       "reason": "other"
-      },
-      {
-      "id": "gen-growing-wreath-lights",
-      },
-      {
+    },
+    {
       "id": "gen-gingerbread-sdf-village",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -326,10 +323,11 @@
       "reason": "gpu-capture-pending"
     },
     {
-      "id": "gen-wof-black-lace-veil",
-      },
-      {
       "id": "gen-wof-porchlight-laser-duel",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-wof-silhouette-laser-cage",
@@ -345,6 +343,13 @@
       "expires": "2027-01-12",
       "reason": "other",
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-wof-black-lace-veil",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     }
   ]
 }
