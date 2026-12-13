@@ -3,9 +3,9 @@
 //  Category: generative
 //  Features: upgraded-rgba, depth-aware, audio-reactive, temporal,
 //            domain-warping, FBM-noise, mouse-driven
-//  Upgraded: 2026-11-08
-//  Ideas: anisotropic H/V lattice; intersection phosphor; cell-field wash; Jacobian crease; overstretch dash fatigue; beam-sweep excitation; warp-slope emboss
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-11-08, 2026-12-13
+//  Ideas: anisotropic H/V lattice; intersection phosphor; cell-field wash; Jacobian crease; overstretch dash fatigue; beam-sweep excitation; warp-slope emboss; solder beads at the nodes; contact echo of the lines
+//  A packing: pre-ACES linear RGB in A (the history mix); ACES on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -100,12 +100,13 @@ fn colorPalette(t: f32, shift: f32) -> vec3<f32> {
     return color;
 }
 
-// Pick an FFT band (plasmaBuffer[1..8]) per grid cell so each cell's
-// moiré sub-grid shimmers on its own frequency band.
+// Per-cell band. plasmaBuffer[1..] is never uploaded; bass / mids / treble are [0].xyz.
+// Silence is 0, which is what the old dead read returned.
 fn cellBin(cell: vec2<f32>) -> f32 {
     let h = hash12(cell * 1.618 + vec2<f32>(7.31, 2.17));
-    let idx = u32(h * 7.999) + 1u;
-    return plasmaBuffer[idx].x;
+    let bands = plasmaBuffer[0].xyz;
+    let i = h * 3.0;
+    return select(bands.x, select(bands.y, bands.z, i > 2.0), i > 1.0);
 }
 
 fn acesToneMapping(color: vec3<f32>) -> vec3<f32> {
@@ -228,7 +229,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let nearIntersection = smoothstep(0.18, 0.0, intDist);
     let cellId = floor(warpedP * gridSize);
     let binEnergy = cellBin(cellId);
-    let miniRot = time * (0.4 + binEnergy * 1.4) + binEnergy * 2.0;
+    // Band is a phase, not a rate, so a loud cell does not jump the spin after a long uptime.
+    let miniRot = time * 0.4 + binEnergy * 2.0;
     let cR = cos(miniRot);
     let sR = sin(miniRot);
     let miniUV = vec2<f32>(
@@ -255,8 +257,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Click ripple wavefront glow
     generatedColor = generatedColor + lineColor * rippleGlow * 0.6;
 
-    // Treble sparkle on grid intersections (continuous in time)
-    let sparkleSeed = hash12(floor(warpedP * gridSize) + vec2<f32>(sin(time * 0.7), cos(time * 0.51)));
+    // Treble sparkle on grid intersections. Stable per cell; silence (treble 0) lights nothing.
+    let sparkleSeed = hash12(cellId + vec2<f32>(19.0, 4.0));
     let sparkle = step(1.0 - treble * 0.55, sparkleSeed) * nearIntersection;
     generatedColor = generatedColor + vec3<f32>(sparkle);
 
@@ -285,12 +287,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     generatedColor = generatedColor + mix(baseColor, vec3<f32>(1.0), 0.3) * interior * max(emboss, 0.0) * 0.14;
     generatedColor = generatedColor * (1.0 - interior * max(-emboss, 0.0) * 0.35);
 
+    // ── Idea: solder beads. A round joint on each crossing, pin-hole at the centre.
+    let bead = exp(-intDist * intDist * 48.0);
+    let pin = exp(-intDist * intDist * 420.0);
+    generatedColor = generatedColor + vec3<f32>(1.0, 0.93, 0.78) * bead * (0.55 - pin * 0.7) * (0.35 + thicknessParam);
+
+    // ── Idea: contact echo. The lattice repeated a step down-light of the emboss.
+    let echoLine = gridLine(warpedP + vec2<f32>(0.018, 0.018), gridSize, thickness * 1.15, stretch).x;
+    generatedColor = generatedColor + lineColor * echoLine * 0.22;
+
     // Vignette
     let vignetteUV = uv * (1.0 - uv);
     let vignette = vignetteUV.x * vignetteUV.y * 15.0;
     generatedColor = generatedColor * clamp(vignette, 0.0, 1.0);
 
-    // Temporal feedback: blend with previous frame for motion blur
+    // Temporal feedback in linear light. A holds this pre-ACES colour; writeTexture is tone-mapped.
     let prev = textureLoad(dataTextureC, coord, 0);
     let motionBlur = clamp(warpAmount * 0.35, 0.0, 0.55);
     generatedColor = mix(generatedColor, prev.rgb, motionBlur);
@@ -299,8 +310,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let phosphor = nearIntersection * (0.12 + treble * 0.18);
     generatedColor = mix(generatedColor, max(generatedColor, prev.rgb * 1.15), phosphor);
 
-    // Tone map
-    generatedColor = acesToneMapping(generatedColor);
+    let linearColor = max(generatedColor, vec3<f32>(0.0));
+    generatedColor = acesToneMapping(linearColor);
 
     // Sample input
     let inputColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
@@ -319,6 +330,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     textureStore(writeTexture, coord, vec4<f32>(finalColor, finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(finalDepth, 0.0, 0.0, 0.0));
 
-    // Persist for temporal feedback
-    textureStore(dataTextureA, coord, vec4<f32>(generatedColor, alpha));
+    // Persist the pre-ACES lattice so the next frame does not tone-map the trail twice.
+    textureStore(dataTextureA, coord, vec4<f32>(linearColor, alpha));
 }

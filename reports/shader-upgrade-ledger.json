@@ -6371,7 +6371,7 @@
       "history": []
     },
     "gen-bioluminescent-abyss": {
-      "hash": "1ac74b34142e44a0",
+      "hash": "94c3a07597b91b22",
       "history": [
         {
           "event": "upgraded",
@@ -6380,6 +6380,14 @@
           "prev_hash": "3793032a8681ec39",
           "commit": "4f75bdb6",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:05:59.086Z",
+          "hash": "94c3a07597b91b22",
+          "prev_hash": "1ac74b34142e44a0",
+          "commit": "73245d26b",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-bioluminescent-abyss.md"
         }
       ]
     },
@@ -9170,7 +9178,7 @@
       ]
     },
     "gen-ethereal-glass-flora-terrarium": {
-      "hash": "9c23052033f0c232",
+      "hash": "83d0f99d479f7db3",
       "history": [
         {
           "event": "upgraded",
@@ -9187,6 +9195,14 @@
           "prev_hash": "21f7d2142a07cc71",
           "commit": "8fc34b84",
           "note": "2026-10-17 Gemini Argon4 (argon4/batch-01 + optical-glass-ten): idea cards in docs/agents/swarm-outputs/gemini-2026-10-17-*"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:20:41.687Z",
+          "hash": "83d0f99d479f7db3",
+          "prev_hash": "9c23052033f0c232",
+          "commit": "61788ea",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-ethereal-glass-flora-terrarium.md"
         }
       ]
     },

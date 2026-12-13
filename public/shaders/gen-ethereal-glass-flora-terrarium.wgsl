@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-17
-//  Ideas: condensation droplet beads on terrarium glass shell; dew meniscus highlights on leaf-tip normals; capillary nectar lumen; spectral dispersion fringes; geodesic terrarium glass-dome mullions & click-driven acoustic mist rings; pinnate leaf-blade venation & stomatal spore-pore luminescence
+//  Upgraded: 2026-12-13
+//  Ideas: condensation droplet beads on terrarium glass shell; dew meniscus highlights on leaf-tip normals; capillary nectar lumen; spectral dispersion fringes; geodesic terrarium glass-dome mullions & click-driven acoustic mist rings; pinnate leaf-blade venation & stomatal spore-pore luminescence; moss substrate bed with nectar root pools & sporophyte glints; condensation rivulets down the dome; humid-air pollen bloom
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -127,6 +127,38 @@ fn condensationDroplets(p: vec3<f32>, t: f32) -> f32 {
   return onShell * drop * slide;
 }
 
+// Idea 4th-pass B: condensation rivulets. A few beads per lap break away and run down the dome
+// along a meandering meridian lane, leaving a wet trail that fades behind them.
+// Returns (wet trail, running bead), both 0..1. Constant rate per lane; 36 lanes (integer, no seam).
+fn condensationRivulets(p: vec3<f32>, t: f32) -> vec2<f32> {
+  let sph = normalize(p + vec3<f32>(0.0001));
+  let lanes = 36.0;
+  let cu = atan2(sph.z, sph.x) / 6.2831853 * lanes;
+  let cid = floor(cu);
+  let seed = hash21(vec2<f32>(cid, 7.0));
+  let laneOn = step(0.55, seed);
+  let speed = 0.035 + 0.05 * fract(seed * 13.7);
+  let ph = fract(t * speed + seed * 5.3);
+  let head = 0.85 - 1.6 * ph;
+  let meander = 0.18 * sin(sph.y * 23.0 + seed * 40.0);
+  let across = abs(fract(cu) - 0.5 - meander);
+  let lane = smoothstep(0.08, 0.025, across);
+  let behind = sph.y - head;
+  let trail = select(0.0, exp(-behind * 2.5), behind > 0.0) * lane * smoothstep(1.0, 0.75, ph);
+  let ba = across / 0.1;
+  let bd = behind / 0.03;
+  let bead = exp(-(ba * ba + bd * bd)) * smoothstep(0.0, 0.04, ph) * smoothstep(1.0, 0.9, ph);
+  return vec2<f32>(trail, bead) * laneOn;
+}
+
+// Idea 4th-pass A helper: analytic normal of the moss turf (the bump terms in map(); the root
+// cushions are left out, they are soft enough that the shading does not miss them).
+fn mossNormal(p: vec3<f32>) -> vec3<f32> {
+  let dhx = 0.035 * 6.3 * cos(p.x * 6.3 + 1.7) * sin(p.z * 5.7) + 0.02 * 13.1 * cos(p.x * 13.1 - p.z * 11.3);
+  let dhz = 0.035 * 5.7 * sin(p.x * 6.3 + 1.7) * cos(p.z * 5.7) - 0.02 * 11.3 * cos(p.x * 13.1 - p.z * 11.3);
+  return normalize(vec3<f32>(-dhx, 1.0, -dhz));
+}
+
 // Native idea 2: dew meniscus highlights on upward-facing leaf-tip normals.
 fn dewMeniscus(n: vec3<f32>, p: vec3<f32>, t: f32) -> f32 {
   let tipUp = smoothstep(0.25, 0.82, n.y) * smoothstep(0.15, 0.75, p.y);
@@ -225,6 +257,7 @@ struct MapResult {
   d: f32,
   mat: f32,
   glow: f32,
+  pollenD: f32, // Idea 4th-pass C: raw pollen distance, for the humid-air bloom
 };
 
 fn map(p_in: vec3<f32>, time: f32, audio: f32, bass: f32, floraDensity: f32,
@@ -233,12 +266,16 @@ fn map(p_in: vec3<f32>, time: f32, audio: f32, bass: f32, floraDensity: f32,
 
   // Multiple glass flora instances
   var flora = 8.0;
+  var cushion = 0.0;
   let numFlora = i32(floraDensity * 3.0 + 2.0);
   for (var i: i32 = 0; i < numFlora; i = i + 1) {
     let fi = f32(i);
     let pos = vec3<f32>(sin(fi * 2.7) * 1.5, -0.5 + fi * 0.3, cos(fi * 1.9) * 1.5);
     let branch = glassBranch(p - pos, fi + 0.5, time, audio, floraDensity);
     flora = smin(flora, branch, 0.15);
+    // Idea 4th-pass A: a moss cushion heaps up where each stem roots
+    let rootXZ = p_in.xz - pos.xz;
+    cushion = max(cushion, 0.1 * exp(-dot(rootXZ, rootXZ) * 6.0));
   }
 
   // Terrarium container (subtle glass sphere)
@@ -261,12 +298,20 @@ fn map(p_in: vec3<f32>, time: f32, audio: f32, bass: f32, floraDensity: f32,
     if (pd < pollen) { pollen = pd; }
   }
 
+  // Idea 4th-pass A: moss substrate bed, low cushioned turf inside the dome (unwarped by the
+  // pointer well, so the ground stays put), clipped to the glass.
+  let mossBump = 0.035 * sin(p_in.x * 6.3 + 1.7) * sin(p_in.z * 5.7) + 0.02 * sin(p_in.x * 13.1 - p_in.z * 11.3);
+  let moss = max((p_in.y + 1.32 - mossBump - cushion) * 0.8, length(p_in) - 3.95);
+
   // Combine
-  let d = smin(flora, pollen, 0.05);
+  let dGlass = smin(flora, pollen, 0.05);
+  let d = min(dGlass, moss);
   var mat = 1.0; // glass flora
   var glow = 0.0;
 
-  if (pollen < flora - 0.01) {
+  if (moss < dGlass) {
+    mat = 3.0; // moss
+  } else if (pollen < flora - 0.01) {
     mat = 2.0; // pollen
     glow = 0.5 + bass;
   } else {
@@ -276,7 +321,7 @@ fn map(p_in: vec3<f32>, time: f32, audio: f32, bass: f32, floraDensity: f32,
     glow = nectar * flow * nectarGlow;
   }
 
-  return MapResult(d, mat, glow);
+  return MapResult(d, mat, glow, pollen);
 }
 
 fn calcNormal(p: vec3<f32>, time: f32, audio: f32, bass: f32, floraDensity: f32,
@@ -301,6 +346,7 @@ fn raymarchChromatic(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: 
   var hit = false;
   var hitGlow = 0.0;
   var hitMat = 0.0;
+  var pollenHalo = 0.0; // Idea 4th-pass C
 
   let etaBase = refractionIdx;
   let chromaticSpread = 0.08 + treble * 0.05;
@@ -317,7 +363,11 @@ fn raymarchChromatic(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: 
       hit = true;
       hitGlow = res.glow;
       hitMat = res.mat;
-      let n = calcNormal(p, time, audio, bass, floraDensity, nectarGlow, refractionIdx, mousePos);
+      // Moss hits take the turf's own slope; only glass and pollen pay for a full-map normal.
+      var n = mossNormal(p);
+      if (hitMat < 2.5) {
+        n = calcNormal(p, time, audio, bass, floraDensity, nectarGlow, refractionIdx, mousePos);
+      }
       let cosi = dot(-rd, n);
 
       if (hitMat < 1.5) {
@@ -389,6 +439,28 @@ fn raymarchChromatic(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: 
              + vec3<f32>(0.95, 0.85, 0.35) * stomataPores * (0.55 + treble * 0.5);
 
         alpha = sat(0.3 + f * 0.7 + dew * 0.15 + pinnateVeins * 0.08);
+      } else if (hitMat > 2.5) {
+        // Idea 4th-pass A: moss substrate bed. Dark turf, nectar pooling teal under each stem's
+        // root, and sporophyte capsules on the moss catching that light.
+        let diff = max(dot(n, normalize(vec3<f32>(0.3, 1.0, 0.2))), 0.0);
+        let tuft = hash3(floor(p * 34.0));
+        let fibres = 0.6 + 0.4 * sin(p.x * 90.0 + tuft * 6.0) * sin(p.z * 84.0);
+        var mossCol = mix(vec3<f32>(0.012, 0.035, 0.018), vec3<f32>(0.03, 0.08, 0.035), tuft) * fibres * (0.35 + 0.65 * diff);
+        var pool = 0.0;
+        let numRoots = i32(floraDensity * 3.0 + 2.0);
+        for (var ri: i32 = 0; ri < numRoots; ri = ri + 1) {
+          let fr = f32(ri);
+          let rootPos = vec3<f32>(sin(fr * 2.7) * 1.5, -1.1 + fr * 0.3, cos(fr * 1.9) * 1.5);
+          let dxz = p.xz - rootPos.xz;
+          pool = pool + exp(-dot(dxz, dxz) * 5.0) * exp(-max(rootPos.y - p.y, 0.0) * 1.5);
+        }
+        mossCol = mossCol + vec3<f32>(0.0, 0.9, 0.7) * pool * (0.12 + nectarGlow * 0.9) * (0.85 + 0.3 * bass);
+        let capF = fract(p.xz * 22.0) - vec2<f32>(0.5);
+        let capSeed = hash21(floor(p.xz * 22.0));
+        let capsule = step(0.86, capSeed) * smoothstep(0.2, 0.07, length(capF));
+        mossCol = mossCol + vec3<f32>(0.95, 0.8, 0.4) * capsule * (0.2 + pool * 1.2 + treble * 0.3);
+        col = mossCol;
+        alpha = 0.85;
       } else {
         // Pollen - bright emissive spheres
         let pollenCol = vec3<f32>(0.9, 0.8, 0.4) * (1.0 + treble * 2.0);
@@ -399,6 +471,8 @@ fn raymarchChromatic(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: 
     }
 
     if (t > 25.0) { break; }
+    // Idea 4th-pass C: humid-air pollen bloom, scattered light gathered along the ray near each grain
+    pollenHalo = pollenHalo + exp(-max(res.pollenD, 0.0) * 24.0) * min(d * 0.7, 0.3);
     t = t + d * 0.7;
 
     // Volumetric fog glow inside terrarium
@@ -414,6 +488,10 @@ fn raymarchChromatic(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: 
     alpha = 0.0;
   }
 
+  // Idea 4th-pass C: the bloom sits over whatever the ray met, gold like the grains
+  col += vec3<f32>(0.95, 0.82, 0.45) * pollenHalo * (0.9 + treble * 1.5) * 1.2;
+  alpha = sat(alpha + pollenHalo * 0.25);
+
   // Idea 3rd-pass A: Geodesic terrarium glass-dome mullions & condensation beads on the 4.0-radius shell
   let bDot = dot(ro, rd);
   let disc = max(bDot * bDot - dot(ro, ro) + 16.0, 0.0);
@@ -428,7 +506,11 @@ fn raymarchChromatic(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: 
   let domeMullion = max(ribMeridian, max(ribLat, ribDiag * 0.75)) * select(1.0, 0.35, hit && t < tDome);
   let domeFresnel = pow(1.0 - abs(dot(rd, domeN)), 3.0);
 
-  let condense = condensationDroplets(domePos, time);
+  // Idea 4th-pass B: rivulets wipe the beads off their lane, leave a wet sheen and a running bead
+  let riv = condensationRivulets(domePos, time);
+  let condense = condensationDroplets(domePos, time) * (1.0 - 0.85 * riv.x);
+  col += vec3<f32>(0.62, 0.85, 0.95) * riv.x * (0.1 + domeFresnel * 0.2) + vec3<f32>(0.85, 0.97, 1.0) * riv.y * 0.5;
+  alpha = sat(alpha + riv.y * 0.12 + riv.x * 0.04);
   col += vec3<f32>(0.75, 0.92, 1.0) * condense * (0.25 + mids * 0.18)
        + mix(vec3<f32>(0.55, 0.78, 0.72), vec3<f32>(0.85, 0.72, 0.42), domeMullion) * (domeMullion * 0.16 + domeFresnel * 0.09);
   alpha = sat(alpha + condense * 0.14 + domeMullion * 0.08);
@@ -455,15 +537,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let refractionIdx = mix(1.0, 2.5, clamp(u.zoom_params.z, 0.0, 1.0));
   let timeWarp = mix(0.1, 3.0, clamp(u.zoom_params.w, 0.0, 1.0));
 
-  // Mouse handling: screen top = UP in 3D
   let aspect = f32(dims.x) / max(f32(dims.y), 1.0);
   let mouseUV = u.zoom_config.yz;
-  let mouseY = mouseUV.y; // Flip Y
-  let mousePos = vec3<f32>(
-    (mouseUV.x * 2.0 - 1.0) * 3.0 * aspect,
-    (mouseUV.y * 2.0 - 1.0) * 3.0,
-    0.0
-  );
+  let mouseY = mouseUV.y;
 
   // Camera (inside terrarium looking at flora)
   let camDist = 3.5 + sin(time * 0.1 * timeWarp) * 0.3;
@@ -474,6 +550,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ww = normalize(ta - ro);
   let uu = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), ww));
   let vv = cross(ww, uu);
+
+  // Rescue R1: the pointer's gravity well is the world point under the pointer, on the plane through
+  // the terrarium centre facing the camera. The pointer has y = 0 at the top; generative storage row 0
+  // is the screen bottom, so screen up is +vv. (It was a fixed world-space point, mirrored in y.)
+  let mouseScreen = vec2<f32>((mouseUV.x * 2.0 - 1.0) * aspect, (1.0 - mouseUV.y) * 2.0 - 1.0);
+  let mousePos = ta + (mouseScreen.x * uu + mouseScreen.y * vv) * (length(ta - ro) / 2.5);
 
   // Ray direction
   var p = uv * 2.0 - 1.0;
@@ -500,8 +582,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let rp = u.ripples[ri];
     let age = time - rp.z;
     if (age > 0.0 && age < 3.0) {
-      let dMist = length((uv - rp.xy) * vec2<f32>(aspect, 1.0));
-      let wave = exp(-pow((dMist - age * 0.28) * 32.0, 2.0)) * exp(-age * 1.1);
+      // Rescue R2: ripple uv has y = 0 at the top; compare in screen space. R3: no pow(negative, 2).
+      let dMist = length((vec2<f32>(uv.x, 1.0 - uv.y) - rp.xy) * vec2<f32>(aspect, 1.0));
+      let mx = (dMist - age * 0.28) * 32.0;
+      let wave = exp(-mx * mx) * exp(-age * 1.1);
       mistRing += wave;
     }
   }

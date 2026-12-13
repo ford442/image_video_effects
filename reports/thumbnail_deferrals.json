@@ -377,6 +377,14 @@
       "reason": "other"
     },
     {
+      "id": "gen-wof-serpent-aura-halo",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
+    },
+    {
       "id": "gen-wof-silhouette-laser-cage",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
