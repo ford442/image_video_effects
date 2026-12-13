@@ -3228,7 +3228,7 @@
       "depth-aware",
       "atmospheric"
     ],
-    "description": "Flowing aurora curtains ripple across a polar sky. Bass swells ribbon amplitude, mids shift spectral hue, and treble adds ionospheric sparkle. Mouse bends the curtain field; depth fades distant glow. Curtains have razor lower borders, fold highlights and altitude colour.",
+    "description": "Flowing aurora curtains ripple across a polar sky. Bass swells ribbon amplitude, mids shift spectral hue, and treble adds ionospheric sparkle. Mouse bends the curtain field; depth fades distant glow. Curtains have razor lower borders, fold highlights and altitude colour. The curtain body breaks into field-aligned rays, stars glint through the dark gaps, and a click launches a substorm surge across the curtains.",
     "workgroup_size": [
       16,
       16,
@@ -4296,7 +4296,7 @@
     "id": "gen-bioluminescent-abyss",
     "name": "Bioluminescent Abyss",
     "url": "shaders/gen-bioluminescent-abyss.wgsl",
-    "description": "An infinite deep underwater landscape with swaying tube worms and thermal vents, featuring bioluminescence and deep sea atmosphere.",
+    "description": "An infinite deep underwater landscape with swaying tube worms and thermal vents, featuring bioluminescence and deep sea atmosphere. Marine snow sinks through the dark water, and luminous pulses climb the segmented tubes to flare each crown.",
     "tags": [
       "underwater",
       "generative",
@@ -4362,7 +4362,7 @@
     "tags": [
       "generative"
     ],
-    "description": "A deep aether ocean of translucent jellyfish swimming by bell contraction: green GFP granules ring each bell rim and a light pulse runs down every tentacle to its glowing stinger after each stroke.",
+    "description": "A deep aether ocean of translucent jellyfish swimming by bell contraction: green GFP granules ring each bell rim and a light pulse runs down every tentacle to its glowing stinger after each stroke. Radial canals carry light to a glowing margin ring, beaded stinging cells flare along the tentacles, and a click sends a burglar-alarm pinwheel across the swarm.",
     "workgroup_size": [
       16,
       16,
@@ -11592,7 +11592,7 @@
       "refraction",
       "terrarium"
     ],
-    "description": "A translucent macroscopic greenhouse where impossible glass botanicals bloom with capillary neon nectar lumens, pinnate leaf-blade venation, bioluminescent stomatal spore-pores, and swirling pollen inside a geodesic condensation-beaded glass terrarium dome.",
+    "description": "A translucent macroscopic greenhouse where impossible glass botanicals bloom with capillary neon nectar lumens, pinnate leaf-blade venation, bioluminescent stomatal spore-pores, and swirling pollen inside a geodesic condensation-beaded glass terrarium dome, over a moss floor where nectar pools under each root, with condensation rivulets running down the dome and a humid bloom of light around every pollen grain.",
     "workgroup_size": [
       16,
       16,
@@ -33584,6 +33584,67 @@
         "mapping": "zoom_params.w"
       }
     ]
+  },
+  {
+    "id": "gen-wof-serpent-aura-halo",
+    "name": "WoF Serpent Aura Halo",
+    "url": "shaders/gen-wof-serpent-aura-halo.wgsl",
+    "description": "A halo around the whole figure, not a trace of its edges. The shader finds the cast member as one shape (near depth, or the dark shapes when there is no depth map), grows a distance field outward from it, and lights the space around the body with a soft gold, rose and violet aura whose flame tongues rise off the shoulders. Two scaled serpents, one emerald and one magenta, coil around the entire silhouette on that halo, braiding over and under each other, and a thin backlight rim traces the outline from outside. Over each ten-second segment the coil tightens and the aura swells; on the drop (the segment's own hit, a click, or a bass onset) the heads strike outward and a shell of light bursts off the body. Face Guard, off by default, keeps a hand-placed ellipse untouched; hold the pointer on the face to move it. With no image or video bound, a dancer in a black-lace dress sways on a night porch.",
+    "tags": [
+      "weeks-on-fire",
+      "halo",
+      "aura",
+      "serpents",
+      "silhouette",
+      "distance-field",
+      "hybrid",
+      "generative"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "auraSize",
+        "name": "Aura Size",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "serpents",
+        "name": "Serpents",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "threshold",
+        "name": "Threshold",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceGuard",
+        "name": "Face Guard (0 = off)",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "category": "generative"
   },
   {
     "id": "gen-wof-silhouette-laser-cage",
