@@ -3,10 +3,13 @@
 //  Category: generative
 //  Features: raymarching, architectural, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
+//  Upgraded: 2026-10-17, 2026-12-13
 //  Ideas: ziggurat setbacks; casement mullions; stepped zenith sunburst sky
 //         (tiered gold rays fanning from the tower's vanishing point);
-//         elevator cabs climbing a lit shaft behind each facade's glass
+//         elevator cabs climbing a lit shaft behind each facade's glass;
+//         radial fan-vault tessellation of lacquer tiles between the rays;
+//         minor rays and stepped chevron tips on the sunburst;
+//         engraved sunburst fan relief on the tower's gold bands
 //  A packing: pre-ACES history RGB (ACES on display)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -382,6 +385,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             }
         }
 
+        // Idea 6 — facade sunburst relief: on the central tower's gold band, an
+        // engraved fan of rays spreads up from the band's lower centre (a deco
+        // spandrel). Shading only: grooves darken the gold, ridges catch a glint.
+        if (mat == 2.0 && max(abs(world_p.x), abs(world_p.z)) < 7.5) {
+            let bandY = fract((world_p.y + 5.0) / 10.0) * 10.0 - 5.0;   // same floor period as map()
+            let alongFace = select(world_p.x, world_p.z, abs(world_p.x) > abs(world_p.z));
+            let fanP = vec2<f32>(alongFace, bandY - 3.6);
+            if (fanP.y > 0.0) {
+                let fanA = atan2(fanP.y, fanP.x) / 3.14159265;          // 0..1 over the upper half-plane
+                let fanR = length(fanP);
+                let fanE = abs(fract(fanA * 14.0) - 0.5) * 2.0;           // 0 mid-groove, 1 on a ridge
+                let groove = 1.0 - smoothstep(0.08, 0.2, fanE);
+                let reach = smoothstep(0.15, 0.4, fanR) * (1.0 - smoothstep(2.6, 3.0, fanR));
+                let relief = groove * reach;
+                diffuse *= 1.0 - relief * 0.55;
+                albedo *= 1.0 - relief * 0.55;
+                specular *= 1.0 - relief * 0.6;
+                let ridge = smoothstep(0.82, 1.0, fanE) * reach;
+                emission += vec3<f32>(1.0, 0.78, 0.4) * ridge * goldGlow * 0.18 * (0.9 + bass * 0.3);
+            }
+        }
+
         color = (diffuse + specular) * ao + emission;
 
         // Add some glowing gold effect globally to gold material
@@ -417,10 +442,42 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rayF = abs(fract(az * 24.0) - 0.5);
         let ray = 1.0 - smoothstep(rayW - 0.03, rayW, 0.5 - rayF);
         let tierEdge = 1.0 - smoothstep(0.0, 0.012, abs(fract(rd.y * 4.0) - 0.02));
-        let burst = (ray * 0.16 + tierEdge * ray * 0.25) * smoothstep(0.05, 0.3, rd.y)
-                  * goldGlow * (1.0 - fogDensity * 0.6) * (0.85 + bass * 0.3);
+        let skyMask = smoothstep(0.05, 0.3, rd.y) * goldGlow * (1.0 - fogDensity * 0.6);
+
+        // Idea 5 — sunburst ray detail: a thinner minor ray midway between each
+        // pair of major rays, starting one tier higher, and a stepped chevron mark
+        // just above each tier edge inside every major ray.
+        let rayDist = 0.5 - rayF;                                  // 0 on a major ray's centre line
+        let minorF = abs(fract(az * 24.0 + 0.5) - 0.5);
+        let minorW = rayW * 0.45;
+        let minorRay = (1.0 - smoothstep(minorW - 0.02, minorW, 0.5 - minorF)) * step(1.0, tier);
+        let tierFrac = fract(clamp(rd.y, 0.0, 0.999) * 4.0);
+        let chevron = (1.0 - smoothstep(0.0, 0.03, abs(rayDist - 0.02 - tierFrac * 0.9 * rayW)))
+                    * (1.0 - smoothstep(0.12, 0.24, tierFrac)) * ray;
+        let burst = (ray * 0.16 + tierEdge * ray * 0.25 + minorRay * 0.09 + chevron * 0.2) * skyMask
+                  * (0.85 + bass * 0.3);
+
+        // Idea 4 — radial fan tessellation: the zenith becomes a stepped fan vault.
+        // Each tier ring is tiled into fan-shaped lacquer panels whose count halves
+        // per tier (48, 24, 12, 6 — integers, so the atan2 seam stays closed), with
+        // thin gold grout and alternating lacquer shades, all behind the rays.
+        let tileCount = 48.0 / exp2(tier);
+        let tileU = az * tileCount;
+        let tileId = floor(tileU);
+        let groutAz = abs(fract(tileU) - 0.5) * 2.0;               // 1 at a tile's side edges
+        let groutW = 0.06 + tier * 0.02;
+        let grout = max(1.0 - smoothstep(1.0 - groutW, 1.0, groutAz),
+                        1.0 - smoothstep(0.0, 0.03, min(tierFrac, 1.0 - tierFrac)));
+        let parity = (tileId + tier) - 2.0 * floor((tileId + tier) * 0.5);
+        let lacquer = select(vec3<f32>(0.010, 0.022, 0.050), vec3<f32>(0.024, 0.016, 0.042), parity > 0.5);
+        let open = (1.0 - ray) * (1.0 - minorRay);
+        let vault = smoothstep(0.05, 0.3, rd.y) * open * (1.0 - fogDensity * 0.6);
+        color += lacquer * 2.2 * vault;
+        let groutGlow = grout * open * skyMask * 0.07;
+        color += vec3<f32>(1.0, 0.72, 0.3) * groutGlow;
+
         color += vec3<f32>(1.0, 0.72, 0.3) * burst;
-        coverage = 0.14 + sky_glow * fogDensity * 0.2 + burst * 0.3;
+        coverage = 0.14 + sky_glow * fogDensity * 0.2 + burst * 0.3 + groutGlow * 0.5;
     }
 
     // Post processing / Vignette
