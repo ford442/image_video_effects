@@ -11,8 +11,8 @@
 //            aces-tone-map, upgraded-rgba, depth-aware, temporal-feedback, chromatic-aberration,
 //            hue-preserve-clamp, ign-dither, distance-lod
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: stair nosing on each tread; shift-ghost smear of the previous cell pose; worn treads; rift limb; Relativity gravity tint (faces coloured by which local axis is 'down' in their spinning cell); isochrone rings etched into walls around a firing rift
+//  Upgraded: 2026-12-13
+//  Ideas: stair nosing on each tread; shift-ghost smear of the previous cell pose; worn treads; rift limb; Relativity gravity tint (faces coloured by which local axis is 'down' in their spinning cell); isochrone rings etched into walls around a firing rift; pendulum shade on floors; voussoir joints on vertical walls
 //  A packing: rift echo, depth, material, alpha
 //  Created: 2026-05-10
 //  By: Claude Sonnet 4.6 (swarm optimization pass 2026-05-31; F1 flagship deep upgrade 2026-06-07)
@@ -483,6 +483,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                             + gw.y * vec3<f32>(0.80, 1.02, 0.90)
                             + gw.z * vec3<f32>(0.78, 0.84, 1.12);
             base_color *= mix(vec3<f32>(1.0), gravityTint, 0.55 + mid * 0.2);
+
+            // Idea: pendulum shade — a clock shadow swinging across the floor of
+            // the cell. The swing is a fixed clock, not the shift-speed slider.
+            let swing = sin(time * 0.85);
+            let floorFace = smoothstep(0.4, 0.82, n.y);
+            let shadowBar = exp(-abs(p.x * cos(swing) + p.z * sin(swing)) * 5.5);
+            base_color *= 1.0 - floorFace * shadowBar * 0.42;
+
+            // Idea: voussoir joints — wedge-shaped arch stones on the vertical
+            // walls, fanning from a point above the cell.
+            let wallFace = 1.0 - floorFace;
+            let fan = abs(fract(atan2(p.z, p.y + 1.4) * 4.0) - 0.5);
+            let joint = exp(-fan * 16.0);
+            base_color *= 1.0 - wallFace * joint * 0.32;
 
             // Idea: isochrone rings — a firing rift etches equal-time rings into
             // the masonry of its own cell, sweeping outward from the anomaly.

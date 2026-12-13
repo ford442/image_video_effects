@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: lobe-switch sparks where trajectories cross between the two wings; unstable fixed-point eyes C± = (±√(β(ρ−1)), ±√(β(ρ−1)), ρ−1); Lyapunov stretch sheen (high |Δpos|/dt filaments thin and bright); Poincaré z=ρ−1 flashes; Lorenz-map peak beads at successive z maxima; convection temperature tint (z = temperature deviation, hot crests / cool troughs)
+//  Upgraded: 2026-11-08, 2026-12-13
+//  Ideas: lobe-switch sparks where trajectories cross between the two wings; unstable fixed-point eyes C± = (±√(β(ρ−1)), ±√(β(ρ−1)), ρ−1); Lyapunov stretch sheen (high |Δpos|/dt filaments thin and bright); Poincaré z=ρ−1 flashes; Lorenz-map peak beads at successive z maxima; convection temperature tint (z = temperature deviation, hot crests / cool troughs); unstable-manifold whiskers leaving each eye; convection-roll pools under the wings
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -104,8 +104,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     kick = min(kick, 2.0);
 
-    // Mids modulate camera rotation speed
-    let rotSpeed = time * (0.15 + mids * 0.45) + orbitOffset;
+    // Mids push the camera as a phase, not a rate. Silence keeps time * 0.15.
+    let rotSpeed = time * 0.15 + mids * 1.4 + orbitOffset;
     let camDist = 35.0;
     let cosY = cos(rotSpeed);
     let sinY = sin(rotSpeed);
@@ -263,6 +263,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let eyeRing = exp(-abs(dPlus - eyeRadius) * 300.0) + exp(-abs(dMinus - eyeRadius) * 300.0);
     accumColor = accumColor + vec3<f32>(1.0, 0.85, 0.55) * eyeCore * 2.0;
     accumColor = accumColor + vec3<f32>(0.4, 0.9, 1.0) * eyeRing * (0.6 + mids * 0.4);
+
+    // ── Idea: unstable-manifold whiskers. A short integrated departure from each
+    // fixed point, outside the stream loop. The flow at the eye is zero, so the
+    // nudge is what leaves along the wing.
+    var whisker = vec3<f32>(0.0);
+    for (var w = 0; w < 2; w = w + 1) {
+        let sign = select(-1.0, 1.0, w == 0);
+        var wpos = vec3<f32>(sign * fpR, sign * fpR, rho - 1.0) + vec3<f32>(0.35, -0.08, 0.15) * sign;
+        for (var k = 0; k < 12; k = k + 1) {
+            wpos = rk4Step(wpos, 0.03, sigma, rho, beta);
+            let wp = projectLorenz(wpos, cosY, sinY, cosX, sinX, camDist);
+            let wd = length(p - wp.xy);
+            let bead = 0.000025 / (wd * wd + 0.00003);
+            whisker = whisker + vec3<f32>(1.0, 0.72, 0.35) * bead * (1.0 - f32(k) / 12.0) * select(0.0, 1.0, wp.z > 0.1);
+        }
+    }
+    accumColor = accumColor + whisker * 0.55;
+
+    // ── Idea: convection-roll pools. Lorenz's two rolls, dim discs the wings sit over.
+    let rollL = length((p - vec2<f32>(-0.13, -0.01)) * vec2<f32>(2.4, 3.6));
+    let rollR = length((p - vec2<f32>(0.13, 0.02)) * vec2<f32>(2.4, 3.6));
+    generatedColor = generatedColor + vec3<f32>(0.07, 0.065, 0.12) * (exp(-rollL * rollL * 4.0) + exp(-rollR * rollR * 4.0));
 
     accumColor = accumColor + vec3<f32>(1.0, 0.95, 0.9) * sparks * (1.5 + treble * 1.5);
     accumColor = accumColor + vec3<f32>(1.0, 0.88, 0.45) * poincare * (1.4 + treble * 1.2);
