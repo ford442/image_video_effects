@@ -132,7 +132,7 @@ fn roomEnv(r: vec3<f32>) -> vec3<f32> {
 }
 
 @compute @workgroup_size(16, 16, 1)
-fn main_compute(@builtin(global_invocation_id) gid: vec3<u32>) {
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
   let dimsI = vec2<i32>(dims);
   let coord = vec2<i32>(gid.xy);
@@ -323,7 +323,10 @@ fn main_compute(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   col = clamp(col, vec3<f32>(0.0), vec3<f32>(16.0));
-  textureStore(writeTexture, coord, vec4<f32>(acesToneMap(col), 1.0));
+  let lumaOut = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let glassCover = select(0.0, smoothstep(1.0, 1.0 - 2.0 * pxl / R, rr), inside);
+  let alpha = clamp(mix(0.06 + 0.35 * lumaOut, 0.62 + 0.38 * lumaOut, glassCover), 0.0, 1.0);
+  textureStore(writeTexture, coord, vec4<f32>(acesToneMap(col), alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(select(0.85, 0.4, inside), 0.0, 0.0, 0.0));
 
   // ── State out ──

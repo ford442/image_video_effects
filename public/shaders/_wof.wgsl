@@ -5,6 +5,8 @@
 //  into the app bundle (src/wasm/bridge/wgslLibraries.ts), so the include
 //  resolves on every host, the storage API included.
 //
+//  @requires prelude
+//
 //  Use it with:
 //      #include "_prelude.wgsl"
 //      #include "_wof.wgsl"
