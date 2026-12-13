@@ -2,7 +2,7 @@
   "id": "gen-bioluminescent-abyss",
   "name": "Bioluminescent Abyss",
   "url": "shaders/gen-bioluminescent-abyss.wgsl",
-  "description": "An infinite deep underwater landscape with swaying tube worms and thermal vents, featuring bioluminescence and deep sea atmosphere.",
+  "description": "An infinite deep underwater landscape with swaying tube worms and thermal vents, featuring bioluminescence and deep sea atmosphere. Marine snow sinks through the dark water, and luminous pulses climb the segmented tubes to flare each crown.",
   "tags": [
     "underwater",
     "generative",

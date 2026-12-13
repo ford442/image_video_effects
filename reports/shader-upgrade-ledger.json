@@ -6371,7 +6371,7 @@
       "history": []
     },
     "gen-bioluminescent-abyss": {
-      "hash": "1ac74b34142e44a0",
+      "hash": "94c3a07597b91b22",
       "history": [
         {
           "event": "upgraded",
@@ -6380,6 +6380,14 @@
           "prev_hash": "3793032a8681ec39",
           "commit": "4f75bdb6",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:05:59.086Z",
+          "hash": "94c3a07597b91b22",
+          "prev_hash": "1ac74b34142e44a0",
+          "commit": "73245d26b",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-bioluminescent-abyss.md"
         }
       ]
     },
