@@ -28722,7 +28722,7 @@
       ]
     },
     "gen-audio-reactive-aurora-ribbons": {
-      "hash": "679b7b4541069afd",
+      "hash": "517fbd4085532a48",
       "history": [
         {
           "event": "added",
@@ -28730,6 +28730,14 @@
           "hash": "679b7b4541069afd",
           "commit": "7f6ce638",
           "note": "2026-11-15 sonnet/batch-38 liquid/fractal/galaxy/aurora/kaleido/neon ten (claude-sonnet-5-5) — agents/swarm-outputs/claude-2026-11-15-sonnet-batch-38/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:36:37.096Z",
+          "hash": "517fbd4085532a48",
+          "prev_hash": "679b7b4541069afd",
+          "commit": "cbfcde3e0",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-audio-reactive-aurora-ribbons.md"
         }
       ]
     },
