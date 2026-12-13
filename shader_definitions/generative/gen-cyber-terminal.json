@@ -11,7 +11,7 @@
     "music",
     "reactive"
   ],
-  "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs).",
+  "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs). A shell prompt types itself along the bottom with a blinking cursor, the glass vignettes and reflects a window, and a hum bar rolls up the screen tearing the scanlines.",
   "workgroup_size": [
     16,
     16,
