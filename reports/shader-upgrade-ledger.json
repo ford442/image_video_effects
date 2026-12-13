@@ -7322,7 +7322,7 @@
       ]
     },
     "gen-bismuth-hyper-crystals": {
-      "hash": "1973e07451612db9",
+      "hash": "2ccf989eca21eae4",
       "history": [
         {
           "event": "upgraded",
@@ -7339,6 +7339,14 @@
           "prev_hash": "fa622f1f6df8a89e",
           "commit": "98352d8f",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T04:31:07.545Z",
+          "hash": "2ccf989eca21eae4",
+          "prev_hash": "1973e07451612db9",
+          "commit": "a996c2f",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Opus 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-bismuth-hyper-crystals.md"
         }
       ]
     },
