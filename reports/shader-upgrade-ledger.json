@@ -6869,7 +6869,7 @@
       ]
     },
     "gen-art-deco-sky": {
-      "hash": "689dc5c74e826d5f",
+      "hash": "1a8b9571c48f8b0d",
       "history": [
         {
           "event": "upgraded",
@@ -6886,6 +6886,14 @@
           "prev_hash": "24bab07a05ae1bb2",
           "commit": "0681f787",
           "note": "2026-10-17 opus/batch-02 round 2: bismuth-matrix grey-wash rescue, owl head swivel replaces duplicate membrane, art-deco double gamma + unbounded glow"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T04:29:22.059Z",
+          "hash": "1a8b9571c48f8b0d",
+          "prev_hash": "689dc5c74e826d5f",
+          "commit": "c9739ea",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Opus 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-art-deco-sky.md"
         }
       ]
     },
