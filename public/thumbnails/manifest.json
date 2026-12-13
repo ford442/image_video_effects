@@ -15140,5 +15140,16 @@
     ],
     "source_hash": "95cf2d927a1ffba1",
     "capture_host": "swiftshader"
+  },
+  "gen-drop-hit-kit": {
+    "thumbnail_url": "thumbnails/gen-drop-hit-kit.png",
+    "generated_at": "2026-12-13T07:40:00.000Z",
+    "params_snapshot": [
+      0.26,
+      0.44,
+      0,
+      0.85
+    ],
+    "capture_host": "swiftshader"
   }
 }

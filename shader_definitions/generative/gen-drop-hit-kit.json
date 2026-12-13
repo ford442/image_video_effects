@@ -1,0 +1,60 @@
+{
+  "id": "gen-drop-hit-kit",
+  "name": "Drop Hit Kit",
+  "url": "shaders/gen-drop-hit-kit.wgsl",
+  "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail.",
+  "tags": [
+    "drop",
+    "impact",
+    "audio",
+    "laser",
+    "hybrid",
+    "generative",
+    "one-shot"
+  ],
+  "features": [
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "params": [
+    {
+      "id": "hitDecay",
+      "name": "Hit Decay",
+      "default": 0.26,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "clipLength",
+      "name": "Clip Length",
+      "default": 0.44,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "kitFocus",
+      "name": "Kit Focus",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "impact",
+      "name": "Impact",
+      "default": 0.85,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ],
+  "category": "generative"
+}
