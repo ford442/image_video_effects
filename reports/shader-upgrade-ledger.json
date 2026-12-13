@@ -7192,7 +7192,7 @@
       ]
     },
     "gen-bioluminescent-aether-jellyfish-swarm": {
-      "hash": "afab16c95809f238",
+      "hash": "858ac557c6352524",
       "history": [
         {
           "event": "upgraded",
@@ -7201,6 +7201,14 @@
           "prev_hash": "af5faa4f1594240b",
           "commit": "ccc1e95c",
           "note": "2026-10-18 opus/batch-05 (opus): 2 native ideas each + HEAD fixes; cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-05"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T12:23:37.302Z",
+          "hash": "858ac557c6352524",
+          "prev_hash": "afab16c95809f238",
+          "commit": "7fcdd17c3",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-bioluminescent-aether-jellyfish-swarm.md"
         }
       ]
     },
