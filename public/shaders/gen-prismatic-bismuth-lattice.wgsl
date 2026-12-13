@@ -3,8 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: hopper terrace ledges (concentric square step grooves on each skeletal box face); oxide tarnish-order thin film (Bi2O3 thickness grows toward outer terraces, RGB wavelengths, clicks launch oxidation fronts); screw-dislocation terrace spirals; Kikuchi-like diffraction bands; hollow hopper pit (face centres recess into dark cavities with a thicker inner oxide); spectral rim glint (box edges split the specular into three wavelength-offset lobes)
+//  Upgraded: 2026-11-08, 2026-12-13
+//  Ideas: hopper terrace ledges (concentric square step grooves on each skeletal box face); oxide tarnish-order thin film (Bi2O3 thickness grows toward outer terraces, RGB wavelengths, clicks launch oxidation fronts); screw-dislocation terrace spirals; Kikuchi-like diffraction bands; hollow hopper pit (face centres recess into dark cavities with a thicker inner oxide); spectral rim glint (box edges split the specular into three wavelength-offset lobes); metallic Fresnel reflection of a procedural studio, tinted by the film; cleavage-facet flash (each terrace ring is a mirror facet with its own tilt that glints as the view or key light sweeps it); tarnish creep (oxide thickness waves running across the terrace levels)
+//  Rescue 2026-12-13: click oxidation front y was mirrored; screw spirals multiplied time by (1 + bass * 1.2)
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -34,6 +35,10 @@ fn acesInverse(yIn: vec3<f32>) -> vec3<f32> {
 fn iterCount(complexity: f32) -> i32 {
     // Complexity default 3 -> 4 fold iterations (the original fixed count).
     return clamp(i32(round(complexity)) + 1, 2, 7);
+}
+
+fn hash31(p: vec3<f32>) -> f32 {
+    return fract(sin(dot(p, vec3<f32>(127.1, 311.7, 74.7))) * 43758.5453);
 }
 
 // Bismuth hopper crystal distance estimator
@@ -142,6 +147,16 @@ fn oxideFilm(thicknessNm: f32, normal: vec3<f32>, viewDir: vec3<f32>) -> vec3<f3
     return vec3<f32>(0.5) - 0.5 * cos(2.0 * PI * opd / lambda);
 }
 
+// Idea 7: a small procedural studio for the metal to reflect: a cool sky gradient, a warm key softbox and a horizon strip.
+fn studioEnv(r: vec3<f32>) -> vec3<f32> {
+    var c = mix(vec3<f32>(0.03, 0.03, 0.06), vec3<f32>(0.5, 0.58, 0.72), smoothstep(-0.2, 0.9, r.y));
+    let key = smoothstep(0.80, 0.95, dot(r, normalize(vec3<f32>(0.4, 0.8, 0.35))));
+    c += vec3<f32>(1.0, 0.94, 0.86) * key * 2.2;
+    let strip = exp(-pow((r.y - 0.05) * 8.0, 2.0));
+    c += vec3<f32>(0.8, 0.5, 0.38) * strip * 0.45;
+    return c;
+}
+
 fn calcNormal(pos: vec3<f32>, time: f32, audioReact: f32) -> vec3<f32> {
     let eps = 0.001;
     let e = vec2<f32>(eps, 0.0);
@@ -211,7 +226,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let r = u.ripples[i];
         let age = time - r.z;
         if (age >= 0.0 && age < 2.0) {
-            let dlt = (uvFull - r.xy) * vec2<f32>(aspect, 1.0);
+            // ripple.y runs from the screen top; uvFull.y is up on screen in generative mode (row 0 = bottom).
+            let dlt = (uvFull - vec2<f32>(r.x, 1.0 - r.y)) * vec2<f32>(aspect, 1.0);
             oxFront = max(oxFront, exp(-abs(length(dlt) - age * 0.5) * 40.0) * exp(-age * 1.5));
         }
     }
@@ -234,7 +250,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let terrace = hopperTerrace(local);
         // Idea 3: screw-dislocation terrace spirals twisting around local growth axes.
         let spiralR = length(local.xy);
-        let screwPhase = atan2(local.y, local.x) * 4.0 + local.z * 7.0 - time * (1.0 + bass * 1.2);
+        let screwPhase = atan2(local.y, local.x) * 4.0 + local.z * 7.0 - (time + bass * 1.5);
         let screw = exp(-pow((spiralR - 0.18) * 8.0, 2.0)) * (0.5 + 0.5 * sin(screwPhase));
         // Idea 4: Kikuchi-like diffraction bands from broad crystal-face orientation response.
         let zoneAxis = normalize(vec3<f32>(0.62, 0.44, 0.65));
@@ -245,7 +261,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let iridColor = iridescence(thickness, normal, -rd);
 
         // Outer terraces cooled first -> thicker oxide; mids breathe the film.
-        let oxideNm = 60.0 + terrace.y * 220.0 * (0.5 + irid) + id * 25.0 + mids * 40.0 + oxFront * 180.0;
+        // Idea 9: tarnish creep. Slow thickness waves (period ~18 s, constant rate) run across the terrace levels.
+        let creep = 16.0 * sin(time * 0.35 - terrace.y * 7.0 + id * 1.3);
+        let oxideNm = 60.0 + terrace.y * 220.0 * (0.5 + irid) + id * 25.0 + mids * 40.0 + oxFront * 180.0 + creep;
         let oxide = oxideFilm(oxideNm, normal, -rd);
         let filmColor = mix(iridColor, oxide, 0.45);
 
@@ -265,6 +283,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let pitOxide = oxideFilm(320.0 + mids * 60.0 + id * 30.0, normal, -rd);
         crystalColor = mix(crystalColor, pitOxide * 0.35 * (0.6 + 0.4 * diffuse), pit * 0.7);
 
+        // Idea 7: metallic Fresnel reflection of the procedural studio, tinted by the film; weaker in the pits.
+        let cosV = clamp(dot(normal, -rd), 0.0, 1.0);
+        let fresnel = vec3<f32>(0.72, 0.64, 0.66) + (vec3<f32>(1.0) - vec3<f32>(0.72, 0.64, 0.66)) * pow(1.0 - cosV, 5.0);
+        let metal = studioEnv(reflect(rd, normal)) * fresnel * mix(vec3<f32>(1.0), filmColor * 1.5, 0.45);
+        crystalColor = crystalColor * 0.85 + metal * 0.5 * (1.0 - pit * 0.6);
+
         // Idea 6: spectral rim glint. Where two local box coordinates sit on the
         // 0.4 boundary (a box edge) the specular splits into R/G/B lobes with
         // slightly offset half vectors, a prism fringe running along each edge.
@@ -281,6 +305,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             rim[c] = pow(max(dot(normal, hc), 0.0), 24.0);
         }
         crystalColor += rim * edgeMask * (1.2 + treble * 1.0);
+
+        // Idea 8: cleavage-facet flash. Bismuth cleaves into mirror-like facets: each terrace ring on each box face gets
+        // its own small hashed normal tilt and glints when the view / key light sweeps across it.
+        let fAxis = select(select(2.0, 1.0, la.y >= la.z), 0.0, la.x >= la.y && la.x >= la.z);
+        let fSign = select(-1.0, 1.0, (select(select(local.z, local.y, la.y >= la.z), local.x, la.x >= la.y && la.x >= la.z)) >= 0.0);
+        let fKey = vec3<f32>(fAxis + (fSign + 1.0) * 1.5, terrace.y * 5.0, id);
+        let fTilt = vec3<f32>(hash31(fKey), hash31(fKey + vec3<f32>(5.2, 1.3, 9.1)), hash31(fKey + vec3<f32>(2.7, 8.4, 3.3))) - vec3<f32>(0.5);
+        let nFacet = normalize(normal + fTilt * 0.4);
+        let flash = pow(max(dot(nFacet, hBase), 0.0), 80.0);
+        crystalColor += vec3<f32>(1.0, 0.96, 0.92) * flash * 2.0 * (1.0 - pit * 0.7);
 
         let fogStart = clamp(7.0 - fogDensity * 10.0, 0.5, 9.0); // default 0.2 -> 5.0
         let hitAlpha = 1.0 - smoothstep(fogStart + 4.0, 16.0, t);
