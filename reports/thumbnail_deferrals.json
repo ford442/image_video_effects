@@ -74,10 +74,14 @@
       "reason": "other"
     },
     {
-      "id": "gen-growing-wreath-lights",
+      "id": "gen-gingerbread-sdf-village",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
-      "id": "gen-gingerbread-sdf-village",
+      "id": "gen-growing-wreath-lights",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
@@ -89,6 +93,14 @@
       "deferred_at": "2026-11-06",
       "expires": "2026-12-06",
       "reason": "other"
+    },
+    {
+      "id": "gen-laser-harp-haze",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
       "id": "gen-liquid-metal-chrono-flora",
@@ -309,6 +321,14 @@
       "deferred_at": "2026-10-16",
       "expires": "2026-11-15",
       "reason": "gpu-capture-pending"
+    },
+    {
+      "id": "gen-wof-deadpan-pizza-freeze",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     }
   ]
 }
