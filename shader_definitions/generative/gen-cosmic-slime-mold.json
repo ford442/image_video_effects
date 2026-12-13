@@ -10,7 +10,7 @@
     "veins",
     "dendritic"
   ],
-  "description": "Psychedelic slime mold growth: neon dendritic veins behind a reticulated fan-shaped front, trails settling to pale mucus. Mouse feeds the colony, which stays larger for a while after feeding.",
+  "description": "Psychedelic slime mold growth: neon dendritic veins behind a reticulated fan-shaped front, trails settling to pale mucus. A chemoattractant field diffuses from glowing oat-flake food pellets, the feeder and clicks; veins bend up its gradient, thicken where it is rich and thin where it starves, and the pellets are eaten down and move on every 24 seconds. Mouse feeds the colony, which stays larger for a while after feeding.",
   "workgroup_size": [
     16,
     16,
@@ -21,11 +21,43 @@
   "updated": true,
   "id": "gen-cosmic-slime-mold",
   "url": "shaders/gen-cosmic-slime-mold.wgsl",
+  "multipass": {
+    "graph": {
+      "maxPassesPerFrame": 3,
+      "nodes": [
+        {
+          "id": "chemo",
+          "entry": "gen-cosmic-slime-mold-chemo",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "dataA"
+          ],
+          "repeat": 2
+        },
+        {
+          "id": "render",
+          "entry": "gen-cosmic-slime-mold",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "color",
+            "dataA"
+          ]
+        }
+      ]
+    }
+  },
   "features": [
     "audio-reactive",
     "mouse-interactive",
     "semantic-alpha",
     "temporal-feedback",
+    "multi-pass",
+    "graph-runner",
+    "mouse-driven",
     "upgraded-rgba"
   ],
   "params": [
