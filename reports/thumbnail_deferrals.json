@@ -75,6 +75,10 @@
     },
     {
       "id": "gen-growing-wreath-lights",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-gingerbread-sdf-village",
