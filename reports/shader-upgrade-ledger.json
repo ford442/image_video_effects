@@ -7024,7 +7024,7 @@
       ]
     },
     "gen-aurora-borealis-synthesis": {
-      "hash": "166cb74ac1002646",
+      "hash": "039444e9f6f5fbad",
       "history": [
         {
           "event": "upgraded",
@@ -7033,6 +7033,14 @@
           "prev_hash": "b18db4f5ce10be56",
           "commit": "988623c9",
           "note": "2026-11-01 sonnet/batch-07 aurora/silk/cloud ten (Sonnet 5.5) — agents/swarm-outputs/claude-2026-11-01-sonnet-batch-07"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T08:36:12.468Z",
+          "hash": "039444e9f6f5fbad",
+          "prev_hash": "166cb74ac1002646",
+          "commit": "5da826982",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-aurora-borealis-synthesis.md"
         }
       ]
     },

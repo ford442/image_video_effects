@@ -4,8 +4,9 @@
 //  Features: volumetric-raymarch, audio-reactive, mouse-ripples, upgraded-rgba,
 //            chromatic-wavelength-split, temporal-aurora, audio-storm, depth-output
 //  Complexity: High
-//  Upgraded: 2026-09-27, 2026-11-01
-//  Ideas: altitude emission layers (557nm green / 630nm red / blue-magenta edge); sheared curtain pleats with altitude parallax; click substorm arcs (age-based); bright thin lower-border rim; pulsating-aurora column on/off modulation
+//  Upgraded: 2026-09-27, 2026-11-01, 2026-12-13
+//  Ideas: altitude emission layers (557nm green / 630nm red / blue-magenta edge); sheared curtain pleats with altitude parallax; click substorm arcs (age-based); bright thin lower-border rim; pulsating-aurora column on/off modulation; flaming aurora (brightness fronts climbing the rays); fold-edge brightening on the leaning pleats; starlight through the dark gaps
+//  Rescue 2026-12-13: click substorm arcs took the pointer in top-down coordinates against y-up rows (mirrored, and the front descended)
 //  A packing: aurora-glow layer (linear, base image excluded) + coverage alpha; writeTexture is ACES display
 // ═══════════════════════════════════════════════════════════════════
 
@@ -120,13 +121,25 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // IDEA 2: curtain pleats. Fold x by a slow sine of y, compress y so features
         // stretch into vertical rays, and lift y with altitude so each layer sees a
         // different noise slice (parallax) instead of the same 2D pattern.
-        let fold = 1.5 * sin(0.4 * p.y + 0.2 * p.x);
+        let foldArg = 0.4 * p.y + 0.2 * p.x;
+        let fold = 1.5 * sin(foldArg);
+        // IDEA 8: fold-edge brightening. The pleat leans most where cos(foldArg) is largest; seen nearly
+        // edge-on there the line of sight crosses more emitting gas, so the steep part of each fold glows.
+        let foldEdge = cos(foldArg) * cos(foldArg);
         let q = vec3<f32>(p.x + fold, p.y * 0.3 + alt * lift, p.z);
         // IDEA 5: pulsating aurora. Each ray column switches on/off slowly (~8-12 s period)
         // with its own phase, as in the pulsating patches of the diffuse aurora.
         let column = floor(q.x * 5.0);
         let pulse = smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(time * (0.5 + 0.2 * hash3(vec3<f32>(column, 1.7, 0.0))) + 6.2832 * hash3(vec3<f32>(column, 4.1, 2.3))));
-        let rays = (0.65 + 0.7 * noise3(vec3<f32>(q.x * 5.0, 7.3, p.z * 2.0))) * mix(0.6, 1.25, pulse); // constant in y -> vertical rays
+        // IDEA 7: flaming aurora. Brightness fronts climb the rays (screen up = higher rows): a soft but quick
+        // leading edge and a long tail below. The phase is smooth across x, so patches of rays flare together
+        // and the fronts lean with the curtain, plus a per-ray jitter so the fronts fray at the rays.
+        // Constant rate; bass shifts the phase by a bounded offset only.
+        let flamePhase = uv.y * 2.4 - time * 0.18 + 4.0 * noise3(vec3<f32>(q.x * 0.7, 5.5, 0.0))
+                       + 0.7 * hash3(vec3<f32>(column, 9.1, 4.4)) + bass * 0.3;
+        let flameG = fract(flamePhase);
+        let flame = 0.7 + 1.1 * pow(flameG, 3.0) * smoothstep(1.0, 0.88, flameG);
+        let rays = (0.65 + 0.7 * noise3(vec3<f32>(q.x * 5.0, 7.3, p.z * 2.0))) * mix(0.6, 1.25, pulse) * flame; // constant in y -> vertical rays
 
         // Chromatic wavelength splitting: R and B sample at different heights
         let nR = fbm(q + vec3<f32>(0.0, treble * 0.8, 0.0));
@@ -136,7 +149,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         var intensityR = smoothstep(0.4, 0.8, nR);
         var intensityG = smoothstep(0.4, 0.8, nG);
         var intensityB = smoothstep(0.4, 0.8, nB);
-        let fade = (1.0 - (f32(i) / f32(steps))) * rays;
+        let fade = (1.0 - (f32(i) / f32(steps))) * rays * (0.55 + 0.9 * foldEdge);
         intensityR *= fade;
         intensityG *= fade;
         intensityB *= fade;
@@ -162,15 +175,18 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // front that rises poleward (screen up): sharp lower edge, diffuse upper edge,
     // coloured by the altitude palette (magenta below, green at, red above).
     let aspect = f32(dims.x) / f32(dims.y);
+    // Generative rows run bottom-up while the pointer's y runs top-down: use the pointer's frame here, so a
+    // click lands where it was made and the arc (written to rise poleward) climbs the screen.
+    let uvTop = vec2<f32>(uv.x, 1.0 - uv.y);
     let rippleCount = min(u32(u.config.y), 50u);
     var arc_light = vec3<f32>(0.0);
     for (var i = 0u; i < rippleCount; i++) {
         let ripple = u.ripples[i];
         let age = time - ripple.z;
         if (age >= 0.0 && age < 4.0) {
-            let d = uv - ripple.xy;
+            let d = uvTop - ripple.xy;
             let wavy = 0.02 * sin(d.x * aspect * 14.0 + age * 3.0);
-            let s = ((ripple.y - age * 0.12 + wavy) - uv.y) / 0.05; // >0 above the front
+            let s = ((ripple.y - age * 0.12 + wavy) - uvTop.y) / 0.05; // >0 above the front
             let profile = exp(-s * s * select(4.0, 0.5, s > 0.0));   // sharp below, diffuse above
             let width = 0.06 + age * 0.05;
             let extent = exp(-(d.x * aspect) * (d.x * aspect) / (width * width * 4.0));
@@ -181,7 +197,18 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     accumulated_color += arc_light * 0.9 * brightness_scale * 2.0;
 
-    let final_color = base_color.rgb + accumulated_color;
+    // IDEA 9: starlight through the veil. Sparse twinkling stars, extinguished where the aurora is bright;
+    // not part of the aurora glow layer (A below stays aurora only).
+    let starCell = vec2<f32>(id.xy) / 7.0;
+    let starId = floor(starCell);
+    let starH = hash3(vec3<f32>(starId, 3.7));
+    let starPos = vec2<f32>(0.2) + 0.6 * vec2<f32>(hash3(vec3<f32>(starId, 8.1)), hash3(vec3<f32>(starId, 1.9)));
+    let starD = length(fract(starCell) - starPos);
+    let twinkle = 0.65 + 0.35 * sin(time * (1.5 + 3.0 * starH) + starH * 60.0);
+    let starVeil = 1.0 - smoothstep(0.0, 0.1, dot(accumulated_color, vec3<f32>(0.299, 0.587, 0.114)));
+    let starLight = vec3<f32>(0.82, 0.9, 1.0) * step(0.98, starH) * smoothstep(0.32, 0.0, starD) * twinkle * starVeil * 0.8;
+
+    let final_color = base_color.rgb + accumulated_color + starLight;
     let alpha = clamp(accumulated_alpha + base_color.a * 0.5, 0.0, 1.0);
 
     textureStore(writeTexture, vec2<i32>(id.xy), applyGenerativePrimaryControls(vec4<f32>(final_color, alpha)));
