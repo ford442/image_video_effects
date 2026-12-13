@@ -1,0 +1,26 @@
+{
+  "id": "gen-ritual-sand-mandala",
+  "name": "Ritual Sand Mandala",
+  "url": "shaders/gen-ritual-sand-mandala.wgsl",
+  "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre.",
+  "tags": [
+    "mandala",
+    "sand",
+    "ritual",
+    "symmetry",
+    "generative",
+    "christmas"
+  ],
+  "features": [
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "params": [
+    { "id": "symmetry", "name": "Symmetry", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "build", "name": "Build", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "grain", "name": "Grain", "default": 0.62, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "palette", "name": "Palette", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
