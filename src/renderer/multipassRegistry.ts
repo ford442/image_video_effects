@@ -228,6 +228,60 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-bioluminescent-reaction-diffusion": {
+    "maxPassesPerFrame": 4,
+    "nodes": [
+      {
+        "id": "step",
+        "entry": "gen-bioluminescent-reaction-diffusion-step",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 3
+      },
+      {
+        "id": "render",
+        "entry": "gen-bioluminescent-reaction-diffusion",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-cosmic-slime-mold": {
+    "maxPassesPerFrame": 3,
+    "nodes": [
+      {
+        "id": "chemo",
+        "entry": "gen-cosmic-slime-mold-chemo",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 2
+      },
+      {
+        "id": "render",
+        "entry": "gen-cosmic-slime-mold",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-jfa-burn-front": {
     "maxPassesPerFrame": 10,
     "nodes": [
@@ -244,21 +298,6 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "flood",
         "entry": "gen-jfa-burn-flood",
-  },
-    "gen-cosmic-slime-mold": {
-    "maxPassesPerFrame": 3,
-    "nodes": [
-      {
-        "id": "chemo",
-        "entry": "gen-cosmic-slime-mold-chemo",
-   },
-      {
-        "gen-bioluminescent-reaction-diffusion": {
-    "maxPassesPerFrame": 4,
-    "nodes": [
-      {
-        "id": "step",
-        "entry": "gen-bioluminescent-reaction-diffusion-step",
         "reads": [
           "dataC"
         ],
@@ -270,16 +309,6 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "render",
         "entry": "gen-jfa-burn-render",
-        "repeat": 2
-      },
-      {
-        "id": "render",
-        "entry": "gen-cosmic-slime-mold",
-        "repeat": 3
-      },
-      {
-        "id": "render",
-        "entry": "gen-bioluminescent-reaction-diffusion",
         "reads": [
           "dataC"
         ],
@@ -315,6 +344,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "render",
         "entry": "gen-wof-silhouette-laser-cage",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-wof-stage-haze-fluid": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-wof-stage-haze-fluid-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-wof-stage-haze-fluid-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-wof-stage-haze-fluid",
         "reads": [
           "dataC"
         ],

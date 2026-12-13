@@ -33647,6 +33647,108 @@
     "category": "generative"
   },
   {
+    "id": "gen-wof-stage-haze-fluid",
+    "name": "WoF Stage Haze Fluid",
+    "url": "shaders/gen-wof-stage-haze-fluid-advect.wgsl",
+    "description": "Stage haze as a real fluid: two floor hazers puff smoke that rolls, rises and swirls (stable fluids: advection, a pressure solve and projection every frame), and a fan of green, cyan and magenta lasers from the truss shows only where it cuts through the haze. Over each ten-second segment the beams build, then on the drop they fan wide and flare while a blast throws the haze outward; a click blasts from where you click, and a heavy bass hit from the centre. Decay sets how long the blast lasts. Face Radius, default off, keeps haze and beams off a face; hold the pointer to move it. With no picture bound, the haze fills a dark stage under a lighting truss.",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 14,
+        "nodes": [
+          {
+            "id": "advect",
+            "entry": "gen-wof-stage-haze-fluid-advect",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "pressure",
+            "entry": "gen-wof-stage-haze-fluid-pressure",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 12
+          },
+          {
+            "id": "render",
+            "entry": "gen-wof-stage-haze-fluid",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
+    "tags": [
+      "haze",
+      "fog",
+      "laser",
+      "stable-fluids",
+      "stage",
+      "hybrid",
+      "weeks-on-fire"
+    ],
+    "features": [
+      "multi-pass",
+      "graph-runner",
+      "simulation",
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "haze",
+        "name": "Haze",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "lasers",
+        "name": "Lasers",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "decay",
+        "name": "Decay",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "category": "generative"
+  },
+  {
     "name": "Worley Cellular Noise",
     "category": "generative",
     "tags": [
