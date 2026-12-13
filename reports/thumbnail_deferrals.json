@@ -72,8 +72,11 @@
       "deferred_at": "2026-11-07",
       "expires": "2026-12-07",
       "reason": "other"
-    },
-    {
+      },
+      {
+      "id": "gen-growing-wreath-lights",
+      {
+
       "id": "gen-gingerbread-sdf-village",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -321,6 +324,9 @@
       "deferred_at": "2026-10-16",
       "expires": "2026-11-15",
       "reason": "gpu-capture-pending"
+    },
+    {
+      "id": "gen-wof-porchlight-laser-duel",
     },
     {
       "id": "gen-wof-silhouette-laser-cage",
