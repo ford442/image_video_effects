@@ -75,8 +75,8 @@
       },
       {
       "id": "gen-growing-wreath-lights",
+      },
       {
-
       "id": "gen-gingerbread-sdf-village",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -326,6 +326,9 @@
       "reason": "gpu-capture-pending"
     },
     {
+      "id": "gen-wof-black-lace-veil",
+      },
+      {
       "id": "gen-wof-porchlight-laser-duel",
     },
     {
