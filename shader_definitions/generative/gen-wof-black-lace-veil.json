@@ -1,0 +1,36 @@
+{
+  "id": "gen-wof-black-lace-veil",
+  "name": "Black Lace Veil",
+  "url": "shaders/gen-wof-black-lace-veil.wgsl",
+  "description": "Weeks on Fire hybrid for cast footage. A sheer black lace veil hangs over the picture from the top of the frame: fine hexagonal tulle, rows of rosettes with eyelet centres and jet beads, scroll vines between them, and a scalloped hem with a corded border and picot loops. It sways and pleats, casts a faint lace shadow on the footage behind it, and its threads catch porch amber on the left and laser cyan on the right; the beads glint with the treble. Each ten-second segment a gust runs down the veil and lifts the hem, and a click sends one at once. Length sets where the hem falls, and holding the pointer brushes the lace aside. Face Radius, default off, cuts the veil away over a hand-placed ellipse with a lace trim around the opening, so a face stays exactly as filmed: while it is on, hold the pointer to park the ellipse. With no picture bound, the veil hangs over a stand-in portrait.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "lace",
+    "veil",
+    "fabric",
+    "gothic",
+    "portrait",
+    "cinematic",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "lace", "name": "Lace", "default": 0.7, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "length", "name": "Length", "default": 0.75, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "billow", "name": "Billow", "default": 0.45, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

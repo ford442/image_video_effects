@@ -2,9 +2,10 @@
 // Hyper Labyrinth - 4D Maze Visualization
 // Category: generative
 // Features: 4D geometry, raymarching, neon aesthetics
-// Upgraded: 2026-10-17, 2026-11-08
-// Ideas: maze midline; W-slice tint; cul-de-sac chambers; floor treads; W-modulated wall thickness; corridor step-count AO (§12.2E)
+// Upgraded: 2026-10-17, 2026-11-08, 2026-12-13
+// Ideas: maze midline; W-slice tint; cul-de-sac chambers; floor treads; W-modulated wall thickness; corridor step-count AO (§12.2E); vein-cell neon rims; wall advance/recede sheen
 // Rescue 2026-11-08: noclip start (camera sat inside a wall for much of the orbit); right-side-up, un-mirrored camera basis
+// Rescue 2026-12-13: click-front pow() took a negative base inside the ring (undefined in WGSL); click centre and held warp were mirrored in y under the generative flip
 // A packing: persisted neon RGB + alpha
 // ═══════════════════════════════════════════════════════════════
 
@@ -159,7 +160,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var rd = normalize(fwd + right * uv.x - up * uv.y);
 
     // Hover aims the orbit; held input twists rays around the pointer.
-    let mouseP = (mouse - 0.5) * vec2<f32>(resolution.x / max(resolution.y, 1.0), 1.0);
+    // Rescue: generative input presents storage row 0 at the screen bottom while the pointer's
+    // y runs from the screen top, so the pointer sits at shader row 1 - y (as do click centres below).
+    let mouseP = (vec2<f32>(mouse.x, 1.0 - mouse.y) - 0.5) * vec2<f32>(resolution.x / max(resolution.y, 1.0), 1.0);
     let pointerDelta = uv - mouseP;
     let pointerDist = length(pointerDelta);
     if (u.zoom_config.w > 0.5) {
@@ -176,10 +179,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[ri];
         let age = time - ripple.z;
         if (age < 0.0 || age > 3.5) { continue; }
-        let center = (ripple.xy - 0.5) * vec2<f32>(resolution.x / max(resolution.y, 1.0), 1.0);
+        let center = (vec2<f32>(ripple.x, 1.0 - ripple.y) - 0.5) * vec2<f32>(resolution.x / max(resolution.y, 1.0), 1.0);
         let delta = uv - center;
         let radius = age * mix(0.12, 0.48, u.zoom_params.y);
-        let front = exp(-pow((length(delta) - radius) * 28.0, 2.0)) * exp(-age * 0.72);
+        let frontR = (length(delta) - radius) * 28.0;   // pow(negative, 2.0) is undefined: square it directly
+        let front = exp(-frontR * frontR) * exp(-age * 0.72);
         wallPulse += front;
         veinPulse += front * (0.5 + 0.5 * cos(atan2(delta.y, delta.x) * mix(6.0, 18.0, u.zoom_params.x)));
     }
@@ -262,6 +266,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let patternFactor = smoothstep(0.35, 0.55, abs(pattern));
         // HDR raw emissive veins; mids modulate topology brightness.
         neon = glowCol * patternFactor * glowIntensity * pulse * (1.0 + mids * 0.45);
+        // Idea 7 — vein-cell neon rims. The soft vein discs get a hot, thin outline at the very
+        // threshold where a cell begins (|pattern| = 0.35), like glass tubing bent around each cell;
+        // the persisted neon trails it as the cells drift. Extends the vein field, adds no new motif.
+        let rimR = (abs(pattern) - 0.35) * 22.0;
+        let veinRim = exp(-rimR * rimR);
+        neon += mix(glowCol, vec3<f32>(1.0), 0.55) * veinRim * glowIntensity * 0.5 * pulse;
         neon += mix(vec3<f32>(0.15, 0.9, 1.4), vec3<f32>(1.4, 0.2, 0.85), veinPulse) * veinPulse * (0.8 + glowIntensity * 0.35);
         // Idea 1 — gyroid zero ridge (maze midline)
         let gyroidVal = sin(q.x * 0.5) * cos(q.y * 0.5) + sin(q.y * 0.5) * cos(q.z * 0.5)
@@ -283,6 +293,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let gradMag = length(vec4<f32>(gx, gy, gz, gw));
         let culDeSac = exp(-gradMag * gradMag * 2.4) * zeroRidge;
         neon += vec3<f32>(1.05, 0.72, 0.32) * culDeSac * glowIntensity * 0.5;
+        // Idea 8 — wall advance/recede sheen. The XW (and slow YZ) rotation drags this surface point
+        // through the gyroid field. d|val|/dt says whether the wall is closing over it (advancing,
+        // amber) or opening away from it (receding, ice): the 4D motion read off the 3D slice.
+        // Uses the gradient and q that idea 3 built; the rate is normalised by Cauchy-Schwarz so
+        // it lies in (-1, 1) at any scale.
+        let sweep = mix(0.1, 2.0, u.zoom_params.y);
+        let dValDt = sweep * (gw * hx - gx * hw) + 0.1 * (gz * hy - gy * hz);
+        let closing = -sign(gyroidVal) * dValDt;
+        let qSpeed = sqrt(sweep * sweep * (hx * hx + hw * hw) + 0.01 * (hy * hy + hz * hz));
+        let wallRate = closing / (gradMag * qSpeed + 0.25);
+        let sheen = smoothstep(0.55, 0.95, abs(wallRate)) * smoothstep(0.1, 0.8, sweep);
+        let leading = 0.35 + 0.65 * pow(1.0 - max(dot(n, -rd), 0.0), 2.0);
+        let sheenCol = mix(vec3<f32>(0.25, 0.75, 1.30), vec3<f32>(1.35, 0.62, 0.16), smoothstep(-0.12, 0.12, wallRate));
+        neon += sheenCol * sheen * leading * glowIntensity * 0.22;
         // Idea 4 — floor treads: world-up faces darken into worn walkways
         let floorFace = pow(max(n.y, 0.0), 5.0);
         let tread = floorFace * (0.45 + 0.55 * sin(dot(p.xz, vec2<f32>(7.5, 5.2))));
