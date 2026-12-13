@@ -8608,7 +8608,7 @@
       ]
     },
     "gen-cymatic-plasma-mandalas": {
-      "hash": "ee281999ad3f3fb5",
+      "hash": "6e880cf5024a4b91",
       "history": [
         {
           "event": "upgraded",
@@ -8625,6 +8625,14 @@
           "prev_hash": "a43091e254b58f84",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T08:22:03.047Z",
+          "hash": "6e880cf5024a4b91",
+          "prev_hash": "ee281999ad3f3fb5",
+          "commit": "669637585",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-cymatic-plasma-mandalas.md"
         }
       ]
     },
