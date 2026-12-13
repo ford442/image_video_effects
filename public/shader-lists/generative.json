@@ -4820,7 +4820,7 @@
     "tags": [
       "generative"
     ],
-    "description": "Boundary-safe bioluminescent reaction-diffusion with raw A/B simulation feedback, state-derived cyan-violet species color, FFT-bin shimmer, depth-scaled glow, and direct intensity, speed, scale, and mouse-influence controls.",
+    "description": "Boundary-safe bioluminescent reaction-diffusion, three substeps a frame: cyan-violet species drift on a slow ocean current, a regime map sets spots, worms and mazes side by side when no picture is bound (source luminance otherwise), and a predator species sweeps through dense colonies in amber hunting waves before the grazed ground regrows. FFT-band shimmer, depth-scaled glow, and direct intensity, speed, scale, and mouse-influence controls.",
     "workgroup_size": [
       16,
       16,
@@ -4831,11 +4831,42 @@
     "updated": true,
     "id": "gen-bioluminescent-reaction-diffusion",
     "url": "shaders/gen-bioluminescent-reaction-diffusion.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 4,
+        "nodes": [
+          {
+            "id": "step",
+            "entry": "gen-bioluminescent-reaction-diffusion-step",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 3
+          },
+          {
+            "id": "render",
+            "entry": "gen-bioluminescent-reaction-diffusion",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
     "features": [
       "audio-reactive",
       "mouse-driven",
       "simulation",
       "depth-aware",
+      "multi-pass",
+      "graph-runner",
       "upgraded-rgba"
     ],
     "params": [
