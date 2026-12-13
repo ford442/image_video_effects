@@ -3661,7 +3661,7 @@
       "audio-reactive",
       "plasma"
     ],
-    "description": "Render a 3D volume of swirling aurora light and project it onto the 2D video surface, with audio-driven motion and depth-based mapping.",
+    "description": "Render a 3D volume of swirling aurora light and project it onto the 2D video surface, with audio-driven motion and depth-based mapping. Brightness fronts flare up the rays, the steeply leaning folds glow, and stars twinkle through the dark gaps between curtains.",
     "workgroup_size": [
       16,
       16,
@@ -8752,7 +8752,7 @@
       "music",
       "reactive"
     ],
-    "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs).",
+    "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs). A shell prompt types itself along the bottom with a blinking cursor, the glass vignettes and reflects a window, and a hum bar rolls up the screen tearing the scanlines.",
     "workgroup_size": [
       16,
       16,
@@ -10271,7 +10271,7 @@
       "echo",
       "audio-reactive"
     ],
-    "description": "Wind-carved sand ridges with heat mirage distortions and cursor-centered acoustic echo rings.",
+    "description": "Wind-carved sand ridges with heat mirage distortions and cursor-centered acoustic echo rings. Distant dunes roll the skyline, shadows are lit cool by the sky, sand streams off the crests in wind-blown plumes, and the echo rings flare where they cross a crest.",
     "workgroup_size": [
       16,
       16,
