@@ -2612,7 +2612,7 @@
       "audio",
       "music"
     ],
-    "description": "An infinite procedural forest of bioluminescent alien vegetation with swaying mushrooms and atmospheric fog.",
+    "description": "An infinite procedural forest of bioluminescent alien vegetation with swaying mushrooms and atmospheric fog. Root-net veins carry travelling signal pulses out from every foot, and each cap leaves its gill pattern as a pale spore print on the ground.",
     "workgroup_size": [
       16,
       16,
@@ -5717,7 +5717,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "A stellar engine hammering at speed: contra-rotating rings carry hull plating and rivet greeble, the core pulses on the beat, and plasma arcs fire through a psychedelic molten spectrum. The cursor orbits the forge, holding pulls the camera into the furnace, and clicks land hammer strikes that swell the core and blast shock rings outward; the struck heat runs ring to ring and cools through the blackbody colours.",
+    "description": "A stellar engine hammering at speed: contra-rotating rings carry hull plating and rivet greeble, the core pulses on the beat, and plasma arcs fire through a psychedelic molten spectrum. The cursor orbits the forge, holding pulls the camera into the furnace, and clicks land hammer strikes that swell the core and blast shock rings outward; the struck heat runs ring to ring and cools through the blackbody colours. The core is a star, granulated and limb-darkened, with coronal streamers fanning out into the dark.",
     "workgroup_size": [
       16,
       16,
@@ -7331,7 +7331,7 @@
       "raymarching",
       "time-distortion"
     ],
-    "description": "A mind-bending journey through an infinite, self-folding tesseract of crystalline structures where time distortion ripples visualize as chromatic refraction patterns. This shader creates a sensation of navigating a multidimensional clockwork maze built of light, bridging organic growth algorithms with rigid geometric precision. As you fly on, every wall that slides past leaves a fading violet echo of where it stood, and a ghostly chlorite phantom of an older crystal glints inside each facet.",
+    "description": "A mind-bending journey through an infinite, self-folding tesseract of crystalline structures where time distortion ripples visualize as chromatic refraction patterns. This shader creates a sensation of navigating a multidimensional clockwork maze built of light, bridging organic growth algorithms with rigid geometric precision. As you fly on, every wall that slides past leaves a fading violet echo of where it stood, and a ghostly chlorite phantom of an older crystal glints inside each facet. Cleavage edges catch the light, a few negative crystals show through each facet, and a warm thread marks the corridor valley.",
     "workgroup_size": [
       16,
       16,
@@ -7905,7 +7905,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "Large-scale cosmic structure evolving at speed — Zel'dovich streaming, Voronoi filaments and Apollonian voids, with caustic striation running along each strand. Stellar populations are graded through a psychedelic spectrum. The cursor opens a void well that drags the web toward it, holding collapses structure into the well, and clicks send density shocks rippling through the filaments. Where strands meet, shock-heated cluster gas glows blue at the nodes of the web, and parcels of gas stream along the filaments into them.",
+    "description": "Large-scale cosmic structure evolving at speed — Zel'dovich streaming, Voronoi filaments and Apollonian voids, with caustic striation running along each strand. Stellar populations are graded through a psychedelic spectrum. The cursor opens a void well that drags the web toward it, holding collapses structure into the well, and clicks send density shocks rippling through the filaments. Where strands meet, shock-heated cluster gas glows blue at the nodes of the web, and parcels of gas stream along the filaments into them. Strands shade blue where their gas streams toward you and red where it recedes, flipping at each node, and the voids hold a finer, fainter web.",
     "workgroup_size": [
       16,
       16,
@@ -9997,6 +9997,66 @@
       "upgraded-rgba"
     ],
     "feedbackPacking": "A/C = final ACES display RGBA; exact dragon-curve persistence history"
+  },
+  {
+    "id": "gen-drop-hit-kit",
+    "name": "Drop Hit Kit",
+    "url": "shaders/gen-drop-hit-kit.wgsl",
+    "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail.",
+    "tags": [
+      "drop",
+      "impact",
+      "audio",
+      "laser",
+      "hybrid",
+      "generative",
+      "one-shot"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "hitDecay",
+        "name": "Hit Decay",
+        "default": 0.26,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "clipLength",
+        "name": "Clip Length",
+        "default": 0.44,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "kitFocus",
+        "name": "Kit Focus",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "impact",
+        "name": "Impact",
+        "default": 0.85,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "category": "generative"
   },
   {
     "name": "Dynamic Tessellation (Ornate Fractal Tiles)",
@@ -16571,7 +16631,7 @@
       "audio",
       "music"
     ],
-    "description": "A 4D maze visualization with neon aesthetics and evolving geometry. Use mouse to orbit the hyper-structure. Walls swell and thin along the fourth dimension, cul-de-sac chambers warm where the gyroid gradient vanishes, and crevices darken.",
+    "description": "A 4D maze visualization with neon aesthetics and evolving geometry. Use mouse to orbit the hyper-structure. Walls swell and thin along the fourth dimension, cul-de-sac chambers warm where the gyroid gradient vanishes, crevices darken, vein cells wear hot tube-glass rims, and walls closing over the slice glow amber while walls opening away glow ice.",
     "workgroup_size": [
       16,
       16,
@@ -18754,6 +18814,124 @@
         "mapping": "zoom_params.w"
       }
     ]
+  },
+  {
+    "id": "gen-laser-harp-haze",
+    "name": "Laser Harp Haze",
+    "url": "shaders/gen-laser-harp-haze.wgsl",
+    "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string.",
+    "tags": [
+      "laser",
+      "harp",
+      "haze",
+      "music",
+      "hybrid",
+      "weeks-on-fire"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "strings",
+        "name": "Strings",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "haze",
+        "name": "Haze",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "strum",
+        "name": "Strum",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-laser-snake-edge-crawl",
+    "name": "Laser Snake Edge Crawl",
+    "url": "shaders/gen-laser-snake-edge-crawl.wgsl",
+    "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
+    "tags": [
+      "weeks-on-fire",
+      "laser",
+      "neon",
+      "edges",
+      "snakes",
+      "hybrid",
+      "generative"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "snakeSpeed",
+        "name": "Snake Speed",
+        "default": 1,
+        "min": 0.2,
+        "max": 3,
+        "step": 0.05,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "snakeDensity",
+        "name": "Snake Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "spillBeams",
+        "name": "Spill & Beams",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "step": 0.05,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceGuard",
+        "name": "Face Guard (0 = off)",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "category": "generative"
   },
   {
     "name": "Lenia 2.0 - Multi-Species",
@@ -32803,6 +32981,307 @@
       }
     ],
     "updated": true,
+    "category": "generative"
+  },
+  {
+    "id": "gen-wof-black-lace-veil",
+    "name": "Black Lace Veil",
+    "url": "shaders/gen-wof-black-lace-veil.wgsl",
+    "description": "Weeks on Fire hybrid for cast footage. A sheer black lace veil hangs over the picture from the top of the frame: fine hexagonal tulle, rows of rosettes with eyelet centres and jet beads, scroll vines between them, and a scalloped hem with a corded border and picot loops. It sways and pleats, casts a faint lace shadow on the footage behind it, and its threads catch porch amber on the left and laser cyan on the right; the beads glint with the treble. Each ten-second segment a gust runs down the veil and lifts the hem, and a click sends one at once. Length sets where the hem falls, and holding the pointer brushes the lace aside. Face Radius, default off, cuts the veil away over a hand-placed ellipse with a lace trim around the opening, so a face stays exactly as filmed: while it is on, hold the pointer to park the ellipse. With no picture bound, the veil hangs over a stand-in portrait.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "lace",
+      "veil",
+      "fabric",
+      "gothic",
+      "portrait",
+      "cinematic",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "lace",
+        "name": "Lace",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "length",
+        "name": "Length",
+        "default": 0.75,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "billow",
+        "name": "Billow",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-deadpan-pizza-freeze",
+    "name": "Deadpan Pizza Freeze",
+    "url": "shaders/gen-wof-deadpan-pizza-freeze.wgsl",
+    "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it.",
+    "tags": [
+      "freeze",
+      "portrait",
+      "pizza",
+      "hold",
+      "hybrid",
+      "weeks-on-fire"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "hold",
+        "name": "Hold",
+        "default": 0.85,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "spectacle",
+        "name": "Spectacle",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "decay",
+        "name": "Decay",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-porchlight-laser-duel",
+    "name": "Porchlight Laser Duel",
+    "url": "shaders/gen-wof-porchlight-laser-duel.wgsl",
+    "description": "Weeks on Fire hybrid for cast footage. A warm porch lamp in the upper left and a cyan laser rig on the right fight over the frame. A ragged front splits it: the porch side is relit in tungsten amber with god rays raking through the picture, the yard side turns cyan under a fan of hazy beams that splash against the front, and the seam where they meet crackles white and magenta. Each ten-second segment the porch swells, then the lasers fire a volley that shoves the front back and makes the lamp stutter; a click or a heavy bass fires it at once. Balance sets who holds the frame, and holding the pointer drags the front. Face Radius, default off, keeps a hand-placed ellipse untouched so a face stays still: while it is on, hold the pointer to park the ellipse. With no picture bound, the duel plays over a night backyard with a porch, a fence and a black cat.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "laser",
+      "neon",
+      "porch-light",
+      "relight",
+      "god-rays",
+      "cinematic",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "balance",
+        "name": "Balance",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "lasers",
+        "name": "Lasers",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "porchlight",
+        "name": "Porchlight",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-silhouette-laser-cage",
+    "name": "WoF Silhouette Laser Cage",
+    "url": "shaders/gen-wof-silhouette-laser-cage-seed.wgsl",
+    "description": "A red laser cage stands around the cast. A jump flood finds the distance from every pixel to the edge of each silhouette (near depth, or dark shapes when there is no depth map), and laser rings and spokes follow that outline at a distance. Over each ten-second segment the cage builds, then snaps shut on the drop and flashes white-hot along the outline; a click or a heavy bass hit snaps it at once, and Decay sets how fast it springs open again. Face Radius, default off, keeps the lasers off a face; hold the pointer to move it. With no picture bound, two dancers sway on a warm stage.",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 11,
+        "nodes": [
+          {
+            "id": "seed",
+            "entry": "gen-wof-silhouette-laser-cage-seed",
+            "reads": [],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "flood",
+            "entry": "gen-wof-silhouette-laser-cage-flood",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 9
+          },
+          {
+            "id": "render",
+            "entry": "gen-wof-silhouette-laser-cage",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
+    "tags": [
+      "laser",
+      "cage",
+      "silhouette",
+      "jump-flood",
+      "distance-field",
+      "hybrid",
+      "weeks-on-fire"
+    ],
+    "features": [
+      "multi-pass",
+      "graph-runner",
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "cage",
+        "name": "Cage",
+        "default": 0.8,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "threshold",
+        "name": "Threshold",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "decay",
+        "name": "Decay",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
     "category": "generative"
   },
   {
