@@ -12020,7 +12020,7 @@
       ]
     },
     "gen-navier-stokes-ink": {
-      "hash": "c8405823f5642d4a",
+      "hash": "e1a7b0ee1fd6fb64",
       "history": [
         {
           "event": "upgraded",
@@ -12029,6 +12029,14 @@
           "prev_hash": "75668d4056237b98",
           "commit": "327946b4",
           "note": "2026-10-17 cursor batch-03 — docs/agents/swarm-outputs/cursor-2026-10-17-batch-03/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:53:07.365Z",
+          "hash": "e1a7b0ee1fd6fb64",
+          "prev_hash": "c8405823f5642d4a",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 fluid trio re-upgrade (opus) — advect -> Jacobi x12 (solid walls) -> project; bass drip feeder, pressure caustics, backlit tank; rescues: ink half-life <1s, sinking was rising (y), pointer/click y, off-canvas camera swing, inert extraBuffer bass"
         }
       ]
     },
