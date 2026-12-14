@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-17
-//  Ideas: logic bus photon energy packets; hexagonal quantum containment cage; depth parallax moiré fringe interference; corner-cube retroreflector bevels; bus-junction standing-wave nodes; inner-core Bragg memory-page strata; Pepper's-ghost beamsplitter parallax double-reflection
+//  Upgraded: 2026-12-14
+//  Ideas: logic bus photon energy packets; hexagonal quantum containment cage; depth parallax moiré fringe interference; corner-cube retroreflector bevels; bus-junction standing-wave nodes; inner-core Bragg memory-page strata; Pepper's-ghost beamsplitter parallax double-reflection; parity-bit status LEDs on cell corners; address tick marks along the cage wire
 //  A packing: linear HDR display RGBA history (ACES on writeTexture)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -76,9 +76,9 @@ fn volumetricInterference(p: vec3<f32>, viewDir: vec3<f32>, time: f32) -> vec3<f
     return vec3<f32>(intR, intG, intB);
 }
 
-// 60Hz flicker
+// Plate shimmer. Was sin(time * 377), a ~60 Hz full-frame alpha strobe.
 fn projectionFlicker(time: f32) -> f32 {
-    return 0.9 + 0.1 * sin(time * 377.0);
+    return 0.92 + 0.08 * sin(time * 2.4);
 }
 
 // Holographic scanlines for generative
@@ -132,7 +132,8 @@ fn map(p: vec3<f32>) -> MapResult {
     // Active Data Pulse logic
     let time = u.config.x;
     let pulse_rate = u.zoom_params.z;
-    let pulse_val = sin(cell_id.x * 12.3 + cell_id.y * 45.6 + cell_id.z * 78.9 + time * pulse_rate * 5.0);
+    // Default pulse rate 1 keeps time * 5. The slider is a phase, not a rate.
+    let pulse_val = sin(cell_id.x * 12.3 + cell_id.y * 45.6 + cell_id.z * 78.9 + time * 5.0 + (pulse_rate - 1.0) * 3.0);
 
     var node_res = MapResult(max(box_d, -sdBox(q, vec3<f32>(0.4))), 1.0);
     if (pulse_val > 0.8) {
@@ -193,15 +194,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var uv = (vec2<f32>(global_id.xy) - 0.5 * resolution) / resolution.y;
 
     // Smooth scan packets replace frame-hash jumps with continuous motion.
-    let glitchBand = pow(0.5 + 0.5 * sin(uv.y * 110.0 - time * (7.0 + travel_speed * 3.0)), 18.0);
+    // Default travel speed 2 keeps the historical rates (band time*13, packets time*0.51).
+    let glitchBand = pow(0.5 + 0.5 * sin(uv.y * 110.0 - (time * 13.0 + (travel_speed - 2.0) * 1.6)), 18.0);
     uv.x += sin(uv.y * 37.0 + time * 3.0) * 0.055 * glitch_intensity * glitchBand;
 
-    let packetPhase = fract(uv.y * (4.0 + u.zoom_params.x * 2.0) - time * (0.35 + travel_speed * 0.08));
+    let packetPhase = fract(uv.y * (4.0 + u.zoom_params.x * 2.0) - (time * 0.51 + (travel_speed - 2.0) * 0.12));
     let midPacket = pow(1.0 - abs(packetPhase * 2.0 - 1.0), 10.0) * mids;
     uv += vec2<f32>(sin(time * 2.2 + uv.y * 19.0), cos(time * 1.7 + uv.x * 13.0)) * midPacket * 0.025;
 
     // Camera setup
-    let cam_z = time * travel_speed * 2.0;
+    let cam_z = time * 4.0 + (travel_speed - 2.0) * 1.8;
 
     // Mouse interaction for look around
     let mouse = u.zoom_config.yz;
@@ -231,6 +233,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     var col = vec3<f32>(0.0);
     var glow = vec3<f32>(0.0);
+    var parityLed = 0.0;
+    var parityTint = vec3<f32>(0.15, 1.0, 0.45);
+    var addressTick = 0.0;
     
     // ═══════════════════════════════════════════════════════════════
     // Volumetric Interference Raymarching
@@ -257,7 +262,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 glow += vec3<f32>(1.0, 0.2, 0.5) * (0.02 / g_dist) * (1.0 + interference.r) * glowBoost;
             } else if (res.mat_id == 3.0) {
                 // ─── Native Idea 1: Logic bus photon energy packets ───
-                let packetSpeed = time * (4.0 + travel_speed * 2.0) * pulse_rate;
+                // Default travel 2 and pulse 1 keep time * 8.
+                let packetSpeed = time * 8.0 + (travel_speed - 2.0) * 1.5 + (pulse_rate - 1.0) * 2.4;
                 let photonZ = pow(max(0.5 + 0.5 * sin(p.z * 3.0 - packetSpeed), 0.0), 16.0);
                 let photonX = pow(max(0.5 + 0.5 * sin(p.x * 3.0 + packetSpeed * 0.8), 0.0), 16.0);
                 let photonPulse = (photonZ + photonX) * (1.2 + bass * 1.5);
@@ -291,7 +297,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let cornerSum = abs(q_cell.x) + abs(q_cell.y) + abs(q_cell.z);
             let bevelMask = smoothstep(1.32, 1.52, cornerSum) * smoothstep(1.78, 1.56, cornerSum);
             let retroAlign = pow(max(dot(n, -rd), 0.0), 5.0);
-            let cellPulse = 0.5 + 0.5 * sin(cell_id_hit.x * 12.3 + cell_id_hit.y * 45.6 + cell_id_hit.z * 78.9 + time * pulse_rate * 5.0);
+            let cellPulse = 0.5 + 0.5 * sin(cell_id_hit.x * 12.3 + cell_id_hit.y * 45.6 + cell_id_hit.z * 78.9 + time * 5.0 + (pulse_rate - 1.0) * 3.0);
             let retroFlash = vec3<f32>(0.35, 1.0, 0.9) * bevelMask * retroAlign * (0.8 + cellPulse * 1.4 + treble * 0.8);
 
             // ─── Idea 5 (surface): Bus-junction port ring at cube Entry ───
@@ -300,7 +306,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
             // ─── Idea 6: Inner-core Bragg memory-page strata ───
             let braggLamella = pow(0.5 + 0.5 * sin(q_cell.z * 48.0 + cellPulse * 6.28318), 4.0);
-            let braggPhase = dot(n, -rd) * 8.0 + q_cell.y * 14.0 + time * pulse_rate * 2.0;
+            let braggPhase = dot(n, -rd) * 8.0 + q_cell.y * 14.0 + time * 2.0 + (pulse_rate - 1.0) * 1.4;
             let braggStrata = (0.5 + 0.5 * cos(braggPhase + vec3<f32>(0.0, 2.094, 4.188))) * braggLamella * (0.85 + mids * 0.9);
 
             if (res.mat_id == 1.0) {
@@ -331,6 +337,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Depth fade (fog)
     let fog = 1.0 - exp(-t * t * 0.002);
     col = mix(col, vec3<f32>(0.0, 0.02, 0.05), fog);
+
+    // Parity LEDs and address ticks on the plate. The camera sits inside a
+    // cell and the flight smears world-space hits, so the marks are pinned
+    // to the hologram's own screen lattice (same place the moiré lives).
+    let plate = uv * vec2<f32>(4.0 + u.zoom_params.x, 3.0 + u.zoom_params.x);
+    let plateCell = floor(plate);
+    let plateQ = fract(plate) - vec2<f32>(0.5);
+    let parityOdd = step(0.25, fract((plateCell.x + plateCell.y) * 0.5));
+    parityTint = mix(vec3<f32>(0.05, 0.82, 0.28), vec3<f32>(0.92, 0.12, 0.38), parityOdd);
+    parityLed = exp(-length(plateQ - vec2<f32>(0.28, 0.28)) * 8.0);
+    addressTick = smoothstep(0.14, 0.02, abs(fract(plate.y * 2.0 + (u.zoom_params.z - 1.0) * 0.45) - 0.5)) * smoothstep(0.42, 0.12, abs(plateQ.x));
+    col = mix(col, parityTint, parityLed * 0.88);
+    col = mix(col, col * 0.18, addressTick * 0.85);
 
     // Chromatic aberration / scanline post-process
     if (glitch_intensity > 0.0) {
