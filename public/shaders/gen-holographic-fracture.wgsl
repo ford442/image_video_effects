@@ -3,11 +3,12 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
+//  Upgraded: 2026-10-17, 2026-12-14
 //  Ideas: spring-eased mouse crack origin driving a radial SDF fracture
 //         network; click-triggered expanding crack fronts with trailing
-//         spokes; per-crack iridescence phase keyed to FFT bins 1-8;
-//         Wallner stress-wave hackle arcs; birefringent photoelastic isochromatic fringes
+//         spokes; per-crack iridescence phase keyed to bass, mids, and treble;
+//         Wallner stress-wave hackle arcs; birefringent photoelastic isochromatic fringes;
+//         mirror zone at each crack origin; stationary arrest marks
 //  A packing: ACES display RGBA (hue-preserving clamp before tonemap;
 //             alpha = fracture/edge/front coverage; matches exact C read)
 //
@@ -120,7 +121,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fractureCount = mix(3.0, 12.0, clamp(u.zoom_params.x, 0.0, 1.0));
     let iridescenceAmt = clamp(u.zoom_params.y, 0.0, 1.0);
     let crackWidth = mix(0.002, 0.02, clamp(u.zoom_params.z, 0.0, 1.0));
-    let pulseSpeed = mix(0.2, 1.5, clamp(u.zoom_params.w, 0.0, 1.0));
+    let pulseParam = clamp(u.zoom_params.w, 0.0, 1.0);
+    // Default 0.35 is mix(0.2, 1.5, 0.35) = 0.655. The slider offsets phase; it does not scale the clock.
+    let pulseMapped = mix(0.2, 1.5, pulseParam);
+    let pulseTime = time * 0.655 + (pulseParam - 0.35) * 2.4;
 
     // Mouse crack origin (FIX: read .yz, not .xy — x is time)
     let rawMouse = (u.zoom_config.yz - 0.5) * vec2<f32>(aspect, 1.0);
@@ -168,7 +172,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let fi = f32(i);
             let baseAngle = fi / fractureCount * 6.28318;
             let angle = baseAngle + polar.y;
-            let wave = sin(angle * 3.0 + polar.x * 12.0 + time * pulseSpeed) * 0.03;
+            let wave = sin(angle * 3.0 + polar.x * 12.0 + pulseTime) * 0.03;
             let r = polar.x + wave + substrate * 0.05;
 
             let a = center + vec2<f32>(cos(baseAngle), sin(baseAngle)) * 0.02;
@@ -178,9 +182,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let line = (1.0 - smoothstep(0.0, w, d)) * pointerGain;
             if (line > crackIntensity) {
                 crackIntensity = line;
-                // Per-crack iridescence phase from audio FFT bins 1..8,
-                // so each crack index shimmers to its own band.
-                domPhase = plasmaBuffer[1u + (u32(i) % 8u)].x;
+                // Per-crack iridescence phase from bass, mids, or treble.
+                // plasmaBuffer[1..] is never uploaded.
+                let band = i % 3;
+                domPhase = select(select(treble, mids, band == 1), bass, band == 0);
             }
             minDist = min(minDist, d);
         }
@@ -197,7 +202,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (age < 0.0 || age > 4.0) { continue; }
         let rc = (rp.xy - 0.5) * vec2<f32>(aspect, 1.0);
         let fade = exp(-age * 1.4);
-        let radius = age * (0.2 + pulseSpeed * 0.3);
+        let radius = age * (0.2 + pulseMapped * 0.3);
         let dr = length(p - rc);
         // expanding ring front where the fracture is actively propagating
         let ring = abs(dr - radius);
@@ -228,19 +233,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let edgeGlow = glow(edgeDist, crackWidth * 3.0, 0.5) * (0.3 + treble * 0.5);
 
     // Pulse along cracks
-    let pulse = 0.5 + 0.5 * sin(time * pulseSpeed * 3.0 + distToCenter * 10.0);
+    let pulse = 0.5 + 0.5 * sin(pulseTime * 3.0 + distToCenter * 10.0);
     let crackGlow = glow(minDist, crackWidth * 4.0, 1.0 + pulse * 0.7) * (0.4 + bass * 0.6);
 
     // ─── Idea 4: Wallner stress-wave hackle arcs ───
     // Sonic waves crossing advancing radial cracks leave bowed hyperbolic hackle ripples inside each shard
     let sectorBow = sqrt(max(minDist, 0.0) * 14.0);
-    let hacklePhase = distToCenter * (42.0 + fractureCount * 2.5) - sectorBow * 9.5 - time * pulseSpeed * 1.4;
-    let wallnerArcs = pow(0.5 + 0.5 * cos(hacklePhase), 6.0) * exp(-minDist * 16.0) * (1.0 - crackIntensity);
+    let hacklePhase = distToCenter * (42.0 + fractureCount * 2.5) - sectorBow * 9.5 - pulseTime * 1.4;
+    // Mirror zone — the origin of each crack is smooth; hackle starts outside it.
+    let originDist = min(distToCenter, length(p - mouse));
+    let mirrorZone = exp(-originDist * originDist * 48.0);
+    let wallnerArcs = pow(0.5 + 0.5 * cos(hacklePhase), 6.0) * exp(-minDist * 16.0) * (1.0 - crackIntensity) * (1.0 - mirrorZone);
+    // Arrest marks — stationary ribs where the crack paused. Not the traveling Wallner arcs.
+    let arrest = pow(0.5 + 0.5 * cos(distToCenter * 32.0), 14.0) * exp(-minDist * 16.0) * (1.0 - mirrorZone);
 
     // ─── Idea 5: Birefringent photoelastic isochromatic fringes ───
     // Mechanical stress concentrates near crack walls and Voronoi shard intersections, retarding polarized light
     let stressField = 1.0 / (minDist * 38.0 + 0.28) + 0.45 / (edgeDist * 28.0 + 0.35);
-    let retardPhase = stressField * (1.8 + iridescenceAmt * 3.2) + domPhase * 3.14159 - time * pulseSpeed * 0.6;
+    let retardPhase = stressField * (1.8 + iridescenceAmt * 3.2) + domPhase * 3.14159 - pulseTime * 0.6;
     let isochromatic = iridescence(retardPhase * 0.35, iridShift + 1.047)
                      * (0.5 + 0.5 * sin(retardPhase * 2.0))
                      * exp(-minDist * 11.0)
@@ -252,6 +262,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += shardColor * iridescenceAmt * 0.2;
     col += isochromatic * (0.55 + mids * 0.35);
     col += mix(vec3<f32>(0.65, 0.88, 1.0), shardColor, 0.45) * wallnerArcs * (0.28 + treble * 0.32);
+    col += vec3<f32>(0.78, 0.9, 1.0) * mirrorZone * (0.42 + bass * 0.15);
+    col += vec3<f32>(0.62, 0.84, 1.0) * arrest * (0.55 + treble * 0.2);
     col += vec3<f32>(0.7, 0.9, 1.0) * crackGlow;
     col += shardColor * edgeGlow * iridescenceAmt;
     col += vec3<f32>(1.0, 0.9, 0.7) * crackIntensity * (0.6 + treble);
