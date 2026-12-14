@@ -11,7 +11,7 @@
     "music",
     "reactive"
   ],
-  "description": "A stylized 2D dipole-field visualization with analytic field-line families, rapidly advected charged-particle streaks, a mouse-positioned auxiliary source, and audio-reactive auroral trails.",
+  "description": "A stylized 2D dipole-field visualization with analytic field-line families, rapidly advected charged-particle streaks, a mouse-positioned auxiliary source, and audio-reactive auroral trails. Tearing-mode islands bead the current sheet, and each dipole carries a short moment barb.",
   "workgroup_size": [
     16,
     16,

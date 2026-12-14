@@ -11,7 +11,7 @@
     "gliders",
     "spaceships"
   ],
-  "description": "Conway's Game of Life cellular automaton rendered with glowing neon cell states on a coarse grid. Rules morph between Classic, Day & Night, and HighLife over time. Bass triggers random cell births, mouse draws live cells, and depth controls grid density. Features temporal persistence for death fade trails and chromatic aberration on state-change events.",
+  "description": "Conway's Game of Life cellular automaton rendered with glowing neon cell states on a coarse grid. Rules morph between Classic, Day & Night, and HighLife over time. Bass triggers random cell births, mouse draws live cells, and depth controls grid density. Live cells share orthogonal bonds, and a long-lived death leaves brown ash. Features temporal persistence for death fade trails and chromatic aberration on state-change events.",
   "workgroup_size": [
     16,
     16,

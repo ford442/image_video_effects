@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: multi-state-ca, evolving-rules, audio-mutation, mouse-nutrient, tapestry-weave, depth-pattern, temporal-texture, organic-evolution, semantic-alpha, temporal, chromatic, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-25
-//  Ideas: kill-rate contour banding on the growth front; slow-rotating diffusion-anisotropy striping; spot nucleus; substrate halo; weft threads; apoptosis pits; replenishment wash; stoichiometric rim
+//  Upgraded: 2026-12-14
+//  Ideas: kill-rate contour banding on the growth front; slow-rotating diffusion-anisotropy striping; spot nucleus; substrate halo; weft threads; apoptosis pits; replenishment wash; stoichiometric rim; mitotic furrow between nuclei; mordant grains in the hot reaction
 //  A packing: raw sim (nextA, nextB, 0, 1)
 //  By: Grok (deep visual/audio flourish — seasonal plasma color climate, stronger mouse nutrient injector, semantic alpha from chemical energy + glow, richer final glaze)
 // ═══════════════════════════════════════════════════════════════════
@@ -26,7 +26,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let uv = vec2<f32>(f32(coord.x) / f32(res.x), f32(coord.y) / f32(res.y));
-    let frame = i32(u.config.x * 60.0);
 
     var sumA = 0.0;
     var sumB = 0.0;
@@ -107,8 +106,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
 
-    // Initial state
-    if (frame < 5) {
+    // Seed when this texel has never held chemistry. A time window (frame < 5)
+    // misses every proof frame, and misses a shader opened after startup.
+    let histEmpty = step(currentCenter.x + currentCenter.y, 1.0e-4);
+    if (histEmpty > 0.5) {
         nextA = 1.0;
         nextB = select(0.0, 1.0, fract(sin(dot(uv, vec2<f32>(12.9898, 78.233))) * 43758.5453) > 0.99);
     }
@@ -169,6 +170,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea: stoichiometric rim — the reaction peaks off the nucleus ──
     let stoich = smoothstep(0.004, 0.03, reaction) * (1.0 - nucleus);
     outColor = outColor + vec3<f32>(1.0, 0.50, 0.22) * stoich * 0.45;
+
+    // Mitotic furrow: B is a local minimum between two nuclei.
+    let furrow = smoothstep(0.015, 0.07, sumB) * smoothstep(0.2, 0.55, nextB) * (1.0 - nucleus);
+    outColor = mix(outColor, outColor * 0.2, clamp(furrow, 0.0, 1.0));
+    // Mordant grains: stable specks, only where the reaction is hot.
+    let grain = fract(sin(dot(floor(vec2<f32>(coord) * 0.5), vec2<f32>(127.1, 311.7))) * 43758.5453);
+    let mordant = smoothstep(0.42, 0.7, grain) * stoich;
+    outColor = outColor + vec3<f32>(0.95, 0.97, 1.0) * mordant * 0.85;
 
     // Semantic alpha: chemical concentration + audio "glow" gives transparent background areas
     let semantic_alpha = clamp(0.35 + energy * 0.7 + mids * 0.15, 0.25, 1.0);
