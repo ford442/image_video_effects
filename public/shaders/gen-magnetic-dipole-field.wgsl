@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-18
-//  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null
+//  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14
+//  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null; plasmasphere; equatorial ring current
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -80,10 +80,10 @@ fn dipoleB(r: vec2<f32>, moment: f32) -> vec2<f32> {
 // perpendicular to B with gyroradius ∝ v⊥/|B| (tight near the poles) and
 // cyclotron frequency ∝ |B|. Returns xy = position, z = brightness gate.
 fn gyroMirrorParticle(dipole: vec2<f32>, moment: f32, time: f32, rate: f32, lineL: f32,
-                      h1: f32, pitch: f32, charge: f32, side: f32, lossFrac: f32) -> vec3<f32> {
+                      h1: f32, pitch: f32, charge: f32, side: f32, lossFrac: f32, phaseOff: f32) -> vec3<f32> {
   let psiFoot = asin(sqrt(clamp(PLANET_R / lineL, 0.0, 0.999)));
   let inLossCone = pitch < lossFrac;
-  let phase = h1 + time * rate;
+  let phase = h1 + time * rate + phaseOff;
 
   // Trapped: harmonic bounce between conjugate mirror points
   let psiMirror = mix(psiFoot + 0.12, HALF_PI - 0.1, clamp((pitch - lossFrac) / max(1.0 - lossFrac, 0.001), 0.0, 1.0));
@@ -200,7 +200,9 @@ fn sampleField(uv: vec2<f32>, time: f32, p1: f32, p2: f32, p3: f32, p4: f32, dip
     // ── FAST MOTION: analytic closed-form guiding-centre motion along dipole
     // shells (r = L·sin²ψ) — pure function of time, frame-rate independent —
     // now with gyro-helix + mirror bounce (IDEA 1).
-    let speed_scale = (0.4 + p2 * 3.5) * (1.0 + bass * 0.4);
+      // Default Particle Speed 0.35 is 0.4 + 0.35 * 3.5 = 1.625. Slider and bass offset phase.
+      let speed_scale = 1.625;
+      let speedPhase = (p2 - 0.35) * 1.6 + bass * 0.8;
     let num_particles = min(i32(4.0 + p1 * 10.0), MAX_PARTICLES);
     for (var i = 0; i < num_particles; i++) {
       let seed = f32(i) * 157.0;
@@ -212,7 +214,7 @@ fn sampleField(uv: vec2<f32>, time: f32, p1: f32, p2: f32, p3: f32, p4: f32, dip
       let side = select(-1.0, 1.0, h3 > 0.5);
       let charge = select(-1.0, 1.0, h4 > 0.35);           // ions vs electrons gyrate oppositely
       let q = gyroMirrorParticle(dipole, dipole_moment, time, (0.08 + h3 * 0.22) * speed_scale * 0.5,
-                                 line_L, h1, fract(h4 * 3.7 + h2), charge, side, lossFrac);
+                                 line_L, h1, fract(h4 * 3.7 + h2), charge, side, lossFrac, speedPhase);
       let d = uv - q.xy;
       particle_glow += exp(-dot(d, d) * 500.0) * 0.35 * q.z;
     }
@@ -227,7 +229,7 @@ fn sampleField(uv: vec2<f32>, time: f32, p1: f32, p2: f32, p3: f32, p4: f32, dip
       let line_L = 0.06 + h2 * 0.16;
       let side = select(-1.0, 1.0, h3 > 0.5);
       let q = gyroMirrorParticle(dipole, dipole_moment, time, (0.35 + h3 * 0.6) * speed_scale * 0.5,
-                                 line_L, h1, fract(h2 * 5.3 + h3), 1.0, side, lossFrac);
+                                 line_L, h1, fract(h2 * 5.3 + h3), 1.0, side, lossFrac, speedPhase);
       let d = uv - q.xy;
       particle_glow += exp(-dot(d, d) * 700.0) * 0.28 * (1.0 + bass * 0.5) * q.z;
     }
@@ -285,7 +287,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lossFrac = clamp(0.12 + bass * 0.2 + substorm * 0.25, 0.0, 0.7);
 
   // Branchless dipole selection (mouse when pressed, slow auto-drift otherwise)
-  let auto_dipole = vec2<f32>(0.0, sin(time * p2 * 0.15) * 0.1);
+  let auto_dipole = vec2<f32>(0.0, sin(time * 0.0525 + (p2 - 0.35) * 1.2) * 0.1);
   let mouse_dipole = (mouse * resolution - resolution * 0.5) / minRes;  // same centred space as uv
   let dipole = select(auto_dipole, mouse_dipole, mouseDown);
 
@@ -299,7 +301,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var color = gResult.rgb;
 
   // Ghost dipole orbiting for topological complexity — cheap variant, no particle loops
-  let ghost_angle = time * p2 * 0.4 + bass * 3.0;
+  let ghost_angle = time * 0.14 + (p2 - 0.35) * 2.0 + bass * 1.2;
   let ghost_dipole = dipole + vec2<f32>(cos(ghost_angle), sin(ghost_angle)) * 0.12;
   let ghostResult = sampleField(uv, time, p1 * 0.4, p2, p3, p4 + 0.3, ghost_dipole, bass, 0.0, 0.0, false);
   color += ghostResult.rgb * 0.12 * (1.0 + bass * 0.6);
@@ -325,11 +327,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += vec3<f32>(0.3, 0.5, 0.8) * (bass * 0.12 + treble * 0.3) * storm * min(field_intensity * 0.1, 1.0);
 
   // Aurora-like background glow
-  let aurora = sin(uv.x * 3.0 + time * p2 * 0.6) * exp(-abs(uv.y) * 2.0);
+  let aurora = sin(uv.x * 3.0 + time * 0.21 + (p2 - 0.35) * 1.5) * exp(-abs(uv.y) * 2.0);
   color += vec3<f32>(0.1, 0.4, 0.3) * aurora * 0.05 * (1.0 + bass);
 
   // Subtle pulsing (time-warped, frame-rate independent)
-  color *= 1.0 + sin(time * (1.2 + p2 * 2.0)) * 0.07;
+  color *= 1.0 + sin(time * 1.9 + (p2 - 0.35) * 2.5) * 0.07;
 
   // Depth-based intensity falloff + bass modulation
   color *= 0.5 + 0.5 * depth;
@@ -367,6 +369,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Radiation belts + magnetopause (after feedback so they never smear)
   let belts = vanAllenBelts(r, time, dipole_moment, bass, substorm);
   color += belts.rgb * planetMask * (0.8 + mids * 0.3);
+
+  // Plasmasphere — cold plasma inside the inner belt, hugging the planet.
+  let spEq = clamp(abs(r.x) / max(rp, 0.0001), 0.0, 1.0);
+  let lPix = rp / max(spEq * spEq, 0.0005);
+  let plasmasphere = smoothstep(0.1, 0.04, lPix) * smoothstep(PLANET_R * 1.2, PLANET_R * 2.1, rp);
+  color += vec3<f32>(0.15, 0.62, 0.72) * plasmasphere * 0.55 * planetMask;
+  // Ring current — a thin equatorial current just outside the surface, seen in cross-section.
+  let ringR = 0.072 + 0.008 * dipole_moment;
+  let ringCurrent = exp(-r.y * r.y * 1400.0) * exp(-abs(abs(r.x) - ringR) * 55.0);
+  color += vec3<f32>(1.0, 0.62, 0.22) * ringCurrent * 1.15 * planetMask;
   let mpause = magnetopause(r, time, dipole_moment, bass, substorm);
   color += (vec3<f32>(0.75, 0.6, 1.0) * mpause.x + vec3<f32>(0.4, 0.7, 1.0) * mpause.y) * 0.7;
 

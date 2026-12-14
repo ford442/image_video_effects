@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: Gravity drainage with Marangoni marginal-regeneration plumes and Newton black film; Culick rupture holes with Rayleigh-Plateau rim beading on click; Bonnet-rotated asymptotic geodesic surfactant web; multi-bounce Airy finesse interference & projected fold caustics
+//  Upgraded: 2026-10-17, 2026-12-14
+//  Ideas: Gravity drainage with Marangoni marginal-regeneration plumes and Newton black film; Culick rupture holes with Rayleigh-Plateau rim beading on click; Bonnet-rotated asymptotic geodesic surfactant web; multi-bounce Airy finesse interference & projected fold caustics; boundary wires; Gibbs meniscus
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -174,7 +174,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let vParam = st.y;
 
     // Bonnet morph and Y rotation
-    let bonnet = time * 0.15 * (1.0 + bass * 0.5) + p1 * PI;
+    // Bass offsets the Bonnet angle. It does not scale the clock. Silence stays time * 0.15.
+    let bonnet = time * 0.15 + bass * 0.4 + p1 * PI;
     let rotY = time * 0.1 + p3 * PI;
     let cy = cos(rotY);
     let sy = sin(rotY);
@@ -222,7 +223,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let height = clamp(uv01.y, 0.0, 1.0);             // 0 = top edge, 1 = bottom
     let drainProfile = sqrt(height + 0.015);
     let swirl = sin(uv01.y * 7.0 + time * 0.6 + fbm(uv01 * 3.0, 2) * 4.0) * (0.06 + mids * 0.05);
-    let plumeCoord = vec2<f32>((uv01.x + swirl) * 9.0 * aspect, uv01.y * 2.5 + time * (0.12 + tension * 0.25));
+    // Default Surface Tension 0.5 keeps the plume drift at 0.12 + 0.5 * 0.25 = 0.245.
+    let plumeCoord = vec2<f32>((uv01.x + swirl) * 9.0 * aspect, uv01.y * 2.5 + time * 0.245 + (tension - 0.5) * 0.4);
     let plumeNoise = fbm(plumeCoord, 3);
     let marangoni = smoothstep(0.52, 0.8, plumeNoise) * smoothstep(0.15, 0.85, height) * (0.5 + tension * 0.6);
     // ── Idea 3: Bonnet-rotated asymptotic geodesic surfactant web ──
@@ -235,7 +237,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let asymV = uParam * shb + vParam * chb;
     let asymptoticWeb = pow(0.5 + 0.5 * cos(asymU * 6.0) * cos(asymV * 6.0), 5.0) * (0.35 + tension * 0.45);
 
-    let filmThick = max(0.0, filmBase * mix(0.18, 1.3, drainProfile) - marangoni * 0.22 * filmBase + asymptoticWeb * 0.085);
+    // Gibbs meniscus — the film thickens as it climbs onto the boundary wire.
+    let gibbs = exp(-abs(abs(vParam) - 0.98) * 5.2);
+    let filmThick = max(0.0, filmBase * mix(0.18, 1.3, drainProfile) - marangoni * 0.22 * filmBase + asymptoticWeb * 0.085 + gibbs * 0.42);
     let blackFilm = (1.0 - smoothstep(0.035, 0.11, filmThick)) * (0.85 + treble * 0.15);
 
     // View-dependent thin-film phase
@@ -303,6 +307,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color += vec3<f32>(spec);
     color += sss;
     color += causticColor;
+    // Boundary wires — the two rings a catenoid hangs from, plus the milky border beside them.
+    let wireDist = abs(abs(vParam) - 1.18);
+    let wire = exp(-wireDist * wireDist * 240.0);
+    color += vec3<f32>(0.72, 0.76, 0.82) * wire * (0.9 + p4 * 0.35);
+    color += vec3<f32>(0.92, 0.95, 0.98) * gibbs * 0.28;
 
     // ── Idea 2: Culick rupture holes from click ripples ──
     // A click punctures the film. The hole opens at the Culick speed
