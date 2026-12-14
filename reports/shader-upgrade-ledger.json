@@ -14630,7 +14630,7 @@
       ]
     },
     "gen-von-karman-vortex": {
-      "hash": "ebd9e3cd3164a6d5",
+      "hash": "3331b876639468fe",
       "history": [
         {
           "event": "upgraded",
@@ -14647,6 +14647,14 @@
           "prev_hash": "83d56eda921f31db",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:43:25.505Z",
+          "hash": "3331b876639468fe",
+          "prev_hash": "ebd9e3cd3164a6d5",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 fluid trio re-upgrade (opus) — advect -> Jacobi x16 -> project past a solid cylinder; inflow-label streaklines, Strouhal lock-in heave, signed-vorticity tint; rescues: ACES feedback wash, off-canvas obstacle, pointer y"
         }
       ]
     },
