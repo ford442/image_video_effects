@@ -6599,7 +6599,7 @@
       ]
     },
     "gen-abyssal-chrono-coral": {
-      "hash": "a0abf9e58c7146bf",
+      "hash": "e49bad2a22fca18b",
       "history": [
         {
           "event": "upgraded",
@@ -6608,6 +6608,14 @@
           "prev_hash": "c37b12eafaf49f1f",
           "commit": "7d474177",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:38:13.873Z",
+          "hash": "e49bad2a22fca18b",
+          "prev_hash": "a0abf9e58c7146bf",
+          "commit": "5758c3d",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-chrono-coral.md"
         }
       ]
     },
