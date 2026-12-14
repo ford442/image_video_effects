@@ -12,7 +12,7 @@
     "mouse-driven",
     "temporal"
   ],
-  "description": "Classic stable fluids solver with pressure projection. Velocity advection, force application, divergence estimation, Jacobi pressure solve, gradient subtraction, dye advection, and audio-reactive color mapping.",
+  "description": "Jos Stam's stable fluids run as a real solver: advection and forces, twelve Jacobi pressure iterations every frame, then projection. Plumes roll into mushroom caps and shed vortex pairs; clockwise eddies tint warm and counter-clockwise cool, and the dye is lit as relief by the pressure field. Smooth curl-noise stirring, vorticity confinement, baroclinic jets, MacCormack dye and no-slip walls. Drag to push and dye the fluid; click for a burst.",
   "workgroup_size": [
     16,
     16,
@@ -23,10 +23,51 @@
   "updated": true,
   "id": "gen-stable-fluids-jos-stam",
   "url": "shaders/gen-stable-fluids-jos-stam.wgsl",
+  "multipass": {
+    "graph": {
+      "maxPassesPerFrame": 14,
+      "nodes": [
+        {
+          "id": "advect",
+          "entry": "gen-stable-fluids-jos-stam-advect",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "dataA"
+          ]
+        },
+        {
+          "id": "pressure",
+          "entry": "gen-stable-fluids-jos-stam-pressure",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "dataA"
+          ],
+          "repeat": 12
+        },
+        {
+          "id": "render",
+          "entry": "gen-stable-fluids-jos-stam",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "color",
+            "dataA"
+          ]
+        }
+      ]
+    }
+  },
   "features": [
     "audio-reactive",
     "mouse-driven",
     "upgraded-rgba",
+    "multi-pass",
+    "graph-runner",
     "simulation"
   ],
   "x-meta": {

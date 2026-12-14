@@ -4,9 +4,12 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: cooling ballistic wakes; delayed ember scintillation
-//  Retained: muzzle flash; round/droop habits; aerial perspective; color-changing stars
+//  Upgraded: 2026-12-14 (prev 2026-10-27)
+//  Ideas: river reflection under the display; flash-lit night haze
+//  Retained: muzzle flash; round/droop habits; aerial perspective; color-changing stars;
+//            cooling ballistic wakes; delayed ember scintillation
+//  Rescues: treble glitter twinkles in place instead of re-rolling every frame
+//           (no more salt-like veil); Tempo sets how many shells fly instead of scaling absolute time
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -122,7 +125,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Params
   let energy = mix(0.4, 1.6, u.zoom_params.x);
+  // Rescue: HEAD ran each shell clock at time * tempo, so any move of the Tempo slider threw
+  // every shell to a new point in its life (worse the longer the app had run). The clock now
+  // runs at the default rate and Tempo sets how many shells fly: launches per second still
+  // scale with the slider (about 5 to 14 shells; 9 at the 0.45 default, as before), the last
+  // one fading in so the slider stays smooth.
   let tempo = mix(0.6, 1.7, u.zoom_params.y);
+  let shellCount = 9.0 * tempo / 1.095;
   let density = mix(0.4, 1.35, u.zoom_params.z);
   let colorDrift = u.zoom_params.w;
 
@@ -144,23 +153,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   col += vec3<f32>(0.85, 0.9, 1.0) * stars * 0.85;
 
   // Subtle nebular haze
-  let haze = fbm(uv * 1.8 + vec2<f32>(time * 0.008, time * 0.012), 3) * 0.035;
+  let hazeField = fbm(uv * 1.8 + vec2<f32>(time * 0.008, time * 0.012), 3);
+  let haze = hazeField * 0.035;
   col += vec3<f32>(0.04, 0.03, 0.07) * haze;
+  // Idea 2 — flash-lit night haze: each burst lights the drifting haze around it in its own
+  // colour for a moment, thicker haze glowing more (the smoky gold of a painted nocturne).
+  let hazeLit = smoothstep(0.3, 0.75, hazeField);
+
+  // Idea 1 — river reflection: below the waterline the display shows in still water, as the
+  // fireworks over the Thames do in Whistler's nocturnes. The water reads last frame's sky
+  // mirrored about the waterline, smeared downward and broken by slow ripples.
+  let waterY = -0.36;
+  let inWater = uv.y < waterY;
 
   // ── Firework shells (8 primary + some variation) ──
-  let numShells = 9;
+  let numShells = select(14, 0, inWater);
   let basePeriod = 1.85;
 
   for (var s: i32 = 0; s < numShells; s = s + 1) {
     let si = f32(s);
     let seed = hash1(si * 17.3 + 11.0);
     let seed2 = hash1(si * 29.7 + 7.0);
+    let shellGate = clamp(shellCount - si, 0.0, 1.0);
 
-    // Staggered launch timing
+    // Staggered launch timing (constant rate: 1.095 is the default Tempo)
     let cycle = 7.5 + basePeriod * (0.85 + seed2 * 0.35);
-    let age = fract(time * tempo / cycle + seed) * cycle;
+    let age = fract(time * 1.095 / cycle + seed) * cycle;
 
-    if (age < 0.0 || age > 7.5) { continue; }
+    if (shellGate <= 0.0 || age < 0.0 || age > 7.5) { continue; }
 
     // Launch base position (bottom third, spread)
     let baseX = (seed - 0.5) * 1.85 + sin(si * 1.7 + time * 0.1) * 0.08;
@@ -171,7 +191,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let burstAge = max(0.0, age - burstDelay);
 
     // Energy from bass + global param
-    let shellEnergy = energy * (0.75 + bass * 0.9);
+    let shellEnergy = energy * (0.75 + bass * 0.9) * shellGate;
     // Idea 2 — even shells stay round; odd shells droop
     let droopHabit = (s % 2) == 1;
     // Idea 3 — aerial perspective: 0 = near shell, 1 = far shell
@@ -267,6 +287,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       // Core flash ring (brief)
       let ring = exp(-abs(burstAge - 0.12) * 11.0) * shellEnergy * 1.4;
       col += vec3<f32>(1.0, 0.95, 0.8) * ring * softGlow(uv, burstCenter, 0.09, 1.0);
+
+      // Idea 2 — the flash lights the haze: wide falloff (wider for far shells, whose light
+      // reaches us through more air), fading over about a second.
+      let hd = uv - burstCenter;
+      let reachR = mix(0.32, 0.45, aerialDepth) * (0.8 + shellEnergy * 0.25);
+      let hazeGlow = exp(-burstAge * 2.2) * exp(-dot(hd, hd) / (reachR * reachR)) * hazeLit;
+      col += mix(fireworkColor(burstHueBase, 0.35), vec3<f32>(1.0, 0.82, 0.5), 0.3)
+        * hazeGlow * shellEnergy * farDim * 0.32;
     }
 
     // Long-lived falling embers (willow / peony style)
@@ -295,7 +323,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   }
 
   // ── User / mouse command shell (big special burst) ──
-  if (mouseDown > 0.5) {
+  if (mouseDown > 0.5 && !inWater) {
     let mAge = fract(time * 0.9) * 3.8;  // cycling personal bursts when held
     let mBurstT = 1.1;
     let mCenter = mouseUV + vec2<f32>(0.0, 0.1); // slight lift
@@ -334,20 +362,48 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
   }
 
+  // Idea 1 — the water. Mirror row about the waterline (storage rows run with uv.y), a vertical
+  // smear that lengthens with distance below the line, slow horizontal ripples, and a darker,
+  // cooler reflectance that brightens toward the horizon (grazing angle).
+  if (inWater) {
+    let below = waterY - uv.y;
+    let minRes = min(res.x, res.y);
+    let ripple = sin(uv.y * 210.0 + time * 1.6 + vnoise(vec2<f32>(uv.x * 9.0, uv.y * 40.0 - time * 0.4)) * 6.0)
+      * (0.0015 + below * 0.03);
+    let mx = clamp(i32((uv.x + ripple) * minRes + res.x * 0.5), 0, i32(res.x) - 1);
+    var refl = vec3<f32>(0.0);
+    for (var k = 0; k < 3; k = k + 1) {
+      let my = (waterY + below * (1.0 + f32(k) * 0.12)) * minRes + res.y * 0.5;
+      refl += textureLoad(dataTextureC, vec2<i32>(mx, clamp(i32(my), 0, i32(res.y) - 1)), 0).rgb;
+    }
+    refl = refl / 3.0;
+    let grazing = mix(0.62, 0.3, smoothstep(0.0, 0.14, below));
+    col = vec3<f32>(0.006, 0.009, 0.022) + refl * vec3<f32>(0.82, 0.9, 1.0) * grazing;
+    // a faint mist line where the water meets the sky
+    col += vec3<f32>(0.05, 0.045, 0.06) * exp(-below * 160.0);
+  }
+
   // ── Soft smoke / lingering glow from dataTextureC (temporal) ──
   let prev = textureLoad(dataTextureC, pixel, 0).rgb;
   let smoke = fbm(uv * 2.4 + vec2<f32>(time * 0.02, -time * 0.015), 2) * 0.035;
   let decay = 0.935 - bass * 0.015;  // bass can keep glow hotter
   col = mix(prev * decay + smoke, col, 0.28);
 
-  // Extra sparkle layer driven by treble (global dust)
-  let sparkDust = step(0.988 - treble * 0.035, hash2(uv * 190.0 + time * 12.0));
-  col += vec3<f32>(0.7, 0.85, 1.0) * sparkDust * (0.6 + treble);
+  // Extra sparkle layer driven by treble (global dust).
+  // Rescue: HEAD re-rolled the dust hash with time * 12 every frame, so ~1 % of all pixels
+  // flashed white each frame even in silence, and the flashes went into the trail history as a
+  // salt-and-pepper veil. The same cells now hold still and twinkle (under 2 Hz each), treble
+  // still widens the field. A fixed cell's short afterglow in the trail is harmless.
+  let dustCell = floor(uv * 190.0);
+  let dustRnd = hash2(dustCell);
+  let dustPhase = hash2(dustCell + vec2<f32>(17.0, 41.0));
+  let twinkle = pow(0.5 + 0.5 * sin(time * (5.0 + dustPhase * 7.0) + dustPhase * TAU), 6.0);
+  let sparkDust = step(0.988 - treble * 0.035, dustRnd) * twinkle;
+  let dustCol = vec3<f32>(0.7, 0.85, 1.0) * sparkDust * (0.6 + treble) * select(1.0, 0.3, inWater);
 
   // Vignette + slight cinematic lift
-  let vig = 1.0 - dot(uv * 0.72, uv * 0.72);
-  col *= clamp(vig, 0.15, 1.0) * 1.25;
-  col *= depthBoost;
+  let vig = clamp(1.0 - dot(uv * 0.72, uv * 0.72), 0.15, 1.0) * 1.25 * depthBoost;
+  col = (col + dustCol) * vig;
 
   // Chromatic pop on very bright areas (subtle)
   let br = length(col);
