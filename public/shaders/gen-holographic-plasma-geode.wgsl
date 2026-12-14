@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: crystal Cauchy facet dispersion & TIR; dielectric plasma arc filaments; agate mineral growth banding; druzy quartz micro-sparkle collar; piezoelectric phantom zoning
+//  Upgraded: 2026-10-17, 2026-12-14
+//  Ideas: crystal Cauchy facet dispersion & TIR; dielectric plasma arc filaments; agate mineral growth banding; druzy quartz micro-sparkle collar; piezoelectric phantom zoning; botryoidal cavity wall; fluid inclusions
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -173,9 +173,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 let phantomBand = pow(0.5 + 0.5 * sin(phantomPhase), 8.0);
                 let piezoGlow = palette(phantomPhase * 0.08 + 0.35) * phantomBand * (0.45 + bass * 0.75 + shellShock * 0.9);
 
+                // Fluid inclusion — a sparse bubble with a dark rim, only on some growth cells.
+                let inclCell = floor(p * 5.0);
+                let inclSeed = hash(inclCell);
+                let inclLocal = fract(p * 5.0) - vec3<f32>(0.5);
+                let inclOn = step(0.86, inclSeed);
+                let incl = exp(-dot(inclLocal, inclLocal) * 22.0) * inclOn;
+                let inclRim = exp(-abs(length(inclLocal) - 0.28) * 18.0) * inclOn;
+
                 // Subsurface scattering approximation
                 let sss = smoothstep(0.0, 1.0, map(p + rd * 0.1, time, audio).x);
                 col = (dispersedHolo * (0.5 + 0.5 * sss) + tirGlint + piezoGlow) * (1.0 + shellShock * 0.7 + mids * 0.15);
+                col += vec3<f32>(0.9, 0.96, 1.0) * incl * 0.55;
+                col += vec3<f32>(0.04, 0.06, 0.1) * inclRim * 0.7;
             } else {
                 // ─── Native Idea 3: Agate Mineral Growth Banding ───
                 let rimDist = length(p);
@@ -185,7 +195,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 let baseRock = mix(vec3<f32>(0.04, 0.04, 0.07), vec3<f32>(0.15, 0.11, 0.18), smoothstep(-0.3, 0.3, agateBands));
                 // Chalcedony quartz hairline ring
                 let fineLine = smoothstep(0.75, 0.95, sin(bandFreq * 2.5)) * 0.18;
-                let rockyColor = baseRock + vec3<f32>(fineLine * 0.9, fineLine * 0.7, fineLine * 0.5);
+                var rockyColor = baseRock + vec3<f32>(fineLine * 0.9, fineLine * 0.7, fineLine * 0.5);
+                // Botryoidal lumps — grape-like shading on the cavity wall, not a new distance term.
+                let botryN = sin(p.x * 7.5) * sin(p.y * 6.5) * sin(p.z * 5.5);
+                let botry = botryN * 0.5 + 0.5;
+                rockyColor = mix(rockyColor * 0.42, rockyColor, smoothstep(0.28, 0.78, botry));
+                rockyColor += vec3<f32>(0.2, 0.14, 0.26) * botry * botry * 0.45;
 
                 // ─── Idea 4: Druzy quartz micro-sparkle collar ───
                 // Sub-millimeter quartz drusy bed lining the cavity rim where agate meets the hollow
@@ -221,7 +236,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         if (dist < 1.0) {
             var vortexP = rpt;
             // Vortex rotation accelerated by mouse
-            let angle = dist * 2.0 - time * coreRotationSpeed * (1.0 + warpFactor * 5.0);
+            // Default 0.2 keeps the old rate. The slider adds phase; it does not scale the clock.
+            let angle = dist * 2.0 - (time * 0.2 + (coreRotationSpeed - 0.2) * 1.8) * (1.0 + warpFactor * 5.0);
 
             let rot_xz = rotate2D(angle) * vec2<f32>(vortexP.x, vortexP.z);
             vortexP = vec3<f32>(rot_xz.x, vortexP.y, rot_xz.y);
