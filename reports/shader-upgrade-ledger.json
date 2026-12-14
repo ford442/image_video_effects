@@ -12504,7 +12504,7 @@
       ]
     },
     "gen-physarum-sacred-geometry": {
-      "hash": "0211a856ae1e45a7",
+      "hash": "4149f6f3ba989d58",
       "history": [
         {
           "event": "upgraded",
@@ -12537,6 +12537,14 @@
           "prev_hash": "c23fed516f84eb9b",
           "commit": "1a657cc8",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:45:41.942Z",
+          "hash": "4149f6f3ba989d58",
+          "prev_hash": "0211a856ae1e45a7",
+          "commit": "3df675abc",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): sporangia on fed junctions; glossy tube relief; rescues pointer y flip, Speed x time"
         }
       ]
     },
