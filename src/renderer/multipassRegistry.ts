@@ -345,6 +345,32 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-quantum-liquid-metal-chronosphere": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "ripple",
+        "entry": "gen-quantum-liquid-metal-chronosphere-ripple",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-liquid-metal-chronosphere",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-quantum-mycelium": {
     "maxPassesPerFrame": 2,
     "nodes": [
