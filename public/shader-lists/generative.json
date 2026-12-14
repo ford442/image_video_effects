@@ -1606,7 +1606,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "A vast abyssal coral reef torn along a fast current. Branches are ledged with growth strata and pitted with septate corallite cups, while bioluminescent tip nodes pulse through a cyan-magenta spectrum and spill their light onto nearby branches. The cursor opens a red-shifted time-dilation well ringed by a blue Einstein rim, holding blooms the reef, and clicks raise sediment rings.",
+    "description": "A vast abyssal coral reef torn along a fast current. Branches are ledged with growth strata and pitted with septate corallite cups, while bioluminescent tip nodes pulse through a cyan-magenta spectrum and spill their light onto nearby branches. The cursor opens a red-shifted time-dilation well ringed by a blue Einstein rim, holding blooms the reef, and clicks raise sediment rings. The well bends the reef around the cursor like a gravitational lens, and spawning bundles rise through the current.",
     "workgroup_size": [
       16,
       16,
@@ -1815,7 +1815,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "An endless biomechanical scale field running at conveyor speed over a fissured plasma bed. Thin-film interference is pushed into a full psychedelic spectrum, keel ridging and angular facets carve detail into every scale, and fast runners streak the fissures below. Scales carry growth annuli and a pored lateral-line row. The cursor shoves scales open ahead of it, holding widens the wake, and clicks send breach rings racing down the rows.",
+    "description": "An endless biomechanical scale field running at conveyor speed over a fissured plasma bed. Thin-film interference is pushed into a full psychedelic spectrum, keel ridging and angular facets carve detail into every scale, and fast runners streak the fissures below. Scales carry growth annuli and a pored lateral-line row. The cursor shoves scales open ahead of it, holding widens the wake, and clicks send breach rings racing down the rows. Bands of dark pigment roll across the field, and whole scales flash silver as the row wave tips them to the light.",
     "workgroup_size": [
       16,
       16,
@@ -1877,7 +1877,7 @@
   {
     "id": "gen-abyssal-plasma-void-medusa",
     "name": "Abyssal Plasma Void-Medusa",
-    "description": "A deep-space void-medusa with plasma root lanterns, amber rim eyes that fire each swim pulse, and a muscle ring sweeping the bell, drifting through warped abyssal currents.",
+    "description": "A deep-space void-medusa with plasma root lanterns, amber rim eyes that fire each swim pulse, and a muscle ring sweeping the bell, drifting through warped abyssal currents. Each stroke sheds a glowing vortex ring that sinks below it, and four pink horseshoe gonads show through the bell.",
     "category": "generative",
     "url": "shaders/gen-abyssal-plasma-void-medusa.wgsl",
     "features": [
@@ -2018,7 +2018,7 @@
       "audio-reactive",
       "raymarching"
     ],
-    "description": "A stylized warp-flight through a crystalline cavity with fast gyroid filaments, audio-lit shard pulses, click refraction waves, and bounded iridescent trails. Agate-banded facets with onyx water-line strata, druzy quartz glints and dew-bead knots on the threads add mineral detail.",
+    "description": "A stylized warp-flight through a crystalline cavity with fast gyroid filaments, audio-lit shard pulses, click refraction waves, and bounded iridescent trails. Agate-banded facets with onyx water-line strata, druzy quartz glints and dew-bead knots on the threads add mineral detail. Alternate bands fluoresce green behind each shard pulse, and glowing sinter collars form where the threads meet the walls.",
     "url": "shaders/gen-abyssal-silicate-geode-weaver.wgsl",
     "updated": true,
     "supportsDepth": true,
@@ -10846,7 +10846,7 @@
       "music",
       "reactive"
     ],
-    "description": "A pulsating underwater expanse of translucent anemones that feed on audio, brighten under pointer drags, and answer clicks with traveling bioluminescent fronts and bounded display history.",
+    "description": "A pulsating underwater expanse of translucent anemones that feed on audio, brighten under pointer drags, and answer clicks with traveling bioluminescent fronts and bounded display history. Each base has an oral disc on the sand, and the tentacle tissue carries gold-brown zooxanthellae.",
     "workgroup_size": [
       16,
       16,
@@ -15981,7 +15981,7 @@
       "raymarching",
       "holographic"
     ],
-    "description": "A hyper-dimensional KIFS bismuth core reactor with fold-generation stepped oxide thin-film terraces, 4-tap cavity AO, criticality-throttled Cherenkov phase-cone radiation, and control-rod coolant wake rings.",
+    "description": "A hyper-dimensional KIFS bismuth core reactor with fold-generation stepped oxide thin-film terraces, 4-tap cavity AO, criticality-throttled Cherenkov phase-cone radiation, and control-rod coolant wake rings. Discrete fuel pellets sit on the fold seams, and xenon-poison spots quench the local glow.",
     "workgroup_size": [
       16,
       16,
@@ -16057,7 +16057,7 @@
       "audio",
       "music"
     ],
-    "description": "An infinite journey through a quantum lattice of glowing data nodes, smooth scan packets, pointer beams, and click-launched data rings with bounded display history. Corner-cube retroreflector bevels, bus-junction standing-wave nodes, inner-core Bragg memory-page strata, and Pepper's-ghost beamsplitter parallax reflections glint across active cells.",
+    "description": "An infinite journey through a quantum lattice of glowing data nodes, smooth scan packets, pointer beams, and click-launched data rings with bounded display history. Corner-cube retroreflector bevels, bus-junction standing-wave nodes, inner-core Bragg memory-page strata, and Pepper's-ghost beamsplitter parallax reflections glint across active cells. Parity LEDs mark cell corners and address ticks run along the cage.",
     "workgroup_size": [
       16,
       16,
@@ -16126,7 +16126,7 @@
     "name": "Holographic Fracture",
     "category": "generative",
     "url": "shaders/gen-holographic-fracture.wgsl",
-    "description": "Iridescent cracked planes with SDF fracture lines and thin-film holographic shards. Audio drives crack glow, mouse interaction spawns new radial cracks, and Wallner stress-wave hackle arcs with photoelastic isochromatic fringes ripple across stressed shards.",
+    "description": "Iridescent cracked planes with SDF fracture lines and thin-film holographic shards. Audio drives crack glow, mouse interaction spawns new radial cracks, and Wallner stress-wave hackle arcs with photoelastic isochromatic fringes ripple across stressed shards. Each crack origin stays mirror-smooth, and stationary arrest marks rib the fracture.",
     "features": [
       "generative",
       "sdf",
@@ -16209,7 +16209,7 @@
       "holographic",
       "matrix"
     ],
-    "description": "Generate a matrix of holographic lens flares that follow motion in the video or a synthetic flow field. Achromatic doublet cemented-interface halos and micro-lenticular sensor-grid satellite dots surround each flare cell.",
+    "description": "Generate a matrix of holographic lens flares that follow motion in the video or a synthetic flow field. Achromatic doublet cemented-interface halos and micro-lenticular sensor-grid satellite dots surround each flare cell. Each cell keeps its own flare hue, notched by dust specks and crossed by a cover-glass scratch.",
     "workgroup_size": [
       16,
       16,
@@ -16282,7 +16282,7 @@
       "translucent",
       "interference"
     ],
-    "description": "Thin-film interference membrane that undulates with depth-based alpha translucency. Audio drives vibration and iridescence; mouse controls viewing angle for rainbow interference patterns, with Newton black-film drainage islets in deep troughs and Plateau-border capillary veins along wave saddles.",
+    "description": "Thin-film interference membrane that undulates with depth-based alpha translucency. Audio drives vibration and iridescence; mouse controls viewing angle for rainbow interference patterns, with Newton black-film drainage islets in deep troughs and Plateau-border capillary veins along wave saddles. A contact meniscus rings the pointer and gravity drains the film into vertical streaks.",
     "workgroup_size": [
       16,
       16,
@@ -16354,7 +16354,7 @@
       "holographic",
       "raymarching"
     ],
-    "description": "A hyper-dimensional geode cracked open to reveal a swirling, audio-reactive core of liquid plasma and holographic fractal crystals, lined with a druzy quartz micro-sparkle collar and piezoelectric phantom zoning.",
+    "description": "A hyper-dimensional geode cracked open to reveal a swirling, audio-reactive core of liquid plasma and holographic fractal crystals, lined with a druzy quartz micro-sparkle collar and piezoelectric phantom zoning. The cavity wall gathers into botryoidal lumps, and some crystal facets hold a fluid inclusion.",
     "workgroup_size": [
       16,
       16,
@@ -16431,7 +16431,7 @@
       "thin-film",
       "interference"
     ],
-    "description": "A liquid holographic surface with iridescent rainbow colors driven by thin-film interference physics. Prismatic diffraction highlights, spectral color separation based on surface normals, temporal feedback trails, chromatic aberration, and audio-reactive film thickness modulation create a scientifically-grounded chromatic light simulation. Mouse tilts the interference plane, while Rayleigh-Plateau ridge pearl beads and Brewster-angle polarization extinction bands sculpt the crests.",
+    "description": "A liquid holographic surface with iridescent rainbow colors driven by thin-film interference physics. Prismatic diffraction highlights, spectral color separation based on surface normals, temporal feedback trails, chromatic aberration, and audio-reactive film thickness modulation create a scientifically-grounded chromatic light simulation. Mouse tilts the interference plane, while Rayleigh-Plateau ridge pearl beads and Brewster-angle polarization extinction bands sculpt the crests. The thinnest drainage reaches a Newton black film with a silver rim, and a domain wall steps the interference color.",
     "workgroup_size": [
       16,
       16,
@@ -20524,7 +20524,7 @@
     "name": "Luminescent Nebula-Silk Weaver",
     "url": "shaders/gen-luminescent-nebula-silk-weaver.wgsl",
     "category": "generative",
-    "description": "An expanding cosmos of silken energy ribbons that autonomously weave and untangle in zero gravity, driven by fluid dynamics and spectral analysis. This shader generates a mesmerizing, ethereal textile of starlight that breathes and flows, wrapping around unseen multidimensional objects and erupting into brilliant, audio-reactive flares; the web glows where a nebula core backlights it.",
+    "description": "An expanding cosmos of silken energy ribbons that autonomously weave and untangle in zero gravity, driven by fluid dynamics and spectral analysis. This shader generates a mesmerizing, ethereal textile of starlight that breathes and flows, wrapping around unseen multidimensional objects and erupting into brilliant, audio-reactive flares; the web glows where a nebula core backlights it. Light runs up the threads in short bright pulses, dew beads throw a hot spot when the core is behind them, and a click sends a ring of light through the web.",
     "features": [
       "fluid",
       "ribbon",
@@ -20661,7 +20661,7 @@
       "plasma",
       "volumetric"
     ],
-    "description": "Iridescent glass egg with a volumetric Henyey-Greenstein ember core, twisted chalaza suspension cords, 5-tap shell crevice AO, blunt-end air-cell meniscus, Voronoi cracks, and a hatching pip.",
+    "description": "Iridescent glass egg with a volumetric Henyey-Greenstein ember core, twisted chalaza suspension cords, 5-tap shell crevice AO, blunt-end air-cell meniscus, Voronoi cracks, and a hatching pip. The embryo's heart beats with a lub-dub that swells the core and makes the cracks throb, a click taps the glass and sends a ring of light round the shell, and jagged fracture arms spread from the pip.",
     "workgroup_size": [
       16,
       16,
@@ -26591,7 +26591,7 @@
       "temporal",
       "depth-aware"
     ],
-    "description": "A quantum origami folding surface with 5-fold KIFS fractal iteration, domain-warped fold planes, FBM surface detail, multi-band thin-film interference via Fresnel-Schlick, curl-noise aether flow, and audio-reactive fold deformation. Mouse morphs between flat and folded states.",
+    "description": "A quantum origami folding surface with 5-fold KIFS fractal iteration, domain-warped fold planes, FBM surface detail, multi-band thin-film interference via Fresnel-Schlick, curl-noise aether flow, and audio-reactive fold deformation. Mouse morphs between flat and folded states. The four sliders run their full ranges, aether light races along the creases in short bright runs, a click irons the sheet flat in an expanding ring, and long paper fibres streak the thin-film sheen.",
     "workgroup_size": [
       16,
       16,
@@ -26847,7 +26847,7 @@
       "audio-reactive",
       "interactive"
     ],
-    "description": "A hyper-dense, glowing swarm of ethereal quantum 'moths' that dynamically flock and self-organize into luminous geometric mandalas, reacting violently to acoustic frequencies. Optimized: 4-tap scalar-potential curl flow, HDR feedback chain, generated depth. Wing blobs carry ocellus eyespots and shed fluorescent scale dust into the drifting trail.",
+    "description": "A hyper-dense, glowing swarm of ethereal quantum 'moths' that dynamically flock and self-organize into luminous geometric mandalas, reacting violently to acoustic frequencies. Optimized: 4-tap scalar-potential curl flow, HDR feedback chain, generated depth. Wing blobs carry ocellus eyespots and shed fluorescent scale dust into the drifting trail. A drifting moon-lamp gives the swarm a centre to circle with no pointer, a click startles a ring of moths outward, and wing colour turns between cyan, magenta and gold with the direction of flight.",
     "workgroup_size": [
       16,
       16,
@@ -27132,11 +27132,45 @@
       }
     ],
     "features": [
-      "upgraded-rgba"
+      "audio-reactive",
+      "mouse-driven",
+      "upgraded-rgba",
+      "multi-pass",
+      "graph-runner",
+      "simulation"
     ],
     "updated": true,
     "supportsDepth": true,
-    "supportsDof": false
+    "supportsDof": false,
+    "description": "A liquid-gold plane spun by a vortex around a molten singularity. A persistent cymatic plate (damped wave equation, swirled by the vortex) rings out from the core; the pointer drops gold into it, and gold dust settles on the plate's still nodal lines.",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 4,
+        "nodes": [
+          {
+            "id": "plate",
+            "entry": "gen-quantum-liquid-gold-cymatic-vortex-plate",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 3
+          },
+          {
+            "id": "render",
+            "entry": "gen-quantum-liquid-gold-cymatic-vortex",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color"
+            ]
+          }
+        ]
+      }
+    }
   },
   {
     "id": "gen-quantum-liquid-metal-chronosphere",
@@ -27183,10 +27217,40 @@
       "generated-depth",
       "semantic-alpha",
       "aces-tone-map",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "multi-pass",
+      "graph-runner"
     ],
     "supportsDepth": true,
-    "updated": true
+    "updated": true,
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 2,
+        "nodes": [
+          {
+            "id": "ripple",
+            "entry": "gen-quantum-liquid-metal-chronosphere-ripple",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "render",
+            "entry": "gen-quantum-liquid-metal-chronosphere",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    }
   },
   {
     "id": "gen-quantum-mycelial-neural-web",
@@ -27580,7 +27644,7 @@
       "black-hole",
       "accretion-disk"
     ],
-    "description": "A colossal cosmic forge where swirling accretion disks of superheated stardust collide around a hyper-dense singularity, ejecting crystalline constellations in sync with bass frequencies.",
+    "description": "A colossal cosmic forge where swirling accretion disks of superheated stardust collide around a hyper-dense singularity, ejecting crystalline constellations in sync with bass frequencies. Hot flare-gas is carried by Keplerian shear into trailing spiral arms on a persistent disk map; a click tears a star into a tidal-disruption stream.",
     "workgroup_size": [
       16,
       16,
@@ -27594,6 +27658,8 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
+      "multi-pass",
+      "simulation",
       "upgraded-rgba"
     ],
     "params": [
@@ -27633,7 +27699,35 @@
         "step": 0.01,
         "mapping": "zoom_params.w"
       }
-    ]
+    ],
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 2,
+        "nodes": [
+          {
+            "id": "disk",
+            "entry": "gen-quantum-singularity-forge-disk",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "render",
+            "entry": "gen-quantum-singularity-forge",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    }
   },
   {
     "name": "Quantum Superposition Lattice",
