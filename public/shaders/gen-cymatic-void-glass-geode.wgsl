@@ -2,8 +2,8 @@
 // Cymatic Void-Glass Geode
 // Category: generative
 // Features: audio-reactive, mouse-driven, raymarched, depth-aware
-// Upgraded: 2026-11-10, 2026-12-07
-// Ideas: Chladni nodal sand-lines on the cymatic surface (§12.2E promote the wave); step-count ambient occlusion (§12.2E); resonant ring-down (C read: a struck plate keeps ringing — the bass excitation rises at once and rings down over ~0.7 s in real time, driving the cymatic amplitude and the nodal-line glow); agate growth banding (thin concentric chalcedony bands from the orbit trap)
+// Upgraded: 2026-11-10, 2026-12-07, 2026-12-13
+// Ideas: Chladni nodal sand-lines on the cymatic surface (§12.2E promote the wave); step-count ambient occlusion (§12.2E); resonant ring-down (C read: a struck plate keeps ringing — the bass excitation rises at once and rings down over ~0.7 s in real time, driving the cymatic amplitude and the nodal-line glow); agate growth banding (thin concentric chalcedony bands from the orbit trap); higher plate eigenmodes under the fundamental; amber nodal lines of those harmonics
 // A packing: writeTexture = ACES display RGB, alpha 1 (as HEAD). A = state, not colour, uniform over the frame: (ringing excitation E,
 //            0, frame clock = time mod 8 s, tag -97.5 in (-98,-97]); C texel (0,0) is read back. Nothing else reads A. Depth unchanged.
 // ----------------------------------------------------------------
@@ -34,11 +34,20 @@ fn rot(a: f32) -> mat2x2<f32> {
     return mat2x2<f32>(c, -s, s, c);
 }
 
-// The cymatic standing wave (unscaled). `map()` multiplies it by the amplitude;
-// the shading reads its zero set (the nodal lines) from the same function.
+// The cymatic standing wave. .x is the sum `map()` displaces by. .y is the
+// fundamental. .z is the weaker higher eigenmodes (2-fold and 6-fold).
+fn cymaticModes(p: vec3<f32>, t: f32) -> vec3<f32> {
+    let freq = u.zoom_params.y * 10.0;
+    let rad = length(p);
+    let th = atan2(p.y, p.x);
+    let m1 = sin(rad * freq - t) * cos(th * 4.0);
+    let m2 = 0.42 * sin(rad * freq * 1.7 - t * 1.35) * cos(th * 2.0 + 0.6);
+    let m3 = 0.26 * sin(rad * freq * 2.3 - t * 0.72) * sin(th * 6.0);
+    return vec3<f32>(m1 + m2 + m3, m1, m2 + m3);
+}
+
 fn cymaticWave(p: vec3<f32>, t: f32) -> f32 {
-    let freq = u.zoom_params.y * 10.0; // Frequency param
-    return sin(length(p) * freq - t) * cos(atan2(p.y, p.x) * 4.0);
+    return cymaticModes(p, t).x;
 }
 
 // SDF with Apollonian fractal and Cymatic displacement
@@ -207,16 +216,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Width follows the wave's slope (closed form) so lines stay crisp; they
         // exist only while the plate vibrates (Cymatic Amp / Freq above zero).
         let waveT = time * u.zoom_params.x;
-        let wave = cymaticWave(p, waveT);
-        let waveFreq = u.zoom_params.y * 10.0;
-        let waveR = max(length(p), 0.05);
-        let wavePhase = waveR * waveFreq - waveT;
-        let waveTheta = atan2(p.y, p.x) * 4.0;
-        let waveSlope = max(abs(waveFreq * cos(wavePhase) * cos(waveTheta))
-                          + abs(4.0 / waveR * sin(wavePhase) * sin(waveTheta)), 0.3);
-        let nodal = exp(-pow(wave / (waveSlope * 0.035), 2.0))
-                  * smoothstep(0.0, 0.3, u.zoom_params.z) * smoothstep(0.05, 0.4, u.zoom_params.y);
+        let modes = cymaticModes(p, waveT);
+        let ex = 0.03;
+        let dWx = cymaticWave(p + vec3<f32>(ex, 0.0, 0.0), waveT) - cymaticWave(p - vec3<f32>(ex, 0.0, 0.0), waveT);
+        let dWy = cymaticWave(p + vec3<f32>(0.0, ex, 0.0), waveT) - cymaticWave(p - vec3<f32>(0.0, ex, 0.0), waveT);
+        let waveSlope = max(length(vec2<f32>(dWx, dWy)) / (2.0 * ex), 0.3);
+        let w2 = waveSlope * waveSlope * 0.0012;
+        let gate = smoothstep(0.0, 0.3, u.zoom_params.z) * smoothstep(0.05, 0.4, u.zoom_params.y);
+        let nodal = exp(-(modes.x * modes.x) / max(w2, 1e-5)) * gate;
+        let harm = exp(-(modes.z * modes.z) / max(w2 * 1.6, 1e-5)) * gate;
         col += vec3<f32>(0.55, 0.95, 1.0) * nodal * (0.45 + ringE * 0.5);
+        col += vec3<f32>(1.0, 0.72, 0.35) * harm * (0.32 + ringE * 0.4);
 
         // Subsurface scattering approximation based on step count
         col += vec3<f32>(0.1, 0.05, 0.2) * (steps / f32(MAX_STEPS));
