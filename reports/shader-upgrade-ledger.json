@@ -10025,7 +10025,7 @@
       ]
     },
     "gen-fractal-tree-growth": {
-      "hash": "eb1623c26265cea9",
+      "hash": "954a7d341066ae94",
       "history": [
         {
           "event": "upgraded",
@@ -10042,6 +10042,14 @@
           "prev_hash": "ed4cbbf64668ffd4",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:09.359Z",
+          "hash": "954a7d341066ae94",
+          "prev_hash": "eb1623c26265cea9",
+          "commit": "92ebcdac4",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): phototropism to hover pointer; leaf abscission; rescue upside-down tree"
         }
       ]
     },
