@@ -3,8 +3,12 @@
 // Category: generative
 // Features: mouse-driven, audio-reactive, click-reactive, upgraded-rgba
 // Complexity: High
-// Upgraded: 2026-10-18
-// Ideas: chromatic dispersion split on the thin-film sheen at grazing
+// Upgraded: 2026-12-14 (prev 2026-10-18)
+// Ideas: melanophore passing clouds (bands of pigment roll sideways across the
+//        conveyor and each scale's dark disc spreads from its focus under them);
+//        guanine silvering flash (each scale mirrors the down-welling light at its
+//        own tilt, so whole scales flash silver in sequence as the row wave passes)
+// Retained: chromatic dispersion split on the thin-film sheen at grazing
 //        fresnel angles; fading molt-scar crack glow on scales recently
 //        crossed by a breach ring (time since the ring front passed +
 //        per-cell hash); held-flare micro-ridging that sharpens keel/facet
@@ -13,6 +17,14 @@
 //        radial grooves fanning from the focus to the anterior margin);
 //        lateral-line canal (one longitudinal row of pored scales whose
 //        neuromasts flare as breach pressure rings pass)
+// Rescues (2026-12-14): the 2026-10-18 y flip turned the screen upside down
+//        (generative rows run bottom-up on screen; thumbnails are captured without
+//        that flip, so they look upside down when the screen is right), and clicks and the cursor halo sat mirrored in y. Audio, breach
+//        and the held button multiplied absolute time (camera, row wave, sheen,
+//        fissures, core hue), so a 0.01 bass step moved ~99 % of pixels at t = 600;
+//        now fixed rates with bounded offsets (the held throttle is gone). Keel,
+//        facet, fissure and runner detail fade out once a pixel covers more than a
+//        ridge, to cut the far-field speckle.
 // A packing: display RGBA (temporal max-hold color + semantic alpha)
 // A hexagonal scale conveyor over a fissured plasma bed, driven at
 // speed: psychedelic thin-film spectra, greebled scale ridging,
@@ -71,6 +83,11 @@ var<private> g_mouse: vec2<f32>;
 var<private> g_mouseWorld: vec2<f32>;
 var<private> g_held: f32;
 var<private> g_breach: f32;
+// Camera origin and the world size of one pixel per unit distance (for detail fade).
+var<private> g_ro: vec3<f32>;
+var<private> g_pix: f32;
+// Tilt of the last scale map() chose (IDEA 7 silvering reads the plate's own angle).
+var<private> g_tilt: f32;
 
 fn map(pos: vec3<f32>) -> vec2<f32> {
     var p = pos;
@@ -95,8 +112,10 @@ fn map(pos: vec3<f32>) -> vec2<f32> {
 
     // Fast conveyor wave: rows snap over in bursts, breach events accelerate them
     let fbmVal = fbm(vec3<f32>(cellId.x, cellId.y, g_time * breathingSpeed * 0.9));
-    let rowSpeed = 8.5 + breathingSpeed * 4.0 + g_audio.x * 3.5 + g_breach * 6.0;
-    let rowWave = sin(cellId.y * 1.7 - g_time * rowSpeed);
+    // Rescue: audio and breach used to multiply absolute time here (rows scrambled with every
+    // bass step at large t); they now push the phase by a bounded amount.
+    let rowSpeed = 8.5 + breathingSpeed * 4.0;
+    let rowWave = sin(cellId.y * 1.7 - g_time * rowSpeed - g_audio.x * 0.9 - g_breach * 1.4);
     let localTime = g_time * breathingSpeed * 3.5 + fbmVal * 6.28 + rowWave * 0.8;
 
     var lift = sin(localTime) * 0.2 + 0.2 + max(rowWave, 0.0) * (0.22 + g_audio.x * 0.16);
@@ -123,11 +142,16 @@ fn map(pos: vec3<f32>) -> vec2<f32> {
     let ridgeBoost = 1.0 + repel * g_held * 1.8;
     let keel = sin(length(q.xz) * 34.0 * ridgeBoost - g_time * 5.0) * 0.006 * ridgeBoost;
     let facets = sin(atan2(q.z, q.x) * 12.0 * ridgeBoost) * 0.004 * ridgeBoost;
-    dScale -= keel + facets;
+    // Rescue: fade the ridging once a pixel covers more than a ridge (it aliased to speckle).
+    let footprint = length(pos - g_ro) * g_pix;
+    let fine = 1.0 - smoothstep(0.035, 0.09, footprint);
+    dScale -= (keel + facets) * fine;
+    g_tilt = tilt;
 
     // Plasma bed, domain-warped and fissured
     let plasmaWarp = fbm(p * 0.5 + vec3<f32>(g_time * 1.6, 0.0, -g_time * 7.5));
-    let fissure = pow(abs(sin(p.x * 2.4 + p.z * 1.2 - g_time * (14.0 + g_audio.z * 4.0))), 12.0);
+    let fissureLine = pow(abs(sin(p.x * 2.4 + p.z * 1.2 - g_time * 14.0 - g_audio.z * 1.5)), 12.0);
+    let fissure = mix(0.225, fissureLine, 1.0 - smoothstep(0.08, 0.25, footprint));
     let dPlasma = p.y + 1.0 - plasmaWarp * 0.5 - fissure * (0.08 + g_audio.y * 0.1);
 
     if (dScale < dPlasma) {
@@ -152,9 +176,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if (fragCoord.x >= dims.x || fragCoord.y >= dims.y) { return; }
 
     let coord = vec2<i32>(id.xy);
-    // y up: texture rows grow downward, so flip (HEAD rendered the floor at the top).
-    var uv = (fragCoord * 2.0 - dims) / dims.y * vec2<f32>(1.0, -1.0);
+    // Generative output rows run bottom-up on screen, so storage y is already screen-up.
+    // (The 2026-10-18 flip was judged on the unflipped thumbnail and turned the screen upside down.)
+    var uv = (fragCoord * 2.0 - dims) / dims.y;
     let dataUV = fragCoord / dims;
+    // Pointer and ripple y are top-down; compare them against screen uv.
+    let sUV = vec2<f32>(dataUV.x, 1.0 - dataUV.y);
+    g_pix = 2.0 / (1.5 * max(dims.y, 1.0));
     let aspectFix = vec2<f32>(dims.x / max(dims.y, 1.0), 1.0);
     g_time = u.config.x;
     g_audio = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(2.0));
@@ -179,7 +207,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let ripple = u.ripples[r];
         let age = g_time - ripple.z;
         if (age < 0.0 || age > 4.0) { continue; }
-        let dist = length((dataUV - ripple.xy) * aspectFix);
+        let dist = length((sUV - ripple.xy) * aspectFix);
         let front = abs(dist - age * ringSpeed);
         breach += exp(-front * 55.0) * max(1.0 - age * 0.5, 0.0);
         let since = age - dist / ringSpeed;
@@ -189,8 +217,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     g_breach = breach;
 
     // Camera — the conveyor runs fast, audio and held throttle it further
-    let runSpeed = 6.5 + u.zoom_params.z * 2.2 + g_audio.x * 1.6 + g_held * 2.5;
-    var ro = vec3<f32>(0.0, 5.0, g_time * runSpeed);
+    // Rescue: audio and the held button multiplied absolute time (the camera leapt scales at
+    // every bass step); now a fixed rate with a bounded bass surge.
+    let runSpeed = 6.5 + u.zoom_params.z * 2.2;
+    var ro = vec3<f32>(0.0, 5.0, g_time * runSpeed + g_audio.x * 0.8);
+    g_ro = ro;
     let ta = ro + vec3<f32>(g_mouse.x * 0.6, -1.0 + g_mouse.y * 0.3, 1.0);
     let ww = normalize(ta - ro);
     let uu = normalize(cross(ww, vec3<f32>(0.0, 1.0, 0.0)));
@@ -243,7 +274,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let ndoth = max(dot(n, h), 0.0);
             fres = pow(1.0 - max(dot(n, v), 0.0), 5.0);
 
-            let filmT = fres * 2.4 + g_time * (0.25 + g_audio.z * 0.9) + p.z * 0.05;
+            let filmT = fres * 2.4 + g_time * 0.25 + g_audio.z * 0.45 + p.z * 0.05;
             // Chromatic dispersion: split the thin-film phase per channel,
             // scaled by fresnel so grazing angles separate like real oil-slick
             // spectra instead of one locked-phase cosine palette.
@@ -272,7 +303,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let cellAge = hash21(cellIndex);
 
             // Keel ridging shading — reads the carved geometry back as highlight bands
-            let ridge = 0.5 + 0.5 * sin(length(local) * 34.0 - g_time * 5.0);
+            let fineHit = 1.0 - smoothstep(0.035, 0.09, t * g_pix);
+            let ridge = 0.5 + 0.5 * sin(length(local) * 34.0 - g_time * 5.0) * fineHit;
             col *= 0.82 + ridge * 0.36;
 
             // ── Idea: growth annuli + radii ──
@@ -302,9 +334,32 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col *= 1.0 - pore * inLine * 0.9;
             col += scalePalette(filmT + 0.6, 1.0) * poreRim * inLine * sense;
 
+            // ── IDEA 6: melanophore passing clouds ──
+            // Pigment cells under the scales open and close in broad bands that roll sideways
+            // across the conveyor; under a band each scale's dark disc spreads from its focus.
+            let cloudPh = center.x * 0.4 + center.y * 0.12 - g_time * 1.1
+                + fbm(vec3<f32>(center * 0.07, g_time * 0.12)) * 2.5;
+            let cloud = smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(cloudPh));
+            let spotR = mix(0.06, 0.62, cloud) * mix(0.85, 1.15, cellAge);
+            let spot = (1.0 - smoothstep(spotR - 0.08, spotR + 0.02, rN)) * smoothstep(0.02, 0.2, cloud + 0.1);
+
+            // ── IDEA 7: guanine silvering flash ──
+            // The plates of guanine under each scale mirror the down-welling light. Each scale is a
+            // flat mirror at its own tilt, so as the row wave tips rows over, whole scales flash
+            // silver in sequence down the conveyor.
+            let plateN = vec3<f32>(0.0, cos(g_tilt), sin(g_tilt));
+            let refl = reflect(rd, plateN);
+            let skyL = normalize(vec3<f32>(0.15, 1.0, 0.55));
+            let mirror = pow(max(dot(refl, skyL), 0.0), 24.0);
+            let silver = mirror * growth * (0.55 + 0.45 * cellAge) * (1.0 - spot * 0.7);
+            col = mix(col, vec3<f32>(0.9, 0.95, 1.0) * 1.5, clamp(silver, 0.0, 1.0) * 0.75);
+
             // Plasma bleed from below
             let plasmaProximity = exp(-p.y * 2.0);
             col += scalePalette(filmT + 0.45, 1.0) * plasmaProximity * 0.35 * plasmaIntensity * audioPulse;
+            // IDEA 6 (applied here): the open pigment disc also blocks the plasma light from below.
+            col *= 1.0 - spot * 0.82;
+            col += vec3<f32>(0.10, 0.035, 0.012) * spot * cloud * (0.4 + fres);
 
             // Molt scar: a scale recently crossed by a breach ring keeps a
             // fading glowing crack, timed from when the ring front crossed
@@ -315,9 +370,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         } else if (m == 2.0) {
             // Quantum fusion core — fast runners across the fissures
-            let runner = pow(abs(sin(p.z * 3.0 - g_time * 22.0 + p.x)), 16.0);
+            let runnerLine = pow(abs(sin(p.z * 3.0 - g_time * 22.0 + p.x)), 16.0);
+            let runner = mix(0.2, runnerLine, 1.0 - smoothstep(0.1, 0.3, t * g_pix));
             let heat = (fbm(p * 2.0 - vec3<f32>(0.0, 0.0, g_time * 12.0)) + runner * 0.55) * coreHeat;
-            let hue = fract(heat * 0.6 + g_time * (0.2 + g_audio.y * 0.7));
+            let hue = fract(heat * 0.6 + g_time * 0.2 + g_audio.y * 0.5);
             col = scalePalette(hue, g_audio.z * 1.5) * heat * audioPulse * plasmaIntensity;
             col += scalePalette(hue + 0.4, 1.0) * pow(heat, 3.0) * audioPulse * plasmaIntensity;
         }
@@ -331,7 +387,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Breach flash + cursor wake halo
     col += scalePalette(g_time * 0.8, 1.0) * breach * 1.2;
-    let cursorDist = length((dataUV - smoothMouse) * aspectFix);
+    let cursorDist = length((sUV - smoothMouse) * aspectFix);
     col += scalePalette(g_time * 0.5 + cursorDist, g_audio.y) * exp(-cursorDist * 8.0) * (0.12 + g_held * 0.5);
 
     col = acesToneMap(col * (1.1 + g_audio.y * 0.25));
