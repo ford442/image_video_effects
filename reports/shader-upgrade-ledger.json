@@ -7505,7 +7505,7 @@
       ]
     },
     "gen-buddhabrot-aura": {
-      "hash": "555564ca0846443f",
+      "hash": "71cd5a45e7cb3616",
       "history": [
         {
           "event": "upgraded",
@@ -7522,6 +7522,14 @@
           "prev_hash": "34b0e56b8e864efc",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:08:39.409Z",
+          "hash": "71cd5a45e7cb3616",
+          "prev_hash": "555564ca0846443f",
+          "commit": "f7c37f41b",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-buddhabrot-aura.md"
         }
       ]
     },
@@ -7771,7 +7779,7 @@
       ]
     },
     "gen-cellular-automata-tapestry": {
-      "hash": "a8ea2f24b3ee04f0",
+      "hash": "d208dba161a96c1c",
       "history": [
         {
           "event": "upgraded",
@@ -7788,6 +7796,14 @@
           "prev_hash": "38da9e9a15b5d63f",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "d208dba161a96c1c",
+          "prev_hash": "a8ea2f24b3ee04f0",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -8210,7 +8226,7 @@
       ]
     },
     "gen-conway-game-of-life": {
-      "hash": "95186143aadd7a21",
+      "hash": "f63785ec8b295a40",
       "history": [
         {
           "event": "upgraded",
@@ -8227,6 +8243,14 @@
           "prev_hash": "0ca5d753e615c513",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "f63785ec8b295a40",
+          "prev_hash": "95186143aadd7a21",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -8370,7 +8394,7 @@
       ]
     },
     "gen-crystal-lattice-growth": {
-      "hash": "923fb9dc495637d2",
+      "hash": "e042620108b1036b",
       "history": [
         {
           "event": "upgraded",
@@ -8379,6 +8403,14 @@
           "prev_hash": "53084e5241867ab5",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "e042620108b1036b",
+          "prev_hash": "923fb9dc495637d2",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -8780,7 +8812,7 @@
       ]
     },
     "gen-dla-copper-deposition": {
-      "hash": "1d9efa2cfd723022",
+      "hash": "767980da088b9781",
       "history": [
         {
           "event": "upgraded",
@@ -8797,6 +8829,14 @@
           "prev_hash": "5c5b218f052fc98a",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:51:09.719Z",
+          "hash": "767980da088b9781",
+          "prev_hash": "1d9efa2cfd723022",
+          "commit": "ff15975c7",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): cupric-blue electrolyte; hydrogen bubbles; rescues sentinel, noise2d seams, atan2 seam, hash, pointer y flip, depth uv"
         }
       ]
     },
@@ -10033,7 +10073,7 @@
       ]
     },
     "gen-fractal-tree-growth": {
-      "hash": "eb1623c26265cea9",
+      "hash": "954a7d341066ae94",
       "history": [
         {
           "event": "upgraded",
@@ -10050,6 +10090,14 @@
           "prev_hash": "ed4cbbf64668ffd4",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:09.359Z",
+          "hash": "954a7d341066ae94",
+          "prev_hash": "eb1623c26265cea9",
+          "commit": "92ebcdac4",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): phototropism to hover pointer; leaf abscission; rescue upside-down tree"
         }
       ]
     },
@@ -11880,7 +11928,7 @@
       ]
     },
     "gen-multi-scale-evolutionary-cellular-gardens": {
-      "hash": "3e3aedd96fa05b0d",
+      "hash": "92535d4911466a74",
       "history": [
         {
           "event": "upgraded",
@@ -11889,11 +11937,19 @@
           "prev_hash": "e1ef36931fc3e1b0",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "92535d4911466a74",
+          "prev_hash": "3e3aedd96fa05b0d",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
     "gen-murmuration-phantom": {
-      "hash": "185a34d3e8b3644d",
+      "hash": "bc58600a1ddde36d",
       "history": [
         {
           "event": "upgraded",
@@ -11910,6 +11966,14 @@
           "prev_hash": "0cc2f130f8996d9b",
           "commit": "f34ae895",
           "note": "2026-10-19 generative-fourteen (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-generative-fourteen"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:46:54.065Z",
+          "hash": "bc58600a1ddde36d",
+          "prev_hash": "185a34d3e8b3644d",
+          "commit": "d9ef125c6",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): roost pour into reed bed; flap-and-glide fringe birds; rescues pointer y flip, twilight sky"
         }
       ]
     },
@@ -12512,7 +12576,7 @@
       ]
     },
     "gen-physarum-sacred-geometry": {
-      "hash": "0211a856ae1e45a7",
+      "hash": "4149f6f3ba989d58",
       "history": [
         {
           "event": "upgraded",
@@ -12545,6 +12609,14 @@
           "prev_hash": "c23fed516f84eb9b",
           "commit": "1a657cc8",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:45:41.942Z",
+          "hash": "4149f6f3ba989d58",
+          "prev_hash": "0211a856ae1e45a7",
+          "commit": "3df675abc",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): sporangia on fed junctions; glossy tube relief; rescues pointer y flip, Speed x time"
         }
       ]
     },
@@ -14638,7 +14710,7 @@
       ]
     },
     "gen-von-karman-vortex": {
-      "hash": "ebd9e3cd3164a6d5",
+      "hash": "3331b876639468fe",
       "history": [
         {
           "event": "upgraded",
@@ -14655,6 +14727,14 @@
           "prev_hash": "83d56eda921f31db",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:43:25.505Z",
+          "hash": "3331b876639468fe",
+          "prev_hash": "ebd9e3cd3164a6d5",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 fluid trio re-upgrade (opus) — advect -> Jacobi x16 -> project past a solid cylinder; inflow-label streaklines, Strouhal lock-in heave, signed-vorticity tint; rescues: ACES feedback wash, off-canvas obstacle, pointer y"
         }
       ]
     },

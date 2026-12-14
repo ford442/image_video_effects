@@ -22,7 +22,7 @@
     "domain-warp",
     "fbm"
   ],
-  "description": "A rainbow (p,q) torus knot of smooth-union capsule tubes with Julia-trap iridescence over a domain-warped psychedelic field. Over/under crossings break like a knot diagram, and each glass tube splits its white flux core into Cauchy-dispersed red, green and blue bands. Audio drives winding, glow and pinch; display-space trails follow the spin.",
+  "description": "A rainbow (p,q) torus knot of smooth-union capsule tubes with Julia-trap iridescence over a domain-warped psychedelic field. Over/under crossings break like a knot diagram, and each glass tube splits its white flux core into Cauchy-dispersed red, green and blue bands. Audio drives winding, glow and pinch; display-space trails follow the spin. A faint carrier torus shows the donut the knot winds on, and a helical ribbon edge runs along the tube.",
   "workgroup_size": [
     16,
     16,
