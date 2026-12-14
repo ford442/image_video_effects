@@ -12186,7 +12186,7 @@
       ]
     },
     "gen-neural-fractal": {
-      "hash": "95d37034a49c9a42",
+      "hash": "59225e3dd95e6635",
       "history": [
         {
           "event": "upgraded",
@@ -12203,6 +12203,14 @@
           "prev_hash": "b2f223738e0471d8",
           "commit": "f34ae895",
           "note": "2026-10-19 generative-fourteen (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-generative-fourteen"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:25:59.609Z",
+          "hash": "59225e3dd95e6635",
+          "prev_hash": "95d37034a49c9a42",
+          "commit": "913c98c16",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-neural-fractal.md"
         }
       ]
     },
