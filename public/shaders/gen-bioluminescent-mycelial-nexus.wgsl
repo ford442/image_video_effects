@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15, 2026-12-06, 2026-12-07
-//  Ideas: hermite noise on the existing warp; junction bulbs; hypha-axis pulse; three-tap crevice AO (§12.2E); rhizomorph cords (one line in five is a thick melanised cord with a wet rind); foxfire (steady 525 nm self-emission on the fine hyphae, slow per-hypha breathing, scaled by Glow Intensity). REPAIR: held pointer now pulls at the point on the pointer's camera ray (it was a fixed world point at z = 0, dead after a few seconds); z colour ramp is periodic (the sawtooth cut a hard blue/green seam at every plane z = 5k); Subsurface Scattering was a dead slider (max change 5/255), now wrap diffuse; luciferin afterglow (C read: a hypha the treble pulse just lit keeps a fading teal glow, reprojected through the real-dt camera move, real-time 0.25 s); drifting spore dust (pale motes in the void, parallax with the camera sway)
+//  Upgraded: 2026-11-15, 2026-12-06, 2026-12-07, 2026-12-13
+//  Ideas: hermite noise on the existing warp; junction bulbs; hypha-axis pulse; three-tap crevice AO (§12.2E); rhizomorph cords (one line in five is a thick melanised cord with a wet rind); foxfire (steady 525 nm self-emission on the fine hyphae, slow per-hypha breathing, scaled by Glow Intensity). REPAIR: held pointer now pulls at the point on the pointer's camera ray (it was a fixed world point at z = 0, dead after a few seconds); z colour ramp is periodic (the sawtooth cut a hard blue/green seam at every plane z = 5k); Subsurface Scattering was a dead slider (max change 5/255), now wrap diffuse; luciferin afterglow (C read: a hypha the treble pulse just lit keeps a fading teal glow, reprojected through the real-dt camera move, real-time 0.25 s); drifting spore dust (pale motes in the void, parallax with the camera sway); bidirectional cargo streams (amber carbon and cyan phosphorus beads running opposite ways along every hypha, faster on cords); peristaltic pressure wave with hub valves (a coherent wave swells the glow and flares the junction nodes); nutrient bait (a click drops bait on the pointer's camera ray: a front flushes the hyphae gold and cargo reverses to flow toward it)
 //  A packing: A = state, not colour: (held pulse emission E, hit distance t (999 on a miss), frame clock = time mod 8 s,
 //             tag -70.5); C reads it back (same texel for the clock, reprojected texel for E). writeTexture = ACES display
 //             RGBA (alpha = hit coverage) and depth are unchanged.
@@ -20,6 +20,8 @@ var<private> gMouseW: vec3<f32>;
 var<private> gMouseOn: f32;
 var<private> gLineD: vec3<f32>;
 var<private> gLineH: vec3<f32>;
+var<private> gNodeD: f32;
+var<private> gPosW: vec3<f32>;   // warped lattice position of map()'s last call: tubes are straight lines here
 
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -113,6 +115,8 @@ fn map(p: vec3<f32>) -> f32 {
     // The three tubes already cross at the cell centre. A sphere there
     // is the node, smin'd with the same lattice.
     let node = length(cell) - thickness * 2.15;
+    gNodeD = node;
+    gPosW = pos;
     let d = smin(smin(smin(d1, d2, 0.1), d3, 0.1), node, 0.14);
     return d;
 }
@@ -136,6 +140,18 @@ fn aoThree(p: vec3<f32>, n: vec3<f32>) -> f32 {
         sca = sca * 0.55;
     }
     return clamp(1.0 - 2.2 * occ, 0.0, 1.0);
+}
+
+// Idea 11: the pointer ray's point 3 units out, at the camera pose of the click clock (the camera is analytic in time, so
+// the bait stays fixed in the world while the camera flies on). Same mapping as the held pointer in main().
+fn baitWorld(rx: f32, ry: f32, clk: f32, aspect: f32) -> vec3<f32> {
+    let tt = clk * 0.5;
+    let roC = vec3<f32>(sin(tt) * 2.0, cos(tt * 0.5) * 2.0, tt * 2.0);
+    let cwC = normalize(vec3<f32>(sin(tt * 0.7), cos(tt * 0.3), 1.0));
+    let cuC = normalize(cross(cwC, vec3<f32>(0.0, 1.0, 0.0)));
+    let cvC = normalize(cross(cuC, cwC));
+    let m = vec2<f32>((rx - 0.5) * aspect, 0.5 - ry);
+    return roC + normalize(m.x * cuC + m.y * cvC + cwC) * 3.0;
 }
 
 fn aces(x: vec3<f32>) -> vec3<f32> {
@@ -177,6 +193,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // hypha identity at the hit (the last map() call was at the hit point)
     let lineD = gLineD;
     let lineH = gLineH;
+    let nodeD = gNodeD;
+    let posW = gPosW;
 
     var col = vec3<f32>(0.02, 0.01, 0.05);
     var emitNow = 0.0;   // Idea 7: this pixel's hypha-axis pulse emission (0 on a miss)
@@ -226,6 +244,67 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // slider is live in silence and the shadow side is no longer black. The treble flash stays on top.
         col += vec3<f32>(0.10, 1.0, 0.32) * (0.085 * u.zoom_params.y)
              * (1.0 - 0.9 * cordMix) * (0.72 + 0.28 * breath) * mix(0.45, 1.0, occ) * (1.0 - 0.55 * diff);
+
+        // ── Idea 11: nutrient bait ────────────────────────────────────
+        // Each click is bait on the pointer's ray. A front at 2.2 units/s flushes a hypha gold as it passes; within the
+        // zone behind it (about 3 s) the cargo (Idea 9) reverses to flow toward the bait (source and sink). Real clock, like ripple.z.
+        // The tube family comes from the soft line weights (stable across a tube) and the axis coordinate from the warped
+        // position, where tubes are straight: 0 = along z (cell.xy), 1 = along x (cell.yz), 2 = along y (cell.xz).
+        let fam = select(select(2.0, 1.0, wl.y >= wl.z), 0.0, wl.x >= wl.y && wl.x >= wl.z);
+        let axisW = select(select(posW.y, posW.x, fam < 1.5), posW.z, fam < 0.5);
+        let clk = u.config.x;
+        var flush = 0.0;   // the gold shell as the front passes
+        var zone = 0.0;    // the longer-lived zone where the cargo flows to the bait
+        var toBait = 0.0;
+        let rippleCount = min(u32(u.config.y), 50u);
+        for (var ri = 0u; ri < rippleCount; ri = ri + 1u) {
+            let rp = u.ripples[ri];
+            let rAge = clk - rp.z;
+            if (rAge <= 0.0 || rAge > 5.0) { continue; }
+            let bw = baitWorld(rp.x, rp.y, rp.z, resolution.x / resolution.y);
+            let dB = length(p - bw);
+            let a = rAge - dB / 2.2;
+            if (a > 0.0) {
+                let reach = smoothstep(7.0, 2.0, dB);
+                flush = max(flush, smoothstep(0.0, 0.08, a) * exp(-a * 4.0) * reach);
+                let z = smoothstep(0.0, 0.1, a) * exp(-a * 0.6) * reach;
+                if (z > zone) {
+                    zone = z;
+                    let off = bw - p;
+                    toBait = select(select(off.y, off.x, fam < 1.5), off.z, fam < 0.5);
+                }
+            }
+        }
+
+        // ── Idea 9: bidirectional cargo streams ───────────────────────
+        // A mycorrhizal network moves carbon one way and phosphorus the other along the same hypha. Amber carbon and cyan
+        // phosphorus beads run opposite ways at constant rates; the direction is per hypha, and the thick cords carry the
+        // bulk flow, faster. Independent of audio. Bait (Idea 11) overrides the direction with the way to the bait.
+        let hLine = dot(wl, lineH) / wsum;
+        let dirH = select(-1.0, 1.0, fract(hLine * 7.31) > 0.5);
+        let dirS = select(dirH, select(-1.0, 1.0, toBait >= 0.0), zone > 0.25);
+        let flowSpd = mix(0.9, 2.2, cordMix) * 0.5 * u.config.x;
+        let fA = fract(axisW * 1.6 - dirS * flowSpd + hLine * 5.0);
+        let fB = fract(axisW * 2.4 + dirS * flowSpd * 0.8 + hLine * 3.0);
+        let xA = (fA - 0.5) * 9.0;
+        let xB = (fB - 0.5) * 9.0;
+        // a world-anchored bead is bigger than the whole view when the camera scrapes a tube, so beads fade in with distance
+        let beadLod = smoothstep(0.25, 1.0, t);
+        let carbon = exp(-xA * xA) * beadLod;
+        let phos = exp(-xB * xB) * beadLod;
+
+        // ── Idea 10: peristaltic pressure wave with hub valves ────────
+        // A coherent wave (constant rate, fixed world direction) rolls through the lattice, swelling the glow and the cargo;
+        // the junction nodes, unlit before, flare as valves when it reaches them.
+        let wave = 0.5 + 0.5 * cos(dot(p, vec3<f32>(0.48, 0.24, 0.84)) * 0.8 - u.config.x * 1.2);
+        let pressure = wave * wave * wave * wave;
+        let hub = exp(-max(nodeD, 0.0) * 14.0);
+        let tube = (1.0 - 0.6 * cordMix) * mix(0.5, 1.0, occ);
+        col += (vec3<f32>(1.0, 0.62, 0.15) * carbon + vec3<f32>(0.2, 0.8, 1.0) * phos)
+             * (0.22 + 0.55 * pressure + 0.8 * flush + 0.5 * zone) * u.zoom_params.y * tube;
+        col += vec3<f32>(0.10, 1.0, 0.32) * (0.3 * pressure) * u.zoom_params.y * (1.0 - 0.9 * cordMix) * mix(0.45, 1.0, occ);
+        col += vec3<f32>(0.5, 1.0, 0.7) * hub * (0.12 + 0.88 * pressure) * 0.55 * u.zoom_params.y * mix(0.5, 1.0, occ);
+        col += vec3<f32>(1.0, 0.78, 0.30) * flush * 0.4 * u.zoom_params.y * (1.0 - 0.5 * cordMix) * mix(0.5, 1.0, occ);
     }
 
     let fog = 1.0 - exp(-0.05 * t);

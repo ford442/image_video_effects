@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08
-//  Ideas: Nakaya crystal habit per snow column (hexagonal plates <-> stellar dendrites with 60-degree side branches, mids = supersaturation pushes toward dendrites); habit-dependent fall dynamics (plates sink fast and flutter-tilt with a specular basal-face glint as they swing level, dendrites drift slowly), click = radial wind gust, mouse-held = eddy; riming to graupel toward the bottom (wet-growth lumps); snowbank from C history with gust lean; near-layer defocus bokeh discs; prismatic basal-face glint (ice dispersion)
+//  Upgraded: 2026-11-08, 2026-12-13
+//  Ideas: Nakaya crystal habit per snow column (hexagonal plates <-> stellar dendrites with 60-degree side branches, mids = supersaturation pushes toward dendrites); habit-dependent fall dynamics (plates sink fast and flutter-tilt with a specular basal-face glint as they swing level, dendrites drift slowly), click = radial wind gust, mouse-held = eddy; riming to graupel toward the bottom (wet-growth lumps); snowbank from C history with gust lean; near-layer defocus bokeh discs; prismatic basal-face glint (ice dispersion); Nakaya columns in the mid-habit band; neon lamp beam the flakes flare through
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -131,15 +131,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Clamp/normalize parameter vector
   let zp_x = u.zoom_params.x; let zp_y = u.zoom_params.y; let zp_z = u.zoom_params.z; let zp_w = u.zoom_params.w; let zp = clamp(vec4<f32>(zp_x, zp_y, zp_z, zp_w), vec4<f32>(0.0), vec4<f32>(1.0));
 
-  // ═══ CHUNK: bass_env smoothing (state relocated to safe slot 133) ═══
-  var smoothBass = bass;
-  if (arrayLength(&extraBuffer) > 138u) {
-    let prevBass = extraBuffer[133];
-    smoothBass = clamp(bass_env(prevBass, bass, 0.8, 0.15), 0.0, 1.0);
-    if (gid.x == 0u && gid.y == 0u) {
-      extraBuffer[133] = smoothBass;
-    }
-  }
+  // The bass envelope in extraBuffer did not survive the frame. Silence is bass itself.
+  let smoothBass = bass;
 
   // Rescue (2026-11-08): HEAD used 20..180 cells across, i.e. ~1-2 px cells
   // with a flake in every cell -> per-pixel speckle. Density now sets how
@@ -196,9 +189,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let habit = sat(habitRnd + (mids - 0.35) * 0.6);
     // Terminal velocity: dense plates sink faster than open, draggy dendrites.
     let terminal = mix(1.3, 0.72, habit);
-    let speed = fallSpeed * (0.5 + depth * 0.8) * terminal;
+    // Default Fall Speed 0.42 keeps mix(0.08, 2.0, 0.42). The slider shifts, it does not scale time.
+    let fallDefault = 0.8864;
+    let layerScale = (0.5 + depth * 0.8) * terminal;
+    let yShift = time * fallDefault * layerScale + (fallSpeed - fallDefault) * layerScale * 3.0;
 
-    let gridUV = vec2<f32>(colX, uv.y + time * speed + parallax.y - wind.y) * density;
+    let gridUV = vec2<f32>(colX, uv.y + yShift + parallax.y - wind.y) * density;
     let cell = floor(gridUV);
     let local = fract(gridUV) - 0.5;
     let rnd = hash22(cell + layerSeed);
@@ -251,6 +247,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let graupel = exp(-dot(q0, q0) / max(gR * gR * 0.22, 1e-6));
     flake = mix(flake, max(flake * 0.35, graupel), riming * habit);
 
+    // ── Nakaya column: the mid-habit prism between plates and dendrites.
+    let columnBand = exp(-abs(habit - 0.42) * 9.0);
+    let column = smoothstep(pix * 1.4, -pix, abs(q.x) - R * 0.07) * smoothstep(R * 0.62, R * 0.28, abs(q.y));
+    flake = max(flake, column * columnBand * present * detail);
+
     // Basal-face glint: plates fall face-level, and flash as the flutter swings
     // them through horizontal (tilt ~ lateral velocity crossing zero).
     let tilt = latVel / max(flutterA * flutterW, 1e-4);
@@ -271,7 +272,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     trail = trail / f32(steps) * present;
 
-    let twinkle = 0.5 + 0.5 * sin(time * (8.0 + treble * 26.0) + rnd.x * 20.0);
+    let twinkle = 0.5 + 0.5 * sin(time * 8.0 + treble * 5.0 + rnd.x * 20.0);
     let hue = rnd.x + time * 0.03 + mids * 0.15 + depth * 0.2;
     let flakeCol = palette(hue,
       vec3<f32>(0.5, 0.5, 0.5),
@@ -292,6 +293,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Gust front: faint cold shimmer where the wind wave passes
   color = color + vec3<f32>(0.25, 0.5, 1.0) * min(gustGlow, 1.0) * 0.06 * chroma;
+
+  // ── Neon beam. A horizontal lamp; flakes that cross it flare.
+  let beam = exp(-abs(uv.y - 0.34) * 26.0);
+  color = color + vec3<f32>(0.15, 0.85, 1.1) * beam * (0.045 + totalFlake * 0.9) * chroma;
 
   // Temporal snowfall persistence: streaks accumulate (exact load from C)
   let cc = clamp(coord, vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
