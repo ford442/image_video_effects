@@ -4,9 +4,15 @@
 //  Features: upgraded-rgba, depth-aware, audio-reactive, mouse-driven, temporal
 //  Complexity: Very High
 //  Scientific: Multi-scale curl-noise smoke with vorticity confinement, buoyancy, Rayleigh edge scattering, and Mie forward glow
-//  Upgraded: 2026-10-17
-//  Ideas: CFL clamp; spectral emitters; vortex rings; KH billows; soot cap; ash fall
-//  A packing: raw (velocity.xy, density, temperature) in A; ACES on writeTexture only
+//  Upgraded: 2026-10-17, 2026-12-14
+//  Ideas (2026-12-14, multipass): incompressible projection (10 Jacobi
+//         iterations a frame) so curl forcing and buoyancy roll up instead
+//         of piling into a slab; schlieren knife-edge shading of the
+//         pressure gradient; heat shimmer that refracts a bound picture
+//  Ideas (earlier): CFL clamp; spectral emitters; vortex rings; KH billows; soot cap; ash fall
+//  Graph: advect (gen_rainbow_smoke_advect) -> pressure (gen_rainbow_smoke_pressure, repeat 10) -> this pass
+//  A packing: raw (velocity.xy uv/frame, pressure px², density + temperature
+//             packed as 12-bit integers, see packDT); ACES on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -50,14 +56,17 @@ fn clampMag(v: vec2<f32>, maxMag: f32) -> vec2<f32> {
   return v;
 }
 
-// Average energy across a range of per-bin FFT slots (plasmaBuffer[1..8]).
+// Rescue: this read plasmaBuffer[1..8], which the engine never fills
+// (one vec4). The FFT bins live in extraBuffer[5..132]; lo/hi are band
+// indices 1..8 of 16 bins each, as before.
 fn fftRangeAvg(lo: u32, hi: u32) -> f32 {
   var sum = 0.0;
   var count = 0.0;
-  for (var i: u32 = lo; i <= hi; i = i + 1u) {
-    let bin = plasmaBuffer[i];
-    sum += bin.x + bin.y + bin.z + bin.w;
-    count += 4.0;
+  for (var b: u32 = lo; b <= hi; b = b + 1u) {
+    for (var k: u32 = 0u; k < 16u; k = k + 4u) {
+      sum += extraBuffer[5u + (b - 1u) * 16u + k];
+      count += 1.0;
+    }
   }
   return sum / max(count, 1.0);
 }
@@ -95,14 +104,33 @@ fn curlNoise(p: vec2<f32>, time: f32, scale: f32, phase: f32, eps: f32) -> vec2<
   return vec2<f32>(dy, -dx) / max(2.0 * eps, 1e-4);
 }
 
+// Density and temperature share one channel as exact integers
+// (12 bits each, < 2^24 so f32 holds them exactly), which frees A.z for
+// pressure. Every bilinear read unpacks per tap, then interpolates.
+fn packDT(d: f32, t: f32) -> f32 {
+  return round(clamp(d, 0.0, 1.0) * 4095.0) + round(clamp(t, 0.0, 1.0) * 4095.0) * 4096.0;
+}
+
+fn unpackDT(w: f32) -> vec2<f32> {
+  let q = max(round(w), 0.0);
+  let t = floor(q / 4096.0);
+  return vec2<f32>(q - t * 4096.0, t) / 4095.0;
+}
+
+// State as (vel.x, vel.y, density, temperature).
+fn loadU(p: vec2<i32>, size: vec2<i32>) -> vec4<f32> {
+  let c = textureLoad(dataTextureC, clampCoord(p, size), 0);
+  return vec4<f32>(c.xy, unpackDT(c.w));
+}
+
 fn sampleState(uv: vec2<f32>, resolution: vec2<f32>, size: vec2<i32>) -> vec4<f32> {
   let pos = clamp(uv * resolution - vec2<f32>(0.5), vec2<f32>(0.0), resolution - vec2<f32>(1.001));
   let i0 = vec2<i32>(i32(floor(pos.x)), i32(floor(pos.y)));
   let f = fract(pos);
-  let c00 = textureLoad(dataTextureC, clampCoord(i0, size), 0);
-  let c10 = textureLoad(dataTextureC, clampCoord(i0 + vec2<i32>(1, 0), size), 0);
-  let c01 = textureLoad(dataTextureC, clampCoord(i0 + vec2<i32>(0, 1), size), 0);
-  let c11 = textureLoad(dataTextureC, clampCoord(i0 + vec2<i32>(1, 1), size), 0);
+  let c00 = loadU(i0, size);
+  let c10 = loadU(i0 + vec2<i32>(1, 0), size);
+  let c01 = loadU(i0 + vec2<i32>(0, 1), size);
+  let c11 = loadU(i0 + vec2<i32>(1, 1), size);
   return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 
@@ -143,139 +171,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bass = plasmaBuffer[0].x;
   let mids = plasmaBuffer[0].y;
   let treble = plasmaBuffer[0].z;
-
-  // Slider wiring (saved-preset contract — ids/defaults unchanged):
-  //   Emission    -> base emitter gain + spectral FFT emitter gains + click burst density
-  //   Turbulence  -> multi-scale curl forcing + vorticity confinement strength
-  //   Scattering  -> Mie/Rayleigh gains, body brightness, extinction alpha
-  //   Advection   -> semi-Lagrangian backtrace distance (0.45x..1.45x)
-  let emissionControl = saturate(u.zoom_params.x);
-  let turbulenceControl = saturate(u.zoom_params.y);
   let scatteringControl = saturate(u.zoom_params.z);
-  let advectionControl = mix(0.45, 1.45, u.zoom_params.w);
 
-  // Spring-damped mouse stir point (persistent state, safe zone only):
-  //   extraBuffer[133..134] = eased stir position (uv)
-  //   extraBuffer[135..136] = stir spring velocity
-  // A damped spring smooths pointer jumps so stirring reads as a continuous
-  // swirl instead of teleporting the forcing center across the domain.
-  // Only invocation (0,0) integrates; every pixel reads the eased value.
-  let rawMouse = u.zoom_config.yz;
-  var stirPos = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-  var stirVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-  if (global_id.x == 0u && global_id.y == 0u) {
-    if (time < 0.1) {
-      stirPos = rawMouse; // cold start: snap to avoid a startup swoop
-      stirVel = vec2<f32>(0.0, 0.0);
-    } else {
-      let dt = 1.0 / 60.0;
-      let springK = 30.0;
-      let springDamp = 8.5;
-      let springAccel = (rawMouse - stirPos) * springK - stirVel * springDamp;
-      stirVel += springAccel * dt;
-      stirPos += stirVel * dt;
-    }
-    extraBuffer[133] = stirPos.x;
-    extraBuffer[134] = stirPos.y;
-    extraBuffer[135] = stirVel.x;
-    extraBuffer[136] = stirVel.y;
-  }
-  let mouse = stirPos;
-
-  let prev = textureLoad(dataTextureC, coord, 0);
-  let prevVelocity = prev.rg;
-  let advected = sampleState(uv - prevVelocity * advectionControl, resolution, size);
-
-  var velocity = advected.rg * 0.972;
-  var density = advected.b * 0.994;
-  var temperature = advected.a * 0.992;
-
-  let mouseMask = (1.0 - smoothstep(0.0, 0.22, distance(uv, mouse))) * (0.2 + u.zoom_config.w * 1.35);
-  let mouseDir = safeNormalize2(mouse - vec2<f32>(0.5, 0.5), vec2<f32>(1.0, 0.0));
-
-  let baseEmissionCenter = vec2<f32>(0.5 + 0.18 * sin(time * 0.18), 0.88);
-  let baseEmission = (1.0 - smoothstep(0.0, 0.24, distance(uv, baseEmissionCenter))) * (0.03 + emissionControl * 0.12 + bass * 0.18);
-
-  // Spectral emitters: two extra smoke sources drifting on slow Lissajous
-  // paths, ignited by per-bin FFT energy so different frequency ranges light
-  // up different parts of the domain (low bins -> warm left source, high bins
-  // -> cool right source).
-  let lissLow = vec2<f32>(0.32 + 0.22 * sin(time * 0.11), 0.55 + 0.26 * sin(time * 0.17 + 1.3));
-  let lissHigh = vec2<f32>(0.68 + 0.22 * sin(time * 0.07 + 2.1), 0.45 + 0.26 * sin(time * 0.13 + 4.2));
-  let fftLow = fftRangeAvg(1u, 4u);
-  let fftHigh = fftRangeAvg(5u, 8u);
-  let specEmissionLow = (1.0 - smoothstep(0.0, 0.17, distance(uv, lissLow))) * fftLow * (0.10 + emissionControl * 0.16);
-  let specEmissionHigh = (1.0 - smoothstep(0.0, 0.14, distance(uv, lissHigh))) * fftHigh * (0.08 + emissionControl * 0.13);
-  let spectralEmission = specEmissionLow + specEmissionHigh;
-
-  let curl1 = curlNoise(uv, time, 2.0, 0.0, pixel * 5.0);
-  let curl2 = curlNoise(uv + vec2<f32>(1.7, -2.3), time * 1.2, 4.5, 7.1, pixel * 4.0);
-  let curl3 = curlNoise(uv + vec2<f32>(-4.4, 5.1), time * 1.45, 8.0, 13.7, pixel * 3.0);
-  let multiCurl = curl1 + curl2 * 0.5 + curl3 * 0.25;
-  velocity += multiCurl * (0.0015 + turbulenceControl * 0.011);
-
-  let vNtex = textureLoad(dataTextureC, clampCoord(coord + vec2<i32>(0, -1), size), 0);
-  let vStex = textureLoad(dataTextureC, clampCoord(coord + vec2<i32>(0, 1), size), 0);
-  let vEtex = textureLoad(dataTextureC, clampCoord(coord + vec2<i32>(1, 0), size), 0);
-  let vWtex = textureLoad(dataTextureC, clampCoord(coord + vec2<i32>(-1, 0), size), 0);
-  let vN = vNtex.rg;
-  let vS = vStex.rg;
-  let vE = vEtex.rg;
-  let vW = vWtex.rg;
-  let omega = (vE.y - vW.y) - (vN.x - vS.x);
-  let gradAbsOmega = vec2<f32>(abs(vE.y) - abs(vW.y), abs(vN.x) - abs(vS.x));
-  let confDir = safeNormalize2(gradAbsOmega, vec2<f32>(0.0, 1.0));
-  velocity += vec2<f32>(confDir.y, -confDir.x) * omega * (0.001 + turbulenceControl * 0.012) * (1.0 + bass * 3.0);
-
-  velocity += mouseDir * mouseMask * 0.008;
-  velocity.y -= mouseMask * 0.005;
-  velocity.y -= 0.0015 + temperature * 0.014 + density * 0.004;
-
-  // Idea 2 — Kelvin-Helmholtz billows: shear along the interface wrinkles
-  // the smoke/air edge (vorticity magnitude * interface tangent).
-  let shear = abs(vE.x - vW.x) + abs(vN.y - vS.y);
-  let densGrad = vec2<f32>(vEtex.b - vWtex.b, vNtex.b - vStex.b);
-  let khTangent = safeNormalize2(vec2<f32>(-densGrad.y, densGrad.x), vec2<f32>(1.0, 0.0));
-  let kh = sin(dot(uv, khTangent) * 52.0 + time * 4.2 + omega * 6.0)
-         * shear * (0.00035 + turbulenceControl * 0.0028);
-  velocity += khTangent * kh;
-
-  // Click smoke bursts: each recorded click injects a radial velocity pulse
-  // plus density/temperature impulses that decay over ~3 seconds.
-  var clickDensity = 0.0;
-  var clickHeat = 0.0;
-  let clickCount = min(u32(u.config.y), 50u);
-  for (var ci: u32 = 0u; ci < clickCount; ci = ci + 1u) {
-    let click = u.ripples[ci];
-    let clickAge = time - click.z;
-    if (clickAge > 0.0 && clickAge < 3.0) {
-      let toPixel = uv - click.xy;
-      let clickDist = length(toPixel);
-      let ring = exp(-clickDist * clickDist * 180.0);
-      let decay = exp(-clickAge * 1.8);
-      let burstDir = safeNormalize2(toPixel, vec2<f32>(0.0, 1.0));
-      velocity += burstDir * ring * decay * 0.02;
-      clickDensity += ring * decay * 0.45;
-      clickHeat += ring * decay * 0.35;
-      // Idea 1 — vortex-ring clicks: toroidal swirl around the expanding
-      // ring radius, on top of the existing radial burst.
-      let ringR = 0.045 + clickAge * 0.075;
-      let ringBand = exp(-abs(clickDist - ringR) * 30.0) * decay;
-      let tang = safeNormalize2(vec2<f32>(-toPixel.y, toPixel.x), vec2<f32>(1.0, 0.0));
-      velocity += tang * ringBand * 0.018;
-      velocity += burstDir * ringBand * 0.007;
-      clickDensity += ringBand * 0.18;
-      clickHeat += ringBand * 0.12;
-    }
-  }
-
-  // CFL safety clamp: confinement scaled by (1 + bass*3) plus click bursts can
-  // push |v| past 1 px/frame on hard hits; cap magnitude to keep the
-  // semi-Lagrangian advection stable. Nothing else about the solver changes.
-  velocity = clampMag(velocity, 0.05);
-
-  density = saturate(density + baseEmission + spectralEmission + clickDensity * (0.4 + emissionControl * 0.6) + mouseMask * 0.02 - 0.003);
-  temperature = saturate(temperature + baseEmission * (0.8 + bass * 1.4) + spectralEmission * (0.5 + mids * 0.6) + clickHeat * 0.6 + mouseMask * 0.05 - 0.002);
+  // ── Projection: subtract the pressure gradient (pixel units) ───────
+  let raw = textureLoad(dataTextureC, coord, 0);
+  let pE = textureLoad(dataTextureC, clampCoord(coord + vec2<i32>(1, 0), size), 0).z;
+  let pW = textureLoad(dataTextureC, clampCoord(coord - vec2<i32>(1, 0), size), 0).z;
+  let pN = textureLoad(dataTextureC, clampCoord(coord + vec2<i32>(0, 1), size), 0).z;
+  let pS = textureLoad(dataTextureC, clampCoord(coord - vec2<i32>(0, 1), size), 0).z;
+  let gradP = vec2<f32>(pE - pW, pN - pS) * 0.5;
+  let velocity = raw.xy - gradP / resolution;
+  let dt = unpackDT(raw.w);
+  let density = dt.x;
+  let temperature = dt.y;
+  textureStore(dataTextureA, coord, vec4<f32>(velocity, raw.z * 0.99, raw.w));
 
   let densityN = sampleState(uv + vec2<f32>(0.0, -pixel * 2.0), resolution, size).b;
   let densityS = sampleState(uv + vec2<f32>(0.0, pixel * 2.0), resolution, size).b;
@@ -311,13 +220,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ashFall = (1.0 - temperature) * smoothstep(0.55, 0.95, uv.y) * density * (1.0 - edge);
   plume += vec3<f32>(0.24, 0.22, 0.2) * ashFall * 0.4;
   let generatedColor = acesToneMap(plume);
-  let background = mix(vec3<f32>(0.02, 0.02, 0.03), inputColor.rgb, 0.35);
+  // ── Idea: heat shimmer ─────────────────────────────────────────────
+  // Hot, high-gradient air refracts what is behind it: a bound picture
+  // wavers through the plume.
+  let shimmerUv = uv + gradP / resolution * (2.0 + 6.0 * temperature) * 0.02;
+  let shimmerIn = textureSampleLevel(readTexture, u_sampler, clamp(shimmerUv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  // ── Idea: schlieren knife-edge ─────────────────────────────────────
+  // Schlieren photography turns density gradients into light and shadow
+  // along one axis; the pressure gradient does the same for the flow.
+  let knife = clamp(dot(gradP, vec2<f32>(0.8, 0.6)) * 0.08, -1.0, 1.0);
+  let schlieren = vec3<f32>(0.55, 0.6, 0.75) * knife * (0.12 + scatteringControl * 0.18);
+  let background = max(mix(vec3<f32>(0.02, 0.02, 0.03), shimmerIn, 0.35) + schlieren, vec3<f32>(0.0));
   let finalColor = mix(background, generatedColor, alpha);
   let finalAlpha = max(inputColor.a, alpha);
   let finalDepth = mix(inputDepth, saturate(0.12 + density * 0.72 + temperature * 0.12), 0.9);
 
   textureStore(writeTexture, coord, vec4<f32>(finalColor, finalAlpha));
-  textureStore(dataTextureA, coord, vec4<f32>(velocity, density, temperature));
-  textureStore(dataTextureB, coord, vec4<f32>(omega * 0.5 + 0.5, edge, bass, treble));
   textureStore(writeDepthTexture, coord, vec4<f32>(finalDepth, 0.0, 0.0, 0.0));
 }

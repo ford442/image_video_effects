@@ -14983,7 +14983,7 @@
       ]
     },
     "gen-rainbow-smoke": {
-      "hash": "861ed28401b85fe6",
+      "hash": "013014735a19227a",
       "history": [
         {
           "event": "upgraded",
@@ -14992,6 +14992,14 @@
           "prev_hash": "f74e2c90a5d52cf1",
           "commit": "18f29dbd",
           "note": "2026-10-17 ferrofluid-volume ten (grok) — docs/agents/swarm-outputs/cursor-2026-10-17-ferrofluid-volume-ten"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T12:42:36.129Z",
+          "hash": "013014735a19227a",
+          "prev_hash": "861ed28401b85fe6",
+          "commit": "14ac49795",
+          "note": "2026-12-14 fluid-smoke multipass re-upgrade (opus) — advect -> Jacobi x10 (solid walls) -> project; schlieren, heat shimmer; rescues: dead FFT emitters, inert extraBuffer spring, pointer/click y"
         }
       ]
     },
