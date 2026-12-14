@@ -351,14 +351,6 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "plate",
         "entry": "gen-quantum-liquid-gold-cymatic-vortex-plate",
-      },
-      {
-        "gen-quantum-liquid-metal-chronosphere": {
-    "maxPassesPerFrame": 2,
-    "nodes": [
-      {
-        "id": "ripple",
-        "entry": "gen-quantum-liquid-metal-chronosphere-ripple",
         "reads": [
           "dataC"
         ],
@@ -370,6 +362,26 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "render",
         "entry": "gen-quantum-liquid-gold-cymatic-vortex",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
+  "gen-quantum-liquid-metal-chronosphere": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "ripple",
+        "entry": "gen-quantum-liquid-metal-chronosphere-ripple",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
         ]
       },
       {
@@ -404,6 +416,32 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
         ],
         "writes": [
           "color"
+        ]
+      }
+    ]
+  },
+  "gen-quantum-singularity-forge": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "disk",
+        "entry": "gen-quantum-singularity-forge-disk",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-singularity-forge",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
         ]
       }
     ]

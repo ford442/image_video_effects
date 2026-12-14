@@ -13287,7 +13287,7 @@
       ]
     },
     "gen-quantum-singularity-forge": {
-      "hash": "b330d342b8fabb0a",
+      "hash": "dd73609ad4d44607",
       "history": [
         {
           "event": "upgraded",
@@ -13296,6 +13296,14 @@
           "prev_hash": "9b55cad8a4d69cf5",
           "commit": "ccc1e95c",
           "note": "2026-10-18 opus/batch-05 (opus): 2 native ideas each + HEAD fixes; cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-05"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:35:27.049Z",
+          "hash": "dd73609ad4d44607",
+          "prev_hash": "b330d342b8fabb0a",
+          "commit": "591fc1ed8",
+          "note": "multipass Keplerian-shear disk gas field; magnetic flares; click tidal-disruption streams; pointer y-mirror + off-canvas rescues"
         }
       ]
     },
