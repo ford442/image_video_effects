@@ -13032,7 +13032,7 @@
       ]
     },
     "gen-quantum-aether-origami": {
-      "hash": "2a6c8ac011d3a016",
+      "hash": "2e2221443a273c9d",
       "history": [
         {
           "event": "upgraded",
@@ -13041,6 +13041,14 @@
           "prev_hash": "15d5b8ae3cd279de",
           "commit": "f34ae895",
           "note": "2026-10-19 generative-fourteen (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-generative-fourteen"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:45:49.951Z",
+          "hash": "2e2221443a273c9d",
+          "prev_hash": "2a6c8ac011d3a016",
+          "commit": "440c77bb8",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-quantum-aether-origami.md"
         }
       ]
     },
