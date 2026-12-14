@@ -520,6 +520,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-von-karman-vortex": {
+    "maxPassesPerFrame": 18,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-von-karman-vortex-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-von-karman-vortex-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 16
+      },
+      {
+        "id": "render",
+        "entry": "gen-von-karman-vortex",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [

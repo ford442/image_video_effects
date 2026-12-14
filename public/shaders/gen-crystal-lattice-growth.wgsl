@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba, procedural
 //  Complexity: Medium-High
 //  Created: 2026-05-30
-//  Upgraded: 2026-10-25
-//  Ideas: twin-boundary mirror on odd arms; hopper inner-edge on each segment; growth striae; faceted nucleation core; inclusion veils; triple junctions
+//  Upgraded: 2026-12-14
+//  Ideas: twin-boundary mirror on odd arms; hopper inner-edge on each segment; growth striae; faceted nucleation core; inclusion veils; triple junctions; growth-front cap on the outermost tip; re-entrant notch at mid-segment
 //  A packing: raw HDR display RGBA in A; ACES on writeTexture
 //  Mineral dendrites crystallise from a nucleation seed, each
 //  branch angle tuned to the golden ratio. Bass pulses growth.
@@ -59,6 +59,15 @@ fn crystalBranch(
     let alongH = clamp(dot(p - o, ba) / max(dot(ba, ba), 1.0e-5), 0.0, 1.0);
     let veil = abs(fract(alongH * 3.0) - 0.5);
     glow += exp(-veil * veil * 70.0) * onArm * 0.18;
+
+    // Re-entrant notch: the hopper face caves in at the middle of the segment.
+    let notch = exp(-pow((alongH - 0.5) * 5.5, 2.0));
+    glow = max(glow - notch * onArm * 1.1, 0.0);
+    // Growth-front cap: only the outermost tip, wider than the junction dot.
+    if (i + 1u >= depth) {
+      let cap = exp(-dot(p - tip, p - tip) / 0.0009);
+      glow += cap * (1.35 + bass * 0.45);
+    }
 
     // ── Idea: triple junction where the child branch leaves the parent ──
     let junction = exp(-dot(p - tip, p - tip) / max(thk * thk * 2.2, 1.0e-6));
