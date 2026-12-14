@@ -368,6 +368,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-rainbow-smoke": {
+    "maxPassesPerFrame": 12,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen_rainbow_smoke_advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen_rainbow_smoke_pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 10
+      },
+      {
+        "id": "render",
+        "entry": "gen_rainbow_smoke",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [
