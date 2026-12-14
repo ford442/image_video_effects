@@ -4,6 +4,7 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14
+//  Fixed: 2026-12-14 (pointer and clicks in storage orientation; tearing islands kept inside the field-line shells)
 //  Ideas: iron-filing LIC along B; reconnection X-point; cyclotron gyration helices; magnetic-mirror pile-up; equatorial current sheet; polar cusp; tearing-mode islands; moment barb
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
@@ -179,7 +180,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let aspect = resolution.x / resolution.y;
     let p = (uv - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
     
-    let mousePos = (u.zoom_config.yz - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
+    // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
+    // bottom of the screen, so flip y into the same space as p.
+    let mouseUv = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let mousePos = (mouseUv - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
 
     // Calculate total field and render a compact analytic family of field
     // lines. This replaces the former 20x5 samples for every dipole.
@@ -236,8 +240,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col = col * (1.0 - sheet * 0.55);
         col += vec3<f32>(0.16, 0.38, 0.62) * sheet * (0.25 + mids * 0.2);
         col += fieldCol * cusp * (0.55 + bass * 0.35);
-        // Tearing-mode islands — bright beads along the current sheet.
-        let island = sheet * pow(0.5 + 0.5 * cos(polarRadius * 26.0 - fd * 1.7), 8.0);
+        // Tearing-mode islands — bright beads along the current sheet, inside the
+        // closed shells (the sheet itself runs to the frame edge; unbounded beads
+        // read as a dotted beam across the screen).
+        let islandZone = smoothstep(0.1, 0.18, polarRadius) * smoothstep(0.72, 0.42, polarRadius);
+        let island = sheet * islandZone * pow(0.5 + 0.5 * cos(polarRadius * 26.0 - fd * 1.7), 8.0);
         col += vec3<f32>(0.86, 0.92, 1.0) * island * 0.55;
         // Moment barb — a short needle showing which way this dipole points.
         let barbD = sdSegment(p, dipolePos + moment * 0.034, dipolePos + moment * 0.08);
@@ -251,8 +258,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col = mix(col, fieldColor(1.0, isNorth), dipoleMask);
     }
 
-    // The cursor becomes a live auxiliary magnetic source. Top-down mouse Y
-    // maps directly into the same aspect-correct field space.
+    // The cursor becomes a live auxiliary magnetic source in the same
+    // aspect-correct field space (y flipped above).
     let mouseMoment = normalize(vec2<f32>(cos(t * 0.7), sin(t * 0.7)));
     let mouseStrength = fieldStrength * (0.28 + u.zoom_config.w * 0.72);
     let mouseField = dipoleField(p, mousePos, mouseMoment, mouseStrength);
@@ -317,7 +324,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = t - ripple.z;
         if (age >= 0.0 && age < 1.5) {
-            let delta = (uv - ripple.xy) * vec2<f32>(aspect, 1.0) * 2.0;
+            let delta = (uv - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(aspect, 1.0) * 2.0;
             cmePulse = max(cmePulse, exp(-abs(length(delta) - age * 0.75) * 58.0) * exp(-age * 1.7));
         }
     }
