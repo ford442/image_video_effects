@@ -3,9 +3,10 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-14, 2026-11-09, 2026-11-29, 2026-12-07
-//  Ideas: Koch self-similar offspring, where each flake buds 1/3-scale copies of itself at its three primary lobes (the Koch generator applied at flake scale, gated by Recursion Depth, pushed out by bass); 22-degree ice halo, a hexagonal-prism refraction ring around every flake with a sharp red inner edge fading to a diffuse blue outer skirt (Chromatic Dispersion + treble); parallax snowfall (3 drifting depth layers sheared by turbulence); rime feathers (6 dendrite ribs with barbs inside each flake, treble-lit); thundersnow flash (bass backlights an fbm cloud deck); Koch generator frost etch (the true Koch snowflake curve engraved in each flake, Recursion Depth adds generations continuously); parhelia (two spectral sun dogs on each halo with parhelic tails, bobbing with the flake's flutter); spindrift plumes (wind strips ice off the flake edges and blows it downwind, C read); tumbling-plate glints (a flake flashes as its flutter swings through the mirror angle)
+//  Upgraded: 2026-09-14, 2026-11-09, 2026-11-29, 2026-12-07, 2026-12-13
+//  Ideas: Koch self-similar offspring, where each flake buds 1/3-scale copies of itself at its three primary lobes (the Koch generator applied at flake scale, gated by Recursion Depth, pushed out by bass); 22-degree ice halo, a hexagonal-prism refraction ring around every flake with a sharp red inner edge fading to a diffuse blue outer skirt (Chromatic Dispersion + treble); parallax snowfall (3 drifting depth layers sheared by turbulence); rime feathers (6 dendrite ribs with barbs inside each flake, treble-lit); thundersnow flash (bass backlights an fbm cloud deck); Koch generator frost etch (the true Koch snowflake curve engraved in each flake, Recursion Depth adds generations continuously); parhelia (two spectral sun dogs on each halo with parhelic tails, bobbing with the flake's flutter); spindrift plumes (wind strips ice off the flake edges and blows it downwind, C read); tumbling-plate glints (a flake flashes as its flutter swings through the mirror angle); thin-film sheen (Newton-ring interference colours slide across each plate as it flutters); lightning strike on click (a forked bolt from the cloud deck to the click that flashes the cloud and backlights nearby flakes); blizzard streaks (wind-blown streaks stretched along the westerly, sheared by turbulence)
 //  Rescue (2026-11-29): restored the 2026-11-09 storm-sky version that commit 9b5cd56e reverted; continuous glow where offspring meet parents; pointer and click gusts un-mirrored in y; halo pow(negative) removed; thunder flicker slowed below 3 Hz; snowfall counted in alpha
+//  Rescue (2026-12-13): the flakes' orbit rate was scaled by bass (time * audio), so every bass change moved every flake; now a fixed rate plus a bounded bass offset. A pointer outside the canvas (the app parks it at (-1, -1)) shoved every flake into the top-left corner; it now counts as no pointer (centred).
 //  A packing: A.rgb = ACES display RGB (= writeTexture rgb); A.a = −(4 + spindrift density), read back from C
 //             (only C.a in [−5, −4) is this shader's own); writeTexture alpha unchanged
 // ═══════════════════════════════════════════════════════════════════
@@ -90,6 +91,19 @@ fn snowLayer(p: vec2<f32>, scale: f32, speed: f32, t: f32, radius: f32) -> f32 {
   return smoothstep(radius, radius * 0.3, d) * step(0.45, h);
 }
 
+// ── Idea 12: blizzard streaks ──
+// Wind-blown ice, stretched along the wind: cells four times longer along it than across, one hashed streak per cell.
+fn streakLayer(p: vec2<f32>, wd: vec2<f32>, scale: f32, speed: f32, t: f32) -> f32 {
+  let w = vec2<f32>(dot(p, wd), dot(p, vec2<f32>(-wd.y, wd.x)));
+  let q = vec2<f32>(w.x * scale * 0.25 - t * speed, w.y * scale);
+  let cell = floor(q);
+  let f = fract(q);
+  let cx = 0.3 + 0.4 * hash21(cell + 5.3);
+  let along = smoothstep(0.32, 0.0, abs(f.x - cx));
+  let across = smoothstep(0.09, 0.0, abs(f.y - 0.5));
+  return along * across * step(0.6, hash21(cell + 11.0));
+}
+
 // Rime feathers: 6 thin ribs with side barbs inside a flake body.
 fn rimeFeathers(local: vec2<f32>, size: f32) -> f32 {
   let a = atan2(local.y, local.x);
@@ -152,7 +166,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
   // Generative present puts storage row 0 at the screen bottom; pointer y is
   // top-down, so pointer and clicks act at row 1 - y.
-  let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+  // Rescue (2026-12-13): the app parks the pointer at (-1, -1) when it leaves the canvas; that is no pointer, not a pull to the corner.
+  let hasPointer = u.zoom_config.y >= 0.0 && u.zoom_config.z >= 0.0;
+  let mouse = select(vec2<f32>(0.5), vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z), hasPointer);
   let mouseHeld = step(0.5, u.zoom_config.w);
 
   let turbStrength = mix(0.05, 0.45, clamp(u.zoom_params.x + bass * 0.35, 0.0, 1.0));
@@ -162,6 +178,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dispersion = u.zoom_params.w;
 
   let aspect = f32(dims.x) / max(f32(dims.y), 1.0);
+  let pxUnitEarly = 3.0 / f32(dims.y);
   var p = (uv - 0.5) * vec2<f32>(aspect, 1.0) * 3.0;
 
   let mousePos = (mouse - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
@@ -171,6 +188,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Click ripples: gust fronts that blow the storm outward and spin flakes.
   var gustSpin = 0.0;
   var gustLight = 0.0;
+  var boltPos = vec2<f32>(0.0); // Idea 11: the newest click's strike column
+  var boltAge = -1.0;
   let rippleCount = min(u32(u.config.y), 50u);
   for (var i = 0u; i < rippleCount; i = i + 1u) {
     let rp = u.ripples[i];
@@ -184,7 +203,38 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       p = p - (dv / dl) * env * 0.12;
       gustSpin += env * 1.5;
       gustLight += env;
+      if (age < 0.9 && (boltAge < 0.0 || age < boltAge)) { boltPos = rpos; boltAge = age; }
     }
+  }
+
+  // ── Idea 11: lightning strike on click ──
+  // A forked bolt from the cloud deck to the clicked point: a jagged path (two octaves of noise along y, fixed per click) with one
+  // side branch. One smooth decay (about 0.9 s), no oscillation. `bolt` is the channel itself, `boltNear` the light it throws.
+  var bolt = 0.0;
+  var boltNear = 0.0;
+  if (boltAge >= 0.0) {
+    let env = smoothstep(0.0, 0.04, boltAge) * exp(-boltAge * 4.5) * (1.0 - smoothstep(0.7, 0.9, boltAge));
+    let seed = hash21(boltPos * 7.13 + vec2<f32>(1.7, 4.3));
+    let topY = 1.75;
+    let span = max(topY - boltPos.y, 0.3);
+    let ty = clamp((p.y - boltPos.y) / span, 0.0, 1.0);
+    let topX = boltPos.x + (seed - 0.5) * 0.9;
+    let jag = (noise2(vec2<f32>(p.y * 6.0, seed * 40.0)) - 0.5) * 0.34 * sin(3.14159265 * ty)
+            + (noise2(vec2<f32>(p.y * 21.0, seed * 17.0 + 5.0)) - 0.5) * 0.07;
+    let dx = abs(p.x - (mix(boltPos.x, topX, ty) + jag));
+    // the side branch leaves the channel 55 % of the way up and heads down and out for ~0.9
+    let by = boltPos.y + span * 0.55;
+    let down = by - p.y;
+    let slope = (hash21(vec2<f32>(seed, 9.1)) - 0.5) * 2.0;
+    let dxB = abs(p.x - (mix(boltPos.x, topX, 0.55) + down * slope
+            + (noise2(vec2<f32>(p.y * 15.0, seed * 31.0)) - 0.5) * 0.08 * smoothstep(0.0, 0.3, down)));
+    let wB = smoothstep(0.0, 0.05, down) * smoothstep(0.9, 0.6, down);
+    let w = max(0.011, 1.5 * pxUnitEarly);
+    let above = smoothstep(boltPos.y - 0.02, boltPos.y + 0.02, p.y);
+    let core = exp(-dx * dx / (w * w)) + 0.55 * wB * exp(-dxB * dxB / (w * w));
+    let spill = 0.35 * exp(-dx * 7.0) + 0.15 * wB * exp(-dxB * 9.0);
+    bolt = (core + spill) * above * env;
+    boltNear = exp(-dx * 4.5) * smoothstep(boltPos.y - 0.5, boltPos.y, p.y) * env;
   }
 
   var minDist = 1e9;
@@ -193,17 +243,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var halo = vec3<f32>(0.0);
   var etch = vec2<f32>(0.0);
   let etchGens = 2.0 + u.zoom_params.y * 2.0;
-  let pxUnit = 3.0 / f32(dims.y);
+  let pxUnit = pxUnitEarly;
 
   // Offspring fade in as Recursion Depth rises past its first step.
   let offspringAmt = smoothstep(2.6, 3.4, recursionF);
   let childRecurse = max(recursions - 1, 1);
   let mouseAttract = 0.4 + 0.35 * mouseHeld;
   var plateGlint = 0.0;
+  var sheen = vec3<f32>(0.0); // Idea 10
 
   for (var si = 0; si < snowCount; si = si + 1) {
     let sf = f32(si);
-    let angle = sf * 2.094 + time * 0.08 * (1.0 + bass * 0.5);
+    // Rescue (2026-12-13): HEAD scaled the orbit rate by bass (time * audio): every bass change moved every flake. Fixed rate, bounded offset.
+    let angle = sf * 2.094 + time * 0.08 + bass * 0.18;
     let dist = 0.7 + sin(sf * 1.3 + time * 0.15) * 0.35;
     let offset = vec2<f32>(cos(angle), sin(angle)) * dist + mousePos * mouseAttract;
     let size = 0.25 + sin(sf * 2.7) * 0.12;
@@ -214,6 +266,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     minDist = min(minDist, d);
     normDist = min(normDist, d / size);
     rime = max(rime, rimeFeathers(local, size) * smoothstep(0.0, 0.03, -d));
+
+    // ── Idea 10: thin-film sheen ──
+    // A snow crystal is a thin plate, and a thin plate shows interference colour: Newton-ring bands (cosine phases a third
+    // of a cycle apart) run across the body, set by distance from the centre and by the flutter angle, so the colours slide as
+    // the plate rocks. Signed about 0.5 so it shifts hue without changing the plate's brightness; stronger toward the rim.
+    let bodyW = smoothstep(0.0, 0.05, -d);
+    if (bodyW > 0.0) {
+      let rn = length(local) / size;
+      let phase = rn * 2.6 + spin * 1.8 + sf * 1.3;
+      let film = 0.5 + 0.5 * cos(6.2831853 * (phase + vec3<f32>(0.0, 0.3333, 0.6667)));
+      sheen += (film - vec3<f32>(0.5)) * bodyW * (0.35 + 0.65 * smoothstep(0.2, 0.9, rn));
+    }
 
     // ── Idea 9: tumbling-plate glints ──
     // A snow crystal is a thin hexagonal plate: as its flutter swings through the one angle that mirrors
@@ -282,12 +346,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let cloud = fbm(skyUV * 3.0 + vec2<f32>(time * 0.05, 0.0));
   let flash = smoothstep(0.55, 0.95, bass) * (0.8 + 0.2 * sin(time * 9.0)); // under 3 Hz
   sky += vec3<f32>(0.08, 0.1, 0.16) * cloud * (0.35 + flash * 3.5);
+  sky += vec3<f32>(0.5, 0.6, 0.95) * (cloud * 1.6 + 0.06) * boltNear; // Idea 11: the strike lights the cloud deck beside it
   // Parallax snowfall: far → near, larger and softer, sheared by turbulence.
   let shear = vec2<f32>(warp * 0.6, 0.0);
   let snow = snowLayer(skyUV + shear * 0.3, 22.0, 0.9, time, 0.08) * 0.35
            + snowLayer(skyUV + shear * 0.6, 12.0, 0.6, time, 0.1) * 0.55
            + snowLayer(skyUV + shear, 6.0, 0.4, time, 0.14) * 0.8;
   sky += vec3<f32>(0.75, 0.85, 1.0) * snow * (1.0 + flash);
+  // Idea 12: blizzard streaks, two depth layers along the storm's westerly (right and a little down, like the spindrift)
+  let windA = -0.35 + 0.15 * sin(time * 0.23);
+  let windDir = vec2<f32>(cos(windA), sin(windA));
+  let streaks = streakLayer(skyUV + shear * 0.4, windDir, 30.0, 6.0, time) * 0.3
+              + streakLayer(skyUV + shear * 0.8, windDir, 14.0, 4.9, time) * 0.5;
+  sky += vec3<f32>(0.7, 0.82, 1.0) * streaks * u.zoom_params.x * (1.0 + bass * 0.6) * 1.6;
 
   var color = mix(
     sky,
@@ -297,7 +368,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   color += vec3<f32>(0.7, 0.9, 1.0) * rime * (0.35 + treble * 0.8);
   color += vec3<f32>(0.85, 0.93, 1.0) * plateGlint * (0.55 + treble * 0.4);
 
-  color = color + vec3<f32>(0.6, 0.75, 1.0) * glow * 1.5 * (1.0 + treble * 0.4);
+  color = color + vec3<f32>(0.6, 0.75, 1.0) * glow * 1.5 * (1.0 + treble * 0.4 + boltNear * 0.8); // Idea 11: flake edges backlit near the strike
 
   let ca = smoothstep(0.1, 0.5, edge) * dispersion;
   color = vec3<f32>(
@@ -311,6 +382,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   color += vec3<f32>(0.75, 0.9, 1.0) * etch.y * (0.3 + treble * 0.4);
 
   color = color + halo + vec3<f32>(0.5, 0.7, 1.0) * gustLight * 0.3;
+  color += vec3<f32>(0.85, 0.9, 1.0) * bolt * 1.6; // Idea 11: the channel
 
   // ── Idea 8: spindrift plumes (THE C READ) ──
   // The storm wind strips ice crystals off the flake edges and blows them downwind as glittering
@@ -342,11 +414,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   color += vec3<f32>(0.72, 0.84, 1.0) * drift * (1.0 - inside) * (0.3 + treble * 0.2);
 
   // Single ACES pass on the display colour.
-  let display = aces(color * 1.8);
+  // Idea 10 lands after the tone map: the plates are near white by then, and a signed tint shifts their hue without lifting them.
+  let display = clamp(aces(color * 1.8) + sheen * 0.7 * dispersion * (1.0 + treble * 0.5), vec3<f32>(0.0), vec3<f32>(1.0));
 
   // Alpha: ice coverage (crystal body + edge glow + falling snow) plus halo light.
   let haloLuma = dot(halo, vec3<f32>(0.3, 0.5, 0.2));
-  let alpha = clamp(inside * 0.85 + glow * 0.6 + haloLuma * 0.8 + gustLight * 0.2 + snow * 0.6, 0.02, 1.0);
+  let alpha = clamp(inside * 0.85 + glow * 0.6 + haloLuma * 0.8 + gustLight * 0.2 + snow * 0.6 + streaks * u.zoom_params.x * 0.4 + bolt * 0.9, 0.02, 1.0);
   let depth = clamp(1.0 - edge * 0.8, 0.0, 1.0);
 
   let finalColor = vec4<f32>(display, alpha);
