@@ -4,8 +4,10 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14
+//  Fixed: 2026-12-14 (display-space trails; pointer and clicks in storage orientation)
 //  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null; plasmasphere; equatorial ring current
-//  A packing: ACES display RGBA in A
+//  A packing: ACES display RGBA of the trail layer (field + particles), before the planet,
+//             belt, magnetopause and null overlays; writeTexture holds the full composite
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -254,7 +256,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let uv = (vec2<f32>(pixel) - resolution * 0.5) / min(resolution.x, resolution.y);
   let time = u.config.x;
-  let mouse = u.zoom_config.yz;
+  // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
+  // bottom of the screen, so flip y into the same space as uv.
+  let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
   let mouseDown = u.zoom_config.w > 0.5;
   let p1 = u.zoom_params.x;
   let p2 = u.zoom_params.y;
@@ -279,7 +283,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let age = time - rip.z;
     if (age >= 0.0 && age < 3.0) {
       substorm += exp(-age * 1.3);
-      let ruv = (rip.xy * resolution - resolution * 0.5) / minRes;
+      let ruv = (vec2<f32>(rip.x, 1.0 - rip.y) * resolution - resolution * 0.5) / minRes;
       front = max(front, exp(-abs(length(uv - ruv) - age * 0.45) * 70.0) * exp(-age * 1.5));
     }
   }
@@ -341,24 +345,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── FAST MOTION: velocity-aligned motion-blur feedback ──
   // Backtrace along the local field direction (particle velocity is tangent to
   // B) so fast particles streak along field lines. textureLoad only, integer
-  // pixel offset, displacement clamped. HDR history hard-clamped ≤ HDR_CAP so
-  // speed never blows up the feedback loop.
+  // pixel offset, displacement clamped. C holds last frame's tone-mapped trail
+  // layer, so the history is blended in display space: re-feeding it through
+  // ACES with gain every frame latched the whole frame to grey within seconds.
   let Bv = dipoleB(r, dipole_moment);
   let Bv_len = length(Bv);
   let Bv_dir = Bv / max(Bv_len, 0.0001);
   let blur_px = clamp((2.0 + p2 * 14.0) * (0.5 + bass * 0.9), 0.0, 22.0);
   let max_px = vec2<i32>(resolution) - vec2<i32>(1);
-  let back_px = clamp(pixel - vec2<i32>(Bv_dir * blur_px), vec2<i32>(0), max_px);
-  let hist = min(textureLoad(dataTextureC, back_px, 0).rgb, vec3<f32>(HDR_CAP));
-  let persistence = 0.90 - bass * 0.05;
-  let temporal = hist * persistence * (0.6 + depth * 0.4);
-  color = max(color, temporal);
+  let back_px = clamp(pixel - vec2<i32>(round(Bv_dir * blur_px)), vec2<i32>(0), max_px);
+  let hist = clamp(textureLoad(dataTextureC, back_px, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  let persistence = 0.86 - bass * 0.05;
+  let gain = 1.3 + mids * 0.3;
+  var trail = acesToneMap(min(color, vec3<f32>(HDR_CAP)) * gain);
+  trail = max(trail, hist * persistence * (0.6 + depth * 0.4));
+  // Everything below is drawn over the trail layer, so it never smears.
+  color = vec3<f32>(0.0);
 
   // ── Planet body + auroral oval (after feedback so trails never smear the limb) ──
   let rp = length(r);
   let planetMask = smoothstep(PLANET_R - 0.003, PLANET_R + 0.001, rp);
   let nightSide = vec3<f32>(0.015, 0.02, 0.04) * (0.6 + 0.4 * smoothstep(0.0, PLANET_R, rp));
-  color = mix(nightSide, color, planetMask);
   // Stronger field (p1) = bigger magnetosphere = poleward (larger-L) oval;
   // substorms push it equatorward. Precipitating flux ∝ loss-cone fraction.
   let lAur = (0.2 + p1 * 0.14) * (1.0 - substorm * 0.18);
@@ -396,12 +403,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let f_intensity = clamp(field_intensity * 0.5, 0.0, 1.0) * planetMask;
   let alpha = clamp(f_intensity * 0.55 + particle_density * 0.85 + aurora_oval.w * 0.6 + front * 0.3 + belts.w * 0.35 + (mpause.x + mpause.y) * 0.3 + xpoint * 0.4, 0.05, 1.0) * (0.45 + 0.55 * depth);
 
-  // ACES tone mapping; the same display RGBA goes to screen and to A (read back via C)
-  color = acesToneMap(min(color, vec3<f32>(HDR_CAP)) * (1.3 + mids * 0.3));
-  let finalColor = vec4<f32>(color, alpha);
+  // Overlays are tone-mapped on their own and screen-blended over the trail
+  // layer; the planet's night side covers both. A keeps only the trail layer.
+  let overlay = acesToneMap(min(color, vec3<f32>(HDR_CAP)) * gain);
+  var display = vec3<f32>(1.0) - (vec3<f32>(1.0) - trail) * (vec3<f32>(1.0) - overlay);
+  display = mix(nightSide + overlay, display, planetMask);
+  let finalColor = vec4<f32>(display, alpha);
 
   textureStore(writeTexture, pixel, finalColor);
-  textureStore(dataTextureA, pixel, finalColor);
+  textureStore(dataTextureA, pixel, vec4<f32>(trail * planetMask, alpha));
   let planetDepth = (1.0 - planetMask) * 0.9;
   textureStore(writeDepthTexture, pixel, vec4<f32>(clamp(max(f_intensity * 0.6 + particle_density * 0.4, planetDepth), 0.0, 1.0), 0.0, 0.0, 0.0));
 }
