@@ -351,6 +351,14 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "plate",
         "entry": "gen-quantum-liquid-gold-cymatic-vortex-plate",
+      },
+      {
+        "gen-quantum-liquid-metal-chronosphere": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "ripple",
+        "entry": "gen-quantum-liquid-metal-chronosphere-ripple",
         "reads": [
           "dataC"
         ],
@@ -362,11 +370,17 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "render",
         "entry": "gen-quantum-liquid-gold-cymatic-vortex",
+        ]
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-liquid-metal-chronosphere",
         "reads": [
           "dataC"
         ],
         "writes": [
-          "color"
+          "color",
+          "dataA"
         ]
       }
     ]

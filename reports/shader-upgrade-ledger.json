@@ -13087,7 +13087,7 @@
       ]
     },
     "gen-quantum-liquid-metal-chronosphere": {
-      "hash": "1662af7c2da5ddfe",
+      "hash": "559461f948d8b038",
       "history": [
         {
           "event": "upgraded",
@@ -13096,6 +13096,14 @@
           "prev_hash": "ac7eeaa51f30184a",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:26:09.408Z",
+          "hash": "559461f948d8b038",
+          "prev_hash": "1662af7c2da5ddfe",
+          "commit": "44233f795",
+          "note": "2026-12-14 quantum trio re-upgrade (opus) — multipass capillary skin, ripple thin film, crest glints"
         }
       ]
     },
