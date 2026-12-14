@@ -3597,7 +3597,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "A Mandelbulb raymarched at speed: the exponent morphs under bass, orbit-trap colour races through a psychedelic spectrum, and a greebled ridge shell carves micro-detail. The cursor orbits the camera, holding dollies in, and clicks fire shock rings. Escape-time strata terrace the surface, lobes cast soft shadows and light shafts, and ring traps keyed to bass, mids and treble engrave glowing filigree.",
+    "description": "A Mandelbulb raymarched at speed: the exponent morphs under bass, orbit-trap colour races through a psychedelic spectrum, and a greebled ridge shell carves micro-detail. The cursor orbits the camera, holding dollies in, and clicks fire shock rings. Escape-time strata terrace the surface, lobes cast soft shadows and light shafts, and ring traps keyed to bass, mids and treble engrave glowing filigree. The creases between lobes glow like cooling lava, a warm lantern hangs under the cursor and lights the lobes, and a wave of light runs outward through the escape-time shells.",
     "workgroup_size": [
       16,
       16,
@@ -5559,7 +5559,7 @@
       "HDR",
       "bloom"
     ],
-    "description": "Upgraded Buddhabrot fractal with proper escaping-orbit trajectory accumulation, importance sampling, orbit-trap iridescence, HDR bloom, ACES tone mapping, and chromatic aberration on high-density regions. Bass drives orbit iteration count, mouse zooms into fractal regions, and depth controls orbit density perspective.",
+    "description": "Upgraded Buddhabrot fractal with proper escaping-orbit trajectory accumulation, importance sampling, orbit-trap iridescence, HDR bloom, ACES tone mapping, and chromatic aberration on high-density regions. Bass drives orbit iteration count, mouse zooms into fractal regions, and depth controls orbit density perspective. A probe orbit traces its own escape path across the plane (wandering, or on the cursor), the set's edge glows as a thin distance-estimated filament, and orbits that never escape are tinted by the period of the cycle they settle into.",
     "workgroup_size": [
       16,
       16,
@@ -6300,7 +6300,7 @@
       "audio-reactive",
       "mouse-driven"
     ],
-    "description": "Convert the video feed into a living reaction-diffusion tapestry.",
+    "description": "Convert the video feed into a living reaction-diffusion tapestry. Splitting spots show a dark mitotic furrow, and hot reactions hold stable mordant grains.",
     "workgroup_size": [
       16,
       16,
@@ -7654,7 +7654,7 @@
       "gliders",
       "spaceships"
     ],
-    "description": "Conway's Game of Life cellular automaton rendered with glowing neon cell states on a coarse grid. Rules morph between Classic, Day & Night, and HighLife over time. Bass triggers random cell births, mouse draws live cells, and depth controls grid density. Features temporal persistence for death fade trails and chromatic aberration on state-change events.",
+    "description": "Conway's Game of Life cellular automaton rendered with glowing neon cell states on a coarse grid. Rules morph between Classic, Day & Night, and HighLife over time. Bass triggers random cell births, mouse draws live cells, and depth controls grid density. Live cells share orthogonal bonds, and a long-lived death leaves brown ash. Features temporal persistence for death fade trails and chromatic aberration on state-change events.",
     "workgroup_size": [
       16,
       16,
@@ -8243,7 +8243,7 @@
       "abstract",
       "procedural"
     ],
-    "description": "Mineral dendrites crystallise from a golden-ratio nucleation seed. Radially symmetric branches grow with bass energy, prismatic hue shifts with mids, treble adds refractive sparkle.",
+    "description": "Mineral dendrites crystallise from a golden-ratio nucleation seed. Radially symmetric branches grow with bass energy, prismatic hue shifts with mids, treble adds refractive sparkle. Each arm ends in a growth-front cap, and a re-entrant notch caves the middle of each segment.",
     "workgroup_size": [
       16,
       16,
@@ -9924,7 +9924,7 @@
       "oxidation",
       "patina"
     ],
-    "description": "Persistent diffusion-limited copper growth with exact eight-neighbor aggregation, electrolyte depletion, stored oxidation age, and conductive tip activity. Bass thickens deposition, mids tune attachment, treble drives sparks, held mouse acts as an electrode, and timestamp-bounded clicks nucleate new dendrites.",
+    "description": "Persistent diffusion-limited copper growth with exact eight-neighbor aggregation, electrolyte depletion, stored oxidation age, and conductive tip activity. Bass thickens deposition, mids tune attachment, treble drives sparks, held mouse acts as an electrode, and timestamp-bounded clicks nucleate new dendrites. The copper-sulphate bath glows cupric blue and runs clear in depleted halos around the metal, and hydrogen bubbles stream up off fresh copper.",
     "workgroup_size": [
       16,
       16,
@@ -14390,7 +14390,7 @@
       "botanical",
       "audio-reactive"
     ],
-    "description": "A recursively evaluated distance-field tree unfurls through binary branch paths, luminous leaves, pointer wind, and click-seeded growth fronts.",
+    "description": "A recursively evaluated distance-field tree unfurls through binary branch paths, luminous leaves, pointer wind, and click-seeded growth fronts. Shoots lean toward the hovering pointer as their light, and ripe leaves turn amber, let go and tumble to the ground before regrowing.",
     "workgroup_size": [
       16,
       16,
@@ -21228,7 +21228,7 @@
       "glow",
       "scientific"
     ],
-    "description": "Procedurally rendered magnetic dipole field lines with charged particle trajectories. Simulates iron filings aligning to field lines with glowing ionized particles tracing the magnetic topology. Mouse moves the dipole position and controls field strength. Batch 38 FAST MOTION upgrade: charged particles now ride analytic dipole field-line trajectories (r = L sin^2 theta, closed-form, frame-rate independent), velocity-aligned motion-blur trails streak along the local B-field via HDR-clamped (<=6.0) textureLoad feedback, hash-jitter storm shimmer replaced with smooth temporal-coherent value noise, and the 4x redundant field evaluations were hoisted to a single full pass plus a particle-free ghost pass with analytic chromatic split.",
+    "description": "Procedurally rendered magnetic dipole field lines with charged particle trajectories. Simulates iron filings aligning to field lines with glowing ionized particles tracing the magnetic topology. Mouse moves the dipole position and controls field strength. Batch 38 FAST MOTION upgrade: charged particles now ride analytic dipole field-line trajectories (r = L sin^2 theta, closed-form, frame-rate independent), velocity-aligned motion-blur trails streak along the local B-field via HDR-clamped (<=6.0) textureLoad feedback, hash-jitter storm shimmer replaced with smooth temporal-coherent value noise, and the 4x redundant field evaluations were hoisted to a single full pass plus a particle-free ghost pass with analytic chromatic split. A cold plasmasphere hugs the planet inside the inner belt, and an equatorial ring current sits just outside the surface.",
     "workgroup_size": [
       16,
       16,
@@ -21449,7 +21449,7 @@
       "music",
       "reactive"
     ],
-    "description": "A stylized 2D dipole-field visualization with analytic field-line families, rapidly advected charged-particle streaks, a mouse-positioned auxiliary source, and audio-reactive auroral trails.",
+    "description": "A stylized 2D dipole-field visualization with analytic field-line families, rapidly advected charged-particle streaks, a mouse-positioned auxiliary source, and audio-reactive auroral trails. Tearing-mode islands bead the current sheet, and each dipole carries a short moment barb.",
     "workgroup_size": [
       16,
       16,
@@ -22028,7 +22028,7 @@
       "split-tone",
       "chromatic-aberration"
     ],
-    "description": "Parametric minimal surfaces morphing between catenoid and helicoid via Bonnet rotation, with gravity drainage, Marangoni plumes, Newton black film, Culick click-rupture holes, Bonnet-rotated asymptotic geodesic surfactant webs, and multi-bounce Airy finesse interference.",
+    "description": "Parametric minimal surfaces morphing between catenoid and helicoid via Bonnet rotation, with gravity drainage, Marangoni plumes, Newton black film, Culick click-rupture holes, Bonnet-rotated asymptotic geodesic surfactant webs, and multi-bounce Airy finesse interference. The film hangs on a pair of boundary wires, with a milky Gibbs meniscus where it meets each wire.",
     "workgroup_size": [
       16,
       16,
@@ -22178,7 +22178,7 @@
       "emergent",
       "music"
     ],
-    "description": "A multi-state cellular automata system where growth rules slowly evolve based on local conditions and global audio input. Audio drives genetic pressure on the automata. Mouse introduces invasive species or protected zones. Organic, plant-like emergent structures that change their fundamental behavior over time. Pioneer lichen fringes colony fronts while a veering breeze drifts the bands.",
+    "description": "A multi-state cellular automata system where growth rules slowly evolve based on local conditions and global audio input. Audio drives genetic pressure on the automata. Mouse introduces invasive species or protected zones. Organic, plant-like emergent structures that change their fundamental behavior over time. Pioneer lichen fringes colony fronts while a veering breeze drifts the bands. Coral suppresses nearby lichen, and a local die-off returns litter to the substrate.",
     "workgroup_size": [
       16,
       16,
@@ -22246,7 +22246,7 @@
       "organic",
       "volumetric"
     ],
-    "description": "Starling murmuration simulation — thousands of dark birds flowing in organic, ever-changing shapes against a twilight sky. The flock morphs between coherent structures driven by a curl noise flow field, with individual birds only visible as subtle silver glints at the edges. Bass drives flock density, mids morph between swarm shapes, treble adds edge glints, and mouse creates predator disturbance.",
+    "description": "Starling murmuration simulation — thousands of dark birds flowing in organic, ever-changing shapes against a twilight sky. The flock morphs between coherent structures driven by a curl noise flow field, with individual birds only visible as subtle silver glints at the edges. Bass drives flock density, mids morph between swarm shapes, treble adds edge glints, and mouse creates predator disturbance. Every minute and a half the flock pours down in a twisting funnel into a reed-bed roost on the horizon, and the fringe starlings flap and glide.",
     "workgroup_size": [
       16,
       16,
@@ -23528,7 +23528,7 @@
       "music",
       "reactive"
     ],
-    "description": "Neural network weight visualization style fractals using sigmoid, tanh, and swish activation functions instead of standard z²+c iterations Additional ideas add inhibitory surround rings and Hebbian feedback persistence along active dendrites.",
+    "description": "Neural network weight visualization style fractals using sigmoid, tanh, and swish activation functions instead of standard z²+c iterations Additional ideas add inhibitory surround rings and Hebbian feedback persistence along active dendrites. Dendrites take the hue of the activation function of the layer that grew them, a few neuron territories at a time take up a Golgi silver stain, and a backprop sweep runs back through the layers as an indigo band.",
     "workgroup_size": [
       16,
       16,
@@ -24635,7 +24635,7 @@
       "mouse-driven",
       "psychedelic"
     ],
-    "description": "Slime-mould agents trace a Flower-of-Life compass: yellow sol-cored veins with ochre gel walls, junction nodes, and protoplasm sheets filling the vesica petals, pulsing with audio.",
+    "description": "Slime-mould agents trace a Flower-of-Life compass: yellow sol-cored veins with ochre gel walls, junction nodes, and protoplasm sheets filling the vesica petals, pulsing with audio. Dark sporangia fruit on the well-fed junctions, and thick veins carry a wet highlight.",
     "workgroup_size": [
       16,
       16,
@@ -25129,7 +25129,7 @@
       "growth",
       "sdf"
     ],
-    "description": "SDF crystal lattice with Cauchy facet fire, oscillatory growth-zone shells, tetrahedral curvature cleavage-edge bevel glints, Beer-Lambert optical absorption, and a ground-plane projected prismatic caustic carpet.",
+    "description": "SDF crystal lattice with Cauchy facet fire, oscillatory growth-zone shells, tetrahedral curvature cleavage-edge bevel glints, Beer-Lambert optical absorption, and a ground-plane projected prismatic caustic carpet. Each grown crystal slowly dissolves and regrows out of phase with its neighbours (Ostwald breathing), its hue turns with the angle between the view and its own optic axis (pleochroism), and small bright inclusion flecks twinkle inside the facets.",
     "workgroup_size": [
       16,
       16,
@@ -32741,7 +32741,7 @@
       "domain-warp",
       "fbm"
     ],
-    "description": "A rainbow (p,q) torus knot of smooth-union capsule tubes with Julia-trap iridescence over a domain-warped psychedelic field. Over/under crossings break like a knot diagram, and each glass tube splits its white flux core into Cauchy-dispersed red, green and blue bands. Audio drives winding, glow and pinch; display-space trails follow the spin.",
+    "description": "A rainbow (p,q) torus knot of smooth-union capsule tubes with Julia-trap iridescence over a domain-warped psychedelic field. Over/under crossings break like a knot diagram, and each glass tube splits its white flux core into Cauchy-dispersed red, green and blue bands. Audio drives winding, glow and pinch; display-space trails follow the spin. A faint carrier torus shows the donut the knot winds on, and a helical ribbon edge runs along the tube.",
     "workgroup_size": [
       16,
       16,
@@ -33495,7 +33495,7 @@
       "physics",
       "audio-reactive"
     ],
-    "description": "Analytic vortex-street flow visualization. Ten alternating point-vortex pairs shed behind the mouse-driven obstacle; their combined streamfunction ψ = U·y + Σ ±(Γ/2π)·ln(r) produces isocontours tracing the classic Kármán street wake. Envelope-smoothed bass drives shedding speed and brightness pulses; mids morph vortex separation and color cycling; treble adds high-frequency sparkle along fast streamlines.",
+    "description": "A real Kármán vortex street: uniform flow from the left is solved past a solid cylinder (advection, sixteen Jacobi pressure iterations, projection), and the wake sheds alternating eddies on its own. Streaklines carry the height each parcel entered at, so they run straight upstream and roll into the street downstream; clockwise and counter-clockwise cores take warm and cool tints. Bass heaves the cylinder at its Strouhal shedding frequency and locks the street. Drag to move the cylinder. Flow Speed sets the inflow, Vortex Separation the cylinder size, Vortex Spacing the viscosity.",
     "workgroup_size": [
       16,
       16,
@@ -33506,6 +33506,45 @@
     "updated": true,
     "id": "gen-von-karman-vortex",
     "url": "shaders/gen-von-karman-vortex.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 18,
+        "nodes": [
+          {
+            "id": "advect",
+            "entry": "gen-von-karman-vortex-advect",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "pressure",
+            "entry": "gen-von-karman-vortex-pressure",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 16
+          },
+          {
+            "id": "render",
+            "entry": "gen-von-karman-vortex",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
     "params": [
       {
         "id": "flow_speed",
@@ -33545,7 +33584,12 @@
       }
     ],
     "features": [
-      "audio-reactive"
+      "audio-reactive",
+      "mouse-driven",
+      "multi-pass",
+      "graph-runner",
+      "simulation",
+      "upgraded-rgba"
     ]
   },
   {
