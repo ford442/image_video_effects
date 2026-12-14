@@ -22464,7 +22464,7 @@
       "interactive",
       "depth"
     ],
-    "description": "A single-pass fluid-inspired ink field with semi-Lagrangian advection and local pressure approximation, extended by raymarched vortex tubes and a tessellated emitter corona. Mouse input, bounded click ripples, audio, and FFT energy shape the motion and geometry. Ink skims outward by Marangoni stress and leaves a coffee-ring rim.",
+    "description": "Navier-Stokes ink in a backlit glass tank, solved for real: advection and forces, twelve pressure iterations a frame inside solid walls, then projection, so sinking ink beads roll into mushroom plumes and pool along the floor. Vorticity confinement, Marangoni skim and a coffee-ring rim shape the ink; raymarched vortex tubes and a faceted emitter corona float above it. A pipette drips on the bass, the pressure field throws caustic veins through the clear water, drag to stir and ink, click to drop a bead.",
     "workgroup_size": [
       16,
       16,
@@ -22475,6 +22475,45 @@
     "updated": true,
     "id": "gen-navier-stokes-ink",
     "url": "shaders/gen-navier-stokes-ink.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 14,
+        "nodes": [
+          {
+            "id": "advect",
+            "entry": "gen-navier-stokes-ink-advect",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "pressure",
+            "entry": "gen-navier-stokes-ink-pressure",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 12
+          },
+          {
+            "id": "render",
+            "entry": "gen-navier-stokes-ink",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
     "features": [
       "fluid-inspired",
       "sdf-vortex-tubes",
@@ -22489,7 +22528,10 @@
       "click-reactive",
       "depth-aware",
       "vorticity-confinement",
-      "boussinesq-buoyancy"
+      "boussinesq-buoyancy",
+      "multi-pass",
+      "graph-runner",
+      "simulation"
     ],
     "params": [
       {
