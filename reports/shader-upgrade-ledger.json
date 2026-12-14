@@ -8992,7 +8992,7 @@
       ]
     },
     "gen-ethereal-anemone-bloom": {
-      "hash": "c8b8bb32731ef13b",
+      "hash": "6473c39011d97b29",
       "history": [
         {
           "event": "upgraded",
@@ -9009,6 +9009,14 @@
           "prev_hash": "b2ad0acd8c929b11",
           "commit": "4f75bdb6",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:42:15.973Z",
+          "hash": "6473c39011d97b29",
+          "prev_hash": "c8b8bb32731ef13b",
+          "commit": "591fc1ed8",
+          "note": "2026-12-14 cursor/reupgrade-holo-anemone — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-holo-anemone/"
         }
       ]
     },
@@ -10195,7 +10203,7 @@
       ]
     },
     "gen-holographic-bismuth-core-reactor": {
-      "hash": "638c37e71ec33361",
+      "hash": "2287f0308abef20b",
       "history": [
         {
           "event": "upgraded",
@@ -10212,11 +10220,19 @@
           "prev_hash": "a24d0410c42e345e",
           "commit": "5c5183cd",
           "note": "2026-10-18 argon4/batch-04: two native ideas each"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:42:15.973Z",
+          "hash": "2287f0308abef20b",
+          "prev_hash": "638c37e71ec33361",
+          "commit": "591fc1ed8",
+          "note": "2026-12-14 cursor/reupgrade-holo-anemone — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-holo-anemone/"
         }
       ]
     },
     "gen-holographic-data-core": {
-      "hash": "1788b956f5bf9a7e",
+      "hash": "8e5db0ae15a898c7",
       "history": [
         {
           "event": "upgraded",
@@ -10225,6 +10241,14 @@
           "prev_hash": "d690397c28dfe6fa",
           "commit": "8fc34b84",
           "note": "2026-10-17 Gemini Argon4 (argon4/batch-01 + optical-glass-ten): idea cards in docs/agents/swarm-outputs/gemini-2026-10-17-*"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:42:15.973Z",
+          "hash": "8e5db0ae15a898c7",
+          "prev_hash": "1788b956f5bf9a7e",
+          "commit": "591fc1ed8",
+          "note": "2026-12-14 cursor/reupgrade-holo-anemone — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-holo-anemone/"
         }
       ]
     },
@@ -10255,7 +10279,7 @@
       ]
     },
     "gen-holographic-membrane": {
-      "hash": "a1225727a22fc31f",
+      "hash": "4407e04bc464cd31",
       "history": [
         {
           "event": "upgraded",
@@ -10264,6 +10288,14 @@
           "prev_hash": "90d900b18da59353",
           "commit": "8fc34b84",
           "note": "2026-10-17 Gemini Argon4 (argon4/batch-01 + optical-glass-ten): idea cards in docs/agents/swarm-outputs/gemini-2026-10-17-*"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:42:15.973Z",
+          "hash": "4407e04bc464cd31",
+          "prev_hash": "a1225727a22fc31f",
+          "commit": "591fc1ed8",
+          "note": "2026-12-14 cursor/reupgrade-holo-anemone — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-holo-anemone/"
         }
       ]
     },
