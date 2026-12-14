@@ -7763,7 +7763,7 @@
       ]
     },
     "gen-cellular-automata-tapestry": {
-      "hash": "a8ea2f24b3ee04f0",
+      "hash": "d208dba161a96c1c",
       "history": [
         {
           "event": "upgraded",
@@ -7780,6 +7780,14 @@
           "prev_hash": "38da9e9a15b5d63f",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "d208dba161a96c1c",
+          "prev_hash": "a8ea2f24b3ee04f0",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -8202,7 +8210,7 @@
       ]
     },
     "gen-conway-game-of-life": {
-      "hash": "95186143aadd7a21",
+      "hash": "f63785ec8b295a40",
       "history": [
         {
           "event": "upgraded",
@@ -8219,6 +8227,14 @@
           "prev_hash": "0ca5d753e615c513",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "f63785ec8b295a40",
+          "prev_hash": "95186143aadd7a21",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -8362,7 +8378,7 @@
       ]
     },
     "gen-crystal-lattice-growth": {
-      "hash": "923fb9dc495637d2",
+      "hash": "e042620108b1036b",
       "history": [
         {
           "event": "upgraded",
@@ -8371,6 +8387,14 @@
           "prev_hash": "53084e5241867ab5",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "e042620108b1036b",
+          "prev_hash": "923fb9dc495637d2",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -11872,7 +11896,7 @@
       ]
     },
     "gen-multi-scale-evolutionary-cellular-gardens": {
-      "hash": "3e3aedd96fa05b0d",
+      "hash": "92535d4911466a74",
       "history": [
         {
           "event": "upgraded",
@@ -11881,6 +11905,14 @@
           "prev_hash": "e1ef36931fc3e1b0",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:35.407Z",
+          "hash": "92535d4911466a74",
+          "prev_hash": "3e3aedd96fa05b0d",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 cursor/reupgrade-cellular-automata — idea cards in docs/agents/swarm-outputs/cursor-2026-12-14-cellular-automata/"
         }
       ]
     },
@@ -14638,7 +14670,7 @@
       ]
     },
     "gen-von-karman-vortex": {
-      "hash": "ebd9e3cd3164a6d5",
+      "hash": "3331b876639468fe",
       "history": [
         {
           "event": "upgraded",
@@ -14655,6 +14687,14 @@
           "prev_hash": "83d56eda921f31db",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:43:25.505Z",
+          "hash": "3331b876639468fe",
+          "prev_hash": "ebd9e3cd3164a6d5",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 fluid trio re-upgrade (opus) — advect -> Jacobi x16 -> project past a solid cylinder; inflow-label streaklines, Strouhal lock-in heave, signed-vorticity tint; rescues: ACES feedback wash, off-canvas obstacle, pointer y"
         }
       ]
     },
