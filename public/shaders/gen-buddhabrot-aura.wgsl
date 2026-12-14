@@ -3,9 +3,12 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-25
-//  Ideas: Nebulabrot early/mid/late escape channels; anti-Buddhabrot interior dust; min-distance orbit spine; escape-argument streaks; main-cardioid limb; period-2 bulb; dwell isochrones; smooth escape time (§12.2E); period-3 limb
+//  Upgraded: 2026-10-25, 2026-12-14
+//  Ideas: Nebulabrot early/mid/late escape channels; anti-Buddhabrot interior dust; min-distance orbit spine; escape-argument streaks; main-cardioid limb; period-2 bulb; dwell isochrones; smooth escape time (§12.2E); period-3 limb; probe orbit (a wandering c, or the point under the cursor, draws its own escape trajectory as a bright polyline with beads: a literal Buddhabrot path); boundary filament (the exterior distance estimate lights the set's edge as a hairline one pixel thick at any zoom); interior period tint (orbits that never escape are tinted by the period of the cycle they settle into, gold / blue / violet like the bulb limbs)
 //  A packing: ACES display RGBA
+//  Rescue (2026-12-14): uv.y is +1 at the screen top (storage row 0 is the bottom) but the pointer and click y are top-down, so (1) the view pan went the wrong way in y (pointer
+//       up looked down the plane), (2) the click kick sat at the mirror image of the click, and (3) a pointer that had left the canvas parks at (-1,-1) and panned the view by
+//       (-1.65, -1.65) at the default Mouse Zoom. The pan is (x - 0.5, 0.5 - y) now, the click is read at 1 - y, and a parked pointer is read as the centre.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -21,6 +24,11 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let b = x * (x * 0.15 + 0.50) + 0.06;
   return clamp(a / b - 0.0033, vec3<f32>(0.0), vec3<f32>(1.0));
 }
+
+// Interior period tint palette (index = period of the attracting cycle; 0 = not settled, no tint).
+var<private> periodPal: array<vec3<f32>, 7> = array<vec3<f32>, 7>(
+  vec3<f32>(0.0), vec3<f32>(0.9, 0.78, 0.42), vec3<f32>(0.45, 0.72, 1.0), vec3<f32>(0.85, 0.42, 0.95),
+  vec3<f32>(0.3, 0.95, 0.8), vec3<f32>(1.0, 0.45, 0.6), vec3<f32>(0.7, 1.0, 0.4));
 
 fn orbitTrapColor(z: vec2<f32>, trapCenter: vec2<f32>) -> vec3<f32> {
   let d = length(z - trapCenter);
@@ -45,8 +53,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mouseZoom = u.zoom_params.z;
   let aura = u.zoom_params.w;
 
-  let mouse = u.zoom_config.yz;
-  let mouseC = (mouse - 0.5) * 2.2 * mouseZoom;
+  let mouseRaw = u.zoom_config.yz;
+  let pointerOn = mouseRaw.x >= 0.0 && mouseRaw.y >= 0.0;           // off-canvas parks at (-1,-1)
+  let mouse = select(vec2<f32>(0.5), mouseRaw, pointerOn);
+  let mouseC = vec2<f32>(mouse.x - 0.5, 0.5 - mouse.y) * 2.2 * mouseZoom;
   let depth = smoothstep(0.0, 1.0, u.config.w / resolution.y);
 
   let baseIter = i32(20.0 + orbitThreshold * 120.0 + bass * 40.0);
@@ -62,6 +72,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var spine = 0.0;
   var escArg = vec3<f32>(0.0);
   var dwell = 0.0;
+  var filament = 0.0;
+  var periodTint = vec3<f32>(0.0);
+  let aspect = resolution.x / resolution.y;
+  let px = scale / resolution.y;                                   // plane units per pixel
 
   let samples = 4u;
   let h0 = hash22(vec2<f32>(f32(global_id.x), f32(global_id.y)) + fract(time) * 13.37);
@@ -75,9 +89,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[ri];
     let age = time - rp.z;
     if (age < 0.0 || age > 2.5) { continue; }
-    let dist = length(uv01 - rp.xy);
+    let clickUv = vec2<f32>(rp.x, 1.0 - rp.y);                      // ripple y is top-down, uv01.y is up
+    let dist = length(uv01 - clickUv);
     let envelope = exp(-dist * 7.0) * exp(-age * 1.3);
-    cKick = cKick + (uv01 - rp.xy) * envelope * 0.08;
+    cKick = cKick + (uv01 - clickUv) * envelope * 0.08;
   }
 
   for (var s: u32 = 0u; s < samples; s = s + 1u) {
@@ -86,12 +101,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let c = center + offset + cKick;
 
     var z = vec2<f32>(0.0);
+    var dz = vec2<f32>(0.0);
     var orbit = vec3<f32>(0.0);
     var escaped = false;
     var minTrap = 4.0;
     let trapC = vec2<f32>(0.35, 0.12);
 
     for (var i: i32 = 0; i < baseIter; i = i + 1) {
+      // d/dc of the orbit (clamped so a long-lived orbit cannot overflow into NaN): the distance estimate below needs it. Sample 0 only (s is uniform, so the branch is free).
+      if (s == 0u) {
+        dz = clamp(vec2<f32>(2.0 * (z.x * dz.x - z.y * dz.y) + 1.0, 2.0 * (z.x * dz.y + z.y * dz.x)), vec2<f32>(-1e15), vec2<f32>(1e15));
+      }
       z = vec2<f32>(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + c;
       let dist = dot(z, z);
       orbit += orbitTrapColor(z, trapC);
@@ -120,6 +140,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
           0.5 + 0.5 * cos(6.2831853 * argHue + 2.094395),
           0.5 + 0.5 * cos(6.2831853 * argHue + 4.188790)
         ) * esc;
+        // Idea — boundary filament: the exterior distance estimate 0.5 |z| ln|z| / |dz| (in plane units) is a hairline of fixed pixel width at any zoom. At the bailout
+        // radius 2 it is a factor of a few short of the true distance (a cloud, not a line), so three more squarings (z and dz only) take |z| well past 16 first.
+        if (s == 0u) {
+          var zt = z;
+          var dzt = dz;
+          for (var e: i32 = 0; e < 3; e = e + 1) {
+            dzt = clamp(vec2<f32>(2.0 * (zt.x * dzt.x - zt.y * dzt.y) + 1.0, 2.0 * (zt.x * dzt.y + zt.y * dzt.x)), vec2<f32>(-1e15), vec2<f32>(1e15));
+            zt = vec2<f32>(zt.x * zt.x - zt.y * zt.y, 2.0 * zt.x * zt.y) + c;
+          }
+          let ztLen = max(length(zt), 2.0);
+          let de = 0.5 * ztLen * log(ztLen) / max(length(dzt), 1e-6);
+          filament += (exp(-de / (px * 1.3)) + 0.12 * exp(-de / (px * 4.0))) * f32(samples);   // one sample stands for all four
+        }
         // Idea: dwell isochrones — thin rings of escape time, separate from the RGB bins.
         let dwellPhase = abs(fract(esc * 8.0) - 0.5);
         dwell += (1.0 - smoothstep(0.42, 0.5, dwellPhase)) * esc;
@@ -130,6 +163,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     orbitColor += orbit * (1.0 / f32(baseIter));
     // Idea 2 — anti-Buddhabrot interior dust for orbits that never escape.
     interior += select(1.0, 0.0, escaped);
+    // Idea — interior period tint: a few more steps from where the orbit stopped; the first lag that returns to the start is the cycle's period.
+    if (!escaped) {
+      let zStart = z;
+      var zq = z;
+      var period = 0;
+      for (var k: i32 = 1; k < 7; k = k + 1) {
+        zq = vec2<f32>(zq.x * zq.x - zq.y * zq.y, 2.0 * zq.x * zq.y) + c;
+        let dd = zq - zStart;
+        period = select(period, k, period == 0 && dot(dd, dd) < 2.5e-5);
+      }
+      periodTint += periodPal[period];
+    }
   }
 
   density = density / f32(samples);
@@ -141,6 +186,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   spine = spine / f32(samples);
   escArg = escArg / f32(samples);
   dwell = dwell / f32(samples);
+  filament = filament / f32(samples);
+  periodTint = periodTint / f32(samples);
+
+  // Idea — probe orbit: the trajectory of one c, drawn in the plane. The pointer's own point when a pointer is live, else a probe wandering over the set. 20 steps, escaped
+  // orbits stop at |z| > 4 (so the squaring cannot overflow).
+  let pointerLive = pointerOn && abs(mouse.x - 0.5) + abs(mouse.y - 0.5) > 0.004;
+  let wander = vec2<f32>(-0.45 + 0.85 * sin(time * 0.13 + 0.5), 0.75 * sin(time * 0.17 + 2.0));
+  let probeC = select(wander, vec2<f32>((mouse.x - 0.5) * aspect, 0.5 - mouse.y) * scale + mouseC, pointerLive);
+  var probe = vec3<f32>(0.0);
+  var pz = vec2<f32>(0.0);
+  for (var k: i32 = 0; k < 20; k = k + 1) {
+    let pn = vec2<f32>(pz.x * pz.x - pz.y * pz.y, 2.0 * pz.x * pz.y) + probeC;
+    let ba = pn - pz;
+    let pa = center - pz;
+    let hh = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
+    let dl = pa - ba * hh;
+    let dn = center - pn;
+    let pcol = 0.5 + 0.5 * cos(6.2831853 * (f32(k) * 0.045 + vec3<f32>(0.0, 0.33, 0.67)));
+    probe += pcol * (exp(-dot(dl, dl) / (px * px * 5.0)) * 0.55 + exp(-dot(dn, dn) / (px * px * 20.0)) * 1.6) * (1.0 - 0.04 * f32(k));
+    pz = pn;
+    if (dot(pz, pz) > 16.0) { break; }
+  }
 
   let dMap = density * densityScale * 3.0;
   let nebula = vec3<f32>(
@@ -156,6 +223,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += vec3<f32>(1.0, 0.92, 0.75) * spine * aura * 0.85;
   color += escArg * aura * 0.55;
   color += vec3<f32>(0.9, 0.95, 1.0) * dwell * aura * 0.4;
+  color += vec3<f32>(0.7, 0.95, 1.0) * filament * aura * 4.0;
+  color += periodTint * aura * 2.2;
+  color += probe * aura * 5.0;
   // Idea: main cardioid and the period-2 bulb, the set these orbits sample.
   let cx = center.x;
   let cy = center.y;
