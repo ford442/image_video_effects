@@ -20,7 +20,7 @@
     "split-tone",
     "chromatic-aberration"
   ],
-  "description": "Parametric minimal surfaces morphing between catenoid and helicoid via Bonnet rotation, with gravity drainage, Marangoni plumes, Newton black film, Culick click-rupture holes, Bonnet-rotated asymptotic geodesic surfactant webs, and multi-bounce Airy finesse interference.",
+  "description": "Parametric minimal surfaces morphing between catenoid and helicoid via Bonnet rotation, with gravity drainage, Marangoni plumes, Newton black film, Culick click-rupture holes, Bonnet-rotated asymptotic geodesic surfactant webs, and multi-bounce Airy finesse interference. The film hangs on a pair of boundary wires, with a milky Gibbs meniscus where it meets each wire.",
   "workgroup_size": [
     16,
     16,

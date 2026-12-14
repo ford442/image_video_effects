@@ -3,10 +3,12 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-12-14
 //  Ideas: Flower-of-Life compass; Tero tube reinforcement; shuttle streaming; five-fold dislocation scar;
 //         isotropic 9-point Laplacian diffusion + vein cross-section (sol core / gel wall) from −∇²₉ (§12.2D);
-//         plasmodial sheet filling the vesica petals bounded by live arcs (§12.1 t2)
+//         plasmodial sheet filling the vesica petals bounded by live arcs (§12.1 t2);
+//         sporangia fruiting on well-fed compass junctions (domain-native);
+//         glossy tube relief, a wet highlight on the vein flank from the trail gradient (domain-native)
 //  A packing: ACES display RGBA in A (alpha = pheromone trail density in [0,1], fed back from C.a as the
 //             Physarum trail field; saturating deposit keeps it off the clamp); corner texel A.r =
 //             TRAIL_SENTINEL (C without it = another shader's data → trail starts empty);
@@ -26,7 +28,9 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 
 fn applyGenerativePrimaryControls(color: vec4<f32>) -> vec4<f32> {
   let primaryIntensity = mix(0.55, 1.45, clamp(u.zoom_params.x, 0.0, 1.0));
-  let speedPulse = 0.92 + 0.16 * (0.5 + 0.5 * sin(u.config.x * mix(0.25, 5.0, clamp(u.zoom_params.y, 0.0, 1.0))));
+  // Rate fixed at the old default (2.625 rad/s); Speed shifts the phase instead of
+  // multiplying absolute time, which made the whole frame jump while the slider moved.
+  let speedPulse = 0.92 + 0.16 * (0.5 + 0.5 * sin(u.config.x * 2.625 + clamp(u.zoom_params.y, 0.0, 1.0) * 6.28318));
   let detailContrast = mix(0.75, 1.6, clamp(u.zoom_params.z, 0.0, 1.0));
   let mouseDistance = length(u.zoom_config.yz - vec2<f32>(0.5));
   let mouseInfluence = mix(0.95, 1.15, clamp(u.zoom_params.w * mouseDistance * 2.0, 0.0, 1.0));
@@ -147,7 +151,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Mouse: hover repels agents (old 120px -> 80px band, scaled by Mouse Influence);
     // held mouse becomes an oat-flake food source that draws orbits in.
-    let mousePos = u.zoom_config.yz * fres;
+    // Generative input shows storage row 0 at the bottom: the pointer acts at 1 - mouse.y.
+    let mousePos = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * fres;
     let repR = 240.0 * mouseInf * pxScale;
     let held = u.zoom_config.w > 0.5;
     let mousePush = S * 0.3;
@@ -162,6 +167,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var deposit = 0.0;
     var cover = 0.0;        // Idea 6: how many compass discs contain this pixel
     var arcTrail = 0.0;     // Idea 6: trail on the arcs that bound this petal
+    var nodeD = 1e9;        // Idea 7: distance to the nearest compass centre (a six-arc junction)
+    var nodeId = vec2<f32>(0.0);
+    var nodeC = vec2<f32>(0.0);
     let maxCoord = res - vec2<i32>(1);
     // C still holds the previous shader's data texture on the first frame after a
     // switch (usually alpha 1). Read as trail, that full field sat above the
@@ -178,6 +186,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let center = vec2<f32>(f32(i) * S + xOff, f32(j) * rowH);
             let cellId = vec2<f32>(f32(i), f32(j));
             let dc = length(p - center);
+            if (dc < nodeD) { nodeD = dc; nodeId = cellId; nodeC = center; }
             if (dc < S) {
                 cover += 1.0;
                 let proj = center + (p - center) / max(dc, 1e-3) * S;
@@ -235,7 +244,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let age = time - rp.z;
         if (age >= 0.0 && age < 2.5) {
             let rr = S * min(age / 0.8, 1.0);
-            let dr = length(p - rp.xy * fres) - rr;
+            let dr = length(p - vec2<f32>(rp.x, 1.0 - rp.y) * fres) - rr;
             let fade = select(1.0, exp(-(age - 0.8) * 3.0), age > 0.8);
             deposit += exp(-dr * dr / (4.5 * sigma * sigma)) * fade * 0.6;
         }
@@ -249,6 +258,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let prevTrail = textureLoad(dataTextureC, coords, 0).a * owned;
     var edgeSum = 0.0;
     var cornerSum = 0.0;
+    var trailGrad = vec2<f32>(0.0);   // Idea 8: Sobel gradient of the same nine taps
     for (var i = -1; i <= 1; i = i + 1) {
         for (var j = -1; j <= 1; j = j + 1) {
             let tap = textureLoad(dataTextureC, clamp(coords + vec2<i32>(i, j), vec2<i32>(0), maxCoord), 0).a * owned;
@@ -256,6 +266,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let isCorner = select(0.0, 1.0, i != 0 && j != 0);
             edgeSum += tap * isEdge;
             cornerSum += tap * isCorner;
+            trailGrad += vec2<f32>(f32(i), f32(j)) * tap * (2.0 - f32(abs(i) + abs(j)) * 0.5);
         }
     }
     let lap9 = 0.2 * edgeSum + 0.05 * cornerSum - prevTrail;
@@ -307,7 +318,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Thick, high-conductance tubes glow (protoplasmic streaming)
     colorVec += colorVec * smoothstep(0.45, 1.0, trailVis) * conductance * (0.35 + mids * 0.3);
     // Idea: shuttle streaming — brightness pulses along thick, high-conductance tubes.
-    let streamPhase = dot(uv, vec2<f32>(14.0, 8.0)) * 10.0 - time * (1.4 + speed * 3.2);
+    // Rate fixed at the old default (3.0); Speed shifts the phase instead of multiplying time.
+    let streamPhase = dot(uv, vec2<f32>(14.0, 8.0)) * 10.0 - time * 3.0 - speed * 6.28318;
     let stream = pow(max(0.5 + 0.5 * sin(streamPhase), 0.0), 5.0);
     colorVec += colorVec * stream * conductance * trailVis * (0.28 + mids * 0.2);
     // Idea: five-fold dislocation — one hashed lattice site breaks the hex compass.
@@ -334,11 +346,41 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let sheet = petal * smoothstep(0.2, 0.6, arcTrail * 1.15 / max(cover, 1.0)) * (1.0 - smoothstep(0.2, 0.7, trailVis));
     let sheetCol = vec3<f32>(0.8, 0.64, 0.16);
 
+    // ── Native idea 8: glossy tube relief ────────────────────────────────
+    // A vein is a wet, rounded tube. Treat the trail as height: its Sobel
+    // gradient tilts the surface, and a light from the upper left of the screen
+    // (storage +y is up) lays a thin wet highlight along one flank of each
+    // thick strand. Only conductive tubes get it; the haze stays matte.
+    let reliefN = normalize(vec3<f32>(-trailGrad * 2.2, 1.0));
+    let reliefH = normalize(vec3<f32>(-0.42, 0.5, 0.76) + vec3<f32>(0.0, 0.0, 1.0));
+    let gloss = pow(max(dot(reliefN, reliefH), 0.0), 36.0) * smoothstep(0.25, 0.65, trailVis)
+              * (0.5 + 0.5 * conductance) * (1.0 - smoothstep(0.92, 1.0, dot(reliefN, vec3<f32>(0.0, 0.0, 1.0))));
+    colorVec += vec3<f32>(1.0, 0.96, 0.82) * gloss * (0.55 + treble * 0.35);
+
+    // ── Native idea 7: sporangia on well-fed junctions ───────────────────
+    // A plasmodium that has fed fruits: stalked sporangia rise where its veins
+    // meet. Every compass centre is a six-arc junction; on about a third of
+    // them, once the trail there is thick, a dark spore head swells (stalk seen
+    // end-on), with a lilac iridescent rim, a wet highlight and a gel shadow.
+    let nodeTrail = textureLoad(dataTextureC, clamp(vec2<i32>(nodeC), vec2<i32>(0), maxCoord), 0).a * owned;
+    let fruits = step(hash21(nodeId + vec2<f32>(4.7, 12.9)), 0.34);
+    let ripe = fruits * smoothstep(0.3, 0.75, nodeTrail);
+    let headR = S * 0.13 * ripe * (0.85 + 0.3 * hash21(nodeId + vec2<f32>(1.3, 8.1)));
+    let rel = (p - nodeC) / max(headR, 0.5);
+    let rr2 = dot(rel, rel);
+    let head = (1.0 - smoothstep(0.8, 1.0, rr2)) * ripe;
+    let rim = smoothstep(0.45, 0.95, rr2) * head;
+    let shine = exp(-dot(rel - vec2<f32>(-0.35, 0.4), rel - vec2<f32>(-0.35, 0.4)) * 14.0) * head;
+    let halo = exp(-max(rr2 - 1.0, 0.0) * 0.9) * (1.0 - head) * ripe * step(1.0, rr2);
+
     // Composite with original video
     let vidColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
-    let coverage = clamp(trailVis + geo * 0.4 + accent * 0.3 + sheet * 0.3, 0.0, 1.0);
+    let coverage = clamp(trailVis + geo * 0.4 + accent * 0.3 + sheet * 0.3 + head, 0.0, 1.0);
     var mixed = mix(vidColor.rgb, colorVec, clamp(trailVis + geo * 0.25, 0.0, 1.0));
     mixed = mix(mixed, sheetCol, sheet * 0.42 * (1.0 + bass * 0.3));
+    mixed *= 1.0 - halo * 0.6;
+    let sporeCol = vec3<f32>(0.07, 0.06, 0.08) + vec3<f32>(0.42, 0.3, 0.62) * rim * (0.6 + mids * 0.4);
+    mixed = mix(mixed, sporeCol, head) + vec3<f32>(0.95, 0.92, 1.0) * shine * 0.6;
 
     // Held mouse: warm oat-flake glow at the food source
     var food = vec3<f32>(0.0);
