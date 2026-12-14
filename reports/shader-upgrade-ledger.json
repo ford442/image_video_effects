@@ -9730,7 +9730,7 @@
       ]
     },
     "gen-fireworks-willow-cascade": {
-      "hash": "b5633c612829b95e",
+      "hash": "53dcdf414338963e",
       "history": [
         {
           "event": "upgraded",
@@ -9747,6 +9747,14 @@
           "prev_hash": "0fbdcbfb45d3ad00",
           "commit": "03d1b25",
           "note": "2026-10-27 fireworks/flames second pass (GPT-6 Astra): two native visual additions per shader; identities and A packing retained, saved params unchanged. Ideas/Retained/A packing documented in shader headers; regression matrix in tests/fireworks-flames.swiftshader.spec.ts. Hardware visual review and thumbnail refresh remain external."
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:36:27.400Z",
+          "hash": "53dcdf414338963e",
+          "prev_hash": "b5633c612829b95e",
+          "commit": "1c9ba3dc8",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-fireworks-willow-cascade.md"
         }
       ]
     },
