@@ -9522,7 +9522,7 @@
       ]
     },
     "gen-fireworks-fan-shell": {
-      "hash": "a8ad5c6a45136be6",
+      "hash": "36b281d68ebcfde8",
       "history": [
         {
           "event": "upgraded",
@@ -9539,6 +9539,14 @@
           "prev_hash": "ab3c13369f14d193",
           "commit": "03d1b25",
           "note": "2026-10-27 fireworks/flames second pass (GPT-6 Astra): two native visual additions per shader; identities and A packing retained, saved params unchanged. Ideas/Retained/A packing documented in shader headers; regression matrix in tests/fireworks-flames.swiftshader.spec.ts. Hardware visual review and thumbnail refresh remain external."
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:27:08.135Z",
+          "hash": "36b281d68ebcfde8",
+          "prev_hash": "a8ad5c6a45136be6",
+          "commit": "4bbd05c4f",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-fireworks-fan-shell.md"
         }
       ]
     },
