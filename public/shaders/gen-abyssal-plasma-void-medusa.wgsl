@@ -3,8 +3,14 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: plasma node lanterns at the tentacle roots (SDF bulbs + volumetric halo); bell shell-thickness translucency (Beer-Lambert lantern light through the outer/inner shell gap); void-current filaments (iso-lines of the map() warp noise, dragged by the mouse); nematocyst strobe ringlets; bell-rim ciliary fringe sparkles; rhopalial pacemaker statocysts (8 rim eye-beads that flash at the onset of each bell contraction); coronal swim-muscle wave (concentric subumbrella striations with a contraction ring racing rim to crown after each pacemaker flash, filtered by shell thickness)
+//  Upgraded: 2026-12-14 (prev 2026-10-18)
+//  Ideas: swim-stroke vortex rings (each contraction sheds a ring of stirred glowing plankton from the bell margin that sinks,
+//         widens and fades over the next two strokes); four horseshoe gonads (Aurelia's four-leaf mark) glowing through the
+//         bell crown, colouring the light that comes through the shell
+//  Rescues (2026-12-14): the 2026-10-18 y flip turned the medusa upside down on screen (generative rows run bottom-up on
+//         screen; thumbnails are captured without that flip, so they look upside down when the screen is right). Bass
+//         multiplied absolute time in the nematocyst strobe (a 0.01 step moved its phase 18 rad at t = 600); now an offset.
+//  Retained: plasma node lanterns at the tentacle roots (SDF bulbs + volumetric halo); bell shell-thickness translucency (Beer-Lambert lantern light through the outer/inner shell gap); void-current filaments (iso-lines of the map() warp noise, dragged by the mouse); nematocyst strobe ringlets; bell-rim ciliary fringe sparkles; rhopalial pacemaker statocysts (8 rim eye-beads that flash at the onset of each bell contraction); coronal swim-muscle wave (concentric subumbrella striations with a contraction ring racing rim to crown after each pacemaker flash, filtered by shell thickness)
 //  A packing: HDR linear RGB (pre-ACES, with short C light-wake) + semantic alpha (body 1, glow coverage elsewhere)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -223,9 +229,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let coord = vec2<i32>(id.xy);
 
-    // Rows grow downward; cv is world-up, so y is negated (HEAD rendered the medusa upside down,
-    // tentacles rising above the bell). cu = cross(cw, Y) is screen-right, so x is unchanged.
-    let uv = (vec2<f32>(id.xy) * 2.0 - resolution) / min(resolution.x, resolution.y) * vec2<f32>(1.0, -1.0);
+    // Generative output rows run bottom-up on screen, so storage y is already screen-up and cv is
+    // world-up. (The 2026-10-18 y flip was judged on the thumbnail, which is captured without that
+    // flip, and turned the medusa upside down on screen: bell at the bottom, tentacles rising.)
+    let uv = (vec2<f32>(id.xy) * 2.0 - resolution) / min(resolution.x, resolution.y);
     let time = u.config.x;
 
     let biolum = u.zoom_params.x;
@@ -258,6 +265,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var dS = 1.0;
     var vol = 0.0;
     var lanternHalo = 0.0;
+    var wakeGlow = 0.0;
+    let pwV = pulsePhase();
+    let bellRadV = bellRadius();
 
     for (var i = 0; i < MAX_STEPS; i++) {
         p = ro + rd * dO;
@@ -279,6 +289,21 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 let fk = f32(k);
                 let dl = length(q - lanternPos(fk));
                 lanternHalo += stepLen * lanternPower(fk) * 0.012 / (dl * dl + 0.03);
+            }
+        }
+
+        // Idea 8: swim-stroke vortex rings. Each contraction sheds a ring of stirred, glowing plankton
+        // from the bell margin; it sinks below the bell, widens and fades over the next two strokes.
+        if (q.y < 1.4 && q.y > -3.6) {
+            for (var j = 0; j < 2; j++) {
+                let age = pwV + f32(j);
+                let ringY = 1.0 - age * 1.25;
+                let ringR = bellRadV * (1.0 + 0.32 * age);
+                let tube = 0.07 + 0.05 * age;
+                let dr = vec2<f32>(length(q.xz) - ringR, q.y - ringY);
+                let dRing = max(length(dr) - tube, 0.0);
+                let life = smoothstep(0.0, 0.08, age) * exp(-age * 1.3);
+                wakeGlow += min(stepLen, 0.25) * life * 0.012 / (dRing * dRing + 0.006);
             }
         }
 
@@ -305,6 +330,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var depth = 0.0;
     var alpha = 0.0;
+    var gonadTint = vec3<f32>(1.0);
+    var gonadMix = 0.0;
 
     if (hit) {
         let q = warpPoint(p);
@@ -354,7 +381,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let rbR = (rootR - 0.82) * 8.0;
         let rbY = (q.y - LANTERN_Y) * 4.5;
         let rootBand = exp(-rbR * rbR) * exp(-rbY * rbY);
-        let rootPulse = pow(0.5 + 0.5 * sin(atan2(q.z, q.x) * 10.0 + time * (4.0 + audio.x * 3.0)), 6.0);
+        // Rescue: bass used to multiply absolute time here (the strobe jumped at every bass step).
+        let rootPulse = pow(0.5 + 0.5 * sin(atan2(q.z, q.x) * 10.0 + time * 4.0 + audio.x * 1.2), 6.0);
         col += vec3<f32>(0.9, 0.95, 1.0) * rootBand * rootPulse * (0.14 + audio.z * 0.22);
 
         // Idea 5: ciliary fringe sparkles along the bell rim.
@@ -374,6 +402,27 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let thinGlow = 0.35 + 0.65 * dot(transmit, vec3<f32>(0.3333));
         let muscleCol = mix(hueShiftCol, lanternCol, 0.4);
         col += muscleCol * bellMask * thinGlow * (ring * (0.9 + audio.x * 0.8) + striae * 0.07) * (0.4 + biolum);
+
+        // Idea 9: four horseshoe gonads glowing through the bell crown (Aurelia's four-leaf mark).
+        // Crown-centred disc coordinates (polar angle from the crown, bell azimuth); each gonad is an
+        // arc open toward the crown, seen through the shell and deepened where the shell is thick.
+        let phiB = atan2(bellP.z, bellP.x);
+        let disc = vec2<f32>(cos(phiB), sin(phiB)) * polar;
+        var gonad = 0.0;
+        for (var g = 0; g < 4; g++) {
+            let ga = f32(g) * 1.5707963 + 0.7853982 + time * 0.5;
+            let gc = vec2<f32>(cos(ga), sin(ga)) * 0.72;
+            let dg = disc - gc;
+            let lg = length(dg);
+            let open = smoothstep(-0.75, -0.3, dot(dg / max(lg, 1e-3), gc / 0.72));
+            let band = (lg - 0.3) * 13.0;
+            gonad += exp(-band * band) * open;
+        }
+        let gonadCol = mix(vec3<f32>(0.95, 0.42, 0.78), lanternCol, 0.25);
+        let gonadAmt = min(gonad, 1.0) * bellMask * (1.0 - smoothstep(1.2, 1.45, polar))
+            * (0.45 + 0.55 * biolum) * (0.8 + 0.4 * exp(-pw * 3.0));
+        gonadTint = gonadCol * (0.12 + 0.2 * thinGlow);
+        gonadMix = clamp(gonadAmt, 0.0, 0.9);
 
         // Falloff into void (hits only; HEAD also zeroed every miss because dO > MAX_DIST)
         col *= exp(-dO * 0.05);
@@ -401,6 +450,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col += vec3<f32>(0.1, 0.4, 0.8) * vol * biolum * (0.5 + audio_glow);
     // Idea 1: volumetric lantern halo
     col += lanternCol * lanternHalo;
+    // Idea 8: vortex-ring wake, lit by the bell's own bioluminescence
+    col += mix(vec3<f32>(0.25, 0.65, 1.0), hueShiftCol, 0.3) * wakeGlow * (0.25 + biolum) * (1.0 + audio.x * 0.6);
 
     // Idea 6: rhopalial pacemaker statocysts. Eight amber eye-beads on the rim fire in a quick cascade at
     // the onset of each contraction (the swim pulse's pacemaker), then fade to a dim watch-light. Closest
@@ -418,6 +469,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col += eyeCol * (0.12 + 1.6 * flash) * (0.3 + biolum) * 0.0009 / (dl2 + 0.0012);
         }
     }
+
+    // Idea 9 (applied here): the gonads colour the light that comes through the bell, bloom included,
+    // so they read on a bright bell.
+    col *= mix(vec3<f32>(1.0), gonadTint, gonadMix);
+    col += gonadTint * gonadMix * (1.5 + 3.0 * biolum);
 
     // Short HDR light-wake from the previous frame (C = last frame's A, stored as HDR linear)
     let prev = textureLoad(dataTextureC, coord, 0);
