@@ -9743,7 +9743,7 @@
       ]
     },
     "gen-fireworks-wind-ripple": {
-      "hash": "5586376de48c36c1",
+      "hash": "7a1a5933507c8e60",
       "history": [
         {
           "event": "upgraded",
@@ -9760,6 +9760,14 @@
           "prev_hash": "de336876fa47798c",
           "commit": "03d1b25",
           "note": "2026-10-27 fireworks/flames second pass (GPT-6 Astra): two native visual additions per shader; identities and A packing retained, saved params unchanged. Ideas/Retained/A packing documented in shader headers; regression matrix in tests/fireworks-flames.swiftshader.spec.ts. Hardware visual review and thumbnail refresh remain external."
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:09:18.898Z",
+          "hash": "7a1a5933507c8e60",
+          "prev_hash": "5586376de48c36c1",
+          "commit": "82e8458",
+          "note": "2026-12-14 fireworks re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/BRIEFS-fireworks-wind-ripple.md"
         }
       ]
     },

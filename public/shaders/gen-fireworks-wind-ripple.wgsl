@@ -4,10 +4,13 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: crosswind eddy roll; compression/rarefaction shock doublet
-//  Retained: altitude shear; leeward streaks; gust bands; ripple shock refraction
-//  A packing: ACES display RGBA
+//  Upgraded: 2026-12-14 (prev 2026-10-27)
+//  Ideas: shock-lit sparks; wind-bent fuse ribbons
+//  Retained: altitude shear; leeward streaks; gust bands; ripple shock refraction;
+//            crosswind eddy roll; compression/rarefaction shock doublet
+//  Rescues: wind trails no longer settle into a permanent grey fog; stars grow out from
+//           the burst instead of popping to full size
+//  A packing: ACES display RGBA (wind trails screen-blended in display space)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -46,7 +49,9 @@ fn softGlow(uv: vec2<f32>, c: vec2<f32>, r: f32, i: f32) -> f32 {
 // Gravity + drag + wind push (wind integrated over age)
 fn sparkPosWind(o: vec2<f32>, v: vec2<f32>, age: f32, g: f32, drag: f32, wind: vec2<f32>) -> vec2<f32> {
   let t = age;
-  let df = exp(-drag * t);
+  // Rescue: HEAD used v * exp(-drag t), which put every star at full radius on the first
+  // frame and then pulled it back toward the centre. Stars now fly out and slow down.
+  let df = (1.0 - exp(-(2.6 + drag * 4.0) * t)) * 0.8;
   let windPush = wind * t * (1.0 - exp(-t * 0.4));
   let crosswind = vec2<f32>(-wind.y, wind.x);
   let phase = dot(v, vec2<f32>(7.1, 13.7));
@@ -98,6 +103,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Idea 4 — shock refraction: ripple fronts bend the view of the sky behind them.
   var shockRefract = vec2<f32>(0.0);
+  var shockLight = 0.0;
   let shockCount = min(u32(u.config.y), 50u);
   for (var r: i32 = 0; r < i32(shockCount); r = r + 1) {
     let ripple = u.ripples[r];
@@ -110,8 +116,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let lens = (front * exp(-front * front * 700.0) - rear * exp(-rear * rear * 1100.0) * 0.45)
       * smoothstep(1.4, 0.1, rAge) * rippleSens;
     shockRefract -= d / max(length(d), 0.0001) * lens * 0.9;
+    shockLight += exp(-abs(front) * 45.0) * smoothstep(1.4, 0.1, rAge);
   }
   let uv = uvRaw + shockRefract;
+  // Idea 5 — shock-lit sparks: as a click's shock front sweeps across a burst, the stars it
+  // crosses flare white-hot for a moment, so the front reads against the fireworks it passes.
+  let shockFlare = 1.0 + clamp(shockLight, 0.0, 1.5) * rippleSens * 2.2;
+  let shockHot = clamp(shockLight * rippleSens, 0.0, 1.0);
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, vec2<f32>(pixel) / res, 0.0).r;
   let prev = textureLoad(dataTextureC, pixel, 0).rgb;
@@ -144,6 +155,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       col += vec3<f32>(1.0, 0.9, 0.6) * softGlow(uv, vec2<f32>(baseX, y), 0.009, shellEnergy * 2.2);
     }
 
+    // Idea 6 — wind-bent fuse ribbons: the climbing shell sheds a ribbon of fading embers.
+    // Each height of the ribbon was laid when the shell passed it, then drifts downwind for as
+    // long as it has hung there (scaled by altitude shear), so the column bows with the wind.
+    let topY = baseY + 1.3;
+    if (uv.y > baseY && uv.y < topY && age < burstDelay + 2.2) {
+      let passT = burstDelay * sqrt(max(uv.y - baseY, 0.0) / 1.3);
+      let hang = age - passT;
+      if (hang > 0.0) {
+        let launchX = (seed - 0.5) * 1.7 + wind.x * passT * 0.25;
+        let drift = wind.x * hang * 0.55 * altitudeShear(uv.y);
+        let dx = uv.x - launchX - drift;
+        let w = 0.003 + hang * 0.006;
+        let ember = step(0.55, hash2(vec2<f32>(floor(uv.y * 160.0), si))) * (0.6 + 0.4 * sin(time * 9.0 + uv.y * 90.0));
+        let ribbon = exp(-dx * dx / (w * w)) * exp(-hang * 1.6) * (0.35 + 0.65 * ember);
+        col += vec3<f32>(1.0, 0.62, 0.28) * ribbon * shellEnergy * 0.55;
+      }
+    }
+
     if (burstAge > 0.0 && burstAge < 5.5) {
       let center = vec2<f32>(baseX, baseY + 1.28);
       let fade = smoothstep(5.0, 0.3, burstAge);
@@ -159,7 +188,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ang = (jf / f32(nSparks)) * TAU + (js - 0.5) * 0.7;
         let spd = (0.48 + js2 * 0.55) * shellEnergy;
         let vel = vec2<f32>(cos(ang), sin(ang)) * spd;
-        let estP = center + vel * burstAge * 0.45;
+        let estP = center + vel * (1.0 - exp(-3.3 * burstAge)) * 0.8;
         let estY = estP.y;
         // Idea 3 — gust bands: travelling gusts along the wind push passing sparks harder.
         let gustBand = 1.0 + 1.3 * pow(vnoise(vec2<f32>(dot(estP, windDir) * 2.4 - time * 0.9, si * 0.37)), 3.0) * (0.6 + mids * 0.6);
@@ -176,8 +205,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                       exp(-max(downwind, 0.0) * 14.0) * step(0.0, downwind) * fade * 0.42;
 
         let sz = 0.006 + js * 0.004;
-        let g = softGlow(uv, sp, sz, fade * shellEnergy * 1.5);
-        col += shellColor(hue + js * 0.25, smoothstep(0.4, 0.0, burstAge * 0.2)) * g;
+        let g = softGlow(uv, sp, sz, fade * shellEnergy * 1.5) * shockFlare;
+        col += shellColor(hue + js * 0.25, max(smoothstep(0.4, 0.0, burstAge * 0.2), shockHot)) * g;
         col += shellColor(hue + js * 0.25, 0.3) * comet * shellEnergy;
         col += shellColor(hue + js * 0.25, 0.15) * leeward * shellEnergy;
       }
@@ -249,16 +278,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
   }
 
-  // Advected HDR wind trails.
+  // Advected wind trails.
+  // Rescue: HEAD added last frame's display colour back into the HDR sum before tone mapping,
+  // and ACES's toe gives that loop a bright fixed point, so the trails settled into a grey fog
+  // that never cleared. The advected history is now screen-blended after tone mapping, where
+  // it fades each frame (Trail Length still sets how long, over a shorter span than HEAD's,
+  // since a display-space trail no longer loses light in the tone curve) and can only clear
+  // to the night sky.
   let histCoord = clamp(pixel - vec2<i32>(wind * (12.0 + energy * 8.0)),
                         vec2<i32>(0), vec2<i32>(i32(res.x) - 1, i32(res.y) - 1));
   let prevHist = textureLoad(dataTextureC, histCoord, 0).rgb;
-  col = clamp(col + prevHist * trailLen, vec3<f32>(0.0), vec3<f32>(5.5));
+  col = clamp(col, vec3<f32>(0.0), vec3<f32>(5.5));
 
   let vig = 1.0 - dot(uvRaw * 0.7, uvRaw * 0.7);
   col *= clamp(vig, 0.15, 1.0) * (0.7 + depth * 0.55);
 
-  col = acesToneMap(col * 1.08);
+  let fresh = acesToneMap(col * 1.08);
+  let trail = clamp(prevHist * (trailLen * 0.85) - vec3<f32>(0.004), vec3<f32>(0.0), vec3<f32>(1.0));
+  col = vec3<f32>(1.0) - (vec3<f32>(1.0) - fresh) * (vec3<f32>(1.0) - trail);
   let alpha = clamp(length(col) * 1.1 + 0.13, 0.14, 0.96);
   let genDepth = clamp(1.0 - length(col) * 0.2, 0.05, 0.98);
 
