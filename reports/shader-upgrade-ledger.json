@@ -6641,7 +6641,7 @@
       ]
     },
     "gen-abyssal-plasma-void-medusa": {
-      "hash": "472ace90340dad29",
+      "hash": "424a8846b67537c6",
       "history": [
         {
           "event": "upgraded",
@@ -6658,6 +6658,14 @@
           "prev_hash": "f2993d56e24e5367",
           "commit": "ccc1e95c",
           "note": "2026-10-18 opus/batch-05 (opus): 2 native ideas each + HEAD fixes; cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-05"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:47:16.866Z",
+          "hash": "424a8846b67537c6",
+          "prev_hash": "472ace90340dad29",
+          "commit": "3cf2901",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-plasma-void-medusa.md"
         }
       ]
     },
@@ -6683,7 +6691,7 @@
       ]
     },
     "gen-abyssal-silicate-geode-weaver": {
-      "hash": "31e583af23f4ec64",
+      "hash": "d50ba7d953c433cc",
       "history": [
         {
           "event": "upgraded",
@@ -6692,6 +6700,14 @@
           "prev_hash": "3a8d081ac5cd49f0",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:50:36.234Z",
+          "hash": "d50ba7d953c433cc",
+          "prev_hash": "31e583af23f4ec64",
+          "commit": "7359f27",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-silicate-geode-weaver.md"
         }
       ]
     },
@@ -11403,7 +11419,7 @@
       ]
     },
     "gen-luminescent-nebula-silk-weaver": {
-      "hash": "7020a3be498810d8",
+      "hash": "1b21ec3ba3df1b1e",
       "history": [
         {
           "event": "upgraded",
@@ -11412,6 +11428,14 @@
           "prev_hash": "686ac9f9f5df7185",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T17:03:11.457Z",
+          "hash": "1b21ec3ba3df1b1e",
+          "prev_hash": "7020a3be498810d8",
+          "commit": "3b83cd740",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-luminescent-nebula-silk-weaver.md"
         }
       ]
     },
@@ -11437,7 +11461,7 @@
       ]
     },
     "gen-luminescent-quantum-glass-phoenix-egg": {
-      "hash": "d4585bf22b364427",
+      "hash": "99c5df899807ac35",
       "history": [
         {
           "event": "upgraded",
@@ -11454,6 +11478,14 @@
           "prev_hash": "663fb2b216240d55",
           "commit": "5c5183cd",
           "note": "2026-10-18 argon4/batch-02: two native ideas each"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T17:13:16.961Z",
+          "hash": "99c5df899807ac35",
+          "prev_hash": "d4585bf22b364427",
+          "commit": "4f6ef39a1",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-luminescent-quantum-glass-phoenix-egg.md"
         }
       ]
     },
@@ -13079,7 +13111,7 @@
       ]
     },
     "gen-quantum-fluorescent-aether-moth-swarm": {
-      "hash": "b412cb95da334a21",
+      "hash": "2c78ca3b0276fd7b",
       "history": [
         {
           "event": "upgraded",
@@ -13088,6 +13120,14 @@
           "prev_hash": "b5a01cfcf749b8c6",
           "commit": "85a82d6d",
           "note": "2026-10-19 bio-cosmic-eight (claude) — docs/agents/swarm-outputs/claude-2026-10-19-bio-cosmic-eight/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:55:33.976Z",
+          "hash": "2c78ca3b0276fd7b",
+          "prev_hash": "b412cb95da334a21",
+          "commit": "f969c5d3f",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-quantum-fluorescent-aether-moth-swarm.md"
         }
       ]
     },

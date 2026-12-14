@@ -3,8 +3,15 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, click-reactive, temporal, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: agate banding from Voronoi F1 rings; dew-bead knots strung on the threads; thread thickness feeds thin-film phase; onyx water-line (gravity-level strata below a per-nodule fill line); druzy quartz lining on the fracture walls (per-crystal tilted facet glints)
+//  Upgraded: 2026-12-14 (prev 2026-10-18)
+//  Ideas: uranyl fluorescence (alternate agate bands glow green as each shard-pulse front passes, with a short
+//         phosphorescent afterglow timed from the front); sinter collars (opalescent fusion collars where the threads
+//         meet the cavity walls, with a soft glow in the water around each junction)
+//  Rescues (2026-12-14): the 2026-10-18 y flip turned the screen upside down (generative rows run bottom-up on screen;
+//         thumbnails are captured without that flip), so the onyx strata hung at the top; click waves sat mirrored in y.
+//         Acoustic Glow and bass multiplied absolute time in the camera orbit (a 0.01 bass step swung ~92 % of pixels at
+//         t = 600); now the old default rate plus a bounded bass push, and Acoustic Glow no longer sets camera speed.
+//  Retained: agate banding from Voronoi F1 rings; dew-bead knots strung on the threads; thread thickness feeds thin-film phase; onyx water-line (gravity-level strata below a per-nodule fill line); druzy quartz lining on the fracture walls (per-crystal tilted facet glints)
 //  A packing: HDR history RGB (max(col, prev*0.9)) + semantic alpha; ACES on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -120,6 +127,10 @@ fn threadDomain(p: vec3<f32>, time: f32, mouse_pos: vec3<f32>) -> vec3<f32> {
     return thread_p;
 }
 
+// IDEA 7 side channels: the two separate distances of the last map() call.
+var<private> g_geo: f32;
+var<private> g_thr: f32;
+
 fn map(p: vec3<f32>, time: f32, mouse_pos: vec3<f32>) -> vec2<f32> {
     let threadDensity = u.zoom_params.x; // mapped: (1.0, 0.1, 3.0) default 1.0
     let geodeScale = u.zoom_params.y;    // mapped: (2.5, 0.5, 5.0) default 2.5
@@ -136,6 +147,9 @@ fn map(p: vec3<f32>, time: f32, mouse_pos: vec3<f32>) -> vec2<f32> {
     // partner (HEAD used |gyroid| alone: a space-filling sheet that hid the geode).
     let thread_p = threadDomain(p, time, mouse_pos);
     let threadDist = (length(vec2<f32>(gyroid(thread_p), gyroidPartner(thread_p))) - 0.07) / (threadDensity * 1.6);
+
+    g_geo = geodeDist;
+    g_thr = threadDist;
 
     // Combine and identify material (1 = geode, 2 = threads)
     let k = 0.2;
@@ -185,7 +199,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let time = u.config.x;
     let resolution = vec2<f32>(f32(dim.x), f32(dim.y));
     var uv = (vec2<f32>(f32(id.x), f32(id.y)) - 0.5 * resolution) / resolution.y;
-    uv.y = -uv.y; // row 0 is the top: flip so world +y (gravity up for the onyx strata) is screen up
+    // Generative output rows run bottom-up on screen, so storage y is already screen-up (world +y,
+    // gravity up for the onyx strata). The 2026-10-18 flip was judged on the thumbnail, which is
+    // captured without that flip, and turned the screen upside down.
 
     // Mouse coords mapping
     let mouse_uv = u.zoom_config.yz; // 0-1 canvas: y=0 top
@@ -202,7 +218,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var ro = vec3<f32>(sin(time * 1.1) * 0.35, cos(time * 0.9) * 0.25, 5.0);
     var rd = normalize(vec3<f32>(uv, -1.0));
 
-    let flightTime = time * (0.65 + 0.15 * acousticGlow + audioBands.x * 0.12);
+    // Rescue: Acoustic Glow and bass multiplied absolute time here, so the whole cavity swung with every
+    // bass step at large t. Fixed rate (the old default) plus a bounded bass push.
+    let flightTime = time * 0.875 + audioBands.x * 0.35;
     let cam_rot = rot2D(flightTime);
 
     // Rotate camera and ray
@@ -217,6 +235,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var p = vec3<f32>(0.0);
     var depth = 0.0;
     var hit = false;
+    var collarHalo = 0.0;
 
     // Raymarching loop
     for(var i = 0; i < 88; i = i + 1) {
@@ -233,7 +252,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             break;
         }
 
-        t = t + max(abs(d) * 0.75, 0.001);
+        // IDEA 7: sinter collar glow in the water around thread-wall junctions
+        let stepLen = max(abs(d) * 0.75, 0.001);
+        collarHalo += min(stepLen, 0.2) * exp(-(g_geo * g_geo + g_thr * g_thr) * 60.0);
+
+        t = t + stepLen;
         depth = depth + 1.0;
     }
 
@@ -242,6 +265,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     // Shade only converged hits (step-exhausted rays are misses).
     if (hit) {
+        // read the two distances at the hit before calcNormal overwrites them
+        let geoHit = g_geo;
+        let thrHit = g_thr;
         let n = calcNormal(p, time, mouse_pos);
         let view_dir = -rd;
         let fresnel = pow(1.0 - max(dot(n, view_dir), 0.0), 3.0);
@@ -280,6 +306,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             // A bright chalcedony skin marks the fill line itself.
             let skin = exp(-abs(p.y - fillLine) * 60.0);
             col = mix(col, onyxCol * (0.75 + 0.35 * audioBands.x), below * 0.85) + vec3<f32>(0.35, 0.6, 0.9) * skin * 0.5;
+
+            // IDEA 6: uranyl fluorescence. Alternate agate bands carry trace uranium and glow
+            // green in the wake of each shard-pulse front: lit as the front passes, then a short
+            // phosphorescent afterglow (time since the front crossed this point).
+            let shardPhase = length(p) * 18.0 + atan2(p.y, p.x) * 3.0 - time * 14.0;
+            let sinceFront = (1.5707963 - shardPhase - TAU * floor((1.5707963 - shardPhase) / TAU)) / 14.0;
+            let afterglow = exp(-sinceFront * 7.0);
+            let bandIdx = floor(bandPhase / TAU + 0.25);
+            let uranyl = step(0.5, fract(bandIdx * 0.5)) * bandRing * (1.0 - below);
+            let uranylAmt = uranyl * (0.18 + afterglow * (0.5 + audioBands.z * 0.5)) * clamp(acousticGlow * 0.5, 0.0, 1.0);
+            col = mix(col, vec3<f32>(0.12, 0.85, 0.1) * (0.5 + 1.5 * afterglow), clamp(uranylAmt, 0.0, 0.85));
 
             // IDEA 5: druzy quartz lining. Fracture walls (inside the nodule's outer
             // skin) are carpeted with tiny quartz points; each point is a facet with
@@ -331,20 +368,29 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             alphaCover = 0.97 + 0.03 * bead;
         }
 
+        // IDEA 7: sinter collars. Where a thread meets the cavity wall, silica sinter builds a
+        // glowing opalescent fusion collar (both distances small at the hit).
+        let collar = (1.0 - smoothstep(0.0, 0.14, abs(geoHit))) * (1.0 - smoothstep(0.0, 0.14, abs(thrHit)));
+        let opal = getPalette(0.55 + fresnel * 0.6 + p.y * 0.15);
+        col += opal * collar * (0.5 + 0.8 * iridescence) * (0.6 + 0.4 * audio);
+
         // Fog
         col = mix(col, vec3<f32>(0.01, 0.02, 0.05), 1.0 - exp(-0.02 * t * t));
     }
+    col += getPalette(0.6 + time * 0.03) * collarHalo * 0.35 * (0.4 + iridescence);
 
     // Click waves refract across the cavity wall and launch shard-bright fronts.
     let screenUV = vec2<f32>(id.xy) / resolution;
     let aspectFix = vec2<f32>(resolution.x / resolution.y, 1.0);
     var clickWave = 0.0;
+    // Pointer and ripple y are top-down; compare them against screen uv (rows run bottom-up).
+    let clickUV = vec2<f32>(screenUV.x, 1.0 - screenUV.y);
     let rippleCount = min(u32(u.config.y), 50u);
     for (var r = 0u; r < rippleCount; r++) {
         let ripple = u.ripples[r];
         let age = time - ripple.z;
         if (age < 0.0 || age > 2.4) { continue; }
-        let ring = abs(length((screenUV - ripple.xy) * aspectFix) - age * 0.62);
+        let ring = abs(length((clickUV - ripple.xy) * aspectFix) - age * 0.62);
         clickWave += exp(-ring * 65.0) * (1.0 - age / 2.4);
     }
     col += getPalette(time * 0.15 + clickWave) * clickWave * (0.4 + iridescence);
