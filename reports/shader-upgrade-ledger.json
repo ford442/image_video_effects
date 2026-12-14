@@ -11885,7 +11885,7 @@
       ]
     },
     "gen-murmuration-phantom": {
-      "hash": "185a34d3e8b3644d",
+      "hash": "bc58600a1ddde36d",
       "history": [
         {
           "event": "upgraded",
@@ -11902,6 +11902,14 @@
           "prev_hash": "0cc2f130f8996d9b",
           "commit": "f34ae895",
           "note": "2026-10-19 generative-fourteen (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-generative-fourteen"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:46:54.065Z",
+          "hash": "bc58600a1ddde36d",
+          "prev_hash": "185a34d3e8b3644d",
+          "commit": "d9ef125c6",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): roost pour into reed bed; flap-and-glide fringe birds; rescues pointer y flip, twilight sky"
         }
       ]
     },
