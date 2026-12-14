@@ -18,7 +18,7 @@
     "temporal",
     "depth-aware"
   ],
-  "description": "A quantum origami folding surface with 5-fold KIFS fractal iteration, domain-warped fold planes, FBM surface detail, multi-band thin-film interference via Fresnel-Schlick, curl-noise aether flow, and audio-reactive fold deformation. Mouse morphs between flat and folded states.",
+  "description": "A quantum origami folding surface with 5-fold KIFS fractal iteration, domain-warped fold planes, FBM surface detail, multi-band thin-film interference via Fresnel-Schlick, curl-noise aether flow, and audio-reactive fold deformation. Mouse morphs between flat and folded states. The four sliders run their full ranges, aether light races along the creases in short bright runs, a click irons the sheet flat in an expanding ring, and long paper fibres streak the thin-film sheen.",
   "workgroup_size": [
     16,
     16,

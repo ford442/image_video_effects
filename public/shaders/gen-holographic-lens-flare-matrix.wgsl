@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: conjugate optical reflection ghosts; 6-blade hexagonal iris diffraction; Newton-ring interference fringes; achromatic doublet cemented-interface halo; micro-lenticular sensor-grid satellite dots
+//  Upgraded: 2026-10-17, 2026-12-14
+//  Ideas: conjugate optical reflection ghosts; 6-blade hexagonal iris diffraction; Newton-ring interference fringes; achromatic doublet cemented-interface halo; micro-lenticular sensor-grid satellite dots; cover-glass scratch; dust specks
 //  A packing: raw sim state (persistentDensity, persistentStreak, persistentDistance, stateAlpha)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -61,7 +61,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let speedControl = clamp(u.zoom_params.y, 0.0, 1.0);
     let scaleControl = clamp(u.zoom_params.z, 0.0, 1.0);
     let mouseInfluence = clamp(u.zoom_params.w, 0.0, 1.0);
-    let phaseTime = time * mix(0.25, 2.8, speedControl);
+    // Default speed 0.5 is mix(0.25, 2.8, 0.5) = 1.525. The slider offsets phase; it does not scale the clock.
+    let phaseTime = time * 1.525 + (speedControl - 0.5) * 1.6;
 
     var mouseOffset = vec2<f32>(0.0);
     let toMouse = p - mouse_p;
@@ -102,7 +103,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let streak = exp(-flarePos.y * flarePos.y * 80.0) * exp(-abs(flarePos.x) * 4.0);
 
     let size = mix(0.045, 0.14, scaleControl) + bass * 0.09 + hoverLens * 0.025;
-    let spinSpeed = phaseTime * (1.0 + bass * 1.2);
+    let spinSpeed = phaseTime + bass * 1.4;
     let angle = atan2(flarePos.y, flarePos.x) + spinSpeed;
 
     // Core: fast approximation using smoothstep instead of exp for small distances
@@ -149,10 +150,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let axisMaskY = exp(-flarePos.x * flarePos.x * 950.0) * exp(-abs(flarePos.y) * 8.5) * smoothstep(size * 0.7, size * 1.5, abs(flarePos.y));
     let gratingComb = pow(0.5 + 0.5 * cos(max(abs(flarePos.x), abs(flarePos.y)) * 56.0 - phaseTime * 1.2), 10.0);
     let sensorSatellites = (axisMaskX + axisMaskY * 0.65) * gratingComb * (0.42 + treble * 0.55);
+
+    // Cover-glass scratch — one spike per cell, at a stable angle, not another iris blade.
+    let scratchAng = (blueNoise2(idc + vec2<f32>(4.0, 1.0)) - 0.5) * 1.2;
+    let scratchDir = vec2<f32>(cos(scratchAng), sin(scratchAng));
+    let scratchAcross = abs(flarePos.x * -scratchDir.y + flarePos.y * scratchDir.x);
+    let scratchAlong = abs(dot(flarePos, scratchDir));
+    let scratch = exp(-scratchAcross * 14.0) * exp(-scratchAlong * 1.8) * 0.28;
+
+    // Dust specks — two motes that notch the core. Positions are hashed to the cell, not the clock.
+    let dustA = vec2<f32>(blueNoise2(idc + vec2<f32>(2.0, 8.0)), blueNoise2(idc + vec2<f32>(5.0, 3.0))) - 0.5;
+    let dustB = vec2<f32>(blueNoise2(idc + vec2<f32>(9.0, 1.0)), blueNoise2(idc + vec2<f32>(1.0, 6.0))) - 0.5;
+    let dust = smoothstep(0.09, 0.03, length(flarePos - dustA * 0.55))
+             + smoothstep(0.08, 0.025, length(flarePos - dustB * 0.7));
     let satPhase = max(abs(flarePos.x), abs(flarePos.y)) * 28.0;
     let satColor = (0.5 + 0.5 * cos(vec3<f32>(satPhase, satPhase + 2.094, satPhase + 4.189))) * sensorSatellites;
 
-    var density = core * starMod + streak * (0.3 + mids * 0.18) + irisDiffraction + ghostTotal + haloG * 0.22 + sensorSatellites * 0.35 + clickBurst * 0.75;
+    let dustCut = 1.0 - clamp(dust, 0.0, 1.0) * 0.7;
+    var density = (core * starMod + streak * (0.3 + mids * 0.18) + irisDiffraction + ghostTotal + haloG * 0.22 + sensorSatellites * 0.35 + clickBurst * 0.75 + scratch) * dustCut;
 
     // Chromatic dispersion per flare: RGB stars at different angular offsets
     let chromaOff = 0.04 + treble * 0.22;
@@ -160,16 +175,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let angleB = angle - chromaOff;
     let starR = 0.5 + 0.5 * fastSin(angleR * 4.0 + time * 5.0);
     let starB = 0.5 + 0.5 * fastSin(angleB * 4.0 + time * 5.0);
-    let densityR = core * starR + streak * 0.4 + ghost1 * 1.2 + haloR * 0.28;
+    let densityR = (core * starR + streak * 0.4 + ghost1 * 1.2 + haloR * 0.28) * dustCut;
     let densityG = density;
-    let densityB = core * starB + streak * 0.4 + ghost2 * 1.2 + haloB * 0.28;
+    let densityB = (core * starB + streak * 0.4 + ghost2 * 1.2 + haloB * 0.28) * dustCut;
 
-    // Fast plasma color lookup with blue noise jitter
-    let plasmaIdx = u32(abs(fract(bn + time * 0.1)) * 256.0);
-    let pColor = plasmaBuffer[plasmaIdx % 256u].rgb;
+    // Per-cell flare hue. plasmaBuffer[1..] is never uploaded, so the core cannot read an FFT bin.
+    // Silence keeps the hue; bass, mids, and treble only tint it.
+    let cellHue = fract(bn * 3.7 + idc.x * 0.17 + idc.y * 0.13) * 6.28318;
+    let flareHue = 0.55 + 0.45 * cos(vec3<f32>(cellHue, cellHue + 2.094, cellHue + 4.189));
+    let pColor = flareHue * (0.72 + vec3<f32>(bass, mids, treble) * 0.35);
     let brightness = mix(0.55, 2.4, intensityControl) * (1.0 + bass * 0.45);
     var col = vec3<f32>(pColor.r * densityR, pColor.g * densityG, pColor.b * densityB) * brightness;
     col += (newtonColor * 0.8 + doubletHalo + satColor * 0.9) * brightness;
+    col += vec3<f32>(0.85, 0.92, 1.0) * scratch * brightness * 0.45;
 
     let motion = textureLoad(readTexture, coords, 0).rgb;
     col = motion * (1.0 - density * 0.6) + col;

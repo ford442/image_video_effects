@@ -1,7 +1,7 @@
 {
   "id": "gen-abyssal-plasma-void-medusa",
   "name": "Abyssal Plasma Void-Medusa",
-  "description": "A deep-space void-medusa with plasma root lanterns, amber rim eyes that fire each swim pulse, and a muscle ring sweeping the bell, drifting through warped abyssal currents.",
+  "description": "A deep-space void-medusa with plasma root lanterns, amber rim eyes that fire each swim pulse, and a muscle ring sweeping the bell, drifting through warped abyssal currents. Each stroke sheds a glowing vortex ring that sinks below it, and four pink horseshoe gonads show through the bell.",
   "category": "generative",
   "url": "shaders/gen-abyssal-plasma-void-medusa.wgsl",
   "features": [

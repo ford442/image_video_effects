@@ -8,11 +8,15 @@
 //           curl of a scalar potential (~4.5x noise-eval reduction),
 //           dead-code removal, named constants, HDR feedback chain,
 //           fixed mouse/audio uniform truth, clamped advection fetch.
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-12-14
 //  Ideas: wingbeat flutter + cyan/magenta wing sheen; flight-aligned wing smear;
 //         lantern orbit around the mouse; idle roost mandala (audio-free);
-//         ocellus eyespots in each wing blob; shed wing-scale dust carried by the trail
+//         ocellus eyespots in each wing blob; shed wing-scale dust carried by the trail;
+//         wisp lantern (a drifting moon-lamp the swarm circles when nobody holds the lantern);
+//         click flush (a click startles a ring of moths outward, flinging the trail); heading dichroism (wing colour turns with flight direction)
 //  A packing: raw HDR RGB + semantic alpha (C read back as HDR trail; ACES on writeTexture only)
+//  Rescue (2026-12-14): the pointer was mirrored in y: uv.y is up on screen (storage row 0 is the screen bottom) but the pointer y is top-down, so the lantern
+//       and the scatter sat at the mirror image of the cursor; the lantern is at 1 - 2 y now.
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 
@@ -42,6 +46,8 @@ const ROOST_RATE: f32 = 0.4;       // [idea 4] idle mandala breathing rate (rad/
 const ROOST_SPIN: f32 = 0.12;      // [idea 4] mandala arm rotation (rad/s)
 const EYE_FREQ: f32 = 48.0;        // [idea 5] ocellus ring frequency in spawn-noise units
 const DUST_RATE: f32 = 0.035;      // [idea 6] wing-scale shedding probability per frame at full spawn
+const WISP_FORCE: f32 = 0.03;      // [idea 7] wisp lantern pull (the pointer lantern is MOUSE_FORCE 0.05)
+const FLUSH_SPEED: f32 = 1.3;      // [idea 8] click flush ring speed (uv units per second)
 
 // ── 3D simplex noise (canonical Ashima form) ────────────────────
 fn mod289(x: vec3<f32>) -> vec3<f32> {
@@ -166,10 +172,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         fft *= 0.125;
     }
 
-    // Mouse: zoom_config.yz is already 0–1 uv (y=0 top) — no /res divide, no y-flip
-    // (uv.y is -1 at the top of the frame, so top-down mouse maps 1:1).
+    // Mouse: zoom_config.yz is 0-1 uv with y = 0 at the screen TOP, but uv.y is +1 at the top (storage row 0 is the screen bottom): flip y.
     let mouse01 = u.zoom_config.yz;
-    let mouse = mouse01 * 2.0 - vec2<f32>(1.0);
+    let mouse = vec2<f32>(mouse01.x * 2.0 - 1.0, 1.0 - mouse01.y * 2.0);
     let mouse_scaled = mouse * aspect;
     let mouse_down = u.zoom_config.w > 0.5;
 
@@ -198,7 +203,33 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let orbit_dir = vec2<f32>(-force_dir.y, force_dir.x);
     let orbit = orbit_dir * force_mag * ORBIT_SWIRL * select(1.0, -0.5, mouse_down);
 
-    let vel = vec3<f32>(flow + force_dir * force_mag * scatter + orbit, wobble * 0.25);
+    // [idea 7] Wisp lantern: a moon-lamp drifts on a slow Lissajous path and the swarm circles it, so the swarm has a centre of gravity with no pointer at all.
+    let wisp = vec2<f32>(0.85 * sin(time * 0.21 + 0.6) * aspect.x, 0.6 * sin(time * 0.33 + 2.1));
+    let to_wisp = wisp - uv_scaled;
+    let wisp_d2 = dot(to_wisp, to_wisp) + MOUSE_SOFT;
+    let wisp_dir = to_wisp * inverseSqrt(wisp_d2);
+    let wisp_mag = WISP_FORCE / wisp_d2;
+    let wisp_pull = wisp_dir * wisp_mag + vec2<f32>(-wisp_dir.y, wisp_dir.x) * wisp_mag * ORBIT_SWIRL;
+    let wisp_lure = exp(-dot(to_wisp, to_wisp) * LURE_RADIUS);
+
+    // [idea 8] Click flush: a click startles the moths in a ring that races outward (FLUSH_SPEED uv/s); the ring flings the trail away from the click and
+    // raises extra moths in its band. Ripple xy is top-down, so the click is at (2x - 1, 1 - 2y) in uv.
+    var flush = 0.0;
+    var flush_push = vec2<f32>(0.0);
+    let flush_count = min(u32(u.config.y), 50u);
+    for (var ri = 0u; ri < flush_count; ri = ri + 1u) {
+        let rp = u.ripples[ri];
+        let r_age = time - rp.z;
+        if (r_age < 0.0 || r_age > 2.5) { continue; }
+        let r_dv = uv_scaled - vec2<f32>(rp.x * 2.0 - 1.0, 1.0 - rp.y * 2.0) * aspect;
+        let r_len = length(r_dv);
+        let r_d = r_len - FLUSH_SPEED * r_age;
+        let r_band = exp(-r_d * r_d / 0.03) * exp(-r_age * 1.4);
+        flush = max(flush, r_band);
+        flush_push += r_dv / max(r_len, 1e-3) * r_band * 2.4;
+    }
+
+    let vel = vec3<f32>(flow + force_dir * force_mag * scatter + orbit + wisp_pull + flush_push, wobble * 0.25);
 
     // ── Advected trails (textureLoad feedback, clamped fetch) ───
     let advect_uv = (uv + vel.xy * ADVECT_SCALE) * 0.5 + vec2<f32>(0.5);
@@ -219,7 +250,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // (off while held: scatter).
     let lure = exp(-dot(to_mouse, to_mouse) * LURE_RADIUS) * select(1.0, 0.0, mouse_down);
 
-    let particle_noise = snoise(vec3<f32>(sp_smear, time)) + lure * 0.3;
+    let particle_noise = snoise(vec3<f32>(sp_smear, time)) + lure * 0.3 + wisp_lure * 0.14 + flush * 0.45;
     var spawn = smoothstep(SPAWN_LO, SPAWN_HI, particle_noise);
 
     // Audio-driven mandala assembly (branchless gate, bass+mids energy)
@@ -256,10 +287,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let eye_ring = pow(0.5 + 0.5 * cos(eye_t * EYE_FREQ), 4.0) * spawn;
     let eye_tint = mix(vec3<f32>(1.0, 0.78, 0.25), col2, step(0.5, fract(eye_t * EYE_FREQ / TAU)));
     let pupil = smoothstep(0.97, 1.03, particle_noise);
-    let moth_body = (vel_color + wing_sheen) * (1.0 - pupil * 0.75) + eye_tint * eye_ring * 0.55;
+    // [idea 9] Heading dichroism: structural wing colour turns with flight direction, cyan <-> magenta with gold glints at the turning points; strongest on fast moths.
+    let head_ang = atan2(heading.y, heading.x);
+    let dichro = mix(mix(col1, col2, 0.5 + 0.5 * cos(head_ang)), vec3<f32>(1.0, 0.8, 0.3) * 1.3, pow(0.5 + 0.5 * cos(head_ang * 2.0 + 1.0), 4.0) * 0.6);
+    let wing_tint = mix(vel_color + wing_sheen, dichro * 1.25, 0.75 * saturate(vspeed * 1.5));
+    let moth_body = wing_tint * (1.0 - pupil * 0.75) + eye_tint * eye_ring * 0.55;
 
     var hdr = trail * TRAIL_DECAY;
-    hdr += moth_body * spawn * flutter * glow_strength * shimmer;
+    hdr += moth_body * spawn * flutter * glow_strength * shimmer * (1.0 + flush * 1.6);
 
     // [idea 6] Shed wing-scale dust: sparse fluorescent glints deposited under flying
     // moths; the advected trail fetch above then carries and fades them as drifting dust.
@@ -268,6 +303,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     hdr += mix(col1, vec3<f32>(0.85, 1.0, 0.9), dust_roll) * dust * glow_strength * (1.5 + treble);
     // [idea 3] warm lantern halo at the mouse (fades out when held)
     hdr += vec3<f32>(1.0, 0.85, 0.55) * (lure * lure * lure) * 0.35;
+    // [idea 7] cool halo on the wisp lantern
+    hdr += vec3<f32>(0.6, 0.85, 1.0) * (wisp_lure * wisp_lure * wisp_lure) * 0.3;
     hdr = min(hdr, vec3<f32>(HDR_CEIL));
 
     // ── Real generated depth: dense moth clusters sit closer ────
