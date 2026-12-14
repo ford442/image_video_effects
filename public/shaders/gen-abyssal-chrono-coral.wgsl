@@ -5,8 +5,17 @@
 //  Deep-time coral growth accelerated into a fast abyssal current:
 //  psychedelic bioluminescent spectra, polyp-level geometric detail,
 //  cursor time-dilation well, held bloom, capped click sediment rings.
-//  Upgraded: 2026-10-18
-//  Ideas: growth-band strata carved along each branch (age faster in the well); gravitational red-shift in the well + blue Einstein-ring rim; travelling budding front swelling tip nodes; hexameral corallite cups with 6+6 septa pitted into each branch (oral discs glow); tip-node light spill onto nearby branches (energy accounting)
+//  Upgraded: 2026-12-14 (prev 2026-10-18)
+//  Ideas: point-mass lensing of the camera rays in the time-dilation well (the reef bends
+//         around the cursor, an inverted inner image inside the Einstein ring);
+//         mass-spawning gamete bundles rising through the current
+//  Retained: growth-band strata carved along each branch (age faster in the well); gravitational red-shift in the well + blue Einstein-ring rim; travelling budding front swelling tip nodes; hexameral corallite cups with 6+6 septa pitted into each branch (oral discs glow); tip-node light spill onto nearby branches (energy accounting)
+//  Rescues (2026-12-14): audio and the held button multiplied absolute time (camera z, clock,
+//           hue), so a 0.01 change in bass moved 99 % of pixels at t = 600 (the reef jumped every
+//           frame with music); now constant rates with bounded audio offsets. The well, cursor
+//           halo and click rings sat mirrored in y (generative rows run bottom-up on screen).
+//           The camera path runs through solid coral about 1/8 of the time and the screen then
+//           went one flat colour; the march now walks out of the solid and shows the reef beyond.
 //  A packing: ACES display RGBA (prev.rgb*0.94 trail, read back as colour)
 //  Contract: 13 bindings, ACES, semantic alpha, dataTextureA writeback only,
 //            exact textureLoad from dataTextureC, plasmaBuffer three-band audio.
@@ -219,6 +228,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     let uv01 = vec2<f32>(coord) / resolution;
+    // Screen-space uv (y = 0 at the top, like the pointer and ripples). Generative output is
+    // presented with storage row 0 at the BOTTOM, so HEAD's well and rings sat mirrored in y.
+    let suv = vec2<f32>(uv01.x, 1.0 - uv01.y);
     let uv = (vec2<f32>(coord) - 0.5 * resolution) / resolution.y;
     let aspect = vec2<f32>(resolution.x / max(resolution.y, 1.0), 1.0);
     let time = u.config.x;
@@ -240,7 +252,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = time - rp.z;
         if (age >= 0.0 && age < 1.8) {
-            let front = abs(length((uv01 - rp.xy) * aspect) - age * 0.7);
+            let front = abs(length((suv - rp.xy) * aspect) - age * 0.7);
             sediment = max(sediment, exp(-front * 24.0) * (1.0 - age / 1.8));
         }
     }
@@ -248,10 +260,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     g_bloom = sediment + g_held * 0.35;
 
     // ── fast abyssal current + mouse time-dilation well ─────────────────
-    let driftSpeed = 2.2 + g_bass * 2.4 + g_held * 1.4;
-    let base_time = time * (1.4 + g_mids * 0.6);
+    // Rescue: HEAD ran time * (1.4 + mids * 0.6) and z = base_time * (2.2 + bass * 2.4 + held * 1.4),
+    // so every audio frame (and each press) teleported the camera by ~uptime * delta. Constant
+    // rates (HEAD's speed with no audio); audio and hold now add bounded offsets.
+    let base_time = time * 1.4 + g_mids * 0.6;
 
-    let dist_to_mouse = length((uv01 - smoothMouse) * aspect);
+    let dist_to_mouse = length((suv - smoothMouse) * aspect);
     // Well radius in screen units. HEAD used the raw slider as the radius, so mid values
     // covered the whole frame; 0.04..0.34 keeps it a lens around the cursor.
     let dilation_strength = 0.04 + 0.3 * clamp(u.zoom_params.w, 0.0, 1.0);
@@ -264,8 +278,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // The field repeats only in x/z, so an unbounded y drift (HEAD: y = t·speed·0.9) carried
     // the camera above the reef within seconds and frames showed only stars. Bob instead.
-    var ro = vec3<f32>(0.0, sin(base_time * 0.23) * 1.2, base_time * driftSpeed);
-    var rd = normalize(vec3<f32>(uv, 1.0));
+    var ro = vec3<f32>(0.0, sin(base_time * 0.23) * 1.2, base_time * 2.2 + g_bass * 1.6);
+
+    // IDEA 6: point-mass lensing in the time-dilation well. The well already red-shifts and draws
+    // an Einstein ring; now it also bends the camera rays: lens equation beta = theta - thetaE^2 / theta
+    // around the cursor, thetaE = the ring radius. Branches bend into arcs around the cursor and the
+    // inside of the ring shows the inverted inner image. eps keeps the centre finite.
+    let mUV = vec2<f32>((smoothMouse.x - 0.5) * aspect.x, 0.5 - smoothMouse.y);
+    let theta = uv - mUV;
+    let thetaE = dilation_strength * 0.9;
+    let eps2 = 0.06 * thetaE * thetaE;
+    let lensUV = mUV + theta * (1.0 - thetaE * thetaE / (dot(theta, theta) + eps2));
+    var rd = normalize(vec3<f32>(lensUV, 1.0));
 
     // Camera bank — cursor steers it, current rolls it
     let steer = (smoothMouse - vec2<f32>(0.5)) * 0.8;
@@ -281,6 +305,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var d = 0.0;
     var mat = 0.0;
     var acc_glow = 0.0;
+    var escaped = false;
 
     for(var i = 0; i < 100; i++) {
         let p = ro + rd * t;
@@ -292,7 +317,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let lens = gravitationalLensing(d, u.zoom_params.x * 0.8 + sediment * 1.4);
         acc_glow += length(lens) * 0.02;
 
-        if (d < 0.001) { break; }
+        // Rescue: the camera path runs through solid coral about 1/8 of the time; HEAD then hit at
+        // t = 0 on every pixel and the screen went one flat colour. Inside the solid, walk out
+        // along the ray first, so the camera passes through the branch and sees the reef beyond.
+        if (d < 0.001) {
+            if (escaped) { break; }
+            t += max(-d, 0.0) + 0.05;
+            if (t > 22.0) { break; }
+            continue;
+        }
+        escaped = true;
         t += d * 0.48;
 
         if (mat == 2.0) {
@@ -320,7 +354,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         fres = pow(max(1.0 - max(dot(n, -rd), 0.0), 0.0), 3.0);
 
         // Hue races along the branch with treble and the sediment bloom
-        let hue = fract(length(p) * 0.12 + time * (0.25 + g_treble * 0.8) + sediment * 0.5);
+        let hue = fract(length(p) * 0.12 + time * 0.25 + g_treble * 0.8 + sediment * 0.5);
 
         if (mat == 1.0) {
             let ring = growthRings(p, local_time, g_mids * 0.6);
@@ -371,6 +405,36 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Ambient abyssal fog
     col = mix(col, vec3<f32>(0.0, 0.04, 0.09), 1.0 - exp(-0.018 * t));
+
+    // IDEA 7: mass spawning. Reef corals release buoyant egg-sperm bundles all at once on a
+    // spawning night; here pink, orange and cream bundles rise through the current in four
+    // depth layers that stream toward the camera (layer distance from the ray, so the reef in
+    // front hides them), wobbling as they climb. The release swells on a slow envelope and with
+    // bass; a denser reef spawns more. Inside the well the clock runs ahead, so they rise faster
+    // there, and the layers read the lensed uv, so they bend with the reef.
+    let sT = time + dilation;
+    let spawnEnv = 0.45 + 0.55 * smoothstep(-0.4, 0.8, sin(time * 0.09 + 1.3)) + g_bass * 0.4;
+    let spawnDens = 0.18 + 0.42 * clamp(u.zoom_params.x, 0.0, 1.0);
+    let pix = 1.0 / resolution.y;
+    for (var k = 0; k < 4; k++) {
+        let fk = f32(k);
+        let ph = fract(sT * 0.16 + fk * 0.25);
+        let lz = mix(13.0, 0.9, ph);
+        if (lz > t) { continue; }
+        let q = lensUV * lz * 1.6 + vec2<f32>(fk * 7.31, -(sT * 0.45 + fk * 3.1));
+        let cid = floor(q);
+        let h = hash3(vec3<f32>(cid, fk + 31.0));
+        if (h.z > spawnDens) { continue; }
+        let c = fract(q) - 0.5 - (h.xy - 0.5) * 0.5
+              - vec2<f32>(0.06 * sin(sT * 1.7 + h.x * TAU), 0.0);
+        let rq = clamp(1.8 * pix * lz * 1.6, 0.06, 0.15);
+        let r2 = dot(c, c) / (rq * rq);
+        let bead = (exp(-r2 * 2.0) + 0.22 * exp(-r2 * 0.35)) * (0.06 * 0.06) / (rq * rq);
+        let fade = smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.85, 1.0, ph)) * exp(-0.06 * lz);
+        let bundleCol = mix(mix(vec3<f32>(1.0, 0.42, 0.55), vec3<f32>(1.0, 0.62, 0.28), h.y),
+                            vec3<f32>(1.0, 0.92, 0.8), smoothstep(0.7, 1.0, h.x));
+        col += bundleCol * bead * fade * spawnEnv * 2.0;
+    }
 
     // IDEA 2: gravitational shift. Light climbing out of the well is red-shifted (spectral matrix,
     // not a palette swap); a thin blue-shifted Einstein ring sits at the well rim and brightens
