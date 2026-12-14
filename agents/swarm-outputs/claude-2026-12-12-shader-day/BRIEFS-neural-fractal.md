@@ -21,7 +21,7 @@ RESCUES (HEAD defects, listed apart from the ideas, verified on HEAD):
   1. The pointer's domain pull sat at the mirror image of the pointer: the file's comment says "Mouse Y-flip: screen-top = +Y/up" but no flip was done (uv.y is up, the
      pointer y is top-down).
   2. The click's stimulus ring sat at the mirror image of the click (ripple y is top-down).
-CHECKED, not changed: the "Fresnel" rim (pow(1 + n.z, 3) is centre-hot, the sign is inverted; fixing it moves the mean luma by 5 %, so it is left); Color Cycling x time
+CHECKED, not changed: the "Fresnel" rim (pow(1 + n.z, 3) is centre-hot, the sign is inverted; fixing the sign moves the mean luma by about 1 % (0.719 to 0.727; switching the rim off moves it by 5 %), so it is left); Color Cycling x time
   (colorT = t * speed / 0.55 jumps the palette phase when the slider moves at a large t; a rate slider with no phase buffer to hold it); the Hebbian ACES re-feed (bounded:
   it lifts a dark pixel by about 8 %); the idle pointer at the centre (a permanent soft lens at the centre).
 ```

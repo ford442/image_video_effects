@@ -29,5 +29,5 @@ SwiftShader only, stills; the sweep's and the stain's motion were not watched. R
 ## Open, not changed
 1. The default is a pale pastel field with low contrast (mean luma 0.76, std 0.07; the committed thumbnail is similar). The pastel comes from the OkLab mix of the cosine palette and the blackbody, not from the rim (switching the rim off moves the mean luma by 0.04); a re-grade is the owner's call.
 2. Color Cycling is a rate slider multiplied by absolute time: moving it at a large t jumps the palette phase. Holding a phase needs a buffer the A packing has no channel for.
-3. The "Fresnel" rim `pow(1 + n.z, 3)` is centre-hot (up to 3.4x on the glow at the centre vs 1.5x at the edge), a sign slip; its fix changes the mean luma by about 5 %.
+3. The "Fresnel" rim `pow(1 + n.z, 3)` is centre-hot (up to 3.4x on the glow at the centre vs 1.5x at the edge), a sign slip; fixing it changes the mean luma by about 1 % (0.719 to 0.727), switching the rim off by 5 % (to 0.757).
 4. The Golgi stain's territories drift with the domain (the pointer's pull and the click ripples move the domain), and its picks change every 14 s.
