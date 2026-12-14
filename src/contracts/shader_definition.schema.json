@@ -106,6 +106,9 @@
       "description": "Shader needs rgba32float storage (physics / RD sims).",
       "type": "boolean"
     },
+    "capture": {
+      "$ref": "#/$defs/capture"
+    },
     "audioReactive": {
       "type": "boolean"
     },
@@ -316,6 +319,20 @@
       "title": "ShaderDefinitionGraphRole",
       "type": "string",
       "enum": ["read", "color", "dataA", "dataB", "dataC", "simState", "simIndex", "simHash"]
+    },
+    "capture": {
+      "title": "ShaderDefinitionCapture",
+      "description": "Thumbnail capture overrides (scripts/generate-shader-thumbnails.js). Absent = the generator's policy: 60 warm-up frames, 60 for requiresHistoryRing, 120 for simulations, sim rings and multipass graphs.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "warmupFrames": {
+          "description": "Rendered frames to wait before the thumbnail is read back. Replaces the generator's policy for this shader, up or down.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        }
+      }
     },
     "simRing": {
       "title": "ShaderDefinitionSimRing",

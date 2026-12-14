@@ -247,3 +247,79 @@ export const THUMBNAIL_FIXTURE = 'fixtures/thumbnail-scene.png';
 export function imageFixtureUrl() {
   return `./${THUMBNAIL_FIXTURE}`;
 }
+
+// ── GPU capture pass: seed, adapter, deterministic frames ───────────────────
+
+/**
+ * Replace Math.random with a seeded generator (mulberry32) before any page script runs, so nothing
+ * that draws from it (the app's random start image pick, dithering seeds, UI jitter) can differ
+ * between two runs. Shader noise comes from WGSL hashes of pixel + time and needs no help.
+ */
+export async function installSeed(page, seed = 1337) {
+  await page.addInitScript((s) => {
+    let a = s >>> 0;
+    Math.random = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }, seed);
+}
+
+/**
+ * What the page can say about its adapter: the renderer's own summary (the adapter that renders,
+ * with its attempt rung and type) and the default adapter's GPUAdapterInfo as a second opinion.
+ */
+export async function readAdapter(page) {
+  return page.evaluate(async () => {
+    const summary = window.__pixelocity__?.renderer?.getDiagnostics?.()?.webgpu?.adapterInfo ?? '';
+    let direct = null;
+    try {
+      const adapter = await navigator.gpu?.requestAdapter();
+      if (adapter) {
+        const info = adapter.info ?? (await adapter.requestAdapterInfo?.()) ?? {};
+        direct = {
+          vendor: info.vendor ?? '',
+          architecture: info.architecture ?? '',
+          device: info.device ?? '',
+          description: info.description ?? '',
+          isFallbackAdapter: Boolean(adapter.isFallbackAdapter ?? info.isFallbackAdapter),
+        };
+      }
+    } catch {
+      // no second opinion
+    }
+    return { summary, direct };
+  });
+}
+
+/**
+ * One frame from the app's offline render path (#1401): a stepped virtual clock (frame n is at
+ * n / fps, dt fixed), simulation state reset to frame 0, neutral input (mouse 0.5/0.5, no audio,
+ * no ripples), a fixed input image. Two renders on one machine give the same pixels (the golden-frame
+ * spec asserts byte equality). Renders frames 0..`frames` and returns the last as a PNG buffer at
+ * `renderSize`², with its SHA-256.
+ */
+export async function renderDeterministicFrame(
+  page,
+  { shaderId, url, renderSize, frames, fps, inputSource, imageUrl = null, params },
+) {
+  const out = await page.evaluate(async (req) => {
+    const api = window.__pixelocity__;
+    if (typeof api?.renderOfflineFrames !== 'function') throw new Error('renderOfflineFrames is missing (needs ?testMode=1)');
+    const captured = await api.renderOfflineFrames(req);
+    return captured[captured.length - 1] ?? null;
+  }, {
+    shaderId,
+    url,
+    size: renderSize,
+    fps,
+    frames: [frames],
+    source: inputSource === 'generative' ? 'generative' : 'image',
+    imageUrl,
+    params,
+  });
+  if (!out) throw new Error(`capture_failed: no offline frame for ${shaderId}`);
+  return { png: Buffer.from(out.png, 'base64'), sha256: out.sha256 };
+}
