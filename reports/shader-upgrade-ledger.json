@@ -9648,7 +9648,7 @@
       ]
     },
     "gen-fireworks-smoke-bloom": {
-      "hash": "0f9a862dd1ea6789",
+      "hash": "a3db8757902abc43",
       "history": [
         {
           "event": "upgraded",
@@ -9665,6 +9665,14 @@
           "prev_hash": "6f336b9d5b2e8375",
           "commit": "03d1b25",
           "note": "2026-10-27 fireworks/flames second pass (GPT-6 Astra): two native visual additions per shader; identities and A packing retained, saved params unchanged. Ideas/Retained/A packing documented in shader headers; regression matrix in tests/fireworks-flames.swiftshader.spec.ts. Hardware visual review and thumbnail refresh remain external."
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:09:19.593Z",
+          "hash": "a3db8757902abc43",
+          "prev_hash": "0f9a862dd1ea6789",
+          "commit": "119fa20",
+          "note": "2026-12-14 fireworks re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/BRIEFS-fireworks-smoke-bloom.md"
         }
       ]
     },
