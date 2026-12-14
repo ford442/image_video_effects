@@ -4,8 +4,8 @@
 //  Features: cellular-automata, neon, audio-reactive, mouse-interactive,
 //    depth-aware, temporal-feedback, aces-tone-map, chromatic-aberration, generation-counter, hue-preserve-clamp, ign-dither
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25
-//  Ideas: neighbor-count heat; still-life amber on low-activity survivors; split deaths; glider lean; cell bezel; oscillator strobe; longevity rings; survival knife-edge
+//  Upgraded: 2026-12-14
+//  Ideas: neighbor-count heat; still-life amber on low-activity survivors; split deaths; glider lean; cell bezel; oscillator strobe; longevity rings; survival knife-edge; orthogonal bonds between live cells; longevity ash on old deaths
 //  A packing: raw alive, generation, activity, alpha
 // ═══════════════════════════════════════════════════════════════════
 
@@ -60,17 +60,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pixel = vec2<i32>(global_id.xy);
   let resolution = vec2<f32>(u.config.zw);
   let uv = vec2<f32>(pixel) / resolution;
-  let time = u.config.x * 2.2;
   let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-  let hasSpring = arrayLength(&extraBuffer) >= 139u;
-  var springPos = rawMouse; var springVel = vec2<f32>(0.0); var lastTime = time; var initialized = false;
-  if (hasSpring) { springPos = vec2<f32>(extraBuffer[133], extraBuffer[134]); springVel = vec2<f32>(extraBuffer[135], extraBuffer[136]); lastTime = extraBuffer[137]; initialized = extraBuffer[138] > 0.5; }
-  if (!initialized) { springPos = rawMouse; springVel = vec2<f32>(0.0); }
-  let dt = select(0.0, clamp(u.config.x - lastTime, 0.0, 0.05), initialized);
-  let omega = 8.0; let springDecay = exp(-omega * dt); let sdelta = springPos - rawMouse; let temp = (springVel + omega * sdelta) * dt;
-  springVel = (springVel - omega * temp) * springDecay; springPos = rawMouse + (sdelta + temp) * springDecay;
-  if (hasSpring && global_id.x == 0u && global_id.y == 0u) { extraBuffer[133] = springPos.x; extraBuffer[134] = springPos.y; extraBuffer[135] = springVel.x; extraBuffer[136] = springVel.y; extraBuffer[137] = u.config.x; extraBuffer[138] = 1.0; }
-  let mouse = springPos;
+  // extraBuffer is cleared every frame, so a pointer spring stored there never moves.
+  let mouse = rawMouse;
   let mouseDown = u.zoom_config.w > 0.5;
   let held = select(1.0, 1.6, mouseDown);
   let p1 = u.zoom_params.x;
@@ -93,7 +85,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let neighbors = field.x;
   let lean = field.yz;
 
-  let ruleMorph = fract(time * p2 * 0.12);
+  // Default rule-morph speed 0.2 keeps config.x * 2.2 * 0.2 * 0.12. The slider is a phase.
+  let ruleMorph = fract(u.config.x * 2.2 * 0.2 * 0.12 + (p2 - 0.2) * 0.55);
   let golWeight = 1.0 - smoothstep(0.3, 0.7, ruleMorph);
   let dnWeight = smoothstep(0.3, 0.7, ruleMorph) * (1.0 - smoothstep(0.8, 1.0, ruleMorph));
   let hlWeight = smoothstep(0.8, 1.0, ruleMorph);
@@ -110,10 +103,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let state = clamp(born + survive, 0.0, 1.0);
 
   let mDist = length(uv - mouse);
-  let mouseSeed = step(mDist, 0.022 * depthScale * held) * f32(mouseDown || length(springVel) > 0.08);
-  let audioSeed = step(hashf(time * 11.0 + uv.x * 100.0), bass * 0.08 * p1 + treble * 0.04);
+  let mouseSeed = step(mDist, 0.022 * depthScale * held) * f32(mouseDown);
+  let audioSeed = step(hashf(f32(cell.x * 19 + cell.y * 7)), bass * 0.08 * p1 + treble * 0.04);
   let seedState = clamp(mouseSeed + audioSeed, 0.0, 1.0);
-  let newState = max(state, seedState);
+  // Seed Density opens the soup. Silence never hits the audio term, and a
+  // time window past the first frames never sprinkled a grid.
+  let soup = step(hashf(f32(cell.x * 13 + cell.y * 29)), p1 * 0.9) * step(u.config.x, 0.2);
+  let newState = max(max(state, seedState), soup);
 
   let wasDead = 1.0 - prevState;
   let birthEvent = newState * wasDead;
@@ -135,6 +131,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += vec3<f32>(0.35, 0.62, 1.0) * isoDeath * 0.55;
   color += vec3<f32>(1.0, 0.2, 0.06) * crowdDeath * 0.55;
   color += vec3<f32>(1.0, 0.85, 0.12) * otherDeath * 0.28;
+  // Longevity ash: a long-lived cell that dies leaves a stable brown mottling.
+  let ash = deathEvent * smoothstep(0.08, 0.4, prev.g);
+  let mott = hashf(f32(cell.x * 17 + cell.y * 3));
+  color += vec3<f32>(0.55, 0.32, 0.12) * ash * (0.45 + mott * 0.6);
   color += vec3<f32>(0.6, 0.2, 1.0) * mids * activity * 0.35;
   // Idea 1 — neighbor heat
   let crowd = clamp(neighbors / 8.0, 0.0, 1.0);
@@ -151,7 +151,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let leanTint = clamp(vec3<f32>(0.55 + lean.x * 0.4, 0.22, 0.55 - lean.y * 0.4), vec3<f32>(0.0), vec3<f32>(1.0));
   color += leanTint * newState * clamp(length(lean), 0.0, 1.0) * 0.24;
 
-  let fadeDecay = 0.88 + p4 * 0.08;
+  // Default trail 0.5 stays 0.92 (the old 0.88 + 0.5 * 0.08). Ends sit further apart.
+  let fadeDecay = clamp(0.92 + (p4 - 0.5) * 0.7, 0.45, 0.99);
   let fadeColor = prev.rgb * fadeDecay;
   color = max(color, fadeColor);
 
@@ -161,6 +162,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let edgeDist = min(min(local.x, 1.0 - local.x), min(local.y, 1.0 - local.y));
   let bezel = smoothstep(0.0, 0.14, edgeDist);
   color = mix(color, color * bezel, newState);
+  // Orthogonal bonds: a bar on each shared edge, so a block joins and a diagonal pair does not.
+  let nN = cellState(dataTextureC, cell + vec2<i32>(0, -1), cellSize);
+  let nS = cellState(dataTextureC, cell + vec2<i32>(0, 1), cellSize);
+  let nW = cellState(dataTextureC, cell + vec2<i32>(-1, 0), cellSize);
+  let nE = cellState(dataTextureC, cell + vec2<i32>(1, 0), cellSize);
+  let spanX = smoothstep(0.2, 0.42, local.x) * smoothstep(0.8, 0.58, local.x);
+  let spanY = smoothstep(0.2, 0.42, local.y) * smoothstep(0.8, 0.58, local.y);
+  let bond = newState * (
+    nN * smoothstep(0.18, 0.02, local.y) * spanX +
+    nS * smoothstep(0.18, 0.02, 1.0 - local.y) * spanX +
+    nW * smoothstep(0.18, 0.02, local.x) * spanY +
+    nE * smoothstep(0.18, 0.02, 1.0 - local.x) * spanY
+  );
+  color += vec3<f32>(0.75, 1.0, 0.9) * bond * 0.7;
 
   let bloom = birthEvent * 0.25 * (1.0 + bass);
   color += vec3<f32>(0.6, 0.9, 1.0) * bloom;
@@ -174,7 +189,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let generation = select(0.0, min(prevGen + 1.0 / 255.0, 1.0), newState > 0.5);
   // Idea: oscillator strobe — young survivors blink; still lifes stay amber.
   let young = survival * (1.0 - smoothstep(0.02, 0.14, generation));
-  let strobe = 0.55 + 0.45 * sin(time * 16.0 + hashf(f32(cell.x * 13 + cell.y)));
+  // Was sin(time * 16) on a clock already scaled by 2.2, about 5.6 Hz.
+  let strobe = 0.55 + 0.45 * sin(u.config.x * 3.2 + hashf(f32(cell.x * 13 + cell.y)));
   color += vec3<f32>(0.4, 0.95, 0.72) * young * strobe * 0.4;
   // Age tint: older cells shift toward warm amber
   let ageTint = vec3<f32>(1.0 + generation * 0.4, 1.0 - generation * 0.15, 1.0 - generation * 0.35);
