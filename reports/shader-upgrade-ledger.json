@@ -11419,7 +11419,7 @@
       ]
     },
     "gen-luminescent-nebula-silk-weaver": {
-      "hash": "7020a3be498810d8",
+      "hash": "1b21ec3ba3df1b1e",
       "history": [
         {
           "event": "upgraded",
@@ -11428,6 +11428,14 @@
           "prev_hash": "686ac9f9f5df7185",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T17:03:11.457Z",
+          "hash": "1b21ec3ba3df1b1e",
+          "prev_hash": "7020a3be498810d8",
+          "commit": "3b83cd740",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-luminescent-nebula-silk-weaver.md"
         }
       ]
     },

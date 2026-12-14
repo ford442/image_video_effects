@@ -3,9 +3,13 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: plucked-thread standing waves (bass, mouse tension damps); dew beads with treble glint; silk afterglow via exact C history; gossamer backlighting (Henyey-Greenstein forward scatter from the nebula core behind the web); vibrating-string envelope (antinodes blur into a dimmer spindle)
+//  Upgraded: 2026-10-18, 2026-12-14
+//  Ideas: plucked-thread standing waves (bass, mouse tension damps); dew beads with treble glint; silk afterglow via exact C history; gossamer backlighting (Henyey-Greenstein forward scatter from the nebula core behind the web); vibrating-string envelope (antinodes blur into a dimmer spindle); shuttle pulses (short bright runs of light travel up each thread); bead lens glints (a dew bead with the core behind it throws a hot spot); click ripple (a click sends a ring of light expanding through the web)
 //  A packing: linear HDR composite RGB (pre-ACES) + a = accumulated silk density
+//  Rescue (2026-12-14): (1) the held pointer's vortex was placed at (mouse.x * 3, -mouse.y * 3, 0), which ignores the camera: the camera basis cu = cross(cw, up) points to
+//       world -x, so screen-right is world -x, and uv.y is +1 at storage row 0 (the screen bottom); the vortex sat on the opposite side of the cursor. It is now where the
+//       pointer's own camera ray meets the z = 0 plane, so it sits under the cursor. (2) depth was written near = 1 with a miss = 0 (nearest); the app's depth is 0 = near,
+//       1 = far, so a hit is firstHit / 20 and a miss is 1.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 // zoom_params: .x = Flow Complexity, .y = Ribbon Width, .z = Iridescence, .w = Audio Pulse
@@ -17,6 +21,10 @@ const TAU: f32 = 6.28318530718;
 var<private> gPluck: f32 = 0.0;
 var<private> gBead: f32 = 0.0;
 var<private> gEnv: f32 = 0.0;
+var<private> gRun: f32 = 0.0;          // idea 5: shuttle pulse at the current sample
+var<private> gMouseWorld: vec3<f32> = vec3<f32>(0.0);   // the pointer's ray meets z = 0 here (set in main)
+var<private> gClick: array<vec4<f32>, 4>;               // idea 7: world position (xyz) and age (w) of up to four live clicks
+var<private> gClickN: i32 = 0;
 
 // Nebula core that backlights the web (world space, behind the target).
 const CORE_POS: vec3<f32> = vec3<f32>(0.0, 0.4, 7.0);
@@ -130,9 +138,8 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     var p = p_in;
     let t = u.config.x;
 
-    // Mouse Interaction
-    let mouse = u.zoom_config.yz * 2.0 - 1.0;
-    let mouseWorld = vec3<f32>(mouse.x * 3.0, -mouse.y * 3.0, 0.0); // Simple projection
+    // Mouse Interaction: gMouseWorld is the pointer's own camera ray met with the z = 0 plane (set in main), so the vortex sits under the cursor.
+    let mouseWorld = gMouseWorld;
     let dMouse = distance(p, mouseWorld);
 
     let pull = smoothstep(2.0, 0.0, dMouse) * u.zoom_config.w;
@@ -198,6 +205,9 @@ fn map(p_in: vec3<f32>) -> vec2<f32> {
     let bead = pow(0.5 + 0.5 * cos(qWorld.y * 7.0 + phase * 3.0), 12.0);
     gBead = bead;
 
+    // IDEA 5 — shuttle pulses: short bright runs of light travel up each thread at a constant rate, each thread on its own phase (the weaver's shuttle).
+    gRun = pow(0.5 + 0.5 * sin(qWorld.y * 3.1 - t * 1.7 + phase * 2.0), 14.0);
+
     // Distance to ribbon surface
     var dRibbon = length(q.xz) - width * (1.0 + 1.8 * bead) - env;
     // Only ~75% of lattice columns carry a thread, so rays reach the void between
@@ -254,6 +264,7 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, audioPulse: f32, treble: f32) -> SilkR
         dS = map(p);
         let beadHere = gBead; // capture before getNormal re-evaluates map
         let envHere = gEnv;
+        let runHere = gRun;
         // Weight each sample by its step length so density no longer depends on
         // where the variable steps happen to land inside the shell.
         let stepLen = max(abs(dS.x), 0.03);
@@ -290,6 +301,19 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, audioPulse: f32, treble: f32) -> SilkR
             let cosT = dot(rd, toCore);
             let hg = (1.0 - hgG * hgG) / pow(max(1.0 + hgG * hgG - 2.0 * hgG * cosT, 1e-3), 1.5) / (4.0 * PI);
             baseCol += CORE_COL * hg * (0.9 + audioPulse * 0.6);
+
+            // IDEA 6 — bead lens glints: a dew bead is a tiny lens; with the nebula core behind it the bead throws a hot spot toward the eye.
+            baseCol += CORE_COL * 7.0 * beadHere * pow(saturate(cosT), 6.0);
+
+            // IDEA 5 — the shuttle's light on the thread (treble makes it brighter, never faster).
+            baseCol += vec3<f32>(1.0, 0.82, 0.55) * runHere * (2.4 + treble * 1.6);
+
+            // IDEA 7 — click ripple: a ring of light leaves each click and sweeps through the web as a wavefront (2.4 units/s) that fades with age.
+            for (var ci = 0; ci < gClickN; ci++) {
+                let ck = gClick[ci];
+                let ringD = distance(p, ck.xyz) - 2.4 * ck.w;
+                baseCol += vec3<f32>(1.0, 0.78, 0.32) * exp(-ringD * ringD / 0.16) * exp(-ck.w * 0.8) * 7.0;
+            }
 
             col += baseCol * dens * 0.1 * w * exp(-dO * 0.2); // Attenuation
         }
@@ -334,6 +358,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let rd = normalize(uv.x * cu + uv.y * cv + 1.5 * cw);
 
+    // The pointer (and each click) in the same uv convention as the pixels: x right, y = 2 * (top-down y) - 1 because storage row 0 is the screen bottom.
+    let aspect = resolution.x / resolution.y;
+    let mu = vec2<f32>((2.0 * u.zoom_config.y - 1.0) * aspect, 2.0 * u.zoom_config.z - 1.0);
+    let rdM = normalize(mu.x * cu + mu.y * cv + 1.5 * cw);
+    gMouseWorld = ro + rdM * (-ro.z / max(rdM.z, 1e-3));
+    gClickN = 0;
+    let clickCount = min(u32(u.config.y), 50u);
+    for (var ci = 0u; ci < clickCount; ci = ci + 1u) {
+        if (gClickN >= 4) { break; }
+        let rp = u.ripples[clickCount - 1u - ci];            // newest slots first
+        let cAge = u.config.x - rp.z;
+        if (cAge < 0.0 || cAge > 3.0) { continue; }
+        let cu2 = vec2<f32>((2.0 * rp.x - 1.0) * aspect, 2.0 * rp.y - 1.0);
+        let cr = normalize(cu2.x * cu + cu2.y * cv + 1.5 * cw);
+        gClick[gClickN] = vec4<f32>(ro + cr * (-ro.z / max(cr.z, 1e-3)), cAge);
+        gClickN = gClickN + 1;
+    }
+
     // Audio from plasmaBuffer (HEAD misread dataTextureC as frequency data)
     let bass = clamp(plasmaBuffer[0].x, 0.0, 1.5);
     let mids = clamp(plasmaBuffer[0].y, 0.0, 1.5);
@@ -373,7 +415,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = clamp(0.85 + min(result.a, 1.0) * 0.15 + density * 0.05, 0.0, 1.0);
 
     textureStore(writeTexture, coords, vec4<f32>(display, alpha));
-    let depth = select(0.0, 1.0 - clamp(result.firstHit / 20.0, 0.0, 1.0), result.firstHit >= 0.0);
+    let depth = select(1.0, clamp(result.firstHit / 20.0, 0.0, 1.0), result.firstHit >= 0.0);   // the app's depth is 0 = near, 1 = far
     textureStore(writeDepthTexture, coords, vec4<f32>(depth, 0.0, 0.0, 0.0));
     textureStore(dataTextureA, coords, vec4<f32>(linearOut, density));
 }
