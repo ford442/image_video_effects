@@ -3,9 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-27
-//  Ideas: cross-mode capillary interference; grazing-angle liquid rim
-//  A packing: ACES display RGBA (C read back as radial echo in the void)
+//  Upgraded: 2026-12-14
+//  Ideas: persistent capillary-wave skin (multipass ripple field drives the SDF);
+//         ripple-thickness thin film; crest caustic glints
+//  A packing: rgb = ACES display (C read back as radial echo in the void),
+//             a = capillary skin h,hPrev 12-bit pair (written by the -ripple pass)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -52,6 +54,32 @@ fn simplex3(p: vec3<f32>) -> f32 {
     return dot(n, vec4<f32>(52.0));
 }
 
+// Capillary skin from the -ripple pass, stored in C.a as a 12-bit (h, hPrev) pair.
+fn skinUnpack(v: f32) -> f32 {
+  if (v <= 0.0) { return 0.0; }
+  let hi = floor(v / 4096.0);
+  return (v - hi * 4096.0) / 4095.0 * 2.0 - 1.0;
+}
+
+fn skinAtPx(px: vec2<f32>) -> f32 {
+  let res = vec2<i32>(u.config.zw);
+  let q = px - 0.5;
+  let b = vec2<i32>(floor(q));
+  let f = q - floor(q);
+  let hi = res - vec2<i32>(1);
+  let h00 = skinUnpack(textureLoad(dataTextureC, clamp(b, vec2<i32>(0), hi), 0).a);
+  let h10 = skinUnpack(textureLoad(dataTextureC, clamp(b + vec2<i32>(1, 0), vec2<i32>(0), hi), 0).a);
+  let h01 = skinUnpack(textureLoad(dataTextureC, clamp(b + vec2<i32>(0, 1), vec2<i32>(0), hi), 0).a);
+  let h11 = skinUnpack(textureLoad(dataTextureC, clamp(b + vec2<i32>(1, 1), vec2<i32>(0), hi), 0).a);
+  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+}
+
+// Screen pixel a world point projects to (eye at z = 4, rd = (uv, -1)).
+fn worldToPx(p: vec3<f32>) -> vec2<f32> {
+  let res = u.config.zw;
+  return p.xy / max(4.0 - p.z, 0.5) * res.y + 0.5 * res;
+}
+
 fn surfaceModes(p: vec3<f32>, time: f32) -> vec2<f32> {
   let theta = atan2(p.z, p.x);
   let latitude = atan2(p.y, max(length(p.xz), 0.001));
@@ -94,8 +122,10 @@ fn map(p_in: vec3<f32>, time: f32) -> f32 {
 
   // Mouse Gravity Well
   if (u.zoom_config.w > 0.0) {
-      let mouse_uv = u.zoom_config.yz * 2.0 - 1.0;
-      let mouse_ray = normalize(vec3<f32>(mouse_uv.x, mouse_uv.y, -1.0));
+      // Rescue: pointer is y-down and gen rows present y-up; match the camera's uv scale.
+      let aspect = u.config.z / u.config.w;
+      let mouse_uv = vec2<f32>((u.zoom_config.y - 0.5) * aspect, 0.5 - u.zoom_config.z);
+      let mouse_ray = normalize(vec3<f32>(mouse_uv.x * 2.0, mouse_uv.y * 2.0, 1.0)); // toward the camera
       // Distance from point to ray
       let t_ray = dot(p, mouse_ray);
       let closest_p = mouse_ray * t_ray;
@@ -109,16 +139,10 @@ fn map(p_in: vec3<f32>, time: f32) -> f32 {
       d = smin(d, baseSphere - pull, 0.5);
   }
 
-  // Preserve the existing click-ripple intent with the real ripple packing.
-  for(var i = 0; i < 50; i = i + 1) {
-    if (f32(i) >= u.config.y) { break; }
-    let ripple = u.ripples[i];
-    let age = max(time - ripple.z, 0.0);
-    let ripple_center = (ripple.xy * 2.0 - vec2<f32>(1.0)) * 1.5;
-    let ring_radius = age * (0.7 + flowSpeed * 0.15);
-    let ring_distance = abs(length(p.xy - ripple_center) - ring_radius);
-    let ring = exp(-ring_distance * 18.0) * exp(-age * 1.4);
-    d -= ring * 0.045 * surfaceTension;
+  // Idea 1: persistent capillary-wave skin. Clicks, pointer and bass rain excite a
+  // wave-equation field (the -ripple pass); it bends the shell near the surface only.
+  if (abs(baseSphere) < 0.35 && p.z > 0.0) {
+    d -= skinAtPx(worldToPx(p)) * 0.09 * (0.6 + surfaceTension * 0.4);
   }
 
   return d;
@@ -188,7 +212,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         // Iridescent Thin-film interference
         let baseColor = vec3<f32>(0.1, 0.1, 0.15);
-        let iridescence = palette(ndotv * 2.0 + time * 0.2 + iridescenceShift);
 
         // Lighting
         let lightDir = normalize(vec3<f32>(1.0, 1.0, 1.0));
@@ -198,7 +221,18 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Fresnel
         let fresnel = pow(1.0 - ndotv, 3.0);
 
+        // Idea 2: ripple-thickness thin film — crests are thicker film, so the
+        // interference colour slides along the palette with the skin height.
+        let spx = worldToPx(p);
+        let skin = skinAtPx(spx);
+        let iridescence = palette(ndotv * 2.0 + time * 0.2 + iridescenceShift + skin * 0.6);
         color = baseColor * diffuse + iridescence * fresnel + vec3<f32>(1.0) * specular;
+
+        // Idea 3: crest caustic glints — sharp convex crests focus the key light.
+        let curv = skinAtPx(spx + vec2<f32>(1.5, 0.0)) + skinAtPx(spx - vec2<f32>(1.5, 0.0))
+                 + skinAtPx(spx + vec2<f32>(0.0, 1.5)) + skinAtPx(spx - vec2<f32>(0.0, 1.5)) - 4.0 * skin;
+        let glint = smoothstep(0.02, 0.08, -curv) * (0.4 + 0.6 * diffuse);
+        color += vec3<f32>(1.0, 0.96, 0.88) * glint * 0.55;
 
         // Differential bands tint and polish the existing thin-film material.
         let band_edge = pow(abs(modes.y * 2.0 - 1.0), 5.0);
@@ -228,11 +262,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let src = clamp(vec2<i32>(srcF), vec2<i32>(0), vec2<i32>(resolution) - vec2<i32>(1));
         let prev = textureLoad(dataTextureC, src, 0);
         let shellGain = 0.9 * (0.72 + 0.28 * sin(time * u.zoom_params.z * 2.2 + audio.x * 1.5));
-        display = vec4<f32>(max(display.rgb, prev.rgb * shellGain), max(display.a, prev.a * shellGain * 0.6));
+        display = vec4<f32>(max(display.rgb, prev.rgb * shellGain), display.a);
     }
     let source_depth = textureLoad(readDepthTexture, coord, 0).r;
     let depth = select(source_depth, clamp(1.0 - t / 10.0, 0.0, 1.0), hit);
     textureStore(writeTexture, coord, display);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, display);
+    // A.rgb carries the display for the echo; A.a hands the skin field to the next frame.
+    textureStore(dataTextureA, coord, vec4<f32>(display.rgb, textureLoad(dataTextureC, coord, 0).a));
 }

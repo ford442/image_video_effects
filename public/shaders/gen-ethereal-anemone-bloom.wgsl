@@ -3,7 +3,7 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, click-reactive, raymarching, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
+//  Upgraded: 2026-12-14
 //  Ideas: current eddy (held-pointer vortex centred where the cursor ray
 //         meets the seabed); bass tentacle retraction (anemones flinch
 //         shorter on hits);
@@ -17,6 +17,9 @@
 //         pools on the sand around its base, hue-matched, dimming as the
 //         tentacles flinch); fluorescent pigment rings (transverse bands that
 //         stay dark until the feed pulse / tip glow excites a green Stokes glow)
+//         4th pass (2026-12-14): oral disc (dark mouth and pale ring on the
+//         sand at each anemone base); zooxanthellae (gold-brown speckles
+//         hashed from position on tentacle tissue, not on the glowing tips)
 //  Fixes 2026-10-17: extraBuffer[133..138] never persists, so the "spring eddy"
 //         and retraction envelope were always raw pointer / raw bass; the dead
 //         state is removed. The eddy sat at fixed world xz near the origin and
@@ -156,7 +159,8 @@ fn calculateGelatinousAlpha(thickness: f32, n: vec3<f32>, l: vec3<f32>,
 // Idea 2nd-pass B: one shared peristaltic wave. Both the geometry (radius bulge in map)
 // and the emissive feed band (main) read this, so the glow rides a real swelling.
 fn peristalsis(y: f32, t: f32, speed: f32, mid: f32, high: f32) -> f32 {
-    let climb = y * (1.2 + high * 2.5) - t * (1.5 + mid * 4.0) * speed;
+    // Default current-speed 1 and silence keep t * 1.5. Speed and mids are phase.
+    let climb = y * (1.2 + high * 2.5) - (t * 1.5 + (speed - 1.0) * 2.4 + mid * 1.8);
     return pow(max(0.0, sin(climb)), 12.0);
 }
 
@@ -201,13 +205,13 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let audioBass = plasmaBuffer[0].x;
     let audioMid = plasmaBuffer[0].y;
     let audioHigh = plasmaBuffer[0].z;
-    let audioReactivity = 1.0 + audioBass * 0.5;
     let current_speed = u.zoom_params.x;
     let sway_amt = (q.y * 0.2) * current_speed;
+    // Silence keeps time*1.5 and time*1.2. Bass adds phase, not a rate.
     var sway = vec3<f32>(
-        sin(time * 1.5 * audioReactivity + h * 6.28 + p.y * 0.1) * sway_amt,
+        sin(time * 1.5 + audioBass * 1.15 + h * 6.28 + p.y * 0.1) * sway_amt,
         0.0,
-        cos(time * 1.2 * audioReactivity + h * 6.28 + p.y * 0.1) * sway_amt
+        cos(time * 1.2 + audioBass * 0.9 + h * 6.28 + p.y * 0.1) * sway_amt
     );
 
     if (distToMouse > 0.1) {
@@ -302,20 +306,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv = (vec2<f32>(global_id.xy) - 0.5 * resolution) / resolution.y;
     let uv01 = vec2<f32>(global_id.xy) / resolution;
     let fullTime = u.config.x;
-    let time = u.config.x * 0.2;
     // Audio reactivity from plasmaBuffer (was u.config.y = MouseClickCount)
     let audioBass = plasmaBuffer[0].x;
     let audioMid = plasmaBuffer[0].y;
     let audioHigh = plasmaBuffer[0].z;
-    let audioReactivity = 1.0 + audioBass * 0.5 + audioMid * 0.2;
+    // Silence keeps drift fullTime*0.4 and look fullTime*0.1. Audio is phase.
+    let listen = audioBass * 0.5 + audioMid * 0.2;
+    let hueClock = fullTime * 0.4 + listen * 1.1;
 
     // Stateless retraction (extraBuffer does not persist across frames)
     let rawMouse = u.zoom_config.yz;
     gRetract = clamp(audioBass, 0.0, 1.0);
 
     // 1. Ray setup and camera matrix
-    let ro = vec3<f32>(time * 2.0 * audioReactivity, -1.0, time * 2.0 * audioReactivity);
-    let targetPos = ro + vec3<f32>(cos(time*0.5 * audioReactivity), -0.2, sin(time*0.5 * audioReactivity));
+    let drift = fullTime * 0.4 + listen * 1.6;
+    let ro = vec3<f32>(drift, -1.0, drift);
+    let look = fullTime * 0.1 + listen * 0.45;
+    let targetPos = ro + vec3<f32>(cos(look), -0.2, sin(look));
 
     let forward = normalize(targetPos - ro);
     let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), forward));
@@ -386,13 +393,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                     let cc = (nid + 0.5) * cs;
                     let r2 = dot(p.xz - cc, p.xz - cc);
                     let tipY = groundTipY(cc);
-                    let hue = fract(tipY * 0.1 - time * 2.0 * audioReactivity);
+                    let hue = fract(tipY * 0.1 - hueClock);
                     let pk = vec3<f32>(1.0, 2.0/3.0, 1.0/3.0);
                     let pc = clamp(abs(fract(vec3<f32>(hue) + pk) * 6.0 - vec3<f32>(3.0)) - vec3<f32>(1.0), vec3<f32>(0.0), vec3<f32>(1.0));
                     pool += pc * exp(-r2 * 0.45);
                 }
             }
             emissive += pool * u.zoom_params.z * 0.08 * (1.0 - gRetract * 0.5) * (1.0 + audioMid * 0.5);
+            // Oral disc: dark mouth and a pale ring on the sand at this anemone's base.
+            let baseCC = (cid + 0.5) * cs;
+            let discR = length(p.xz - baseCC);
+            let mouthHole = smoothstep(1.55, 0.2, discR);
+            let mouthRing = exp(-pow((discR - 1.15) * 3.2, 2.0));
+            baseColor = mix(baseColor, vec3<f32>(0.004, 0.008, 0.014), mouthHole);
+            emissive += vec3<f32>(0.45, 1.05, 1.2) * mouthRing * 1.6;
         }
         
         if (mat == 3.0) {
@@ -401,7 +415,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let audio_pulse = plasmaBuffer[0].x; // was u.config.y (MouseClickCount)
 
             // Shift colors between deep cyan and electric magenta
-            let hue = fract(p.y * 0.1 - time * 2.0 * audioReactivity);
+            let hue = fract(p.y * 0.1 - hueClock);
             let k = vec3<f32>(1.0, 2.0/3.0, 1.0/3.0);
             let p_col = abs(fract(vec3<f32>(hue) + k) * 6.0 - vec3<f32>(3.0));
             let shiftColor = clamp(p_col - vec3<f32>(1.0), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -439,6 +453,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // 4. Volumetric fog application
         let fogAmount = 1.0 - exp(-t * 0.02 * water_murkiness);
         color = mix(color, fogColor, fogAmount);
+
+        // Zooxanthellae sit on the lit body, after fog, so the gold reads in the murk.
+        if (mat == 2.0) {
+            let zq = floor(p * 2.6);
+            let zh = fract(sin(dot(zq, vec3<f32>(127.1, 311.7, 74.7))) * 43758.5453);
+            let zoox = smoothstep(0.22, 0.58, zh);
+            color = mix(color, vec3<f32>(0.62, 0.28, 0.05), zoox * 0.78);
+        }
         
         // Calculate organic alpha for gelatinous tissue
         if (mat == 2.0 || mat == 3.0) {
@@ -478,8 +500,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // ACES filmic tone mapping (was gamma-only — bioluminescent tips clipped to white)
     color = acesToneMapping(color);
-    // Gamma correction
-    color = pow(color, vec3<f32>(0.4545));
+    // The present blit applies display gamma. A second encode here washes the plate.
 
     // IGN dither — suppresses banding in the murky deep-sea fog gradient
     let ign = fract(52.9829189 * fract(dot(vec2<f32>(global_id.xy), vec2<f32>(0.06711056, 0.00583715))));
