@@ -368,6 +368,32 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-quantum-singularity-forge": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "disk",
+        "entry": "gen-quantum-singularity-forge-disk",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-singularity-forge",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-rainbow-smoke": {
     "maxPassesPerFrame": 12,
     "nodes": [
