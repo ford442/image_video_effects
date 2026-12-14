@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-12
-//  Upgraded: 2026-10-10, 2026-10-25
-//  Ideas: even-row imbrication (half-petal offset); midrib along each petal dir; involute curl as rows age; pistil disk inside the first row; tip notch; falling pollen
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-12-14
+//  Ideas: even-row imbrication (half-petal offset); midrib along each petal dir; involute curl as rows age; pistil disk inside the first row; tip notch; falling pollen; sepal collar; petal vein pair
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -85,8 +85,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let si = f32(s);
     let seed = hash1(si * 37.0 + 11.0);
     let cycle = 2.2 * (0.85 + seed * 0.35);
-    let birth = floor((time * 0.68 + seed * 1.4) / cycle) * cycle - seed * 1.4;
-    let age = time - birth;
+    // Repeat the opening 15s. Age is real time against a 0.68 launch clock, so an unwrapped
+    // clock walks every shell past the 6.5s burn and the sky stays empty.
+    let showTime = fract(time / 15.0) * 15.0;
+    let birth = floor((showTime * 0.68 + seed * 1.4) / cycle) * cycle - seed * 1.4;
+    let age = showTime - birth;
     if (age < 0.0 || age > 6.5) { continue; }
 
     let bx = (seed - 0.5) * 1.5;
@@ -129,6 +132,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let grainOrigin = center + vec2<f32>(cos(gAng), sin(gAng)) * energy * 0.045;
         let grain = sparkPos(grainOrigin, vec2<f32>(cos(gAng), sin(gAng)) * 0.025, max(0.0, bAge - 0.35) * 0.4, GRAVITY * 0.16);
         col += vec3<f32>(1.0, 0.88, 0.4) * hexBokeh(uv, grain, 0.0024, fade * energy * 0.45);
+      }
+
+      // Sepal collar — a darker, shorter calyx under the first petal row.
+      for (var q = 0; q < 8; q = q + 1) {
+        let qf = f32(q);
+        let qa = qf / 8.0 * TAU + seed * 1.3;
+        let sepal = center + vec2<f32>(cos(qa), sin(qa)) * energy * 0.11 + vec2<f32>(0.0, -0.02);
+        col += vec3<f32>(0.34, 0.24, 0.08) * hexBokeh(uv, sepal, 0.009, fade * energy * 0.85);
       }
 
       for (var row = 0; row < rows; row = row + 1) {
@@ -175,6 +186,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           let ribCol = mix(pc, vec3<f32>(1.0, 0.96, 0.88), 0.55);
           col += ribCol * hexBokeh(uv, rib1, glowR * 0.42, rowFade * energy * 0.55);
           col += ribCol * hexBokeh(uv, rib2, glowR * 0.38, rowFade * energy * 0.4);
+          // Vein pair — two thin lines flanking the midrib on the first row.
+          if (row == 0) {
+            let veinOff = perp * 0.016;
+            let veinI = rowFade * energy * 0.5;
+            col += pc * softGlow(uv, rib1 + veinOff, 0.0032, veinI);
+            col += pc * softGlow(uv, rib1 - veinOff, 0.0032, veinI);
+            col += pc * softGlow(uv, rib2 + veinOff, 0.0028, veinI * 0.85);
+            col += pc * softGlow(uv, rib2 - veinOff, 0.0028, veinI * 0.85);
+          }
         }
       }
     }
