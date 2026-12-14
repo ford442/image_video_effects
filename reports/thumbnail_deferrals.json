@@ -111,6 +111,13 @@
       "reason": "other"
     },
     {
+      "id": "gen-hoarfrost-dla",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
       "id": "gen-jfa-burn-front",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -158,6 +165,13 @@
       "expires": "2026-11-26",
       "reason": "gpu-capture-pending",
       "failure_note": "New shader requires GPU capture for thumbnail"
+    },
+    {
+      "id": "gen-oil-slick-lake-dancers",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-orb",
@@ -353,6 +367,13 @@
       "expires": "2027-01-12",
       "reason": "other",
       "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-tree-box-houses",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-wof-black-lace-veil",

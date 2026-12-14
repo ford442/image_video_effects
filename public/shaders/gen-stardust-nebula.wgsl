@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-05-30
-//  Upgraded: 2026-11-01, 2026-12-07
-//  Ideas: Beer-Lambert pillar (§12.2F); ionization rim; flare stars; recombination afterglow
+//  Upgraded: 2026-11-01, 2026-12-07, 2026-12-13
+//  Ideas: Beer-Lambert pillar (§12.2F); ionization rim; flare stars; recombination afterglow; dust reddening (blue dies first); single-scattering glow inside the cloud
 //  A packing: state — r = held ionization (Hα emission + flare-halo ionization), g = b = 0,
 //             a = -191 - 0.99*fract(t/8) (band (-192,-191] tag + frame clock). C (previous A) is read at the same texel.
 //             writeTexture = display RGBA (HEAD colour + recombination deficit), alpha = luma coverage.
@@ -148,6 +148,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Idea 1: Beer-Lambert extinction through the pillar (§12.2F)
   let tau = pillar * (1.35 + bass * 0.45);
   col *= exp(-tau);
+  // Idea: reddening — the same dust removes blue faster than red, so what
+  // gets through the pillar is Hα-heavy. Grey extinction above is unchanged
+  // at tau = 0.
+  let redden = clamp(tau * 0.5, 0.0, 1.0);
+  col *= mix(vec3<f32>(1.0), vec3<f32>(1.22, 0.74, 0.4), redden);
+  // Idea: single scattering. tau·e^{-tau} peaks inside the cloud, a pale
+  // blue glow of starlight the dust throws aside, wider than the rim.
+  let scatter = tau * exp(-tau);
+  col += vec3<f32>(0.55, 0.68, 1.0) * scatter * emission * 0.42 * (0.65 + treble * 0.35);
   // ── Idea 2: ionization rim — OIII cyan on the dust boundary
   let rim = clamp(pillar * (1.0 - pillar) * 4.0, 0.0, 1.0);
   col += vec3<f32>(0.25, 0.78, 0.95) * rim * emission * (0.45 + mids * 0.3);
