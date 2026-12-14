@@ -1,9 +1,10 @@
 // ----------------------------------------------------------------
 // Quantum Liquid-Gold Cymatic-Vortex
 // Category: generative
-// Upgraded: 2026-10-27
-// Ideas: concentric mode interference; flow-aligned gold crest glints
-// A packing: HDR linear RGB and alpha
+// Upgraded: 2026-12-14
+// Ideas: persistent cymatic plate (wave equation, -plate pass); vortex-swirled plate; pointer gold drops; nodal gold dust
+// Earlier ideas: concentric mode interference; flow-aligned gold crest glints
+// Render pass: reads the plate from dataTextureC, never writes A (A is the plate state)
 // ----------------------------------------------------------------
 #include "_prelude.wgsl"
 // zoom_params: .x = Vortex Speed, .y = Viscosity, .z = Cymatic Intensity, .w = Gold Purity
@@ -20,6 +21,23 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 }
 
 // --- UTILS ---
+const PLATE: i32 = 256;
+const WORLD: f32 = 5.0;
+
+fn loadPlate(c: vec2<i32>) -> vec4<f32> {
+    return textureLoad(dataTextureC, clamp(c, vec2<i32>(0), vec2<i32>(PLATE - 1)), 0);
+}
+
+// Bilinear plate lookup at world xz: r = height, b = energy EMA.
+fn plateAt(xz: vec2<f32>) -> vec4<f32> {
+    let f = (xz / WORLD * 0.5 + 0.5) * f32(PLATE) - 0.5;
+    let i = vec2<i32>(floor(f));
+    let t = fract(f);
+    let a = mix(loadPlate(i), loadPlate(i + vec2<i32>(1, 0)), t.x);
+    let b = mix(loadPlate(i + vec2<i32>(0, 1)), loadPlate(i + vec2<i32>(1, 1)), t.x);
+    return mix(a, b, t.y);
+}
+
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
     let c = cos(a);
@@ -83,7 +101,7 @@ fn getDist(p_in: vec3<f32>, bass: f32, cymatic: f32) -> f32 {
     let twistedAngle = angle + vortexTwist * u.config.x;
 
     // Magnetic mouse interaction
-    var mousePos = vec2<f32>(u.zoom_config.y, u.zoom_config.z) * 2.0 - 1.0;
+    var mousePos = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * 2.0 - 1.0;
     mousePos.x *= u.config.z / u.config.w;
 
     var localMouse = mousePos;
@@ -111,7 +129,10 @@ fn getDist(p_in: vec3<f32>, bass: f32, cymatic: f32) -> f32 {
     // Fluid noise
     let noiseDisp = fbm(vec3<f32>(p.x * noiseScale, p.y + u.config.x, p.z * noiseScale), 4) * 0.5;
 
-    d += noiseDisp + cymaticDisp;
+    // Persistent plate height (raised where the plate swells)
+    let plateH = plateAt(p.xz).r * cymatic * 0.6 * smoothstep(0.7, 1.4, dist) * exp(-dist * 0.12);
+
+    d += noiseDisp + cymaticDisp - plateH;
 
     // Add central singularity
     let sphereDist = length(p - vec3<f32>(0.0, -1.0, 0.0)) - 0.5;
@@ -217,15 +238,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let coreHeat = exp(-coreDist * 3.0) * bass * 2.0;
         col += vec3<f32>(1.0, 0.4, 0.1) * coreHeat;
 
+        // Idea: nodal gold dust. Like Chladni sand, dust settles where the plate barely moves.
+        let plate = plateAt(p.xz);
+        let plateMask = 1.0 - smoothstep(WORLD * 0.75, WORLD * 0.9, length(p.xz));
+        let still = 1.0 - smoothstep(0.0002, 0.003, plate.b);
+        let lively = smoothstep(0.001, 0.01, plateAt(p.xz * 0.9).b + plateAt(p.xz * 1.1).b);
+        let sparkle = 0.6 + 0.4 * hash31(floor(p * 60.0));
+        col += pureGold * still * lively * plateMask * sparkle * cymatic * 0.9;
+
         // Fog
         col = mix(col, vec3<f32>(0.05, 0.02, 0.01), 1.0 - exp(-0.02 * dO * dO));
         alpha = clamp(1.0 - exp(-0.02 * dO * dO) + 0.5, 0.0, 1.0);
     }
 
-    // Temporal smoothing
-    let prev = textureLoad(dataTextureC, coord, 0);
-    col = mix(max(col, vec3<f32>(0.0)), prev.rgb * 0.92, 0.04 + bass * 0.02);
-    alpha = mix(alpha, prev.a, 0.5);
+    col = max(col, vec3<f32>(0.0));
 
     // ACES Tonemapping and Semantic Alpha
     let displayColor = acesToneMap(col * 1.2);
@@ -234,5 +260,4 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     textureStore(writeTexture, coord, vec4<f32>(displayColor, finalAlpha));
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, vec4<f32>(col, alpha));
 }

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: Marangoni stress flow advection; drainage-gradient multilayer interference; anisotropic micro-groove diffraction; Rayleigh-Plateau ridge pearl beads; Brewster-angle polarization extinction band
+//  Upgraded: 2026-10-17, 2026-12-14
+//  Ideas: Marangoni stress flow advection; drainage-gradient multilayer interference; anisotropic micro-groove diffraction; Rayleigh-Plateau ridge pearl beads; Brewster-angle polarization extinction band; Newton black film; interference domain wall
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -131,7 +131,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let p = (centeredUV - 0.5) * (3.0 - scale * 2.5);
 
     let scaledP = p * (1.0 + scale * 3.0);
-    let t = time * (0.3 + speed * 2.0);
+    // Default speed 0.35 is 0.3 + 0.35 * 2 = 1. The slider offsets phase; it does not scale the clock.
+    let t = time + (speed - 0.35) * 2.2;
 
     var h = smoothSurfaceHeight(scaledP, t);
     var normal = computeNormal(scaledP, t, 0.005);
@@ -241,6 +242,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color += grooveSheen;
     color += ridgePearls;
     color += brewsterFringe;
+
+    // Newton black film — the thinnest drainage goes dark, with a silver rim. Distinct from the Brewster angle null.
+    let blackFilm = smoothstep(0.24, 0.1, drainage);
+    let drainDelta = drainage - 0.2;
+    let silverRim = exp(-drainDelta * drainDelta * 420.0);
+    color = mix(color, vec3<f32>(0.015, 0.016, 0.022), blackFilm * 0.82);
+    color += vec3<f32>(0.72, 0.76, 0.82) * silverRim * 0.55 * intensity;
+
+    // Domain wall — a step in film thickness, so the interference color breaks along one contour.
+    let domain = fbm(scaledP * 0.85 + vec2<f32>(2.0, 1.0), 2);
+    let domainWall = exp(-abs(domain - 0.5) * 26.0);
+    color += interferenceColor * domainWall * 0.6 * intensity;
 
     let microDetail = fbm(scaledP * 20.0 + t * 0.5, 3);
     color += holographicColor(microDetail, time * 0.1 + colorShift) * microDetail * 0.15 * intensity;
