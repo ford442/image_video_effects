@@ -3,10 +3,13 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-19
+//  Upgraded: 2026-10-10, 2026-10-19, 2026-12-14
 //  Ideas: banking agitation waves; marginal opacity; scale-free correlated turn; heading-defect eye;
 //    fringe birds resolve (thin margin becomes individual starlings, P(bird) ∝ density);
-//    flow-carried wake (C fetched at the curl-flow back-trace, trail streams with the flock)
+//    flow-carried wake (C fetched at the curl-flow back-trace, trail streams with the flock);
+//    roost pour (every ~90 s the flock drains in a twisting funnel down into a reed-bed roost
+//    on the horizon, domain-native); flap-and-glide fringe birds (each resolved starling
+//    alternates wings-out and wings-tucked on its own phase, domain-native)
 //  A packing: ACES display RGBA in A (alpha = flock sky-coverage 1-T plus glint/scatter;
 //    C.rgb read back as colour history, C.a inverted as approximate trail density)
 // ═══════════════════════════════════════════════════════════════════
@@ -120,7 +123,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let glintIntensity = u.zoom_params.z;
   let cohesion = u.zoom_params.w;
   let held = clamp(u.zoom_config.w, 0.0, 1.0);
-  let mouse = (u.zoom_config.yz - 0.5) * vec2<f32>(res.x / res.y, 1.0);
+  // Generative input shows storage row 0 at the bottom: the pointer acts at 1 - mouse.y.
+  let mouse = (vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) - 0.5) * vec2<f32>(res.x / res.y, 1.0);
   var center = vec2<f32>(sin(t * 0.2) * 0.3, cos(t * 0.15) * 0.2);
   let mDist = length(uv - mouse);
   // Predator disturbance: hovering pushes the flock, holding is a stoop (stronger, wider)
@@ -132,7 +136,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[i];
     let elapsed = t - rp.z;
     if(elapsed > 0.0 && elapsed < 2.0) {
-      let rd = length(uv - (rp.xy - 0.5) * vec2<f32>(res.x / res.y, 1.0));
+      let rd = length(uv - (vec2<f32>(rp.x, 1.0 - rp.y) - 0.5) * vec2<f32>(res.x / res.y, 1.0));
       scatter += exp(-rd * 8.0) * sin(elapsed * 10.0) * exp(-elapsed * 2.0);
       waveSeed = max(waveSeed, exp(-elapsed * 1.5));
     }
@@ -172,6 +176,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let eye = exp(-vort * vort * 9.0) * mask * smoothstep(0.62, 0.18, radius);
   density *= 1.0 - eye * (0.55 + cohesion * 0.35);
 
+  // ── Idea 7: roost pour ──
+  // At dusk a murmuration ends by pouring into its roost: the underside of the
+  // flock drains in a narrowing, twisting funnel down to the reed bed. A slow
+  // fixed-rate cycle (~90 s) opens the pour; bass deepens it. The funnel runs
+  // from the flock centre to the horizon, its streaks stream downward, and the
+  // flock thins while it drains.
+  let horizonY = -0.44;
+  let pour = smoothstep(0.45, 0.85, 0.5 + 0.5 * sin(t * 0.07 + 1.0)) * (0.85 + bass * 0.3);
+  let funnelS = (center.y - uv.y) / max(center.y - horizonY, 0.05);
+  let funnelX = uv.x - center.x - sin(funnelS * 3.4 + t * 0.6) * 0.05 * funnelS;
+  let funnelW = mix(0.17, 0.022, pow(clamp(funnelS, 0.0, 1.0), 0.7)) * flockSize;
+  let funnelMask = smoothstep(funnelW, funnelW * 0.25, abs(funnelX)) * step(0.0, funnelS) * step(funnelS, 1.0);
+  let funnelStreak = fbm2(vec2<f32>(funnelX * 22.0 / flockSize, funnelS * 5.0 + t * 1.3));
+  let funnel = funnelMask * pour * smoothstep(0.3, 0.75, funnelStreak) * (1.0 - funnelS * 0.35) * cohesion;
+  density = density * (1.0 - pour * 0.3) + funnel * 0.55;
+
   // ── Idea 5: fringe birds resolve into individual starlings ──
   // The density is a continuum, but a flock is a point process: only where
   // birds overlap does it read as smoke. In the thin margin the field is
@@ -183,10 +203,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let birdJit = vec2<f32>(h2(birdCell + vec2<f32>(7.1, 3.3)), h2(birdCell + vec2<f32>(19.3, 11.7)));
   let birdOff = fract(birdGrid) - (vec2<f32>(0.2) + birdJit * 0.6);
   // Slightly wider than tall: wings out, seen from below.
-  let birdD = length(birdOff * vec2<f32>(0.75, 1.6));
+  // ── Idea 8: flap-and-glide ── each bird beats on its own phase: wings out
+  // (wide, flat speck) gives way to wings tucked (small, round) in short bursts.
+  let flapPhase = h2(birdCell + vec2<f32>(5.1, 27.3));
+  let flap = smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(t * 7.0 + flapPhase * 6.2832))
+           * step(0.35, fract(t * 0.6 + flapPhase));
+  let birdD = length(birdOff * mix(vec2<f32>(0.75, 1.6), vec2<f32>(1.35, 1.35), flap));
   let birdHere = step(h2(birdCell + vec2<f32>(3.7, 41.9)), clamp(density * 3.0, 0.0, 1.0));
   let bird = birdHere * smoothstep(0.2, 0.06, birdD);
-  let fringe = smoothstep(0.0, 0.03, density) * (1.0 - smoothstep(0.07, 0.28, density)) * smoothstep(0.0, 0.05, mask);
+  let fringe = smoothstep(0.0, 0.03, density) * (1.0 - smoothstep(0.07, 0.28, density)) * smoothstep(0.0, 0.05, max(mask, funnelMask * pour));
   density = mix(density, max(density * 0.3, bird * 0.5), fringe);
 
   let ex = 0.01;
@@ -198,7 +223,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let violet = vec3<f32>(0.541, 0.169, 0.886);
   let sunset = vec3<f32>(1.0, 0.271, 0.0);
   let silver = vec3<f32>(0.753, 0.753, 0.753);
-  var col = mix(indigo, violet, density * 2.0);
+  // Rescue: the twilight gradient was only drawn under the flock, so empty sky
+  // was flat indigo. It now grades from sunset at the horizon to indigo overhead.
+  let skyY = uv.y / 0.5;
+  let twilightSky = mix(sunset * 0.55 + violet * 0.15, indigo * 0.8, smoothstep(-1.0, 1.0, skyY));
+  var col = mix(mix(indigo, twilightSky, 0.6), violet, clamp(density * 2.0, 0.0, 1.0));
   col = mix(col, sunset, smoothstep(0.4, 0.9, density + edge * 0.5));
   col += silver * edge * (1.0 + treble);
   col += violet * smoothstep(0.3, 0.8, density) * 0.3;
@@ -223,12 +252,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Idea 2: marginal opacity — sky transmits through the saturated flock ──
   let tau = flockOpticalDepth(trailDensity, tauMax);
   let transmit = exp(-tau);
-  let skyY = uv.y / 0.5;
-  let twilightSky = mix(sunset * 0.55 + violet * 0.15, indigo * 0.8, smoothstep(-1.0, 1.0, skyY));
   let silhouette = vec3<f32>(0.03, 0.025, 0.06);
   // Birds absorb (dark silhouettes); the transmitted fraction keeps sky glow alive in the core
   let flockLayer = mix(col, silhouette + twilightSky * transmit, (1.0 - transmit) * 0.45);
   col = mix(col, flockLayer, smoothstep(0.0, 0.1, trailDensity));
+
+  // Idea 7: the reed bed the flock pours into, a dark band along the horizon
+  // with a warm sunset rim on the plume heads; the funnel lands in it.
+  let reedX = uv.x * 160.0;
+  let reedH = 0.02 + 0.05 * fbm2(vec2<f32>(reedX * 0.08, 3.1)) + 0.018 * h2(vec2<f32>(floor(reedX), 9.0));
+  let reedSway = sin(t * 0.9 + floor(reedX) * 0.37) * 0.003;
+  let reedTop = horizonY + reedH + reedSway;
+  let reedStem = smoothstep(0.42, 0.18, abs(fract(reedX) - 0.5));
+  let reed = max(step(uv.y, horizonY + 0.012), step(uv.y, reedTop) * reedStem);
+  let reedRim = exp(-abs(uv.y - reedTop) * 260.0) * reedStem * (1.0 - step(uv.y, horizonY + 0.012));
+  col = mix(col, vec3<f32>(0.025, 0.02, 0.035), reed);
+  col += sunset * reedRim * 0.35;
 
   let caStr = 0.003 * (1.0 + bass) + density * 0.001;
   col = vec3<f32>(col.r + caStr, col.g, col.b - caStr * 0.5);
@@ -238,7 +277,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   outCol = clamp(outCol, vec3<f32>(0.0), vec3<f32>(1.0));
   // Semantic alpha: flock sky-coverage (1 - T), plus glints and click scatter
   let coverage = 1.0 - transmit;
-  let a = clamp(coverage + (edge * 0.8 + abs(scatter) * 0.3) * transmit, 0.0, 1.0);
+  let a = clamp(max(coverage + (edge * 0.8 + abs(scatter) * 0.3) * transmit, reed), 0.0, 1.0);
   let finalColor = vec4<f32>(outCol, a);
   textureStore(writeTexture, coord, finalColor);
   textureStore(dataTextureA, coord, finalColor);

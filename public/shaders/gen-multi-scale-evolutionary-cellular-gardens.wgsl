@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: mycorrhizal hyphal transport (fungal species conducts substrate across the far neighbourhood); Red Queen frequency-dependent rule drift (locally dominant species' evolved thresholds shift against it); pioneer lichen succession (species 3 colonises bare ground at colony fronts, shaded out under canopy); wind-borne seed rain (the inhibitory far ring is displaced upwind by a slowly veering breeze, so colonies creep downwind in aligned bands)
+//  Upgraded: 2026-12-14
+//  Ideas: mycorrhizal hyphal transport (fungal species conducts substrate across the far neighbourhood); Red Queen frequency-dependent rule drift (locally dominant species' evolved thresholds shift against it); pioneer lichen succession (species 3 colonises bare ground at colony fronts, shaded out under canopy); wind-borne seed rain (the inhibitory far ring is displaced upwind by a slowly veering breeze, so colonies creep downwind in aligned bands); allelopathy (coral suppresses nearby lichen); litter (a local die-off returns substrate)
 //  A packing: ACES display RGBA in A — display is an exactly invertible
 //    encoding of the sim: RGB = ACES(gain * vignette * speciesColor(s1,s2,s3,res)),
 //    alpha = 1 - exp(-(0.9*pop + 0.45*res + 0.05)) (canopy+substrate optical
@@ -206,8 +206,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mouseDist = length(uv - mousePos);
     let mouseInfluence = smoothstep(0.15, 0.0, mouseDist) * mouseDown;
 
-    // Audio-free colour phase: shared by encode (this frame) and decode (next frame)
-    let colorPhase = fract(t * 0.01 * mutationRate);
+    // Default mutation slider 0.5 is mutationRate 1.2. That rate stays the clock.
+    // Encode and decode share this phase. The slider adds a bounded offset.
+    let mutRest = 0.5 * 2.0 + 0.2;
+    let mutClock = t * 0.01 * mutRest + (mutationRate - mutRest) * 0.35;
+    let colorPhase = fract(mutClock);
     let pigInv = inverse3(pigmentMatrix(colorPhase, t));
 
     // Read previous state from temporal feedback (exact decode of A via C)
@@ -219,7 +222,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Evolving rule phase — slowly drifts with time and audio mutation pressure
     // This makes the CA rules themselves change over the life of the system
-    let rulePhase = fract(t * 0.01 * mutationRate + bass * 0.15 + mids * 0.08);
+    let rulePhase = fract(mutClock + bass * 0.15 + mids * 0.08);
     let rulePhase2 = fract(rulePhase + 0.33 + treble * 0.1);
     let rulePhase3 = fract(rulePhase + 0.67 + mids * 0.12);
 
@@ -279,11 +282,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let frontier = smoothstep(0.08, 0.2, canopy) * smoothstep(0.4, 0.12, canopy);
     newS3 += 0.2 * frontier * resourceLevel * fertility * GROWTH_RATE * (1.0 - smoothstep(0.6, 1.2, s3)) * (0.5 + diversity);
     newS3 -= s3 * smoothstep(0.3, 0.9, canopy) * 0.008;
+    // Allelopathy: coral in the near disc or the far ring suppresses lichen.
+    let coralReach = max(nearNeighbours.r, farNeighbours.r);
+    newS3 *= mix(1.0, 0.15, smoothstep(0.02, 0.16, coralReach));
 
     // Resource dynamics: slowly regenerates, consumed by all species
     let totalConsumption = (newS1 + newS2 + newS3) * 0.012;
     let regeneration = 0.015 * fertility + avgRes * 0.01;
     var newRes = resourceLevel + regeneration - totalConsumption;
+    // Litter: a drop in the local population returns substrate for the next generation.
+    let litter = max((s1 + s2 + s3) - (newS1 + newS2 + newS3), 0.0);
+    newRes += litter * 0.4;
 
     // ── Idea 1: mycorrhizal hyphal transport ──
     // The fungal species forms a conductive network: where hyphae are dense,
