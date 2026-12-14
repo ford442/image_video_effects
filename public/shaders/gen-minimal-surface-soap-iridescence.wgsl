@@ -4,6 +4,7 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
 //  Upgraded: 2026-10-17, 2026-12-14
+//  Fixed: 2026-12-14 (wires frame the film; drainage, pointer and clicks in storage orientation)
 //  Ideas: Gravity drainage with Marangoni marginal-regeneration plumes and Newton black film; Culick rupture holes with Rayleigh-Plateau rim beading on click; Bonnet-rotated asymptotic geodesic surfactant web; multi-bounce Airy finesse interference & projected fold caustics; boundary wires; Gibbs meniscus
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
@@ -157,7 +158,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let uv01 = (vec2<f32>(pixel) + 0.5) / res;
     let time = u.config.x;
-    let mouse = u.zoom_config.yz;
+    // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
+    // bottom of the screen, so flip y into storage orientation.
+    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    // Screen-down coordinate: 0 at the top edge, 1 at the bottom.
+    let downY = 1.0 - uv01.y;
     let mousePressed = u.zoom_config.w > 0.5;
     let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
     let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
@@ -220,11 +225,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // swirling plumes (marginal regeneration). Where h → 0 the film turns
     // into Newton black film: no interference, nearly no reflection.
     let tension = p2;
-    let height = clamp(uv01.y, 0.0, 1.0);             // 0 = top edge, 1 = bottom
+    let height = clamp(downY, 0.0, 1.0);              // 0 = top edge, 1 = bottom
     let drainProfile = sqrt(height + 0.015);
-    let swirl = sin(uv01.y * 7.0 + time * 0.6 + fbm(uv01 * 3.0, 2) * 4.0) * (0.06 + mids * 0.05);
+    let swirl = sin(downY * 7.0 + time * 0.6 + fbm(uv01 * 3.0, 2) * 4.0) * (0.06 + mids * 0.05);
     // Default Surface Tension 0.5 keeps the plume drift at 0.12 + 0.5 * 0.25 = 0.245.
-    let plumeCoord = vec2<f32>((uv01.x + swirl) * 9.0 * aspect, uv01.y * 2.5 + time * 0.245 + (tension - 0.5) * 0.4);
+    let plumeCoord = vec2<f32>((uv01.x + swirl) * 9.0 * aspect, downY * 2.5 + time * 0.245 + (tension - 0.5) * 0.4);
     let plumeNoise = fbm(plumeCoord, 3);
     let marangoni = smoothstep(0.52, 0.8, plumeNoise) * smoothstep(0.15, 0.85, height) * (0.5 + tension * 0.6);
     // ── Idea 3: Bonnet-rotated asymptotic geodesic surfactant web ──
@@ -238,7 +243,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let asymptoticWeb = pow(0.5 + 0.5 * cos(asymU * 6.0) * cos(asymV * 6.0), 5.0) * (0.35 + tension * 0.45);
 
     // Gibbs meniscus — the film thickens as it climbs onto the boundary wire.
-    let gibbs = exp(-abs(abs(vParam) - 0.98) * 5.2);
+    // Wires sit near the top and bottom edges; the film hangs between them
+    // and its meniscus thickens on the inner side of each wire.
+    let wireV = 1.8;
+    let toWire = wireV - abs(vParam);                  // > 0 on the film side
+    let gibbs = exp(-max(toWire, 0.0) * 9.0) * step(0.0, toWire);
+    let outsideWire = smoothstep(0.0, 0.03, -toWire);
     let filmThick = max(0.0, filmBase * mix(0.18, 1.3, drainProfile) - marangoni * 0.22 * filmBase + asymptoticWeb * 0.085 + gibbs * 0.42);
     let blackFilm = (1.0 - smoothstep(0.035, 0.11, filmThick)) * (0.85 + treble * 0.15);
 
@@ -308,8 +318,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color += sss;
     color += causticColor;
     // Boundary wires — the two rings a catenoid hangs from, plus the milky border beside them.
-    let wireDist = abs(abs(vParam) - 1.18);
-    let wire = exp(-wireDist * wireDist * 240.0);
+    let wire = exp(-toWire * toWire * 240.0);
     color += vec3<f32>(0.72, 0.76, 0.82) * wire * (0.9 + p4 * 0.35);
     color += vec3<f32>(0.92, 0.95, 0.98) * gibbs * 0.28;
 
@@ -327,7 +336,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = time - rp.z;
         if (age > 0.0 && age < 3.5) {
-            let dv = (uv01 - rp.xy) * vec2<f32>(aspect, 1.0);
+            let dv = (uv01 - vec2<f32>(rp.x, 1.0 - rp.y)) * vec2<f32>(aspect, 1.0);
             let d = length(dv);
             let culick = 0.045 * sqrt((0.5 + tension) / max(filmThick, 0.04));
             let radius = age * culick * (1.0 + bass * 0.3);
@@ -346,6 +355,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let holeBg = vec3<f32>(0.03, 0.045, 0.07);
     color = mix(color, holeBg, holeCover);
     color += vec3<f32>(0.95, 0.97, 1.0) * rimGlow * (0.6 + p4 * 1.2 + treble * 0.4);
+    // No film beyond the wires: open background, the wire itself stays lit.
+    let edgeCover = outsideWire * (1.0 - wire);
+    color = mix(color, holeBg, edgeCover);
+    holeCover = max(holeCover, edgeCover);
 
     // HDR bloom threshold
     let exposure = 1.05 + p4 * 0.55;
