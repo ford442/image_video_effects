@@ -7043,7 +7043,7 @@
       ]
     },
     "gen-audiovisual-mandelbulb-raymarcher": {
-      "hash": "8f2ca25103d48325",
+      "hash": "2de8ce7618276af5",
       "history": [
         {
           "event": "upgraded",
@@ -7060,6 +7060,14 @@
           "prev_hash": "2893c8bc618a9901",
           "commit": "4cdfe4cb",
           "note": "2026-10-18 opus/batch-04 (claude opus): 2 native ideas each, cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-04"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:17:16.515Z",
+          "hash": "2de8ce7618276af5",
+          "prev_hash": "8f2ca25103d48325",
+          "commit": "cca28081a",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-audiovisual-mandelbulb-raymarcher.md"
         }
       ]
     },
