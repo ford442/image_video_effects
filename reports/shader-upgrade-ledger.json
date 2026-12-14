@@ -9669,7 +9669,7 @@
       ]
     },
     "gen-fireworks-strobe-shell": {
-      "hash": "08b09f3a5630f5f1",
+      "hash": "1973517107216a60",
       "history": [
         {
           "event": "upgraded",
@@ -9686,6 +9686,14 @@
           "prev_hash": "bd52d087c307dff5",
           "commit": "80f45b0d",
           "note": "2026-11-01 cursor/batch-31 fireworks and embers (Cursor(1)) — docs/agents/swarm-outputs/grok-2026-11-01-batch-31/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:07:51.274Z",
+          "hash": "1973517107216a60",
+          "prev_hash": "08b09f3a5630f5f1",
+          "commit": "d374dc51c",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-fireworks-strobe-shell.md"
         }
       ]
     },
