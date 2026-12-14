@@ -6691,7 +6691,7 @@
       ]
     },
     "gen-abyssal-silicate-geode-weaver": {
-      "hash": "31e583af23f4ec64",
+      "hash": "d50ba7d953c433cc",
       "history": [
         {
           "event": "upgraded",
@@ -6700,6 +6700,14 @@
           "prev_hash": "3a8d081ac5cd49f0",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:50:36.234Z",
+          "hash": "d50ba7d953c433cc",
+          "prev_hash": "31e583af23f4ec64",
+          "commit": "7359f27",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-silicate-geode-weaver.md"
         }
       ]
     },
