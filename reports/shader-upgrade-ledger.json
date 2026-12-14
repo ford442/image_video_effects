@@ -9396,7 +9396,7 @@
       ]
     },
     "gen-fireworks-audio-symphony": {
-      "hash": "5fd443f7ca721b05",
+      "hash": "49d614868059596f",
       "history": [
         {
           "event": "upgraded",
@@ -9413,6 +9413,14 @@
           "prev_hash": "dd35c25c8a81a072",
           "commit": "03d1b25",
           "note": "2026-10-27 fireworks/flames second pass (GPT-6 Astra): two native visual additions per shader; identities and A packing retained, saved params unchanged. Ideas/Retained/A packing documented in shader headers; regression matrix in tests/fireworks-flames.swiftshader.spec.ts. Hardware visual review and thumbnail refresh remain external."
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:07:42.325Z",
+          "hash": "49d614868059596f",
+          "prev_hash": "5fd443f7ca721b05",
+          "commit": "0f93b56",
+          "note": "2026-12-14 fireworks re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/BRIEFS-fireworks-audio-symphony.md"
         }
       ]
     },
@@ -9585,7 +9593,7 @@
       ]
     },
     "gen-fireworks-nocturne": {
-      "hash": "9c206a391552a786",
+      "hash": "a88689c869761fd1",
       "history": [
         {
           "event": "upgraded",
@@ -9602,6 +9610,14 @@
           "prev_hash": "13c245e74c6ef3ef",
           "commit": "03d1b25",
           "note": "2026-10-27 fireworks/flames second pass (GPT-6 Astra): two native visual additions per shader; identities and A packing retained, saved params unchanged. Ideas/Retained/A packing documented in shader headers; regression matrix in tests/fireworks-flames.swiftshader.spec.ts. Hardware visual review and thumbnail refresh remain external."
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:09:20.193Z",
+          "hash": "a88689c869761fd1",
+          "prev_hash": "9c206a391552a786",
+          "commit": "243b618",
+          "note": "2026-12-14 fireworks re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/BRIEFS-fireworks-nocturne.md"
         }
       ]
     },
@@ -9677,7 +9693,7 @@
       ]
     },
     "gen-fireworks-strobe-shell": {
-      "hash": "08b09f3a5630f5f1",
+      "hash": "1973517107216a60",
       "history": [
         {
           "event": "upgraded",
@@ -9694,6 +9710,14 @@
           "prev_hash": "bd52d087c307dff5",
           "commit": "80f45b0d",
           "note": "2026-11-01 cursor/batch-31 fireworks and embers (Cursor(1)) — docs/agents/swarm-outputs/grok-2026-11-01-batch-31/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T13:07:51.274Z",
+          "hash": "1973517107216a60",
+          "prev_hash": "08b09f3a5630f5f1",
+          "commit": "d374dc51c",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-fireworks-strobe-shell.md"
         }
       ]
     },
@@ -13840,7 +13864,7 @@
       ]
     },
     "gen-stable-fluids-jos-stam": {
-      "hash": "3ae3dd76d82b7445",
+      "hash": "fb8f27a41288d184",
       "history": [
         {
           "event": "upgraded",
@@ -13857,6 +13881,14 @@
           "prev_hash": "3268066e58182c78",
           "commit": "8e59ee8c",
           "note": "2026-10-18 cursor batch-05 — docs/agents/swarm-outputs/cursor-2026-10-18-batch-05/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T12:32:07.588Z",
+          "hash": "fb8f27a41288d184",
+          "prev_hash": "3ae3dd76d82b7445",
+          "commit": "b38df1aa5",
+          "note": "2026-12-14 fluid-smoke multipass re-upgrade (opus) — advect -> Jacobi x12 -> project; vortex-sign tint, pressure relief; rescues: white-noise curl, pointer/ripple y, off-canvas stir"
         }
       ]
     },
