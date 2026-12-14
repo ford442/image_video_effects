@@ -6599,7 +6599,7 @@
       ]
     },
     "gen-abyssal-chrono-coral": {
-      "hash": "a0abf9e58c7146bf",
+      "hash": "e49bad2a22fca18b",
       "history": [
         {
           "event": "upgraded",
@@ -6608,6 +6608,14 @@
           "prev_hash": "c37b12eafaf49f1f",
           "commit": "7d474177",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:38:13.873Z",
+          "hash": "e49bad2a22fca18b",
+          "prev_hash": "a0abf9e58c7146bf",
+          "commit": "5758c3d",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-chrono-coral.md"
         }
       ]
     },
@@ -13098,7 +13106,7 @@
       "history": []
     },
     "gen-quantum-liquid-gold-cymatic-vortex": {
-      "hash": "d634f8394af9d99b",
+      "hash": "6a001d386f9675f1",
       "history": [
         {
           "event": "upgraded",
@@ -13107,11 +13115,19 @@
           "prev_hash": "535e131775e80419",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:33:24.120Z",
+          "hash": "6a001d386f9675f1",
+          "prev_hash": "d634f8394af9d99b",
+          "commit": "44233f795",
+          "note": "multipass re-upgrade: persistent cymatic plate, vortex-swirled plate, pointer gold drops, nodal gold dust"
         }
       ]
     },
     "gen-quantum-liquid-metal-chronosphere": {
-      "hash": "1662af7c2da5ddfe",
+      "hash": "559461f948d8b038",
       "history": [
         {
           "event": "upgraded",
@@ -13120,6 +13136,14 @@
           "prev_hash": "ac7eeaa51f30184a",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:26:09.408Z",
+          "hash": "559461f948d8b038",
+          "prev_hash": "1662af7c2da5ddfe",
+          "commit": "44233f795",
+          "note": "2026-12-14 quantum trio re-upgrade (opus) — multipass capillary skin, ripple thin film, crest glints"
         }
       ]
     },
