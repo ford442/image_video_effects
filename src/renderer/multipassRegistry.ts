@@ -345,6 +345,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-navier-stokes-ink": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-navier-stokes-ink-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-navier-stokes-ink-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-navier-stokes-ink",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-quantum-liquid-gold-cymatic-vortex": {
     "maxPassesPerFrame": 4,
     "nodes": [
