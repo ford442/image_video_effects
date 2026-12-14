@@ -3,9 +3,12 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: escape-time strata (smooth escape-count onion shells, Escape Radius = real bailout); DE soft shadow + 5-tap AO; trap-coloured silhouette halo from closest approach; cusp-caustic glints; chromatic wedge dispersion; three-band ring traps (orbit-trap tori keyed to bass/mids/treble paint audio filigree on the surface); lobe-shadowed light shafts (key-light in-scatter through the gaps between lobes)
+//  Upgraded: 2026-10-18, 2026-12-14
+//  Ideas: escape-time strata (smooth escape-count onion shells, Escape Radius = real bailout); DE soft shadow + 5-tap AO; trap-coloured silhouette halo from closest approach; cusp-caustic glints; chromatic wedge dispersion; three-band ring traps (orbit-trap tori keyed to bass/mids/treble paint audio filigree on the surface); lobe-shadowed light shafts (key-light in-scatter through the gaps between lobes); crevice embers (the occluded creases between lobes glow like cooling lava, pulsing at a constant rate and swelling with bass); pointer lantern (a warm point light floats off the bulb under the cursor and lights the lobes from where you point; held, it flares); strata wave (a band of light travels outward through the escape-time shells)
 //  A packing: A.rgb = linear HDR scene colour after trail blend (pre-tint, pre-ACES), A.a = semantic alpha; C read as the same HDR
+//  Rescue (2026-12-14): uv01.y is up on screen (storage row 0 is the bottom) but the pointer and the ripple y are top-down, so (1) the cursor bloom and (2) the click shock rings
+//       sat at the mirror image of the pointer / click; (3) a pointer that has left the canvas parks at (-1,-1) and spun the orbit camera over the top (it is read as the centre
+//       now, with the bloom off); (4) depth was written near = 1 with a miss = 0, the app's depth is 0 = near, 1 = far.
 //  Fast power morphing, orbit-trap spectra, greebled micro-detail; cursor orbits
 //  the camera, held dollies in, clicks fire shock rings.
 //  Note: extraBuffer[133..138] spring is inert (slots are zeroed every frame).
@@ -216,7 +219,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let bass = plasmaBuffer[0].x;
     let mids = plasmaBuffer[0].y;
     let treble = plasmaBuffer[0].z;
-    let mouse = u.zoom_config.yz;
+    let mouseRaw = u.zoom_config.yz;
+    let pointerOn = mouseRaw.x >= 0.0 && mouseRaw.y >= 0.0;           // off-canvas parks at (-1,-1)
+    let mouse = select(vec2<f32>(0.5), mouseRaw, pointerOn);
     let held = u.zoom_config.w > 0.5;
 
     // ── spring cursor (extraBuffer[133..138] only) ─────────────────────────
@@ -254,7 +259,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = time - rp.z;
         if (age >= 0.0 && age < 1.4) {
-            let ring = abs(length((uv01 - rp.xy) * aspect) - age * 0.85);
+            let ring = abs(length((uv01 - vec2<f32>(rp.x, 1.0 - rp.y)) * aspect) - age * 0.85);   // ripple y is top-down
             shock = max(shock, exp(-ring * 26.0) * (1.0 - age / 1.4));
         }
     }
@@ -285,6 +290,13 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cam = rotY(mouseRotY) * rotX(mouseRotX);
     ro = cam * ro;
     rd = cam * rd;
+
+    // IDEA 6 — pointer lantern: the pointer's own camera ray met with the bounding sphere (r = 1.5) puts a point light just off the bulb under the cursor.
+    let curRd = cam * normalize(vec3<f32>((mouse.x - 0.5) * aspect.x, mouse.y - 0.5, 1.25));
+    let bL = dot(ro, curRd);
+    let tL = -bL - sqrt(max(bL * bL - (dot(ro, ro) - 2.25), 0.0));
+    let lanternPos = normalize(ro + curRd * tL + vec3<f32>(1e-5)) * 1.75;
+    let lanternOn = select(0.0, 1.0, pointerOn);
 
     // Fast power morph — audio-mutated exponent sweeps several times per second
     g_power = 8.0 + bass * 5.0 + sin(time * 2.4) * 2.6 + mids * 2.0 + shock * 3.0;
@@ -349,7 +361,21 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // neighbouring lobes, so a hard shadow would drown the key light.
         let sha = 0.4 + 0.6 * select(0.0, softShadow(pn, lig, 8.0), dif > 0.0);
         let ao = calcAO(pn, n);
+        let albedo = col;
         col = col * (0.28 * (0.4 + 0.6 * ao) + dif * 0.72 * sha) + vec3<f32>(1.0, 0.95, 0.9) * spec * sha * (0.35 + treble * 0.6);
+
+        // IDEA 5 — crevice embers: where the lobes close in (low ambient occlusion) the surface glows like cooling lava, pulsing at a constant rate, swelling with bass.
+        let crev = clamp(1.0 - ao, 0.0, 1.0);
+        let embers = crev * crev * (0.6 + 0.4 * sin(surfTrap * 30.0 - time * 1.8)) * (0.5 + bass * 1.2);
+        col += blackbody(0.35 + crev * 0.5) * embers * 0.8;
+
+        // IDEA 6 — the lantern's light: diffuse and a soft highlight from the point light under the cursor, flaring while held.
+        let toL = lanternPos - p;
+        let dL2 = dot(toL, toL);
+        let dirL = toL * inverseSqrt(dL2 + 1e-4);
+        let lantern = max(dot(n, dirL), 0.0) / (1.0 + 2.2 * dL2) * lanternOn * (1.0 + select(0.0, 1.2, held));
+        let specL = pow(max(dot(n, normalize(dirL + viewDir)), 0.0), 32.0);
+        col += vec3<f32>(1.0, 0.82, 0.55) * ((albedo * 0.6 + vec3<f32>(0.12)) * lantern * 1.0 + specL * lantern * 0.5);
 
         // Micro-detail bands read off the orbit trap — reads as engraved geometry
         let bands = 0.5 + 0.5 * sin(surfTrap * 90.0 - time * 6.0);
@@ -364,6 +390,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let edge = abs(fract(surfEsc + 0.5) - 0.5);
             let contour = 1.0 - smoothstep(0.0, 0.06, edge);
             col += psychePalette(orbit + shell * 0.083, mids) * contour * 0.55;
+            // IDEA 7 — strata wave: a band of light travels outward through the escape-time shells (the outer shells have the smaller counts).
+            let wave = pow(0.5 + 0.5 * cos(TAU * (surfEsc * 0.2 + time * 0.4)), 8.0);
+            col += psychePalette(orbit + 0.5 + shell * 0.083, mids) * wave * 0.3 * (1.0 + shock);
         }
 
         hitFresnel = fresnel_rim(n, viewDir, 2.0 + bass * 2.0);
@@ -380,7 +409,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col += psychePalette(orbit + 0.33, mids) * ringLine.y * bands3.y * 0.8;
         col += vec3<f32>(0.75, 0.9, 1.0) * ringLine.z * bands3.z * 0.8;
 
-        depth = clamp(1.0 - t / escapeRadius, 0.0, 1.0);
+        depth = clamp(t / escapeRadius, 0.0, 1.0);   // the app's depth is 0 = near, 1 = far
     } else {
         let bgUV = uv * 0.5 + vec2<f32>(0.5);
         col = textureSampleLevel(readTexture, u_sampler, bgUV, 0.0).rgb * 0.22;
@@ -392,7 +421,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let haloOrbit = fract(minR * 0.7 + minTrap * 1.4 + time * 0.35 + treble * 0.6);
         let halo = exp(-max(minD, 0.0) * 30.0) * glowStrength * 0.9;
         col += psychePalette(haloOrbit, mids * 1.4 + shock) * halo * (1.0 + bass * 0.5);
-        depth = 0.0;
+        depth = 1.0;
     }
 
     // Idea 7: lobe-shadowed light shafts — the key light in-scatters inside the
@@ -433,8 +462,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col += vec3<f32>(1.0, 0.9, 0.7) * treble * step(0.9965 - treble * 0.002, sparkle);
 
     // Cursor bloom — the pointer lights the volume even when not pressed
-    let cursorDist = length((uv01 - smoothMouse) * aspect);
-    let cursorGlow = exp(-cursorDist * 7.0) * (0.18 + select(0.0, 0.45, held));
+    let cursorDist = length((uv01 - vec2<f32>(smoothMouse.x, 1.0 - smoothMouse.y)) * aspect);   // pointer y is top-down
+    let cursorGlow = exp(-cursorDist * 7.0) * (0.18 + select(0.0, 0.45, held)) * lanternOn;
     col += psychePalette(time * 0.5 + cursorDist, bass) * cursorGlow;
 
     // ── temporal feedback — exact load, no filtering ───────────────────────

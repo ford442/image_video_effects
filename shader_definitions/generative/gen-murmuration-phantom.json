@@ -11,7 +11,7 @@
     "organic",
     "volumetric"
   ],
-  "description": "Starling murmuration simulation \u2014 thousands of dark birds flowing in organic, ever-changing shapes against a twilight sky. The flock morphs between coherent structures driven by a curl noise flow field, with individual birds only visible as subtle silver glints at the edges. Bass drives flock density, mids morph between swarm shapes, treble adds edge glints, and mouse creates predator disturbance.",
+  "description": "Starling murmuration simulation \u2014 thousands of dark birds flowing in organic, ever-changing shapes against a twilight sky. The flock morphs between coherent structures driven by a curl noise flow field, with individual birds only visible as subtle silver glints at the edges. Bass drives flock density, mids morph between swarm shapes, treble adds edge glints, and mouse creates predator disturbance. Every minute and a half the flock pours down in a twisting funnel into a reed-bed roost on the horizon, and the fringe starlings flap and glide.",
   "workgroup_size": [
     16,
     16,
