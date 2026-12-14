@@ -345,6 +345,32 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-quantum-liquid-gold-cymatic-vortex": {
+    "maxPassesPerFrame": 4,
+    "nodes": [
+      {
+        "id": "plate",
+        "entry": "gen-quantum-liquid-gold-cymatic-vortex-plate",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 3
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-liquid-gold-cymatic-vortex",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
   "gen-quantum-mycelium": {
     "maxPassesPerFrame": 2,
     "nodes": [

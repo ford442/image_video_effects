@@ -51,7 +51,12 @@
     }
   ],
   "features": [
-    "upgraded-rgba"
+    "audio-reactive",
+    "mouse-driven",
+    "upgraded-rgba",
+    "multi-pass",
+    "graph-runner",
+    "simulation"
   ],
   "updated": true,
   "supportsDepth": true,
@@ -90,6 +95,35 @@
           "min": 0.5,
           "max": 1.5,
           "step": 0.05
+        }
+      ]
+    }
+  },
+  "description": "A liquid-gold plane spun by a vortex around a molten singularity. A persistent cymatic plate (damped wave equation, swirled by the vortex) rings out from the core; the pointer drops gold into it, and gold dust settles on the plate's still nodal lines.",
+  "multipass": {
+    "graph": {
+      "maxPassesPerFrame": 4,
+      "nodes": [
+        {
+          "id": "plate",
+          "entry": "gen-quantum-liquid-gold-cymatic-vortex-plate",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "dataA"
+          ],
+          "repeat": 3
+        },
+        {
+          "id": "render",
+          "entry": "gen-quantum-liquid-gold-cymatic-vortex",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "color"
+          ]
         }
       ]
     }
