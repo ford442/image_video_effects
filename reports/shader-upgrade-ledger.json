@@ -13095,7 +13095,7 @@
       ]
     },
     "gen-quantum-fluorescent-aether-moth-swarm": {
-      "hash": "b412cb95da334a21",
+      "hash": "2c78ca3b0276fd7b",
       "history": [
         {
           "event": "upgraded",
@@ -13104,6 +13104,14 @@
           "prev_hash": "b5a01cfcf749b8c6",
           "commit": "85a82d6d",
           "note": "2026-10-19 bio-cosmic-eight (claude) — docs/agents/swarm-outputs/claude-2026-10-19-bio-cosmic-eight/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:55:33.976Z",
+          "hash": "2c78ca3b0276fd7b",
+          "prev_hash": "b412cb95da334a21",
+          "commit": "f969c5d3f",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-quantum-fluorescent-aether-moth-swarm.md"
         }
       ]
     },
