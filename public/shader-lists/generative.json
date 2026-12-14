@@ -2955,7 +2955,7 @@
     "name": "Astral Plasma Accretion Forge",
     "category": "generative",
     "url": "/shaders/gen-astral-plasma-accretion-forge.wgsl",
-    "description": "A noisy, Keplerian-twisted accretion disk of blackbody plasma with pole flares around a small black horizon. Upgrade: cool midplane dust lanes absorb the plasma behind them (Core Density sets extinction, Core Temp sets the dust sublimation radius); Keplerian differential rotation (Omega ~ r^-1.5) shears plasma and dust into trailing spiral lanes; gravitational redshift cools and dims the inner rim toward the well. Drag to orbit; bass/mids raise the pole flares. The view is centred on the hole; photon paths bend in the march, so the far side of the disk lenses around a black shadow bounded by the photon ring, and trailing filaments of gas plunge from the inner rim toward the horizon. Heated gas now cools as it orbits: knots leave short reddening tails read from the previous frame along the Keplerian orbit, and a compact hot spot circles just inside the stable disk, breathing on a slow quasi-period.",
+    "description": "A noisy, Keplerian-twisted accretion disk of blackbody plasma with pole flares around a small black horizon. Upgrade: cool midplane dust lanes absorb the plasma behind them (Core Density sets extinction, Core Temp sets the dust sublimation radius); Keplerian differential rotation (Omega ~ r^-1.5) shears plasma and dust into trailing spiral lanes; gravitational redshift cools and dims the inner rim toward the well. Drag to orbit; bass/mids raise the pole flares. The view is centred on the hole; photon paths bend in the march, so the far side of the disk lenses around a black shadow bounded by the photon ring, and trailing filaments of gas plunge from the inner rim toward the horizon. The inner disk runs brighter where it has shed angular momentum, and a thin ring marks where that gas circularizes. Heated gas now cools as it orbits: knots leave short reddening tails read from the previous frame along the Keplerian orbit, and a compact hot spot circles just inside the stable disk, breathing on a slow quasi-period.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -3808,7 +3808,7 @@
       "audio-reactive",
       "collapse"
     ],
-    "description": "A colossal liquid-metal monolith whose surface forms readable magnetic glyphs under strong bass, then collapses into chaotic auroral breakup on treble. Mouse drag rotates an external magnetic field that sculpts the ferrofluid in real time. The aurora clings to the spiked surface as a sheath, co-winds with the Magnetic Twist and gathers at the mouse pole, and spike crests throw an aurora-tinted corona. A stable red arc sits at one latitude, and black-aurora lanes cut through the curtains. The liquid metal mirrors the curtains, and dipole field lines comb glyph loops across its face, cut deeper by bass. Droplets pinched off the metal ride the pole's dipole loops with trailing satellites, and capillary ripples spread across the surface where each one tears off and splashes back. Burned-in curtain light lingers as an oxygen-red afterglow, and diffuse patches in the curtains pulse slowly on and off.",
+    "description": "A colossal liquid-metal monolith whose surface forms readable magnetic glyphs under strong bass, then collapses into chaotic auroral breakup on treble. Mouse drag rotates an external magnetic field that sculpts the ferrofluid in real time. The aurora clings to the spiked surface as a sheath, co-winds with the Magnetic Twist and gathers at the mouse pole, and spike crests throw an aurora-tinted corona. A stable red arc sits at one latitude, and black-aurora lanes cut through the curtains. The liquid metal mirrors the curtains, and dipole field lines comb glyph loops across its face, cut deeper by bass. Droplets pinched off the metal ride the pole's dipole loops with trailing satellites, and capillary ripples spread across the surface where each one tears off and splashes back. Burned-in curtain light lingers as an oxygen-red afterglow, and diffuse patches in the curtains pulse slowly on and off. Thin rays follow the magnetic field lines through the curtain, the aurora clinging to the pillar lights the chrome, and a click launches an onset surge, a folded bright front that races through the curtain.",
     "workgroup_size": [
       16,
       16,
@@ -4684,7 +4684,7 @@
         "step": 0.05
       }
     ],
-    "description": "A hyper-organic, pulsing network of luminous fungal threads that weave and branch through a dense, volumetric void, reacting dynamically to bass and treble frequencies. One line in five is a thick dark rhizomorph cord with a wet rind; the fine hyphae carry a steady green foxfire glow (Glow Intensity) that fills the shadow side, breathing slowly hypha by hypha. Subsurface Scattering wraps light past the terminator, and a held pointer pulls the lattice at its own screen position at any uptime. A hypha the treble pulse has just lit keeps a fading teal luciferin afterglow as the camera flies on, and faint spores drift in the void.",
+    "description": "A hyper-organic, pulsing network of luminous fungal threads that weave and branch through a dense, volumetric void, reacting dynamically to bass and treble frequencies. One line in five is a thick dark rhizomorph cord with a wet rind; the fine hyphae carry a steady green foxfire glow (Glow Intensity) that fills the shadow side, breathing slowly hypha by hypha. Subsurface Scattering wraps light past the terminator, and a held pointer pulls the lattice at its own screen position at any uptime. A hypha the treble pulse has just lit keeps a fading teal luciferin afterglow as the camera flies on, and faint spores drift in the void. Amber carbon and cyan phosphorus cargo run opposite ways along the hyphae, a pressure wave rolls through the network and flares the junction hubs, and a click drops nutrient bait that flushes the hyphae gold and turns the flow toward it.",
     "features": [
       "audio-reactive",
       "mouse-driven",
@@ -9705,7 +9705,7 @@
       "cymatics",
       "glass"
     ],
-    "description": "A mesmerizing, infinite hollow geode formed of shimmering, iridescent void-glass that continuously fractures and reforms based on rhythmic cymatic frequencies. After a bass hit the geode keeps ringing: the cymatic relief and its nodal lines ring down over a moment instead of snapping flat, and thin agate bands line the glass.",
+    "description": "A mesmerizing, infinite hollow geode formed of shimmering, iridescent void-glass that continuously fractures and reforms based on rhythmic cymatic frequencies. Higher plate modes sit under the fundamental and draw amber nodal lines of their own. After a bass hit the geode keeps ringing: the cymatic relief and its nodal lines ring down over a moment instead of snapping flat, and thin agate bands line the glass.",
     "params": [
       {
         "id": "speed",
@@ -15910,6 +15910,68 @@
     ]
   },
   {
+    "id": "gen-hoarfrost-dla",
+    "name": "Hoarfrost DLA",
+    "url": "shaders/gen-hoarfrost-dla.wgsl",
+    "description": "Hoarfrost furs the edges of the picture. Short silver ice needles nucleate on its outlines and grow outward a pixel at a time, leaning into the wind, with the odd side spur, so edges grow a bristling band of rime while the picture itself stays sharp. Unlike Frost Fern DLA, there is no window pane and no long fronds. Needle Length sets how far each needle reaches, Wind turns the direction they lean, and Edge Threshold sets how strong an edge must be to rime. Hold the mouse down to breathe the frost away; click to throw a gust of new needles. Bass speeds growth and treble makes the tips glint. With no picture bound, a twig, a fence wire and a seed head frost over against a blue winter night.",
+    "tags": [
+      "christmas",
+      "frost",
+      "hoarfrost",
+      "rime",
+      "ice",
+      "needles",
+      "aggregation",
+      "hybrid",
+      "generative"
+    ],
+    "features": [
+      "mouse-driven",
+      "audio-reactive",
+      "temporal",
+      "upgraded-rgba"
+    ],
+    "params": [
+      {
+        "id": "growth",
+        "name": "Growth",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "needleLength",
+        "name": "Needle Length",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "wind",
+        "name": "Wind",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "edgeThreshold",
+        "name": "Edge Threshold",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ],
+    "category": "generative"
+  },
+  {
     "name": "Holographic Bismuth-Core Reactor",
     "category": "generative",
     "tags": [
@@ -17547,7 +17609,7 @@
       "branching",
       "audio-reactive"
     ],
-    "description": "Hexagonal ice branches advance through luminous frost fronts, pointer-seeded nucleation, Fresnel-like rims, and click-launched fracture waves, with basal-facet stepped hopper terraces and cross-polarized birefringence interference tints.",
+    "description": "Hexagonal ice branches advance through luminous frost fronts, pointer-seeded nucleation, Fresnel-like rims, and click-launched fracture waves, with basal-facet stepped hopper terraces and cross-polarized birefringence interference tints. Plates hold a Tyndall cavity and a basal growth spiral.",
     "workgroup_size": [
       16,
       16,
@@ -18913,7 +18975,7 @@
       "audio-reactive",
       "storm"
     ],
-    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo. Wind strips spindrift off the flake edges and blows it downwind in glittering plumes, and each flake flashes as its flutter swings its plate through the mirror angle.",
+    "description": "Recursive Koch snowflakes with self-similar offspring and 22° ice halos tumbling through a storm sky of parallax snowfall, rime-feathered bodies and bass-driven thundersnow flashes. Each flake carries an engraved true Koch curve that gains generations with Recursion Depth, and sun dogs flare on both sides of its halo. Wind strips spindrift off the flake edges and blows it downwind in glittering plumes, and each flake flashes as its flutter swings its plate through the mirror angle. Thin-film interference colours slide across each plate as it rocks, wind-blown streaks race across the sky, and a click calls a forked lightning strike down from the cloud deck.",
     "workgroup_size": [
       16,
       16,
@@ -21282,7 +21344,7 @@
       "audio",
       "music"
     ],
-    "description": "A raymarched metallic ferrofluid mass with density-driven volume and spikes, sprung orbit control, audio-excited iridescence, click magnetic shells, temporal polish, and real hit depth. Above the critical field the hex peaks bifurcate, and magnetite chains streak along the applied field.",
+    "description": "A raymarched metallic ferrofluid mass with density-driven volume and spikes, sprung orbit control, audio-excited iridescence, click magnetic shells, temporal polish, and real hit depth. Above the critical field the hex peaks bifurcate, and magnetite chains streak along the applied field. Magnetic stress pulls the surface across the field and pinches a bright neck around each spike.",
     "workgroup_size": [
       16,
       16,
@@ -23084,7 +23146,7 @@
       "winter",
       "audio-reactive"
     ],
-    "description": "Chromatic snow particles descend in luminous streaks with high-frequency treble twinkle.",
+    "description": "Chromatic snow particles descend in luminous streaks with high-frequency treble twinkle. Mid-habit flakes are short columns, and a neon beam flares whatever crosses it.",
     "workgroup_size": [
       16,
       16,
@@ -24049,6 +24111,79 @@
       "fast-motion",
       "depth-aware",
       "upgraded-rgba"
+    ]
+  },
+  {
+    "id": "gen-oil-slick-lake-dancers",
+    "name": "Oil-Slick Lake Dancers",
+    "url": "shaders/gen-oil-slick-lake-dancers.wgsl",
+    "description": "A dusk lake covered in drifting patches of oil, each showing the banded rainbow of a thin film. On the far bank, black against the afterglow, a line of women dance: hips swaying, skirts flaring, arms waving overhead, and their reflections stretch down into the slick and break up on the swell. Slick sets how much of the lake is oil and how strong its rainbow is; Dancers goes from two to seven; Dance goes from a gentle sway to arms overhead and twirling skirts; Waves sets the swell. Hold the pointer on the water to swirl the oil, and click to drop a stone that sends rings through the slick. Bass rolls the film colours and lifts the swell, mids push the dancers' steps, treble twinkles the stars and glints the water.",
+    "category": "generative",
+    "tags": [
+      "oil-slick",
+      "thin-film",
+      "iridescent",
+      "rainbow",
+      "lake",
+      "reflection",
+      "silhouette",
+      "dance",
+      "dusk",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "slick",
+        "name": "Slick",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "dancers",
+        "name": "Dancers",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "dance",
+        "name": "Dance",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "waves",
+        "name": "Waves",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -30650,7 +30785,7 @@
       "abstract",
       "atmospheric"
     ],
-    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction, with a cyan rim where the gas meets the dust. Some proto-stars are flare stars that brighten in quick bursts, and the gas they ionize lingers in a crimson Hα recombination glow after each flare.",
+    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction and redden as the blue dies first, with a pale blue scattering glow inside the cloud and a cyan rim where the gas meets the dust. Some proto-stars are flare stars that brighten in quick bursts, and the gas they ionize lingers in a crimson Hα recombination glow after each flare.",
     "workgroup_size": [
       16,
       16,
@@ -32575,6 +32710,78 @@
       {
         "id": "starDensity",
         "name": "Star Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-tree-box-houses",
+    "name": "Tree Box Houses",
+    "url": "shaders/gen-tree-box-houses.wgsl",
+    "description": "A wall of wooden shadow boxes at night, each one a tiny diorama: a painted night sky on the back, a floor of grass or snow, a tree, and a little house with warm windows, either at the foot of the tree or built up in its branches with a ladder. You look into the boxes from where the pointer is, so the inner walls and floor shift as you move and the tree and house stand out from the back. Boxes goes from two across to six; Lights brings up the windows, fairy lights in the trees and string lights on the frames; Season walks from blossom through summer fireflies and autumn leaves to snow; Depth goes from shallow trays to deep cubbies. Click a box to light its house up, puff the chimney and shake the tree. Bass sways the trees, mids flicker the hearths, treble twinkles the fairy lights.",
+    "category": "generative",
+    "tags": [
+      "diorama",
+      "shadow-box",
+      "treehouse",
+      "house",
+      "tree",
+      "seasons",
+      "snow",
+      "christmas",
+      "cozy",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "boxes",
+        "name": "Boxes",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "lights",
+        "name": "Lights",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "season",
+        "name": "Season",
+        "default": 0.9,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "depth",
+        "name": "Depth",
         "default": 0.5,
         "min": 0,
         "max": 1,
