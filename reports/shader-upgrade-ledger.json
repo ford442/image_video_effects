@@ -6620,7 +6620,7 @@
       ]
     },
     "gen-abyssal-leviathan-scales": {
-      "hash": "de6fa1b3b537d339",
+      "hash": "79d4df3399ade7ed",
       "history": [
         {
           "event": "upgraded",
@@ -6629,6 +6629,14 @@
           "prev_hash": "e41bee0d8d313dea",
           "commit": "7f56ef87",
           "note": null
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:43:05.276Z",
+          "hash": "79d4df3399ade7ed",
+          "prev_hash": "de6fa1b3b537d339",
+          "commit": "bb54691",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-leviathan-scales.md"
         }
       ]
     },
