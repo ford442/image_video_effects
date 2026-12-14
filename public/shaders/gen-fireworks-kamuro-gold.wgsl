@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
-//  Upgraded: 2026-11-01
-//  Ideas: independent twinkle per glitter; hang plateau then resume fall; dross fission satellites at twinkle peaks; charcoal cooling after the plateau; cloud sag; fine-mesh hang
+//  Upgraded: 2026-11-01, 2026-12-14
+//  Ideas: independent twinkle per glitter; hang plateau then resume fall; dross fission satellites at twinkle peaks; charcoal cooling after the plateau; cloud sag; fine-mesh hang; willow threads under the cloud; tumbling leaf flash
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -134,6 +134,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       col += vec3<f32>(1.0, 0.78, 0.35) * haze * (0.12 + density*0.06 + mids*0.05);
       heat += haze * 0.12;
 
+      // ── Willow threads: a few long strands, slower than the glitter.
+      for (var w: i32 = 0; w < 8; w = w + 1) {
+        let ws = hash1(si * 11.0 + f32(w) * 2.2);
+        let threadAge = max(0.0, bAge - hang * 0.35);
+        let threadTip = center + vec2<f32>((ws - 0.5) * 0.22 * energy, -0.03 - fallSpd * threadAge * threadAge * 0.2);
+        let threadMid = mix(center, threadTip, 0.55);
+        let threadGlow = softGlow(uv, threadMid, 0.005, fade * energy * 0.7) + softGlow(uv, threadTip, 0.004, fade * energy * 0.55);
+        col += goldCol(goldMix, ws, audioTemp) * threadGlow;
+        heat += threadGlow * 0.12;
+      }
+
       let plateauEnd = hang * 1.15 + 0.55 + hang * 0.35;
       let n = i32(50.0 + density*80.0 + bass*20.0);
       for (var j: i32 = 0; j < n; j = j + 1) {
@@ -156,6 +167,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let tw = pow(max(0.5 + 0.5 * sin(bAge * mix(7.0, 18.0, js) + js * 17.3), 0.0), 8.0);
         let glitterCol = mix(goldCol(goldMix, js, audioTemp), vec3<f32>(0.85, 0.26, 0.05), charcoalCool);
         col += glitterCol * g * (0.28 + 0.72 * tw) * (0.8 + treble*0.5);
+        // ── Leaf flash: a narrow tumble spike, sharper than the twinkle.
+        let leaf = pow(clamp(sin(bAge * (1.8 + js * 2.0) + js * 9.0), 0.0, 1.0), 28.0);
+        col += vec3<f32>(1.0, 0.95, 0.75) * g * leaf * (1.0 - charcoalCool) * 0.55;
         // white-hot HDR spark core: quadratic falloff pushes brights >1.0
         col += vec3<f32>(1.0, 0.96, 0.82) * g * g * 0.9 * (1.0 - charcoalCool);
         heat += g * 0.3;

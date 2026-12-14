@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: circumferential petal burn wave; split-tip florets
+//  Upgraded: 2026-10-27, 2026-12-14
+//  Ideas: circumferential petal burn wave; split-tip florets; pistil anthers; petal sheath
 //  Retained: pistil heart; spherical latitudes; petal barbs; color break
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
@@ -190,7 +190,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
           let barbOff = abs(dot(uv - sp, vec2<f32>(-vDir.y, vDir.x)));
           let barb = exp(-abs(barbOff - 0.012) * 160.0) * exp(-abs(dot(uv - sp, vDir)) * 36.0) * smoothstep(0.4, 0.75, ringT);
           col += sparkCol * barb * lifeFade * 0.5;
+          // Petal sheath — a short tube just behind the spark, shorter than the forward streak.
+          let behind = dot(uv - sp, vDir);
+          let sheath = exp(-abs(dot(uv - sp, vec2<f32>(-vDir.y, vDir.x))) * 70.0)
+            * exp(-abs(behind + 0.028) * 48.0)
+            * smoothstep(0.48, 0.72, ringT) * lifeFade * 0.4;
+          col += sparkCol * sheath * energy;
         }
+      }
+
+      // Pistil anthers — a few gold sparks inside the innermost latitude, not the slow inner ring.
+      for (var an = 0; an < 6; an = an + 1) {
+        let anf = f32(an);
+        let aang = seed * TAU + anf * TAU / 6.0;
+        let arad = 0.034 * energy * (0.75 + hash1(si * 9.3 + anf) * 0.4);
+        let apos = center + vec2<f32>(cos(aang) * arad, sin(aang) * arad * 0.62);
+        let antherLife = fade * exp(-burstAge * 0.22);
+        col += vec3<f32>(1.0, 0.74, 0.18) * softGlow(uv, apos, 0.006, antherLife * energy * (0.9 + bass * 0.2));
       }
 
       // Secondary crackle on outer ring (treble)
@@ -238,7 +254,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
           col += petalColor * mg;
           col += mix(petalColor, vec3<f32>(1.0, 0.55, 0.18), 0.4)
             * splitFloret(uv, mpos, mvel, mRingT, layerAge) * mFade * mEnergy * 0.75;
+          let mvDir = normalize(mvel + vec2<f32>(0.001, 0.0));
+          let mBehind = dot(uv - mpos, mvDir);
+          let mSheath = exp(-abs(dot(uv - mpos, vec2<f32>(-mvDir.y, mvDir.x))) * 70.0)
+            * exp(-abs(mBehind + 0.028) * 48.0)
+            * smoothstep(0.48, 0.72, mRingT) * mFade * 0.34;
+          col += petalColor * mSheath * mEnergy;
         }
+      }
+      for (var an = 0; an < 6; an = an + 1) {
+        let anf = f32(an);
+        let aang = anf * TAU / 6.0;
+        let arad = 0.03 * mEnergy;
+        let apos = mCenter + vec2<f32>(cos(aang) * arad, sin(aang) * arad * 0.62);
+        col += vec3<f32>(1.0, 0.74, 0.18) * softGlow(uv, apos, 0.006, mFade * mEnergy * 0.7);
       }
     }
   }

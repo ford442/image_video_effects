@@ -13840,7 +13840,7 @@
       ]
     },
     "gen-stable-fluids-jos-stam": {
-      "hash": "3ae3dd76d82b7445",
+      "hash": "fb8f27a41288d184",
       "history": [
         {
           "event": "upgraded",
@@ -13857,6 +13857,14 @@
           "prev_hash": "3268066e58182c78",
           "commit": "8e59ee8c",
           "note": "2026-10-18 cursor batch-05 — docs/agents/swarm-outputs/cursor-2026-10-18-batch-05/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T12:32:07.588Z",
+          "hash": "fb8f27a41288d184",
+          "prev_hash": "3ae3dd76d82b7445",
+          "commit": "b38df1aa5",
+          "note": "2026-12-14 fluid-smoke multipass re-upgrade (opus) — advect -> Jacobi x12 -> project; vortex-sign tint, pressure relief; rescues: white-noise curl, pointer/ripple y, off-canvas stir"
         }
       ]
     },
