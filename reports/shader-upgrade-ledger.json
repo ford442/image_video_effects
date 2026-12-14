@@ -7497,7 +7497,7 @@
       ]
     },
     "gen-buddhabrot-aura": {
-      "hash": "555564ca0846443f",
+      "hash": "71cd5a45e7cb3616",
       "history": [
         {
           "event": "upgraded",
@@ -7514,6 +7514,14 @@
           "prev_hash": "34b0e56b8e864efc",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:08:39.409Z",
+          "hash": "71cd5a45e7cb3616",
+          "prev_hash": "555564ca0846443f",
+          "commit": "f7c37f41b",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-buddhabrot-aura.md"
         }
       ]
     },
