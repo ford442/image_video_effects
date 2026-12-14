@@ -28596,7 +28596,7 @@
       ]
     },
     "gen-bioluminescent-mycelial-nexus": {
-      "hash": "9f5e2c766181d1b6",
+      "hash": "e14ace3783eb5519",
       "history": [
         {
           "event": "upgraded",
@@ -28620,6 +28620,14 @@
           "prev_hash": "07a930569ab0f7d0",
           "commit": "26bed4f",
           "note": "2026-12-07 opus/cload-sweep-5 — dataTextureC read sweep chunk 5 (20 files) — agents/swarm-outputs/cload-sweep/chunk-5/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-13T14:32:47.522Z",
+          "hash": "e14ace3783eb5519",
+          "prev_hash": "9f5e2c766181d1b6",
+          "commit": "8a706ff52",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-bioluminescent-mycelial-nexus.md"
         }
       ]
     },
