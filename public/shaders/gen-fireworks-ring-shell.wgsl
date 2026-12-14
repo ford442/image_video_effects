@@ -1,6 +1,6 @@
 // Ring Shell — circular halo/donut burst fireworks
-// Upgraded: 2026-10-25
-// Ideas: Saturn tilt (inclined ellipse); empty core (no inner jewels); per-shell roll of the ring axis; far-side dimming of the back half; Cassini division; ring spokes
+// Upgraded: 2026-10-25, 2026-12-14
+// Ideas: Saturn tilt (inclined ellipse); empty core (no inner jewels); per-shell roll of the ring axis; far-side dimming of the back half; Cassini division; ring spokes; shepherd moons; inner ghost ring
 // A packing: ACES display RGBA
 #include "_prelude.wgsl"
 
@@ -79,8 +79,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let si = f32(s);
     let seed = hash1(si*31.0 + 2.0);
     let cycle = 2.0 * (0.85 + seed * 0.35);
-    let birth = floor((time*(0.7 + bass*0.15) + seed*1.5) / cycle) * cycle - seed*1.5;
-    let age = time - birth;
+    // Repeat the opening 15s so the burn cannot walk past 6.5s and stay dark.
+    // Bass shifts the launch phase; it does not scale the clock.
+    let showTime = fract(time / 15.0) * 15.0;
+    let birth = floor((showTime * 0.7 + bass * 0.9 + seed * 1.5) / cycle) * cycle - seed * 1.5;
+    let age = showTime - birth;
     if (age < 0.0 || age > 6.5) { continue; }
 
     let bx = (seed - 0.5) * 1.6;
@@ -118,13 +121,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let ringRoll = (hash1(si*13.0 + 5.0) - 0.5) * 1.5;
       let rollC = cos(ringRoll);
       let rollS = sin(ringRoll);
+      let tilt = 0.48;
       let n = i32(40.0 + count * 50.0);
       for (var j: i32 = 0; j < n; j = j + 1) {
         let jf = f32(j);
         let js = hash1(si*67.0 + jf*3.1);
         let ang = jf / f32(n) * TAU + (js - 0.5)*thick*3.0;
         // Saturn tilt: ring is an inclined ellipse, not a face-on circle.
-        let tilt = 0.48;
         let flat = vec2<f32>(cos(ang), sin(ang) * tilt);
         let radial = vec2<f32>(flat.x * rollC - flat.y * rollS, flat.x * rollS + flat.y * rollC);
         // ── Idea: Cassini division — Thickness opens a dark gap between two ringlets ──
@@ -156,6 +159,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         col += palette(js + colorC + 0.66) * halo;
         heat += halo * 0.15;
       }
+
+      // Shepherd moons — two brighter sparks just outside the outer ringlet.
+      for (var moon = 0; moon < 2; moon = moon + 1) {
+        let moonf = f32(moon);
+        let moonAng = hash1(si * 19.0 + moonf * 4.7) * TAU;
+        let moonFlat = vec2<f32>(cos(moonAng), sin(moonAng) * tilt);
+        let moonRad = vec2<f32>(
+          moonFlat.x * rollC - moonFlat.y * rollS,
+          moonFlat.x * rollS + moonFlat.y * rollC);
+        let moonPos = center + moonRad * expand * (1.0 + thick * 1.7) * 1.06;
+        let moonGlow = hexBokeh(uv, moonPos, 0.012, fade * energy * 1.7);
+        col += vec3<f32>(1.0, 0.95, 0.78) * moonGlow;
+        heat += moonGlow * 0.35;
+      }
+
+      // Inner ghost ring — a dim ellipse inside the inner ringlet, not a third spark loop.
+      let rel = uv - center;
+      let unrolled = vec2<f32>(rel.x * rollC + rel.y * rollS, -rel.x * rollS + rel.y * rollC);
+      let plane = vec2<f32>(unrolled.x, unrolled.y / tilt);
+      let ghostR = expand * (1.0 - thick * 1.7) * 0.78;
+      let ghostBand = exp(-abs(length(plane) - ghostR) * 42.0);
+      col += palette(colorC + si * 0.13 + 0.08) * ghostBand * fade * energy * 0.26;
+      heat += ghostBand * fade * 0.05;
     }
   }
 
