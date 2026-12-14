@@ -8796,7 +8796,7 @@
       ]
     },
     "gen-dla-copper-deposition": {
-      "hash": "1d9efa2cfd723022",
+      "hash": "767980da088b9781",
       "history": [
         {
           "event": "upgraded",
@@ -8813,6 +8813,14 @@
           "prev_hash": "5c5b218f052fc98a",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:51:09.719Z",
+          "hash": "767980da088b9781",
+          "prev_hash": "1d9efa2cfd723022",
+          "commit": "ff15975c7",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): cupric-blue electrolyte; hydrogen bubbles; rescues sentinel, noise2d seams, atan2 seam, hash, pointer y flip, depth uv"
         }
       ]
     },
