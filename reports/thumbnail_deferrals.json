@@ -160,6 +160,13 @@
       "failure_note": "New shader requires GPU capture for thumbnail"
     },
     {
+      "id": "gen-oil-slick-lake-dancers",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
       "id": "gen-orb",
       "added_by": "thumbnail-campaign",
       "deferred_at": "2026-09-26",

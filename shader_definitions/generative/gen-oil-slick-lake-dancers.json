@@ -1,0 +1,37 @@
+{
+  "id": "gen-oil-slick-lake-dancers",
+  "name": "Oil-Slick Lake Dancers",
+  "url": "shaders/gen-oil-slick-lake-dancers.wgsl",
+  "description": "A dusk lake covered in drifting patches of oil, each showing the banded rainbow of a thin film. On the far bank, black against the afterglow, a line of women dance: hips swaying, skirts flaring, arms waving overhead, and their reflections stretch down into the slick and break up on the swell. Slick sets how much of the lake is oil and how strong its rainbow is; Dancers goes from two to seven; Dance goes from a gentle sway to arms overhead and twirling skirts; Waves sets the swell. Hold the pointer on the water to swirl the oil, and click to drop a stone that sends rings through the slick. Bass rolls the film colours and lifts the swell, mids push the dancers' steps, treble twinkles the stars and glints the water.",
+  "category": "generative",
+  "tags": [
+    "oil-slick",
+    "thin-film",
+    "iridescent",
+    "rainbow",
+    "lake",
+    "reflection",
+    "silhouette",
+    "dance",
+    "dusk",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "slick", "name": "Slick", "default": 0.7, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "dancers", "name": "Dancers", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "dance", "name": "Dance", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "waves", "name": "Waves", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
