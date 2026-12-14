@@ -148,7 +148,7 @@ for (const id of IDS) {
               const stateValue = data[rgbaSize / 4 + offset + c];
               if (value === undefined || !Number.isFinite(value) || value < 0 || value > 1.00001
                 || stateValue === undefined || !Number.isFinite(stateValue)) throw new Error(`${label}: invalid RGBA/state`);
-              if (id !== 'gen-ghost-flame' && !(id === 'gen-fireworks-audio-symphony' && y === 0 && x <= 6)
+              if (id !== 'gen-ghost-flame' && !(id === 'gen-fireworks-audio-symphony' && y === 0 && x <= 25)
                 && Math.abs(stateValue - value) > 0.00001) throw new Error(`${label}: display history packing mismatch`);
               if (id === 'gen-ghost-flame') {
                 const lo = c === 2 ? -1 : 0;

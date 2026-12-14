@@ -4,10 +4,14 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: sector color handoff; falling silver fan fringe
+//  Upgraded: 2026-10-27, 2026-12-14
+//  Ideas: sector color handoff; falling silver fan fringe; fan frame (the two guard ribs are drawn as gold sticks from the hub, on a gold rivet); ignition front (each ray flares white-hot as the unfolding sweep lights it); pendant tassel (a gold cord hangs from the hub and sways beneath the open fan)
 //  Retained: peacock eyes; two-row palmette; unfolding sweep; gold guard ribs
-//  A packing: ACES display RGBA
+//  A packing: HDR afterglow history (linear light, not tone-mapped); ACES on writeTexture only
+//  Rescue (2026-12-14): (1) the tone-mapped colour was stored in A and mixed back through C, then tone-mapped again: the iteration has a stable fixed point near
+//       0.5, so any lit pixel froze there and never faded (with the light off after 3 s, 38 % of pixels were still above 0.1 five seconds later); the afterglow is now
+//       kept as HDR light and the sky is added on top, so the camera term no longer ghosts.
+//       (2) the held pointer's fan was mirrored in y (pointer y is top-down, shader rows are bottom-up).
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 
@@ -96,7 +100,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sampleUV = (vec2<f32>(pixel) + 0.5) / res;
   let time = u.config.x;
   // zoom_config.yz is 0-1 canvas uv (y=0 top) — map into centered aspect space
-  let mouseUV = (u.zoom_config.yz - vec2<f32>(0.5)) * res / min(res.x, res.y);
+  let mouseUV = vec2<f32>(u.zoom_config.y - 0.5, 0.5 - u.zoom_config.z) * res / min(res.x, res.y); // pointer y is top-down, shader rows are bottom-up
 
   // ---- parameters & audio ----
   let bass = plasmaBuffer[0].x;
@@ -115,6 +119,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var col = vec3<f32>(0.01, 0.008, 0.024);
   col += starField(uv, time);
   col += camera.rgb * camera.a * 0.04;
+  let sky = col; // the base sky; everything added after it is firework light
 
   var heat: f32 = 0.0;  // accumulated spark energy -> generated depth
 
@@ -148,6 +153,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let halfFan = fanAngle * (0.5 + mids * 0.3);
       let wind = shellWind(center, time, seed);
       let windGain = 0.10 + mids * 0.06;
+
+      // Idea 5 (cont.): the rivet the sticks turn on
+      col += vec3<f32>(1.0, 0.8, 0.38) * softGlow(uv, center, 0.011, exp(-bAge * 0.6) * fade * energy * 1.3);
+      // Idea 7: pendant tassel — a gold cord of beads hangs from the hub once the fan is open, sways at a constant rate, and ends in a splayed tuft
+      let tlen = 0.22 * smoothstep(0.3, 1.6, bAge);
+      for (var tk: i32 = 0; tk < 6; tk = tk + 1) {
+        let tkf = f32(tk) / 5.0;
+        let tsway = sin(time * 1.7 + seed * 6.0 + tkf * 2.4) * 0.012 * tkf;
+        let tpos = center + vec2<f32>(tsway, -0.02 - tlen * tkf);
+        col += vec3<f32>(1.0, 0.78, 0.34) * softGlow(uv, tpos, 0.007 - 0.002 * tkf, fade * energy * (1.5 - 0.6 * tkf) * smoothstep(0.3, 1.0, bAge));
+      }
+      for (var tf: i32 = -1; tf <= 1; tf = tf + 1) {
+        let tuft = center + vec2<f32>(sin(time * 1.7 + seed * 6.0 + 2.4) * 0.012 + f32(tf) * 0.012, -0.02 - tlen - 0.018);
+        col += vec3<f32>(1.0, 0.7, 0.28) * softGlow(uv, tuft, 0.0045, fade * energy * 1.0 * smoothstep(0.5, 1.4, bAge));
+      }
 
       // core flash
       let flash = exp(-bAge * 10.0) * energy * hexBokeh(uv, center, 0.065, 1.5);
@@ -187,6 +207,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             col += ribCol * ribGlow;
             heat += ribGlow * 0.3;
           }
+          // ── Idea 5: fan frame — the guard rib is also a stick: a gold line from the hub to the spark, fading as the fan opens out
+          let stick = sp - center;
+          let toPx = uv - center;
+          let hRaw = dot(toPx, stick) / max(dot(stick, stick), 1e-5);
+          let hh = clamp(hRaw, 0.0, 0.85);
+          let dStick = length(toPx - stick * hh);
+          col += ribCol * exp(-dStick * 110.0) * (0.35 + 0.65 * hh) * (1.0 - smoothstep(0.55, 0.85, hRaw)) * smoothstep(0.0, 0.25, rAge) * exp(-rAge * 0.65) * fade * energy * 0.9;
         }
 
         // main spark
@@ -194,6 +221,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let sc = fanColor(h, fanT, rAge) * (0.85 + treble * 0.25);
         let glow = softGlow(uv, sp, 0.005 + js * 0.004, fade * energy * (0.85 + treble * 0.4));
         col += sc * glow;
+        // Idea 6: ignition front — a ray flares white-hot the moment the unfolding sweep lights it, so a bright front runs edge to edge
+        if (rAge < 0.7) {
+          col += vec3<f32>(1.0, 0.95, 0.85) * softGlow(uv, sp, 0.009, fade * energy * 2.6 * exp(-rAge * 8.0));
+        }
         heat += glow * 0.35;
         let fringe = silverFringe(uv, sp, rAge, js) * fade * energy * (0.4 + treble * 0.2);
         col += vec3<f32>(0.82, 0.9, 1.0) * fringe;
@@ -246,13 +277,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   // ---- temporal blend & tone map ----
-  col = mix(prev * 0.92, col, 0.32);
-  col = acesToneMap(col * 1.1);
+  // Rescue (2026-12-14): A keeps the firework light as linear HDR (decaying by 0.92 per frame), and the sky is added on top.
+  let light = max(col - sky, vec3<f32>(0.0));
+  let hist = clamp(max(light * 0.6, prev * 0.92), vec3<f32>(0.0), vec3<f32>(8.0));
+  col = acesToneMap((sky + hist) * 1.1);
 
   let alpha = clamp(length(col) * 1.2 + 0.1, 0.12, 0.96);
   // generated depth: bright burst cores are near, empty sky is far
   let depth = clamp(1.0 - exp(-heat * 1.5), 0.0, 1.0) * 0.85;
-  textureStore(dataTextureA, pixel, vec4<f32>(col, alpha));
+  textureStore(dataTextureA, pixel, vec4<f32>(hist, alpha));
   textureStore(writeTexture, pixel, vec4<f32>(col, alpha));
   textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
