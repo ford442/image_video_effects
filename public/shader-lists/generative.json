@@ -33198,7 +33198,7 @@
       "simulation",
       "audio-reactive"
     ],
-    "description": "Verlet integration cloth simulation with wind forces, silk/fabric shading, anisotropic specular highlights, and audio-reactive gusts.",
+    "description": "A real Verlet cloth: 48x48 particles joined by structural, shear and bend links, hung from curtain rings so it scallops between them and billows in 3D under a gust front that sweeps across it. Bass sends a gust wave rolling up from the hem. Hold the pointer to grab the fabric; drag hard to tear it, and torn threads re-knit once their ends meet again. Silk shading with thread-tension sheen and fold occlusion.",
     "workgroup_size": [
       16,
       16,
@@ -33209,10 +33209,52 @@
     "updated": true,
     "id": "gen-verlet-cloth-wind",
     "url": "shaders/gen-verlet-cloth-wind.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 12,
+        "nodes": [
+          {
+            "id": "integrate",
+            "entry": "gen-verlet-cloth-wind-integrate",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ]
+          },
+          {
+            "id": "constrain",
+            "entry": "gen-verlet-cloth-wind-constrain",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 10
+          },
+          {
+            "id": "render",
+            "entry": "gen-verlet-cloth-wind",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color",
+              "dataA"
+            ]
+          }
+        ]
+      }
+    },
     "features": [
       "audio-reactive",
       "mouse-driven",
-      "upgraded-rgba"
+      "upgraded-rgba",
+      "multi-pass",
+      "graph-runner",
+      "simulation"
     ],
     "params": [
       {
