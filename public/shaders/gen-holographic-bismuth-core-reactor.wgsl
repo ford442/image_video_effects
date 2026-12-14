@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: hopper-step terrace edge diffraction glints; multi-order oxide thin-film interference; magnetic containment field flux lines; control-rod bank whose insertion throttles the plasma bloom; fold-seam fuel channels glowing along the KIFS mirror planes; KIFS fold-generation terrace oxide stepping & 4-tap cavity AO (§12.2E Fold count as material); Cherenkov phase-cone radiation & control-rod coolant wake rings (§12.2F Fresnel–Schlick / Henyey–Greenstein)
+//  Upgraded: 2026-12-14
+//  Ideas: hopper-step terrace edge diffraction glints; multi-order oxide thin-film interference; magnetic containment field flux lines; control-rod bank whose insertion throttles the plasma bloom; fold-seam fuel channels glowing along the KIFS mirror planes; KIFS fold-generation terrace oxide stepping & 4-tap cavity AO (§12.2E Fold count as material); Cherenkov phase-cone radiation & control-rod coolant wake rings (§12.2F Fresnel–Schlick / Henyey–Greenstein); discrete fuel pellets along the seam; xenon-poison quench spots on the core oxide
 //  A packing: HDR history RGBA (pre-controls); display = ACES(controls(A))
 // ═══════════════════════════════════════════════════════════════════
 
@@ -13,7 +13,9 @@
 
 fn applyGenerativePrimaryControls(color: vec4<f32>) -> vec4<f32> {
   let primaryIntensity = mix(0.55, 1.45, clamp(u.zoom_params.x, 0.0, 1.0));
-  let speedPulse = 0.92 + 0.16 * (0.5 + 0.5 * sin(u.config.x * mix(0.25, 5.0, clamp(u.zoom_params.y, 0.0, 1.0))));
+  // Slider 0.5 is mix(0.25, 5, 0.5) = 2.625. Phase only, so a late nudge does not jump.
+  let speedSlider = clamp(u.zoom_params.y, 0.0, 1.0);
+  let speedPulse = 0.92 + 0.16 * (0.5 + 0.5 * sin(u.config.x * 2.625 + (speedSlider - 0.5) * 4.0));
   let detailContrast = mix(0.75, 1.6, clamp(u.zoom_params.z, 0.0, 1.0));
   let mouseDistance = length(u.zoom_config.yz - vec2<f32>(0.5));
   let mouseInfluence = mix(0.95, 1.15, clamp(u.zoom_params.w * mouseDistance * 2.0, 0.0, 1.0));
@@ -33,6 +35,11 @@ fn acesToneMap(color: vec3<f32>) -> vec3<f32> {
 const MAX_STEPS: i32 = 100;
 const MAX_DIST: f32  = 50.0;
 const SURF_DIST: f32 = 0.001;
+
+// Speed slider 0.5 is mix(0.2, 2.4, 0.5) = 1.3. Keep that rate; the slider is a phase.
+fn reactorClock(time: f32, speed: f32) -> f32 {
+    return time * 1.3 + (speed - 1.3) * 0.9;
+}
 
 // 3D rotation helper — column-major mat3x3 for WGSL
 fn rot3D(axis: vec3<f32>, angle: f32) -> mat3x3<f32> {
@@ -68,7 +75,7 @@ fn reactorFrame(p_in: vec3<f32>) -> vec3<f32> {
 // Bass pulls the rods out (reactor runs hotter on the beat).
 fn rodInsertion(i: i32, time: f32, bass: f32) -> f32 {
     let speed = mix(0.2, 2.4, clamp(u.zoom_params.y, 0.0, 1.0));
-    let wave = 0.5 + 0.5 * sin(time * speed * 0.35 + f32(i) * 1.7);
+    let wave = 0.5 + 0.5 * sin(reactorClock(time, speed) * 0.35 + f32(i) * 1.7);
     return clamp(wave * (1.0 - bass * 0.6), 0.0, 1.0);
 }
 
@@ -99,7 +106,7 @@ fn sdRods(p: vec3<f32>, time: f32, bass: f32) -> vec2<f32> {
 fn coreSeamTrap(p_in: vec3<f32>, time: f32, bass: f32) -> vec2<f32> {
     var p = reactorFrame(p_in);
     let speed = mix(0.2, 2.4, clamp(u.zoom_params.y, 0.0, 1.0));
-    let pulse = sin(time * speed * 2.0) * 0.5 + 0.5;
+    let pulse = sin(reactorClock(time, speed) * 2.0) * 0.5 + 0.5;
     let core_scale = mix(0.28, 1.05, clamp(u.zoom_params.z, 0.0, 1.0)) *
                      (1.0 + pulse * (1.0 + bass * 0.5) * (0.08 + u.zoom_params.x * 0.32));
     var s: f32 = 1.0;
@@ -126,7 +133,7 @@ fn map(p_in: vec3<f32>, time: f32, bass: f32) -> vec2<f32> {
 
     // Audio-reactive pulse: bass modulates the pulse amplitude
     let speed = mix(0.2, 2.4, clamp(u.zoom_params.y, 0.0, 1.0));
-    let pulse      = sin(time * speed * 2.0) * 0.5 + 0.5;
+    let pulse      = sin(reactorClock(time, speed) * 2.0) * 0.5 + 0.5;
     let bass_boost = 1.0 + bass * 0.5;
     let core_scale = mix(0.28, 1.05, clamp(u.zoom_params.z, 0.0, 1.0)) *
                      (1.0 + pulse * bass_boost * (0.08 + u.zoom_params.x * 0.32));
@@ -144,7 +151,7 @@ fn map(p_in: vec3<f32>, time: f32, bass: f32) -> vec2<f32> {
 
     // Orbiting micro-crystals
     var p2 = p_in;
-    p2 = rot3D(vec3<f32>(0.0, 1.0, 0.0), time * speed) * p2;
+    p2 = rot3D(vec3<f32>(0.0, 1.0, 0.0), reactorClock(time, speed)) * p2;
     p2 = p2 - round(p2 / 2.0) * 2.0; // Domain repetition
     let d2 = sdBox(p2, vec3<f32>(0.05, 0.05, 0.05));
 
@@ -169,7 +176,7 @@ fn getNormal(p: vec3<f32>, time: f32, bass: f32) -> vec3<f32> {
 // ─── Native Idea 2 & Idea 6: Multi-Order Bismuth Oxidation with KIFS Fold-Generation Stepping (§12.2E) ───
 fn bismuthOxidationColor(p: vec3<f32>, dot_vn: f32, foldGen: f32, time: f32, bass: f32, mids: f32) -> vec3<f32> {
     let speed = mix(0.2, 2.4, clamp(u.zoom_params.y, 0.0, 1.0));
-    let t = dot_vn * 2.0 + time * speed * 0.5 + bass * u.zoom_params.x + mids * 0.3;
+    let t = dot_vn * 2.0 + reactorClock(time, speed) * 0.5 + bass * u.zoom_params.x + mids * 0.3;
     let baseInterference = vec3<f32>(
         sin(t * 3.14159) * 0.5 + 0.5,
         sin(t * 3.14159 + 2.094) * 0.5 + 0.5,
@@ -241,7 +248,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                     let tipY = rodTipY(rodInsertion(rIdx, time, bass));
                     let rDist = length(pr.xz - rodXZ(rIdx));
                     let ySlab = exp(-abs(pr.y - tipY) * 6.0);
-                    let ringWave = pow(0.5 + 0.5 * sin(rDist * 22.0 - time * speed * 5.0), 6.0) * exp(-rDist * 2.8);
+                    let ringWave = pow(0.5 + 0.5 * sin(rDist * 22.0 - reactorClock(time, speed) * 5.0), 6.0) * exp(-rDist * 2.8);
                     rodWakeAccum += ringWave * ySlab * 0.035;
                 }
             }
@@ -298,7 +305,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         surface_col *= cavityAO;
 
         fuelGlow = exp(-seam * 40.0) * (0.35 + u.zoom_params.x * 0.6) * (0.6 + bass * 1.2);
+        // Fuel pellets: discrete beads on the seam, not the continuous channel.
+        let pelletHash = fract(sin(dot(floor(p * 5.0), vec3<f32>(12.9898, 78.233, 45.164))) * 43758.5453);
+        let pellet = smoothstep(0.42, 0.62, pelletHash) * exp(-seam * 10.0);
+        // Xenon poison: spatial dark spots that quench the local fuel.
+        let poisonHash = fract(sin(dot(floor(p * 2.2 + vec3<f32>(2.0, 0.5, 1.3)), vec3<f32>(19.19, 7.73, 3.37))) * 127.1);
+        let poison = smoothstep(0.48, 0.72, poisonHash);
+        fuelGlow *= 1.0 - poison * 0.8;
+        surface_col *= mix(1.0, 0.32, poison * 0.85);
         surface_col += vec3<f32>(1.0, 0.62, 0.25) * fuelGlow * 1.6;
+        surface_col += vec3<f32>(1.0, 0.78, 0.28) * pellet * (2.4 + bass * 0.6) * (1.0 - poison);
     }
 
     var col = surface_col * hit;
@@ -310,6 +326,19 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col = col + vec3<f32>(0.2, 0.6, 1.0) * accum * heldPlasma * criticality;
     col = col + vec3<f32>(0.18, 0.38, 1.15) * cherenkovAccum * criticality * (0.8 + u.zoom_params.x * 0.9 + bass * 0.6);
     col = col + vec3<f32>(0.32, 0.88, 1.1) * rodWakeAccum * (0.7 + mids * 0.8);
+
+    // Fuel pellets and xenon poison in the core gap between the rods.
+    // The march often hits a rod or misses the hopper; this uses the ray's
+    // closest point to the vessel so the beads still read on the plate.
+    let coreT = clamp(dot(-ro, rd), 0.0, 12.0);
+    let corePt = ro + rd * coreT;
+    let gapMask = exp(-pow(length(corePt) * 1.15, 2.0));
+    let gapPellet = fract(sin(dot(floor(corePt * 3.2), vec3<f32>(12.9898, 78.233, 45.164))) * 43758.5453);
+    let gapPoison = fract(sin(dot(floor(corePt * 1.5 + vec3<f32>(2.0, 0.5, 1.3)), vec3<f32>(19.19, 7.73, 3.37))) * 127.1);
+    let pelletBead = smoothstep(0.28, 0.48, gapPellet) * gapMask;
+    let poisonSpot = smoothstep(0.58, 0.82, gapPoison) * gapMask;
+    col = col + vec3<f32>(1.0, 0.7, 0.2) * pelletBead * 2.4 * (1.0 - poisonSpot);
+    col = mix(col, col * 0.12, poisonSpot * 0.85);
 
     // ─── Native Idea 3: Reactor Magnetic Containment Field Flux Lines ───
     // Spherical containment shell with pulsating geodesic field lines
