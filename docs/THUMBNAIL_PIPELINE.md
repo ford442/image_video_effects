@@ -84,7 +84,7 @@ npm run thumbs:generate:minimal -- --limit=20
 | `--missing` | off | Skip shaders that already have PNG + manifest entry |
 | `--force` | off | Regenerate even when thumbnail exists |
 | `--category=NAME` | `all-catalog` | Shader list category or `all-catalog` |
-| `--priority=attract` | off | Process attract + Physics Lab ids first, then 4-param generative, then long tail |
+| `--priority=attract` | off | Reorder only: attract + Physics Lab ids first, then 4-param generative, then the long tail. Every shader is still processed; use `--limit` or `--ids` to narrow |
 | `--limit=N` | none | Max shaders to process |
 | `--shard=I/N` | none | Process every Nth shader where `index % N === I` |
 | `--frames=60` | `60` | Animation frames to wait before capture (`app` engine) |
@@ -97,6 +97,202 @@ npm run thumbs:generate:minimal -- --limit=20
 | `--render-scale=S` | none (`0.25` with swiftshader) | Pin the internal render scale (0.25 = 512²) |
 | `--port=N` | `3459` | Static server port, so several shards can run on one host |
 | `--recapture-host=HOST` | none | Only shaders whose manifest `capture_host` is HOST (e.g. redo `swiftshader` on a GPU) |
+| `--gpu-pass` | off | The real-GPU capture mode of [GPU capture pass](#gpu-capture-pass): hardware assertion, deterministic render, pixel and diff gates, checkpoint. Normally run through `npm run thumbs:gpu-pass` |
+| `--chromium-path=PATH` | none (env `THUMBS_CHROMIUM_PATH`) | Launch this Chromium / Chrome binary instead of Playwright's |
+
+## GPU capture pass
+
+The recapture that clears the backlog: every shader that has no healthy PNG, a PNG that no longer
+matches its shader source, or a SwiftShader capture that failed, captured on **a real GPU** in
+batches, with a hard pixel gate and a checkpoint. It is one script that runs the same way on a
+workstation and on the farm runner. CI never depends on a GPU: pull requests keep running the
+CPU-only checks (`npm run thumbs:test`, `verify:thumbs-deferrals`, `thumbs:check-regression`).
+
+> **Status (2026-12-14).** On a GPU-less VM, the capture itself (deterministic render, pixel gate,
+> manifest), the determinism check (ΔE 0.000 on repeat), the keep-if-unchanged gate (bytes kept, only
+> `source_hash` moved) and the software-adapter abort (exit 3, nothing written) were run end to end on
+> SwiftShader through `--allow-software-adapter`. Batching, checkpoint/resume and the failure notes are
+> covered by unit tests (`npm run thumbs:test`). The Chromium flags and the xvfb path below have **not been
+> run on real hardware**: treat the first workstation run as the validation, start with `--limit=5`, and
+> check the adapter line it prints.
+
+### Run it
+
+```bash
+npm run build                            # once (or pass --build)
+npm run thumbs:coverage-snapshot         # what needs a capture → reports/thumbnail-gpu-worklist.json
+npm run thumbs:gpu-pass -- --dry-run     # the plan: which shaders, how many batches
+npm run thumbs:gpu-pass -- --limit=5     # first run on a new machine: look at the adapter line and the PNGs
+npm run thumbs:gpu-pass                  # everything on the worklist, 50 shaders per Chromium process
+```
+
+Interrupted, or a batch failed fatally? `npm run thumbs:gpu-pass -- --resume` skips every shader the
+checkpoint (`reports/thumbnail-gpu-checkpoint.json`) already finished; `--retry-failed` tries the failed
+ones again. When it ends, review the PNGs (a contact sheet beats opening 100 files), then
+`npm run generated:restore` (the build rewrites bot-owned files) and commit the PNGs,
+`public/thumbnails/manifest.json` and the two deferral files. The farm does this for you:
+**Actions → Thumbnail capture farm (GPU) → Run workflow**, with the same script behind it
+(`runner_label` picks the runner, default `gpu`).
+
+### The worklist
+
+`npm run thumbs:coverage-snapshot` (`scripts/thumbs-coverage-snapshot.js`) lists every eligible shader
+that is not healthy *and fresh*, with a `state` and a `reason`:
+
+| State | Meaning |
+|-------|---------|
+| `deferred` | A deferral row exists and the shader has no healthy PNG (the reason says the deferral's category and expiry) |
+| `swiftshader-failed` | A software capture failed (a failure row with `capture_host` other than `gpu`) or the integrity audit flags the PNG (black / magenta / flat) |
+| `missing` | No PNG, or a PNG with no manifest entry (the reason keeps the last GPU-pass failure, if any) |
+| `stale` | A healthy PNG whose `source_hash` no longer matches the shader (`source-changed`) or was never stamped (`unstamped`) |
+
+Precedence is `deferred`, `swiftshader-failed`, `missing`, then `stale` (only a healthy PNG is stale).
+Each entry also carries observational `traits` (`sim-ring`, `multipass`, `history-ring`) so you can
+slice a wave. The snapshot flags integrity problems from `reports/thumbnail_integrity_audit.json`
+only while that audit matches the PNGs on disk; otherwise it says so and ignores the flags (`--audit`
+reruns `scripts/audit_thumbnail_integrity.py`, which rewrites the tracked audit and
+`public/thumbnails/unhealthy.json`: restore them before committing).
+
+On 2026-12-14: 1,374 of 1,438 eligible shaders needed a capture: deferred 42, missing 89,
+stale 1,243 (993 `source-changed`, 250 `unstamped`), swiftshader-failed 0 with a stale audit (the
+audit itself flags 8). Most of the stale ones are hash churn (an upgrade batch touched the WGSL, the
+picture did not move), which is what the diff gate below is for. Stage the first runs:
+
+```bash
+npm run thumbs:gpu-pass -- --only=deferred,swiftshader-failed,missing   # ~130 shaders: the real gaps
+npm run thumbs:gpu-pass -- --only=stale --category=glitch               # then stale, a category at a time
+```
+
+### What it does to each shader
+
+1. **Hardware assertion.** The renderer's adapter summary is read first. SwiftShader, llvmpipe,
+   Lavapipe, softpipe, WARP, Microsoft Basic Render, a CPU-type or fallback adapter, or an adapter that
+   reports nothing aborts the pass **before any capture** (exit 3, "a GPU capture pass needs a hardware
+   GPU"). `--allow-software-adapter` turns the assertion off to test the pipeline; the captures are then
+   tagged `capture_host: swiftshader` and are never counted as GPU ones.
+2. **Deterministic render.** The offline path of the renderer (#1401): a stepped virtual clock at
+   60 fps (`renderOfflineFrames`), simulation state reset first, the fixed input image
+   `public/fixtures/thumbnail-scene.png` (or the generative input), `Math.random` seeded (`--seed`, default
+   1337), rendered at 512² and downsampled with Lanczos to `--size` (256). `--time` does not apply
+   (the clock is frame ÷ 60). Goal: **the same machine gives the same picture on every run**. Different
+   GPUs or drivers differ by rounding; that is not promised. `--determinism-check=N` renders the first N
+   shaders twice and fails any whose repeat differs (ΔE mean > 0.25 or p95 > 1) as `nondeterministic`.
+   `--deterministic=false` falls back to the live page clock.
+3. **Warm-up** (rendered frames before the readback), from the shader's own definition:
+
+   | Shader | Frames |
+   |--------|--------|
+   | `capture.warmupFrames` in its definition (integer 1–600) | that value, up or down; replaces the rest |
+   | category `simulation`, multipass / graph registry, or `simRing` | at least 120 (`--sim-frames`) |
+   | `requiresHistoryRing` (the history-ring shaders, 11 in `post-processing`) | at least 60 (`--history-frames`): the 8-frame ring is full and the effect has settled |
+   | anything else | 60 (`--frames`) |
+
+   The in-app batch scanner (`src/services/thumbnailBatch/captureShader.ts`) uses the same policy.
+4. **Pixel gate.** The PNG is rejected (never written) when it is all black, all transparent (alpha
+   below 0.05 over more than 98% of the frame, which only the minimal engine can produce: the app's
+   readback forces alpha to 255), flat, or NaN-magenta. The thresholds are the shared ones in
+   `scripts/lib/thumbnailFrameAnalysis.js`; the gate is `scripts/lib/thumbnailCaptureGate.js`. It is a
+   hard check: no `|| true`.
+5. **Keep if unchanged (stale and missing re-captures).** A recapture within the perceptual-diff
+   threshold of the committed PNG keeps the committed bytes and only moves `source_hash` in the manifest
+   (`kept`). The metric is CIE76 ΔE on sRGB: mean ≤ 1.0 **and** 95th percentile ≤ 4.0
+   (`--diff-mean`, `--diff-p95`, `--diff-gate=false` to always overwrite). These are a first guess, tune them after
+   looking at a first wave. The p95 cannot see a change confined to under 5% of the pixels, so a small
+   sprite appearing in a corner is within threshold: tighten `--diff-mean` or review the contact sheet of the `captured` and `kept` ids.
+6. **Guard rails.** A per-shader timeout (`--timeout`, default 120 s) so one wedged shader cannot hold
+   the pass; a fresh page every 50 shaders (`--recycle-every`, 0 = never) and straight away after a
+   device loss (one retry on a fresh page); one Chromium process per batch (`--batch-size`, default 50),
+   so a crash costs at most one batch; a checkpoint after every shader.
+7. **Failures** are never committed as PNGs. Each is written to `reports/thumbnail-failures.json` with a
+   `failure_note` (below) and counted in the summary (`reports/thumbnail-gpu-summary.json`).
+   `--defer-failures` also files each as a deferral through `defer-thumbnail.js`, with its note.
+8. **Finalize.** The deferrals of every captured or kept shader are removed and the
+   `gpu-capture-pending` ratchet is lowered to the new pending count (`--no-finalize` skips this).
+
+### Command-line reference
+
+`thumbs-gpu-pass.js` (the orchestrator):
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--only=STATES` | all four | Comma list of `missing`, `stale`, `swiftshader-failed`, `deferred` |
+| `--category=A,B` / `--ids=a,b` | none | Narrow the selection (the shaders must be on the worklist) |
+| `--limit=N` | none | Cap the number of shaders |
+| `--batch-size=N` | `50` | Shaders per Chromium process |
+| `--batch=I` | all | Run only batch I (0-based) of the plan |
+| `--resume`, `--retry-failed` | off | Skip finished shaders (and failed ones, unless `--retry-failed`) |
+| `--dry-run` | off | Print the plan, capture nothing |
+| `--build` | off | Run `npm run build` first |
+| `--defer-failures` | off | File failed shaders as deferrals, each with a `failure_note` |
+| `--no-finalize` | off | Leave deferrals and the ratchet alone |
+| `--worklist=PATH` | built fresh | Use a saved worklist |
+
+Passed through to every batch: `--quality` (default `ultra` here, 16 passes per frame; `battery` is 4),
+`--size`, `--frames`, `--timeout`, `--recycle-every`, `--seed`, `--determinism-check`, `--deterministic`,
+`--diff-gate`, `--diff-mean`, `--diff-p95`, `--history-frames`, `--sim-frames`, `--headless`,
+`--chromium-path`, `--allow-software-adapter`, `--port`.
+
+Exit codes: `0` all captured; `2` some shaders failed (see the failure report; the PNGs that
+captured are fine to commit); `3` software adapter, nothing captured; `1` anything else (the checkpoint is kept).
+
+The per-batch process is `generate-shader-thumbnails.js --gpu-pass`, which you can also run directly
+(`--gpu-pass --ids=a,b --checkpoint=PATH`). `--gpu-pass` sets: headed, quality `ultra`, `--force`,
+deterministic on, diff gate on, hardware required; it refuses `--priority` (the worklist is the order).
+
+### Chromium on a real GPU
+
+- Flags: the repo's own real-GPU set, `src/utils/gpuLaunchArgs.ts` (the one the `gpu-golden` Playwright
+  project and `gpu-required.yml` use: `--enable-unsafe-webgpu --ignore-gpu-blocklist`, plus
+  `--enable-features=Vulkan,VulkanFromANGLE --use-angle=vulkan --use-vulkan=native` on Linux), plus
+  `--no-sandbox --disable-gpu-sandbox`. No software-adapter flag is ever added: the assertion, not the flag set,
+  decides what counts.
+- Headed by default. On Linux without a desktop session the pass wraps each batch in
+  `xvfb-run -a` (install `xvfb`); `xvfb-run` supplies a display, not a GPU. `--headless` uses Playwright's
+  full browser (`channel: 'chromium'`: headless-shell disables GPU compositing). With neither a display
+  nor `xvfb-run` the pass says so and runs headless.
+- `--chromium-path=PATH` (or env `THUMBS_CHROMIUM_PATH`) launches a specific binary, e.g. the system Chrome
+  of a workstation, or a pre-installed build when the pinned Playwright expects another revision.
+
+### Runner and farm
+
+`.github/workflows/thumbs-capture-farm.yml` runs the same `npm run thumbs:gpu-pass` on a self-hosted runner
+(`runner_label`, default `gpu`, see `gpu-required.yml`); it queues until such a runner exists and never
+runs on `ubuntu-latest`. Inputs: `states`, `category`, `ids`, `batch_size`, `limit` (0 = the whole
+selection; the old cap of 80 is gone, batching replaces it), `defer_failures`, `timeout_minutes`.
+It runs the integrity audit and `thumbs-farm-finalize.js` (which refuses a stale audit and fails
+on any flagged new PNG), `verify:thumbs-deferrals` and `thumbs:check-regression` against `origin/main`,
+then `npm run generated:restore`, and uploads the worklist, checkpoint, summary and failure
+reports as an artifact. The PR adds only `public/thumbnails/*.png`, `public/thumbnails/manifest.json`,
+`reports/thumbnail_deferrals.json` and `reports/thumbnail_deferral_ratchet.json`, so it passes
+`scripts/check-pr-generated-files.mjs`. (`manifest.json` is in the list because healthy means PNG *and*
+manifest entry *and* not flagged: without the `source_hash` entries coverage cannot rise.)
+
+### Failure triage
+
+Every failure and every deferral the pass writes carries a `failure_note`:
+
+```json
+{ "category": "black_frame", "message": "meanLuminance=0.0000 activePixelRatio=0.0000", "adapter": "NVIDIA GeForce RTX 4090 (nvidia ada)", "timestamp": "2026-12-14T10:00:00.000Z" }
+```
+
+| Category | Read it as | Do |
+|----------|-----------|----|
+| `software-adapter`, `gpu_unavailable`, `no-gpu` | wrong machine or no adapter | fix the host; nothing was captured |
+| `device_lost`, `timeout` | driver reset or a wedged shader | rerun with `--resume --retry-failed`; if it repeats, lower `--quality` or add `capture.warmupFrames` |
+| `black_frame`, `flat_frame`, `transparent_frame` | the shader draws nothing at default params | look at the shader; a sim may need more warm-up (`capture.warmupFrames`), a generator may genuinely be dark (deferral, or the skip allowlist if permanent) |
+| `magenta_frame`, `error_frame`, `compile`, `pipeline`, `load_failed`, `no_wgsl` | broken shader or pipeline | fix the shader; this is a bug, not a capture problem |
+| `nondeterministic` | the repeat render differed on this machine | the shader reads something the stepped clock does not control; file it |
+| `capture_failed`, `other`, `unknown` | read `message` | |
+
+`reports/thumbnail_deferrals.json` accepts a **new** row only with a structured `failure_note`
+(`defer-thumbnail.js add --note="…" [--failure-category=…] [--adapter=…]`; the category defaults from the reason);
+`verify:thumbs-deferrals` fails a new row without one. Rows written before 2026-12-14 keep their free-text note.
+
+### Follow-ups, not in this pass
+
+- Object storage for the PNGs (they stay in git, gated by the diff above).
+- A Lavapipe or other CPU adapter as a "real" capture host: out of scope; the assertion rejects it on purpose.
+- Cross-GPU reproducibility: the guarantee is one machine, repeatable.
 
 ## Output
 
@@ -136,7 +332,8 @@ npm run thumbs:generate:minimal -- --limit=20
 }
 ```
 
-Failure reasons: `black_frame`, `magenta_frame`, `error_frame`, `flat_frame`, `compile`, `pipeline`, `no_wgsl`, `gpu_unavailable`, `load_failed`, `capture_failed`.
+Failure reasons: `black_frame`, `magenta_frame`, `error_frame`, `flat_frame`, `transparent_frame`, `compile`, `pipeline`, `no_wgsl`, `gpu_unavailable`, `load_failed`, `capture_failed`, `timeout`, `device_lost`, `software-adapter`, `nondeterministic`.
+Every failure also carries `capture_host` and a `failure_note` (`{ category, message, adapter, timestamp }`, see [Failure triage](#failure-triage)); the summary counts `kept` (an unchanged recapture) next to `success`.
 
 Health is measured on the PNG that will be committed (decoded with `sharp`), with the same
 thresholds in `scripts/lib/thumbnailFrameAnalysis.js`, `src/services/thumbnailBatch/frameCheck.ts`
@@ -446,12 +643,13 @@ When a PR adds a shader definition but cannot provide a healthy thumbnail (e.g.,
 
 - `reason` is one of `gpu-capture-pending | known-magenta | other` here. `audio-only` / `interactive-no-still` are permanent → `thumbnail_skip_allowlist.json`, and the gate rejects them in this file
 - `expires` (or `until`) must be ≤ 30 days from `deferred_at`; the entry is valid through that day. Expired entries fail `verify-thumbs-deferrals.js --expiry` (the scheduled job) and only warn in push mode (`verify:toolchain-foundation`, `thumbs:check-regression`); committing an entry that is already past fails push mode against the base ref. Do not bulk-bump dates
+- `failure_note`: a **new** row (added on or after 2026-12-14, or an id not in the base ref) must carry a structured `failure_note` `{ category, message, adapter, timestamp }`; `defer-thumbnail.js add` requires `--note` and `verify:thumbs-deferrals` rejects a new row without one. Older rows keep their free-text note.
 - Renewing: `renewals` increments and `renewed_at` is set; a second renewal requires a `failure_note` describing the captured failure. Never hand-edit this file — use the writer below
 - `reports/thumbnail_deferral_ratchet.json` caps the `gpu-capture-pending` count (`maxGpuCapturePending`, target 200). Lower it after each wave, never raise it (`defer-thumbnail.js ratchet` refuses to). It is currently **2** (2026-10-18). `target` is printed, never compared
 - Deferrals never count as coverage. Attract pool and gallery CLIP ranking use healthy thumbnails only
 - Each deferral should correspond to an eligible shader without a healthy thumbnail
 - Deferrals are distinct from skip allowlist: skip IDs are permanent (unrenderable), deferrals are temporary (pending thumbnail)
-- Capture farm: `.github/workflows/thumbs-capture-farm.yml` (self-hosted `gpu` runner only, ≤80 shaders/run, integrity-gated PR)
+- Capture farm: `.github/workflows/thumbs-capture-farm.yml` (self-hosted `gpu` runner only, batched, integrity-gated PR; see [GPU capture pass](#gpu-capture-pass))
 - After a GPU capture wave, remove deferrals for ids that now have healthy PNGs
 - `--expiry` warns (exit 0) when any entry expires within 7 days, printing the count and earliest date, and always prints the next expiry. `THUMBS_DEFERRALS_NOW=YYYY-MM-DD` overrides "today" for reproductions and tests (including the "unexpired" count in `check-thumbnail-coverage.js`); CI never sets it
 
@@ -462,7 +660,7 @@ When a PR adds a shader definition but cannot provide a healthy thumbnail (e.g.,
 and takes `--dry-run` on every subcommand (prints the diff summary, writes nothing).
 
 ```bash
-node scripts/defer-thumbnail.js add <id> --reason=gpu-capture-pending|known-magenta|other [--days=N<=30]
+node scripts/defer-thumbnail.js add <id> --reason=gpu-capture-pending|known-magenta|other --note="<what failed>" [--failure-category=<cat>] [--adapter=<name>] [--days=N<=30]
 node scripts/defer-thumbnail.js renew <id...> | --category=<name> | --ids-file=<path>  --note="<failure_note>"
 node scripts/defer-thumbnail.js remove <id...> | --expired | --category=<name>
 node scripts/defer-thumbnail.js reclassify <id> --reason=audio-only|interactive-no-still --why="<evidence>"
@@ -472,6 +670,7 @@ node scripts/defer-thumbnail.js ratchet [--to=N]     # lower maxGpuCapturePendin
 - `--category=<name>` reads `public/shader-lists/<name>.json`; `--category=attract` reuses the
   generator's `--priority=attract` source (`loadAttractPriorityIds` → `src/app/constants/attractShowcasePool.ts`).
   A category only selects ids that are actually deferred.
+- `add` writes `failure_note` from `--note`: category from `--failure-category` (default by reason: `gpu-capture-pending` → `no-gpu`, `known-magenta` → `magenta_frame`, `other` → `other`), adapter from `--adapter` (default `none`), timestamp now. `renew --note` rewrites it, keeping the previous category and adapter unless given.
 - `renew` sets `deferred_at` = `renewed_at` = today and `expires` = today + 30, increments
   `renewals`, and is refused without `--note` when an id's renewals would exceed 1.
 - `reclassify` moves the id out of the deferrals into `reports/thumbnail_skip_allowlist.json`
@@ -549,6 +748,7 @@ Removed ids: `emergent-calligraphic-weave`, `gen-cellular-automata-tapestry`, `g
 ## Related
 
 - Generator: [`scripts/generate-shader-thumbnails.js`](../scripts/generate-shader-thumbnails.js)
+- GPU capture pass: [`scripts/thumbs-gpu-pass.js`](../scripts/thumbs-gpu-pass.js), [`scripts/thumbs-coverage-snapshot.js`](../scripts/thumbs-coverage-snapshot.js), libs `thumbnailWorklist`, `thumbnailGpuPass`, `thumbnailAdapter`, `thumbnailCaptureGate`, `thumbnailPerceptualDiff` in [`scripts/lib/`](../scripts/lib/)
 - Harness: [`scripts/lib/thumbnailHarness.mjs`](../scripts/lib/thumbnailHarness.mjs)
 - Test API: [`src/hooks/useTestHarness.ts`](../src/hooks/useTestHarness.ts)
 - Parent issue: #1076

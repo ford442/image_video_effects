@@ -9,12 +9,15 @@ const {
   classifyFailure,
   extractDefaultParams,
   warmupFramesForShader,
+  SIM_WARMUP_FRAMES,
+  HISTORY_RING_WARMUP_FRAMES,
   WARMUP_SHADER_IDS,
   applyAttractPriority,
   hasFourLiveParams,
   loadAttractPriorityIds,
   readShaderSource,
   chromiumArgs,
+  launchOptions,
   captureHostFor,
   withListCategory,
   loadAllCatalogShaders,
@@ -99,6 +102,35 @@ describe('generate-shader-thumbnails', () => {
     assert.equal(warmupFramesForShader({ id: 'wave-tank', category: 'simulation' }, 60), 120);
     const multipassId = WARMUP_SHADER_IDS.size > 0 ? [...WARMUP_SHADER_IDS][0] : 'ripple-tank';
     assert.equal(warmupFramesForShader({ id: multipassId, category: 'distortion' }, 60), 120);
+  });
+
+  it('warmupFramesForShader covers sim, multipass and history-ring from the definition', () => {
+    assert.equal(SIM_WARMUP_FRAMES, 120);
+    assert.equal(HISTORY_RING_WARMUP_FRAMES, 60);
+    // sim: category, or an opted-in sim ring
+    assert.equal(warmupFramesForShader({ id: 'a', category: 'simulation' }, 60), 120);
+    assert.equal(warmupFramesForShader({ id: 'a', category: 'artistic', simRing: { stateCount: 4096 } }, 60), 120);
+    // multipass / graph: the registry parsed from multipassRegistry.ts, not a list in this file
+    assert.ok(WARMUP_SHADER_IDS.size > 0, 'multipass registry parsed');
+    for (const id of [...WARMUP_SHADER_IDS].slice(0, 5)) assert.equal(warmupFramesForShader({ id, category: 'image' }, 60), 120, id);
+    // history ring: requiresHistoryRing in the definition → at least 60, however low --frames is
+    assert.equal(warmupFramesForShader({ id: 'h', category: 'post-processing', requiresHistoryRing: true }, 60), 60);
+    assert.equal(warmupFramesForShader({ id: 'h', category: 'post-processing', requiresHistoryRing: true }, 20), 60);
+    assert.equal(warmupFramesForShader({ id: 'h', category: 'post-processing', requiresHistoryRing: true }, 90), 90);
+    assert.equal(warmupFramesForShader({ id: 'h', requiresHistoryRing: true }, 20, { historyFrames: 45 }), 45);
+    assert.equal(warmupFramesForShader({ id: 'p', category: 'image' }, 20), 20);
+    // a shader that is both keeps the longer warm-up
+    assert.equal(warmupFramesForShader({ id: 'b', category: 'simulation', requiresHistoryRing: true }, 60), 120);
+    assert.equal(warmupFramesForShader({ id: 'b', category: 'simulation' }, 60, { simFrames: 200 }), 200);
+  });
+
+  it('warmupFramesForShader honours capture.warmupFrames, up or down, and ignores nonsense', () => {
+    assert.equal(warmupFramesForShader({ id: 's', category: 'simulation', capture: { warmupFrames: 400 } }, 60), 400);
+    assert.equal(warmupFramesForShader({ id: 's', category: 'simulation', capture: { warmupFrames: 30 } }, 60), 30);
+    assert.equal(warmupFramesForShader({ id: 'h', requiresHistoryRing: true, capture: { warmupFrames: 24 } }, 60), 24);
+    for (const bad of [0, -5, 2.5, '90', null]) {
+      assert.equal(warmupFramesForShader({ id: 's', category: 'simulation', capture: { warmupFrames: bad } }, 60), 120, String(bad));
+    }
   });
 
   it('isErrorFrame detects black and magenta frames', () => {
@@ -220,5 +252,90 @@ describe('generate-shader-thumbnails', () => {
 
     const plainPath = path.join(shaders, '_hash_library.wgsl');
     assert.equal(await readShaderSource(plainPath), require('fs').readFileSync(plainPath, 'utf8'));
+  });
+});
+
+describe('GPU capture pass flags (--gpu-pass)', () => {
+  it('turns on the real-GPU defaults: headed, ultra, forced, deterministic, diff-gated, hardware required', () => {
+    const a = parseArgs(['--gpu-pass']);
+    assert.equal(a.gpuPass, true);
+    assert.equal(a.headless, false);
+    assert.equal(a.quality, 'ultra');
+    assert.equal(a.force, true);
+    assert.equal(a.deterministic, true);
+    assert.equal(a.diffGate, true);
+    assert.equal(a.requireHardware, true);
+    assert.equal(a.allowSoftwareAdapter, false);
+    assert.equal(a.seed, 1337);
+    assert.equal(a.recycleEvery, 50);
+  });
+
+  it('explicit flags win over the pass defaults', () => {
+    const a = parseArgs(['--gpu-pass', '--headless', '--quality=high', '--deterministic=false', '--diff-gate=false', '--recycle-every=0', '--seed=7', '--timeout=30']);
+    assert.equal(a.headless, true);
+    assert.equal(a.quality, 'high');
+    assert.equal(a.deterministic, false);
+    assert.equal(a.diffGate, false);
+    assert.equal(a.recycleEvery, 0);
+    assert.equal(a.seed, 7);
+    assert.equal(a.timeoutSec, 30);
+  });
+
+  it('leaves the classic generator path alone without --gpu-pass', () => {
+    const a = parseArgs([]);
+    assert.equal(a.gpuPass, false);
+    assert.equal(a.requireHardware, false);
+    assert.equal(a.deterministic, false);
+    assert.equal(a.diffGate, false);
+    assert.equal(a.headless, true);
+    assert.equal(a.quality, 'battery');
+  });
+
+  it('a software adapter needs --allow-software-adapter, and then the hardware assertion is off', () => {
+    assert.throws(() => parseArgs(['--gpu-pass', '--adapter=swiftshader']), /--allow-software-adapter/);
+    const a = parseArgs(['--gpu-pass', '--adapter=swiftshader', '--allow-software-adapter']);
+    assert.equal(a.requireHardware, false);
+    assert.equal(a.allowSoftwareAdapter, true);
+  });
+
+  it('takes its order from the worklist, so --priority is refused', () => {
+    assert.throws(() => parseArgs(['--gpu-pass', '--priority=attract']), /--priority/);
+  });
+
+  it('rejects bad numeric flags', () => {
+    assert.throws(() => parseArgs(['--history-frames=0']), /--history-frames/);
+    assert.throws(() => parseArgs(['--sim-frames=abc']), /--sim-frames/);
+    assert.throws(() => parseArgs(['--recycle-every=-1']), /--recycle-every/);
+    assert.throws(() => parseArgs(['--timeout=0']), /--timeout/);
+    assert.throws(() => parseArgs(['--seed=abc']), /--seed/);
+  });
+
+  it('chromiumArgs: real-GPU flags only for the pass, never a software adapter', () => {
+    const linux = chromiumArgs('default', { gpuPass: true, platform: 'linux' });
+    for (const f of ['--enable-unsafe-webgpu', '--use-angle=vulkan', '--ignore-gpu-blocklist']) assert.ok(linux.includes(f), f);
+    assert.ok(linux.some(f => /^--enable-features=.*Vulkan/.test(f)));
+    assert.ok(!linux.some(f => /swiftshader/i.test(f)));
+    assert.ok(!chromiumArgs('default', { gpuPass: true, platform: 'win32' }).includes('--use-angle=vulkan'));
+    assert.ok(!chromiumArgs('default', { gpuPass: false, platform: 'linux' }).includes('--use-angle=vulkan'));
+    assert.ok(chromiumArgs('swiftshader', { gpuPass: true }).includes('--use-webgpu-adapter=swiftshader'));
+  });
+
+  it('launchOptions: the executable override comes from --chromium-path', () => {
+    const saved = process.env.THUMBS_CHROMIUM_PATH;
+    delete process.env.THUMBS_CHROMIUM_PATH;
+    try {
+      assert.equal('executablePath' in launchOptions(parseArgs(['--gpu-pass'])), false);
+      const o = launchOptions(parseArgs(['--gpu-pass', '--chromium-path=/usr/bin/google-chrome']));
+      assert.equal(o.executablePath, '/usr/bin/google-chrome');
+      assert.equal(o.headless, false);
+      assert.ok(o.args.includes('--enable-unsafe-webgpu'));
+      // Headless GPU runs use the full browser (headless-shell disables GPU compositing)…
+      assert.equal(launchOptions(parseArgs(['--gpu-pass', '--headless'])).channel, 'chromium');
+      // …but not when an executable is named, nor for the classic software path.
+      assert.equal('channel' in o, false);
+      assert.equal('channel' in launchOptions(parseArgs(['--adapter=swiftshader'])), false);
+    } finally {
+      if (saved !== undefined) process.env.THUMBS_CHROMIUM_PATH = saved;
+    }
   });
 });

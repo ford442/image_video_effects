@@ -21,6 +21,8 @@ export interface CaptureOptions {
 }
 
 export const DEFAULT_CAPTURE_OPTIONS: CaptureOptions = { size: 256, frames: 60, simFrames: 120, time: 1.5 };
+/** A history-ring shader reads up to 7 frames back (HISTORY_DEPTH 8): the ring must be full and the effect settled. */
+export const HISTORY_RING_WARMUP_FRAMES = 60;
 
 /** What the scanner's host (AppOverlays) provides so captures go through normal app state. */
 export interface ThumbnailHost {
@@ -49,9 +51,14 @@ export function defaultParamsSnapshot(shader: ShaderEntry): number[] {
   return out;
 }
 
-function warmupFrames(shader: ShaderEntry, opts: CaptureOptions): number {
-  const isSim = String(shader.category) === 'simulation' || shader.id in MULTIPASS_REGISTRY;
-  return isSim ? Math.max(opts.frames, opts.simFrames) : opts.frames;
+/** Same policy as scripts/generate-shader-thumbnails.js warmupFramesForShader, from the entry's own fields. */
+export function warmupFrames(shader: ShaderEntry, opts: CaptureOptions): number {
+  const override = shader.capture?.warmupFrames;
+  if (Number.isInteger(override) && (override as number) > 0) return override as number;
+  const isSim = String(shader.category) === 'simulation' || shader.id in MULTIPASS_REGISTRY || !!shader.simRing;
+  if (isSim) return Math.max(opts.frames, opts.simFrames);
+  if (shader.requiresHistoryRing) return Math.max(opts.frames, HISTORY_RING_WARMUP_FRAMES);
+  return opts.frames;
 }
 
 function waitFrames(n: number): Promise<void> {

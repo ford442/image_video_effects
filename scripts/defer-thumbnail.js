@@ -2,8 +2,8 @@
 /**
  * The only sanctioned writer for reports/thumbnail_deferrals.json.
  *
- *   add <id> --reason=<enum> [--days=N<=30]
- *   renew <id...> | --category=<name> | --ids-file=<path>  --note="<failure_note>"
+ *   add <id> --reason=<enum> --note="<what failed>" [--failure-category=<enum>] [--adapter=<name>] [--days=N<=30]
+ *   renew <id...> | --category=<name> | --ids-file=<path>  --note="<failure_note>" [--failure-category=…] [--adapter=…]
  *   remove <id...> | --expired | --category=<name>
  *   reclassify <id> --reason=audio-only|interactive-no-still --why="..."
  *   ratchet [--to=N]            lower maxGpuCapturePending (default: current pending count)
@@ -13,12 +13,17 @@
  * thumbnail generator's --priority=attract list (loadAttractPriorityIds).
  * Deferrals never count as coverage and are never bulk-renewed silently: a second renewal
  * needs --note, expiry is always today+30, and the ratchet can only go down.
+ *
+ * `failure_note` is `{ category, message, adapter, timestamp }` (lib/thumbnailDeferrals.js). `add`
+ * cannot write a deferral without one: --note is the message, --failure-category defaults from the
+ * reason (gpu-capture-pending → no-gpu, known-magenta → magenta_frame, other → other), --adapter
+ * defaults to "none" (no adapter rendered it). The timestamp is the moment of the call.
  */
 const fs = require('fs');
 const path = require('path');
 const {
-  REASONS, PERMANENT_REASONS, MAX_DEFERRAL_DAYS, MAX_RENEWALS_WITHOUT_NOTE,
-  DEFERRALS_PATH, RATCHET_PATH, today, loadDeferralFile, loadRatchet,
+  REASONS, FAILURE_CATEGORIES, PERMANENT_REASONS, MAX_DEFERRAL_DAYS, MAX_RENEWALS_WITHOUT_NOTE,
+  DEFERRALS_PATH, RATCHET_PATH, today, loadDeferralFile, loadRatchet, makeFailureNote, validateFailureNote,
 } = require('./lib/thumbnailDeferrals');
 const { loadAttractPriorityIds } = require('./generate-shader-thumbnails');
 
@@ -32,7 +37,8 @@ const DEFAULT_PATHS = {
 const ADDED_BY = 'defer-thumbnail';
 const ENTRY_KEY_ORDER = ['id', 'added_by', 'deferred_at', 'expires', 'reason', 'renewals', 'renewed_at', 'failure_note'];
 const SUBCOMMANDS = ['add', 'renew', 'remove', 'reclassify', 'ratchet'];
-const VALUE_FLAGS = new Set(['reason', 'days', 'note', 'why', 'category', 'ids-file', 'to']);
+const VALUE_FLAGS = new Set(['reason', 'days', 'note', 'why', 'category', 'ids-file', 'to', 'failure-category', 'adapter']);
+const DEFAULT_FAILURE_CATEGORY = { 'gpu-capture-pending': 'no-gpu', 'known-magenta': 'magenta_frame', other: 'other' };
 const BOOL_FLAGS = new Set(['dry-run', 'expired']);
 
 class UsageError extends Error {}
@@ -124,10 +130,21 @@ function checkRatchet(entries, ratchetFile) {
   if (pending > max) fail(`refused: gpu-capture-pending would be ${pending}, above the ratchet ${max} (the ratchet only goes down)`);
 }
 
+/** The structured note for `add` / `renew`; `previous` (an existing structured note) supplies defaults on renew. */
+function failureNoteFrom(flags, { fallbackCategory, previous, nowIso }) {
+  const category = flags['failure-category'] || (previous && previous.category) || fallbackCategory;
+  if (!FAILURE_CATEGORIES.includes(category)) fail(`--failure-category must be one of ${FAILURE_CATEGORIES.join(', ')} (got "${category}")`);
+  const adapter = flags.adapter || (previous && previous.adapter) || 'none';
+  const problems = validateFailureNote({ category, message: String(flags.note || '').trim(), adapter, timestamp: nowIso });
+  if (problems.length) fail(problems.join('; '));
+  return makeFailureNote({ category, message: flags.note, adapter, now: nowIso });
+}
+
 function run(argv, ctx = {}) {
   const paths = { ...DEFAULT_PATHS, ...(ctx.paths || {}) };
   const log = ctx.log || console.log;
   const now = ctx.now || today();
+  const nowIso = ctx.nowIso || new Date().toISOString();
   const args = parseArgs(argv);
   const dryRun = Boolean(args.flags['dry-run']);
   const entries = loadDeferralFile(paths.deferrals).map(canonicalEntry);
@@ -147,7 +164,11 @@ function run(argv, ctx = {}) {
     if (!Number.isInteger(days) || days < 1 || days > MAX_DEFERRAL_DAYS) fail(`add: --days must be an integer 1..${MAX_DEFERRAL_DAYS}`);
     if (entries.some(e => e.id === id)) fail(`add: ${id} is already deferred (use renew)`);
     if (!catalogIds(paths).has(id)) fail(`add: ${id} is not in public/shader-lists`);
-    const next = [...entries, { id, added_by: ADDED_BY, deferred_at: now, expires: addDays(now, days), reason }];
+    if (!String(args.flags.note || '').trim()) {
+      fail('add: --note="<what failed>" is required — a deferral records the failure behind it (failure_note: category, message, adapter, timestamp)');
+    }
+    const failureNote = failureNoteFrom(args.flags, { fallbackCategory: DEFAULT_FAILURE_CATEGORY[reason] || 'other', nowIso });
+    const next = [...entries, { id, added_by: ADDED_BY, deferred_at: now, expires: addDays(now, days), reason, failure_note: failureNote }];
     checkRatchet(next, paths.ratchet);
     summarize(log, `add (${reason}, ${days}d)`, [id], { dryRun });
     commit(next);
@@ -170,7 +191,10 @@ function run(argv, ctx = {}) {
         renewals: Number(e.renewals || 0) + 1,
         renewed_at: now,
       };
-      if (note) renewed.failure_note = note;
+      if (note) {
+        const previous = e.failure_note && typeof e.failure_note === 'object' ? e.failure_note : null;
+        renewed.failure_note = failureNoteFrom(args.flags, { fallbackCategory: DEFAULT_FAILURE_CATEGORY[e.reason] || 'other', previous, nowIso });
+      }
       return renewed;
     });
     summarize(log, `renew (expires ${addDays(now, MAX_DEFERRAL_DAYS)})`, targets, { dryRun });
