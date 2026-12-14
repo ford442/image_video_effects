@@ -557,6 +557,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-verlet-cloth-wind": {
+    "maxPassesPerFrame": 12,
+    "nodes": [
+      {
+        "id": "integrate",
+        "entry": "gen-verlet-cloth-wind-integrate",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "constrain",
+        "entry": "gen-verlet-cloth-wind-constrain",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 10
+      },
+      {
+        "id": "render",
+        "entry": "gen-verlet-cloth-wind",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-von-karman-vortex": {
     "maxPassesPerFrame": 18,
     "nodes": [

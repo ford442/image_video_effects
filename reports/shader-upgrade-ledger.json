@@ -14613,7 +14613,7 @@
       ]
     },
     "gen-verlet-cloth-wind": {
-      "hash": "08c2bc7b2fe0f48f",
+      "hash": "93ebcd509d287ee9",
       "history": [
         {
           "event": "upgraded",
@@ -14622,6 +14622,14 @@
           "prev_hash": "710f660287b62a6c",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:51:36.196Z",
+          "hash": "93ebcd509d287ee9",
+          "prev_hash": "08c2bc7b2fe0f48f",
+          "commit": "dbfb519f3",
+          "note": "2026-12-14 fluid trio re-upgrade (opus) — real Verlet cloth: integrate -> constrain x10 -> render; curtain rings, grab-and-tear with re-knit, bass gust wave; rescues: fake heightfield Verlet, pointer y, fake chromatic aberration"
         }
       ]
     },
