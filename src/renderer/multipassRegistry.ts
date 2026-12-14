@@ -319,6 +319,32 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-lenia-2": {
+    "maxPassesPerFrame": 3,
+    "nodes": [
+      {
+        "id": "step",
+        "entry": "gen-lenia-2-step",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 2
+      },
+      {
+        "id": "render",
+        "entry": "gen-lenia-2",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
   "gen-quantum-mycelium": {
     "maxPassesPerFrame": 2,
     "nodes": [
