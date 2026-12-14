@@ -3,9 +3,13 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18
-//  Ideas: voronoi shell cracks leaking ember light; glass caustic threads; ember afterglow memory from exact C; hatching pip (bass-shivered shell + white-hot hole); feather-barb filaments in the core volume; anisotropic Henyey-Greenstein embryo scattering & twisted chalaza suspension cords (§12.2F Henyey–Greenstein phase); 5-tap eggshell crevice AO & blunt-end air-cell meniscus (§12.2E 5-tap AO)
+//  Upgraded: 2026-10-18, 2026-12-14
+//  Ideas: voronoi shell cracks leaking ember light; glass caustic threads; ember afterglow memory from exact C; hatching pip (bass-shivered shell + white-hot hole); feather-barb filaments in the core volume; anisotropic Henyey-Greenstein embryo scattering & twisted chalaza suspension cords (§12.2F Henyey–Greenstein phase); 5-tap eggshell crevice AO & blunt-end air-cell meniscus (§12.2E 5-tap AO); embryo heartbeat (a constant-rate lub-dub swells the core, lifts its glow and makes the crack seams throb); tap ring (a click taps the glass: a ring of light runs outward over the shell from the tapped point and sets the crack seams alight); pip fracture arms (jagged fracture arms radiate from the hatching pip, longer with Core Activity and bass)
 //  A packing: raw fields — x=ember heat (decayed, read back from C.x), y=core density, z=fog accum, w=alpha (not tone-mapped)
+//  Rescue (2026-12-14): (1) the core noise ran at time * Core Activity, so moving the slider at a large t slid the noise by t * delta and re-randomised the whole core; it
+//       runs at the fixed rate 0.5 now (HEAD's rate at the default) and the slider scales the turbulence amplitude (0.4 * (0.5 + activity), HEAD's 0.4 at the default).
+//       (2) a pointer that has left the canvas parks at (-1,-1), which the orbit read as m = (-3,-3): the camera spun nearly a full turn and the egg flipped to its
+//       back; a parked pointer is read as the centre (m = 0), the same as an idle one.
 // ═══════════════════════════════════════════════════════════════════
 // History: Visualist upgrade — multi-source lighting, volumetric internal
 // plasma fog, iridescent glass shell, Fresnel rim, god rays, ACES + hue clamp + IGN dither.
@@ -138,6 +142,9 @@ fn causticThreads(p: vec3<f32>, time: f32) -> f32 {
 // hole opens with Core Activity.
 const PIP_DIR: vec3<f32> = vec3<f32>(0.29, -0.10, 0.95);
 
+// Idea 5: embryo heartbeat envelope for this frame (set once in main, read by mapCore every march step).
+var<private> gBeat: f32 = 0.0;
+
 // Egg outer shell SDF
 fn mapEgg(p: vec3<f32>) -> f32 {
     var p2 = p;
@@ -152,9 +159,9 @@ fn mapEgg(p: vec3<f32>) -> f32 {
 // Inner plasma core SDF
 fn mapCore(p: vec3<f32>) -> f32 {
     let act = u.zoom_params.y;
-    let t = u.config.x * act;
-    let base = length(p) - 0.7 - plasmaBuffer[0].x * 0.12; // bass swells the core
-    let noise = fbm(p * vec3<f32>(3.0) + vec3<f32>(0.0, t, 0.0)) * 0.4;
+    let t = u.config.x * 0.5;
+    let base = length(p) - 0.7 - plasmaBuffer[0].x * 0.12 - gBeat * 0.05; // bass swells the core, the heartbeat thumps it
+    let noise = fbm(p * vec3<f32>(3.0) + vec3<f32>(0.0, t, 0.0)) * (0.4 * (0.5 + clamp(act, 0.0, 1.5)));
     return base + noise;
 }
 
@@ -203,7 +210,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mids = plasmaBuffer[0].y;
     let treble = plasmaBuffer[0].z;
     // Mouse is canvas uv 0..1 -> -1..1 orbit (was divided by resolution: dead)
-    let m = vec2<f32>(u.zoom_config.y, u.zoom_config.z) * vec2<f32>(2.0) - vec2<f32>(1.0);
+    // A pointer that has left the canvas parks at (-1,-1): read it as the centre (HEAD spun the orbit to m = (-3,-3) and flipped the view).
+    let pointerOn = u.zoom_config.y >= 0.0 && u.zoom_config.z >= 0.0;
+    let m = select(vec2<f32>(0.0), vec2<f32>(u.zoom_config.y, u.zoom_config.z) * vec2<f32>(2.0) - vec2<f32>(1.0), pointerOn);
     let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
 
     // Idea 3: previous ember heat — exact load of our own raw A packing
@@ -225,6 +234,35 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let refr = u.zoom_params.z;
     let glow = u.zoom_params.w;
     let hue = u.zoom_params.x;
+
+    // IDEA 5 — embryo heartbeat: a lub-dub at a constant 1.0 s period (a strong beat, then a softer one 0.24 of a period later). Never driven by audio or by the sliders.
+    let beatPh = fract(time);
+    let lub = (beatPh - 0.12) / 0.05;
+    let dub = (beatPh - 0.36) / 0.06;
+    gBeat = exp(-lub * lub) + 0.6 * exp(-dub * dub);
+
+    // IDEA 6 — tap ring: each live click (newest first, up to four) becomes a point on the glass: its camera ray is met with the egg's bounding sphere, then walked
+    // onto the real shell in three steps. Ripple xy is canvas uv with y top-down; the pixel uv above has y up, so y is 0.5 - y.
+    var tapDir = array<vec3<f32>, 4>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+    var tapAge = array<f32, 4>(0.0, 0.0, 0.0, 0.0);
+    var tapN = 0;
+    let aspect = iResolution.x / iResolution.y;
+    let clickCount = min(u32(u.config.y), 50u);
+    for (var ci = 0u; ci < clickCount; ci = ci + 1u) {
+        if (tapN >= 4) { break; }
+        let rp = u.ripples[clickCount - 1u - ci];
+        let cAge = time - rp.z;
+        if (cAge < 0.0 || cAge > 3.5) { continue; }
+        var cr = normalize(vec3<f32>((rp.x - 0.5) * aspect, 0.5 - rp.y, -1.0));
+        cr = vec3<f32>(cr.x, cr.y * rotX[0][0] + cr.z * rotX[1][0], cr.y * rotX[0][1] + cr.z * rotX[1][1]);
+        cr = vec3<f32>(cr.x * rotY[0][0] + cr.z * rotY[1][0], cr.y, cr.x * rotY[0][1] + cr.z * rotY[1][1]);
+        let bC = dot(ro, cr);
+        var tC = -bC - sqrt(max(bC * bC - (dot(ro, ro) - 2.25), 0.0));
+        for (var k = 0; k < 3; k++) { tC = max(tC + mapEgg(ro + cr * tC), 0.0); }
+        tapDir[tapN] = normalize(ro + cr * tC + vec3<f32>(1e-5));
+        tapAge[tapN] = cAge;
+        tapN = tapN + 1;
+    }
 
     // Light sources
     let keyLight = normalize(vec3<f32>(0.8, 1.0, -0.6));
@@ -264,7 +302,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rdIn = refract(rd, n, 1.0 / (1.0 + clamp(refr, 0.0, 1.0) * 0.6));
 
         // ── Idea 6: Anisotropic Henyey-Greenstein Embryo Scattering & Twisted Chalaza Suspension Cords (§12.2F Henyey–Greenstein phase) ──
-        let coreHG = 0.65 + 2.2 * hgPhase(dot(rdIn, keyLight), 0.58);
+        let coreHG = (0.65 + 2.2 * hgPhase(dot(rdIn, keyLight), 0.58)) * (1.0 + gBeat * 0.8);
 
         // Volumetric inner core raymarch
         var tIn = 0.1;
@@ -328,7 +366,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let crack = 1.0 - smoothstep(crackW * 0.3, crackW, edge);
         let emberHue = fract(hue + 0.04);
         let ember = hsv2rgb(vec3<f32>(emberHue, 0.9, 1.0)) * vec3<f32>(1.6, 0.9, 0.5);
-        let leak = crack * (0.4 + density * 1.2) * glow * (1.0 + bass * 0.5);
+        // Idea 6 — the tap ring on the glass: a ring of light leaves each tapped point at 1.7 rad/s and sets the crack seams alight as it crosses them.
+        let pn = normalize(p);
+        var tap = 0.0;
+        for (var ci = 0; ci < tapN; ci++) {
+            let ringD = acos(clamp(dot(pn, tapDir[ci]), -1.0, 1.0)) - 1.7 * tapAge[ci];
+            tap += (exp(-ringD * ringD / 0.005) + 0.3 * exp(-ringD * ringD / 0.05)) * exp(-tapAge[ci] * 0.7);
+        }
+        let leak = crack * (0.4 + density * 1.2) * glow * (1.0 + bass * 0.5) * (1.0 + gBeat * 0.6) * (1.0 + tap * 3.0);
 
         // Idea 2 — caustic threads on the glass, fed by core light, fading at grazing Fresnel
         let caustic = causticThreads(p, time) * (1.0 - fresnel) * (0.3 + density) * glow * (0.7 + mids * 0.5);
@@ -342,11 +387,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let pipHole = 1.0 - smoothstep(pipR * 0.55, pipR, pipAng);
         let pipRim = exp(-abs(pipAng - pipR) * 40.0);
         let pipHot = vec3<f32>(1.6, 1.15, 0.8) * (pipHole * (1.0 + density) + pipRim * 0.5) * glow;
-        let shellKeep = 1.0 - pipHole;
+
+        // Idea 7 — pip fracture arms: six jagged arms radiate from the pip axis (a periodic jitter, so there is no seam), thinning with distance; their reach grows with
+        // Core Activity and bass. The shell is half knocked out along them and the core burns through.
+        let pipAx = normalize(PIP_DIR);
+        let pipT1 = normalize(cross(pipAx, vec3<f32>(0.0, 1.0, 0.0)));
+        let pipT2 = cross(pipAx, pipT1);
+        let pipPhi = atan2(dot(pn, pipT2), dot(pn, pipT1));
+        let armJag = snoise(vec3<f32>(pipAng * 9.0, cos(pipPhi) * 1.2 + 3.7, sin(pipPhi) * 1.2)) * 0.9;
+        let armReach = pipR + 0.62 * (0.35 + clamp(act, 0.0, 1.5)) * (1.0 + bass * 0.6);
+        let armRad = clamp((pipAng - pipR) / max(armReach - pipR, 1e-3), 0.0, 1.0);
+        let arm = pow(abs(cos((pipPhi + armJag) * 3.0)), mix(4.0, 30.0, armRad)) * (1.0 - armRad) * smoothstep(pipR * 0.8, pipR * 1.05, pipAng);
+        let armHot = vec3<f32>(1.5, 0.95, 0.55) * arm * (0.8 + density * 1.2) * glow * 2.0;
+        let shellKeep = 1.0 - max(pipHole, arm * 0.85);
 
         col = colCore * (1.0 - crack * 0.25) + (shellLit * (1.0 - crack * 0.7) + iris * (1.0 + treble * 0.3) + vec3<f32>(0.85, 0.92, 1.0) * airCellMeniscus * 0.55) * shellKeep
-            + ember * leak + causticCol * caustic * 1.4 * shellKeep + pipHot;
-        emission = density + fresnel * 1.5 * shellKeep + leak * 0.8 + caustic * 0.5 + pipHole * 0.8 + airCellMeniscus * 0.3;
+            + ember * leak + causticCol * caustic * 1.4 * shellKeep + pipHot
+            + armHot + mix(vec3<f32>(0.75, 0.92, 1.0), hsv2rgb(vec3<f32>(hue + 0.5, 0.6, 1.0)), 0.4) * tap * 1.4 * shellKeep;
+        emission = density + fresnel * 1.5 * shellKeep + leak * 0.8 + caustic * 0.5 + pipHole * 0.8 + airCellMeniscus * 0.3 + arm * 0.6 + tap * 0.6;
     }
 
     // Background cosmic dust + god rays
