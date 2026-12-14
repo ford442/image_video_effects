@@ -368,6 +368,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-stable-fluids-jos-stam": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-stable-fluids-jos-stam-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-stable-fluids-jos-stam-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-stable-fluids-jos-stam",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [
