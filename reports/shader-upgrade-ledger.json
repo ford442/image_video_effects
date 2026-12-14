@@ -6641,7 +6641,7 @@
       ]
     },
     "gen-abyssal-plasma-void-medusa": {
-      "hash": "472ace90340dad29",
+      "hash": "424a8846b67537c6",
       "history": [
         {
           "event": "upgraded",
@@ -6658,6 +6658,14 @@
           "prev_hash": "f2993d56e24e5367",
           "commit": "ccc1e95c",
           "note": "2026-10-18 opus/batch-05 (opus): 2 native ideas each + HEAD fixes; cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-05"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T16:47:16.866Z",
+          "hash": "424a8846b67537c6",
+          "prev_hash": "472ace90340dad29",
+          "commit": "3cf2901",
+          "note": "2026-12-14 abyssal shader re-upgrade (Claude) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-abyssal-plasma-void-medusa.md"
         }
       ]
     },
