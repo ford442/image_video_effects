@@ -19304,7 +19304,7 @@
       "music",
       "reactive"
     ],
-    "description": "Advanced 4-species Lenia with 4 distinct kernels (Ring, Disk, Gaussian, Sharp Cross). Creatures evolve, compete, and merge. Mouse feeds different species. Truly alive.",
+    "description": "Four-species Lenia with true radial shell kernels (ring, disk, Gaussian and a four-armed cross), two substeps a frame. Creatures grow, drift, compete and merge; spores land on bare agar so the dish never empties. Membranes glow where growth crosses zero, iso-mass contour lines etch each body like a stained slide, and a bioluminescent halo spills into the dark around it. Hold the mouse to feed; click to inoculate one species.",
     "workgroup_size": [
       16,
       16,
@@ -19315,6 +19315,34 @@
     "updated": true,
     "id": "gen-lenia-2",
     "url": "shaders/gen-lenia-2.wgsl",
+    "multipass": {
+      "graph": {
+        "maxPassesPerFrame": 3,
+        "nodes": [
+          {
+            "id": "step",
+            "entry": "gen-lenia-2-step",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "dataA"
+            ],
+            "repeat": 2
+          },
+          {
+            "id": "render",
+            "entry": "gen-lenia-2",
+            "reads": [
+              "dataC"
+            ],
+            "writes": [
+              "color"
+            ]
+          }
+        ]
+      }
+    },
     "features": [
       "four-species-state-feedback",
       "integer-neighborhood-kernels",
@@ -19324,6 +19352,9 @@
       "depth-output",
       "audio-reactive",
       "mouse-driven",
+      "multi-pass",
+      "graph-runner",
+      "simulation",
       "upgraded-rgba"
     ],
     "params": [
