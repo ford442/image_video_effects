@@ -3,9 +3,16 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-18
-//  Ideas: Cauchy facet fire; growth-zone banding; hopper-face recess; re-entrant twin notch; tetrahedral curvature cleavage-edge bevel glints (§12.2E Tetrahedral curvature); Beer-Lambert crystal interior absorption & ground-plane projected prismatic caustic carpet (§12.2F Beer–Lambert absorption)
+//  Upgraded: 2026-10-18, 2026-12-14
+//  Ideas: Cauchy facet fire; growth-zone banding; hopper-face recess; re-entrant twin notch; tetrahedral curvature cleavage-edge bevel glints (§12.2E Tetrahedral curvature); Beer-Lambert crystal interior absorption & ground-plane projected prismatic caustic carpet (§12.2F Beer–Lambert absorption); Ostwald breathing (each fully grown crystal slowly dissolves and regrows out of phase with its neighbours, so the lattice stays alive after growth ends); pleochroism (the hue of a crystal turns by up to 0.22 round the wheel with the angle between the view and its own optic axis, which turns with it); inclusion flecks (small bright mineral inclusions frozen in the crystal's own frame twinkle inside the facets)
 //  A packing: ACES display RGBA in A
+//  Rescue (2026-12-14): (1) a crystal whose random value was under 0.1 was shaded as ground (the ground returned the material 0.0 and the test was mat < 0.1: about one crystal in ten
+//       rendered as a dark matte facet carrying the ground's caustic carpet); the ground is -1 now. (2) the click seed sat at the mirror image of the click (ripple y is top-down,
+//       uv.y is up) and was an ellipse (uv spans 0..1 on both axes); it is read at 1 - y and aspect-corrected. (3) a pointer that has left the canvas parks at (-1,-1) and swung
+//       the light to a grazing angle from the left; it is read as the centre. (4) growth = t * rate * (1 + 0.5 bass) multiplied time by audio, so the bass swell jumped by t * rate
+//       * 0.05 per unit of bass (the size jumped on every beat, harder the later it was) and from about 45 s growth sits clamped at 1 so the audio did nothing for the rest of the run;
+//       it is the monotone t * rate with a bounded 6 % bass swell on top (0.94 + 0.06), so the audio keeps working at any time. (5) the click seed's falloff was smoothstep(0.1, 0.0, d), a
+//       reversed-edge call WGSL leaves undefined; it is 1 - smoothstep(0.0, 0.1, d) now, the same curve.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -68,6 +75,12 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
   return mix(b, a, h) - k * h * (1.0 - h);
 }
 
+// Idea 7 — Ostwald breathing: a fully grown crystal dissolves and regrows by up to 16 % of its size on its own phase (period about 17 s); growth ramps it in from 0.3 to 0.9.
+fn crystalSize(growth: f32, rand: f32, rand2: f32, t: f32) -> f32 {
+  let breathe = 0.5 + 0.5 * sin(t * 0.37 + rand2 * 6.2831853);
+  return mix(0.1, 0.8, growth) * (0.6 + rand * 0.4) * (1.0 - 0.16 * breathe * smoothstep(0.3, 0.9, growth));
+}
+
 // ═══ CHUNK: crystal lattice SDF ═══
 fn crystalLattice(p: vec3<f32>, t: f32, growth: f32, spacing: f32) -> vec2<f32> {
   let id = floor(p / spacing + 0.5);
@@ -81,8 +94,8 @@ fn crystalLattice(p: vec3<f32>, t: f32, growth: f32, spacing: f32) -> vec2<f32> 
   let rotAngle = t * rotSpeed + rand2 * 6.28;
   var rp = rotX(rand * 2.0) * rotY(rotAngle) * rotZ(rand2 * 3.0) * q;
 
-  // Growth factor determines crystal size
-  let size = mix(0.1, 0.8, growth) * (0.6 + rand * 0.4);
+  // Growth factor determines crystal size (breathing included)
+  let size = crystalSize(growth, rand, rand2, t);
 
   // Mix between octahedron and dodecahedron based on rand
   let crystalType = step(0.5, rand);
@@ -106,7 +119,7 @@ fn map(p: vec3<f32>, t: f32, growth: f32, spacing: f32) -> vec2<f32> {
   // Ground plane
   let ground = p.y + 2.0;
   if (ground < lattice.x) {
-    return vec2<f32>(ground, 0.0);
+    return vec2<f32>(ground, -1.0);
   }
   return lattice;
 }
@@ -168,7 +181,7 @@ fn growthZoning(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, t: f32, growth: f32, 
   let rand2 = hash13(id + vec3<f32>(73.0, 31.0, 11.0));
   let rotAngle = t * (0.2 + rand * 0.3) + rand2 * 6.28;
   let rp = rotX(rand * 2.0) * rotY(rotAngle) * rotZ(rand2 * 3.0) * q;
-  let size = mix(0.1, 0.8, growth) * (0.6 + rand * 0.4);
+  let size = crystalSize(growth, rand, rand2, t);
   let octaNorm = (abs(rp.x) + abs(rp.y) + abs(rp.z)) / max(size, 1e-3);
   let zones = 2.0 + growth * 8.0;
   let zc = clamp(octaNorm, 0.0, 1.0) * zones;
@@ -177,6 +190,31 @@ fn growthZoning(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, t: f32, growth: f32, 
   // alternating impurity tint per shell
   let tint = max(hueToRGB(fract(crystalRand + floor(zc) * 0.137)), vec3<f32>(0.25));
   return tint * line;
+}
+
+// Idea 8 helper: the crystal's own y axis in world space (the rows of its rotation matrix), so the optic axis turns with the crystal.
+fn crystalAxis(p: vec3<f32>, t: f32, spacing: f32) -> vec3<f32> {
+  let id = floor(p / spacing + 0.5);
+  let rand = hash13(id + vec3<f32>(37.0, 17.0, 53.0));
+  let rand2 = hash13(id + vec3<f32>(73.0, 31.0, 11.0));
+  let m = rotX(rand * 2.0) * rotY(t * (0.2 + rand * 0.3) + rand2 * 6.28) * rotZ(rand2 * 3.0);
+  return vec3<f32>(m[0][1], m[1][1], m[2][1]);
+}
+
+// Idea 9 helper: inclusion flecks. Round dots on a 6-per-unit grid in the crystal's own frame (so they ride with it), about three cells in ten, each twinkling at its own rate; only inside the crystal (the same octahedral norm the zoning uses).
+fn crystalFlecks(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, t: f32, growth: f32, spacing: f32) -> f32 {
+  let inner = p + refract(rd, n, 1.0 / 1.55) * 0.12;
+  let id = floor(inner / spacing + 0.5);
+  let q = inner - id * spacing;
+  let rand = hash13(id + vec3<f32>(37.0, 17.0, 53.0));
+  let rand2 = hash13(id + vec3<f32>(73.0, 31.0, 11.0));
+  let rp = rotX(rand * 2.0) * rotY(t * (0.2 + rand * 0.3) + rand2 * 6.28) * rotZ(rand2 * 3.0) * q;
+  let g = rp * 6.0;
+  let fh = hash13(floor(g) + id * 7.0);
+  let fleck = 1.0 - smoothstep(0.16, 0.42, length(fract(g) - vec3<f32>(0.5)));
+  let twinkle = 0.5 + 0.5 * sin(t * (2.0 + fh * 4.0) + fh * 40.0);
+  let inside = step((abs(rp.x) + abs(rp.y) + abs(rp.z)) / max(crystalSize(growth, rand, rand2, t), 1e-3), 0.95);
+  return step(0.7, fh) * fleck * twinkle * inside;
 }
 
 // ═══ CHUNK: Fresnel Schlick ═══
@@ -235,7 +273,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spacing = 2.5 * pow(1.25, 1.0 - 2.0 * crystalDensity);
 
   // Mouse: position controls light source direction; held = supersaturation
-  let mousePos = u.zoom_config.yz;
+  let mouseRaw = u.zoom_config.yz;
+  let pointerOn = mouseRaw.x >= 0.0 && mouseRaw.y >= 0.0;           // off-canvas parks at (-1,-1)
+  let mousePos = select(vec2<f32>(0.5), mouseRaw, pointerOn);
   let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
   let lightDir = normalize(vec3<f32>(
     (mousePos.x - 0.5) * 3.0,
@@ -248,8 +288,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // no envelope/growth scalar can persist there.
   let smoothBass = bass;
 
-  // Time-based growth with audio boost (monotonic in time)
-  let growth = clamp((time * growthRate * (1.0 + smoothBass * 0.5)) / 10.0, 0.0, 1.0);
+  // Time-based growth, monotonic in time at a fixed rate; bass is a bounded 6 % swell on top, not a multiplier of time (0.94 + 0.06 keeps headroom after full growth).
+  let growth = clamp(time * growthRate / 10.0, 0.0, 1.0) * 0.94 + smoothBass * 0.06;
 
   // Held mouse: supersaturated solution — crystals jump ahead in growth
   let storedGrowth = clamp(growth + held * 0.15 * (1.0 + bass * 0.5), 0.0, 1.0);
@@ -308,7 +348,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let innerD = map(innerP, time, storedGrowth, spacing).x;
     thickness = clamp(abs(innerD) * 8.0, 0.05, 1.0);
 
-    if (mat < 0.1) {
+    if (mat < 0.0) {
       // Ground plane with Idea 6: Projected Prismatic Caustic Carpet from overhead crystal lattice
       let diff = max(dot(n, lightDir), 0.0);
       let cPos = p.xz + lightDir.xz * 1.4;
@@ -334,7 +374,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
       // Crystal color based on orientation (prismatic dispersion)
       let hue = fract(crystalRand + dot(n, vec3<f32>(1.0, 0.5, 0.3)) * 0.3 + prismIntensity * 0.2);
-      let crystalCol = max(hueToRGB(hue), vec3<f32>(0.2));
+      // Idea 8 — pleochroism: looking along the crystal's optic axis it shows its own colour, across it the hue has turned 0.22 round the wheel (a rotation, so the saturation holds).
+      let pleo = smoothstep(0.1, 0.9, abs(dot(rd, crystalAxis(p, time, spacing))));
+      let crystalCol = max(hueToRGB(fract(hue + 0.22 * pleo)), vec3<f32>(0.2));
 
       // ── Idea 6: Beer-Lambert Crystal Interior Absorption (§12.2F Beer–Lambert absorption) ──
       let beerAbsorb = exp(-thickness * (vec3<f32>(1.0) - crystalCol) * 2.2);
@@ -369,6 +411,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       // Idea 2: oscillatory growth zoning visible through the facet
       let zoning = growthZoning(p, rd, n, time, storedGrowth, spacing, crystalRand);
       color = color + zoning * 0.22 * (1.0 - fresnelScalar) * (1.0 + mids * 0.4);
+      // Idea 9: inclusion flecks twinkling inside the facet
+      color = color + vec3<f32>(1.0, 0.95, 0.85) * crystalFlecks(p, rd, n, time, storedGrowth, spacing) * 4.5 * (0.6 + treble * 0.8) * (1.0 - 0.5 * fresnelScalar);
 
       // Idea: hopper faces — centers lag the edges, so the facet middle recesses as growth advances.
       let hopper = (1.0 - fresnelScalar) * (1.0 - spec) * storedGrowth;
@@ -404,8 +448,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ripple = u.ripples[r];
     let rAge = time - ripple.z;
     if (rAge < 0.0 || rAge > 2.0) { continue; }
-    let rDist = length(uv - ripple.xy);
-    let rInfluence = smoothstep(0.1, 0.0, rDist) * exp(-rAge * 2.0);
+    let rDist = length((uv - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(aspect, 1.0));   // ripple y is top-down; a circle, not an ellipse
+    let rInfluence = (1.0 - smoothstep(0.0, 0.1, rDist)) * exp(-rAge * 2.0);   // forward edges (the reversed smoothstep is undefined in WGSL)
     color = color + vec3<f32>(0.9, 0.8, 1.0) * rInfluence * 0.5;
     alpha = alpha + rInfluence * 0.3;
   }

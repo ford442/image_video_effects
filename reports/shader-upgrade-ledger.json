@@ -7043,7 +7043,7 @@
       ]
     },
     "gen-audiovisual-mandelbulb-raymarcher": {
-      "hash": "8f2ca25103d48325",
+      "hash": "2de8ce7618276af5",
       "history": [
         {
           "event": "upgraded",
@@ -7060,6 +7060,14 @@
           "prev_hash": "2893c8bc618a9901",
           "commit": "4cdfe4cb",
           "note": "2026-10-18 opus/batch-04 (claude opus): 2 native ideas each, cards in agents/swarm-outputs/claude-2026-10-18-opus-batch-04"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:17:16.515Z",
+          "hash": "2de8ce7618276af5",
+          "prev_hash": "8f2ca25103d48325",
+          "commit": "cca28081a",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-audiovisual-mandelbulb-raymarcher.md"
         }
       ]
     },
@@ -7497,7 +7505,7 @@
       ]
     },
     "gen-buddhabrot-aura": {
-      "hash": "555564ca0846443f",
+      "hash": "71cd5a45e7cb3616",
       "history": [
         {
           "event": "upgraded",
@@ -7514,6 +7522,14 @@
           "prev_hash": "34b0e56b8e864efc",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-02 (grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-02/"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:08:39.409Z",
+          "hash": "71cd5a45e7cb3616",
+          "prev_hash": "555564ca0846443f",
+          "commit": "f7c37f41b",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-buddhabrot-aura.md"
         }
       ]
     },
@@ -8796,7 +8812,7 @@
       ]
     },
     "gen-dla-copper-deposition": {
-      "hash": "1d9efa2cfd723022",
+      "hash": "767980da088b9781",
       "history": [
         {
           "event": "upgraded",
@@ -8813,6 +8829,14 @@
           "prev_hash": "5c5b218f052fc98a",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:51:09.719Z",
+          "hash": "767980da088b9781",
+          "prev_hash": "1d9efa2cfd723022",
+          "commit": "ff15975c7",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): cupric-blue electrolyte; hydrogen bubbles; rescues sentinel, noise2d seams, atan2 seam, hash, pointer y flip, depth uv"
         }
       ]
     },
@@ -10049,7 +10073,7 @@
       ]
     },
     "gen-fractal-tree-growth": {
-      "hash": "eb1623c26265cea9",
+      "hash": "954a7d341066ae94",
       "history": [
         {
           "event": "upgraded",
@@ -10066,6 +10090,14 @@
           "prev_hash": "ed4cbbf64668ffd4",
           "commit": "c88e6085",
           "note": "2026-10-25 grok/batch-01 (Grok high) — docs/agents/swarm-outputs/grok-2026-10-25-batch-01"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T19:52:09.359Z",
+          "hash": "954a7d341066ae94",
+          "prev_hash": "eb1623c26265cea9",
+          "commit": "92ebcdac4",
+          "note": "2026-12-14 growth/agent re-upgrade (Claude Duet): phototropism to hover pointer; leaf abscission; rescue upside-down tree"
         }
       ]
     },
@@ -12226,7 +12258,7 @@
       ]
     },
     "gen-neural-fractal": {
-      "hash": "95d37034a49c9a42",
+      "hash": "59225e3dd95e6635",
       "history": [
         {
           "event": "upgraded",
@@ -12243,6 +12275,14 @@
           "prev_hash": "b2f223738e0471d8",
           "commit": "f34ae895",
           "note": "2026-10-19 generative-fourteen (Claude) — docs/agents/swarm-outputs/claude-2026-10-19-generative-fourteen"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:25:59.609Z",
+          "hash": "59225e3dd95e6635",
+          "prev_hash": "95d37034a49c9a42",
+          "commit": "913c98c16",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-neural-fractal.md"
         }
       ]
     },
@@ -12739,7 +12779,7 @@
       ]
     },
     "gen-prismatic-crystal-growth": {
-      "hash": "29e0cfc929551e09",
+      "hash": "d451badf3ca9ec62",
       "history": [
         {
           "event": "upgraded",
@@ -12756,6 +12796,14 @@
           "prev_hash": "8c3f6654df202eb3",
           "commit": "5c5183cd",
           "note": "2026-10-18 argon4/batch-02: two native ideas each"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-14T20:42:14.668Z",
+          "hash": "d451badf3ca9ec62",
+          "prev_hash": "29e0cfc929551e09",
+          "commit": "41a80d75b",
+          "note": "2026-12-13 Christmas + WoF shader day re-upgrade (Claude Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-12-shader-day/NOTES-prismatic-crystal-growth.md"
         }
       ]
     },
