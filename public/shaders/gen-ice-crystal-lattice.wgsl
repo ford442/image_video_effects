@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: procedural, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-17
-//  Ideas: secondary dendrite teeth on hex arms; plate vs needle habit; hoarfrost rime; thermal melt pooling; basal-facet stepped hopper terraces; cross-polarized birefringence interference tints
+//  Upgraded: 2026-10-17, 2026-12-13
+//  Ideas: secondary dendrite teeth on hex arms; plate vs needle habit; hoarfrost rime; thermal melt pooling; basal-facet stepped hopper terraces; cross-polarized birefringence interference tints; Tyndall figures; basal growth spiral
 //  A packing: raw HDR display RGBA (ACES on writeTexture)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -61,7 +61,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let plateHabit = 1.0 - clamp(u.zoom_params.z, 0.0, 1.0);
   let hexInterior = (1.0 - l0) * (1.0 - l1) * (1.0 - l2);
   let plateFill = hexInterior * plateHabit * (0.22 + frostGlow * 0.06);
-  let growthFront = 1.0 - smoothstep(0.0, 0.085, abs(radius - fract(time * growthSpeed + bass * 0.06) * 0.9));
+  // Default Growth Speed 0.45 is mix(0.08, 0.55, 0.45). The slider is a phase, not a rate.
+  let growthPhase = time * 0.2915 + (growthSpeed - 0.2915) * 1.5 + bass * 0.06;
+  let growthFront = 1.0 - smoothstep(0.0, 0.085, abs(radius - fract(growthPhase) * 0.9));
 
   // Idea 3: basal-facet stepped hopper terraces recessed inside each hexagonal crystal cell
   let cellD0 = abs(fract(dot(rimeP, n0) * density + 0.5) - 0.5);
@@ -91,7 +93,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
-  let crystal = clamp(hexWeb * (0.35 + branchNeedles * branching) + dendrite * 0.55 + plateFill + hopperTerraces * 0.45 + growthFront * hexWeb * 0.55 + nucleation + localBranches + fracture, 0.0, 2.0);
+  // ── Tyndall figures: one hexagonal cavity per plate, stuck to the cell.
+  let iceCell = floor(rimeP * density);
+  let pitH = fract(sin(dot(iceCell, vec2<f32>(127.1, 311.7))) * 43758.5453);
+  let pitK = fract(sin(dot(iceCell, vec2<f32>(269.5, 183.3))) * 43758.5453);
+  let pitC = (vec2<f32>(pitH, pitK) - vec2<f32>(0.5)) * 0.28;
+  let pit = length(fract(rimeP * density) - vec2<f32>(0.5) - pitC);
+  let tyndallRim = exp(-abs(pit - 0.16) * 14.0) * hexInterior * (0.35 + plateHabit * 0.65);
+  let tyndallHole = exp(-pit * pit * 22.0) * hexInterior * plateHabit;
+  // ── Basal growth spiral, one per cell, distinct from the concentric hopper steps.
+  let spiralLocal = fract(rimeP * density) - vec2<f32>(0.5);
+  let spiralR = length(spiralLocal);
+  let spiralA = atan2(spiralLocal.y, spiralLocal.x);
+  let spiral = exp(-abs(fract(spiralA / TAU + spiralR * 3.2) - 0.5) * 10.0);
+  let spiralMask = spiral * hexInterior * plateHabit * smoothstep(0.48, 0.12, spiralR);
+
+  let crystal = clamp(hexWeb * (0.35 + branchNeedles * branching) + dendrite * 0.55 + plateFill + hopperTerraces * 0.45 + growthFront * hexWeb * 0.55 + nucleation + localBranches + fracture + tyndallRim * 0.55 + spiralMask * 0.4, 0.0, 2.0);
   let fresnelFrost = pow(clamp(hexWeb * 0.65 + branchNeedles * 0.25 + dendrite * 0.2 + hopperTerraces * 0.3 + fracture * 0.5, 0.0, 1.0), 1.5);
 
   // Idea 4: cross-polarized uniaxial birefringence interference tints across plates and stressed seams
@@ -104,6 +121,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   raw += vec3<f32>(0.85, 1.05, 1.45) * (plateFill + hopperTerraces * 0.4) * (0.7 + frostGlow * 0.2);
   raw += birefColor * birefMask * (0.26 + frostGlow * 0.22 + treble * 0.25);
   raw += vec3<f32>(0.7 + bass * 0.2, 1.15 + mids * 0.28, 1.7 + treble * 0.6) * fresnelFrost * frostGlow;
+  raw = mix(raw, raw * 0.35 + vec3<f32>(0.02, 0.05, 0.08), tyndallHole * 0.8);
+  raw += vec3<f32>(0.72, 0.92, 1.05) * spiralMask * (0.28 + frostGlow * 0.12);
   let prev = textureLoad(dataTextureC, pixel, 0);
   
   // Idea 2: thermal melt pooling — slow decay and downward flow in the history buffer
