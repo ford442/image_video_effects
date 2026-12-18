@@ -100,7 +100,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // preserving the injector intent without flooding B whenever the cursor
     // merely rests near the canvas.
     let mouseDown = u.zoom_config.w > 0.5;
-    let mouseDist = distance(uv, u.zoom_config.yz);
+    let mouseDist = distance(uv, vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z));
     if (mouseDist < 0.02 && mouseDown) {
         nextB = 1.0; // Inject chemical B at mouse
     }
