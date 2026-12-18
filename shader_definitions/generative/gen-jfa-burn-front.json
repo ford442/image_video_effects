@@ -1,6 +1,7 @@
 {
   "id": "gen-jfa-burn-front",
   "name": "JFA Burn Front",
+  "category": "generative",
   "url": "shaders/gen-jfa-burn-seed.wgsl",
   "description": "A jump-flood burn. Ignition sits on the border and on kindling in the picture, then eight flood passes carry the nearest spark to every pixel. Over each ten-second segment the fire eats outward: char behind the front, an ember rim on it, and the source still intact ahead. With no picture bound it eats a sheet of parchment. Face Radius defaults off and spares an ellipse. Reach changes how far the front travels; it does not speed up the clock.",
   "multipass": {

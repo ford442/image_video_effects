@@ -1,6 +1,7 @@
 {
   "id": "gen-silhouette-laser-rim",
   "name": "Silhouette Laser Rim",
+  "category": "generative",
   "url": "shaders/gen-silhouette-laser-rim.wgsl",
   "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp.",
   "tags": [
