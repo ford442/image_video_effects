@@ -37,6 +37,7 @@ fn crystalBranch(
 
   for (var i = 0u; i < 5u; i++) {
     if (i >= depth) { break; }
+    let glow0 = glow;
     let tip = o + d * l;
     let dist = sdSeg(p, o, tip);
     glow += exp(-dist * dist / (thk * thk * 2.0)) * (1.0 - f32(i) * 0.15);
@@ -61,8 +62,10 @@ fn crystalBranch(
     glow += exp(-veil * veil * 70.0) * onArm * 0.18;
 
     // Re-entrant notch: the hopper face caves in at the middle of the segment.
+    // Scales only this segment's own glow, so it dents the face instead of
+    // erasing the arm and any arm crossing it.
     let notch = exp(-pow((alongH - 0.5) * 5.5, 2.0));
-    glow = max(glow - notch * onArm * 1.1, 0.0);
+    glow = glow0 + (glow - glow0) * (1.0 - 0.5 * notch);
     // Growth-front cap: only the outermost tip, wider than the junction dot.
     if (i + 1u >= depth) {
       let cap = exp(-dot(p - tip, p - tip) / 0.0009);
@@ -119,7 +122,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let thickness = mix(0.005, 0.025, u.zoom_params.w) * (1.0 + bass * 0.3);
 
   // Mouse attraction of nucleation seed
-  let mouse = u.zoom_config.yz * 2.0 - 1.0;
+  let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * 2.0 - 1.0;
   let aspect = u.config.z / max(u.config.w, 1.0);
   var p = (uv * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
   p -= mouse * 0.35 * u.zoom_config.w;
@@ -154,7 +157,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ripple = u.ripples[i];
     let age = t - ripple.z;
     if (age > 0.0 && age < 3.0) {
-      let center = (ripple.xy * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+      let center = (vec2<f32>(ripple.x, 1.0 - ripple.y) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
       let radius = age * (0.22 + growRate * 0.12);
       clickFront += exp(-abs(distance(p, center) - radius) * 42.0) * exp(-age * 1.2);
     }

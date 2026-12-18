@@ -35,6 +35,12 @@ fn hashf(n: f32) -> f32 {
   return fract(sin(n * 127.1) * 43758.5453);
 }
 
+// 2D cell hash. Hashing a linear sum like x*13 + y*29 repeats along the
+// lattice vector (29, -13), so the "random" soup tiled the grid.
+fn hashCell(c: vec2<i32>, salt: f32) -> f32 {
+  return fract(sin(dot(vec2<f32>(c) + vec2<f32>(salt, salt * 1.7), vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
 fn cellState(tex: texture_2d<f32>, cell: vec2<i32>, cellSize: i32) -> f32 {
   let samplePix = cell * cellSize + cellSize / 2;
   return textureLoad(tex, samplePix, 0).r;
@@ -60,7 +66,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let pixel = vec2<i32>(global_id.xy);
   let resolution = vec2<f32>(u.config.zw);
   let uv = vec2<f32>(pixel) / resolution;
-  let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
+  // Generative rows are y-up; the pointer is y-down.
+  let rawMouse = clamp(vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z), vec2<f32>(0.0), vec2<f32>(1.0));
   // extraBuffer is cleared every frame, so a pointer spring stored there never moves.
   let mouse = rawMouse;
   let mouseDown = u.zoom_config.w > 0.5;
@@ -104,11 +111,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let mDist = length(uv - mouse);
   let mouseSeed = step(mDist, 0.022 * depthScale * held) * f32(mouseDown);
-  let audioSeed = step(hashf(f32(cell.x * 19 + cell.y * 7)), bass * 0.08 * p1 + treble * 0.04);
+  // Re-dealt 8 times a second, so each hit lights different cells.
+  let audioSeed = step(hashCell(cell, floor(u.config.x * 8.0)), bass * 0.08 * p1 + treble * 0.04);
   let seedState = clamp(mouseSeed + audioSeed, 0.0, 1.0);
-  // Seed Density opens the soup. Silence never hits the audio term, and a
-  // time window past the first frames never sprinkled a grid.
-  let soup = step(hashf(f32(cell.x * 13 + cell.y * 29)), p1 * 0.9) * step(u.config.x, 0.2);
+  // Seed Density opens the soup on a cell that has never been written. The
+  // app clock is not reset when a shader is picked, so a time window
+  // (config.x <= 0.2) only ever fired for the shader shown at load. Written
+  // cells keep alpha >= 0.004 (see the A store), so 0 means empty history.
+  let neverWritten = step(textureLoad(dataTextureC, cell * cellSize + cellSize / 2, 0).a, 0.002);
+  let soup = step(hashCell(cell, 3.0), p1 * 0.9) * neverWritten;
   let newState = max(max(state, seedState), soup);
 
   let wasDead = 1.0 - prevState;
@@ -214,5 +225,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Depth: use cell age as depth proxy — older cells appear deeper
   textureStore(writeDepthTexture, pixel, vec4<f32>(mix(0.3, 1.0, newState * (0.5 + generation * 0.5)), 0.0, 0.0, 0.0));
   // ═══ CA state for next-frame ping-pong: .r=alive, .g=generation, .b=activity ═══
-  textureStore(dataTextureA, pixel, vec4<f32>(newState, generation, activity, alpha));
+  textureStore(dataTextureA, pixel, vec4<f32>(newState, generation, activity, max(alpha, 0.004)));
 }
