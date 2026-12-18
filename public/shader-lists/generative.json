@@ -14808,6 +14808,7 @@
   {
     "id": "gen-girih-mirror-halls",
     "name": "Girih Mirror Halls",
+    "category": "generative",
     "url": "shaders/gen-girih-mirror-halls.wgsl",
     "description": "A receding hall of girih straps and mirror shards, not a flat star rose. Five line directions tile the walls, the straps are dark wood, and the cells between them are small mirrors that shrink toward a warm doorway. With a picture bound, each shard holds a shifted piece of it. With none, the glass is candlelight and silver. Strap, depth, glint, and mirror change the geometry and the glass. Drag moves the doorway.",
     "tags": [
@@ -18316,6 +18317,7 @@
   {
     "id": "gen-jfa-burn-front",
     "name": "JFA Burn Front",
+    "category": "generative",
     "url": "shaders/gen-jfa-burn-seed.wgsl",
     "description": "A jump-flood burn. Ignition sits on the border and on kindling in the picture, then eight flood passes carry the nearest spark to every pixel. Over each ten-second segment the fire eats outward: char behind the front, an ember rim on it, and the source still intact ahead. With no picture bound it eats a sheet of parchment. Face Radius defaults off and spares an ellipse. Reach changes how far the front travels; it does not speed up the clock.",
     "multipass": {
@@ -19171,6 +19173,7 @@
   {
     "id": "gen-laser-harp-haze",
     "name": "Laser Harp Haze",
+    "category": "generative",
     "url": "shaders/gen-laser-harp-haze.wgsl",
     "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string.",
     "tags": [
@@ -29210,6 +29213,7 @@
   {
     "id": "gen-ritual-sand-mandala",
     "name": "Ritual Sand Mandala",
+    "category": "generative",
     "url": "shaders/gen-ritual-sand-mandala.wgsl",
     "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre.",
     "tags": [
@@ -30312,6 +30316,7 @@
   {
     "id": "gen-silhouette-laser-rim",
     "name": "Silhouette Laser Rim",
+    "category": "generative",
     "url": "shaders/gen-silhouette-laser-rim.wgsl",
     "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp.",
     "tags": [
@@ -30579,6 +30584,7 @@
   {
     "id": "gen-solar-prominence-loops",
     "name": "Solar Prominence Loops",
+    "category": "generative",
     "url": "shaders/gen-solar-prominence-loops.wgsl",
     "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves.",
     "tags": [
@@ -34028,6 +34034,7 @@
   {
     "id": "gen-wof-deadpan-pizza-freeze",
     "name": "Deadpan Pizza Freeze",
+    "category": "generative",
     "url": "shaders/gen-wof-deadpan-pizza-freeze.wgsl",
     "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it.",
     "tags": [
