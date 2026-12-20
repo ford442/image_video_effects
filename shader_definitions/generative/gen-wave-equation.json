@@ -2,7 +2,7 @@
   "id": "gen-wave-equation",
   "name": "Fluid Ripples",
   "url": "shaders/gen_wave_equation.wgsl",
-  "description": "Audio-reactive water ripple simulation with wave interference. Bass amplifies wave energy and mouse-driven pulses. Parameters control intensity, speed, scale, and damping detail.",
+  "description": "Audio-reactive water ripple simulation with wave interference. Bass amplifies wave energy and mouse-driven pulses. Click to drop a dispersive wave packet that chirps as it spreads; hold the pointer to vibrate it like a dipper and radiate continuous ripple trains. Loud bass builds slowly shifting standing-wave modes across the pool. Parameters control intensity, speed, scale, and damping detail.",
   "features": [
     "mouse-driven",
     "audio-reactive",

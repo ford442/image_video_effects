@@ -4,8 +4,28 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, depth-aware, temporal
 //  Complexity: Medium
 //  Created: 2026-05-10
-//  Upgraded: 2026-10-10, 2026-10-26
+//  Upgraded: 2026-10-10, 2026-10-26, 2026-12-20
 //  Ideas: dispersive biharmonic; bathymetric refraction; crest caustics; whitecaps; shoaling; crest refraction
+//  Ideas (2026-12-20): click wave packets; held-pointer dipper; bass standing modes
+//  ── Idea Card (2026-12-20) ─────────────────────────────────────────
+//  IDENTITY: blue water heightfield with dispersive ripples, caustics, whitecaps
+//  KEEP VERBATIM: 9-pt Laplacian + biharmonic dispersion, KG/SG term,
+//    bathymetry/shoaling, colouring, 4 saved params and their roles
+//  ADD:
+//    1. Click wave packets — each engine ripple injects a Gabor packet
+//       (gaussian envelope x cos(k r)) whose carrier follows Scale, so the
+//       existing biharmonic dispersion visibly spreads it into a chirp.
+//    2. Held-pointer dipper — while held, the pointer is an oscillating
+//       point source (mids nudge amplitude) that radiates continuous
+//       concentric trains, like a vibrating rod dipped in the pool.
+//    3. Bass standing modes — bass drives a box eigenmode
+//       cos(m pi x) cos(n pi y) as a forcing term (mode pair crossfades
+//       every 8 s), so loud passages build Chladni-like standing patterns.
+//       Zero audio = no change.
+//  RESCUES: click droplets were dead (edge tracked in inert extraBuffer[133],
+//    ripples gated on ripples[i].w which is always 0); pointer y not flipped
+//    for generative rows; uv at texel corner.
+//  FORBID: spring cursor, IQ palettes, display-history sparkles
 //  A packing: raw sim (height, velocity, energy, waveIntensity); ACES on the display mix only
 //    - FIXED feedback-state bug: the solver reads (height, velocity)
 //      from dataTextureC.rg but previously wrote finalColor into
@@ -50,7 +70,7 @@ fn sampleHeight(p: vec2<i32>, maxCoord: vec2<i32>) -> f32 {
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let resolution = u.config.zw;
     if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
-    let uv = vec2<f32>(global_id.xy) / max(resolution, vec2<f32>(0.001));
+    let uv = (vec2<f32>(global_id.xy) + vec2<f32>(0.5)) / max(resolution, vec2<f32>(0.001));
     let time = u.config.x;
     let px = vec2<i32>(global_id.xy);
 
@@ -118,29 +138,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let refrUV = clamp(uv + slope * (0.012 + intensity * 0.028), vec2<f32>(0.0), vec2<f32>(1.0));
     let inputColor = textureSampleLevel(readTexture, u_sampler, refrUV, 0.0);
 
-    // ── Click droplets: rising-edge gaussian height pulses ─────────
-    let mouse     = vec2<f32>(u.zoom_config.y, u.zoom_config.z);
+    // ── Pointer + click wave packets ───────────────────────────────
+    // Generative rows are y-up: the pointer acts at 1 - mouse.y.
+    let aspect    = resolution.x / max(resolution.y, 1.0);
+    let mouse     = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
     let mouseDown = u.zoom_config.w > 0.5;
-    let wasDown   = extraBuffer[133] > 0.5;
-    let clickEdge = f32(mouseDown) * (1.0 - f32(wasDown));
-    let prevBass  = extraBuffer[134];
-    let bassKick  = max(bass - prevBass, 0.0);
-    if (global_id.x == 0u && global_id.y == 0u) {
-        extraBuffer[133] = f32(mouseDown);  // single writer; read by all next frame
-        extraBuffer[134] = bass;
-    }
+    let bassKick  = bass;  // extraBuffer history is engine-reset each frame
     let dropSigma = mix(0.025, 0.060, scaleParam);
-    let dm      = distance(uv, mouse);
-    let droplet = exp(-(dm * dm) / (dropSigma * dropSigma)) * clickEdge * dropletAmp;
+    // Idea 1 — Gabor packet carrier; Scale shortens it so dispersion chirps it.
+    let packetK   = mix(70.0, 190.0, scaleParam);
 
-    // Engine ripple events (click ring buffer) also seed droplets
+    // Idea 2 — held-pointer dipper: an oscillating point source while held.
+    let dmv     = (uv - mouse) * vec2<f32>(aspect, 1.0);
+    let dm      = length(dmv);
+    let dipSig  = dropSigma * 0.45;
+    let droplet = exp(-(dm * dm) / (dipSig * dipSig)) * sin(time * 18.0)
+                * f32(mouseDown) * dropletAmp * (0.12 + mids * 0.08);
+
+    // Engine click ring buffer: (uv, startTime, 0); zero startTime = empty.
     var ripplePulse = 0.0;
-    for (var i = 0; i < 50; i = i + 1) {
+    let rippleCount = min(u32(u.config.y), 50u);
+    for (var i = 0u; i < rippleCount; i = i + 1u) {
         let rp  = u.ripples[i];
         let age = time - rp.z;
-        if (rp.w > 0.001 && age >= 0.0 && age < 0.2) {
-            let rd = distance(uv, rp.xy);
-            ripplePulse += exp(-(rd * rd) / (dropSigma * dropSigma)) * rp.w * (1.0 - age * 5.0);
+        if (rp.z > 0.0 && age >= 0.0 && age < 0.15) {
+            let rv = (uv - vec2<f32>(rp.x, 1.0 - rp.y)) * vec2<f32>(aspect, 1.0);
+            let rd = length(rv);
+            let env = exp(-(rd * rd) / (dropSigma * dropSigma * 2.0));
+            ripplePulse += env * cos(rd * packetK) * dropletAmp * 0.35 * (1.0 - age / 0.15);
         }
     }
 
@@ -157,6 +182,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let massSG     = nonlinear * tension * sin(height * PI);
     let nonlinTerm = mix(-massKG * height, -massSG, nonlinear);
 
+    // Idea 3 — bass standing modes: a box eigenmode forced by bass. Mode
+    // pair steps every 8 s and crossfades, so nothing pops.
+    let modeT    = time / 8.0;
+    let modeIdx  = floor(modeT);
+    let modeFade = smoothstep(0.0, 1.0, fract(modeT));
+    let mA = floor(hash22(vec2<f32>(modeIdx, 3.1)) * 5.0) + 2.0;
+    let mB = floor(hash22(vec2<f32>(modeIdx + 1.0, 3.1)) * 5.0) + 2.0;
+    let shapeA = cos(mA.x * PI * uv.x) * cos(mA.y * PI * uv.y);
+    let shapeB = cos(mB.x * PI * uv.x) * cos(mB.y * PI * uv.y);
+    let modeShape = mix(shapeA, shapeB, modeFade);
+    let modeForce = modeShape * sin(time * 6.0) * bass * bass * intensity * 0.004;
+
     // Bass amplifies droplet energy and mouse impact
     let audioBoost = 1.0 + bass * detailParam * 2.0;
 
@@ -164,7 +201,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let acceleration = (laplacian - biharmonic * dispersion) * wave_speed * wave_speed + nonlinTerm;
     // ── Idea: shoaling — the wave grows where bathymetry already slowed it
     let shoal = inverseSqrt(max(bathy, 0.35));
-    velocity = velocity * damping + acceleration * shoal;
+    velocity = velocity * damping + acceleration * shoal + modeForce;
     height   = height + velocity + (droplet + ripplePulse + rainDrop) * audioBoost;
 
     // ── Colour by topological charge and energy density ────────────
