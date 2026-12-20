@@ -243,13 +243,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (rip.z <= 0.0 || age < 0.0 || age > 14.0) {
       continue;
     }
-    let fk = f32(k);
+    // Seed from the click itself, so older embers keep their path when a new one is added.
+    let fk = snowHash(vec2<f32>(rip.z, rip.x + rip.y)) * 17.0;
     let rise = age * 0.05 + age * age * 0.0015;
     let c = rip.xy + vec2<f32>(0.03 * sin(age * 0.8 + fk * 2.3), -rise);
     let size = 0.032 * (1.0 - 0.035 * age);
     let life = smoothstep(0.0, 0.4, age) * (1.0 - smoothstep(9.0, 14.0, age));
-    let l = snowLantern(scr, c, size, aspect, 0.9 + 0.1 * sin(age * 7.0 + fk), burn * life);
-    lanternEmit = lanternEmit * (1.0 - l.w * life) + l.xyz;
+    let l = snowLantern(scr, c, size, aspect, 0.9 + 0.1 * sin(age * 7.0 + fk), burn);
+    lanternEmit = lanternEmit * (1.0 - l.w * life) + l.xyz * life;
     lanternCover = max(lanternCover, l.w * life);
     let d = length((scr - c) * vec2<f32>(aspect, 1.0));
     subsurface += PAPER * burn * life * 0.5 * exp(-d / mix(0.035, 0.1, glowAmt));

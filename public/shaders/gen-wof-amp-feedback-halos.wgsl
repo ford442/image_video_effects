@@ -17,7 +17,8 @@
 //  A packing: raw state, never tone-mapped. Per texel r = the nearest Sobel edge texel
 //             it knows of, as row * width + column + 1 (0 = none yet), g = spring
 //             position, b = spring velocity, a = echo tail.
-//             Texel (0,0) = (0, 0, face centre x, face centre y) and carries no halo.
+//             Texel (0,0) = (0, 1 once the guard was parked, face centre x, face centre y)
+//             and carries no halo.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Cutaway for Weeks on Fire cast footage: the guitar amp and the stage monitors
@@ -203,24 +204,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
   let down = u.zoom_config.w > 0.5;
 
-  // Is a picture bound? (The generator stage clears the source to black.)
+  // Is a picture bound? The binding contract has no flag for it, so this follows the
+  // hybrids' convention (gen-wof-porchlight-laser-duel): the generator stage clears
+  // the source to exact black. A 5 × 5 grid of probes, so only footage that is black
+  // at all 25 points counts as "none".
   var probe = 0.0;
-  for (var i = 0; i < 5; i++) {
-    let o = vec2<f32>(0.2 + 0.15 * f32(i), 0.3 + 0.1 * f32(i));
+  for (var i = 0; i < 25; i++) {
+    let o = vec2<f32>(0.1 + 0.2 * f32(i % 5), 0.1 + 0.2 * f32(i / 5));
     probe += dot(textureSampleLevel(readTexture, u_sampler, o, 0.0).rgb, vec3<f32>(1.0));
   }
-  let hasSource = probe > 0.02;
+  let hasSource = probe > 0.002;
   let scr = vec2<f32>(suv.x, select(1.0 - suv.y, suv.y, hasSource));
 
-  // ── Face guard: centre in C texel (0,0), parked by holding the pointer while it is on.
+  // ── Face guard: centre in C texel (0,0) (g = 1 once parked), moved by holding the
+  // pointer while the guard is on.
   let st = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
   var faceC = vec2<f32>(0.5, 0.34);
-  if (st.z > 0.001 || st.w > 0.001) {
+  var faceSet = st.g > 0.5;
+  if (faceSet) {
     faceC = clamp(st.zw, vec2<f32>(0.0), vec2<f32>(1.0));
   }
   let guardOn = faceRadius > 0.004;
   if (guardOn && down) {
     faceC = mouse;
+    faceSet = true;
   }
   let faceR = faceRadius * 0.4;
   let guard = faceGuardMask(scr, FaceGuard(faceC, vec2<f32>(faceR / aspect, faceR * 1.25), 0.04));
@@ -381,7 +388,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let seedRaw = select(0.0, seed.y * dimsF.x + seed.x + 1.0, seed.x >= 0.0);
   var stored = vec4<f32>(seedRaw, springX, springV, echo);
   if (coord.x == 0 && coord.y == 0) {
-    stored = vec4<f32>(0.0, 0.0, faceC);
+    stored = vec4<f32>(0.0, select(0.0, 1.0, faceSet), faceC);
   }
   textureStore(dataTextureA, coord, stored);
 }
