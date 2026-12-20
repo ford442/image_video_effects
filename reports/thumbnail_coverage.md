@@ -8,14 +8,7 @@
 - gpu-capture-pending: **23** — ratchet max **23**, target **200**
 - Deferral violations: **0**
 - Missing (no healthy PNG, no deferral): **118**
-- Newly eligible: **4**
-- Newly eligible without thumb or deferral: **4**
+- Newly eligible: **0**
+- Newly eligible without thumb or deferral: **0**
 
 Integrity audit is stale for the current PNG set; flags were not applied.
-
-## Newly eligible missing
-
-- `gen-candlelit-hearth-embers`
-- `gen-cryo-forge-quenching`
-- `gen-wof-neon-rain-porch-puddle`
-- `gen-wof-suburban-fence-laser-web`
