@@ -1,0 +1,38 @@
+{
+  "id": "gen-wof-neon-rain-porch-puddle",
+  "name": "Neon Rain Porch Puddle",
+  "url": "shaders/gen-wof-neon-rain-porch-puddle.wgsl",
+  "description": "Weeks on Fire hybrid for the Episode 3 wet backyard patio at night. Rain falls on the patio and every drop starts a ring in a real wave equation kept from frame to frame in the shader's own state, so rings spread, cross and reflect off each other. The rings refract the cast footage, and the lower part of the frame becomes a standing puddle that mirrors the upper frame through the same rings. The warm sodium porch lamp and two sweeping lasers, cyan and magenta, reflect in the puddle as long vertical streaks the way lights do on wet pavement, every ripple crest catches them as a glint, and the paving darkens where drops land and slowly dries. Each ten-second segment the neon glare surges on the drop; a click drops a heavy splash and surges it too. Hold the pointer and drag to pull a wake through the puddle. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard with the back of the house, a lit window, the porch lamp, a fence and wet pavers.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "rain",
+    "puddle",
+    "reflection",
+    "neon",
+    "laser",
+    "porchlight",
+    "ripples",
+    "wave-equation",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "rain", "name": "Rain", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "neon", "name": "Neon", "default": 0.7, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "puddle", "name": "Puddle", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
