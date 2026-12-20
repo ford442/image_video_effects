@@ -8106,7 +8106,7 @@
       "raymarching",
       "audio-reactive"
     ],
-    "description": "A Sierpinski-fold ice fractal around a magenta plasma core. Facets glow in crossed-polariser grain colours, the core shows through the ice with a dispersive fringe, and hoarfrost dendrites, rime terraces and plasma tongues mark the fractures.",
+    "description": "A Sierpinski-fold ice fractal around a magenta plasma core. Facets glow in crossed-polariser grain colours, the core shows through the ice with a dispersive fringe, and hoarfrost dendrites, rime terraces and plasma tongues mark the fractures. A freezing front sweeps out through the shell, thermal-shock filaments crack the ice near the core when it is struck, and a 22-degree ice halo rings the core through the fog.",
     "workgroup_size": [
       16,
       16,
@@ -17598,6 +17598,80 @@
     ]
   },
   {
+    "id": "gen-ice-cathedral-caustics",
+    "name": "Ice Cathedral Caustics",
+    "url": "shaders/gen-ice-cathedral-caustics.wgsl",
+    "description": "A raymarched gothic nave carved from glacial ice: fluted clustered piers, pointed transverse ribs, a ridge rib and a pointed barrel vault hung with icicles, over a polished ice floor that mirrors the vault. Warm candlelight from a lantern is set against the cyan of the ice. The lantern throws caustics across the floor and piers with each colour channel at a slightly different scale, so their edges split into rainbows, and every icicle turns it into a small spectral glint, reflected and transmitted. A resonance pulse rings down the ribs on a slow bell cadence, breathes with the bass, and tolls outward from the clicked side of the nave on every click; mids shimmer the icicles. Hold the pointer to carry the lantern across the nave and up or down; it stays where released. Christmas.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "winter",
+      "ice",
+      "cathedral",
+      "gothic",
+      "caustics",
+      "dispersion",
+      "raymarching",
+      "candlelight",
+      "audio"
+    ],
+    "features": [
+      "raymarched",
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "lantern",
+        "name": "Lantern",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "dispersion",
+        "name": "Dispersion",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "frost",
+        "name": "Frost",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "resonance",
+        "name": "Resonance",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-ice-crystal-lattice",
     "url": "shaders/gen-ice-crystal-lattice.wgsl",
     "name": "Ice Crystal Lattice",
@@ -22368,6 +22442,77 @@
       "mandala",
       "bioluminescent",
       "organic"
+    ]
+  },
+  {
+    "id": "gen-music-box-cylinder",
+    "name": "Music Box Cylinder",
+    "url": "shaders/gen-music-box-cylinder.wgsl",
+    "description": "A Christmas music box with its lid open: a brushed brass cylinder studded with pins turns on its axle over a tuned steel comb of eighteen tines, long bass tines on the left and short treble tines on the right, laid on dark crimson velvet. As each pin passes the comb it plucks its tine, which rings with a decaying cantilever vibration at its own pitch while a warm gold glint flashes at the contact. The cylinder angle is integrated from frame to frame, so Tempo changes the speed without a jump and every pluck lands exactly when its pin arrives. Audio peaks pluck tines too, bass on the low tines, mids in the middle and treble on the high ones, and a click plucks the tine under it and sends a ripple of gold glitter across the velvet. Snow-dust motes drift down through the key light; hold the pointer to move the light and swirl the motes around it. Ring sets how long the tines sing, Glint the gold specular on brass and pins.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "music-box",
+      "brass",
+      "mechanical",
+      "velvet",
+      "snow",
+      "cozy",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "tempo",
+        "name": "Tempo",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "ring",
+        "name": "Ring",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "glint",
+        "name": "Glint",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "snow",
+        "name": "Snow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -28656,7 +28801,7 @@
     "id": "gen-reaction-diffusion",
     "name": "FitzHugh-Nagumo Excitable Media",
     "url": "shaders/gen_reaction_diffusion.wgsl",
-    "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection and bass-triggered pulses.",
+    "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection, bass-triggered pulses, click-ripple ring waves, mids-driven feed/kill drift and treble-driven anisotropic front diffusion.",
     "features": [
       "upgraded-rgba",
       "aces-tone-map",
@@ -33902,7 +34047,7 @@
     "id": "gen-wave-equation",
     "name": "Fluid Ripples",
     "url": "shaders/gen_wave_equation.wgsl",
-    "description": "Audio-reactive water ripple simulation with wave interference. Bass amplifies wave energy and mouse-driven pulses. Parameters control intensity, speed, scale, and damping detail.",
+    "description": "Audio-reactive water ripple simulation with wave interference. Bass amplifies wave energy and mouse-driven pulses. Click to drop a dispersive wave packet that chirps as it spreads; hold the pointer to vibrate it like a dipper and radiate continuous ripple trains. Loud bass builds slowly shifting standing-wave modes across the pool. Parameters control intensity, speed, scale, and damping detail.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -33958,6 +34103,78 @@
     ],
     "updated": true,
     "category": "generative"
+  },
+  {
+    "id": "gen-wof-black-cat-laser-chase",
+    "name": "Black Cat Laser Chase",
+    "url": "shaders/gen-wof-black-cat-laser-chase.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 backyard footage with the black cat. A laser-pointer dot darts across the yard in hops and leaves red streaks that persist and fade, kept from frame to frame in the shader's own trail field. Where its light grazes a silhouette edge of the footage the light breaks into a neon caustic scatter, magenta on one edge orientation and cyan on the other, and small bright points inside dark areas flare amber like eyeshine as the dot passes. Each ten-second segment a green laser sweeps down from the porch on the drop and burns a streak into the lawn; a click fires a burst that scatters the dot into falling red and green sparks. Hold the pointer to steer the dot. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard whose black cat follows the dot with its head and widens its pupils as it comes close.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "laser",
+      "cat",
+      "backyard",
+      "neon",
+      "caustics",
+      "trails",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "laser",
+        "name": "Laser",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "scatter",
+        "name": "Scatter",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "chase",
+        "name": "Chase",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-wof-black-lace-veil",
@@ -34074,6 +34291,78 @@
         "id": "decay",
         "name": "Decay",
         "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-laser-chladni-stage",
+    "name": "Laser Chladni Stage",
+    "url": "shaders/gen-wof-laser-chladni-stage.wgsl",
+    "description": "Weeks on Fire hybrid for the musical cutaway stage. Haze hangs over the cast still or video and three laser fans, red from the floor left, green from the floor right and blue from the truss, cut through it. Between them sits an invisible Chladni plate: every beam glows where it crosses the plate's nodal lines, so the figure appears as bright beads strung along the beams and as a faint sheet in the haze, and beams of two fans flare white where they intersect. The figure blends a low, a mid and a high mode weighted by smoothed bass, mids and treble, so it flows with the music instead of flickering. Each ten-second segment the drop jumps the figure up a harmonic, throws the fans wide and flashes the haze; a click does the same at once and aims the truss fan at the click. Hold the pointer to drag the plate. Mode sets the harmonic order and Haze how much of the light the air carries. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in stage with a singer's silhouette.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "laser",
+      "chladni",
+      "stage",
+      "haze",
+      "musical",
+      "cymatics",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "beams",
+        "name": "Beams",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "haze",
+        "name": "Haze",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "mode",
+        "name": "Mode",
+        "default": 0.3,
         "min": 0,
         "max": 1,
         "step": 0.01,
