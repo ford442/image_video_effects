@@ -3,8 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-27
-//  Ideas: counter-propagating radial mode; crest-aligned specular ridges
+//  Upgraded: 2026-10-27, 2026-12-20
+//  Ideas (2026-12-20): spectrum-locked Chladni modes (bass picks radial order,
+//         mids pick angular order); click-strike wave packets with a held-pointer
+//         magnet press; treble-thickened thin-film sheen on the oxide skin
+//  Ideas (earlier): counter-propagating radial mode; crest-aligned specular ridges
 //  A packing: ACES display RGBA (C read back via exact textureLoad as colour history)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -85,6 +88,33 @@ fn mapHeight(p: vec2<f32>, audio: f32, bass: f32) -> f32 {
     let fa = p * 46.0 + vec2<f32>(t * 0.9, -t * 0.6);
     let faraday = (cos(fa.x) + cos(0.5 * fa.x + 0.866 * fa.y) + cos(-0.5 * fa.x + 0.866 * fa.y)) / 3.0;
     h += faraday * smoothstep(0.35, 1.1, abs(h)) * (0.05 + plasmaBuffer[0].z * 0.10);
+
+    // Idea 2026-12-20 #1: spectrum-locked Chladni modes — a circular-plate
+    // eigenmode cos(m·θ)·cos(n·r) whose radial order n follows bass and angular
+    // order m follows mids; silent audio → zero amplitude, HEAD look unchanged.
+    let midsE = plasmaBuffer[0].y;
+    let nOrder = 2.0 + floor(clamp(bass, 0.0, 2.0) * 3.0);
+    let mOrder = 2.0 + floor(clamp(midsE, 0.0, 2.0) * 3.0);
+    let chladni = cos(mOrder * theta + t * 0.15) * cos(nOrder * PI * r);
+    h += chladni * smoothstep(0.02, 0.4, bass + midsE) * 0.22;
+
+    // Idea 2026-12-20 #2: click-strike wave packets — every click rings the
+    // pool: a Gaussian-enveloped radial packet travels out and damps; holding
+    // the pointer presses the magnet in (deeper, wider spike field).
+    let nR = min(u32(u.config.y), 8u);
+    for (var k = 0u; k < nR; k++) {
+        let rp = u.ripples[k];
+        let age = u.config.x - rp.z;
+        if (age < 0.0 || age > 3.0) { continue; }
+        let rpos = (vec2<f32>(rp.x, 1.0 - rp.y) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+        let rd2 = length(p - rpos);
+        let front = age * 0.9;
+        let env = exp(-pow((rd2 - front) * 6.0, 2.0)) * exp(-age * 1.4);
+        h += sin((rd2 - front) * 38.0) * env * 0.6;
+    }
+    let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
+    h -= held * exp(-dist_to_mouse * 3.5) * 0.35;
+    h += held * spikes * exp(-dist_to_mouse * 3.0) * 0.3;
 
     // Add central audio peak
     h += exp(-r * 3.0) * audio * 0.5;
@@ -222,13 +252,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let irid_intensity = u.zoom_params.z; // 0.0 to 2.0
         // Use height and audio for thickness variation
         let hSurf = mapHeight(pos.xz, audio, bass);
-        let thickness = hSurf * 2.0 + audio * 0.1 + mids * 0.15;
+        // Idea 2026-12-20 #3: treble-thickened thin film — high frequencies
+        // agitate the oxide skin; film thickness follows surface curvature
+        // (normal tilt) so interference bands hug the ridges. treble = 0 → HEAD.
+        let filmCurv = (1.0 - n.y) * 6.0;
+        let thickness = hSurf * 2.0 + audio * 0.1 + mids * 0.15 + treble * filmCurv * 0.35;
         let iridColor = iridescence(NdotV, thickness);
+        let filmSheen = iridescence(NdotV * 1.7, thickness * 1.9) * clamp(treble, 0.0, 1.5)
+            * smoothstep(0.05, 0.4, filmCurv) * 0.25 * clamp(irid_intensity, 0.0, 2.0);
 
         // Combine base metal reflection with iridescence
         let reflectionColor = mix(envColor * fresnel, envColor * iridColor, irid_intensity * (1.0 - NdotV)); // Stronger at grazing angles
 
-        color = reflectionColor;
+        color = reflectionColor + min(filmSheen, vec3<f32>(0.6));
         fresnelMean = (fresnel.x + fresnel.y + fresnel.z) / 3.0;
         let crestRidge = smoothstep(0.015, 0.09, hSurf)
             * pow(max(dot(refl, normalize(vec3<f32>(1.0, 1.0, 1.0))), 0.0), 24.0);
@@ -267,7 +303,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
 
     // Tone map, then gamma correction
-    color = aces(color * 1.15);
+    color = aces(clamp(color * 1.15, vec3<f32>(0.0), vec3<f32>(16.0))); // clamp emissive before ACES
     color = pow(color, vec3<f32>(1.0 / 2.2));
 
     // Idea 1: real viscosity drag — thicker metal settles slowly, so the display lags
