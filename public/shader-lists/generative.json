@@ -4019,7 +4019,7 @@
     "id": "gen-bauble-reflection-wall",
     "name": "Bauble Reflection Wall",
     "url": "shaders/gen-bauble-reflection-wall.wgsl",
-    "description": "Christmas hybrid. A staggered wall of glass baubles hangs on short threads in front of the picture, and every bauble is a convex mirror holding its own small fisheye of the picture, seen from where it hangs. Silvered balls mirror it almost clean, tinted ones colour it, frosted ones barely reflect, and near the rim each one shows the wall behind it. A window glint and a warm fire glint sit on every ball, and the dimmed picture behind takes their soft shadows and coloured bounce light. Baubles sets how many hang, Mirror goes from tinted glass to silvered mirrors, Swing sets how far they swing, and Glitter adds bands, dots and stripes that turn with the swing and sparkle. Hover to nudge the baubles, hold to push them away, and click to send a knock through the wall. Bass bounces them, mids add a second swing, treble sparkles the glitter. With no picture bound, they reflect a lamp-lit living room with a tree, a window and a fireplace in front of a velvet backdrop.",
+    "description": "Christmas hybrid. A staggered wall of glass baubles hangs on short threads in front of the picture, and every bauble is a convex mirror holding its own small fisheye of the picture, seen from where it hangs. Silvered balls mirror it almost clean, tinted ones colour it, frosted ones barely reflect, and near the rim each one shows the wall behind it. A window glint and a warm fire glint sit on every ball, and the dimmed picture behind takes their soft shadows and coloured bounce light. Baubles sets how many hang, Mirror goes from tinted glass to silvered mirrors, Swing sets how far they swing, and Glitter adds bands, dots and stripes that turn with the swing and sparkle. Hover to nudge the baubles, hold to push them away, and click to send a knock through the wall. Bass bounces them, mids add a second swing, treble sparkles the glitter. With no picture bound, they reflect a lamp-lit living room with a tree, a window and a fireplace in front of a velvet backdrop. Second pass: about one ball in four wears an iridescent aurora coat whose thin-film colour slides as it swings, each rim picks up the tints of the balls beside it, fairy lights show as small coloured glints with soft bokeh that slide as the balls swing, and on music a shimmer runs along each row, the mids ringing the fundamental and the treble the octave.",
     "category": "generative",
     "tags": [
       "christmas",
@@ -33139,7 +33139,7 @@
     "id": "gen-tinsel-caustics",
     "name": "Tinsel Caustics",
     "url": "shaders/gen-tinsel-caustics.wgsl",
-    "description": "Christmas hybrid. Scalloped swags of foil tinsel garland hang across the picture with icicle tinsel dangling underneath. Every strip twists on its own and flashes when it faces the light, and the light it bounces lands on the picture as a dancing caustic net and a scatter of bright flecks, strongest just under the garland. Tinsel adds rows, strips and icicles; Caustics sets how much light is thrown; Sway swings the garland; Foil goes from silver through gold to mixed party colours. Hover to stir the strips, hold to blow them aside like a draft, and click to tug the garland. Bass swings it, mids brighten the caustics, treble sparkles the foil. With no picture bound, the tinsel hangs over a papered living-room wall with a fireplace.",
+    "description": "Christmas hybrid. Scalloped swags of foil tinsel garland hang across the picture with icicle tinsel dangling underneath. Every strip twists on its own and flashes when it faces the light, and the light it bounces lands on the picture as a dancing caustic net and a scatter of bright flecks, strongest just under the garland. Tinsel adds rows, strips and icicles; Caustics sets how much light is thrown; Sway swings the garland; Foil goes from silver through gold to mixed party colours. Hover to stir the strips, hold to blow them aside like a draft, and click to tug the garland. Bass swings it, mids brighten the caustics, treble sparkles the foil. With no picture bound, the tinsel hangs over a papered living-room wall with a fireplace. Second pass: the foil edges and icicle strands throw a prismatic grating rainbow as they twist, a breeze front runs along the garland and flutters the strands (the held pointer adds turbulence), on music a focal band sweeps across the wall and swells the caustics, and every flash leaves a short afterglow.",
     "category": "generative",
     "tags": [
       "christmas",
@@ -34836,7 +34836,7 @@
     "id": "gen-wof-black-lace-veil",
     "name": "Black Lace Veil",
     "url": "shaders/gen-wof-black-lace-veil.wgsl",
-    "description": "Weeks on Fire hybrid for cast footage. A sheer black lace veil hangs over the picture from the top of the frame: fine hexagonal tulle, rows of rosettes with eyelet centres and jet beads, scroll vines between them, and a scalloped hem with a corded border and picot loops. It sways and pleats, casts a faint lace shadow on the footage behind it, and its threads catch porch amber on the left and laser cyan on the right; the beads glint with the treble. Each ten-second segment a gust runs down the veil and lifts the hem, and a click sends one at once. Length sets where the hem falls, and holding the pointer brushes the lace aside. Face Radius, default off, cuts the veil away over a hand-placed ellipse with a lace trim around the opening, so a face stays exactly as filmed: while it is on, hold the pointer to park the ellipse. With no picture bound, the veil hangs over a stand-in portrait.",
+    "description": "Weeks on Fire hybrid for cast footage. A sheer black lace veil hangs over the picture from the top of the frame: fine hexagonal tulle, rows of rosettes with eyelet centres and jet beads, scroll vines between them, and a scalloped hem with a corded border and picot loops. It sways and pleats, casts a faint lace shadow on the footage behind it, and its threads catch porch amber on the left and laser cyan on the right; the beads glint with the treble. Each ten-second segment a gust runs down the veil and lifts the hem, and a click sends one at once. Length sets where the hem falls, and holding the pointer brushes the lace aside. Face Radius, default off, cuts the veil away over a hand-placed ellipse with a lace trim around the opening, so a face stays exactly as filmed: while it is on, hold the pointer to park the ellipse. With no picture bound, the veil hangs over a stand-in portrait. Second pass: a cyan laser sheet sweeps behind the veil and rims the filaments it grazes, flaring down the veil on the drop; a click sends a ripple through the silk and a held pointer pulls radial tension creases; on bass hits the sheen and a wash of crimson and cyan stage gel bleed through the lace onto the footage. All of it stays out of the face guard.",
     "category": "generative",
     "tags": [
       "weeks-on-fire",
@@ -34909,7 +34909,7 @@
     "name": "Deadpan Pizza Freeze",
     "category": "generative",
     "url": "shaders/gen-wof-deadpan-pizza-freeze.wgsl",
-    "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it.",
+    "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it. Second pass: once per segment a neon laser scans down the frame and a thin slit lets the live picture through the freeze; on the hit (segment drop or click) cracks run out from the subject, the shards slide a few texels and a cold snap flash pops with speed lines and a shock ring; with music, neon streaks race across the background and stay off the subject.",
     "tags": [
       "freeze",
       "portrait",
@@ -34920,6 +34920,7 @@
     ],
     "features": [
       "mouse-driven",
+      "click-reactive",
       "audio-reactive",
       "temporal",
       "upgraded-rgba"
