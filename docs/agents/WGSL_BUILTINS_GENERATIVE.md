@@ -9,7 +9,7 @@
 ## 0. Canonical Compute Header (bindings 0–12 required)
 
 Start every shader with the include below — do not paste, invent, rename, or reorder bindings.
-It is generated (`npm run shaders:libs`) from the binding contract and declares bindings 0–12 (`u_sampler`, `readTexture`, `writeTexture`, `u`, `readDepthTexture`, `non_filtering_sampler`, `writeDepthTexture`, `dataTextureA`, `dataTextureB`, `dataTextureC`, `extraBuffer`, `comparison_sampler`, `plasmaBuffer`) plus `struct Uniforms`: `u.config` = (time s, rippleCount 0–50, resolution w, h), `u.zoom_config.yz` = mouse uv (0–1, y=0 top), `u.zoom_config.w` = mouse down (> 0.5), `u.zoom_params` = sliders p1..p4, `u.ripples[i]` = (uv, startTime, 0).
+It is generated (`npm run shaders:libs`) from the binding contract and declares bindings 0–12 (`u_sampler`, `readTexture`, `writeTexture`, `u`, `readDepthTexture`, `non_filtering_sampler`, `writeDepthTexture`, `dataTextureA`, `dataTextureB`, `dataTextureC`, `extraBuffer`, `comparison_sampler`, `plasmaBuffer`) plus `struct Uniforms`: `u.config` = (time s, rippleCount 0–50, resolution w, h), `u.zoom_config.yz` = mouse uv (0–1, y=0 top; a `gen-*` file flips it to storage space, see [Pointer and ripple orientation](../BINDING_CONTRACT.md#pointer-and-ripple-orientation)), `u.zoom_config.w` = mouse down (> 0.5), `u.zoom_params` = sliders p1..p4, `u.ripples[i]` = (uv, startTime, 0).
 
 **Never** paste binding declarations or `struct Uniforms` into a shader: CI (`scripts/check_prelude_migration.py`) fails on a pasted copy. Binding 13 (`historyTexture`) is declared only by the shaders that read it. A file that still pastes the header is migrated with `python3 scripts/migrate_to_prelude.py --files public/shaders/<id>.wgsl` — header-only, so never bump `Upgraded:` for it.
 
@@ -642,7 +642,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv01  = vec2<f32>(pixel) / res;
     let uv    = (vec2<f32>(pixel) - res * 0.5) / min(res.x, res.y);
     let time  = u.config.x;
-    let mouse = u.zoom_config.yz;
+    // Pointer in storage uv: storage row 0 is the bottom of the screen in Generative input.
+    // docs/BINDING_CONTRACT.md#pointer-and-ripple-orientation (genPointerUv() once bundled).
+    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
     let p1    = u.zoom_params.x;
     let p2    = u.zoom_params.y;
     let p3    = u.zoom_params.z;

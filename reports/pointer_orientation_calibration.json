@@ -1,0 +1,1073 @@
+{
+  "meta": {
+    "gpu": "node",
+    "size": 128,
+    "frames": 16,
+    "t0": 20,
+    "tEnd": 1,
+    "probes": [
+      {
+        "name": "top",
+        "x": 0.25,
+        "y": 0.2
+      },
+      {
+        "name": "bottom",
+        "x": 0.25,
+        "y": 0.8
+      }
+    ],
+    "control": {
+      "x": 0.8,
+      "y": 0.5
+    },
+    "discR": 0.15,
+    "noise": 0.001,
+    "locality": 2,
+    "split": 0.7,
+    "weakShare": 0.15,
+    "weakShift": 0.1
+  },
+  "results": [
+    {
+      "name": "synthetic-dot-and-ring @ parent synthetic-raw.wgsl",
+      "pointer": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 420781.41,
+          "maxD": 3,
+          "vCentroid": 0.2,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 420781.41,
+          "maxD": 3,
+          "vCentroid": 0.8,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 200495.23,
+          "maxD": 3,
+          "vCentroid": 0.2,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 200495.23,
+          "maxD": 3,
+          "vCentroid": 0.8,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "flipLines": 0,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "mirrored"
+      },
+      "ok": true
+    },
+    {
+      "name": "synthetic-dot-and-ring @ fixed synthetic-helper.wgsl",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 420781.41,
+          "maxD": 3,
+          "vCentroid": 0.8,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 420781.41,
+          "maxD": 3,
+          "vCentroid": 0.2,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 200495.23,
+          "maxD": 3,
+          "vCentroid": 0.8,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 200495.23,
+          "maxD": 3,
+          "vCentroid": 0.2,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "flipLines": 5,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "correct"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-magnetic-dipole-field @ parent 2a07eb13",
+      "pointer": {
+        "top": {
+          "label": "global",
+          "share": 0.322,
+          "locality": 1.44,
+          "maxD": 2.6695,
+          "vCentroid": 0.4246,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "global",
+          "share": 0.1985,
+          "locality": 1.69,
+          "maxD": 2.4728,
+          "vCentroid": 0.6097,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "weak"
+      },
+      "ripple": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 88.86,
+          "maxD": 1.4876,
+          "vCentroid": 0.2089,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 64.18,
+          "maxD": 1.2938,
+          "vCentroid": 0.8439,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "flipLines": 0,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "mirrored"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-magnetic-dipole-field @ fixed 2df6f0da",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 0.9185,
+          "locality": 2.92,
+          "maxD": 2.7151,
+          "vCentroid": 0.6935,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 0.9096,
+          "locality": 2.97,
+          "maxD": 2.7397,
+          "vCentroid": 0.3179,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 47.11,
+          "maxD": 1.2961,
+          "vCentroid": 0.812,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 56.96,
+          "maxD": 1.2956,
+          "vCentroid": 0.2028,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "flipLines": 2,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "correct"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-magnetic-field-lines @ parent 2a07eb13",
+      "pointer": {
+        "top": {
+          "label": "mirrored",
+          "share": 0.0641,
+          "locality": 9.6,
+          "maxD": 2.1844,
+          "vCentroid": 0.251,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0.0713,
+          "locality": 8.02,
+          "maxD": 2.2876,
+          "vCentroid": 0.7493,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 764.37,
+          "maxD": 0.8864,
+          "vCentroid": 0.1829,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 902.46,
+          "maxD": 0.6994,
+          "vCentroid": 0.8257,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "flipLines": 0,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "mirrored"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-magnetic-field-lines @ fixed 314b6399",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 0.9301,
+          "locality": 8.3,
+          "maxD": 2.2876,
+          "vCentroid": 0.7501,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 0.9359,
+          "locality": 9.64,
+          "maxD": 2.1844,
+          "vCentroid": 0.251,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 918.44,
+          "maxD": 0.6994,
+          "vCentroid": 0.8267,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 759.94,
+          "maxD": 0.8864,
+          "vCentroid": 0.1829,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "flipLines": 2,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "correct"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-minimal-surface-soap-iridescence @ parent 2a07eb13",
+      "pointer": {
+        "top": {
+          "label": "mirrored",
+          "share": 0.0279,
+          "locality": 2.31,
+          "maxD": 0.1182,
+          "vCentroid": 0.3213,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0.0007,
+          "locality": 7.59,
+          "maxD": 0.2226,
+          "vCentroid": 0.7473,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 17753.78,
+          "maxD": 2.4717,
+          "vCentroid": 0.1993,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 10219.78,
+          "maxD": 2.2231,
+          "vCentroid": 0.8002,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "flipLines": 1,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "mirrored"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-minimal-surface-soap-iridescence @ fixed 3a45ac00",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 0.9993,
+          "locality": 7.72,
+          "maxD": 0.2644,
+          "vCentroid": 0.7643,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 0.9722,
+          "locality": 2.51,
+          "maxD": 0.1197,
+          "vCentroid": 0.3086,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 25924.73,
+          "maxD": 2.3297,
+          "vCentroid": 0.7985,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 13370.39,
+          "maxD": 2.2078,
+          "vCentroid": 0.2005,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "flipLines": 4,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "correct"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-cellular-automata-tapestry @ parent 774fe18b",
+      "pointer": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 67632.5,
+          "maxD": 6.1234,
+          "vCentroid": 0.2053,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 67301.08,
+          "maxD": 6.1234,
+          "vCentroid": 0.8022,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "no local response",
+        "strength": null
+      },
+      "flipLines": 0,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "no local response"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-cellular-automata-tapestry @ fixed 98f7c3d2",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 67301.08,
+          "maxD": 6.1234,
+          "vCentroid": 0.8022,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 67632.5,
+          "maxD": 6.1234,
+          "vCentroid": 0.2053,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "no local response",
+        "strength": null
+      },
+      "flipLines": 1,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "no local response"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-conway-game-of-life @ parent 774fe18b",
+      "pointer": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 28712.55,
+          "maxD": 2.6457,
+          "vCentroid": 0.2022,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 31834.79,
+          "maxD": 2.6457,
+          "vCentroid": 0.8032,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "no local response",
+        "strength": null
+      },
+      "flipLines": 2,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "no local response"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-conway-game-of-life @ fixed 98f7c3d2",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 19615.66,
+          "maxD": 2.6457,
+          "vCentroid": 0.8017,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 17887.86,
+          "maxD": 2.6656,
+          "vCentroid": 0.1966,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "no response",
+          "share": 0.5,
+          "locality": 0,
+          "maxD": 0,
+          "vCentroid": null,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "no local response",
+        "strength": null
+      },
+      "flipLines": 3,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "no local response"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-crystal-lattice-growth @ parent 774fe18b",
+      "pointer": {
+        "top": {
+          "label": "global",
+          "share": 0.2586,
+          "locality": 1.15,
+          "maxD": 2.3285,
+          "vCentroid": 0.4207,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "global",
+          "share": 0.3182,
+          "locality": 1.44,
+          "maxD": 2.2889,
+          "vCentroid": 0.5594,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "weak"
+      },
+      "ripple": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 17391.61,
+          "maxD": 0.6607,
+          "vCentroid": 0.203,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 18842.61,
+          "maxD": 0.6255,
+          "vCentroid": 0.7985,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "flipLines": 0,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "mirrored"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-crystal-lattice-growth @ fixed 98f7c3d2",
+      "pointer": {
+        "top": {
+          "label": "global",
+          "share": 0.6893,
+          "locality": 1.42,
+          "maxD": 2.2898,
+          "vCentroid": 0.5611,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "global",
+          "share": 0.7458,
+          "locality": 1.13,
+          "maxD": 2.3285,
+          "vCentroid": 0.4192,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "weak"
+      },
+      "ripple": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 19667.46,
+          "maxD": 0.6255,
+          "vCentroid": 0.7978,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 18252.23,
+          "maxD": 0.6607,
+          "vCentroid": 0.2018,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "flipLines": 2,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "correct"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-multi-scale-evolutionary-cellular-gardens @ parent 774fe18b",
+      "pointer": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 15235.68,
+          "maxD": 1.7944,
+          "vCentroid": 0.2059,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 4695.48,
+          "maxD": 1.7944,
+          "vCentroid": 0.7961,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 141860.75,
+          "maxD": 1.0201,
+          "vCentroid": 0.2046,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "mirrored",
+          "share": 0,
+          "locality": 137481.51,
+          "maxD": 1.0201,
+          "vCentroid": 0.7946,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "mirrored",
+        "strength": "strong"
+      },
+      "flipLines": 0,
+      "expect": {
+        "pointer": "mirrored",
+        "ripple": "mirrored"
+      },
+      "ok": true
+    },
+    {
+      "name": "gen-multi-scale-evolutionary-cellular-gardens @ fixed 98f7c3d2",
+      "pointer": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 6573.08,
+          "maxD": 1.7944,
+          "vCentroid": 0.7962,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 21194.25,
+          "maxD": 1.7944,
+          "vCentroid": 0.2058,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "ripple": {
+        "top": {
+          "label": "correct",
+          "share": 1,
+          "locality": 156683.23,
+          "maxD": 1.1225,
+          "vCentroid": 0.7958,
+          "expectV": {
+            "correct": 0.8,
+            "mirrored": 0.2
+          },
+          "nonFinite": 0
+        },
+        "bottom": {
+          "label": "correct",
+          "share": 1,
+          "locality": 169195.58,
+          "maxD": 1.1225,
+          "vCentroid": 0.2046,
+          "expectV": {
+            "correct": 0.2,
+            "mirrored": 0.8
+          },
+          "nonFinite": 0
+        },
+        "verdict": "correct",
+        "strength": "strong"
+      },
+      "flipLines": 2,
+      "expect": {
+        "pointer": "correct",
+        "ripple": "correct"
+      },
+      "ok": true
+    }
+  ]
+}

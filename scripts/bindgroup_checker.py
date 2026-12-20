@@ -63,6 +63,8 @@ TEMPLATE_FILES = [
     "_half.wgsl",
     # Weeks on Fire hybrid helpers (face guard, drop envelope): functions, no bindings.
     "_wof.wgsl",
+    # Generative pointer / ripple positions in storage uv: functions, no bindings.
+    "_gen_pointer.wgsl",
     "_template_canonical_compute.wgsl",
     "_template_shared_memory.wgsl",
     "_template_workgroup_atomics.wgsl",

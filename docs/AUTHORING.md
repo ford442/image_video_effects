@@ -41,7 +41,9 @@ The `Uniforms` struct is documented field-by-field in
   Never use it for audio, click count or animation speed.
 - Audio lives in `plasmaBuffer[0].xyz` (bass/mids/treble) and `extraBuffer[5..132]` (FFT bins),
   never in `config`.
-- `u.zoom_config.yz` — mouse UV, **y = 0 at the top** (fixed 2026-07-19; do not add a flip).
+- `u.zoom_config.yz` — mouse UV, **y = 0 at the top**. An image-input effect uses it as is; a `gen-*`
+  shader takes `genPointerUv()` / `genRippleUv(i)` from `_gen_pointer.wgsl` instead. The rule is
+  [Pointer and ripple orientation](BINDING_CONTRACT.md#pointer-and-ripple-orientation).
   `u.zoom_config.w > 0.5` means pressed.
 
 To find shaders that already read `config.y` as something else, run

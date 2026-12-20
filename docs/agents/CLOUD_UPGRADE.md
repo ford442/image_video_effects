@@ -24,7 +24,7 @@ Every compute shader starts with:
 #include "_prelude.wgsl"
 ```
 
-It is generated (`npm run shaders:libs`) from the binding contract and declares bindings 0–12 (`u_sampler`, `readTexture`, `writeTexture`, `u`, `readDepthTexture`, `non_filtering_sampler`, `writeDepthTexture`, `dataTextureA`, `dataTextureB`, `dataTextureC`, `extraBuffer`, `comparison_sampler`, `plasmaBuffer`) plus `struct Uniforms`: `u.config` = (time s, rippleCount 0–50, resolution w, h), `u.zoom_config.yz` = mouse uv (0–1, y=0 top), `u.zoom_config.w` = mouse down (> 0.5), `u.zoom_params` = sliders p1..p4, `u.ripples[i]` = (uv, startTime, 0).
+It is generated (`npm run shaders:libs`) from the binding contract and declares bindings 0–12 (`u_sampler`, `readTexture`, `writeTexture`, `u`, `readDepthTexture`, `non_filtering_sampler`, `writeDepthTexture`, `dataTextureA`, `dataTextureB`, `dataTextureC`, `extraBuffer`, `comparison_sampler`, `plasmaBuffer`) plus `struct Uniforms`: `u.config` = (time s, rippleCount 0–50, resolution w, h), `u.zoom_config.yz` = mouse uv (0–1, y=0 top; a `gen-*` file flips it to storage space, see [Pointer and ripple orientation](../BINDING_CONTRACT.md#pointer-and-ripple-orientation)), `u.zoom_config.w` = mouse down (> 0.5), `u.zoom_params` = sliders p1..p4, `u.ripples[i]` = (uv, startTime, 0).
 
 **Never** paste binding declarations or `struct Uniforms` into a shader: CI (`scripts/check_prelude_migration.py`) fails on a pasted copy. Binding 13 (`historyTexture`) is declared only by the shaders that read it. A file that still pastes the header is migrated with `python3 scripts/migrate_to_prelude.py --files public/shaders/<id>.wgsl` — header-only, so never bump `Upgraded:` for it. Never add, remove, or rename bindings.
 
