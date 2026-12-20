@@ -130,10 +130,32 @@ export function mountStage(win: Window, outputId: string): StagePageHandle {
     if (!msg) return;
     if (msg.type === 'request-canvas') sendCanvas();
     else if (msg.type === 'identify') identify(msg.label);
+    else if (msg.type === 'pacing') setPacing(msg.enabled);
     else if (msg.type === 'close') win.close();
   };
 
-  const onHide = () => post({ px: STAGE_TAG, type: 'bye', outputId });
+  // Pacing master (opt-in, framePacer.ts): one tick per rAF of this window's display. rAF stops by
+  // itself when the window is hidden or minimised; the renderer then falls back to the main loop.
+  let pacing = false;
+  let rafHandle = 0;
+  let tickSeq = 0;
+  const onFrame = () => {
+    if (!pacing) return;
+    tickSeq += 1;
+    post({ px: STAGE_TAG, type: 'tick', outputId, seq: tickSeq });
+    rafHandle = win.requestAnimationFrame(onFrame);
+  };
+  const setPacing = (enabled: boolean) => {
+    if (enabled === pacing) return;
+    pacing = enabled;
+    if (enabled) rafHandle = win.requestAnimationFrame(onFrame);
+    else win.cancelAnimationFrame(rafHandle);
+  };
+
+  const onHide = () => {
+    setPacing(false);
+    post({ px: STAGE_TAG, type: 'bye', outputId });
+  };
 
   win.addEventListener('message', onMessage);
   win.addEventListener('resize', onResize);
@@ -146,6 +168,7 @@ export function mountStage(win: Window, outputId: string): StagePageHandle {
 
   return {
     dispose() {
+      setPacing(false);
       win.removeEventListener('message', onMessage);
       win.removeEventListener('resize', onResize);
       win.removeEventListener('keydown', onKey);

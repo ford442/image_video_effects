@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: raymarch, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-19
-//  Ideas: twinning-seam terraces from folded-axis coincidence lines; Bragg scintillation bursts phase-locked to fold-lineage families; stepped oxide-film thickness per hopper terrace; molten growth-front shell sweeping outward with the growth cycle
+//  Upgraded: 2026-10-10, 2026-11-19, 2026-12-13
+//  Ideas: twinning-seam terraces from folded-axis coincidence lines; Bragg scintillation bursts phase-locked to fold-lineage families; stepped oxide-film thickness per hopper terrace; molten growth-front shell sweeping outward with the growth cycle; stepped hopper pits sinking each face centre with growth; faceted mirror specular with film-tinted flashes and Fresnel sheen; warm glints on terrace lips
 //  A packing: HDR linear RGB (pre-ACES) + semantic alpha; C read back as HDR for a light temporal blend
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -20,6 +20,11 @@ var<private> gFolds: f32;      // fractional fold count (Idea 2)
 var<private> gRot: mat2x2<f32>;
 var<private> gSeed: vec3<f32>; // nucleation seed in world space (Idea 1)
 var<private> gSeedR: f32;      // nucleation radius
+var<private> gHopper: f32;     // hopper pit depth in box units (Idea 8)
+
+// Idea 8 bound: the stepped pit adds at most HOPPER_LIP * gHopper to the SDF's slope, so
+// the march divides its step by (1 + HOPPER_LIP * gHopper) to stay conservative.
+const HOPPER_LIP: f32 = 5.0;
 
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -39,7 +44,18 @@ fn steppedBox(p: vec3<f32>) -> f32 {
     let d = length(max(q, vec3<f32>(0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     let s = length(p) * 10.0;
     let stair = floor(s) + smoothstep(0.3, 0.7, fract(s));
-    return d - 0.1 * stair / 10.0;
+
+    // Idea 8: hopper hollowing — bismuth's edges outgrow its face centres, so each face
+    // sinks into a two-step pit. `mid` is the in-face extent on the dominant face (0 at
+    // the face centre, 1 at its rim); the pit is deepest at the centre and stepped.
+    let a = abs(p);
+    let mx = max(a.x, max(a.y, a.z));
+    let mn = min(a.x, min(a.y, a.z));
+    let mid = a.x + a.y + a.z - mx - mn;
+    let k = (1.0 - smoothstep(0.15, 0.95, mid)) * 2.0;
+    let pit = (floor(k) + smoothstep(0.2, 0.8, fract(k))) * 0.5 * smoothstep(0.55, 0.95, mx);
+
+    return d - 0.1 * stair / 10.0 + gHopper * pit;
 }
 
 // Bounding radius of the folded solid: n abs-folds of offset <= 1 fill a cube of half-size n+1.
@@ -133,6 +149,9 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // generation (0 at GrowthSpeed 0, i.e. exactly the HEAD count x*5+3 without the integer pop).
     let growth = 0.5 - 0.5 * cos(growthPhase * 6.0);
     gFolds = u.zoom_params.x * 5.0 + 3.0 + growth;
+    // Idea 8: the hopper pits deepen as the growth cycle swells the crystal.
+    gHopper = 0.035 + 0.065 * growth;
+    let stepScale = 0.9 / (1.0 + HOPPER_LIP * gHopper);
     let R = crystalRadius(gFolds);
 
     // Camera: HEAD sat at z=-5, inside the solid for Complexity >= 0.2 (every ray hit at step 0,
@@ -172,7 +191,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 hit = true;
                 break;
             }
-            dO = dO + dS * 0.9;
+            dO = dO + dS * stepScale;
             if (dO > min(dFar, MAX_DIST)) {
                 break;
             }
@@ -229,9 +248,26 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let front = exp(-abs(length(p) - frontR) * 3.0) * smoothstep(0.02, 0.15, growth);
         col += vec3<f32>(1.3, 0.5, 0.1) * front * (0.28 + bass * 0.35);
 
+        // Idea 9: faceted specular — a wide-epsilon normal averages over the stair risers,
+        // leaving one flat mirror normal per terrace face. Its tight lobe (sharpness still
+        // from Specular) flashes whole facets, tinted by the film as a metal reflects, and a
+        // Schlick sheen in the complementary film phase lights the glancing facets.
+        let nF = getNormal(p, max(0.06, dO * 0.004));
+        let facetSpec = pow(max(dot(nF, halfDir), 0.0), max(u.zoom_params.w * 400.0, 8.0));
+        col += mix(vec3<f32>(1.0), albedo, 0.65) * facetSpec * 1.1;
+        let fres = pow(1.0 - clamp(dot(nF, viewDir), 0.0, 1.0), 5.0);
+        col += iridescence(thickness + 0.5, fft * 0.5) * fres * 0.3;
+
+        // Idea 10: terrace-lip glints — where the fine normal turns away from the facet
+        // normal (stair risers, hopper rims) a thin warm line catches the key light.
+        let lip = clamp(length(n - nF) * 1.5, 0.0, 1.0);
+        col += vec3<f32>(1.3, 1.1, 0.85) * lip * pow(max(dot(n, halfDir), 0.0), 12.0) * 0.5;
+
         // Fake AO
-        let ao = 1.0 - f32(steps) / f32(MAX_STEPS);
-        col = col * ao;
+        // Step count normalised to HEAD's 0.9 step, so the smaller hopper-safe step
+        // (Idea 8) does not darken the fake AO.
+        let ao = clamp(1.0 - f32(steps) * (stepScale / 0.9) / f32(MAX_STEPS), 0.0, 1.0);
+        col = min(col * ao, vec3<f32>(16.0));   // emissive clamp before ACES
 
         alpha = 1.0;
         depth = clamp(1.0 - (dO - (camDist - R)) / (2.0 * R), 0.0, 1.0);

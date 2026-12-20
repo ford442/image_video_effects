@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-01
-//  Ideas: triple-junction grain corners; L∞ facet flats; dislocation glide lines; annealing front bloom; crystalline structural faults; piezoelectric charge flashes; Michel–Lévy polarised-light grain tint (§12.2F); grain-local twin lamellae; misorientation-weighted grain boundaries
+//  Upgraded: 2026-10-10, 2026-11-01, 2026-12-13
+//  Ideas: triple-junction grain corners; L∞ facet flats; dislocation glide lines; annealing front bloom; crystalline structural faults; piezoelectric charge flashes; Michel–Lévy polarised-light grain tint (§12.2F); grain-local twin lamellae; misorientation-weighted grain boundaries; square growth terraces; fluid inclusions
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -41,6 +41,7 @@ struct Voro {
     m: vec4<f32>,
     local: vec2<f32>,
     nb: f32,
+    cell: vec2<f32>,
 }
 
 fn voronoiCrystal(uv: vec2<f32>, t: f32, crystalCount: f32, irregularity: f32) -> Voro {
@@ -99,7 +100,7 @@ fn voronoiCrystal(uv: vec2<f32>, t: f32, crystalCount: f32, irregularity: f32) -
         }
     }
     
-    return Voro(vec4<f32>(f1, f2, f3, hash21(cellId)), localVec, hash21(cell2));
+    return Voro(vec4<f32>(f1, f2, f3, hash21(cellId)), localVec, hash21(cell2), cellId);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -127,28 +128,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let fault = step(0.0, p.x + p.y - 1.0) * 0.1;
     p += vec2<f32>(fault, -fault);
 
+    // The extraBuffer spring was cleared every frame, so the well already sat on the pointer.
     let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-    var mouseUv = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-    var mouseVelocity = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[137] < 0.5) { mouseUv = rawMouse; mouseVelocity = vec2<f32>(0.0); }
-    let springDt = select(0.016, clamp(t - extraBuffer[138], 0.001, 0.05), extraBuffer[137] > 0.5);
-    let springOmega = 8.0;
-    mouseVelocity += ((rawMouse - mouseUv) * springOmega * springOmega - mouseVelocity * 2.0 * springOmega) * springDt;
-    mouseUv += mouseVelocity * springDt;
-    if (global_id.x == 0u && global_id.y == 0u && arrayLength(&extraBuffer) > 138u) {
-        extraBuffer[133] = mouseUv.x; extraBuffer[134] = mouseUv.y;
-        extraBuffer[135] = mouseVelocity.x; extraBuffer[136] = mouseVelocity.y;
-        extraBuffer[137] = 1.0; extraBuffer[138] = t;
-    }
-    let mouse = mouseUv * vec2<f32>(aspect, 1.0);
+    let mouse = rawMouse * vec2<f32>(aspect, 1.0);
     let mouseDelta = p - mouse;
     p += mouseDelta * exp(-dot(mouseDelta, mouseDelta) * 7.0) * 0.16;
     
     // Slow pan
     p = p + vec2<f32>(sin(t * 0.05) * 0.1, cos(t * 0.03) * 0.1);
     
-    // Get Voronoi data
-    let vo = voronoiCrystal(p, t * growthSpeed * (1.0 + bass * 0.18), crystalCount, irregularity);
+    // Default growth (slider 0.5) is time * 0.85. The slider and bass are a phase, not a rate.
+    let growthDefault = 0.85; // mix(0.2, 1.5, 0.5), the saved default
+    let animClock = t * growthDefault + (growthSpeed - growthDefault) * 3.0 + bass * 0.45;
+    let vo = voronoiCrystal(p, animClock, crystalCount, irregularity);
     let voro = vo.m;
     let f1 = voro.x;
     let f2 = voro.y;
@@ -164,7 +156,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let dislocAngle = cellHash * TAU;
     let dislocAxis = vec2<f32>(cos(dislocAngle), sin(dislocAngle));
     let dislocCoord = dot(p * crystalCount, dislocAxis);
-    let dislocation = smoothstep(0.08, 0.015, abs(fract(dislocCoord * 0.35 + t * (0.15 + bass * 0.12)) - 0.5));
+    let dislocation = smoothstep(0.08, 0.015, abs(fract(dislocCoord * 0.35 + t * 0.15 + bass * 0.8) - 0.5));
     // Idea 4 — annealing front where facets briefly brighten/smooth.
     let annealBand = smoothstep(0.09, 0.01, abs(fract(length(p) * 0.85 - t * 0.12 + cellHash * 0.2) - 0.5));
     
@@ -231,6 +223,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rings = sin(f1 * 20.0 + cellAge * 6.28);
     let ringMask = smoothstep(0.0, 0.1, rings) * smoothstep(0.3, 0.0, f1);
     col = col + crystalCol * ringMask * 0.3;
+    // ── Idea: square growth terraces in the grain-local L∞ frame. The rings above
+    // are round (distance to the seed); these steps follow the facet.
+    let terraceCoord = max(abs(vo.local.x), abs(vo.local.y));
+    let terrace = smoothstep(0.045, 0.0, abs(fract(terraceCoord * 7.0) - 0.5) - 0.4);
+    col = col + crystalCol * terrace * (1.0 - edgeMask) * 0.22;
+    // ── Idea: one fluid inclusion per grain, stuck to the cell, not the clock.
+    let incAt = (hash22(vo.cell + vec2<f32>(4.0, 9.0)) - vec2<f32>(0.5)) * 0.45;
+    let incD = length(vo.local - incAt);
+    let incHole = exp(-incD * incD * 90.0);
+    let incRim = exp(-abs(incD - 0.055) * 36.0);
+    col = mix(col, col * 0.28 + vec3<f32>(0.05, 0.1, 0.12), incHole * 0.75);
+    col = col + vec3<f32>(0.8, 0.95, 1.0) * incRim * 0.45 * (1.0 - edgeMask);
     col = col + vec3<f32>(1.0, 0.92, 0.65) * triple * glowIntensity * 0.7;
     
     // Specular highlight at seed center

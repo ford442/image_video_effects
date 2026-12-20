@@ -15,6 +15,7 @@ import { InputRingReader, InputRingSnapshot } from './inputRing';
 import type { RendererConfig } from '../Renderer';
 import { setRuntimeGraph } from '../runtimeGraphs';
 import { getModulationRuntime } from '../../modulation/runtime';
+import { getFramePacer } from '../../output/framePacer';
 import type { WebGPURenderer } from '../WebGPURenderer';
 import type { WebGpuProbeOptions, WebGpuProbeResult, WebGpuProbeSerializable } from '../webgpuBootProbe';
 import {
@@ -109,6 +110,7 @@ export type HostedRenderer = Pick<
   | 'setFatalErrorHandler'
   | 'simulateDeviceLoss'
   | 'attachOutput'
+  | 'captureOutputFrame'
   | 'detachOutput'
   | 'setOutputConfig'
   | 'setOutputSize'
@@ -224,6 +226,7 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     resolution: r.getResolutionScale(),
     canvasColor: r.getCanvasColorState(),
     outputs: r.getOutputStatus(),
+    pacing: getFramePacer().status(),
     gpuErrors: [...gpuErrors],
     liveGpuDevices: deps.liveDeviceCount?.() ?? 0,
     offlineRender: offlineActive,
@@ -324,7 +327,13 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     setModulationExternal: ({ values }) => getModulationRuntime().setExternal(values),
     setBeatGrid: ({ grid, live }) => getModulationRuntime().setBeatGrid(grid, live),
     syncBeatClock: ({ anchor }) => getModulationRuntime().syncBeatClock(anchor),
-    detachOutput: ({ id }) => withRenderer((r) => r.detachOutput(id)),
+    detachOutput: ({ id }) => {
+      // A master that is detached hands the loop back to the main canvas at once.
+      getFramePacer().release(id);
+      withRenderer((r) => r.detachOutput(id));
+    },
+    setPacingMaster: ({ id }) => getFramePacer().setMaster(id),
+    pacingTick: ({ id }) => getFramePacer().tick(id),
     setOutputConfig: ({ id, config }) => withRenderer((r) => r.setOutputConfig(id, config)),
     setOutputSize: ({ id, width, height }) => withRenderer((r) => r.setOutputSize(id, width, height)),
   };
@@ -410,6 +419,10 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
       if (!renderer) return { ok: false, error: lostRenderer ? 'render device lost' : 'render worker has no renderer' };
       return renderer.attachOutput(id, canvas, width, height, config);
     },
+    captureOutputFrame: async ({ id, width, height }) => {
+      if (!renderer) return { ok: false, error: lostRenderer ? 'render device lost' : 'render worker has no renderer' };
+      return renderer.captureOutputFrame(id, { width, height });
+    },
     beginOfflineRender: async ({ options }) => {
       if (!renderer) throw new Error(lostRenderer ? 'render device lost' : 'render worker has no renderer');
       // Gate first: input that arrives while the begin awaits the GPU must not land either.
@@ -457,6 +470,9 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
   const isRpc = (message: RenderToWorker): message is RenderRpc =>
     (RENDER_RPC_TYPES as readonly string[]).includes(message.type);
 
+  /** An output capture's pixels move to the page instead of being copied (an 8 MB frame at 1080p). */
+  const isOutputCapture = (value: unknown): value is { rgba: Uint8Array } =>
+    typeof value === 'object' && value !== null && (value as { rgba?: unknown }).rgba instanceof Uint8Array;
   const isVideoFrame = (value: unknown): value is VideoFrame =>
     typeof VideoFrame !== 'undefined' && value instanceof VideoFrame;
 
@@ -464,7 +480,9 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     run()
       .then((value) => deps.post(
         { type: 'rpcResult', requestId, ok: true, value },
-        isVideoFrame(value) ? [value as unknown as Transferable] : undefined,
+        isVideoFrame(value)
+          ? [value as unknown as Transferable]
+          : isOutputCapture(value) ? [value.rgba.buffer as ArrayBuffer] : undefined,
       ))
       .catch((e: unknown) =>
         deps.post({ type: 'rpcResult', requestId, ok: false, error: e instanceof Error ? e.message : String(e) }));

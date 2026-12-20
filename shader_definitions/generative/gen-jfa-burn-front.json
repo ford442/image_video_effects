@@ -1,0 +1,39 @@
+{
+  "id": "gen-jfa-burn-front",
+  "name": "JFA Burn Front",
+  "category": "generative",
+  "url": "shaders/gen-jfa-burn-seed.wgsl",
+  "description": "A jump-flood burn. Ignition sits on the border and on kindling in the picture, then eight flood passes carry the nearest spark to every pixel. Over each ten-second segment the fire eats outward: char behind the front, an ember rim on it, and the source still intact ahead. With no picture bound it eats a sheet of parchment. Face Radius defaults off and spares an ellipse. Reach changes how far the front travels; it does not speed up the clock.",
+  "multipass": {
+    "graph": {
+      "maxPassesPerFrame": 10,
+      "nodes": [
+        { "id": "seed", "entry": "gen-jfa-burn-seed", "reads": ["dataC"], "writes": ["dataA"] },
+        { "id": "flood", "entry": "gen-jfa-burn-flood", "reads": ["dataC"], "writes": ["dataA"], "repeat": 8 },
+        { "id": "render", "entry": "gen-jfa-burn-render", "reads": ["dataC"], "writes": ["color", "dataA"] }
+      ]
+    }
+  },
+  "params": [
+    { "id": "reach", "name": "Reach", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "kindling", "name": "Kindling", "default": 0.45, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "heat", "name": "Heat", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ],
+  "features": [
+    "multi-pass",
+    "graph-runner",
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "tags": [
+    "jfa",
+    "fire",
+    "burn",
+    "ember",
+    "hybrid",
+    "weeks-on-fire"
+  ]
+}

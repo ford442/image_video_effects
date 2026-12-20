@@ -3,12 +3,16 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30
-//  Ideas: septate rings along cylinder axis; neighbor-cell fusion bridges; cytoplasmic streaming granules; melanized wound rim;
+//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30, 2026-12-13
+//  Ideas (2026-12-13, multipass, in gen-quantum-mycelium-lens): microscope
+//         focus pull to the depth under the pointer; depth-aware signal
+//         bloom; screen-space occlusion in the crevices between hyphae
+//  Ideas (earlier): septate rings along cylinder axis; neighbor-cell fusion bridges; cytoplasmic streaming granules; melanized wound rim;
 //         clamp-connection hooks beside each septum; compartment-quantized pulse stepping between septa;
 //         apical vesicles at the bridge tip; hyphal sheath on near-miss rays;
 //         subapical branch behind the bridge tip; Woronin body on the septum flank
-//  A packing: ACES display RGBA (C unused)
+//  Graph: march (this file) -> lens (gen-quantum-mycelium-lens)
+//  A packing: G-buffer (HDR rgb pre-ACES, depth t/maxT, 1 = miss); C unused here
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -26,17 +30,35 @@ fn hash33(p: vec3<f32>) -> vec3<f32> {
     return fract((p3.xxy + p3.yxx) * p3.zyx);
 }
 
+// Rescue: fbm summed raw hash33 (white noise), so the domain warp was a new
+// random offset at every march sample and the picture was speckle. It is
+// now value noise (trilinear lattice hashes), 2 octaves.
+fn vnoise3(p: vec3<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
+    let n000 = hash33(i).x;
+    let n100 = hash33(i + vec3<f32>(1.0, 0.0, 0.0)).x;
+    let n010 = hash33(i + vec3<f32>(0.0, 1.0, 0.0)).x;
+    let n110 = hash33(i + vec3<f32>(1.0, 1.0, 0.0)).x;
+    let n001 = hash33(i + vec3<f32>(0.0, 0.0, 1.0)).x;
+    let n101 = hash33(i + vec3<f32>(1.0, 0.0, 1.0)).x;
+    let n011 = hash33(i + vec3<f32>(0.0, 1.0, 1.0)).x;
+    let n111 = hash33(i + vec3<f32>(1.0, 1.0, 1.0)).x;
+    return mix(mix(mix(n000, n100, w.x), mix(n010, n110, w.x), w.y),
+               mix(mix(n001, n101, w.x), mix(n011, n111, w.x), w.y), w.z);
+}
+
 fn fbm(p: vec3<f32>) -> f32 {
     var f = 0.0;
     var bp = p;
     var amp = 0.5;
-    for (var i = 0; i < 4; i++) {
-        let h = hash33(bp);
-        f += amp * h.x;
+    for (var i = 0; i < 2; i++) {
+        f += amp * vnoise3(bp);
         bp *= 2.0;
         amp *= 0.5;
     }
-    return f;
+    return f / 0.75;
 }
 
 fn smin(a: f32, b: f32, k: f32) -> f32 {
@@ -68,6 +90,7 @@ var<private> g_time: f32;
 var<private> g_mouse: vec2<f32>;
 var<private> g_audio: f32;
 var<private> g_mouse3D: vec3<f32>;
+var<private> g_ro: vec3<f32>;
 var<private> g_granule: f32;
 var<private> g_wound: f32;
 var<private> g_compartment: f32;
@@ -179,6 +202,9 @@ fn map(p: vec3<f32>) -> vec3<f32> {
     // wins the max), the cut face darkens.
     g_wound = exp(-abs(repulsionSphere) * 7.0) * step(d, -repulsionSphere + 0.002);
     d = max(d, -repulsionSphere);
+    // Rescue: keep a clear bubble round the camera. With the warp fixed, the
+    // pointer-steered camera could sit inside a thread: one flat colour.
+    d = max(d, -(length(bp - g_ro) - 0.45));
 
     return vec3<f32>(d, septum, threadCenterDist);
 }
@@ -215,9 +241,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var ro = vec3<f32>(0.0, 0.0, -g_time * 2.0);
     ro = vec3<f32>(ro.x + g_mouse.x * 2.0, ro.y - g_mouse.y * 2.0, ro.z);
 
+    g_ro = ro;
     let rd = normalize(vec3<f32>(uv, 1.0));
     // Point 5 units ahead along the cursor's own view ray.
-    g_mouse3D = ro + vec3<f32>(g_mouse.x * (dims.x / dims.y), g_mouse.y, 1.0) * 5.0;
+    // Rescue: uv.y is up in generative rows, g_mouse.y is down; the carve
+    // sphere sat mirrored from the pointer.
+    g_mouse3D = ro + vec3<f32>(g_mouse.x * (dims.x / dims.y), -g_mouse.y, 1.0) * 5.0;
 
     var t = 0.0;
     var d = 0.0;
@@ -317,5 +346,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let outColor = vec4<f32>(display, alpha);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    // G-buffer for the lens pass: HDR colour (pre-ACES) and normalised depth
+    // (1 = miss). writeTexture above stays the single-pass fallback.
+    textureStore(dataTextureA, coord, vec4<f32>(max(col, vec3<f32>(0.0)), select(1.0, clamp(t / maxT, 0.0, 1.0), hit)));
 }

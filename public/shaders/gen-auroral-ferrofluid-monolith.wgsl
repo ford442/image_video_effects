@@ -4,8 +4,8 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-06
-//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface; flux-chain droplets (pinched-off prolate beads and satellites riding the pole's dipole loops); capillary ripples where each droplet tears off and splashes back; oxygen-red afterglow (630 nm ember held in last frame's curtain); pulsating-aurora patches
+//  Upgraded: 2026-10-17, 2026-11-28, 2026-11-30, 2026-12-06, 2026-12-13
+//  Ideas: aurora sheath; co-wound field aurora; spike-tip corona; cusp-knot whorls; substorm breakup curtains; stable red arc at one magnetic latitude; black-aurora emission lanes; aurora mirrored in the liquid metal; dipole flux-line glyphs combed into the surface; flux-chain droplets (pinched-off prolate beads and satellites riding the pole's dipole loops); capillary ripples where each droplet tears off and splashes back; oxygen-red afterglow (630 nm ember held in last frame's curtain); pulsating-aurora patches; field-line rays (the glyphs' dipole lines continue as thin rays through the curtain); sheath spill (curtain light pooled on the liquid metal, strongest on exposed spike flanks); click-launched onset surge (a folded, expanding front through the curtain)
 //  A packing: ACES display RGBA
 //  Fix (2026-11-28): the pointer's magnetic pole was mirrored vertically in
 //       Generative mode.
@@ -340,6 +340,24 @@ fn dropletField(ro: vec3<f32>, rd: vec3<f32>, tLimit: f32, focalPx: f32) -> Drop
     return best;
 }
 
+// ── Idea 16: onset surge ────────────────────────────────────────────
+// A click launches a substorm-onset surge from the clicked point (placed on the pillar's plane): a folded front that
+// slows as it spreads through the curtain, with a short trailing glow. Newest click only, about five seconds.
+var<private> gSurgeC: vec3<f32>;
+var<private> gSurgeAge: f32; // seconds since that click; negative = none
+
+fn surgeShell(q: vec3<f32>) -> f32 {
+    if (gSurgeAge < 0.0) { return 0.0; }
+    let off = q - gSurgeC;
+    let ang = atan2(off.y, off.x);
+    let R = 3.4 * (1.0 - exp(-gSurgeAge * 0.9)) * (1.0 + 0.16 * sin(ang * 3.0 + gSurgeAge * 3.0));
+    let d = length(off * vec3<f32>(1.0, 0.8, 1.0));
+    let front = exp(-(d - R) * (d - R) * 7.0);
+    let wake = 0.35 * exp(-max(R - d, 0.0) * 1.5) * (1.0 - smoothstep(0.0, 0.25, d - R));
+    let life = exp(-gSurgeAge * 0.55) * (1.0 - smoothstep(4.0, 5.0, gSurgeAge));
+    return (front + wake) * life;
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -364,6 +382,21 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cu = normalize(cross(cw, vec3<f32>(0.0, 1.0, 0.0)));
     let cv = normalize(cross(cu, cw));
     let rd = normalize(uv.x * cu + uv.y * cv + 1.2 * cw);
+
+    // Idea 16: the newest click in the last five seconds, on the ray the pointer cast, at the pillar's plane
+    gSurgeAge = -1.0;
+    let aspect = res.x / res.y;
+    let rippleCount = min(u32(u.config.y), 50u);
+    for (var ri = 0u; ri < rippleCount; ri++) {
+        let rp = u.ripples[ri];
+        let clickAge = u.config.x - rp.z;
+        if (clickAge > 0.0 && clickAge < 5.0 && (gSurgeAge < 0.0 || clickAge < gSurgeAge)) {
+            let cuv = vec2<f32>((rp.x - 0.5) * aspect, 0.5 - rp.y); // pointer y is 0 at the screen top, uv.y is up
+            let rdc = normalize(cuv.x * cu + cuv.y * cv + 1.2 * cw);
+            gSurgeC = ro + rdc * (-ro.z / rdc.z);
+            gSurgeAge = clickAge;
+        }
+    }
 
     // Raymarch monolith
     var t = 0.0;
@@ -467,6 +500,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let corona = tip * (0.35 + 0.65 * rim) * (0.9 + treble * 1.5) * u.zoom_params.y;
         col += auroraTint(p) * corona;
 
+        // Idea 15: sheath spill. The curtain clinging to the pillar lights the chrome in its own colour (one density sample
+        // just off the surface); exposed spike flanks catch it, the valleys between spikes do not.
+        let spill = min(mapAurora(p + n * 0.45), 2.0);
+        col += auroraTint(p) * spill * (0.35 + 0.65 * smoothstep(0.1, 0.9, crest)) * 0.55;
+
+        // Idea 16 (cont.): the onset surge flashes over the metal as it passes
+        col += mix(auroraTint(p), vec3<f32>(1.0), 0.35) * surgeShell(p) * (0.4 + 0.6 * rim) * 0.9 * u.zoom_params.y;
+
         // Idea 11 (cont.): the ripple reads as relief — crests catch a little more of the surface's
         // own light, troughs fall into shadow, and that shading carries faintly through the veil.
         col *= clamp(1.0 + 0.9 * ring.wave, 0.35, 1.5);
@@ -523,6 +564,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     // Offset start for dither
     var tVol = volStart + hash33(vec3<f32>(uv, u.config.x)).x * stepSize;
     var aurDepth = 0.0;
+    let volPole = magPole(); // Idea 14: the same pole the surface glyphs use
 
     for(var i=0; i<volSteps; i++) {
         if(tVol >= volEnd) { break; } // stop at geometry / box exit
@@ -543,7 +585,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let pPhase = u.config.x * (6.2831853 / (6.0 + 8.0 * ph.x)) + ph.y * 6.2831853;
             let pulseOn = smoothstep(-0.2, 0.6, sin(pPhase));
             let pulse = mix(0.55 + 0.25 * clamp(plasmaBuffer[0].y, 0.0, 1.0), 1.45, pulseOn);
-            aurCol += auroraTint(p) * den * stepSize * 2.0 * laneCut * pulse;
+            // Idea 14: field-line rays. The glyphs' dipole flux coordinate (rho^2 / r^3 about the pole, in the twisted field frame)
+            // cuts thin rays through the curtain, drifting at a constant rate; bass deepens them.
+            let rq = fieldFrame(p) - volPole;
+            let rq2 = max(dot(rq, rq), 0.05);
+            let fluxV = dot(rq.yz, rq.yz) / (rq2 * sqrt(rq2));
+            let rayB = abs(fract(log(fluxV + 0.02) * 5.0 - u.config.x * 0.08) - 0.5) * 2.0;
+            let rays = 0.72 + (1.5 + 1.0 * clamp(bass, 0.0, 1.0)) * smoothstep(0.7, 0.97, rayB);
+            aurCol += auroraTint(p) * den * stepSize * 2.0 * laneCut * pulse * rays;
+            // Idea 16: the onset surge lights the curtain where its front passes
+            let surge = surgeShell(p);
+            aurCol += mix(auroraTint(p), vec3<f32>(1.0), 0.35) * den * stepSize * 4.2 * surge * (1.0 + 0.6 * bass) * laneCut;
             // Idea 5: substorm breakup arc curtains (rapidly brightening bands).
             // Rescue 2026-11-30: HEAD scaled the sweep RATE by bass (time * (6 + 5*bass)), so the
             // bands jumped by many radians on every audio change. Rate fixed; bass brightens.

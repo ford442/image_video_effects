@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-07-05
-//  Upgraded: 2026-11-01
-//  Ideas: ion tail along -velocity vs dust gravity-sag trail; coma halo around the head; disconnection kink; nucleus jets; bow shock; dust-tail sag
+//  Upgraded: 2026-11-01, 2026-12-14
+//  Ideas: ion tail along -velocity vs dust gravity-sag trail; coma halo around the head; disconnection kink; nucleus jets; bow shock; dust-tail sag; sodium tail between ion and dust; dust-tail striae
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -67,7 +67,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let si = f32(s);
     let seed = hash1(si*43.0+5.0);
     let cycle = 2.0*(0.8+seed*0.4);
-    let birth = floor((time*(0.7+bass*0.1)+seed*1.6)/cycle)*cycle-seed*1.6;
+    // Silence keeps time * 0.7. Bass is a phase, not a faster clock.
+    let birth = floor((time * 0.7 + bass * 0.4 + seed * 1.6) / cycle) * cycle - seed * 1.6;
     let age = time-birth;
     if (age < 0.0 || age > 5.5) { continue; }
     let bx = (seed-0.5)*1.6;
@@ -105,6 +106,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let bowR = length(dHead - ionDir * 0.055);
     let bow = exp(-abs(bowR - 0.048) * 55.0) * smoothstep(0.12, 0.02, abs(ahead - 0.055)) * step(0.0, ahead);
     col += vec3<f32>(0.72, 0.86, 1.0) * bow * fade * energy * 0.42;
+    // ── Sodium tail: a short yellow streak between the straight ion tail and straight down.
+    let sodiumDir = normalize(-ionDir + vec2<f32>(0.0, -0.55));
+    let alongNa = dot(dHead, sodiumDir);
+    let perpNa = abs(dot(dHead, vec2<f32>(-sodiumDir.y, sodiumDir.x)));
+    let sodium = exp(-perpNa * 70.0) * exp(-abs(alongNa - 0.09) * 14.0) * step(0.0, alongNa) * step(alongNa, 0.2);
+    col += vec3<f32>(1.0, 0.82, 0.22) * sodium * fade * energy * 0.4;
 
     let trailSteps = i32(8.0 + trailLen*14.0);
     for (var t = 0; t < trailSteps; t = t + 1) {
@@ -114,6 +121,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let tPos = sparkPos(vec2<f32>(bx, -0.75), vel, trailAge, 0.12 + tf * 0.7);
       let tFade = fade*(1.0-tf)*(0.6+hash1(si+f32(t))*0.4);
       col += cometColor(seed+tf*0.3, colorShift) * hexBokeh(uv, tPos, 0.005+tf*0.004, tFade*energy*1.4);
+      // ── Dust striae: synchronic bands beside the dust trail.
+      let dustPerp = vec2<f32>(-ionDir.y, ionDir.x);
+      let stria = tPos + dustPerp * sin(tf * 14.0 + seed * 6.0) * 0.014;
+      col += cometColor(seed + tf * 0.3, colorShift) * hexBokeh(uv, stria, 0.003, tFade * energy * 0.22);
     }
 
     if (age > 0.5 && age < 4.0) {

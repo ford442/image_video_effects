@@ -1,0 +1,71 @@
+{
+  "id": "gen-gingerbread-sdf-village",
+  "name": "Gingerbread SDF Village",
+  "url": "shaders/gen-gingerbread-sdf-village.wgsl",
+  "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. The camera slowly orbits; drag sideways to swing around and the bass warms the windows.",
+  "category": "generative",
+  "tags": [
+    "generative",
+    "christmas",
+    "holiday",
+    "winter",
+    "snow",
+    "gingerbread",
+    "3d",
+    "raymarching",
+    "sdf",
+    "procedural",
+    "audio"
+  ],
+  "features": [
+    "procedural",
+    "raymarching",
+    "mouse-driven",
+    "audio-reactive",
+    "generated-depth"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "village_size",
+      "name": "Village Size",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "snowfall",
+      "name": "Snowfall",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "window_glow",
+      "name": "Window Glow",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "camera_height",
+      "name": "Camera Height",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}

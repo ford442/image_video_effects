@@ -3,9 +3,12 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-19 (prev 2026-09-14)
-//  Ideas: growth-field membranes; mass-field gel relief; cytoplasm cores; competition furrows
-//  A packing: raw sim state (species R mass, species G mass, species B mass, species A mass) — C feeds back as Lenia state; ACES display RGBA on writeTexture only
+//  Upgraded: 2026-12-13 (prev 2026-11-19, 2026-09-14)
+//  Ideas (2026-12-13, multipass): true radial shell kernels and spore rain
+//         in gen-lenia-2-step; iso-mass contour etching; bioluminescent halo
+//  Ideas (earlier): growth-field membranes; mass-field gel relief; cytoplasm cores; competition furrows
+//  Graph: step (gen-lenia-2-step, repeat 2) -> this pass (shade only; A untouched)
+//  A packing: raw sim state (species R, G, B, A masses) written by the step pass; ACES display RGBA on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -21,44 +24,12 @@ fn bell(x: f32, peak: f32, width: f32) -> f32 {
   return exp(-pow((x - peak) / width, 2.0));
 }
 
-// Gaussian kernel profile
-fn kernel_gaussian(x: f32, sigma: f32) -> f32 {
-  let a = x / sigma;
-  return exp(-0.5 * a * a);
-}
-
-// Mexican hat (Laplacian of Gaussian) kernel profile
-fn kernel_mexican_hat(x: f32, sigma: f32) -> f32 {
-  let a = x / sigma;
-  return (1.0 - a * a) * exp(-0.5 * a * a);
-}
-
 fn hash21(p: vec2<f32>) -> f32 {
   return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453123);
 }
 
 fn load_state(pixel: vec2<i32>, size: vec2<i32>) -> vec4<f32> {
   return textureLoad(dataTextureC, clamp(pixel, vec2<i32>(0), size - vec2<i32>(1)), 0);
-}
-
-// 8-sample radial kernel at 45 degree intervals
-fn kernel_sample_8(pixel: vec2<i32>, size: vec2<i32>, radius: f32, kernel_type: i32) -> vec4<f32> {
-  var acc = vec4<f32>(0.0);
-  var weightSum = 0.0;
-  for (var i: i32 = 0; i < 8; i = i + 1) {
-    let angle = f32(i) * 0.785398;
-    let off = vec2<i32>(round(vec2<f32>(cos(angle), sin(angle)) * radius));
-    let s = load_state(pixel + off, size);
-    let dist = f32(i) / 7.0;
-    var w: f32;
-    if (kernel_type == 0) { w = kernel_gaussian(dist, 0.4); }
-    else if (kernel_type == 1) { w = kernel_mexican_hat(dist, 0.4); }
-    else if (kernel_type == 2) { w = 1.0 - dist * 0.6; }
-    else { w = 1.0 - abs(cos(angle)) * 0.5; }
-    acc = acc + s * w;
-    weightSum = weightSum + abs(w);
-  }
-  return acc / max(weightSum, 0.001);
 }
 
 // 4x4 predator-prey interaction matrix
@@ -93,87 +64,39 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let coord = vec2<i32>(id.xy);
   let size = vec2<i32>(i32(res.x), i32(res.y));
   let uv = (vec2<f32>(id.xy) + vec2<f32>(0.5)) / res;
-  var state = load_state(coord, size);
-  let stateEnergy = dot(state, vec4<f32>(1.0));
-  if (stateEnergy < 0.00001) {
-    let cell = floor(vec2<f32>(id.xy) / 7.0);
-    let seed = hash21(cell);
-    let seedMask = step(0.975, seed);
-    state = vec4<f32>(
-      seedMask * fract(seed * 7.31),
-      seedMask * fract(seed * 13.17),
-      seedMask * fract(seed * 19.73),
-      seedMask * fract(seed * 29.41)
-    ) * 0.65;
-  }
+  // The step pass (graph repeat 2) advanced the state; this pass shades it
+  // and leaves A alone, so it carries to the next frame.
+  let newState = load_state(coord, size);
   let time = u.config.x;
   let audioBass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
   let audioMid = clamp(plasmaBuffer[0].y, 0.0, 1.0);
   let audioHigh = clamp(plasmaBuffer[0].z, 0.0, 1.0);
-  let audioReactivity = 1.0 + audioBass * 0.5;
-  var mouse = u.zoom_config.yz;
+  // Rescue: generative rows are y-up, the pointer is y-down.
+  let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
   let globalGrowth = u.zoom_params.x;
-  let kernelRadius = 2.0 + u.zoom_params.y * 24.0;
-  let speed = u.zoom_params.z * 3.0;
+  let sc = res.y / 360.0;
+  let kernelRadius = (6.0 + u.zoom_params.y * 30.0) * sc;
   let crossMix = u.zoom_params.w;
-  // 4 kernels x 8-sample radial convolution
+  // A light potential for the membrane and core shading (the step pass
+  // owns the real kernels). Ring average at 0.6 R, 8 taps per species.
   var conv = vec4<f32>(0.0);
-  for (var i: i32 = 0; i < 4; i = i + 1) {
-    let ksample = kernel_sample_8(coord, size, kernelRadius * (0.8 + f32(i) * 0.15), i);
-    let modulate = 0.8 + sin(time + f32(i)) * 0.2 * audioReactivity;
-    conv = conv + ksample * modulate;
+  for (var i: i32 = 0; i < 8; i = i + 1) {
+    let a = f32(i) * 0.785398 + 0.39;
+    conv += load_state(coord + vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * kernelRadius * 0.6)), size);
   }
-  conv = conv / 4.0;
-  // Species-specific growth with DNA trait inheritance.
-  // Bass nudges the growth centre mu upward a little (denser creatures on the beat).
-  let muKick = audioBass * 0.03;
-  var growth = vec4<f32>(
-    bell(conv.r, 0.35 + globalGrowth * 0.3 + muKick, 0.18),
-    bell(conv.g, 0.42 + globalGrowth * 0.25 + muKick, 0.22),
-    bell(conv.b, 0.28 + globalGrowth * 0.35 + muKick, 0.15),
-    bell(conv.a, 0.38 + globalGrowth * 0.28 + muKick, 0.20)
-  ) * 2.0 - 1.0;
-  let growthField = growth; // G(U) before predator-prey coupling, used by the membrane render
-  // 4-species predator-prey interaction matrix
+  conv = conv * 0.125;
+  let growthField = vec4<f32>(
+    bell(conv.r, 0.15 + globalGrowth * 0.06, 0.03),
+    bell(conv.g, 0.17 + globalGrowth * 0.05, 0.04),
+    bell(conv.b, 0.13 + globalGrowth * 0.06, 0.035),
+    bell(conv.a, 0.16 + globalGrowth * 0.05, 0.035)) * 2.0 - 1.0;
+  let state = newState;
   var interactions = vec4<f32>(0.0);
   interactions.r = species_interaction(state.r, state.g) + species_interaction(state.r, state.b) + species_interaction(state.r, state.a);
   interactions.g = species_interaction(state.g, state.r) + species_interaction(state.g, state.b) + species_interaction(state.g, state.a);
   interactions.b = species_interaction(state.b, state.r) + species_interaction(state.b, state.g) + species_interaction(state.b, state.a);
   interactions.a = species_interaction(state.a, state.r) + species_interaction(state.a, state.g) + species_interaction(state.a, state.b);
-  growth = growth + interactions * 0.5;
-  // Update with speed + cross-species DNA mixing
-  var newState = state * 0.94 + growth * speed * 0.035;
-  newState = mix(newState, newState.gbra, crossMix * 0.12);
-  // Pressed mouse food injection; hover alone does not continuously overwrite state.
-  let md = length(uv - mouse);
-  if (u.zoom_config.w > 0.5 && md < 0.22) {
-    let strength = (1.0 - md * 4.5) * 0.5;
-    newState.r = newState.r + strength * 0.3;
-    newState.g = newState.g + strength * 0.25;
-    newState.b = newState.b + strength * 0.35;
-    newState.a = newState.a + strength * 0.2;
-  }
-  let aspect = res.x / res.y;
-  let rippleCount = min(u32(u.config.y), 50u);
-  for (var i = 0u; i < rippleCount; i = i + 1u) {
-    let ripple = u.ripples[i];
-    let age = time - ripple.z;
-    if (age >= 0.0 && age < 1.6) {
-      let radius = length((uv - ripple.xy) * vec2<f32>(aspect, 1.0));
-      let inoculation = smoothstep(0.12, 0.0, radius) * exp(-age * 3.0);
-      let species = i % 4u;
-      let seedSpecies = select(
-        select(vec4<f32>(0.0, 0.0, 1.0, 0.0), vec4<f32>(0.0, 0.0, 0.0, 1.0), species == 3u),
-        select(vec4<f32>(1.0, 0.0, 0.0, 0.0), vec4<f32>(0.0, 1.0, 0.0, 0.0), species == 1u),
-        species < 2u
-      );
-      newState = newState + seedSpecies * inoculation * 0.22;
-    }
-  }
-  // Audio-reactive global pulse (fixed frequency; bass scales amplitude, no phase jumps)
-  let pulse = (sin(time * 12.0) * 0.3 + sin(time * 28.0) * 0.15) * audioReactivity;
-  newState = newState + vec4<f32>(pulse, pulse * 1.3, pulse * 0.8, pulse * 1.1) * 0.015;
-  newState = clamp(newState, vec4<f32>(0.0), vec4<f32>(1.0));
+
   // DNA-based color remapping
   let dnaColor = species_to_color(newState);
   var finalColor = mix(newState.rgb, dnaColor, 0.35);
@@ -194,7 +117,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     vec3<f32>(1.0, 0.25, 0.12), vec3<f32>(0.25, 1.0, 0.35),
     vec3<f32>(0.15, 0.45, 1.0), vec3<f32>(0.85, 0.35, 1.0)
   );
-  let dM = newState - state;
   var membrane = vec3<f32>(0.0);
   var membraneCov = 0.0;
   let wallWidth = 0.10 + crossMix * 0.08;
@@ -202,7 +124,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let g = growthField[s];
     let present = smoothstep(0.03, 0.18, conv[s]);
     let wall = exp(-(g / wallWidth) * (g / wallWidth)) * present;
-    let front = 0.55 + 0.45 * smoothstep(0.0, 0.01, dM[s]);
+    let front = 0.55 + 0.45 * smoothstep(0.0, 0.3, g);
     membrane = membrane + speciesHue[s] * wall * front;
     membraneCov = max(membraneCov, wall);
   }
@@ -240,11 +162,28 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   litColor = litColor + cyto * 0.32;
   litColor = litColor * (1.0 - furrow * 0.55);
 
+  // ── Idea (2026-12-13): iso-mass contour etching ──
+  // Fine topographic lines at fixed mass levels, like a stained slide under
+  // a microscope; they crowd on steep flanks and open out on plateaus.
+  let lvl = density * 9.0;
+  let etch = smoothstep(0.08, 0.0, abs(fract(lvl) - 0.5) - 0.42) * smoothstep(0.03, 0.12, density);
+  litColor = litColor * (1.0 - etch * 0.35) + dnaColor * etch * 0.25;
+
+  // ── Idea (2026-12-13): bioluminescent halo ──
+  // A wide 12-tap gather of creature mass glows into the dark agar around
+  // each creature, tinted by whoever is nearby.
+  var halo = vec3<f32>(0.0);
+  for (var i: i32 = 0; i < 12; i = i + 1) {
+    let a = f32(i) * 2.39996;
+    let r = kernelRadius * (0.5 + 1.2 * sqrt((f32(i) + 0.5) / 12.0));
+    let h = load_state(coord + vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * r)), size);
+    halo += species_to_color(h) * dot(h, vec4<f32>(0.25));
+  }
+  litColor += halo / 12.0 * (1.0 - smoothstep(0.02, 0.15, density)) * (0.6 + audioBass * 0.5);
+
   let display = acesToneMap(litColor * 1.25);
   let alpha = clamp(density * 1.35 + membraneCov * 0.35, 0.0, 0.96);
   let depth = clamp(density + membraneCov * 0.05, 0.0, 1.0);
   textureStore(writeTexture, id.xy, vec4<f32>(display, alpha));
   textureStore(writeDepthTexture, id.xy, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  // A payload is deliberately the raw four-species state (see header "A packing"); host copies A -> C.
-  textureStore(dataTextureA, id.xy, newState);
 }

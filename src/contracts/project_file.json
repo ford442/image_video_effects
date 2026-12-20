@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pixelocity.app/contracts/project_file.v4.schema.json",
+  "$id": "https://pixelocity.app/contracts/project_file.v5.schema.json",
   "title": "Pixelocity project file",
-  "description": "A user-owned, local project file for the recoverable parts of a Pixelocity VJ session. v4 (#1513) adds `tempo` (manual BPM, beat-clock source, the audio-file beat grid without audio bytes); v3 (#1513) added `modulation` (parameter modulation bus routes); v2 (#1512) added the per-slot compositor fields b/o/m/k and render.hdr. Older files migrate one step at a time (src/services/project/migrate.ts migrateV1ToV2, migrateV2ToV3, migrateV3ToV4).",
+  "description": "A user-owned, local project file for the recoverable parts of a Pixelocity VJ session. v5 (#1676) adds `outputs` (the stage output layout: per-output corner pin, colour trim, enabled flag, pacing-master opt-in and a display hint; never test patterns); v4 (#1513) added `tempo` (manual BPM, beat-clock source, the audio-file beat grid without audio bytes); v3 (#1513) added `modulation` (parameter modulation bus routes); v2 (#1512) added the per-slot compositor fields b/o/m/k and render.hdr. Older files migrate one step at a time (src/services/project/migrate.ts migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5). Readers are lenient about `outputs`: a malformed entry is repaired or dropped with a warning and never blocks the load.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,11 +14,12 @@
     "source",
     "render",
     "modulation",
-    "tempo"
+    "tempo",
+    "outputs"
   ],
   "properties": {
     "schemaVersion": {
-      "const": 4
+      "const": 5
     },
     "app": {
       "type": "object",
@@ -71,6 +72,13 @@
     },
     "tempo": {
       "$ref": "#/$defs/tempo"
+    },
+    "outputs": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/output"
+      }
     }
   },
   "$defs": {
@@ -1033,6 +1041,105 @@
             },
             "durationSec": {
               "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "enabled",
+        "corners",
+        "colour"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+          "description": "Stable output id; also the stage window's `?output=` and the key of the localStorage cache."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "The show brings this output up on 'Reopen outputs'. Loading a project never opens windows by itself (popups need a user gesture)."
+        },
+        "corners": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": -2,
+              "maximum": 3
+            }
+          },
+          "description": "Corner pin in output UV (Y-down): top-left, top-right, bottom-right, bottom-left. The homography is derived from these four points (src/output/homography.ts)."
+        },
+        "colour": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "gain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "gamma": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 5
+            },
+            "blackLevel": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            }
+          }
+        },
+        "pacingMaster": {
+          "type": "boolean",
+          "description": "Opt-in: this output's requestAnimationFrame paces the renderer. At most one output; falls back to the main canvas loop if the stage closes or stalls over 500 ms."
+        },
+        "display": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "left",
+            "top",
+            "width",
+            "height"
+          ],
+          "description": "Where the output was last shown (a hint). A display that is missing or unknown opens the output on the default window.",
+          "properties": {
+            "label": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "left": {
+              "type": "integer"
+            },
+            "top": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         }

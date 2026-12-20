@@ -1,7 +1,7 @@
 import { freshnessFor, needsThumbnail, summarizeFreshness, ThumbnailState } from './freshness';
 import { pickRepoWriter } from './repoWriter';
 import { analyzeImageData, classifyFrame } from './frameCheck';
-import { defaultParamsSnapshot } from './captureShader';
+import { DEFAULT_CAPTURE_OPTIONS, HISTORY_RING_WARMUP_FRAMES, defaultParamsSnapshot, warmupFrames } from './captureShader';
 import type { ShaderEntry } from '../../renderer/types';
 
 const state: ThumbnailState = {
@@ -58,6 +58,33 @@ describe('defaultParamsSnapshot', () => {
       params: [{ id: 'p', name: 'p', default: 0.9, min: 0, max: 1, mapping: 'zoom_params.z' }],
     } as unknown as ShaderEntry;
     expect(defaultParamsSnapshot(shader)).toEqual([0.5, 0.5, 0.9, 0.5]);
+  });
+});
+
+describe('warmupFrames (same policy as scripts/generate-shader-thumbnails.js)', () => {
+  const entry = (over: Record<string, unknown>) => ({ id: 'plain', name: 'p', url: '', category: 'image', ...over }) as unknown as ShaderEntry;
+  const opts = DEFAULT_CAPTURE_OPTIONS;
+
+  it('is the default frame count for an ordinary effect', () => {
+    expect(warmupFrames(entry({}), opts)).toBe(60);
+  });
+
+  it('gives simulations and sim rings the long warm-up', () => {
+    expect(warmupFrames(entry({ category: 'simulation' }), opts)).toBe(120);
+    expect(warmupFrames(entry({ simRing: { stateCount: 4096 } }), opts)).toBe(120);
+  });
+
+  it('gives a history-ring shader at least the history warm-up, even when the default is lower', () => {
+    expect(HISTORY_RING_WARMUP_FRAMES).toBe(60);
+    expect(warmupFrames(entry({ requiresHistoryRing: true }), opts)).toBe(60);
+    expect(warmupFrames(entry({ requiresHistoryRing: true }), { ...opts, frames: 10 })).toBe(60);
+    expect(warmupFrames(entry({}), { ...opts, frames: 10 })).toBe(10);
+  });
+
+  it('lets the definition override the policy in both directions', () => {
+    expect(warmupFrames(entry({ category: 'simulation', capture: { warmupFrames: 300 } }), opts)).toBe(300);
+    expect(warmupFrames(entry({ category: 'simulation', capture: { warmupFrames: 30 } }), opts)).toBe(30);
+    expect(warmupFrames(entry({ capture: {} }), opts)).toBe(60);
   });
 });
 

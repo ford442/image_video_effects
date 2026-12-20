@@ -77,6 +77,7 @@ export interface ShaderDefinition {
    * Shader needs rgba32float storage (physics / RD sims).
    */
   requiresRgba32Float?: boolean;
+  capture?: ShaderDefinitionCapture;
   audioReactive?: boolean;
   mouseReactive?: boolean;
   /**
@@ -163,6 +164,15 @@ export interface ShaderDefinitionSimRing {
   spatialHash?: boolean;
   agent?: string;
   packing?: string;
+}
+/**
+ * Thumbnail capture overrides (scripts/generate-shader-thumbnails.js). Absent = the generator's policy: 60 warm-up frames, 60 for requiresHistoryRing, 120 for simulations, sim rings and multipass graphs.
+ */
+export interface ShaderDefinitionCapture {
+  /**
+   * Rendered frames to wait before the thumbnail is read back. Replaces the generator's policy for this shader, up or down.
+   */
+  warmupFrames?: number;
 }
 /**
  * Authoring / swarm provenance. The app never reads it and generate_shader_lists.js strips it from public/shader-lists. Anything that is not shader behaviour belongs here, not at the top level.

@@ -1,11 +1,12 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Quantum Singularity-Forge
 //  Category: generative
-//  Features: mouse-driven, audio-reactive, upgraded-rgba
+//  Features: mouse-driven, audio-reactive, multi-pass, simulation, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-18
-//  Ideas: photon ring + lensed starfield (Lensing Intensity); relativistic Doppler beaming on the disk; Shakura–Sunyaev thermal ladder (T ∝ r^-3/4 (1-√(r_in/r))^1/4, luminosity T^4); plunging-region streamers (log-spiral infall inside the disk's inner edge, gravitationally redshifted at the horizon)
-//  A packing: ACES display RGBA, alpha = coverage
+//  Upgraded: 2026-12-14
+//  Ideas: photon ring + lensed starfield (Lensing Intensity); relativistic Doppler beaming on the disk; Shakura–Sunyaev thermal ladder (T ∝ r^-3/4 (1-√(r_in/r))^1/4, luminosity T^4); plunging-region streamers (log-spiral infall inside the disk's inner edge, gravitationally redshifted at the horizon); Keplerian-shear hot-gas field (persistent multipass map: clumps wind into trailing spiral arms, Ω ∝ r^-3/2); magnetic-reconnection flares seeding hot clumps on the bass; click tidal-disruption streams
+//  A packing: rgb = ACES display (read back as temporal persistence), w = disk gas field (from the -disk pass)
+//  Pass graph: gen-quantum-singularity-forge-disk (Keplerian gas field) -> this render pass
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -182,6 +183,30 @@ fn calcNormal(p: vec3<f32>, time: f32, audio: f32, gravity: f32, accretionSpeed:
   return normalize(vec3<f32>(m1.d - m2.d, m3.d - m4.d, m5.d - m6.d));
 }
 
+// ─── Disk gas field (written by gen-quantum-singularity-forge-disk) ───
+// Polar map over the whole texture: x = azimuth, y = radius in [0.3, 2.6].
+fn diskGas(pw: vec3<f32>) -> f32 {
+  let dims = vec2<f32>(u.config.zw);
+  let r = length(pw.xz);
+  let v = (r - 0.3) / 2.3;
+  if (v < 0.0 || v > 1.0) { return 0.0; }
+  var a = atan2(pw.z, pw.x);
+  if (a < 0.0) { a = a + 6.28318530718; }
+  let cell = vec2<f32>(a / 6.28318530718 * dims.x, v * dims.y) - 0.5;
+  let i = floor(cell);
+  let f = cell - i;
+  let w = i32(dims.x);
+  let x0 = ((i32(i.x) % w) + w) % w;
+  let x1 = (x0 + 1) % w;
+  let y0 = clamp(i32(i.y), 0, i32(dims.y) - 1);
+  let y1 = clamp(i32(i.y) + 1, 0, i32(dims.y) - 1);
+  let g00 = textureLoad(dataTextureC, vec2<i32>(x0, y0), 0).w;
+  let g10 = textureLoad(dataTextureC, vec2<i32>(x1, y0), 0).w;
+  let g01 = textureLoad(dataTextureC, vec2<i32>(x0, y1), 0).w;
+  let g11 = textureLoad(dataTextureC, vec2<i32>(x1, y1), 0).w;
+  return mix(mix(g00, g10, f.x), mix(g01, g11, f.x), f.y);
+}
+
 // ─── Heat Gradient (black -> indigo -> cyan -> white) ───
 fn heatGradient(t: f32) -> vec3<f32> {
   let tt = clamp(t, 0.0, 1.0);
@@ -250,6 +275,13 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: f32, mids
         let ssCol = heatGradient(0.35 + 0.6 * sat((ssT - 0.78) / 0.22));
         col = col + ssCol * ssLum * 0.9;
 
+        // Idea 5: Keplerian-shear hot gas. The persistent field's clumps,
+        // flares and tidal streams ride on the disk surface as white-hot
+        // spiral arms of gold flare-gas over the cyan disk (before beaming, so
+        // the approaching side flares).
+        let gas = diskGas(p);
+        col = mix(col, vec3<f32>(2.2, 1.1, 0.35) * (1.0 + gas), sat(gas * 3.0));
+
         // Idea 2: relativistic Doppler beaming. The side of the disk moving
         // toward the camera brightens and blue-shifts; the receding side dims
         // and reddens. Faster accretion = higher orbital beta.
@@ -297,7 +329,8 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, time: f32, audio: f32, bass: f32, mids
         let redshift = sqrt(max(1.0 - bhR / r, 0.0));
         let heat = sat((0.98 - r) / (0.98 - bhR));
         let graze = min(1.0 / max(abs(rd.y), 0.2), 3.0);
-        let stream = lanes * window * redshift * graze * (0.35 + bass * 0.5);
+        let gasP = diskGas(pp);
+        let stream = (lanes + gasP * 1.5) * window * redshift * graze * (0.35 + bass * 0.5);
         col = col + heatGradient(0.55 + 0.4 * heat) * stream * 0.6;
         alpha = max(alpha, sat(stream * 0.5));
       }
@@ -356,7 +389,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Camera orbiting the singularity (mouse up = camera up)
   let aspect = f32(dims.x) / max(f32(dims.y), 1.0);
-  let mouseUV = u.zoom_config.yz;
+  // Off-canvas pointer parks at (-1,-1): treat it as idle centre.
+  var mouseUV = u.zoom_config.yz;
+  if (mouseUV.x < 0.0 || mouseUV.y < 0.0) { mouseUV = vec2<f32>(0.5, 0.5); }
   let camDist = 4.0 + sin(time * 0.15) * 0.3;
   let camAng = time * 0.2 + mouseUV.x * 0.5;
   // Lifted 0.6 above the disk plane at idle: an exactly edge-on camera made
@@ -373,7 +408,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Gravity well under the pointer, on the focal plane through the hole
   // (idle 0.5,0.5 = the hole itself, as before).
   let focal = camDist / 2.5;
-  let mousePos = (-uu * (mouseUV.x * 2.0 - 1.0) * aspect + vv * (1.0 - 2.0 * mouseUV.y)) * focal;
+  let mousePos = (-uu * (mouseUV.x * 2.0 - 1.0) * aspect + vv * (2.0 * mouseUV.y - 1.0)) * focal;
+  // (the generative present shows storage row 0 at the bottom, so the ray
+  // for world-up lands low on screen; the well now sits under the pointer)
 
   // Ray direction
   var p = uv * 2.0 - 1.0;
@@ -391,6 +428,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Temporal persistence from the previous frame (exact load)
   let prev = textureLoad(dataTextureC, coord, 0);
+  let gasCell = prev.w;
   col = mix(col, prev.rgb * 0.92, 0.05);
 
   // Tone map
@@ -402,5 +440,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   textureStore(writeTexture, coord, vec4<f32>(col, outAlpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(finalDepth, 0.0, 0.0, 1.0));
-  textureStore(dataTextureA, coord, vec4<f32>(col, outAlpha));
+  textureStore(dataTextureA, coord, vec4<f32>(col, gasCell));
 }

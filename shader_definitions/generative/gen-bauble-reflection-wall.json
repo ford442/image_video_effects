@@ -1,0 +1,36 @@
+{
+  "id": "gen-bauble-reflection-wall",
+  "name": "Bauble Reflection Wall",
+  "url": "shaders/gen-bauble-reflection-wall.wgsl",
+  "description": "Christmas hybrid. A staggered wall of glass baubles hangs on short threads in front of the picture, and every bauble is a convex mirror holding its own small fisheye of the picture, seen from where it hangs. Silvered balls mirror it almost clean, tinted ones colour it, frosted ones barely reflect, and near the rim each one shows the wall behind it. A window glint and a warm fire glint sit on every ball, and the dimmed picture behind takes their soft shadows and coloured bounce light. Baubles sets how many hang, Mirror goes from tinted glass to silvered mirrors, Swing sets how far they swing, and Glitter adds bands, dots and stripes that turn with the swing and sparkle. Hover to nudge the baubles, hold to push them away, and click to send a knock through the wall. Bass bounces them, mids add a second swing, treble sparkles the glitter. With no picture bound, they reflect a lamp-lit living room with a tree, a window and a fireplace in front of a velvet backdrop.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "bauble",
+    "ornament",
+    "reflection",
+    "mirror",
+    "hybrid",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "baubles", "name": "Baubles", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "mirror", "name": "Mirror", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "swing", "name": "Swing", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "glitter", "name": "Glitter", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: branching crackle grains; age-driven crown unfurl
+//  Upgraded: 2026-10-27, 2026-12-14
+//  Ideas: branching crackle grains; age-driven crown unfurl; trunk scales; fruit cluster
 //  Retained: primary-host crackle; opposite leaflets; rachis filament; tip pistil
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
@@ -190,6 +190,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let t = age / burstDelay;
       let y = mix(baseY, baseY + 1.25, t * t);
       col += vec3<f32>(1.0, 0.88, 0.55) * softGlow(uv, vec2<f32>(baseX, y), 0.009, shellEnergy * 2.2);
+      // Trunk scales — short horizontal ticks along the rising rocket, before the crown opens.
+      for (var sc = 0; sc < 5; sc = sc + 1) {
+        let scaleY = mix(baseY, y, f32(sc) / 4.0 * 0.85);
+        let dx = abs(uv.x - baseX);
+        let dy = abs(uv.y - scaleY);
+        let tick = exp(-dy * dy / 0.00002) * exp(-dx * dx / 0.00035);
+        col += vec3<f32>(0.55, 0.32, 0.12) * tick * shellEnergy * 0.7;
+      }
     }
 
     if (burstAge > 0.0 && burstAge < 6.5) {
@@ -236,12 +244,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let stage3Start = stage2Start + 0.35 + mids * 0.25;
       let stage3Age = max(0.0, burstAge - stage3Start);
       if (stage3Age > 0.0 && stage3Age < 4.5) {
+        // Rachis-base scales — the trunk under the crown while it is still opening.
+        if (stage3Age < 1.15) {
+          let scaleFade = 1.0 - stage3Age / 1.15;
+          for (var sc = 0; sc < 4; sc = sc + 1) {
+            let scaleY = center.y - 0.018 - f32(sc) * 0.02;
+            let dx = abs(uv.x - center.x);
+            let dy = abs(uv.y - scaleY);
+            let tick = exp(-dy * dy / 0.00002) * exp(-dx * dx / 0.00032);
+            col += vec3<f32>(0.5, 0.3, 0.11) * tick * shellEnergy * 0.55 * scaleFade;
+          }
+        }
         let arms = i32(4.0 + palmSpread * 5.0 + mids * 2.0);
         for (var a = 0; a < arms; a = a + 1) {
           let af = f32(a);
           let armAng = (af / f32(arms)) * TAU + seed * 0.5;
           let armOrigin = center + vec2<f32>(cos(armAng), sin(armAng)) * 0.06 * shellEnergy;
           addPalmFrond(&col, uv, armOrigin, armAng, stage3Age, palmSpread, shellEnergy * (0.7 + mids * 0.5), hue + af * 0.1);
+        }
+        // Fruit cluster — warm sparks hanging under the crown after unfurl, not the tip pistils.
+        if (stage3Age > 0.85) {
+          let fruitAge = stage3Age - 0.85;
+          for (var fr = 0; fr < 5; fr = fr + 1) {
+            let frf = f32(fr);
+            let frs = hash1(si * 11.7 + frf * 3.3);
+            let origin = center + vec2<f32>((frs - 0.5) * 0.05 * shellEnergy, -0.028);
+            let fruit = sparkPos(origin, vec2<f32>((frs - 0.5) * 0.03, -0.02), fruitAge, 0.28, 0.2);
+            col += vec3<f32>(1.0, 0.46, 0.1) * softGlow(uv, fruit, 0.0065, fade * shellEnergy * (0.7 + bass * 0.15) * smoothstep(0.0, 0.15, fruitAge));
+          }
         }
       }
 
@@ -292,6 +322,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         for (var ma = 0; ma < mArms; ma = ma + 1) {
           let maf = f32(ma);
           addPalmFrond(&col, uv, mCenter, (maf / f32(mArms)) * TAU, mStage3, palmSpread, mEnergy, maf * 0.15);
+        }
+        if (mStage3 > 0.85) {
+          let fruitAge = mStage3 - 0.85;
+          for (var fr = 0; fr < 4; fr = fr + 1) {
+            let frs = hash1(f32(fr) * 5.1 + 2.0);
+            let origin = mCenter + vec2<f32>((frs - 0.5) * 0.05 * mEnergy, -0.028);
+            let fruit = sparkPos(origin, vec2<f32>((frs - 0.5) * 0.03, -0.02), fruitAge, 0.28, 0.2);
+            col += vec3<f32>(1.0, 0.46, 0.1) * softGlow(uv, fruit, 0.0065, mEnergy * 0.65 * smoothstep(0.0, 0.15, fruitAge));
+          }
         }
       }
     }

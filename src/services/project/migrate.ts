@@ -7,6 +7,7 @@ import {
   type ProjectFileV1,
   type ProjectFileV2,
   type ProjectFileV3,
+  type ProjectFileV4,
   type ProjectMigrationResult,
   type ProjectTempo,
 } from './types';
@@ -52,18 +53,28 @@ export const DEFAULT_PROJECT_TEMPO: ProjectTempo = { bpm: 120, clockSource: 'aut
  * a grid would move beats onto the media clock. Auto keeps a later-loaded soundtrack's
  * analysis usable.
  */
-export function migrateV3ToV4(project: ProjectFileV3): ProjectFile {
-  return { ...project, schemaVersion: PROJECT_FILE_SCHEMA_VERSION, tempo: { ...DEFAULT_PROJECT_TEMPO } };
+export function migrateV3ToV4(project: ProjectFileV3): ProjectFileV4 {
+  return { ...project, schemaVersion: 4, tempo: { ...DEFAULT_PROJECT_TEMPO } };
 }
 
-const v2ToCurrent = (project: ProjectFileV2): ProjectFile => migrateV3ToV4(migrateV2ToV3(project));
+/**
+ * v4 → v5 (#1676). v4 stored no stage layout (it lived in localStorage only), so the step
+ * adds an empty `outputs` and nothing else. The import path knows the file was migrated and
+ * leaves the session's own layout alone instead of treating "[]" as "no outputs".
+ */
+export function migrateV4ToV5(project: ProjectFileV4): ProjectFile {
+  return { ...project, schemaVersion: PROJECT_FILE_SCHEMA_VERSION, outputs: [] };
+}
+
+const v3ToCurrent = (project: ProjectFileV3): ProjectFile => migrateV4ToV5(migrateV3ToV4(project));
+const v2ToCurrent = (project: ProjectFileV2): ProjectFile => v3ToCurrent(migrateV2ToV3(project));
 const v1ToCurrent = (project: ProjectFileV1): ProjectFile => v2ToCurrent(migrateV1ToV2(project));
 
 /**
  * Migrate one version at a time toward the current project format.
  *
  * v0 is the pair of pre-project portable formats: a bare SharedChain or a bare
- * VjSetExportPayload, lifted into v1 and then stepped to v4. Current v4 input
+ * VjSetExportPayload, lifted into v1 and then stepped to v5. Current v5 input
  * is returned unchanged; the caller validates the result.
  */
 export function migrateProjectFile(
@@ -74,8 +85,11 @@ export function migrateProjectFile(
 
   if ('schemaVersion' in raw) {
     if (raw.schemaVersion === PROJECT_FILE_SCHEMA_VERSION) return { project: raw as unknown as ProjectFile };
+    if (raw.schemaVersion === 4) {
+      return { project: migrateV4ToV5(raw as unknown as ProjectFileV4), migratedFrom: 4 };
+    }
     if (raw.schemaVersion === 3) {
-      return { project: migrateV3ToV4(raw as unknown as ProjectFileV3), migratedFrom: 3 };
+      return { project: v3ToCurrent(raw as unknown as ProjectFileV3), migratedFrom: 3 };
     }
     if (raw.schemaVersion === 2) {
       return { project: v2ToCurrent(raw as unknown as ProjectFileV2), migratedFrom: 2 };

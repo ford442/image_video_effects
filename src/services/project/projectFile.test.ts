@@ -37,7 +37,8 @@ describe('project file export/import', () => {
       createdAt: '2026-10-11T00:00:00.000Z',
       appVersion: 'test-version',
     });
-    expect(project.schemaVersion).toBe(4);
+    expect(project.schemaVersion).toBe(5);
+    expect(project.outputs).toEqual([]);
     expect(project.tempo).toEqual({ bpm: 120, clockSource: 'auto' });
     expect(project.modulation).toHaveLength(1);
 
@@ -120,5 +121,91 @@ describe('project file export/import', () => {
       { shaderId: null },
       { shaderId: null },
     ]);
+  });
+});
+
+describe('project file v5 stage outputs (#1676)', () => {
+  const outputs = [
+    {
+      id: 'stage-1', name: 'Left projector', enabled: true,
+      corners: [[0.02, 0.03], [0.98, 0], [1, 1], [0, 0.97]] as never,
+      colour: { gain: 1.1, gamma: 0.9, blackLevel: 0.02 },
+      pacingMaster: true,
+      display: { label: 'DELL U2720Q', left: 1920, top: 0, width: 1920, height: 1080 },
+    },
+    {
+      id: 'wall', name: 'LED wall', enabled: false,
+      corners: [[0, 0], [1, 0], [1, 1], [0, 1]] as never,
+      colour: { gain: 1, gamma: 1, blackLevel: 0 },
+      pacingMaster: false,
+    },
+  ];
+  const base = { chain: { v: 1 as const, slots: [{ shaderId: 'known-a' }] }, activeSlot: 0, source: { kind: 'none' as const }, createdAt: '2026-12-01T00:00:00.000Z' };
+
+  it('round-trips outputs through export → serialize → parse → apply plan', () => {
+    const project = buildProjectFile({ ...base, outputs });
+    expect(project.outputs).toEqual(outputs);
+    const parsed = parsedProject(serializeProjectFile(project));
+    expect(parsed.project.outputs).toEqual(outputs);
+    const plan = createProjectApplyPlan(parsed.project, { knownShaderIds: new Set(['known-a']) });
+    expect(plan.outputs).toEqual(outputs);
+    // The plan owns its copies.
+    expect(plan.outputs?.[0]).not.toBe(parsed.project.outputs[0]);
+    expect(plan.outputs?.[0]?.corners).not.toBe(parsed.project.outputs[0]?.corners);
+  });
+
+  it('matches the published JSON contract', async () => {
+    const { default: Ajv } = await import('ajv/dist/2020');
+    const schema = (await import('../../contracts/project_file.json')).default;
+    const ajv = new Ajv({ strict: false, validateFormats: false, allErrors: true });
+    const validate = ajv.compile(schema);
+    const project = buildProjectFile({ ...base, outputs });
+    expect(validate(JSON.parse(serializeProjectFile(project))), JSON.stringify(validate.errors)).toBe(true);
+    // The contract requires `outputs` and bounds an entry.
+    const { outputs: _dropped, ...withoutOutputs } = project;
+    expect(validate(withoutOutputs)).toBe(false);
+    expect(validate({ ...project, outputs: [{ ...outputs[0], extra: 1 }] })).toBe(false);
+    expect(validate({ ...project, outputs: [{ ...outputs[0], id: 'Not Valid' }] })).toBe(false);
+  });
+
+  it('never carries a calibration pattern or outline into the file', () => {
+    const polluted = [{ ...outputs[0]!, testPattern: 'grid', outline: true }] as never;
+    const serialized = serializeProjectFile(buildProjectFile({ ...base, outputs: polluted }));
+    expect(serialized).not.toMatch(/testPattern|outline/);
+  });
+
+  it('loads a file whose outputs are damaged: bad entries are repaired or dropped with warnings', () => {
+    const doc = JSON.parse(serializeProjectFile(buildProjectFile({ ...base, outputs })));
+    doc.outputs = [
+      { ...outputs[0], corners: 'nope', display: { label: 'Unplugged', left: 'a' } },
+      { id: 'NOT VALID' },
+      outputs[1],
+      { ...outputs[1], name: 'duplicate id' },
+    ];
+    const parsed = parseProjectFile(JSON.stringify(doc));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.project.outputs.map((o) => o.id)).toEqual(['stage-1', 'wall']);
+    expect(parsed.project.outputs[0]?.display).toBeUndefined();
+    expect(parsed.warnings?.length).toBeGreaterThanOrEqual(3);
+    // The rest of the project is untouched.
+    expect(parsed.project.chain.slots[0]?.shaderId).toBe('known-a');
+  });
+
+  it('an `outputs` value of the wrong type, or a missing one, never blocks the load', () => {
+    const doc = JSON.parse(serializeProjectFile(buildProjectFile({ ...base })));
+    doc.outputs = { not: 'an array' };
+    const bad = parseProjectFile(JSON.stringify(doc));
+    expect(bad.ok && bad.project.outputs).toEqual([]);
+    expect(bad.ok && bad.warnings?.[0]).toMatch(/must be an array/);
+    delete doc.outputs;
+    const missing = parseProjectFile(JSON.stringify(doc));
+    expect(missing.ok && missing.project.outputs).toEqual([]);
+  });
+
+  it('a display that is unknown on this machine is kept in the file (it is only a hint)', () => {
+    const project = buildProjectFile({ ...base, outputs: [outputs[0]!] });
+    const parsed = parsedProject(serializeProjectFile(project));
+    expect(parsed.project.outputs[0]?.display?.label).toBe('DELL U2720Q');
   });
 });

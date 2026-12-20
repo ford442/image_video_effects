@@ -2,12 +2,54 @@
   "id": "gen-rainbow-smoke",
   "name": "Rainbow Smoke with Dual Scattering",
   "url": "shaders/gen_rainbow_smoke.wgsl",
-  "description": "Multi-scale rainbow smoke with vorticity confinement, buoyancy, Rayleigh edge glow, and Mie-lit cores driven by bass and treble. Hot smoke caps with soot, and cooled density falls out as ash.",
+  "multipass": {
+    "graph": {
+      "maxPassesPerFrame": 12,
+      "nodes": [
+        {
+          "id": "advect",
+          "entry": "gen_rainbow_smoke_advect",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "dataA"
+          ]
+        },
+        {
+          "id": "pressure",
+          "entry": "gen_rainbow_smoke_pressure",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "dataA"
+          ],
+          "repeat": 10
+        },
+        {
+          "id": "render",
+          "entry": "gen_rainbow_smoke",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "color",
+            "dataA"
+          ]
+        }
+      ]
+    }
+  },
+  "description": "Multi-scale rainbow smoke with vorticity confinement, buoyancy, Rayleigh edge glow, and Mie-lit cores driven by bass and treble. Hot smoke caps with soot, and cooled density falls out as ash. A pressure solve inside solid walls keeps the smoke incompressible, so it turns and folds instead of piling into a slab; a schlieren knife-edge shades the pressure field, and hot air makes a bound picture shimmer. Low and high FFT bands light the two spectral emitters.",
   "features": [
     "upgraded-rgba",
     "depth-aware",
     "audio-reactive",
     "mouse-driven",
+    "multi-pass",
+    "graph-runner",
+    "simulation",
     "temporal"
   ],
   "tags": [

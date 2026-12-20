@@ -179,6 +179,22 @@ test('gate fails on an unlisted invalid shader', () => {
   });
 });
 
+test('a `_` library marked `@requires prelude` is validated after the prelude', () => {
+  withTempDir((dir) => {
+    const lib = 'fn libTime() -> f32 {\n  return u.config.x;\n}\n';
+    const marked = path.join(dir, '_zz_marked.wgsl');
+    fs.writeFileSync(marked, `//  @requires prelude\n${lib}`);
+    const ok = runGate(['--contract', contractWith(dir, []), '--files', marked]);
+    assert.equal(ok.status, 0, ok.stdout);
+
+    // Without the marker the same library is validated alone and `u` is undefined.
+    const unmarked = path.join(dir, '_zz_unmarked.wgsl');
+    fs.writeFileSync(unmarked, lib);
+    const bad = runGate(['--contract', contractWith(dir, []), '--files', unmarked]);
+    assert.equal(bad.status, 1, bad.stdout);
+  });
+});
+
 test('gate tolerates a listed invalid shader but reports it', () => {
   withTempDir((dir) => {
     const file = path.join(dir, 'zz-bad.wgsl');

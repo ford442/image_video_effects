@@ -1,0 +1,27 @@
+{
+  "id": "gen-laser-harp-haze",
+  "name": "Laser Harp Haze",
+  "category": "generative",
+  "url": "shaders/gen-laser-harp-haze.wgsl",
+  "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string.",
+  "tags": [
+    "laser",
+    "harp",
+    "haze",
+    "music",
+    "hybrid",
+    "weeks-on-fire"
+  ],
+  "features": [
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "params": [
+    { "id": "strings", "name": "Strings", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "haze", "name": "Haze", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "strum", "name": "Strum", "default": 0.45, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

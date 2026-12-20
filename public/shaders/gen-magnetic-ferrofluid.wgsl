@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: Rosensweig hexagonal spike lattice; labyrinthine fingering; Rayleigh l=2/l=3 ringing; studio softbox; secondary peak bifurcation above the critical field; magnetite chains along the applied field
+//  Upgraded: 2026-10-17, 2026-12-13
+//  Ideas: Rosensweig hexagonal spike lattice; labyrinthine fingering; Rayleigh l=2/l=3 ringing; studio softbox; secondary peak bifurcation above the critical field; magnetite chains along the applied field; magnetic stress field (tension across H, compression along H); spike-neck stress rings
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -107,7 +107,8 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 
 fn map(p: vec3<f32>) -> vec2<f32> {
     var pos = p;
-    let time = u.config.x * u.zoom_params.z; // Speed control
+    // Default Oscillation Speed is 1, so this is u.config.x. The slider is a phase, not a rate.
+    let time = u.config.x + (u.zoom_params.z - 1.0) * 2.2;
     let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
     let held = clamp(u.zoom_config.w, 0.0, 1.0);
 
@@ -189,25 +190,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var ro = vec3<f32>(0.0, 0.0, 5.0);
     // Normalized top-down pointer drives a sprung camera orbit.
     let time = u.config.x;
-    let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-    var mouse = rawMouse;
-    var mouseVelocity = vec2<f32>(0.0);
-    var springDt = 0.016;
-    if (arrayLength(&extraBuffer) > 138u) {
-        if (extraBuffer[137] > 0.5) {
-            mouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-            mouseVelocity = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-            springDt = clamp(time - extraBuffer[138], 0.001, 0.05);
-        }
-    }
-    let springOmega = 8.0;
-    mouseVelocity += ((rawMouse - mouse) * springOmega * springOmega - mouseVelocity * 2.0 * springOmega) * springDt;
-    mouse += mouseVelocity * springDt;
-    if (id.x == 0u && id.y == 0u && arrayLength(&extraBuffer) > 138u) {
-        extraBuffer[133] = mouse.x; extraBuffer[134] = mouse.y;
-        extraBuffer[135] = mouseVelocity.x; extraBuffer[136] = mouseVelocity.y;
-        extraBuffer[137] = 1.0; extraBuffer[138] = time;
-    }
+    // The extraBuffer spring was cleared every frame, so the orbit already followed the pointer.
+    let mouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
     let mouseX = mouse.x * 2.0 - 1.0;
     let mouseY = mouse.y * 2.0 - 1.0;
 
@@ -273,15 +257,27 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         if (supercrit > 0.0) {
             let kc = (5.0 + u.zoom_params.y * 7.0) * (1.0 + supercrit * 0.25);
             let tipMask = pow(rosensweigLattice(p, kc), 2.0);
-            let fingers = labyrinthFingers(p, kc * 0.8, time * u.zoom_params.z);
+            let oscTime = time + (u.zoom_params.z - 1.0) * 2.2;
+            let fingers = labyrinthFingers(p, kc * 0.8, oscTime);
             let wallMask = 1.0 - abs(fingers * 2.0 - 1.0);
             peakGlow = mix(tipMask, wallMask * 0.6, held) * supercrit;
             let tipCol = mix(vec3<f32>(0.55, 0.75, 1.1), vec3<f32>(1.0, 0.45, 0.9), held);
             col += tipCol * peakGlow * (0.35 + treble * 0.3) * (0.4 + spec * 2.0 + fre);
             // Idea: magnetite chains. Thin dark streaks follow the applied field.
-            let chainPhase = dot(p, normalize(vec3<f32>(0.2, 1.0, 0.15))) * kc * 2.4;
+            let fieldDir = normalize(vec3<f32>(0.2, 1.0, 0.15));
+            let chainPhase = dot(p, fieldDir) * kc * 2.4;
             let chain = pow(0.5 + 0.5 * sin(chainPhase), 12.0);
             col = col * (1.0 - chain * 0.34 * clamp(supercrit, 0.0, 1.0));
+            // ── Magnetic stress. Tension where the surface faces across H,
+            // compression where the normal lies along H.
+            let align = abs(dot(n, fieldDir));
+            let tension = pow(1.0 - align, 2.0);
+            col = col * (1.0 - align * 0.28 * clamp(supercrit, 0.0, 1.0));
+            col += vec3<f32>(0.45, 0.72, 1.05) * tension * supercrit * (0.22 + spec * 1.4);
+            // ── Spike neck. The waist of each Rosensweig peak, pulled out of the surface.
+            let hexP = rosensweigLattice(p, kc);
+            let neck = smoothstep(0.22, 0.42, hexP) * (1.0 - smoothstep(0.58, 0.8, hexP));
+            col += vec3<f32>(0.85, 0.92, 1.0) * neck * supercrit * (0.35 + fre);
         }
 
         // Add fake environment reflection (simple gradient mapping)

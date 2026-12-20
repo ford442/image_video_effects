@@ -1,7 +1,7 @@
 import { createFakeGpu, type FakeGpu } from '../testing/fakeGpu';
 import { defaultOutputConfig } from '../../output/outputConfig';
 import { directPresentBlocker } from './directPresent';
-import { MAX_OUTPUTS, OutputPresenter, type OutputCanvas } from './outputs';
+import { MAX_CAPTURE_DIM, MAX_OUTPUTS, OutputPresenter, type OutputCanvas } from './outputs';
 
 function fakeCanvas(label: string, gpu: FakeGpu) {
   const configured: GPUCanvasConfiguration[] = [];
@@ -139,4 +139,97 @@ describe('direct present with stage outputs', () => {
     expect(directPresentBlocker(base)).toBeNull();
     expect(directPresentBlocker({ ...base, outputsAttached: true })).toBe('outputs');
   });
+
+});
+
+describe('OutputPresenter capture (on-demand readback, #1676)', () => {
+  let gpu: FakeGpu;
+  beforeEach(() => {
+    gpu = createFakeGpu();
+  });
+
+  {
+    /** The device, with MAP_READ buffers that hold a recognisable padded image. */
+    function patternedDevice(rowBytes: (width: number) => number, fail = false) {
+      const created: Array<{ label?: string; destroyed: boolean }> = [];
+      const real = gpu.device.createBuffer.bind(gpu.device);
+      const device = Object.create(gpu.device) as GPUDevice;
+      device.createBuffer = ((desc: GPUBufferDescriptor) => {
+        if (!(desc.usage & GPUBufferUsage.MAP_READ)) return real(desc);
+        const rec = { label: desc.label, destroyed: false };
+        created.push(rec);
+        const padded = new Uint8Array(desc.size).fill(0xff);
+        const width = rowBytes(0); // bytes of real pixels per row
+        const stride = Math.ceil(width / 256) * 256;
+        for (let y = 0; y < desc.size / stride; y++) for (let x = 0; x < width; x++) padded[y * stride + x] = (y * 7 + x) % 251;
+        return {
+          label: desc.label,
+          size: desc.size,
+          mapAsync: () => (fail ? Promise.reject(new Error('device lost')) : Promise.resolve()),
+          getMappedRange: () => padded.buffer,
+          unmap: () => {},
+          destroy: () => { rec.destroyed = true; },
+        } as unknown as GPUBuffer;
+      }) as GPUDevice['createBuffer'];
+      return { device, created };
+    }
+
+    it('draws the output pass once into an off-screen rgba8 target and returns tightly packed rows', async () => {
+      const { device, created } = patternedDevice(() => 100 * 4);
+      const p = new OutputPresenter();
+      const a = fakeCanvas('a', gpu);
+      p.attach(device, 'a', a.canvas, { width: 1920, height: 1080 }, defaultOutputConfig(), 'bgra8unorm');
+      gpu.reset();
+      const r = await p.capture('a', gpu.texture('program'), false, { width: 100, height: 5 });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect([r.width, r.height, r.format, r.rgba.length]).toEqual([100, 5, 'rgba8unorm', 100 * 5 * 4]);
+      // Row padding (256-byte alignment) is stripped: pixel (x, y) is byte (y*7 + x) % 251.
+      expect(r.rgba[0]).toBe(0);
+      expect(r.rgba[399]).toBe(399 % 251);
+      expect(r.rgba[400]).toBe(7);
+      expect(r.rgba[400 * 4 + 5]).toBe((4 * 7 + 5) % 251);
+      expect(Array.from(r.rgba).includes(0xff)).toBe(false);
+      // Exactly one pass into the capture target, one copy out, one submit; the swapchain is never touched.
+      expect(gpu.ops.filter((o) => o.op === 'beginRenderPass').map((o) => o.op === 'beginRenderPass' && o.target)).toEqual(['outputCapture:a']);
+      expect(gpu.ops.filter((o) => o.op === 'copyTextureToBuffer')).toHaveLength(1);
+      expect(gpu.counters.submits).toBe(1);
+      expect(a.canvas.ctx.getCurrentTexture).not.toHaveBeenCalled();
+      expect(p.status()[0]?.framesPresented).toBe(0);
+      // The readback buffer is released.
+      expect(created.map((c) => c.destroyed)).toEqual([true]);
+    });
+
+    it('defaults to the output size, clamps absurd sizes, and refuses an unknown output', async () => {
+      const { device } = patternedDevice(() => 64 * 4);
+      const p = new OutputPresenter();
+      p.attach(device, 'a', fakeCanvas('a', gpu).canvas, { width: 64, height: 2 }, {}, 'bgra8unorm');
+      const dflt = await p.capture('a', gpu.texture('program'), false);
+      expect(dflt.ok && [dflt.width, dflt.height]).toEqual([64, 2]);
+      const huge = await p.capture('a', gpu.texture('program'), false, { width: 1e9, height: -5 });
+      expect(huge.ok && [huge.width, huge.height]).toEqual([MAX_CAPTURE_DIM, 1]);
+      expect(await p.capture('nope', gpu.texture('program'), false)).toEqual({ ok: false, error: 'output "nope" is not attached' });
+    });
+
+    it('reports a failed readback instead of throwing, and still frees what it made', async () => {
+      const { device, created } = patternedDevice(() => 16 * 4, true);
+      const p = new OutputPresenter();
+      p.attach(device, 'a', fakeCanvas('a', gpu).canvas, { width: 16, height: 4 }, {}, 'bgra8unorm');
+      const r = await p.capture('a', gpu.texture('program'), false);
+      expect(r).toEqual({ ok: false, error: 'device lost' });
+      expect(created.every((c) => c.destroyed)).toBe(true);
+    });
+
+    it('uses the output\'s current config and the capture size in its uniform (the pin is what is captured)', async () => {
+      const writes: Float32Array[] = [];
+      const { device } = patternedDevice(() => 32 * 4);
+      (device.queue as unknown as { writeBuffer: (b: unknown, o: number, d: Float32Array) => void }).writeBuffer = (_b, _o, d) => { writes.push(new Float32Array(d)); };
+      const p = new OutputPresenter();
+      p.attach(device, 'a', fakeCanvas('a', gpu).canvas, { width: 1920, height: 1080 }, { ...defaultOutputConfig(), testPattern: 'bars' }, 'bgra8unorm');
+      await p.capture('a', gpu.texture('program'), true, { width: 32, height: 18 });
+      const u = writes.at(-1);
+      expect(Array.from(u?.slice(12, 16) ?? [])).toEqual([1, 1, 0, 1]); // gain, gamma, black, flipY (generative)
+      expect(Array.from(u?.slice(16, 20) ?? [])).toEqual([3, 0, 32, 18]); // bars, no outline, capture size
+    });
+  }
 });

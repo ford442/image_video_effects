@@ -5,8 +5,13 @@
 //             semantic-alpha, temporal-feedback, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-05-31
-//  Upgraded: 2026-10-18
-//  Ideas: persistent growth memory (single cell: A(0,0).a = 7 + memory,
+//  Upgraded: 2026-12-13
+//  Ideas (2026-12-13, multipass): chemotactic vein steering along the
+//         gradient of a diffusing chemoattractant field (chemo pass, A.a);
+//         Tero tube reinforcement — veins thicken and brighten where the
+//         field is rich and thin out where it starves; oat-flake food
+//         pellets that glow, get eaten down, and relocate every 24 s
+//  Ideas (2026-10-18): persistent growth memory (single cell: A(0,0).a = 7 + memory,
 //         read back from exact C; untagged values from a previous shader read
 //         as 0) — a well-fed colony stays visibly larger after the pointer
 //         lifts; per-frame decay, half-life ~1400 frames (~23 s at 60 fps); mature-colony core glow lights thick
@@ -14,8 +19,10 @@
 //         advancing front (the plasmodium sheet that resolves into veins
 //         behind it, steered outward / toward the feeder); extracellular slime
 //         memory (aged trail loses its neon and settles to a pale mucus sheen)
-//  A packing: exact HDR temporal history in rgb; alpha = semantic alpha,
-//             except texel (0,0).a = 7.0 + growth memory (0..1) tag
+//  Graph: chemo (gen-cosmic-slime-mold-chemo, repeat 2) -> this pass
+//  A packing: exact HDR temporal history in rgb; alpha = chemoattractant
+//             (0..3, from the chemo pass), except texel (0,0).a = 7.0 +
+//             growth memory (0..1) tag. Output alpha stays semantic.
 // ═══════════════════════════════════════════════════════════════════
 //  History: Kimi Agent (Bright batch, 2026-06-01)
 
@@ -33,6 +40,23 @@ fn hash2(p: vec2<f32>) -> f32 {
 
 fn hash1(n: f32) -> f32 {
     return fract(sin(n * 127.1) * 43758.5453123);
+}
+
+// Same pellet layout as gen-cosmic-slime-mold-chemo.wgsl (keep in step).
+fn pellet(k: i32, time: f32, aspect: f32) -> vec3<f32> {
+    let epoch = floor(time / 24.0 + f32(k) * 0.25);
+    let ph = fract(time / 24.0 + f32(k) * 0.25);
+    let s = epoch * 7.13 + f32(k) * 31.7;
+    let p = vec2<f32>((hash1(s) - 0.5) * 0.8 * aspect, (hash1(s + 1.9) - 0.5) * 0.8);
+    let fade = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.85, 1.0, ph));
+    return vec3<f32>(p, fade);
+}
+
+fn chemoLoad(p: vec2<i32>, dimsI: vec2<i32>) -> f32 {
+    let q = clamp(p, vec2<i32>(0), dimsI - vec2<i32>(1));
+    let qq = select(q, vec2<i32>(1, 0), q.x == 0 && q.y == 0);
+    let a = textureLoad(dataTextureC, qq, 0).a;
+    return select(clamp(a, 0.0, 3.0), 0.0, a > 3.5);
 }
 
 // Value noise
@@ -161,10 +185,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let pixel = vec2<i32>(global_id.xy);
     let resolution = vec2<f32>(u.config.z, u.config.w);
     if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
-    let uv = (vec2<f32>(pixel) - resolution * 0.5) / min(resolution.x, resolution.y);
-    let uv01 = vec2<f32>(pixel) / resolution;
+    let uv = (vec2<f32>(pixel) + 0.5 - resolution * 0.5) / min(resolution.x, resolution.y);
+    let uv01 = (vec2<f32>(pixel) + 0.5) / resolution;
     let time = u.config.x;
-    let mouse = vec2<f32>(u.zoom_config.y, u.zoom_config.z);
+    // Rescue: generative rows are y-up, the pointer is y-down.
+    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
     let mouseDown = u.zoom_config.w;
     let mouseNorm = (mouse - 0.5) * vec2<f32>(resolution.x / resolution.y, 1.0);
 
@@ -174,7 +199,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = time - ripple.z;
         if (age >= 0.0 && age < 4.0) {
-            let delta = (uv01 - ripple.xy) * vec2<f32>(resolution.x / resolution.y, 1.0);
+            let delta = (uv01 - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(resolution.x / resolution.y, 1.0);
             let front = abs(length(delta) - age * (0.08 + u.zoom_params.y * 0.11));
             clickFeed += (1.0 - smoothstep(0.0, 0.024, front)) * (1.0 - age / 4.0);
         }
@@ -187,7 +212,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let treble = plasmaBuffer[0].z;
 
     let intensity = u.zoom_params.x * (1.0 + bass * 1.5);
-    let speed = u.zoom_params.y * (1.0 + mids * 2.0);
+    // Rescue: mids used to multiply absolute time (phase jumps that grow
+    // with uptime). Time rate is the slider alone; mids add a bounded offset.
+    let speed = u.zoom_params.y;
+    let midsPhase = mids * 0.6;
     let scale = u.zoom_params.z;
     let colorShift = u.zoom_params.w;
 
@@ -211,6 +239,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let nebula = fbm(uv * 3.0 + vec2<f32>(time * 0.02 * speed, time * 0.03 * speed));
     col += slimeColor(fract(nebula * 0.3 + colorShift)) * nebula * 0.1;
 
+    // ── Chemoattractant field from the chemo pass (C.a) ───────────────
+    let dimsI = vec2<i32>(resolution);
+    let gs = max(2, i32(resolution.y / 64.0));
+    let chemo = chemoLoad(pixel, dimsI);
+    let chemoGrad = vec2<f32>(
+        chemoLoad(pixel + vec2<i32>(gs, 0), dimsI) - chemoLoad(pixel - vec2<i32>(gs, 0), dimsI),
+        chemoLoad(pixel + vec2<i32>(0, gs), dimsI) - chemoLoad(pixel - vec2<i32>(0, gs), dimsI));
+    let chemoN = chemo / (chemo + 0.35);
+    // Idea: Tero tube reinforcement — rich field thickens, starved thins.
+    let tube = 0.55 + 1.1 * chemoN;
+
     // ---- SLIME MOLD VEINS ----
     // Multiple vein networks growing from different seed points
     let numVeins = 6;
@@ -219,7 +258,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let seed = fv * 17.31 + 100.0;
 
         // Seed point for this vein network
-        let seedAngle = seed * 0.7 + time * 0.1 * speed;
+        let seedAngle = seed * 0.7 + time * 0.1 * speed + midsPhase * 0.3;
         let seedRadius = 0.1 + 0.3 * abs(sin(seed * 0.5));
         var seedPos = vec2<f32>(cos(seedAngle), sin(seedAngle)) * seedRadius;
 
@@ -232,10 +271,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Local coordinates relative to seed
         let localP = uv - seedPos;
         let nutrientGrad = slimeGradient(localP, time);
-        let scaledP = (localP + nutrientGrad * 0.05) * (1.5 + 2.0 * scale);
+        // Idea: chemotactic steering — the vein domain is pulled up the
+        // chemoattractant gradient, so veins bend toward food.
+        let chemoPull = chemoGrad / (length(chemoGrad) + 0.15) * 0.12 * chemoN;
+        let scaledP = (localP + nutrientGrad * 0.05 - chemoPull) * (1.5 + 2.0 * scale);
 
         // Growth factor - veins extend over time with pulses
-        let growthPhase = fract(time * 0.06 * speed + fv * 0.17);
+        let growthPhase = fract(time * 0.06 * speed + fv * 0.17 + midsPhase * 0.05);
         let growthPulse = smoothstep(0.0, 0.3, growthPhase) * (1.0 - smoothstep(0.7, 1.0, growthPhase));
         let extraGrowth = mouseDown * 0.5 * (1.0 + 0.5 * sin(time * 4.0 * speed));
         let growth = growthPhase + extraGrowth + growthMemory * 0.25;
@@ -248,8 +290,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let dendrite2 = rfbm(scaledP * 3.5 + seed + 50.0);
 
         // Combined vein mask
-        let veinWidth = 0.015 * (1.0 + growth * 0.5) / scale;
-        let veinMask = smoothstep(veinWidth, 0.0, vDist) * growth;
+        let veinWidth = 0.015 * (1.0 + growth * 0.5) / scale * tube;
+        let veinMask = smoothstep(veinWidth, 0.0, vDist) * growth * tube;
         let dendriteMask = smoothstep(0.35, 0.65, dendrite) * smoothstep(0.3, 0.7, dendrite2) * growth * 0.4 * (1.0 + treble * 2.0);
 
         let combinedMask = max(veinMask, dendriteMask);
@@ -317,6 +359,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col += vec3<f32>(1.0, 0.8, 0.9) * coreGlow * intensity * 3.0 * (1.0 + treble);
     }
 
+    // Idea: oat-flake food pellets — glow while fresh, eaten down as the
+    // field around them saturates, relocate every 24 s (fade in / out).
+    let aspect = resolution.x / resolution.y;
+    for (var k = 0; k < 4; k++) {
+        let pl = pellet(k, time, aspect);
+        let pd = length(uv - pl.xy);
+        let eaten = smoothstep(0.6, 2.2, chemo);
+        let flake = smoothstep(0.03, 0.017, pd + 0.004 * sin(atan2(uv.y - pl.y, uv.x - pl.x) * 5.0 + f32(k)));
+        let halo = exp(-pd * pd * 300.0) * 0.6;
+        col += vec3<f32>(1.0, 0.82, 0.45) * (flake * (1.0 - 0.7 * eaten) + halo) * pl.z * intensity;
+    }
+
     // Global organic noise overlay
     let organicNoise = vnoise(uv * 8.0 * scale + time * speed * 0.5);
     let organicMask = smoothstep(0.4, 0.6, organicNoise) * 0.1 * intensity;
@@ -356,7 +410,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Per-frame (no dt uniform): half-life ~1400 frames, ~23 s at 60 fps.
         storedAlpha = 7.0 + clamp(growthMemory * 0.9995 + feed, 0.0, 1.0);
     }
-    textureStore(dataTextureA, pixel, vec4<f32>(temporal, storedAlpha));
+    // A.a carries the chemoattractant forward (texel (0,0) keeps its tag).
+    let storedA = select(chemo, storedAlpha, global_id.x == 0u && global_id.y == 0u);
+    textureStore(dataTextureA, pixel, vec4<f32>(temporal, storedA));
 
     textureStore(writeTexture, pixel, vec4<f32>(mapped, alpha));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(clamp(1.0 - alpha * 0.8, 0.0, 1.0), 0.0, 0.0, 0.0));
