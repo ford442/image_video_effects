@@ -5,10 +5,13 @@
 //            volumetric-fog, KIFS-fractal, thermal-plasma, ice-refractive,
 //            upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-12-20
 //  Ideas: rime-plate terracing across frozen shells; plasma-tongue lick fronts around hot fracture edges;
 //         crossed-polar grain mosaic from the KIFS fold signature (§12.2E fold count as material);
-//         plasma core refracted through the ice per channel (§12.2F Cauchy dispersion)
+//         plasma core refracted through the ice per channel (§12.2F Cauchy dispersion);
+//         crystalline growth front (a freezing front sweeps out through the shell every 14 s, thickening the hoarfrost behind it);
+//         thermal-shock filaments (ridged crack lines on ice near the plasma, white-hot cooling to cyan, driven by clicks, bass and fracture);
+//         22° ice halo (dispersive minimum-deviation ring around the plasma core, seen through the ice fog; scales with Fog Thickness and treble)
 //  A packing: HDR colour in A (C feedback mixes pre-ACES); ACES only on writeTexture
 // ═══════════════════════════════════════════════════════════════════
 
@@ -126,6 +129,25 @@ fn hoarfrostDendrites(p: vec3<f32>, fracture: f32) -> f32 {
     z = z * 2.15 - vec3<f32>(1.05, 0.92, 1.12);
   }
   return feather * clamp(fracture, 0.0, 1.0);
+}
+
+// Idea 7 — crystalline growth front. Radius sweeps 0.3 → 2.3 world units over 14 s;
+// the sin(π·phase) envelope fades it in and out so the wrap never pops.
+fn growthFront(p: vec3<f32>, time: f32) -> vec2<f32> {
+  let phase = fract(time / 14.0);
+  let r = 0.3 + 2.0 * phase;
+  let env = sin(PI * phase);
+  let dr = length(p) - r;
+  let edge = exp(-dr * dr * 90.0) * env;               // glint band on the front
+  let frozen = mix(1.0, 1.0 - smoothstep(-0.1, 0.1, dr), env); // 1 behind the front
+  return vec2<f32>(edge, frozen);
+}
+
+// Idea 8 — thermal-shock filaments: ridged noise (1 - |2n - 1|) sharpened into thin cracks.
+fn shockFilaments(p: vec3<f32>) -> f32 {
+  let n1 = 1.0 - abs(2.0 * noise3(p * 3.1) - 1.0);
+  let n2 = 1.0 - abs(2.0 * noise3(p * 6.7 + vec3<f32>(4.1, 1.3, 2.9)) - 1.0);
+  return pow(n1, 14.0) + 0.6 * pow(n2, 18.0);
 }
 
 fn map(p: vec3<f32>, time: f32, fracture: f32, plasmaHeat: f32,
@@ -285,8 +307,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let iceCol = vec3<f32>(0.7, 0.9, 1.0);
       let refractCol = vec3<f32>(0.3, 0.7, 0.9) * fbm(p * 2.0);
       col = iceCol * (diff * 0.5 + 0.3) + spec * vec3<f32>(1.0) * 0.5 + refractCol * fresnel;
-      let frostFeather = hoarfrostDendrites(p * iceDensity, fracture);
+      // Idea 7: the growth front thickens the hoarfrost behind it and glints on its edge.
+      let front = growthFront(p, time);
+      let frostFeather = hoarfrostDendrites(p * iceDensity, fracture) * (0.6 + 0.8 * front.y);
       col += vec3<f32>(0.82, 0.94, 1.0) * frostFeather * (0.55 + fresnel);
+      col += vec3<f32>(0.75, 0.95, 1.0) * front.x * (0.25 + fracture * 0.5) * (0.6 + diff);
       // Idea 3: rime-plate terracing on frozen shells.
       let plate = 0.5 + 0.5 * sin(length(p) * 26.0 + fbm(p * 4.0) * 5.0 - time * 0.6);
       col += vec3<f32>(0.68, 0.9, 1.0) * pow(max(plate, 0.0), 6.0) * (0.22 + fracture * 0.2);
@@ -317,6 +342,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         seen[c] = exp(-max(miss - coreR * 0.55, 0.0) * 5.0) * step(0.001, sAlong);
       }
       col += plasmaTint * seen * (1.0 - fresnel) * (0.35 + plasmaHeat * 0.55);
+
+      // ── Idea 8: thermal-shock filaments. Cracks open where the shell is close to the
+      // hot core (seamHot) and when it is shocked (click fronts, bass, fracture); each
+      // crack glows white-hot at its spine and cools to cyan with distance from the core.
+      let seamHotIce = exp(-abs(mres.iceD - mres.plasmaD) * 3.0);
+      let stress = clamp(fracture * 0.5 + bassSmooth * 0.4 + shock * 0.8, 0.0, 1.5);
+      let fil = shockFilaments(p * iceDensity + vec3<f32>(0.0, time * 0.04, 0.0)) * seamHotIce * stress;
+      let cool = clamp(length(p) / max(coreR + 1.2, 0.5), 0.0, 1.0);
+      let filCol = mix(vec3<f32>(1.4, 0.85, 0.55), vec3<f32>(0.35, 0.85, 1.1), cool);
+      col += filCol * fil * (0.6 + plasmaHeat * 0.6);
     } else {
       // Plasma material
       let plasmaCol = mix(
@@ -347,6 +382,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   col = mix(col, fogAccum, clamp(length(fogAccum), 0.0, 1.0));
   col += vec3<f32>(0.45, 0.82, 1.0) * sublimationSheath;
 
+  // ── Idea 9: 22° ice halo. Hexagonal ice prisms in the fog deviate the core's light by
+  // the minimum deviation D = 2·asin(n·sin 30°) − 60°, so a ring forms at D around the core;
+  // n per channel from the Idea 6 Cauchy constants (with B un-exaggerated) puts red inside.
+  let toCore = normalize(-ro);
+  let ang = acos(clamp(dot(rd, toCore), -1.0, 1.0));
+  let lambdaH = vec3<f32>(650.0, 550.0, 450.0);
+  let nH = vec3<f32>(ICE_CAUCHY_A) + (ICE_CAUCHY_B / 6.0) / (lambdaH * lambdaH);
+  let devH = 2.0 * asin(clamp(nH * 0.5, vec3<f32>(-1.0), vec3<f32>(1.0))) - vec3<f32>(PI / 3.0);
+  let dH = vec3<f32>(ang) - devH;
+  // Sharp inner edge, slow outer fade, as observed halos have.
+  let ringH = exp(-dH * dH * select(vec3<f32>(9000.0), vec3<f32>(900.0), dH > vec3<f32>(0.0)));
+  let haloGain = fogThickness * (0.25 + treble * 0.5) * clamp(plasmaReactive, 0.0, 1.5);
+  let occl = select(1.0, 0.35, hit && t < 3.0); // the near shell hides part of the ring
+  col += ringH * plasmaTint * vec3<f32>(1.0, 0.95, 1.1) * haloGain * occl;
+
   // Audio flash
   col += vec3<f32>(0.1, 0.3, 0.5) * bassSmooth * bassSmooth * 0.2;
   col += vec3<f32>(0.2, 0.75, 1.0) * shock * (0.35 + treble * 0.8);
@@ -355,7 +405,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Exact temporal feedback in HDR, then ACES display mapping.
   let prevCol = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).rgb;
   col = mix(prevCol, col, 0.3);
-  let mapped = acesToneMap(max(col, vec3<f32>(0.0)) * 1.15);
+  let mapped = acesToneMap(clamp(col, vec3<f32>(0.0), vec3<f32>(16.0)) * 1.15);
   let fogEnergy = clamp(length(fogAccum), 0.0, 1.0);
   // Semantic alpha: the frozen void is an opaque-ish medium (HEAD's 0.03 miss alpha
   // composited the whole frame as a pale wash), ice/plasma hits are solid.
