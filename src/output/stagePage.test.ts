@@ -47,8 +47,10 @@ describe('mountStage (stage window)', () => {
     expect(posted.some((p) => p.msg.type === 'canvas')).toBe(false);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
     expect(posted.filter((p) => p.msg.type === 'key').map((p) => p.msg)).toEqual([
       { px: STAGE_TAG, type: 'key', outputId: 'wall', key: 'ArrowUp', shift: true, alt: false },
+      { px: STAGE_TAG, type: 'key', outputId: 'wall', key: 'm', shift: false, alt: false },
     ]);
   });
 

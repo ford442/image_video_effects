@@ -86,5 +86,58 @@ describe('StageOutputPanel', () => {
     expect(pacing.setPacingMaster).toHaveBeenLastCalledWith(null);
     open.mockRestore();
   });
+
+  it('types a program crop into an output and sends it to the renderer', () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    const field = screen.getByLabelText('Crop X') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '0.4' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(getOutputLayoutStore().get('stage-1')?.crop).toEqual({ x: 0.4, y: 0, width: 0.6, height: 1 });
+    fireEvent.click(screen.getByText('Whole program'));
+    expect(getOutputLayoutStore().get('stage-1')?.crop).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    open.mockRestore();
+  });
+
+  it('sets an edge-blend width and shows how much of the program it shares', () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    const set = (label: string, value: string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.keyDown(screen.getByLabelText(label), { key: 'Enter' });
+    };
+    set('Crop W', '0.625');
+    set('Right', '0.4');
+    expect(getOutputLayoutStore().get('stage-1')?.blend.right).toBe(0.4);
+    expect(screen.getByText(/0\.250 of the program/)).toBeTruthy();
+    open.mockRestore();
+  });
+
+  it('adds a warp mesh, shows its points to drag, resizes and removes it', () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    expect(screen.queryByLabelText('mesh point 1,1')).toBeNull();
+    fireEvent.click(screen.getByText('Add mesh'));
+    expect(screen.getAllByLabelText(/^mesh point/)).toHaveLength(9);
+    expect(screen.queryByLabelText('top-left')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Mesh columns'), { target: { value: '5' } });
+    expect(screen.getAllByLabelText(/^mesh point/)).toHaveLength(15);
+    expect(getOutputLayoutStore().get('stage-1')?.mesh).toMatchObject({ cols: 5, rows: 3 });
+    fireEvent.click(screen.getByLabelText('Edit mesh points'));
+    expect(screen.getByLabelText('top-left')).toBeTruthy();
+    fireEvent.click(screen.getByText('Remove mesh'));
+    expect(getOutputLayoutStore().get('stage-1')?.mesh).toBeUndefined();
+    expect(screen.getByText('Add mesh')).toBeTruthy();
+    open.mockRestore();
+  });
 });
 

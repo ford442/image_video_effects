@@ -7,12 +7,14 @@ import type { BeatClockSource, BeatGrid } from '../../modulation/beatGrid';
 import type { OutputLayoutEntry } from '../../output/outputLayout';
 
 /**
+ * v6 (#1676): outputs carry their mapping (`crop`: which part of the program; `blend`: soft edges;
+ * `mesh`: control-point offsets for curved surfaces).
  * v5 (#1676): `outputs` (stage output layout: corner pin, colour trim, display hint).
  * v4 (#1513): `tempo` (manual BPM, clock source, audio-file beat grid).
  * v3 (#1513): `modulation` routes. v2 (#1512): chain slots carry compositor fields
  * b/o/m/k; render.hdr. Older files migrate one step at a time (migrate.ts).
  */
-export const PROJECT_FILE_SCHEMA_VERSION = 5 as const;
+export const PROJECT_FILE_SCHEMA_VERSION = 6 as const;
 export const PROJECT_APP_NAME = 'pixelocity' as const;
 
 export type ProjectSourceKind = 'image' | 'video' | 'webcam' | 'generative' | 'stream' | 'none';
@@ -96,13 +98,22 @@ export interface ProjectFileV4 extends Omit<ProjectFileV3, 'schemaVersion'> {
  */
 export type ProjectOutput = OutputLayoutEntry;
 
-/** Schema v5 (#1676): adds `outputs` (empty when the project has no stage outputs). */
+/** A v5 output: no mapping yet (the whole program). */
+export type ProjectOutputV5 = Omit<ProjectOutput, 'crop' | 'blend' | 'mesh'>;
+
+/** Schema v5 (#1676): adds `outputs` (empty when the project has no stage outputs). Migrated to v6. */
 export interface ProjectFileV5 extends Omit<ProjectFileV4, 'schemaVersion'> {
+  schemaVersion: 5;
+  outputs: ProjectOutputV5[];
+}
+
+/** Schema v6 (#1676): outputs may carry `crop` (absent = whole program), `blend` (hard edges) and `mesh` (flat). */
+export interface ProjectFileV6 extends Omit<ProjectFileV5, 'schemaVersion' | 'outputs'> {
   schemaVersion: typeof PROJECT_FILE_SCHEMA_VERSION;
   outputs: ProjectOutput[];
 }
 
-export type ProjectFile = ProjectFileV5;
+export type ProjectFile = ProjectFileV6;
 
 export interface ProjectBuildState {
   chain: SharedChain;

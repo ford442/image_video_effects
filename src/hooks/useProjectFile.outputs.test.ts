@@ -44,8 +44,18 @@ describe('useProjectFile: stage outputs (#1676)', () => {
     const { outputs: _outputs, ...v4 } = v5;
     const outcome = await result.current.importProject(JSON.stringify({ ...v4, schemaVersion: 4 }));
     expect(outcome.ok).toBe(true);
-    expect(outcome.warnings[0]).toBe('Upgraded project schema v4 to v5');
+    expect(outcome.warnings[0]).toBe('Upgraded project schema v4 to v6');
     expect(layout.snapshot().map((e) => e.name)).toEqual(['Calibrated last night']);
+  });
+
+  it('a v5 file still replaces the session layout after the v6 bump', async () => {
+    layout.upsert(defaultOutputEntry('stage-1', 'From the file'));
+    const { result } = renderHook(() => useProjectFile(options()));
+    const doc = JSON.parse(result.current.exportProject().contents);
+    layout.replaceAll([defaultOutputEntry('stage-7', 'Local')]);
+    const outcome = await result.current.importProject(JSON.stringify({ ...doc, schemaVersion: 5 }));
+    expect(outcome.warnings[0]).toBe('Upgraded project schema v5 to v6');
+    expect(layout.snapshot().map((e) => e.name)).toEqual(['From the file']);
   });
 
   it('surfaces warnings for damaged outputs without failing the import', async () => {

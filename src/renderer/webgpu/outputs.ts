@@ -6,8 +6,10 @@
  * transferred to whichever thread owns the device — gets its own
  * GPUCanvasContext configured on that same device and one small render pass
  * in the frame's single encoder (public/shaders/_output/corner_pin.wgsl):
- * corner pin, per-output colour and calibration test patterns. No second
- * device, no readback.
+ * corner pin, crop, edge blend, per-output colour and calibration test
+ * patterns. An output with a warped mesh draws the surface as triangles
+ * instead of the full-screen pass; the geometry is rebuilt only when its
+ * config changes. No second device, no readback.
  *
  * Pacing: every output presents with the frame the main canvas presents. A
  * stage on a display with a different refresh rate still gets one new picture
@@ -23,6 +25,7 @@ import {
   sanitizeOutputConfig,
   type OutputConfig,
 } from '../../output/outputConfig';
+import { isFlatMesh, MESH_VERTEX_FLOATS, tessellate } from '../../output/meshWarp';
 
 /** What a stage hands the renderer: a canvas whose control it no longer has. */
 export interface OutputCanvas {
@@ -69,6 +72,14 @@ export const MAX_CAPTURE_DIM = 4096;
 export const MAX_OUTPUTS = 8;
 const MAX_OUTPUT_DIM = 8192;
 
+/** A tessellated surface on the GPU, and the config it was built from. */
+interface MeshBuffers {
+  from: OutputConfig;
+  vertices: GPUBuffer;
+  indices: GPUBuffer;
+  indexCount: number;
+}
+
 interface OutputEntry {
   id: string;
   canvas: OutputCanvas;
@@ -80,6 +91,8 @@ interface OutputEntry {
   dirty: boolean;
   bindGroup: GPUBindGroup | null;
   bindGroupTex: GPUTexture | null;
+  /** Null while the output is a plain corner pin. */
+  mesh: MeshBuffers | null;
   lastGenerative: boolean | null;
   framesPresented: number;
   singular: boolean;
@@ -94,6 +107,7 @@ export class OutputPresenter {
   private layout: GPUBindGroupLayout | null = null;
   private module: GPUShaderModule | null = null;
   private readonly pipelines = new Map<GPUTextureFormat, GPURenderPipeline>();
+  private readonly meshPipelines = new Map<GPUTextureFormat, GPURenderPipeline>();
 
   get count(): number {
     return this.outputs.size;
@@ -154,6 +168,7 @@ export class OutputPresenter {
       dirty: true,
       bindGroup: null,
       bindGroupTex: null,
+      mesh: null,
       lastGenerative: null,
       framesPresented: 0,
       singular: false,
@@ -171,6 +186,7 @@ export class OutputPresenter {
       /* a canvas whose window closed may already be gone */
     }
     entry.uniform.destroy?.();
+    this.dropMesh(entry);
   }
 
   setConfig(id: string, config: unknown): void {
@@ -206,7 +222,8 @@ export class OutputPresenter {
         entry.lastError = e instanceof Error ? e.message : String(e);
         continue;
       }
-      const pipeline = this.pipelineFor(device, entry.format);
+      const mesh = this.meshFor(device, entry);
+      const pipeline = this.pipelineFor(device, entry.format, mesh !== null);
       if (!pipeline || !this.layout) continue;
       if (entry.dirty || entry.lastGenerative !== generative) {
         packOutputUniform(entry.config, {
@@ -239,9 +256,7 @@ export class OutputPresenter {
           clearValue: { r: 0, g: 0, b: 0, a: 1 },
         }],
       });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, entry.bindGroup);
-      pass.draw(3);
+      this.draw(pass, pipeline, entry.bindGroup, mesh);
       pass.end();
       entry.framesPresented++;
       delete entry.lastError;
@@ -268,7 +283,8 @@ export class OutputPresenter {
     const width = dim(options.width, entry.canvas.width);
     const height = dim(options.height, entry.canvas.height);
     const format: GPUTextureFormat = 'rgba8unorm';
-    const pipeline = this.pipelineFor(device, format);
+    const mesh = this.meshFor(device, entry);
+    const pipeline = this.pipelineFor(device, format, mesh !== null);
     if (!pipeline) return { ok: false, error: 'output pipeline is not ready' };
 
     const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
@@ -312,9 +328,7 @@ export class OutputPresenter {
           clearValue: { r: 0, g: 0, b: 0, a: 1 },
         }],
       });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(3);
+      this.draw(pass, pipeline, bindGroup, mesh);
       pass.end();
       encoder.copyTextureToBuffer({ texture: target }, { buffer: readback, bytesPerRow }, [width, height]);
       device.queue.submit([encoder.finish()]);
@@ -351,6 +365,7 @@ export class OutputPresenter {
   releaseAll(): void {
     for (const id of [...this.outputs.keys()]) this.detach(id);
     this.pipelines.clear();
+    this.meshPipelines.clear();
     this.layout = null;
     this.module = null;
     this.device = null;
@@ -361,6 +376,7 @@ export class OutputPresenter {
     // A different device: everything built for the old one is useless.
     for (const id of [...this.outputs.keys()]) this.detach(id);
     this.pipelines.clear();
+    this.meshPipelines.clear();
     this.device = device;
     this.layout = device.createBindGroupLayout({
       label: 'outputBGL',
@@ -372,18 +388,73 @@ export class OutputPresenter {
     this.module = device.createShaderModule({ label: 'outputCornerPin', code: cornerPinWgsl });
   }
 
-  private pipelineFor(device: GPUDevice, format: GPUTextureFormat): GPURenderPipeline | null {
-    const cached = this.pipelines.get(format);
+  private dropMesh(entry: OutputEntry): void {
+    entry.mesh?.vertices.destroy?.();
+    entry.mesh?.indices.destroy?.();
+    entry.mesh = null;
+  }
+
+  /** The entry's geometry for its current config; null for a plain corner pin (flat mesh). */
+  private meshFor(device: GPUDevice, entry: OutputEntry): MeshBuffers | null {
+    const { mesh, corners } = entry.config;
+    if (!mesh || isFlatMesh(mesh)) {
+      if (entry.mesh) this.dropMesh(entry);
+      return null;
+    }
+    if (entry.mesh?.from === entry.config) return entry.mesh;
+    const geometry = tessellate(corners, mesh);
+    this.dropMesh(entry);
+    const buffer = (label: string, data: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>, usage: number) => {
+      const b = device.createBuffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(b, 0, data);
+      return b;
+    };
+    entry.mesh = {
+      from: entry.config,
+      vertices: buffer(`outputMeshVertices:${entry.id}`, geometry.vertices, GPUBufferUsage.VERTEX),
+      indices: buffer(`outputMeshIndices:${entry.id}`, geometry.indices, GPUBufferUsage.INDEX),
+      indexCount: geometry.indices.length,
+    };
+    return entry.mesh;
+  }
+
+  private draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, bindGroup: GPUBindGroup, mesh: MeshBuffers | null): void {
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    if (!mesh) {
+      pass.draw(3);
+      return;
+    }
+    pass.setVertexBuffer(0, mesh.vertices);
+    pass.setIndexBuffer(mesh.indices, 'uint16');
+    pass.drawIndexed(mesh.indexCount);
+  }
+
+  private pipelineFor(device: GPUDevice, format: GPUTextureFormat, warped: boolean): GPURenderPipeline | null {
+    const cache = warped ? this.meshPipelines : this.pipelines;
+    const cached = cache.get(format);
     if (cached) return cached;
     if (!this.layout || !this.module) return null;
     const pipeline = device.createRenderPipeline({
-      label: `outputPipeline:${format}`,
+      label: `output${warped ? 'Mesh' : ''}Pipeline:${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [this.layout] }),
-      vertex: { module: this.module, entryPoint: 'vs' },
-      fragment: { module: this.module, entryPoint: 'fs', targets: [{ format }] },
+      vertex: warped
+        ? {
+          module: this.module,
+          entryPoint: 'vs_mesh',
+          buffers: [{
+            arrayStride: MESH_VERTEX_FLOATS * 4,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: 'float32x3' },
+              { shaderLocation: 1, offset: 12, format: 'float32x2' },
+            ],
+          }],
+        }
+        : { module: this.module, entryPoint: 'vs' },
+      fragment: { module: this.module, entryPoint: warped ? 'fs_mesh' : 'fs', targets: [{ format }] },
       primitive: { topology: 'triangle-list' },
     });
-    this.pipelines.set(format, pipeline);
+    cache.set(format, pipeline);
     return pipeline;
   }
 }

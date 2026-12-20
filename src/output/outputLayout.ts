@@ -1,8 +1,9 @@
 /**
  * outputLayout.ts — the part of a stage output that belongs in the project file.
  *
- * `OutputLayoutEntry` is what `project.outputs[]` stores (schema v5): which output,
- * its name, whether the show brings it up, the corner pin, the colour trim, whether
+ * `OutputLayoutEntry` is what `project.outputs[]` stores (schema v5; v6 adds the mapping):
+ * which output, its name, whether the show brings it up, the corner pin, the program crop,
+ * the colour trim, whether
  * it is the pacing master, and a hint at which display it lives on. Test patterns
  * and the outline are calibration aids, not layout: they never persist (a grid
  * must not come back on a projector at show start).
@@ -15,8 +16,10 @@
  * repaired, or dropped, and a warning says so. Nothing here throws.
  */
 
-import { defaultOutputConfig, DEFAULT_OUTPUT_COLOUR, sanitizeOutputConfig, type OutputColour, type OutputConfig } from './outputConfig';
+import { defaultOutputConfig, DEFAULT_OUTPUT_COLOUR, sanitizeOutputConfig, type OutputColour, type OutputConfig, type OutputCrop } from './outputConfig';
+import type { OutputBlend } from './edgeBlend';
 import type { Quad } from './homography';
+import { cloneMesh, MESH_MAX, MESH_MIN, MESH_OFFSET_LIMIT, type OutputMesh } from './meshGrid';
 import { isValidOutputId } from './stageProtocol';
 
 /** Mirrors `MAX_OUTPUTS` of the renderer (webgpu/outputs.ts; a test pins them together). */
@@ -42,6 +45,12 @@ export interface OutputLayoutEntry {
   /** Corner pin (output UV, top-left / top-right / bottom-right / bottom-left). */
   corners: Quad;
   colour: OutputColour;
+  /** v6: the part of the program this output shows. */
+  crop: OutputCrop;
+  /** v6: soft edges where it overlaps another output. */
+  blend: OutputBlend;
+  /** v6: control-point offsets for a curved surface; absent = flat (corner pin only). */
+  mesh?: OutputMesh;
   /** Opt-in: this output's requestAnimationFrame paces the renderer (docs/STAGE_OUTPUTS.md). */
   pacingMaster: boolean;
   display?: OutputDisplayHint;
@@ -52,18 +61,26 @@ const finiteNum = (v: unknown): v is number => typeof v === 'number' && Number.i
 
 export function defaultOutputEntry(id: string, name = id): OutputLayoutEntry {
   const def = defaultOutputConfig();
-  return { id, name, enabled: true, corners: def.corners, colour: { ...DEFAULT_OUTPUT_COLOUR }, pacingMaster: false };
+  return { id, name, enabled: true, corners: def.corners, colour: { ...DEFAULT_OUTPUT_COLOUR }, crop: def.crop, blend: def.blend, pacingMaster: false };
 }
 
 /** The renderer-side config for an entry: layout + a clean slate of calibration aids. */
 export function entryToConfig(entry: OutputLayoutEntry): OutputConfig {
-  return { corners: entry.corners, colour: { ...entry.colour }, testPattern: 'none', outline: false };
+  return {
+    corners: entry.corners, colour: { ...entry.colour }, crop: { ...entry.crop }, blend: { ...entry.blend }, testPattern: 'none', outline: false,
+    ...(entry.mesh ? { mesh: cloneMesh(entry.mesh) } : {}),
+  };
 }
 
-/** The entry with its corners / colour replaced by a config's (test pattern and outline are dropped). */
+/** The entry with its geometry and colour replaced by a config's (test pattern and outline are dropped). */
 export function withConfig(entry: OutputLayoutEntry, config: OutputConfig): OutputLayoutEntry {
   const clean = sanitizeOutputConfig(config);
-  return { ...entry, corners: clean.corners, colour: clean.colour };
+  // A config without a mesh means the mesh was removed: do not keep the old one.
+  const { mesh: _removed, ...rest } = entry;
+  return {
+    ...rest, corners: clean.corners, colour: clean.colour, crop: clean.crop, blend: clean.blend,
+    ...(clean.mesh ? { mesh: clean.mesh } : {}),
+  };
 }
 
 function sanitizeDisplay(raw: unknown): OutputDisplayHint | undefined {
@@ -79,6 +96,28 @@ function sanitizeDisplay(raw: unknown): OutputDisplayHint | undefined {
     width: Math.round(width),
     height: Math.round(height),
   };
+}
+
+/**
+ * True when the raw value already said what the sanitiser returned (absent fields aside,
+ * rounding noise allowed): otherwise something was repaired and the operator is told.
+ */
+function matchesSanitized(raw: unknown, clean: object): boolean {
+  if (!isObj(raw)) return false;
+  return Object.entries(clean).every(([key, value]) => {
+    const given = raw[key];
+    if (given === undefined) return true;
+    return finiteNum(given) && Math.abs(given - (value as number)) < 1e-9;
+  });
+}
+
+function meshMatches(raw: unknown, clean: OutputMesh): boolean {
+  const offsets = (raw as { offsets: unknown[] }).offsets;
+  return clean.offsets.every((o, i) => {
+    const given = offsets[i];
+    return Array.isArray(given) && given.length === 2
+      && o.every((v, k) => finiteNum(given[k]) && Math.abs((given[k] as number) - v) < 1e-8);
+  });
 }
 
 export interface OutputEntryResult {
@@ -130,12 +169,27 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
   const colourOk = raw.colour === undefined || (isObj(raw.colour)
     && ['gain', 'gamma', 'blackLevel'].every((k) => (raw.colour as Record<string, unknown>)[k] === undefined || finiteNum((raw.colour as Record<string, unknown>)[k])));
   if (!colourOk) warnings.push(`${path}.colour is malformed; unusable values reset to defaults.`);
-  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour });
+  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour, crop: raw.crop, blend: raw.blend, mesh: raw.mesh });
+  if (raw.crop !== undefined && !matchesSanitized(raw.crop, config.crop)) {
+    warnings.push(`${path}.crop must be a rectangle inside the program (x, y, width, height in 0..1); repaired.`);
+  }
 
   let display: OutputDisplayHint | undefined;
   if (raw.display !== undefined) {
     display = sanitizeDisplay(raw.display);
     if (!display) warnings.push(`${path}.display is malformed; ignored (the output opens on the default display).`);
+  }
+
+  if (raw.blend !== undefined && !matchesSanitized(raw.blend, config.blend)) {
+    warnings.push(`${path}.blend has values out of range or of the wrong type; repaired.`);
+  }
+
+  if (raw.mesh !== undefined) {
+    if (!config.mesh) {
+      warnings.push(`${path}.mesh is not a ${MESH_MIN}×${MESH_MIN} to ${MESH_MAX}×${MESH_MAX} grid of offsets; ignored (corner pin only).`);
+    } else if (!meshMatches(raw.mesh, config.mesh)) {
+      warnings.push(`${path}.mesh has offsets that are not [x, y] within ±${MESH_OFFSET_LIMIT}; repaired.`);
+    }
   }
 
   return done({
@@ -144,6 +198,9 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
     enabled,
     corners: config.corners,
     colour: config.colour,
+    crop: config.crop,
+    blend: config.blend,
+    ...(config.mesh ? { mesh: config.mesh } : {}),
     pacingMaster,
     ...(display ? { display } : {}),
   });
@@ -202,6 +259,9 @@ export function cloneEntry(entry: OutputLayoutEntry): OutputLayoutEntry {
     ...entry,
     corners: entry.corners.map((c) => [c[0], c[1]] as const) as unknown as Quad,
     colour: { ...entry.colour },
+    crop: { ...entry.crop },
+    blend: { ...entry.blend },
+    ...(entry.mesh ? { mesh: cloneMesh(entry.mesh) } : {}),
     ...(entry.display ? { display: { ...entry.display } } : {}),
   };
 }
