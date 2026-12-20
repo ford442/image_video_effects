@@ -7790,6 +7790,77 @@
     ]
   },
   {
+    "id": "gen-clockwork-nutcracker-orrery",
+    "name": "Clockwork Nutcracker Orrery",
+    "url": "shaders/gen-clockwork-nutcracker-orrery.wgsl",
+    "description": "A raymarched Christmas clockwork over a dark walnut workshop: a crimson-enamel drive gear meshes with a brass pinion that drives a glowing starlight escapement wheel, while red, green and gold glass-ornament planets orbit on tilted brass orrery rings. The escapement ticks with the gear train and bass transients kick impulses through it; warm golden specular highlights and tiny brass-dust glints drift in the lamp beam. Hold the pointer to apply torque to the drive gear's flywheel (left or right of centre spins it either way); click to chime a starlight pulse across the rings.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "clockwork",
+      "gears",
+      "orrery",
+      "raymarch",
+      "brass",
+      "ornament",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "gearSpeed",
+        "name": "Gear Speed",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "tickSnap",
+        "name": "Tick Snap",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "brassGlow",
+        "name": "Brass Glow",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "ornamentOrbit",
+        "name": "Ornament Orbit",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Conway Game of Life",
     "category": "generative",
     "tags": [
@@ -22311,6 +22382,77 @@
     ]
   },
   {
+    "id": "gen-melting-tallow-candle-wax",
+    "name": "Melting Tallow Candle Wax",
+    "url": "shaders/gen-melting-tallow-candle-wax.wgsl",
+    "description": "A fluted Christmas pillar candle melting in real time: a persistent viscous heightfield carries warm beeswax drips down between the flutes, with heat advecting from the melt pool and cooling drips freezing into translucent ridges. Amber light scatters through the wax beneath the flickering wick flame, brightest through thin drips, and soot wisps rise from the tip. The pointer is a breeze that bends the flame and tips the melt pool so it spills downwind (hold to blow harder); a click sends a warm wax surge over the rim. Audio drives the flame dance and the candle glow's breathing.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "candle",
+      "wax",
+      "simulation",
+      "flame",
+      "subsurface",
+      "drip",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "meltRate",
+        "name": "Melt Rate",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "viscosity",
+        "name": "Viscosity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "flameHeight",
+        "name": "Flame Height",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "ridgeMemory",
+        "name": "Ridge Memory",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Metaball Soft Body",
     "category": "generative",
     "tags": [
@@ -34506,6 +34648,7 @@
       1
     ],
     "supportsDepth": true,
+    "requiresRgba32Float": true,
     "params": [
       {
         "id": "feedback",
@@ -34529,6 +34672,78 @@
         "id": "edgeGate",
         "name": "Edge Gate",
         "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-backyard-fog-beams",
+    "name": "WoF Backyard Fog Beams",
+    "url": "shaders/gen-wof-backyard-fog-beams.wgsl",
+    "description": "Weeks on Fire Episode 3 hybrid for cast stills or video: suburban backyard fog rolls across the lawn while three moving-head lasers cut cyan and magenta cones through it. Each beam is raymarched in 2D from its head, and Sobel silhouette edges along the way block it, so the cast throws real shadow wedges into the fog. Curl-advected fog wisps remember the laser scatter and the warm porchlight spill. The pointer aims the key head (hold for a tight pin beam); a click fires a fog-cutting flare and, like the ten-second drop or a bass slam, locks every head onto one point with a synchronized strobe. Bass sweeps the beams and pumps the fog. Face Radius, off by default, keeps a face untouched. With no picture bound, a procedural backyard with a picket fence, a porch light and two figures stands in.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "fog",
+      "laser",
+      "volumetric",
+      "shadow",
+      "sobel",
+      "backyard",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "fogDensity",
+        "name": "Fog Density",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "beamPower",
+        "name": "Beam Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "shadowDepth",
+        "name": "Shadow Depth",
+        "default": 0.5,
         "min": 0,
         "max": 1,
         "step": 0.01,
@@ -35285,6 +35500,78 @@
         "id": "emitter",
         "name": "Emitter",
         "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-vhs-laser-burnin",
+    "name": "WoF VHS Laser Burn-In",
+    "url": "shaders/gen-wof-vhs-laser-burnin.wgsl",
+    "description": "Weeks on Fire musical cutaway on a worn CRT and VHS tape: cyan and magenta stage lasers and porchlight highlights scorch persistent phosphor afterimages that cool from white-hot through their gun colour to a dim green ghost. Chroma bleeds and lags behind sharp luma, and a tracking-head flutter band rolls through on snare and treble peaks while the subject stays legible. The drop sends an overload burn sweep down the tube. Hold the pointer to drag a live laser-burn wand across the phosphor; click for a horizontal sync snap. Face Radius, off by default, keeps a face untouched. With no picture bound, a singer silhouette under a porch bulb stands in.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "vhs",
+      "crt",
+      "phosphor",
+      "burn-in",
+      "laser",
+      "chroma",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "burnPersistence",
+        "name": "Burn Persistence",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "laserPower",
+        "name": "Laser Power",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "tapeWear",
+        "name": "Tape Wear",
+        "default": 0.45,
         "min": 0,
         "max": 1,
         "step": 0.01,
