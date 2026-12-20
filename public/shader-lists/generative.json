@@ -15105,7 +15105,7 @@
     "id": "gen-gingerbread-sdf-village",
     "name": "Gingerbread SDF Village",
     "url": "shaders/gen-gingerbread-sdf-village.wgsl",
-    "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. The camera slowly orbits; drag sideways to swing around and the bass warms the windows.",
+    "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. Chimney smoke curls up from every cottage, the windows are frosted at the edges with a candle flickering low in each pane, and the snow falls in six planes that parallax with the camera. The camera slowly orbits; drag sideways to swing around. The bass warms the windows in a pulse that rolls outward from the square, and treble sets the icing glinting.",
     "category": "generative",
     "tags": [
       "generative",
@@ -19747,7 +19747,7 @@
     "id": "gen-laser-snake-edge-crawl",
     "name": "Laser Snake Edge Crawl",
     "url": "shaders/gen-laser-snake-edge-crawl.wgsl",
-    "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
+    "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky, and a bass drop splits each snake into a braided double helix. Edges a snake has crossed keep a fading phosphor burn. Hold the pointer (or click) and every snake in reach fires a beam that converges on it. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
     "tags": [
       "weeks-on-fire",
       "laser",
@@ -31180,7 +31180,7 @@
     "id": "gen-snowglobe-refraction",
     "name": "Snowglobe Refraction",
     "url": "shaders/gen-snowglobe-refraction.wgsl",
-    "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
+    "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again, turning the way you drag around the globe. Toward the rim the glass splits the picture into rainbow fringes, and the water ball focuses the room lamp into a warm caustic on the table that blurs and wobbles while the globe is shaken. Treble and mids blow a fine spindrift off the top of the drift. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
     "tags": [
       "christmas",
       "snow",
@@ -35113,7 +35113,7 @@
     "id": "gen-wof-porchlight-laser-duel",
     "name": "Porchlight Laser Duel",
     "url": "shaders/gen-wof-porchlight-laser-duel.wgsl",
-    "description": "Weeks on Fire hybrid for cast footage. A warm porch lamp in the upper left and a cyan laser rig on the right fight over the frame. A ragged front splits it: the porch side is relit in tungsten amber with god rays raking through the picture, the yard side turns cyan under a fan of hazy beams that splash against the front, and the seam where they meet crackles white and magenta. Each ten-second segment the porch swells, then the lasers fire a volley that shoves the front back and makes the lamp stutter; a click or a heavy bass fires it at once. Balance sets who holds the frame, and holding the pointer drags the front. Face Radius, default off, keeps a hand-placed ellipse untouched so a face stays still: while it is on, hold the pointer to park the ellipse. With no picture bound, the duel plays over a night backyard with a porch, a fence and a black cat.",
+    "description": "Weeks on Fire hybrid for cast footage. A warm porch lamp in the upper left and a cyan laser rig on the right fight over the frame. A ragged front splits it: the porch side is relit in tungsten amber with god rays raking through the picture, the yard side turns cyan under a fan of hazy beams that splash against the front, and the seam where they meet crackles white and magenta: where the two lights overlap they interfere in coloured hyperbolic fringes, and sparks spit out of the seam. Dust hangs in the lamp's god rays and moths circle the bulb. Each ten-second segment the porch swells, then the lasers fire a volley that shoves the front back and makes the lamp stutter; a click or a heavy bass fires it at once, and a click aims the volley at the click point, with a parry flare where it lands. Balance sets who holds the frame, and holding the pointer drags the front and turns the fan toward it. Face Radius, default off, keeps a hand-placed ellipse untouched so a face stays still: while it is on, hold the pointer to park the ellipse. With no picture bound, the duel plays over a night backyard with a porch, a fence and a black cat.",
     "category": "generative",
     "tags": [
       "weeks-on-fire",

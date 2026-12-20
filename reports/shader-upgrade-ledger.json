@@ -29212,6 +29212,86 @@
           "note": "cload-sweep chunk 13 (PR #1804)"
         }
       ]
+    },
+    "gen-snowglobe-refraction": {
+      "hash": "bed4bbb7366ee14b",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T19:56:30.416Z",
+          "hash": "a0cf0b5a62dcc443",
+          "commit": "54bfb25",
+          "note": "2026-12-13 Christmas + Weeks on Fire shader day (baseline, recorded late)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T19:56:30.627Z",
+          "hash": "bed4bbb7366ee14b",
+          "prev_hash": "a0cf0b5a62dcc443",
+          "commit": "54bfb25",
+          "note": "2026-12-20 Christmas + Weeks on Fire second pass (Claude): agents/swarm-outputs/claude-2026-12-20-christmas-wof-reupgrade/BRIEFS.md"
+        }
+      ]
+    },
+    "gen-gingerbread-sdf-village": {
+      "hash": "67c07a2fcad602b6",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T19:56:30.416Z",
+          "hash": "615b678498dfd399",
+          "commit": "54bfb25",
+          "note": "2026-12-13 Christmas + Weeks on Fire shader day (baseline, recorded late)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T19:56:30.627Z",
+          "hash": "67c07a2fcad602b6",
+          "prev_hash": "615b678498dfd399",
+          "commit": "54bfb25",
+          "note": "2026-12-20 Christmas + Weeks on Fire second pass (Claude): agents/swarm-outputs/claude-2026-12-20-christmas-wof-reupgrade/BRIEFS.md"
+        }
+      ]
+    },
+    "gen-laser-snake-edge-crawl": {
+      "hash": "15decba4f2a73660",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T19:56:30.416Z",
+          "hash": "b65fcaa2d4aba2d6",
+          "commit": "54bfb25",
+          "note": "2026-12-13 Christmas + Weeks on Fire shader day (baseline, recorded late)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T19:56:30.627Z",
+          "hash": "15decba4f2a73660",
+          "prev_hash": "b65fcaa2d4aba2d6",
+          "commit": "54bfb25",
+          "note": "2026-12-20 Christmas + Weeks on Fire second pass (Claude): agents/swarm-outputs/claude-2026-12-20-christmas-wof-reupgrade/BRIEFS.md"
+        }
+      ]
+    },
+    "gen-wof-porchlight-laser-duel": {
+      "hash": "f987d97a9c6e5f5a",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T19:56:30.416Z",
+          "hash": "18142c06940c1fb4",
+          "commit": "54bfb25",
+          "note": "2026-12-13 Christmas + Weeks on Fire shader day (baseline, recorded late)"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T19:56:30.627Z",
+          "hash": "f987d97a9c6e5f5a",
+          "prev_hash": "18142c06940c1fb4",
+          "commit": "54bfb25",
+          "note": "2026-12-20 Christmas + Weeks on Fire second pass (Claude): agents/swarm-outputs/claude-2026-12-20-christmas-wof-reupgrade/BRIEFS.md"
+        }
+      ]
     }
   }
 }
