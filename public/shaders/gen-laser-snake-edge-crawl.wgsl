@@ -4,15 +4,21 @@
 //  Features: hybrid, temporal, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-20
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, dropFromClicks, segmentBuild, segmentDrop. The bass onset and its
 //           held envelope are local, because _wof.wgsl is stateless.
 //  Ideas: edge-tangent snakes (a persistent energy field advected along Sobel contours, emitter cells feed long
 //         streaks that cling to the picture's edges); cyan spill (snake light splashed onto nearby surfaces);
 //         drop (click / bass onset / a 12 s build-hit-settle arc): snakes rear off the edge and fire fan beams;
-//         face guard (hand-placed ellipse, default off) keeps a locked frame's faces untouched.
+//         face guard (hand-placed ellipse, default off) keeps a locked frame's faces untouched;
+//         phosphor edge-spill trails (a slower, non-advected afterglow field in A.b: contours a snake
+//         has crossed keep a fading teal burn); coil forks (on a bass drop each snake splits into a
+//         braided double helix around its edge, in the counter colour); pointer beam lock-on (guard
+//         off: hold the pointer, or click, and every snake in range fires a converging beam at it).
 //  Hybrid: with an image or video bound the snakes crawl its edges; with none (Generative input) they crawl a
 //          procedural night backyard (fence, porch lamp, moon, black cat).
-//  A packing: raw sim state, never tone-mapped. Per texel r = snake energy, g = snake colour id (0..1), b,a = 0.
+//  A packing: raw sim state, never tone-mapped. Per texel r = snake energy, g = snake colour id (0..1),
+//             b = phosphor afterglow (0..1), a = 0.
 //             Texel (0,0) = (audio drop envelope, bass running average, init marker 1, guard centre x).
 //             Texel (1,0) = (guard centre y, previous time, 0, 0). Those two texels carry no snake.
 //             writeTexture = source + ACES(added light) - ACES(source): a source pixel with nothing added is unchanged.
@@ -272,6 +278,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let idNew = select(idPrev, hId, emit > s);
   s = clamp(max(s, emit), 0.0, 1.0) * fg;
 
+  // Idea: phosphor trails. Not advected: the edge a snake crossed keeps a ~2.6 s
+  // afterglow, with a slight 4-tap bleed so the burn softens as it fades.
+  let phC = fieldAt(coord, dimsI).b;
+  let phN = 0.25 * (fieldAt(coord + vec2<i32>(1, 0), dimsI).b + fieldAt(coord - vec2<i32>(1, 0), dimsI).b
+                  + fieldAt(coord + vec2<i32>(0, 1), dimsI).b + fieldAt(coord - vec2<i32>(0, 1), dimsI).b);
+  let phos = clamp(max(mix(phC, phN, 0.2) * exp(-dt / 2.6), 0.85 * s), 0.0, 1.0) * fg;
+
   // ── Display: halo + spill from last frame's neighbours (the current frame's are not readable) ──
   var ring3 = 0.0;
   var ring14 = 0.0;
@@ -289,6 +302,55 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let pal = snakePalette(idNew);
   var emis = pal * (2.4 * pow(vis, 1.4)) + vec3<f32>(1.0) * smoothstep(0.82, 1.0, s) * 1.3;
   emis += vec3<f32>(0.05, 0.85, 1.0) * spill * (0.35 + 0.65 * min(dot(base, LUMA), 1.0)) * 3.0 * pBeam * (1.0 + 0.5 * build);
+  // Phosphor burn, drawn where the live snake is not.
+  emis += vec3<f32>(0.2, 1.0, 0.6) * pow(phos, 1.3) * 0.75 * pBeam * (1.0 - smoothstep(0.25, 0.75, vis));
+
+  // Idea: coil forks. On a bass drop (weaker on any drop) the snake splits into two
+  // strands displaced across the edge normal by ±A·sin(arc phase): a braided helix.
+  let forkAmt = clamp(max(eAudio, 0.55 * drop), 0.0, 1.0) * fg;
+  if (forkAmt > 0.01) {
+    let nrm = normalize(gd);
+    let arc = dot(sp * dimsF, tang);
+    let phase = arc * 0.2 + t * 7.0;
+    let amp = (3.0 + 6.0 * forkAmt) * sin(phase);
+    let near = smoothstep(0.03, 0.12, G);
+    for (var k = 0; k < 2; k++) {
+      let sgn = f32(k) * 2.0 - 1.0;
+      let q = sp - nrm * (sgn * amp) / dimsF;
+      let qT = vec2<f32>(q.x * dimsF.x - 0.5, select((1.0 - q.y) * dimsF.y - 0.5, q.y * dimsF.y - 0.5, hasSource));
+      let strand = fieldBilerp(qT, dimsI);
+      let sid = fieldAt(vec2<i32>(round(qT)), dimsI).g;
+      emis += snakePalette(fract(sid + 0.45)) * pow(strand, 1.1) * 3.2 * forkAmt * near;
+    }
+  }
+
+  // Idea: pointer beam lock-on (guard off). Hold the pointer, or click (for the
+  // click's drop), and every snake within reach fires a beam that converges on it.
+  // Samples run outward from the target through this pixel, so each beam is an
+  // exact ray from a snake to the target and narrows into it.
+  let lastHit = dropLastHit();
+  var aim = mp;
+  var lock = select(0.0, 1.0, u.zoom_config.w > 0.5) * (1.0 - guardOn);
+  if (lock < 0.5 && lastHit.z >= 0.0) {
+    aim = lastHit.xy;
+    lock = manual;
+  }
+  let lockAmt = lock * (0.45 + 0.55 * drop) * fg;
+  if (lockAmt > 0.01) {
+    let fromT = (sp - aim) * vec2<f32>(aspect, 1.0);
+    let dT = length(fromT);
+    let dir = fromT / max(dT, 1e-4);
+    var lb = 0.0;
+    for (var k = 0; k < 20; k++) {
+      let r = dT + f32(k) * 0.025;
+      let a2 = dir * r;
+      let q = aim + vec2<f32>(a2.x / aspect, a2.y);
+      let qT = vec2<f32>(q.x * dimsF.x - 0.5, select((1.0 - q.y) * dimsF.y - 0.5, q.y * dimsF.y - 0.5, hasSource));
+      lb += pow(fieldBilerp(qT, dimsI), 1.5) * exp(-f32(k) * 0.03);
+    }
+    let reticle = exp(-pow((dT - 0.028 - 0.006 * sin(t * 6.0)) / 0.004, 2.0)) + exp(-dT * dT / 0.00025);
+    emis += vec3<f32>(1.0, 0.55, 1.0) * (lb * 1.1 * pBeam + reticle * 1.2) * lockAmt;
+  }
 
   // Drop: snakes rear (a displaced copy lifts off the edge) and fire fan beams skyward.
   if (drop > 0.01) {
@@ -325,7 +387,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(writeDepthTexture, coord, vec4<f32>(mix(d0, 0.1, clamp(vis * 0.6, 0.0, 1.0)), 0.0, 0.0, 0.0));
 
   // ── State out ──
-  var state = vec4<f32>(s, idNew, 0.0, 0.0);
+  var state = vec4<f32>(s, idNew, phos, 0.0);
   if (coord.x == 0 && coord.y == 0) {
     state = vec4<f32>(eAudio, avgNew, 1.0, gc.x);
   } else if (coord.x == 1 && coord.y == 0) {

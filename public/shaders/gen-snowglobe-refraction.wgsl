@@ -4,7 +4,12 @@
 //  Category: generative
 //  Features: generative, hybrid, mouse-driven, audio-reactive, temporal
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-20
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day)
+//  Ideas: chromatic Fresnel rim dispersion (IOR spread grows at grazing
+//         incidence, spectral band inside the rim); lens caustic thrown on the
+//         table by the water ball, defocused and broken up by sloshing;
+//         audio spindrift skimming the drift crest; drag-handed shake vortex.
 //
 //  The picture sits inside a glass snow globe on a wooden plinth.
 //    - Sphere-lens refraction (water, IOR up to 1.45) with slight dispersion,
@@ -14,13 +19,21 @@
 //    - A settling drift: a persistent height field (dataTextureA.g, one value
 //      per column) that grows while snow falls, slumps to its angle of repose,
 //      and is lifted back into the water when the globe is shaken.
-//    - Drag the mouse (or click, or a bass hit) to shake the globe.
+//    - Drag the mouse (or click, or a bass hit) to shake the globe. The vortex
+//      turns the way you drag around the globe; clicks and bass keep the last
+//      handedness.
+//    - The rim splits the picture into rainbow fringes (dispersion grows toward
+//      grazing incidence), and the ball focuses the room lamp into a warm
+//      caustic on the table that blurs and wobbles while the water sloshes.
+//    - Treble and mids blow a fine spindrift off the top of the drift.
 //  Hybrid: with an image or video bound the source is what's in the globe;
 //  with no source (Generative input mode) a procedural winter village is.
 //
 //  State (dataTextureA, read back as dataTextureC next frame):
 //    A(0,0) = (shake energy E, airborne snow S, init marker 1, swirl phase)
 //    A(1,0) = (previous mouse.x, previous mouse.y, previous time, was down)
+//    A(2,0).r = vortex handedness + 2 (1 = clockwise drag, 3 = HEAD's default
+//               direction; 0 = unset), smoothed toward the latest drag
 //    A(x,y≥1).g = drift height of column x, as a fraction of the globe radius
 //
 //  Orientation: the generator stage presents storage row 0 at the screen
@@ -46,6 +59,13 @@ fn rot2(p: vec2<f32>, a: f32) -> vec2<f32> {
   let c = cos(a);
   let s = sin(a);
   return vec2<f32>(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+// Violet (x = 0) to red (x = 1): three Gaussians, for the rim dispersion band.
+fn spectral(x: f32) -> vec3<f32> {
+  return vec3<f32>(exp(-pow((x - 0.8) / 0.18, 2.0)),
+                   exp(-pow((x - 0.55) / 0.16, 2.0)),
+                   exp(-pow((x - 0.28) / 0.16, 2.0)));
 }
 
 // Curl of psi = sin(2.1x + 1.3 sin 1.7y) + sin(2.6y + k): divergence-free drift.
@@ -162,6 +182,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Global state (every invocation computes the same update) ──
   let st0 = loadC(vec2<i32>(0, 0), dimsI);
   let st1 = loadC(vec2<i32>(1, 0), dimsI);
+  let st2 = loadC(vec2<i32>(2, 0), dimsI);
   let isInit = st0.z < 0.5;
   let dt = select(clamp(t - st1.z, 0.0, 0.1), 1.0 / 60.0, isInit);
   let mouse = u.zoom_config.yz;
@@ -181,7 +202,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let Ec = min(E, 1.0);
   let ambient = 0.12 * pSnow;
   S = clamp(S + (E * 1.4 * (1.0 - S) - 0.07 * (S - ambient) * (1.0 - Ec)) * dt, 0.0, 1.0);
-  swirl += E * dt * 2.6;
+
+  // Idea 4: drag-handed vortex. The sign of (offset from globe centre) x (drag
+  // velocity) sets which way the snow turns; it is smoothed and kept in A(2,0).r.
+  var spin = select(st2.x - 2.0, 1.0, isInit || st2.x < 0.5);
+  if (down && st1.w > 0.5 && !isInit) {
+    let mUp = vec2<f32>(mouse.x, 1.0 - mouse.y);                       // y up, like p
+    let off = (mUp - 0.5) * vec2<f32>(aspect, 1.0) - vec2<f32>(0.0, 0.07);
+    let dUp = (mouse - st1.xy) * vec2<f32>(aspect, -1.0);
+    let crossZ = off.x * dUp.y - off.y * dUp.x;
+    // rot2(m, +swirl) turns the flakes clockwise, so a counter-clockwise drag wants -1.
+    let w = clamp(abs(crossZ) * 250.0, 0.0, 1.0) * (1.0 - exp(-dt * 10.0));
+    spin = mix(spin, -sign(crossZ), w);
+  }
+  spin = clamp(spin, -1.0, 1.0);
+  swirl += E * dt * 2.6 * spin;
+  let mids = plasmaBuffer[0].y;
+  let treble = plasmaBuffer[0].z;
 
   // ── Drift column update (rows ≥ 1 hold it; row 0 mirrors row 1) ──
   let rowY = max(coord.y, 1);
@@ -190,6 +227,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hr = select(loadC(vec2<i32>(coord.x + 2, rowY), dimsI).g, h0, isInit);
   let colN = 0.6 + 0.8 * hash12(vec2<f32>(floor(suv.x * 40.0), 3.0));
   var hNew = h0 + S * (1.0 - Ec) * 0.022 * pSnow * colN * dt - E * 0.5 * dt * h0;
+  hNew -= mids * 0.05 * pSnow * dt * h0;                // Idea 3: spindrift erodes the crest
   // Angle of repose: only slopes steeper than the threshold slump.
   let slopeL = hNew - hl;
   let slopeR = hNew - hr;
@@ -230,6 +268,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col = mix(vec3<f32>(0.1, 0.05, 0.025), vec3<f32>(0.05, 0.025, 0.012), smoothstep(tableY, tableY - 0.4, p.y));
     col *= 1.0 - 0.7 * exp(-pow((p.x - c.x) / (R * 1.1), 2.0) - pow((p.y - tableY) / 0.03, 2.0));
   }
+  // Idea 2: lens caustic. The water ball focuses the lamp (direction L, upper
+  // left front) to a spot on the table to the right of the plinth. Ball-lens
+  // focal length f = n R / (2 (n - 1)); the spot is tightest when f is near the
+  // table distance, wide and dim when the IOR is low, and sloshing (E) blurs it,
+  // shifts it and breaks it into lobes. Red focuses farther: a red outer ring.
+  if (p.y < tableY) {
+    let iorC = mix(1.0, 1.45, pRefract);
+    let fR = iorC / max(2.0 * (iorC - 1.0), 0.02);
+    let defocus = min(abs(fR - 1.9), 3.0) + 1.3 * Ec;
+    let rs = R * (0.1 + 0.16 * defocus);
+    let slosh = vec2<f32>(sin(t * 7.3), cos(t * 5.9)) * 0.06 * R * Ec;
+    let cq = (p - vec2<f32>(c.x + 1.14 * R, tableY - 0.04) - slosh) / vec2<f32>(rs, rs * 0.3);
+    let cr = length(cq);
+    let lobes = 1.0 - 0.6 * Ec * (0.5 + 0.5 * sin(atan2(cq.y, cq.x) * 5.0 + t * 9.0));
+    let gain = smoothstep(0.0, 0.2, iorC - 1.0) * min(0.022 / (rs * rs), 2.2) * lobes;
+    let cRgb = vec3<f32>(smoothstep(1.08, 0.55, cr), smoothstep(1.0, 0.45, cr), smoothstep(0.93, 0.38, cr));
+    col += vec3<f32>(1.0, 0.78, 0.45) * cRgb * gain * (0.35 + col * 4.0);
+  }
+
   // Plinth
   let py = (p.y - tableY) / (R * 0.5);           // 0 at table, 1 at plinth top
   if (py >= 0.0 && py <= 1.0) {
@@ -253,7 +310,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let n = vec3<f32>(l, nz);
     let d = vec3<f32>(0.0, 0.0, -1.0);
     let ior = mix(1.0, 1.45, pRefract);
-    let disp = 0.03 * pRefract;
+    // Idea 1: dispersion grows toward grazing incidence, so the rim splits colour.
+    let disp = 0.03 * pRefract + 0.12 * pRefract * (1.0 - nz) * (1.0 - nz);
     // Refracted ray → where it meets the globe's mid plane (z = 0).
     var mCh: array<vec2<f32>, 3>;
     for (var ch = 0; ch < 3; ch++) {
@@ -285,6 +343,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let sparkle = step(0.985, sparkleH.x) * (0.5 + 0.5 * sin(t * 4.0 + sparkleH.y * 40.0));
     let snowCol = vec3<f32>(0.78, 0.84, 0.98) * (0.65 + 0.35 * smoothstep(fy - 0.2, fy, m.y)) + sparkle * 0.9;
     scene = mix(scene, snowCol, snowA);
+
+    // Idea 3: spindrift. Treble and mids (and shaking) blow fine powder along the
+    // drift's surface; it streams the way the vortex turns and lifts off the crest.
+    let drive = clamp(0.9 * treble + 0.6 * mids + 0.8 * Ec, 0.0, 1.0) * (0.25 + 0.75 * pSnow);
+    if (drive > 0.002) {
+      let above = m.y - fy;
+      let layer = smoothstep(-0.01, 0.01, above) * exp(-max(above, 0.0) / (0.05 + 0.16 * drive));
+      let phase = t * 0.12 + 0.25 * swirl;
+      // Grains streak along the wind (x) and climb slowly off the crest.
+      let g2 = vec2<f32>((m.x - phase) * 16.0, above * 34.0 - t * 0.5);
+      let h2 = hash32(floor(g2) + 91.0);
+      let dg = (fract(g2) - 0.25 - 0.5 * h2.xy) * vec2<f32>(0.45, 1.0);
+      let grain = step(h2.z, 0.55 * drive) * smoothstep(0.16, 0.03, length(dg));
+      let veil = 0.5 + 0.5 * sin((m.x - phase) * 23.0 + above * 40.0);
+      scene = mix(scene, scene * vec3<f32>(0.7, 0.76, 0.95), 0.5 * drive * layer);   // powder shadow
+      scene += vec3<f32>(1.1, 1.15, 1.25) * (grain * layer * 2.0 + 0.18 * drive * veil * layer);
+    }
 
     // Flakes: seven depth layers, vortex swirl from shaking, curl drift.
     let density = clamp(S * 1.25, 0.0, 1.0) * (0.08 + 0.32 * pSnow);
@@ -319,6 +394,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let L = normalize(vec3<f32>(-0.5, 0.6, 0.62));
     glass += vec3<f32>(1.6, 1.5, 1.3) * pow(max(dot(rv, L), 0.0), 180.0);
     glass += vec3<f32>(0.25, 0.22, 0.2) * smoothstep(0.96, 1.0, rr);   // rim highlight
+    // Idea 1: spectral band just inside the rim (red outermost), brightest on
+    // the side facing the lamp and when the water sloshes.
+    let band = smoothstep(0.84, 0.91, rr) * (1.0 - smoothstep(0.95, 0.99, rr));
+    let facing = 0.45 + 0.55 * max(dot(l / max(rr, 1e-3), normalize(L.xy)), 0.0);
+    let envL = dot(roomEnv(rv), vec3<f32>(0.2126, 0.7152, 0.0722));
+    glass += spectral(clamp((rr - 0.84) / 0.15, 0.0, 1.0)) * band * facing * pRefract
+           * (0.16 + 0.6 * envL) * (1.0 + 0.7 * Ec);
     col = mix(col, glass, smoothstep(1.0, 1.0 - 2.0 * pxl / R, rr));
   }
 
@@ -335,6 +417,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     state = vec4<f32>(E, S, 1.0, swirl);
   } else if (coord.x == 1 && coord.y == 0) {
     state = vec4<f32>(mouse, t, select(0.0, 1.0, down));
+  } else if (coord.x == 2 && coord.y == 0) {
+    state.x = spin + 2.0;
   }
   textureStore(dataTextureA, coord, state);
 }

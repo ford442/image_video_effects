@@ -2,7 +2,7 @@
   "id": "gen-gingerbread-sdf-village",
   "name": "Gingerbread SDF Village",
   "url": "shaders/gen-gingerbread-sdf-village.wgsl",
-  "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. The camera slowly orbits; drag sideways to swing around and the bass warms the windows.",
+  "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. Chimney smoke curls up from every cottage, the windows are frosted at the edges with a candle flickering low in each pane, and the snow falls in six planes that parallax with the camera. The camera slowly orbits; drag sideways to swing around. The bass warms the windows in a pulse that rolls outward from the square, and treble sets the icing glinting.",
   "category": "generative",
   "tags": [
     "generative",

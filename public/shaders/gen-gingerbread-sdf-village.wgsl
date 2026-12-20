@@ -4,7 +4,13 @@
 //  Category: generative
 //  Features: raymarching, mouse-driven, audio-reactive, generated-depth
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-20
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day)
+//  Ideas: curling chimney smoke from every built cottage; frosted-window
+//         candlelight (edge frost + a flickering candle scattered by it);
+//         parallax snow planes (layers slide against the orbit by depth, two
+//         far planes added); audio twinkle (icing glints on treble, windows
+//         pulse ring by ring from the square on bass).
 //
 //  A small raymarched gingerbread village on moonlit snow.
 //    - Gingerbread cottages on a 5 x 5 lot grid (Village Size fills the lots
@@ -17,8 +23,14 @@
 //    - Windows spill warm light onto the snow; the snow glitters under the moon;
 //      soft moon shadows and ambient occlusion.
 //    - Falling snow in four depth layers that pass behind nearer cottages.
+//    - Chimney smoke curls up from every cottage, leaning downwind, moonlit grey
+//      with a warm underside; more hearth (Window Glow), more smoke.
+//    - Windows are frosted at their edges, with a candle low in each pane.
+//    - Six snow planes slide against the camera orbit by their depth, so the
+//      snow parallaxes with the village instead of sitting on the screen.
 //    - The camera circles slowly; the pointer steers the orbit and the tilt.
-//  Audio: bass swells the windows, mids twinkle the tree, treble the snow glitter.
+//  Audio: bass swells the windows (a pulse that rolls outward ring by ring from
+//  the square), mids twinkle the tree, treble the snow glitter and icing glints.
 //
 //  Orientation: generator stage, storage row 0 at the screen bottom, so +y in
 //  storage is screen-up and the pointer acts at 1 - mouse.y.
@@ -154,6 +166,29 @@ fn lotAt(p: vec3<f32>) -> Lot {
 
 // x = distance, y = material
 // 1 snow  2 gingerbread wall  3 roof  4 gumdrop  5 tree  6 star  7 trunk  8 candy cane
+// Idea 1: world-space top of a lot's chimney, the inverse of lotAt's frame for
+// the chimney box in sdCottage. w = 1 when the lot is built, 0 otherwise.
+fn chimneyTop(c: vec2<f32>) -> vec4<f32> {
+  let h = hash42(c + vec2<f32>(17.0, 41.0));
+  let ring = max(abs(c.x), abs(c.y));
+  let isTree = c.x == 0.0 && c.y == 0.0;
+  let built = !isTree && (h.x * 0.75 + ring * 0.12) < 0.12 + u.zoom_params.x * 0.9;
+  let w = 0.5 + 0.28 * fract(h.x * 7.13);
+  let hw = 0.36 + 0.22 * fract(h.y * 5.31);
+  let d = 0.45 + 0.24 * fract(h.z * 3.77);
+  let rh = 0.38 + 0.3 * fract(h.w * 4.19);
+  let q = vec3<f32>(w * 0.45, 2.0 * hw + rh + rh * 0.1, -d * 0.4);
+  var q0 = q;
+  let toC = -c;
+  if (abs(toC.x) > abs(toC.y)) {
+    q0 = select(vec3<f32>(-q.z, q.y, q.x), vec3<f32>(q.z, q.y, -q.x), toC.x > 0.0);
+  } else if (toC.y < 0.0) {
+    q0 = vec3<f32>(-q.x, q.y, -q.z);
+  }
+  let wp = q0 + vec3<f32>(c.x * CELL + (h.z - 0.5) * 0.4, 0.0, c.y * CELL + (h.w - 0.5) * 0.4);
+  return vec4<f32>(wp, select(0.0, 1.0, built));
+}
+
 fn sdCottage(lot: Lot) -> vec2<f32> {
   let q = lot.q;
   let w = lot.size.x;
@@ -357,6 +392,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var albedo = vec3<f32>(0.85, 0.9, 1.0);
     var emit = vec3<f32>(0.0);
     var gloss = 0.0;      // 0 matte .. 1 glossy
+    var glintMask = 0.0;  // Idea 4: sugar-crystal glints on icing
+    let ringK = max(abs(lot.cell.x), abs(lot.cell.y));
+    // Idea 4: on bass the windows pulse in a wave that rolls outward ring by ring.
+    let ringPulse = 1.0 + bass * 0.8 * (0.5 + 0.5 * sin(time * 5.0 - ringK * 1.8));
 
     if (mat < 1.5) {
       // snow: blue-white, glitter facets under the moon
@@ -371,6 +410,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let corner = min(w - abs(q.x), dd - abs(q.z));
       albedo *= 0.72 + 0.28 * smoothstep(0.0, 0.08, corner);
       var icing = (1.0 - smoothstep(0.012, 0.028, corner)) * step(q.y, 2.0 * hw);
+      let wallGlints = vec2<f32>(p.y * 44.0, (p.x + p.z) * 44.0);
       // window frames, panes and muntins (gable ends and long sides)
       let winY = hw * 1.15;
       let onZ = abs(q.z) > dd - 0.08;
@@ -384,7 +424,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (wr < 0.0 && recessed) {
           let muntin = 1.0 - smoothstep(0.008, 0.014, min(abs(wl.x), abs(wl.y)));
           let flick = 0.8 + 0.2 * hash12(lot.cell * 3.1 + sign(wl) + floor(time * 0.6 + lot.h.y * 4.0));
-          emit += warm * 2.4 * glowAmt * flick * (1.0 - muntin) * (0.75 + 0.25 * smoothstep(-0.13, 0.13, wl.y));
+          // Idea 2: frost creeps in from the frame (fern-ragged), and a candle
+          // stands low in the pane; the frost scatters its glow wider.
+          let fern = vnoise(wl * 70.0 + lot.cell * 9.0) * 0.6 + vnoise(wl * 160.0 + 3.0) * 0.4;
+          let frost = smoothstep(0.045, 0.0, -wr - 0.04 * fern);
+          let cp = (wl - vec2<f32>(0.0, -0.06)) * vec2<f32>(1.7, 1.0);
+          let sig = 0.03 + 0.045 * frost;
+          let candleFl = 0.86 + 0.14 * sin(time * 8.7 + lot.h.x * 20.0) * sin(time * 5.3 + lot.h.y * 11.0);
+          let candle = exp(-dot(cp, cp) / (sig * sig)) * candleFl;
+          let pane = warm * 2.4 * glowAmt * flick * (0.75 + 0.25 * smoothstep(-0.13, 0.13, wl.y)) * (1.0 - 0.5 * frost);
+          let frostGlow = vec3<f32>(1.0, 0.84, 0.66) * frost * glowAmt * (0.7 + 1.4 * candle);
+          emit += (pane + frostGlow + vec3<f32>(1.0, 0.72, 0.34) * candle * 3.2 * glowAmt) * (1.0 - muntin) * ringPulse;
           albedo = mix(vec3<f32>(0.2, 0.06, 0.02), vec3<f32>(0.95), muntin);
           icing = max(icing, muntin);
         }
@@ -402,6 +452,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       albedo = mix(albedo, vec3<f32>(0.96, 0.94, 0.9), icing);
       gloss = max(gloss, icing * 0.35);
+      let wg = hash42(floor(wallGlints) + lot.cell * 13.0);
+      let wgd = length(fract(wallGlints) - 0.5 - (wg.yz - 0.5) * 0.6);
+      let wtw = 0.5 + 0.5 * sin(time * (2.0 + 3.0 * wg.w) + wg.w * TAU);
+      glintMask = icing * step(0.9, wg.x) * smoothstep(0.2, 0.0, wgd) * wtw * wtw;
     } else if (mat < 3.5) {
       // roof: icing frosting with a dripping edge and sprinkles over gingerbread shingles
       let apexY = 2.0 * hw + lot.roofH;
@@ -421,6 +475,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let frostCol = mix(vec3<f32>(0.96, 0.95, 0.92), spCol, sprinkle);
       albedo = mix(roofCol, frostCol, frost);
       gloss = frost * 0.45;
+      let gc = vec2<f32>(q.z * 38.0, down * 38.0);
+      let gh = hash42(floor(gc) + lot.cell * 13.0 + 5.0);
+      let gd = length(fract(gc) - 0.5 - (gh.yz - 0.5) * 0.6);
+      let tw = 0.5 + 0.5 * sin(time * (2.0 + 3.0 * gh.w) + gh.w * TAU);
+      glintMask = frost * (1.0 - sprinkle) * step(0.9, gh.x) * smoothstep(0.2, 0.0, gd) * tw * tw;
     } else if (mat < 4.5) {
       // gumdrops: sugared, a little translucent
       let gh = hash12(lot.cell * 5.7 + sign(q.x));
@@ -476,8 +535,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (lot.built) {
       let boxD = sdBox(q - vec3<f32>(0.0, hw, 0.0), lot.size);
       let facing = 0.5 + 0.5 * max(n.y, 0.0);
-      col += albedo * warm * exp(-max(boxD, 0.0) * 2.6) * glowAmt * 0.45 * facing * ao;
+      col += albedo * warm * exp(-max(boxD, 0.0) * 2.6) * glowAmt * 0.45 * facing * ao * ringPulse;
     }
+    // Idea 4: icing glints catch the moon; treble sets how hard they flash
+    // (the twinkle rate is constant).
+    let glintSpec = 0.35 + 0.65 * pow(max(dot(reflect(rd, n), moonDir), 0.0), 3.0);
+    emit += vec3<f32>(1.0, 0.97, 0.92) * glintMask * glintSpec * (0.5 + 3.0 * treble) * sha;
     if (lot.isTree) {
       let tr = length(q.xz);
       col += albedo * vec3<f32>(0.8, 0.5, 0.4) * exp(-max(tr - 0.6, 0.0) * 1.8) * 0.18 * (0.8 + mids * 0.5) * ao;
@@ -490,15 +553,59 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     depth = clamp(1.0 - t / MAX_T, 0.0, 1.0);
   }
 
-  // ── falling snow, four depth layers, hidden behind nearer cottages ──
   let sceneT = select(1e4, t, hit);
-  for (var i = 0; i < 4; i++) {
+
+  // ── Idea 1: chimney smoke. Each built cottage's chimney breathes a plume that
+  // leans downwind and curls as it rises; puffs travel up it. The ray's closest
+  // approach to the plume's axis gives the density; the scene occludes it. ──
+  let smokeAmt = clamp(windowGlow, 0.0, 1.5);
+  if (smokeAmt > 0.001) {
+    let wind = normalize(vec3<f32>(0.8, 0.0, 0.35));
+    let axis = normalize(vec3<f32>(0.0, 1.0, 0.0) + wind * 0.5);
+    let PLUME_H = 1.7;
+    for (var lz = -2; lz <= 2; lz++) {
+      for (var lx = -2; lx <= 2; lx++) {
+        let ch = chimneyTop(vec2<f32>(f32(lx), f32(lz)));
+        if (ch.w < 0.5) { continue; }
+        let w0 = ro - ch.xyz;
+        let b = dot(rd, axis);
+        let den = max(1.0 - b * b, 1e-4);
+        let sAlong = (dot(axis, w0) - b * dot(rd, w0)) / den;
+        if (sAlong < 0.0 || sAlong > PLUME_H) { continue; }
+        let seed = f32(lx * 7 + lz * 13);
+        let curl = vec3<f32>(sin(sAlong * 3.1 - time * 1.3 + seed), 0.0, cos(sAlong * 2.6 - time * 1.1 + seed * 1.7))
+                 * 0.13 * sAlong;
+        let pc = ch.xyz + axis * sAlong + curl;
+        let tc = dot(pc - ro, rd);
+        if (tc < 0.0 || tc > sceneT) { continue; }
+        let dist = length(cross(pc - ro, rd));
+        let rad = 0.06 + 0.24 * sAlong / PLUME_H;
+        let puff = 0.5 + 0.5 * vnoise(vec2<f32>(sAlong * 3.6 - time * 0.9, seed * 3.7));
+        let wisp = 0.7 + 0.3 * vnoise(vec2<f32>(dist * 30.0, sAlong * 6.0 - time * 0.7 + seed));
+        let dens = exp(-dist * dist / (rad * rad)) * smoothstep(0.0, 0.08, sAlong)
+                 * (1.0 - sAlong / PLUME_H) * (1.0 - sAlong / PLUME_H) * puff * wisp;
+        let a = clamp(0.8 * dens * smokeAmt, 0.0, 0.85);
+        var smokeCol = vec3<f32>(0.3, 0.33, 0.42) * (0.8 + 0.4 * puff)
+                     + warm * 0.35 * glowAmt * exp(-sAlong * 3.0);
+        smokeCol = mix(smokeCol, horizon, 1.0 - exp(-tc * 0.035));
+        col = mix(col, smokeCol, a);
+        alpha = max(alpha, a);
+      }
+    }
+  }
+
+  // ── falling snow: six depth planes, hidden behind nearer cottages. Idea 3:
+  // each plane slides against the camera orbit by its depth D (screen shift
+  // 1.6·az·(1 − R/D) for a nominal orbit radius R = 9), so near flakes cross
+  // the frame and far ones drift with the sky. ──
+  for (var i = 0; i < 6; i++) {
     let fi = f32(i);
     let layerDepth = 2.5 + fi * 4.0;
     if (sceneT < layerDepth) { continue; }
     let scale = 6.0 + fi * 5.0;
     let sway = 0.35 * sin(time * 0.4 + fi * 1.7 + uv.y * 2.0);
-    let sp = uv * scale + vec2<f32>(sway, time * (1.1 + 0.45 * fi));
+    let parallax = 1.6 * az * (1.0 - 9.0 / layerDepth);
+    let sp = (uv - vec2<f32>(parallax, 0.0)) * scale + vec2<f32>(sway, time * (1.1 + 0.45 * fi));
     let cell = floor(sp);
     let r = hash42(cell + vec2<f32>(fi * 31.7, fi * 11.3));
     let density = snowfall * (0.6 - fi * 0.08);
