@@ -26,7 +26,7 @@ as the control window: no second device, no readback.
 2. In the stage window press **F** (or double-click) for fullscreen.
 3. Drag the four corners in the panel, or calibrate from the stage itself:
    **1–4 / Tab** select a corner, **arrows** move it one output pixel (**Shift** ×10,
-   **Alt** ×¼), **T** cycles test patterns (grid, crosshatch, bars, white), **O** toggles
+   **Alt** ×¼), **T** cycles test patterns (grid, crosshatch, bars, white, align), **O** toggles
    the outline. **Identify** flashes the output's name on its stage.
 4. Gain / gamma / black level trim each output. Calibrations can be saved by name and
    loaded into any output.
@@ -54,6 +54,66 @@ them up. The outline marks the surface edge, which is the crop edge.
 The crop changes which pixels of the program an output samples, not the program's resolution:
 half the width of a 2048-pixel program is 1024 pixels, stretched over the projector.
 
+## Edge blending
+
+Where two projectors overlap, each ramps its light down across the shared strip so the two add
+up to one. Per output (**Edge blend** in the panel):
+
+| Setting | Meaning | Default |
+|---|---|---|
+| Left / Right / Top / Bottom | ramp width from that edge, as a fraction of the **surface** (0 = hard edge). The panel shows the same number as a fraction of the program | 0 |
+| Curve | ramp shape, 1 (straight) to 4; `w(t) = ½(2t)^p` below the middle, mirrored above, so `w(t) + w(1 − t) = 1` for every value | 2 |
+| Blend gamma | the projector's display gamma; the weight becomes `w^(2.2/γ)`. 2.2 keeps the sum exact | 2.2 |
+| Black lift | signal level that matches one projector's black floor (below) | 0 |
+
+The ramp is measured in surface UV (before the crop) and multiplies **linear** light, after the
+gain and clamp and before the sRGB encode. Code: `src/output/edgeBlend.ts`; the shader does the
+same arithmetic.
+
+**Black-level compensation.** A projector's black is not dark, and in an overlap two blacks add,
+so the strip shows as a grey band on a black picture. The black inside the strip cannot be
+lowered; the rest is raised to match. Black lift adds light wherever fewer projectors overlap
+than in this output's most overlapped spot: one floor's worth outside a single overlap, three in
+the middle of a 2 × 2 array. It costs contrast, so use the smallest value that hides the band.
+
+### Setting up two projectors
+
+A wide picture across two projectors, side by side, sharing a quarter of the program:
+
+1. Open two stage windows, one per projector (**Find displays**, or drag), and press **F** in each.
+2. Crop: left output `X 0, W 0.625`; right output `X 0.375, W 0.625`. They share `0.25` of the
+   program. In general, `crop width = (1 + overlap) / 2`.
+3. Blend: left output **Right** `0.4`; right output **Left** `0.4` (`overlap ÷ crop width`). The
+   panel should read `0.250 of the program` on both.
+4. Select the **align** test pattern on both. Each shows the program grid, the shared strip in
+   green, its crop edge in orange and the inner end of its ramp in cyan. Drag the corners (or
+   the mesh) until the two grids lie on top of each other and each cyan line sits on the other
+   output's orange one.
+5. Select **white** on both. The strip should match the rest. Brighter or darker in the middle
+   of the strip: adjust **Blend gamma** on both (brighter → lower, darker → higher).
+6. Select **none** and show something black. Raise **Black lift** on both until the band
+   disappears.
+7. Save the project: crop and blend travel with the corner pins.
+
+The aspect of the program is stretched to the surfaces, so choose crops whose pixel shape
+matches the projectors: two 16:9 projectors with a quarter overlap form a 2.84:1 picture.
+
+### Limits
+
+- **Matching outputs only.** The sum is uniform when the two ramps cover the same strip of
+  wall, with the same curve, and the two pictures line up there. Misalignment shows as a
+  doubled image, not as a brightness error.
+- **Per-output colour breaks it.** A gain or gamma trim on one side of an overlap changes its
+  share (gamma is applied to the encoded signal, after the ramp), and black level lifts the
+  ramp's dark end. Trim with the blend set, then check the white pattern again.
+- **Black floors add.** No shader can make the overlap darker than two projectors' black.
+  Black lift only raises the rest, inside the surface; the area outside a corner-pinned surface
+  stays black signal and keeps its single floor.
+- **Projector gamma is one exponent.** A projector in a "dynamic" picture mode, with auto-iris
+  or frame interpolation, will not blend evenly; turn those off.
+- **Opposite ramps on one output must not cross** (left + right ≤ 1).
+- Colour matching between two projectors (white point, primaries) is not handled.
+
 ## Project file (schema v6)
 
 `project.outputs[]` (`src/contracts/project_file.json`, validated in
@@ -66,6 +126,7 @@ half the width of a 2048-pixel program is 1024 pixels, stretched over the projec
 | `enabled` | "Reopen outputs" brings it up; **Close** parks it (`false`) |
 | `corners` | the four corner-pin points (output UV, TL/TR/BR/BL); the homography is derived from them |
 | `crop` | v6: `{ x, y, width, height }` of the program; absent = the whole program |
+| `blend` | v6: ramp widths, curve, blend gamma, black lift; absent = hard edges |
 | `colour` | gain / gamma / black level |
 | `pacingMaster` | opt-in pacing master (see below); at most one output |
 | `display` | optional hint `{ label, left, top, width, height }` of where it was shown |
@@ -79,7 +140,7 @@ at show start.
   rewritten to match).
 - **v5 → v6** (`migrateV5ToV6`) only bumps the version: the new mapping fields are optional
   and their absence means what v5 showed.
-- **Degrades per output, never blocks the load.** A bad corner, crop, colour, name or display is
+- **Degrades per output, never blocks the load.** A bad corner, crop, blend, colour, name or display is
   repaired to its default with a warning; an entry without a valid id, a duplicate id, an
   entry past the 8-output cap or a second pacing master is dropped / demoted with a warning;
   an `outputs` that is not an array, or missing, is "no outputs". Warnings show in the
@@ -195,8 +256,8 @@ The control window's Display P3 / HDR negotiation is unaffected.
 - **Renderer-path pixel goldens on a real GPU.** They are written (above) but skip on
   SwiftShader builds whose renderer device cannot map buffers.
 - **Direct stage → worker pacing port.** Ticks currently hop through the control window.
-- **Low-res control preview as an output**, mesh warp, edge blending, masks, slot →
-  surface routing, live thumbnails in the calibration UI.
+- **Low-res control preview as an output**, mesh warp, several surfaces per output, masks,
+  slot → surface routing, live thumbnails in the calibration UI.
 - **Window Management fullscreen from the control window** (`requestFullscreen({ screen })`
   needs a gesture in the stage); the stage is placed on the chosen display and F there
   makes it fullscreen.

@@ -5,7 +5,8 @@
 //    output pixel → inverse corner pin → surface UV (0..1 in the pinned quad)
 //      → crop rectangle → program UV → generative Y flip → program texture
 //
-//  then per-output colour (gain, gamma, black level) and the sRGB encode.
+//  then gain, the edge-blend weight (linear light, measured in surface UV),
+//  the sRGB encode and the display trim (gamma, black level).
 //  Calibration test patterns are drawn here, in program UV, so they warp
 //  with the pin like the picture does, and two outputs with overlapping
 //  crops draw the same line at the same spot. Never a catalog shader;
@@ -19,10 +20,14 @@ struct OutputParams {
   h2: vec4<f32>,
   // gain, gamma, black level, flipY (1 = the program is Y-up / generative)
   colour: vec4<f32>,
-  // pattern id (0 none, 1 grid, 2 crosshatch, 3 bars, 4 white), outline, width px, height px
+  // pattern id (0 none, 1 grid, 2 crosshatch, 3 bars, 4 white, 5 align), outline, width px, height px
   misc: vec4<f32>,
   // crop origin x, y, size w, h in program UV (0,0,1,1 = the whole program)
   crop: vec4<f32>,
+  // edge-blend ramp widths: left, right, top, bottom, in surface UV (0 = hard edge)
+  ramps: vec4<f32>,
+  // ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), unused
+  shape: vec4<f32>,
 };
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -84,6 +89,63 @@ fn bars(uv: vec2<f32>) -> vec3<f32> {
   return c[i];
 }
 
+// One edge's ramp, 0 at the edge and 1 at its inner end: w(t) + w(1 - t) = 1 for any curve,
+// so the two sides of an overlap add up in linear light (src/output/edgeBlend.ts).
+fn ramp(dist: f32, width: f32, curve: f32) -> f32 {
+  if (width <= 0.0) {
+    return 1.0;
+  }
+  let t = clamp(dist / width, 0.0, 1.0);
+  if (t < 0.5) {
+    return 0.5 * pow(max(2.0 * t, 1e-6), curve);
+  }
+  return 1.0 - 0.5 * pow(max(2.0 - 2.0 * t, 1e-6), curve);
+}
+
+// Edge blend of a linear colour (already clamped to 0..1) at surface UV `s`, plus the
+// black-level compensation where fewer projectors overlap than at this output's deepest spot.
+fn blended(c: vec3<f32>, s: vec2<f32>) -> vec3<f32> {
+  let r = op.ramps;
+  if (all(r <= vec4<f32>(0.0))) {
+    return c;
+  }
+  let curve = op.shape.x;
+  let w = ramp(s.x, r.x, curve) * ramp(1.0 - s.x, r.y, curve) * ramp(s.y, r.z, curve) * ramp(1.0 - s.y, r.w, curve);
+  let weight = pow(max(w, 1e-12), op.shape.y);
+
+  // vec2 of 1 or 2: how many projectors can cover each axis here, and at most.
+  let here = vec2<f32>(1.0) + select(vec2<f32>(0.0), vec2<f32>(1.0), vec2<bool>(
+    s.x < r.x || s.x > 1.0 - r.y,
+    s.y < r.z || s.y > 1.0 - r.w,
+  ));
+  let most = vec2<f32>(1.0) + select(vec2<f32>(0.0), vec2<f32>(1.0), vec2<bool>(r.x + r.y > 0.0, r.z + r.w > 0.0));
+  let lift = clamp((most.x * most.y - here.x * here.y) * op.shape.z, 0.0, 1.0);
+  return vec3<f32>(lift) + c * weight * (1.0 - lift);
+}
+
+// The 'align' pattern: the program grid with this output's overlap tinted green, the surface
+// (crop) edge in orange and the inner end of each ramp in cyan. Drawn without the blend, so the
+// operator sees the whole overlap; lined up, one output's cyan sits on the other's orange.
+fn alignPattern(uv: vec2<f32>, fwp: vec2<f32>, s: vec2<f32>, fw: vec2<f32>) -> vec3<f32> {
+  var v = 0.04;
+  v = max(v, 0.35 * lattice(uv, fwp, 16.0, 1.0));
+  v = max(v, 0.7 * lattice(uv, fwp, 4.0, 2.0));
+  var c = vec3<f32>(v);
+  let r = op.ramps;
+  let px = max(fw, vec2<f32>(1e-6));
+  if (s.x < r.x || s.x > 1.0 - r.y || s.y < r.z || s.y > 1.0 - r.w) {
+    c += vec3<f32>(0.0, 0.08, 0.0);
+  }
+  var inner = 0.0;
+  if (r.x > 0.0) { inner = max(inner, lineDist(s.x - r.x, px.x, 2.5)); }
+  if (r.y > 0.0) { inner = max(inner, lineDist(s.x - (1.0 - r.y), px.x, 2.5)); }
+  if (r.z > 0.0) { inner = max(inner, lineDist(s.y - r.z, px.y, 2.5)); }
+  if (r.w > 0.0) { inner = max(inner, lineDist(s.y - (1.0 - r.w), px.y, 2.5)); }
+  c = mix(c, vec3<f32>(0.0, 0.7, 1.0), inner);
+  let edge = min(min(s.x, 1.0 - s.x) / px.x, min(s.y, 1.0 - s.y) / px.y);
+  return mix(c, vec3<f32>(1.0, 0.25, 0.0), 1.0 - clamp(edge - 2.0, 0.0, 1.0));
+}
+
 // What the surface shows at surface UV `s` (fw = fwidth(s)), as the encoded output colour.
 fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
   // Surface UV → program UV: the crop rectangle. Identity for the default crop.
@@ -99,6 +161,8 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
     lin = vec3<f32>(1.0);
   } else if (pattern == 3) {
     lin = pow(bars(uv), vec3<f32>(2.2));
+  } else if (pattern == 5) {
+    lin = alignPattern(uv, fwp, s, fw);
   } else {
     // Grid: fine 1/16, bold 1/4, a centre cross and circle; crosshatch adds diagonals.
     var v = 0.08;
@@ -117,7 +181,12 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
   let gain  = op.colour.x;
   let gamma = max(op.colour.y, 0.01);
   let black = op.colour.z;
-  var rgb = pow(clamp(lin * gain, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+  // Clamp before the weight: a bright pixel must not stay saturated on both sides of an overlap.
+  var light = clamp(lin * gain, vec3<f32>(0.0), vec3<f32>(1.0));
+  if (pattern != 5) {
+    light = blended(light, s);
+  }
+  var rgb = pow(light, vec3<f32>(1.0 / 2.2));
   rgb = pow(rgb, vec3<f32>(gamma));
   rgb = black + rgb * (1.0 - black);
 

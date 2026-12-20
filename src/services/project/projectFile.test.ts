@@ -131,6 +131,7 @@ describe('project file v5 stage outputs (#1676)', () => {
       corners: [[0.02, 0.03], [0.98, 0], [1, 1], [0, 0.97]] as never,
       colour: { gain: 1.1, gamma: 0.9, blackLevel: 0.02 },
       crop: { x: 0, y: 0, width: 0.6, height: 1 },
+      blend: { left: 0, right: 0.4, top: 0, bottom: 0, curve: 2, gamma: 1.8, blackLift: 0.05 },
       pacingMaster: true,
       display: { label: 'DELL U2720Q', left: 1920, top: 0, width: 1920, height: 1080 },
     },
@@ -139,6 +140,7 @@ describe('project file v5 stage outputs (#1676)', () => {
       corners: [[0, 0], [1, 0], [1, 1], [0, 1]] as never,
       colour: { gain: 1, gamma: 1, blackLevel: 0 },
       crop: { x: 0.4, y: 0, width: 0.6, height: 1 },
+      blend: { left: 0.4, right: 0, top: 0, bottom: 0, curve: 2, gamma: 2.2, blackLift: 0 },
       pacingMaster: false,
     },
   ];

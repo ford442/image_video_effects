@@ -7,7 +7,7 @@ import type { BeatClockSource, BeatGrid } from '../../modulation/beatGrid';
 import type { OutputLayoutEntry } from '../../output/outputLayout';
 
 /**
- * v6 (#1676): outputs carry their mapping (`crop`: which part of the program).
+ * v6 (#1676): outputs carry their mapping (`crop`: which part of the program; `blend`: soft edges).
  * v5 (#1676): `outputs` (stage output layout: corner pin, colour trim, display hint).
  * v4 (#1513): `tempo` (manual BPM, clock source, audio-file beat grid).
  * v3 (#1513): `modulation` routes. v2 (#1512): chain slots carry compositor fields
@@ -98,7 +98,7 @@ export interface ProjectFileV4 extends Omit<ProjectFileV3, 'schemaVersion'> {
 export type ProjectOutput = OutputLayoutEntry;
 
 /** A v5 output: no mapping yet (the whole program). */
-export type ProjectOutputV5 = Omit<ProjectOutput, 'crop'>;
+export type ProjectOutputV5 = Omit<ProjectOutput, 'crop' | 'blend'>;
 
 /** Schema v5 (#1676): adds `outputs` (empty when the project has no stage outputs). Migrated to v6. */
 export interface ProjectFileV5 extends Omit<ProjectFileV4, 'schemaVersion'> {
@@ -106,7 +106,7 @@ export interface ProjectFileV5 extends Omit<ProjectFileV4, 'schemaVersion'> {
   outputs: ProjectOutputV5[];
 }
 
-/** Schema v6 (#1676): outputs may carry `crop`; absent means the whole program. */
+/** Schema v6 (#1676): outputs may carry `crop` (absent = whole program) and `blend` (absent = hard edges). */
 export interface ProjectFileV6 extends Omit<ProjectFileV5, 'schemaVersion' | 'outputs'> {
   schemaVersion: typeof PROJECT_FILE_SCHEMA_VERSION;
   outputs: ProjectOutput[];

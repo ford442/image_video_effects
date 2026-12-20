@@ -77,9 +77,9 @@ describe('program crop', () => {
 });
 
 describe('packOutputUniform', () => {
-  it('matches the OutputParams layout (6 × vec4)', () => {
+  it('matches the OutputParams layout (8 × vec4)', () => {
     expect(OUTPUT_UNIFORM_FLOATS * 4).toBe(OUTPUT_UNIFORM_BYTES);
-    expect(OUTPUT_UNIFORM_BYTES).toBe(96);
+    expect(OUTPUT_UNIFORM_BYTES).toBe(128);
   });
 
   it('packs an identity pin, colour, flip and pattern', () => {
@@ -94,6 +94,8 @@ describe('packOutputUniform', () => {
     expect(u[15]).toBe(1);
     expect([...u.slice(16, 20)]).toEqual([TEST_PATTERN_IDS.crosshatch, 1, 1920, 1080]);
     expect([...u.slice(20, 24)]).toEqual([0, 0, 1, 1]);
+    // No blend: zero ramp widths, curve 2, weight exponent 1, no lift.
+    expect([...u.slice(24, 32)]).toEqual([0, 0, 0, 0, 2, 1, 0, 0]);
   });
 
   it('packs the inverse pin: an output corner maps to its program corner', () => {

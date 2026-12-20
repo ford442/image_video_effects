@@ -1,5 +1,6 @@
 import { buildVjSetExport } from '../vjSetExport';
 import type { SharedChain } from '../layerChainShare';
+import { DEFAULT_BLEND } from '../../output/edgeBlend';
 import { DEFAULT_PROJECT_TEMPO, migrateProjectFile, migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6 } from './migrate';
 import { parseProjectFile } from './importProject';
 import type { ProjectFileV1, ProjectFileV2, ProjectFileV3, ProjectFileV4 } from './types';
@@ -232,7 +233,7 @@ describe('project file migration', () => {
       const parsed = parseProjectFile(JSON.stringify(v5));
       expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v5 to v6');
       if (!parsed.ok) return;
-      expect(parsed.project.outputs).toEqual([{ ...output, crop: { x: 0, y: 0, width: 1, height: 1 } }]);
+      expect(parsed.project.outputs).toEqual([{ ...output, crop: { x: 0, y: 0, width: 1, height: 1 }, blend: DEFAULT_BLEND }]);
       expect(parsed.warnings).toBeUndefined();
     });
 

@@ -101,5 +101,22 @@ describe('StageOutputPanel', () => {
     expect(getOutputLayoutStore().get('stage-1')?.crop).toEqual({ x: 0, y: 0, width: 1, height: 1 });
     open.mockRestore();
   });
+
+  it('sets an edge-blend width and shows how much of the program it shares', () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    const set = (label: string, value: string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.keyDown(screen.getByLabelText(label), { key: 'Enter' });
+    };
+    set('Crop W', '0.625');
+    set('Right', '0.4');
+    expect(getOutputLayoutStore().get('stage-1')?.blend.right).toBe(0.4);
+    expect(screen.getByText(/0\.250 of the program/)).toBeTruthy();
+    open.mockRestore();
+  });
 });
 

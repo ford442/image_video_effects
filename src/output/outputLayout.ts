@@ -17,6 +17,7 @@
  */
 
 import { defaultOutputConfig, DEFAULT_OUTPUT_COLOUR, sanitizeOutputConfig, type OutputColour, type OutputConfig, type OutputCrop } from './outputConfig';
+import type { OutputBlend } from './edgeBlend';
 import type { Quad } from './homography';
 import { isValidOutputId } from './stageProtocol';
 
@@ -45,6 +46,8 @@ export interface OutputLayoutEntry {
   colour: OutputColour;
   /** v6: the part of the program this output shows. */
   crop: OutputCrop;
+  /** v6: soft edges where it overlaps another output. */
+  blend: OutputBlend;
   /** Opt-in: this output's requestAnimationFrame paces the renderer (docs/STAGE_OUTPUTS.md). */
   pacingMaster: boolean;
   display?: OutputDisplayHint;
@@ -55,18 +58,18 @@ const finiteNum = (v: unknown): v is number => typeof v === 'number' && Number.i
 
 export function defaultOutputEntry(id: string, name = id): OutputLayoutEntry {
   const def = defaultOutputConfig();
-  return { id, name, enabled: true, corners: def.corners, colour: { ...DEFAULT_OUTPUT_COLOUR }, crop: def.crop, pacingMaster: false };
+  return { id, name, enabled: true, corners: def.corners, colour: { ...DEFAULT_OUTPUT_COLOUR }, crop: def.crop, blend: def.blend, pacingMaster: false };
 }
 
 /** The renderer-side config for an entry: layout + a clean slate of calibration aids. */
 export function entryToConfig(entry: OutputLayoutEntry): OutputConfig {
-  return { corners: entry.corners, colour: { ...entry.colour }, crop: { ...entry.crop }, testPattern: 'none', outline: false };
+  return { corners: entry.corners, colour: { ...entry.colour }, crop: { ...entry.crop }, blend: { ...entry.blend }, testPattern: 'none', outline: false };
 }
 
 /** The entry with its geometry and colour replaced by a config's (test pattern and outline are dropped). */
 export function withConfig(entry: OutputLayoutEntry, config: OutputConfig): OutputLayoutEntry {
   const clean = sanitizeOutputConfig(config);
-  return { ...entry, corners: clean.corners, colour: clean.colour, crop: clean.crop };
+  return { ...entry, corners: clean.corners, colour: clean.colour, crop: clean.crop, blend: clean.blend };
 }
 
 function sanitizeDisplay(raw: unknown): OutputDisplayHint | undefined {
@@ -146,7 +149,7 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
   const colourOk = raw.colour === undefined || (isObj(raw.colour)
     && ['gain', 'gamma', 'blackLevel'].every((k) => (raw.colour as Record<string, unknown>)[k] === undefined || finiteNum((raw.colour as Record<string, unknown>)[k])));
   if (!colourOk) warnings.push(`${path}.colour is malformed; unusable values reset to defaults.`);
-  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour, crop: raw.crop });
+  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour, crop: raw.crop, blend: raw.blend });
   if (raw.crop !== undefined && !matchesSanitized(raw.crop, config.crop)) {
     warnings.push(`${path}.crop must be a rectangle inside the program (x, y, width, height in 0..1); repaired.`);
   }
@@ -157,6 +160,10 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
     if (!display) warnings.push(`${path}.display is malformed; ignored (the output opens on the default display).`);
   }
 
+  if (raw.blend !== undefined && !matchesSanitized(raw.blend, config.blend)) {
+    warnings.push(`${path}.blend has values out of range or of the wrong type; repaired.`);
+  }
+
   return done({
     id,
     name,
@@ -164,6 +171,7 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
     corners: config.corners,
     colour: config.colour,
     crop: config.crop,
+    blend: config.blend,
     pacingMaster,
     ...(display ? { display } : {}),
   });
@@ -223,6 +231,7 @@ export function cloneEntry(entry: OutputLayoutEntry): OutputLayoutEntry {
     corners: entry.corners.map((c) => [c[0], c[1]] as const) as unknown as Quad,
     colour: { ...entry.colour },
     crop: { ...entry.crop },
+    blend: { ...entry.blend },
     ...(entry.display ? { display: { ...entry.display } } : {}),
   };
 }

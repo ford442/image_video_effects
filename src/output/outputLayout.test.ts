@@ -18,6 +18,7 @@ const good = {
   corners: [[0.02, 0.03], [0.98, 0.0], [1.0, 1.0], [0.0, 0.97]],
   colour: { gain: 1.1, gamma: 0.9, blackLevel: 0.02 },
   crop: { x: 0, y: 0, width: 0.6, height: 1 },
+  blend: { left: 0, right: 0.3, top: 0, bottom: 0, curve: 2, gamma: 2.2, blackLift: 0 },
   pacingMaster: false,
   display: { label: 'DELL U2720Q', left: 1920, top: 0, width: 1920, height: 1080 },
 };
@@ -142,4 +143,15 @@ describe('output mapping fields (v6)', () => {
       expect(entry).not.toBeNull();
       expect(warnings.join()).toMatch(/project\.outputs\[0\]\.crop/);
     });
+
+  it('keeps a partial blend silently and repairs a bad one with a warning', () => {
+    const partial = sanitizeOutputEntry({ ...base, blend: { right: 0.25 } });
+    expect(partial.entry?.blend).toMatchObject({ right: 0.25, left: 0, curve: 2 });
+    expect(partial.warnings).toEqual([]);
+    for (const blend of [true, { right: 3 }, { curve: 'soft' }]) {
+      const bad = sanitizeOutputEntry({ ...base, blend }, 'project.outputs[0]');
+      expect(bad.entry).not.toBeNull();
+      expect(bad.warnings.join()).toMatch(/project\.outputs\[0\]\.blend/);
+    }
+  });
 });

@@ -6,13 +6,14 @@
  * the WGSL layout lives next to its one writer.
  */
 
+import { DEFAULT_BLEND, liftLinear, sanitizeBlend, type OutputBlend } from './edgeBlend';
 import { cornerPinInverse, IDENTITY_MAT3, IDENTITY_QUAD, isConvexQuad, type Mat3, type Quad, type Vec2 } from './homography';
 
 /**
  * Patterns the output stage draws itself. They are drawn in program space (after the crop),
  * so two outputs with overlapping crops draw the same grid line at the same spot on the wall.
  */
-export const TEST_PATTERNS = ['none', 'grid', 'crosshatch', 'bars', 'white'] as const;
+export const TEST_PATTERNS = ['none', 'grid', 'crosshatch', 'bars', 'white', 'align'] as const;
 export type TestPattern = (typeof TEST_PATTERNS)[number];
 
 export interface OutputColour {
@@ -44,6 +45,8 @@ export interface OutputConfig {
   colour: OutputColour;
   /** Which part of the program fills the surface (default: all of it). */
   crop: OutputCrop;
+  /** Soft edges where this output overlaps another (default: none). */
+  blend: OutputBlend;
 }
 
 export const FULL_CROP: OutputCrop = { x: 0, y: 0, width: 1, height: 1 };
@@ -57,6 +60,7 @@ export function defaultOutputConfig(): OutputConfig {
     outline: false,
     colour: { ...DEFAULT_OUTPUT_COLOUR },
     crop: { ...FULL_CROP },
+    blend: { ...DEFAULT_BLEND },
   };
 }
 
@@ -127,6 +131,7 @@ export function sanitizeOutputConfig(raw: unknown): OutputConfig {
       blackLevel: clamp(finite(colour.blackLevel, 0), 0, 0.5),
     },
     crop: sanitizeCrop(raw.crop),
+    blend: sanitizeBlend(raw.blend),
   };
 }
 
@@ -149,13 +154,15 @@ export function setCorner(config: OutputConfig, index: number, x: number, y: num
 
 // ── Uniform packing ─────────────────────────────────────────────────────────
 //
-// public/shaders/_output/corner_pin.wgsl `OutputParams` (6 × vec4<f32> = 96 bytes):
+// public/shaders/_output/corner_pin.wgsl `OutputParams` (8 × vec4<f32> = 128 bytes):
 //   [0..2]  rows of the inverse corner pin (output UV → surface UV), .w unused
 //   [3]     gain, gamma, blackLevel, flipY (1 = generative / Y-up program)
 //   [4]     pattern id, outline (0/1), output width px, output height px
 //   [5]     crop x, y, width, height (surface UV → program UV)
+//   [6]     blend ramp widths left, right, top, bottom (surface UV)
+//   [7]     ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), unused
 
-export const OUTPUT_UNIFORM_FLOATS = 24;
+export const OUTPUT_UNIFORM_FLOATS = 32;
 export const OUTPUT_UNIFORM_BYTES = OUTPUT_UNIFORM_FLOATS * 4;
 
 export const TEST_PATTERN_IDS: Record<TestPattern, number> = {
@@ -164,6 +171,7 @@ export const TEST_PATTERN_IDS: Record<TestPattern, number> = {
   crosshatch: 2,
   bars: 3,
   white: 4,
+  align: 5,
 };
 
 export interface PackOptions {
@@ -193,5 +201,8 @@ export function packOutputUniform(
   out.set([config.colour.gain, config.colour.gamma, config.colour.blackLevel, opts.generative ? 1 : 0], 12);
   out.set([TEST_PATTERN_IDS[config.testPattern], config.outline ? 1 : 0, opts.width, opts.height], 16);
   out.set([config.crop.x, config.crop.y, config.crop.width, config.crop.height], 20);
+  const { blend } = config;
+  out.set([blend.left, blend.right, blend.top, blend.bottom], 24);
+  out.set([blend.curve, DEFAULT_BLEND.gamma / blend.gamma, liftLinear(blend), 0], 28);
   return out;
 }
