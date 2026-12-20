@@ -1,34 +1,55 @@
 name: Thumbnail capture farm (GPU)
 
-# Captures one category wave of missing thumbnails on a self-hosted runner with a REAL
-# WebGPU GPU and opens a PR of PNGs. It never runs on ubuntu-latest. Chromium's default
-# software path there has no WebGPU adapter, so it produces black frames. The SwiftShader
-# path (--adapter=swiftshader, docs/THUMBNAIL_PIPELINE.md) renders real but slow captures
-# tagged capture_host: swiftshader. This farm is for GPU captures, including redoing those
-# (--recapture-host=swiftshader).
+# Runs the GPU capture pass (npm run thumbs:gpu-pass, docs/THUMBNAIL_PIPELINE.md "GPU capture pass")
+# on a self-hosted runner with a REAL WebGPU GPU and opens a PR of the result. It is the same script a
+# person runs on a workstation; this workflow only adds a runner, the hygiene steps and the PR.
 #
-# BLOCKED until a runner labelled `gpu` is registered (see gpu-required.yml).
-# If the job queues forever, that runner does not exist yet.
+# It never runs on ubuntu-latest and CI never depends on it: GitHub-hosted runners have no GPU, and the
+# pass aborts (exit 3) on a software adapter (SwiftShader, llvmpipe, Lavapipe, WARP) before capturing
+# anything. PR CI stays on the CPU path (npm run thumbs:test, verify:thumbs-deferrals).
+#
+# What the PR contains: new/updated PNGs, public/thumbnails/manifest.json (its source_hash entries are
+# what make a shader "fresh"; without them coverage cannot rise), and the two deferral files. Nothing
+# else: no bot-owned generated file (scripts/check-pr-generated-files.mjs), no reports/.
+#
+# BLOCKED until a runner labelled `gpu` is registered (see gpu-required.yml). If the job queues
+# forever, that runner does not exist yet.
 
 on:
   workflow_dispatch:
     inputs:
+      states:
+        description: Worklist states to capture (comma list of missing, stale, swiftshader-failed, deferred)
+        type: string
+        default: 'missing,stale,swiftshader-failed,deferred'
       category:
-        description: Category wave (shader-lists/<name>.json), e.g. generative, interactive-mouse
-        type: string
-        default: generative
-      limit:
-        description: Max shaders this run (cap keeps the PR reviewable)
-        type: string
-        default: '80'
-      ids:
-        description: Comma-separated shader ids to re-capture (overrides category; searches the whole catalog and re-captures even if a PNG already exists)
+        description: Only these shader-list categories (comma list, e.g. generative,liquid). Empty = all
         type: string
         default: ''
+      ids:
+        description: Comma-separated shader ids (narrows the worklist; the shaders must be on it)
+        type: string
+        default: ''
+      batch_size:
+        description: Shaders per Chromium process (a crash or wedge costs at most one batch)
+        type: string
+        default: '50'
+      limit:
+        description: Optional cap on shaders this run (0 = the whole selection)
+        type: string
+        default: '0'
+      defer_failures:
+        description: Record shaders that failed capture as deferrals (each with a failure_note)
+        type: boolean
+        default: true
       runner_label:
         description: Self-hosted runner label with a real GPU
         type: string
         default: gpu
+      timeout_minutes:
+        description: Job timeout
+        type: string
+        default: '360'
 
 permissions:
   contents: write
@@ -37,7 +58,7 @@ permissions:
 jobs:
   capture:
     runs-on: ${{ inputs.runner_label }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ fromJSON(inputs.timeout_minutes) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -45,6 +66,10 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+
+      # origin/main is the base of verify:thumbs-deferrals and thumbs:check-regression.
+      - name: Fetch the base branch
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
 
       - name: Install dependencies
         run: npm ci
@@ -55,48 +80,143 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install chromium
 
-      - name: Capture missing thumbnails
-        env:
-          IDS: ${{ inputs.ids }}
-          CATEGORY: ${{ inputs.category }}
-          LIMIT_IN: ${{ inputs.limit }}
+      # A headed Chromium on a runner with no desktop session needs a virtual display; the pass wraps
+      # itself in xvfb-run when it finds one. Fail here, not an hour in.
+      - name: Check for a virtual display
         run: |
-          LIMIT=$(( LIMIT_IN > 80 ? 80 : LIMIT_IN ))
-          if [ -n "$IDS" ]; then
-            # Targeted re-capture: existing PNGs (black/flat SwiftShader frames) must be overwritten,
-            # so --force instead of --missing.
-            if ! printf '%s' "$IDS" | grep -Eq '^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$'; then
-              echo "ids must be comma-separated shader ids" >&2; exit 1
-            fi
-            npm run thumbs:generate -- --category=all-catalog --ids="$IDS" --force --limit="$LIMIT"
-          else
-            npm run thumbs:generate -- --category="$CATEGORY" --missing --limit="$LIMIT"
+          if ! command -v xvfb-run >/dev/null && [ -z "${DISPLAY:-}" ]; then
+            echo "no DISPLAY and no xvfb-run on this runner (install xvfb)" >&2
+            exit 1
           fi
 
-      - name: Integrity audit (non-zero exit expected from pre-existing flags)
-        run: python3 scripts/audit_thumbnail_integrity.py || true
+      - name: GPU capture pass
+        id: pass
+        env:
+          STATES: ${{ inputs.states }}
+          CATEGORY: ${{ inputs.category }}
+          IDS: ${{ inputs.ids }}
+          BATCH_SIZE: ${{ inputs.batch_size }}
+          LIMIT_IN: ${{ inputs.limit }}
+          DEFER_FAILURES: ${{ inputs.defer_failures }}
+        run: |
+          # Inputs reach the shell as environment variables, never as interpolated text.
+          list_ok='^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$'
+          printf '%s' "$STATES" | grep -Eq "$list_ok" || { echo "states must be a comma-separated list" >&2; exit 1; }
+          if [ -n "$CATEGORY" ]; then printf '%s' "$CATEGORY" | grep -Eq "$list_ok" || { echo "category must be a comma-separated list" >&2; exit 1; }; fi
+          if [ -n "$IDS" ]; then printf '%s' "$IDS" | grep -Eq "$list_ok" || { echo "ids must be comma-separated shader ids" >&2; exit 1; }; fi
+          printf '%s' "$BATCH_SIZE" | grep -Eq '^[0-9]+$' && [ "$BATCH_SIZE" -ge 1 ] || { echo "batch_size must be a positive integer" >&2; exit 1; }
+          printf '%s' "$LIMIT_IN" | grep -Eq '^[0-9]+$' || { echo "limit must be a non-negative integer" >&2; exit 1; }
+
+          args=(--only="$STATES" --batch-size="$BATCH_SIZE")
+          [ -n "$CATEGORY" ] && args+=(--category="$CATEGORY")
+          [ -n "$IDS" ] && args+=(--ids="$IDS")
+          [ "$LIMIT_IN" -gt 0 ] && args+=(--limit="$LIMIT_IN")
+          [ "$DEFER_FAILURES" = "true" ] && args+=(--defer-failures)
+
+          set +e
+          npm run thumbs:gpu-pass -- "${args[@]}"
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 0 = everything captured. 2 = some shaders failed; each is recorded with a failure_note and
+          # the PNGs that did capture are still worth a PR. 3 = software adapter, 1 = anything else:
+          # the job fails (the checkpoint is uploaded below).
+          case "$code" in 0|2) exit 0 ;; *) exit "$code" ;; esac
+
+      - name: Pass summary
+        if: always()
+        run: |
+          [ -f reports/thumbnail-gpu-summary.json ] || exit 0
+          node -e '
+            const s = JSON.parse(require("fs").readFileSync("reports/thumbnail-gpu-summary.json", "utf8"));
+            const lines = [
+              "### GPU capture pass",
+              "",
+              `captured ${s.captured}, kept ${s.kept} (unchanged), failed ${s.failed} of ${s.ran} (selected ${s.selected})` + (s.aborted ? ` — ABORTED: ${s.aborted.why}` : ""),
+              "",
+              ...s.failures.map(f => `- \`${f.id}\` ${f.failure_note.category}: ${f.failure_note.message}`),
+            ];
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
+      - name: Upload pass reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: thumbs-gpu-pass-${{ github.run_id }}
+          if-no-files-found: ignore
+          path: |
+            reports/thumbnail-gpu-worklist.json
+            reports/thumbnail-gpu-checkpoint.json
+            reports/thumbnail-gpu-summary.json
+            reports/thumbnail-failures.json
+            reports/thumbnail-gpu-batches/
+
+      # The audit exits 1 while ANY committed PNG is flagged, and a few on main already are: that status
+      # says nothing about this run. The gate is the next step, which refuses a stale audit and fails on
+      # any flagged PNG the pass wrote. (The pass has already rejected black, flat, transparent and
+      # NaN-magenta frames before writing; this is the independent second check.)
+      - name: Integrity audit
+        run: |
+          python3 scripts/audit_thumbnail_integrity.py && rc=0 || rc=$?
+          echo "audit exit status $rc (non-zero only reports PNGs already flagged on main)"
 
       - name: Gate new PNGs and prune deferrals
         run: |
-          NEW=$(git ls-files --others --modified --exclude-standard public/thumbnails/*.png \
-            | xargs -n1 basename 2>/dev/null | sed 's/\.png$//' | paste -sd, -)
+          NEW=$(git ls-files --others --modified --exclude-standard -- 'public/thumbnails/*.png' \
+            | xargs -r -n1 basename | sed 's/\.png$//' | paste -sd, -)
+          if [ -z "$NEW" ]; then
+            echo "no PNG bytes changed (every recapture matched its committed PNG)"
+            exit 0
+          fi
           node scripts/thumbs-farm-finalize.js --new="$NEW"
 
       - name: Regression + deferral gate
+        env:
+          THUMBS_DEFERRALS_BASE_REF: origin/main
         run: |
           npm run verify:thumbs-deferrals
           npm run thumbs:check-regression -- --base-ref origin/main
 
+      # npm run build rewrote the bot-owned generated files (shader lists, aliases, coverage report,
+      # README counts); the regenerate workflow owns them on main. Put them back before the PR.
+      - name: Restore bot-owned generated files
+        run: npm run generated:restore
+
+      - name: Write PR body
+        env:
+          STATES: ${{ inputs.states }}
+          BATCH_SIZE: ${{ inputs.batch_size }}
+          RUNNER_LABEL: ${{ inputs.runner_label }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const e = process.env;
+            const s = fs.existsSync("reports/thumbnail-gpu-summary.json") ? JSON.parse(fs.readFileSync("reports/thumbnail-gpu-summary.json", "utf8")) : null;
+            const out = [
+              `GPU capture pass on runner \`${e.RUNNER_LABEL}\` (states: \`${e.STATES}\`, batch size ${e.BATCH_SIZE}).`,
+              "",
+              s ? `captured ${s.captured}, kept ${s.kept} unchanged (only \`source_hash\` moved), failed ${s.failed} of ${s.ran}; ${s.deferrals_removed} deferral(s) removed, ${s.deferrals_added} added.` : "no summary was written.",
+              "",
+              "Every PNG passed the pixel gate (not black, flat, transparent or NaN-magenta) and the integrity audit. The adapter was asserted to be hardware.",
+              "A recapture within the perceptual-diff threshold of the committed PNG keeps the committed bytes.",
+              "",
+              "This PR touches only `public/thumbnails/*.png`, `public/thumbnails/manifest.json`, `reports/thumbnail_deferrals.json` and `reports/thumbnail_deferral_ratchet.json`.",
+              `Failures are in the \`thumbs-gpu-pass-${e.RUN_ID}\` artifact; each deferral it added carries a \`failure_note\`.`,
+            ];
+            fs.writeFileSync(e.RUNNER_TEMP + "/pr-body.md", out.join("\n") + "\n");
+          '
+
       - name: Open PR
         uses: peter-evans/create-pull-request@v8
         with:
-          branch: thumbs-farm/${{ inputs.category }}-${{ github.run_id }}
-          title: 'thumbs: ${{ inputs.category }} capture wave (${{ inputs.limit }} max)'
-          commit-message: 'thumbs: ${{ inputs.category }} capture wave'
-          body: |
-            GPU capture wave for `${{ inputs.category }}` on runner `${{ inputs.runner_label }}`.
-            New PNGs passed `audit_thumbnail_integrity.py` (no near-black / magenta); their
-            deferrals were removed and the gpu-capture-pending ratchet lowered.
+          branch: thumbs-farm/gpu-pass-${{ github.run_id }}
+          title: 'thumbs: GPU capture pass (${{ inputs.states }})'
+          commit-message: 'thumbs: GPU capture pass'
+          body-path: ${{ runner.temp }}/pr-body.md
           add-paths: |
-            public/thumbnails/
-            reports/
+            public/thumbnails/*.png
+            public/thumbnails/manifest.json
+            reports/thumbnail_deferrals.json
+            reports/thumbnail_deferral_ratchet.json

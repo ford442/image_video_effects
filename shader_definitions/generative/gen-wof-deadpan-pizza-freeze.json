@@ -1,0 +1,27 @@
+{
+  "id": "gen-wof-deadpan-pizza-freeze",
+  "name": "Deadpan Pizza Freeze",
+  "category": "generative",
+  "url": "shaders/gen-wof-deadpan-pizza-freeze.wgsl",
+  "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it.",
+  "tags": [
+    "freeze",
+    "portrait",
+    "pizza",
+    "hold",
+    "hybrid",
+    "weeks-on-fire"
+  ],
+  "features": [
+    "mouse-driven",
+    "audio-reactive",
+    "temporal",
+    "upgraded-rgba"
+  ],
+  "params": [
+    { "id": "hold", "name": "Hold", "default": 0.85, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "spectacle", "name": "Spectacle", "default": 0.7, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "decay", "name": "Decay", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

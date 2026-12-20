@@ -31,9 +31,86 @@ as the control window: no second device, no readback.
 4. Gain / gamma / black level trim each output. Calibrations can be saved by name and
    loaded into any output.
 
-The last config of each output id is saved (`localStorage`, `pixelocity.stageOutputs.v1`)
-and restored when a stage with that id opens again, so a calibration survives a reload.
-Named calibrations live under `pixelocity.outputCalibrations.v1`.
+The output layout lives in the **project file** (schema v5, below). The last layout is also
+cached in `localStorage` (`pixelocity.stageOutputs.v1`) so a reload brings it back even
+without a project; the project file wins when one is loaded. Named calibrations live under
+`pixelocity.outputCalibrations.v1` and are not part of the project.
+
+## Project file (schema v5)
+
+`project.outputs[]` (`src/contracts/project_file.json`, validated in
+`src/services/project/validate.ts`) stores, per output:
+
+| Field | Meaning |
+|---|---|
+| `id` | `stage-1`… (also the window's `?output=`) |
+| `name` | operator-facing name |
+| `enabled` | "Reopen outputs" brings it up; **Close** parks it (`false`) |
+| `corners` | the four corner-pin points (output UV, TL/TR/BR/BL); the homography is derived from them |
+| `colour` | gain / gamma / black level |
+| `pacingMaster` | opt-in pacing master (see below); at most one output |
+| `display` | optional hint `{ label, left, top, width, height }` of where it was shown |
+
+Test patterns and the outline are **not** saved: a grid must never come back on a projector
+at show start.
+
+- **v4 → v5** (`migrateV4ToV5`) adds `outputs: []`. A file that was *migrated* never said
+  anything about outputs, so importing it **leaves the session's layout alone**; a real v5
+  file, even with `outputs: []`, replaces it (the file wins; the localStorage cache is
+  rewritten to match).
+- **Degrades per output, never blocks the load.** A bad corner, colour, name or display is
+  repaired to its default with a warning; an entry without a valid id, a duplicate id, an
+  entry past the 8-output cap or a second pacing master is dropped / demoted with a warning;
+  an `outputs` that is not an array, or missing, is "no outputs". Warnings show in the
+  import result.
+- **Loading never opens windows** (popups need a user gesture). The stage panel lists the
+  saved outputs and **Reopen outputs** opens every `enabled` one, each on its saved display
+  when the Window Management API lists it (label, then exact geometry). A display that is
+  not found, or placement being unavailable, opens that one output on a plain window with a
+  note; the others are unaffected. A window that is open when a project loads takes the
+  file's calibration, and stays in the show even if the file did not name it.
+- Code: `src/output/outputLayout.ts` (entry type, lenient sanitiser, display matching),
+  `src/output/outputLayoutStore.ts` (session layout in the main bundle: project export /
+  import use it without loading the stage chunk; write-through to the cache).
+
+## Stage as pacing master (opt-in)
+
+By default every output presents from the renderer's own frame loop, which follows the main
+canvas. An output can opt in (**Pace the renderer from this output** in the panel; saved as
+`pacingMaster`, at most one output) so the *stage window's* `requestAnimationFrame` drives
+the loop instead: the projector's vsync, not the control window's.
+
+- The stage sends a `tick` per rAF over the stage protocol; the controller relays it to the
+  renderer (`pacingTick` command to the render worker, or the thread-local pacer for
+  `?renderer=main`). Nothing else changes: same device, no readback.
+- **Fallback is automatic.** The loop goes back to the main-canvas schedule when the stage
+  closes (`stage-closed`, straight away) or stops ticking for more than 500 ms
+  (`stalled`: hidden window, hung page). A stalled master takes the loop back again after
+  five ticks within 100 ms, so a hiccup does not flap. The panel shows who is pacing and why
+  it fell back (`Pacing status`).
+- Ticks hop through the control window's main thread, which adds some jitter; a direct
+  stage → worker `MessagePort` is the follow-up. Bursts closer than 4 ms are coalesced.
+- Code: `src/output/framePacer.ts` (pure scheduler over an injected clock; `frame.ts`
+  `scheduleFrame` asks it), `setPacingMaster` / `pacingTick` in `protocol.ts`.
+
+## Output capture and warp goldens
+
+`captureOutputFrame(id, { width?, height? })` (worker RPC, `StageController.captureOutput`)
+re-runs the output's own pass **once**, off-screen, into an RGBA8 texture at the requested
+size (up to 4096) and reads it back: the same pipeline, uniform and program texture, so it
+shows what the projector shows (corner pin, trim, patterns) without touching the swapchain.
+The reply is `{ ok: true, width, height, rgba }` (the buffer is transferred, not copied) or
+`{ ok: false, error }`. On demand only; the frame loop never reads back.
+
+Goldens: `src/output/homography.test.ts` pins the keystone matrix by hand and checks it
+against an independent 8×8 solver; `tests/stage-output-b2.swiftshader.spec.ts` renders the
+bars pattern through a known corner pin on a standalone device and compares it with a model
+built from `homography.ts` (the unwarped model must *not* match, so the check can fail), and
+repeats the comparison through the real renderer path (`captureOutputFrame`, both render
+threads) plus a colour-trim check. Some software-WebGPU Chromium builds cannot `mapAsync` on
+the renderer's presenting device at all (a plain `mapAsync` there fails with "A valid
+external Instance reference no longer exists", also on a tree without this change); the
+renderer-path checks then skip with that reason and the standalone golden still runs.
 
 ## Pieces
 
@@ -47,6 +124,8 @@ Named calibrations live under `pixelocity.outputCalibrations.v1`.
 | `src/renderer/worker/protocol.ts` | `attachOutput` RPC (transfers the canvas), `detachOutput` / `setOutputConfig` / `setOutputSize` commands, `snapshot.outputs` |
 | `src/output/stageProtocol.ts` | Control ↔ stage window messages and their parsers |
 | `src/output/stagePage.ts` | The stage window (mounted by `index.tsx` for `?mode=stage`) |
+| `src/output/framePacer.ts` | Opt-in pacing master: scheduler with 500 ms stall fallback (injected clock) |
+| `src/output/outputLayout.ts`, `outputLayoutStore.ts` | Project-file layout entries, lenient sanitiser, session store |
 | `src/output/stageController.ts` | Opens / places stages, attaches canvases, forwards edits, re-attaches after backend switches |
 | `src/components/output/StageOutputPanel.tsx` | Calibration UI (lazy chunk `stage-outputs`) |
 
@@ -92,15 +171,11 @@ The control window's Display P3 / HDR negotiation is unaffected.
 
 ## Not yet (follow-ups from the plan)
 
-- **Pixel goldens of the warp** on a real GPU (the swiftshader harness cannot read an
-  output canvas back; an output `captureFrame` RPC would close that).
-- **Per-output pacing.** Every output presents with the renderer's frame loop, which
-  follows the main canvas. The plan's "stage is the pacing master" needs the worker loop
-  driven by the stage's `requestAnimationFrame`.
+- **Renderer-path pixel goldens on a real GPU.** They are written (above) but skip on
+  SwiftShader builds whose renderer device cannot map buffers.
+- **Direct stage → worker pacing port.** Ticks currently hop through the control window.
 - **Low-res control preview as an output**, mesh warp, edge blending, masks, slot →
   surface routing, live thumbnails in the calibration UI.
-- **Project-file persistence** (`src/contracts/project_file.json`) of the output layout;
-  today it is `localStorage`.
 - **Window Management fullscreen from the control window** (`requestFullscreen({ screen })`
   needs a gesture in the stage); the stage is placed on the chosen display and F there
   makes it fullscreen.

@@ -12,7 +12,7 @@
     "HDR",
     "bloom"
   ],
-  "description": "Upgraded Buddhabrot fractal with proper escaping-orbit trajectory accumulation, importance sampling, orbit-trap iridescence, HDR bloom, ACES tone mapping, and chromatic aberration on high-density regions. Bass drives orbit iteration count, mouse zooms into fractal regions, and depth controls orbit density perspective.",
+  "description": "Upgraded Buddhabrot fractal with proper escaping-orbit trajectory accumulation, importance sampling, orbit-trap iridescence, HDR bloom, ACES tone mapping, and chromatic aberration on high-density regions. Bass drives orbit iteration count, mouse zooms into fractal regions, and depth controls orbit density perspective. A probe orbit traces its own escape path across the plane (wandering, or on the cursor), the set's edge glows as a thin distance-estimated filament, and orbits that never escape are tinted by the period of the cycle they settle into.",
   "workgroup_size": [
     16,
     16,

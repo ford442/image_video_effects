@@ -11,7 +11,7 @@
     "music",
     "reactive"
   ],
-  "description": "A hyper-organic, microscopic journey through an infinitely growing, glowing fungal network that pulses with data-like energy and branches dynamically based on spatial noise. Clamp-connection hooks bypass each septum and the pulse steps compartment by compartment. A short branch leaves each bridge behind its tip, and a Woronin bead on the septum swells dark where the pointer cuts a thread.",
+  "description": "A hyper-organic, microscopic journey through an infinitely growing, glowing fungal network that pulses with data-like energy and branches dynamically based on spatial noise. Clamp-connection hooks bypass each septum and the pulse steps compartment by compartment. A short branch leaves each bridge behind its tip, and a Woronin bead on the septum swells dark where the pointer cuts a thread. A microscope lens pass focuses on whatever thread is under the pointer and lets the rest fall out of focus, blooms the signal pulses without leaking across depth edges, and shades the crevices between hyphae.",
   "workgroup_size": [
     16,
     16,
@@ -22,9 +22,36 @@
   "updated": true,
   "id": "gen-quantum-mycelium",
   "url": "shaders/gen-quantum-mycelium.wgsl",
+  "multipass": {
+    "graph": {
+      "maxPassesPerFrame": 2,
+      "nodes": [
+        {
+          "id": "march",
+          "entry": "gen-quantum-mycelium",
+          "reads": [],
+          "writes": [
+            "dataA"
+          ]
+        },
+        {
+          "id": "lens",
+          "entry": "gen-quantum-mycelium-lens",
+          "reads": [
+            "dataC"
+          ],
+          "writes": [
+            "color"
+          ]
+        }
+      ]
+    }
+  },
   "features": [
     "audio-reactive",
     "mouse-driven",
+    "multi-pass",
+    "graph-runner",
     "upgraded-rgba"
   ],
   "params": [

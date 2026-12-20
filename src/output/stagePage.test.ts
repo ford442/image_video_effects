@@ -57,4 +57,35 @@ describe('mountStage (stage window)', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(posted.at(-1)?.msg).toEqual({ px: STAGE_TAG, type: 'bye', outputId: 'wall' });
   });
+
+  it('posts one tick per animation frame only while pacing is enabled, and stops when told to or when it goes away', () => {
+    let nextId = 1;
+    const queue = new Map<number, FrameRequestCallback>();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { const id = nextId++; queue.set(id, cb); return id; });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => { queue.delete(id); });
+    const frame = () => { const first = [...queue.entries()][0]; if (!first) throw new Error('no frame queued'); queue.delete(first[0]); first[1](0); };
+
+    handle = mountStage(window, 'wall');
+    expect(queue.size).toBe(0); // off by default
+    fromControl({ type: 'pacing', outputId: 'wall', enabled: true });
+    frame();
+    frame();
+    frame();
+    expect(posted.filter((p) => p.msg.type === 'tick').map((p) => p.msg)).toEqual([
+      { px: STAGE_TAG, type: 'tick', outputId: 'wall', seq: 1 },
+      { px: STAGE_TAG, type: 'tick', outputId: 'wall', seq: 2 },
+      { px: STAGE_TAG, type: 'tick', outputId: 'wall', seq: 3 },
+    ]);
+    fromControl({ type: 'pacing', outputId: 'wall', enabled: false });
+    expect(queue.size).toBe(0);
+    fromControl({ type: 'pacing', outputId: 'other', enabled: true }); // not for this stage
+    expect(queue.size).toBe(0);
+
+    fromControl({ type: 'pacing', outputId: 'wall', enabled: true });
+    expect(queue.size).toBe(1);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(queue.size).toBe(0);
+    vi.restoreAllMocks();
+  });
 });
+

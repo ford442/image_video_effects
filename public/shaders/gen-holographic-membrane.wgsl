@@ -3,12 +3,13 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
+//  Upgraded: 2026-12-14
 //  Ideas: two-layer thin-film interference with mouse view-angle shift and
 //         bulge/depression; click impulses that perturb height and normal
 //         and leave a slope-driven specular kick; bass/mids/treble/rms-
 //         driven vibration, iridescence speed, and trough transparency;
-//         Newton black-film drainage islets; Plateau-border capillary veins
+//         Newton black-film drainage islets; Plateau-border capillary veins;
+//         pointer contact meniscus; gravity drainage streaks
 //  A packing: raw [membrane height, normal.x, normal.y, alpha] — ACES is
 //             display-only, matches exact dataTextureC read next frame
 //  Description: Thin-film interference membrane that undulates in space.
@@ -123,10 +124,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let amplitude = u.zoom_params.z * 0.3 + 0.05;
   let iridescence = u.zoom_params.w;
 
-  // Audio-reactive modulation
+  // env_smooth is a stateless mix, not stored state. Silence rests on the
+  // same mix toward zero, and that resting rate stays the clock. Audio is phase.
   let midsSmooth = env_smooth(0.5, mids, 0.12, 0.06);
   let trebleSmooth = env_smooth(0.3, treble, 0.15, 0.08);
   let bassSmooth = env_smooth(0.4, bass, 0.1, 0.05);
+  let midsRest = env_smooth(0.5, 0.0, 0.12, 0.06);
+  let trebleRest = env_smooth(0.3, 0.0, 0.15, 0.08);
+  let waveClock = time * 1.5 * (1.0 + midsRest * 2.0) + (midsSmooth - midsRest) * 2.6;
 
   // ── Temporal feedback for membrane persistence ──────────────────
   let prevFrame = textureLoad(dataTextureC, vec2<i32>(gid.xy), 0);
@@ -135,7 +140,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Procedural membrane mesh ────────────────────────────────────
   // Base undulation from sine waves
-  let wave1 = sin(p.x * freq * 6.28318 + time * 1.5 * (1.0 + midsSmooth * 2.0));
+  let wave1 = sin(p.x * freq * 6.28318 + waveClock);
   let wave2 = sin(p.y * freq * 4.0 + time * 1.2 + 1.0);
   let wave3 = sin((p.x + p.y) * freq * 3.0 - time * 0.8);
   let wave4 = cos(p.x * freq * 2.0 - p.y * freq * 2.5 + time * 0.6);
@@ -151,7 +156,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   membraneZ += fineDetail * amplitude * 0.1;
 
   // Audio vibration
-  membraneZ += sin(time * 10.0 * (1.0 + midsSmooth)) * amplitude * midsSmooth * 0.5;
+  membraneZ += sin(time * 10.0 * (1.0 + midsRest) + (midsSmooth - midsRest) * 3.5) * amplitude * midsSmooth * 0.5;
   membraneZ += sin(time * 15.0 + length(p) * 5.0) * amplitude * trebleSmooth * 0.2;
 
   // Mouse interaction: depression / bulge
@@ -163,6 +168,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Mouse-driven ripple on membrane
   let mouseRipple = sin(mouseDist * 20.0 - time * 4.0) * exp(-mouseDist * 2.0) * 0.03;
   membraneZ += mouseRipple;
+
+  // Gravity drainage: vertical ribs where the soap film thins as it runs.
+  let drain = sin(p.x * freq * 18.0) * sin(p.y * 3.0 + 0.4);
+  membraneZ -= drain * amplitude * 0.22;
+  // Contact meniscus: a raised ring where the pointer meets the film.
+  let contactRing = exp(-pow((mouseDist - 0.11) * 22.0, 2.0));
+  membraneZ += contactRing * amplitude * 0.85;
 
   // Timestamp-bounded click impulses flex the raw membrane height field.
   // ripple.w is padding; click energy comes from the advancing front + age.
@@ -194,7 +206,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Surface normal from height field gradient
   let eps = 0.01;
-  let dx = sin((p.x + eps) * freq * 6.28318 + time * 1.5) - sin((p.x - eps) * freq * 6.28318 + time * 1.5);
+  let dx = sin((p.x + eps) * freq * 6.28318 + waveClock) - sin((p.x - eps) * freq * 6.28318 + waveClock);
   let dy = sin((p.y + eps) * freq * 4.0 + time * 1.2) - sin((p.y - eps) * freq * 4.0 + time * 1.2);
   var normal = normalize(vec3<f32>(-dx * amplitude * 5.0 - clickSlope.x, -dy * amplitude * 5.0 - clickSlope.y, 1.0));
 
@@ -213,7 +225,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var interferenceCol = thinFilmIridescence(cosTheta, filmThickness, filmIOR);
 
   // Iridescence speed driven by treble
-  let iridTime = time * (1.0 + trebleSmooth * 3.0) * iridescence;
+  let iridRest = (1.0 + trebleRest * 3.0) * 0.5;
+  let iridTime = time * iridRest + (iridescence - 0.5) * 2.2 + (trebleSmooth - trebleRest) * 1.3;
   interferenceCol = interferenceCol * 0.5 + 0.5 * thinFilmIridescence(
     cosTheta + sin(iridTime) * 0.1,
     filmThickness * (1.0 + sin(iridTime * 0.7) * 0.2),
@@ -240,6 +253,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spec = pow(max(dot(normal, halfDir), 0.0), 64.0);
   let spec2 = pow(max(dot(normal, halfDir), 0.0), 16.0) * 0.3;
   interferenceCol += vec3<f32>(spec * 0.6 + spec2 * 0.2);
+  interferenceCol += vec3<f32>(0.88, 0.93, 1.0) * contactRing * 0.7;
 
   // ── Idea 4: Plateau-border capillary veins ──────────────────────
   // Where crossing wave trains meet at saddle ridges, capillary suction thickens the film

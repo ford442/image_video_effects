@@ -4,12 +4,16 @@
 //  Features: mouse-driven, audio-reactive, simulation, upgraded-rgba,
 //            chromatic-species, temporal-mutation, depth-scaled-glow
 //  Complexity: Medium
-//  Upgraded: 2026-09-27, 2026-10-25
-//  Ideas: luciferin quench from stored B-age; excitation flash on advancing B fronts;
+//  Upgraded: 2026-09-27, 2026-10-25, 2026-12-13
+//  Ideas (2026-12-13, multipass): step pass (repeat 3) with a predator
+//         species in A.w, ocean-current advection and a morphology regime
+//         map; amber predator sparks where P grazes a live colony
+//  Ideas (earlier): luciferin quench from stored B-age; excitation flash on advancing B fronts;
 //         pointer wake resets local luciferin-age for an unquenched glow trail;
 //         quorum-sensing ignition flash at local B concentration maxima;
 //         substrate veins on |grad A|; quenched-core bleach
-//  A packing: raw (A, B, luciferin-age, 1)
+//  Graph: step (gen-bioluminescent-reaction-diffusion-step, repeat 3) -> this pass
+//  A packing: raw (A, B, luciferin-age, P predator), passed through from C
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -42,25 +46,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // The four legacy controls now drive the named mechanisms directly.
   let intensity = mix(0.45, 1.80, clamp(u.zoom_params.x, 0.0, 1.0));
-  let simulationSpeed = mix(0.35, 1.65, clamp(u.zoom_params.y, 0.0, 1.0));
-  let spatialScale = mix(0.65, 1.35, clamp(u.zoom_params.z, 0.0, 1.0));
-  let mouseInfluence = clamp(u.zoom_params.w, 0.0, 1.0);
+  // Simulation Speed, Spatial Scale and Mouse Influence (zoom_params.yzw)
+  // drive the step pass.
 
+  // The step pass (graph repeat 3) already advanced the simulation; this
+  // pass shades it and carries the state forward unchanged.
   let center = loadStateClamped(coord, maxCoord);
-  var a = center.x;
-  var b = center.y;
-  let prevAge = center.z;
-
-  if (time < 0.1) {
-    a = 1.0;
-    b = 0.0;
-  }
-
-  var lapl = vec2<f32>(0.0);
-  let weightAdj = 0.2;
-  let weightDiag = 0.05;
-  let weightCenter = -1.0;
-
+  let finalA = center.x;
+  let finalB = center.y;
+  let luciferinAge = center.z;
+  let predator = center.w;
   let nR = loadStateClamped(coord + vec2<i32>(1, 0), maxCoord);
   let nL = loadStateClamped(coord + vec2<i32>(-1, 0), maxCoord);
   let nU = loadStateClamped(coord + vec2<i32>(0, 1), maxCoord);
@@ -70,56 +65,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let nSE = loadStateClamped(coord + vec2<i32>(1, -1), maxCoord);
   let nNW = loadStateClamped(coord + vec2<i32>(-1, 1), maxCoord);
 
-  lapl += center.xy * weightCenter;
-  lapl += nR.xy * weightAdj;
-  lapl += nL.xy * weightAdj;
-  lapl += nU.xy * weightAdj;
-  lapl += nD.xy * weightAdj;
-  lapl += nNE.xy * weightDiag;
-  lapl += nSW.xy * weightDiag;
-  lapl += nSE.xy * weightDiag;
-  lapl += nNW.xy * weightDiag;
-
   let video_color = textureLoad(readTexture, coord, 0);
-  let luma = dot(video_color.rgb, vec3<f32>(0.299, 0.587, 0.114));
-
-  // Temporal mutation: feed/kill slowly drift with audio and time
-  let feed = mix(0.01, 0.08, clamp(luma + mids * 0.1 * sin(time * 0.2), 0.0, 1.0));
-  let kill = mix(0.045, 0.065, clamp(luma + bass * 0.05 * cos(time * 0.15), 0.0, 1.0));
-
-  // Larger spatial scale diffuses more slowly and grows broader structures;
-  // the bounded 1.55..0.65 multiplier avoids unstable extreme-step kernels.
-  let spatialDiffusion = mix(1.55, 0.65, (spatialScale - 0.65) / 0.70);
-  let diffA = mix(1.0, 0.5, bass) * spatialDiffusion;
-  let diffB = mix(0.5, 0.2, bass) * 0.5 * spatialDiffusion;
-
-  let reaction = a * b * b;
-  let newA = a + simulationSpeed * (diffA * lapl.x - reaction + feed * (1.0 - a));
-  let newB = b + simulationSpeed * (diffB * lapl.y + reaction - (kill + feed) * b);
-
-  var finalA = clamp(newA, 0.0, 1.0);
-  var finalB = clamp(newB, 0.0, 1.0);
-
-  let mouse = u.zoom_config.yz;
-  let dist_to_mouse = distance(vec2<f32>(coord), mouse * resolution);
-  let mouseRadius = mix(8.0, 72.0, mouseInfluence);
-  let mouseStrength = mouseInfluence * mix(0.25, 1.0, step(0.5, u.zoom_config.w));
-  let mouseSeed = smoothstep(mouseRadius, 0.0, dist_to_mouse) * mouseStrength;
-  finalB = mix(finalB, 1.0, mouseSeed);
-
-  // Idea 1 — luciferin quench: age rises while B stays high, then glow dims
-  let luciferinAgeGrown = clamp(select(prevAge * 0.92, prevAge + simulationSpeed * 0.04, finalB > 0.45), 0.0, 1.0);
-  // Idea 3 — pointer wake: touching the field resets local luciferin-age, so the
-  // seeded trail glows unquenched-bright and only fades back over several seconds.
-  let luciferinAge = mix(luciferinAgeGrown, 0.0, mouseSeed * 0.85);
   let quench = 1.0 - smoothstep(0.35, 0.95, luciferinAge) * 0.55;
 
-  let state = vec4<f32>(finalA, finalB, luciferinAge, 1.0);
-  textureStore(dataTextureA, coord, state);
+  textureStore(dataTextureA, coord, center);
 
   let concDiff = clamp(finalA - finalB, 0.0, 1.0);
   let fftBin = min(u32(concDiff * 8.0), 7u) + 1u;
-  let spectralVoice = plasmaBuffer[fftBin].x;
+  // Rescue: plasmaBuffer holds one vec4, so plasmaBuffer[1..8] read nothing.
+  // Use the band's FFT bins in extraBuffer[5..132] (16 bins per band).
+  let binBase = 5u + (fftBin - 1u) * 16u;
+  let spectralVoice = clamp((extraBuffer[binBase] + extraBuffer[binBase + 4u] + extraBuffer[binBase + 8u]) / 3.0, 0.0, 1.0);
 
   // State-derived bioluminescence: deep water, cyan A-species, violet B-
   // species, with bins 1-8 supplying bounded regional shimmer (not a palette).
@@ -160,6 +116,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     + vec3<f32>(0.55, 0.95, 1.0) * excitation * intensity
     + vec3<f32>(0.9, 1.0, 0.65) * ignition * intensity
     + vec3<f32>(0.15, 0.85, 0.7) * substrateVein * intensity * 0.45;
+  // ── Idea (2026-12-13): predator sparks ──
+  // Where P is grazing a live colony the water flares amber like Noctiluca
+  // disturbed in a wake; spent predator ground stays a dim rust haze.
+  let pFront = smoothstep(0.015, 0.12, predator * finalB);
+  finalRGB += vec3<f32>(1.0, 0.45, 0.12) * pFront * intensity * (0.9 + bass * 0.5)
+    + vec3<f32>(0.3, 0.08, 0.03) * smoothstep(0.0, 0.3, predator) * intensity;
+
   // ── Idea: quenched-core bleach ──
   // Spent luciferin pulls the colony back toward the deep-water color instead of leaving a pastel.
   let coreBleach = smoothstep(0.55, 0.95, luciferinAge) * finalB;

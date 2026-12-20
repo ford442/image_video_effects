@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
-//  Upgraded: 2026-11-01
-//  Ideas: brocade pinch then parallel rain; tip spark-out (gold cuts off); tail swish wave down each streamer; gold dock knot at the burst; running sheen; tip ember
+//  Upgraded: 2026-11-01, 2026-12-14
+//  Ideas: brocade pinch then parallel rain; tip spark-out (gold cuts off); tail swish wave down each streamer; gold dock knot at the burst; running sheen; tip ember; willow droop at the streamer tip; fuse sparks on the rising rocket
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -130,6 +130,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let rocketGlow = softGlow(uv, vec2<f32>(bx, y), 0.009, energy * 2.0);
       col += vec3<f32>(1.0, 0.85, 0.4) * rocketGlow;
       heat += rocketGlow * 0.4;
+      // ── Fuse sparks peel off the rising rocket.
+      for (var f: i32 = 0; f < 4; f = f + 1) {
+        let fs = hash1(si * 13.0 + f32(f) * 4.0);
+        let fuse = vec2<f32>(bx + (fs - 0.5) * 0.03, y - 0.02 - fs * 0.04);
+        let fuseGlow = softGlow(uv, fuse, 0.004, energy * 0.4);
+        col += vec3<f32>(1.0, 0.62, 0.2) * fuseGlow;
+        heat += fuseGlow * 0.15;
+      }
     }
 
     // brocade burst and streamers
@@ -167,6 +175,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           // Idea 3 — tail swish: a flick travels down the streamer, widest at the tip.
           let tailSwish = sin(tf * TAU * 1.1 - bAge * 2.6 + js2 * TAU) * tf * tf;
           sp.x += tailSwish * (0.02 + spread * 0.3) * smoothstep(0.3, 1.5, bAge) * (1.0 + mids * 0.5);
+          // ── Willow droop: the tip curls down harder than the shaft.
+          sp.y -= tf * tf * tf * (0.055 + fall * 0.03);
           let tFade = fade * (1.0 - tf * 0.6) * (0.5 + js2 * 0.5);
           // Tip spark-out: gold cuts off at the streamer end.
           let sparkOut = smoothstep(0.88, 0.58, tf);

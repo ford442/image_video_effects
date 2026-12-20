@@ -33,7 +33,8 @@ import type { DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer
 import type { CanvasColorState, DisplayP3Result, WebGpuProbeSerializable } from '../webgpuBootProbe';
 import type { ResolvedRoute } from '../../modulation/types';
 import type { BeatClockAnchor, BeatGrid } from '../../modulation/beatGrid';
-import type { AttachOutputResult, OutputStatus } from '../webgpu/outputs';
+import type { AttachOutputResult, OutputCaptureResult, OutputStatus } from '../webgpu/outputs';
+import type { PacingStatus } from '../../output/framePacer';
 import type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
 
 export type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions };
@@ -139,7 +140,15 @@ export type RenderCommand =
   /** Stage outputs: corner pin, test pattern, colour (an OutputConfig; sanitized in the worker). */
   | { type: 'setOutputConfig'; id: string; config: unknown }
   /** Stage outputs: the stage window resized (device pixels). */
-  | { type: 'setOutputSize'; id: string; width: number; height: number };
+  | { type: 'setOutputSize'; id: string; width: number; height: number }
+  /**
+   * Stage pacing master (output/framePacer.ts): this output's rAF ticks the frame loop (null:
+   * the main canvas loop, the default). Falls back to the main loop by itself when the stage
+   * stops ticking for over 500 ms.
+   */
+  | { type: 'setPacingMaster'; id: string | null }
+  /** One rAF tick of the pacing master's stage window (control window relays it; no readback, no reply). */
+  | { type: 'pacingTick'; id: string };
 
 export interface RenderInitInfo {
   ok: boolean;
@@ -196,6 +205,12 @@ export type RenderRpc =
       config: unknown;
     }
   /**
+   * Stage outputs: read back one output's warped picture (the output's own pass drawn once
+   * off-screen at `width × height`, default the output's size). On demand only; the result's
+   * RGBA buffer is transferred back, never copied on the frame path (#1676).
+   */
+  | { type: 'captureOutputFrame'; requestId: number; id: string; width?: number; height?: number }
+  /**
    * Offline render (#1401): stop the rAF loop and step a fresh clock at `options.fps`, at
    * `options.width × height`. The worker drops live `frameInput` / `videoFrame` until
    * `endOfflineRender`; renderFrameAt snapshots are the only input.
@@ -226,6 +241,7 @@ export interface RenderRpcResults {
   compileCheck: CompileMessage[];
   benchmarkUncapped: UncappedBenchResult | null;
   attachOutput: AttachOutputResult;
+  captureOutputFrame: OutputCaptureResult;
   beginOfflineRender: OfflineRenderInfo;
   renderFrameAt: VideoFrame | null;
   endOfflineRender: true;
@@ -265,6 +281,8 @@ export interface RenderSnapshot {
   canvasColor?: CanvasColorState;
   /** Attached stage outputs (webgpu/outputs.ts). */
   outputs?: OutputStatus[];
+  /** Who paces the frame loop (stage master or the main canvas) and why (output/framePacer.ts). */
+  pacing?: PacingStatus;
   /** An offline render owns the renderer (#1401): the rAF loop is stopped. */
   offlineRender?: boolean;
   /** How page input reaches the worker. */
@@ -326,6 +344,8 @@ export const RENDER_COMMAND_TYPES = [
   'detachOutput',
   'setOutputConfig',
   'setOutputSize',
+  'setPacingMaster',
+  'pacingTick',
 ] as const;
 
 export const RENDER_RPC_TYPES = [
@@ -339,6 +359,7 @@ export const RENDER_RPC_TYPES = [
   'compileCheck',
   'benchmarkUncapped',
   'attachOutput',
+  'captureOutputFrame',
   'beginOfflineRender',
   'renderFrameAt',
   'endOfflineRender',

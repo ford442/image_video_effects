@@ -4,13 +4,15 @@ import type { SharedChain } from '../layerChainShare';
 import type { VjSetExportPayload } from '../vjSetExport';
 import type { Route } from '../../modulation/types';
 import type { BeatClockSource, BeatGrid } from '../../modulation/beatGrid';
+import type { OutputLayoutEntry } from '../../output/outputLayout';
 
 /**
+ * v5 (#1676): `outputs` (stage output layout: corner pin, colour trim, display hint).
  * v4 (#1513): `tempo` (manual BPM, clock source, audio-file beat grid).
  * v3 (#1513): `modulation` routes. v2 (#1512): chain slots carry compositor fields
  * b/o/m/k; render.hdr. Older files migrate one step at a time (migrate.ts).
  */
-export const PROJECT_FILE_SCHEMA_VERSION = 4 as const;
+export const PROJECT_FILE_SCHEMA_VERSION = 5 as const;
 export const PROJECT_APP_NAME = 'pixelocity' as const;
 
 export type ProjectSourceKind = 'image' | 'video' | 'webcam' | 'generative' | 'stream' | 'none';
@@ -82,13 +84,25 @@ export interface ProjectTempo {
   beatGrid?: BeatGrid;
 }
 
-/** Schema v4 (#1513): adds `tempo`. */
+/** Schema v4 (#1513): adds `tempo`. Migrated to v5. */
 export interface ProjectFileV4 extends Omit<ProjectFileV3, 'schemaVersion'> {
-  schemaVersion: typeof PROJECT_FILE_SCHEMA_VERSION;
+  schemaVersion: 4;
   tempo: ProjectTempo;
 }
 
-export type ProjectFile = ProjectFileV4;
+/**
+ * One stage output of the show (#1676). Same shape the stage layout store keeps, so the
+ * project file and the session cannot drift apart.
+ */
+export type ProjectOutput = OutputLayoutEntry;
+
+/** Schema v5 (#1676): adds `outputs` (empty when the project has no stage outputs). */
+export interface ProjectFileV5 extends Omit<ProjectFileV4, 'schemaVersion'> {
+  schemaVersion: typeof PROJECT_FILE_SCHEMA_VERSION;
+  outputs: ProjectOutput[];
+}
+
+export type ProjectFile = ProjectFileV5;
 
 export interface ProjectBuildState {
   chain: SharedChain;
@@ -102,6 +116,8 @@ export interface ProjectBuildState {
   modulation?: Route[];
   /** Tempo (v4); absent → 120 BPM, Auto, no grid. */
   tempo?: ProjectTempo;
+  /** Stage outputs (v5); absent → none. */
+  outputs?: ProjectOutput[];
   appVersion?: string;
   createdAt?: string;
 }
@@ -116,11 +132,18 @@ export interface ProjectApplyPlan {
   /** Routes whose target slot exists in the imported chain. */
   modulation: Route[];
   tempo: ProjectTempo;
+  /**
+   * The session's stage layout to adopt. Undefined when the file predates v5 (it said nothing
+   * about outputs, so the session's own layout stays); an array — even empty — is the file's
+   * word and replaces the session layout. localStorage is only the cache behind it.
+   */
+  outputs?: ProjectOutput[];
   warnings: string[];
 }
 
 export type ProjectValidationResult =
-  | { ok: true; project: ProjectFile }
+  /** `warnings`: things repaired or dropped without failing the load (stage outputs). */
+  | { ok: true; project: ProjectFile; warnings?: string[] }
   | { ok: false; errors: string[] };
 
 export type ProjectMigrationResult =
@@ -129,5 +152,5 @@ export type ProjectMigrationResult =
   | { project: null; reason: string; migratedFrom?: undefined };
 
 export type ProjectParseResult =
-  | { ok: true; project: ProjectFile; migrationReason?: string }
+  | { ok: true; project: ProjectFile; migrationReason?: string; migratedFrom?: number; warnings?: string[] }
   | { ok: false; errors: string[] };

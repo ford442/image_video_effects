@@ -9,7 +9,7 @@
     "growth",
     "sdf"
   ],
-  "description": "SDF crystal lattice with Cauchy facet fire, oscillatory growth-zone shells, tetrahedral curvature cleavage-edge bevel glints, Beer-Lambert optical absorption, and a ground-plane projected prismatic caustic carpet.",
+  "description": "SDF crystal lattice with Cauchy facet fire, oscillatory growth-zone shells, tetrahedral curvature cleavage-edge bevel glints, Beer-Lambert optical absorption, and a ground-plane projected prismatic caustic carpet. Each grown crystal slowly dissolves and regrows out of phase with its neighbours (Ostwald breathing), its hue turns with the angle between the view and its own optic axis (pleochroism), and small bright inclusion flecks twinkle inside the facets.",
   "workgroup_size": [
     16,
     16,

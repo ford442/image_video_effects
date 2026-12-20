@@ -11,13 +11,16 @@ const { execFileSync, spawnSync } = require('child_process');
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert');
 
-const { checkDeferrals, loadBaseDeferrals } = require('./lib/thumbnailDeferrals');
+const {
+  checkDeferrals, loadBaseDeferrals, makeFailureNote, failureNoteText, FAILURE_NOTE_REQUIRED_FROM,
+} = require('./lib/thumbnailDeferrals');
 const { parseArgs } = require('./verify-thumbs-deferrals');
 
 const ratchet = { maxGpuCapturePending: 10, target: 200 };
 const entry = (id, over = {}) => ({
   id, added_by: 'test', deferred_at: '2026-10-01', expires: '2026-10-26', reason: 'gpu-capture-pending', ...over,
 });
+const NOTE = { category: 'no-gpu', message: 'cloud VM has no GPU', adapter: 'none', timestamp: '2026-10-01T09:00:00.000Z' };
 const check = (entries, opts) => checkDeferrals(entries, { ratchet, ...opts });
 const SCHEDULED = /expired — the scheduled expiry job owns this/;
 
@@ -100,11 +103,68 @@ describe('enforce mode (--expiry)', () => {
   });
 });
 
+describe('failure_note rule', () => {
+  const now = '2026-12-20';
+  const fresh = (id, over = {}) => entry(id, { deferred_at: '2026-12-15', expires: '2027-01-14', ...over });
+  const errorsFor = (rows, opts) => check(rows, { now, ...opts }).errors;
+
+  it('rejects a new row (absent from the base) without a failure_note', () => {
+    const errors = errorsFor([fresh('a')], { baseEntries: [] });
+    assert.strictEqual(errors.length, 1);
+    assert.match(errors[0], /^a: a new deferral needs a failure_note \{ category, message, adapter, timestamp \}/);
+  });
+
+  it('rejects a new row whose note is the old free-text string', () => {
+    assert.match(errorsFor([fresh('a', { failure_note: 'needs WebGPU' })], { baseEntries: [] })[0], /new deferral needs a failure_note/);
+  });
+
+  it('accepts a new row with a well-formed note', () => {
+    assert.deepStrictEqual(errorsFor([fresh('a', { failure_note: NOTE })], { baseEntries: [] }), []);
+  });
+
+  it('names every problem of a malformed structured note', () => {
+    const bad = { category: 'cosmic-rays', message: '  ', adapter: '', timestamp: 'yesterday' };
+    const errors = errorsFor([fresh('a', { failure_note: bad })], { baseEntries: [] });
+    assert.strictEqual(errors.length, 4);
+    assert.ok(errors.every(e => e.startsWith('a: failure_note.')));
+    assert.match(errors.join('\n'), /category "cosmic-rays" not in \[no-gpu/);
+    assert.match(errors.join('\n'), /message is empty/);
+    assert.match(errors.join('\n'), /adapter is empty/);
+    assert.match(errors.join('\n'), /timestamp must be an ISO-8601/);
+  });
+
+  it('without a base, rows first deferred on or after the cutoff need a note; older rows keep theirs optional', () => {
+    assert.strictEqual(FAILURE_NOTE_REQUIRED_FROM, '2026-12-14');
+    assert.strictEqual(errorsFor([fresh('a', { deferred_at: '2026-12-14', expires: '2027-01-13' })]).length, 1);
+    assert.deepStrictEqual(errorsFor([fresh('a', { deferred_at: '2026-12-13', expires: '2027-01-12' })]), []);
+    assert.deepStrictEqual(errorsFor([fresh('a', { deferred_at: '2026-12-13', expires: '2027-01-12', failure_note: 'free text' })]), []);
+  });
+
+  it('grandfathers a row that is in the base, and does not treat a renewal as new', () => {
+    assert.deepStrictEqual(errorsFor([fresh('a')], { baseEntries: [fresh('a')] }), []);
+    assert.deepStrictEqual(errorsFor([fresh('a', { renewals: 1, renewed_at: '2026-12-15' })]), []);
+  });
+
+  it('a structured note satisfies the second-renewal rule; an empty message does not', () => {
+    assert.deepStrictEqual(errorsFor([fresh('a', { renewals: 2, failure_note: NOTE })]), []);
+    const empty = errorsFor([fresh('a', { renewals: 2, failure_note: { ...NOTE, message: '' } })]);
+    assert.ok(empty.some(e => /without a failure_note/.test(e)));
+  });
+
+  it('helpers: makeFailureNote validates, failureNoteText reads both shapes', () => {
+    assert.deepStrictEqual(makeFailureNote({ category: 'timeout', message: ' hung ', adapter: 'x', now: NOTE.timestamp }), { category: 'timeout', message: 'hung', adapter: 'x', timestamp: NOTE.timestamp });
+    assert.throws(() => makeFailureNote({ category: 'nope', message: 'm' }), /invalid failure_note/);
+    assert.strictEqual(failureNoteText(NOTE), NOTE.message);
+    assert.strictEqual(failureNoteText('legacy'), 'legacy');
+    assert.strictEqual(failureNoteText(undefined), '');
+  });
+});
+
 describe('introduced-expired rule (push mode with baseEntries)', () => {
   const now = '2026-10-27';
 
   it('fails a past date absent from the base', () => {
-    const { errors } = check([entry('a', { deferred_at: '2026-09-15', expires: '2026-10-01' })], { now, baseEntries: [] });
+    const { errors } = check([entry('a', { deferred_at: '2026-09-15', expires: '2026-10-01', failure_note: NOTE })], { now, baseEntries: [] });
     assert.strictEqual(errors.length, 1);
     assert.match(errors[0], /^a: expires 2026-10-01 is already past .* is new vs the base/);
   });
@@ -125,7 +185,7 @@ describe('introduced-expired rule (push mode with baseEntries)', () => {
   });
 
   it('passes a new future row', () => {
-    assert.deepStrictEqual(check([entry('a', { deferred_at: '2026-10-11', expires: '2026-11-10' })], { now, baseEntries: [] }).errors, []);
+    assert.deepStrictEqual(check([entry('a', { deferred_at: '2026-10-11', expires: '2026-11-10', failure_note: NOTE })], { now, baseEntries: [] }).errors, []);
   });
 
   it('skips the check when no base list is given', () => {
@@ -134,7 +194,7 @@ describe('introduced-expired rule (push mode with baseEntries)', () => {
 });
 
 describe('until is an alias of expires', () => {
-  const row = entry('a', { expires: undefined, until: '2026-10-26' });
+  const row = entry('a', { expires: undefined, until: '2026-10-26', failure_note: NOTE });
   const base = entry('a', { expires: undefined, until: '2026-10-26' });
 
   it('behaves like expires in both modes', () => {

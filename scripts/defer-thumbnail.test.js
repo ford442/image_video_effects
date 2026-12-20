@@ -13,6 +13,7 @@ const { run, UsageError } = require('./defer-thumbnail');
 const { checkDeferrals, validateDeferrals, today } = require('./lib/thumbnailDeferrals');
 
 const NOW = '2026-09-26';
+const NOW_ISO = '2026-09-26T08:30:00.000Z';
 const entry = (id, over = {}) => ({
   id, added_by: 'test', deferred_at: '2026-09-01', expires: '2026-09-30', reason: 'gpu-capture-pending', ...over,
 });
@@ -61,7 +62,7 @@ describe('defer-thumbnail writer', () => {
   let paths;
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
   const ids = () => read(paths.deferrals).entries.map(e => e.id);
-  const exec = (argv, extra = {}) => run(argv, { paths, now: NOW, log: () => {}, ...extra });
+  const exec = (argv, extra = {}) => run(argv, { paths, now: NOW, nowIso: NOW_ISO, log: () => {}, ...extra });
 
   const seed = (entries, ratchet = 10) => {
     fs.writeFileSync(paths.deferrals, JSON.stringify({ entries }, null, 2) + '\n');
@@ -93,7 +94,10 @@ describe('defer-thumbnail writer', () => {
     assert.deepStrictEqual(entries.map(e => e.id), ['a1', 'a2', 'b1']);
     assert.deepStrictEqual(
       { ...entries[0] },
-      entry('a1', { deferred_at: NOW, expires: '2026-10-26', renewals: 1, renewed_at: NOW, failure_note: 'no runner' }),
+      entry('a1', {
+        deferred_at: NOW, expires: '2026-10-26', renewals: 1, renewed_at: NOW,
+        failure_note: { category: 'no-gpu', message: 'no runner', adapter: 'none', timestamp: NOW_ISO },
+      }),
     );
     assert.strictEqual(entries[2].renewals, undefined, 'ids outside the category are untouched');
     assert.deepStrictEqual(validateDeferrals(entries, { now: NOW, ratchet: { maxGpuCapturePending: 10 } }), []);
@@ -116,7 +120,17 @@ describe('defer-thumbnail writer', () => {
     exec(['renew', 'a1', 'a2', '--note=magenta on run 3']);
     const a1 = read(paths.deferrals).entries.find(e => e.id === 'a1');
     assert.strictEqual(a1.renewals, 2);
-    assert.strictEqual(a1.failure_note, 'magenta on run 3');
+    assert.deepStrictEqual(a1.failure_note, { category: 'no-gpu', message: 'magenta on run 3', adapter: 'none', timestamp: NOW_ISO });
+  });
+
+  it('renew keeps the category and adapter of a structured note unless told otherwise', () => {
+    const note = { category: 'black_frame', message: 'black on 4090', adapter: 'nvidia | ada | RTX 4090', timestamp: '2026-09-10T00:00:00.000Z' };
+    seed([entry('a1', { renewals: 1, renewed_at: '2026-09-10', failure_note: note }), entry('a2', { renewals: 1, renewed_at: '2026-09-10', failure_note: note })]);
+    exec(['renew', 'a1', '--note=still black']);
+    exec(['renew', 'a2', '--note=now flat', '--failure-category=flat_frame', '--adapter=amd | rdna3 | RX 7900']);
+    const [a1, a2] = read(paths.deferrals).entries;
+    assert.deepStrictEqual(a1.failure_note, { category: 'black_frame', message: 'still black', adapter: 'nvidia | ada | RTX 4090', timestamp: NOW_ISO });
+    assert.deepStrictEqual(a2.failure_note, { category: 'flat_frame', message: 'now flat', adapter: 'amd | rdna3 | RX 7900', timestamp: NOW_ISO });
   });
 
   it('the first renewal does not need a note', () => {
@@ -169,20 +183,45 @@ describe('defer-thumbnail writer', () => {
 
   it('add cannot push gpu-capture-pending above the ratchet', () => {
     seed([entry('a1')], 1);
-    assert.throws(() => exec(['add', 'a2', '--reason=gpu-capture-pending']), /above the ratchet/);
+    assert.throws(() => exec(['add', 'a2', '--reason=gpu-capture-pending', '--note=sim ring']), /above the ratchet/);
     assert.deepStrictEqual(ids(), ['a1']);
   });
 
   it('add validates reason, days, catalog membership and duplicates', () => {
     seed([entry('a1')]);
-    exec(['add', 'a2', '--reason=other', '--days=7']);
+    exec(['add', 'a2', '--reason=other', '--days=7', '--note=needs a GPU']);
     const added = read(paths.deferrals).entries.find(e => e.id === 'a2');
     assert.strictEqual(added.expires, '2026-10-03');
     assert.strictEqual(added.deferred_at, NOW);
-    assert.throws(() => exec(['add', 'a3', '--reason=audio-only']), /reclassify/);
-    assert.throws(() => exec(['add', 'a3', '--reason=other', '--days=31']), /--days/);
-    assert.throws(() => exec(['add', 'nope', '--reason=other']), /not in public\/shader-lists/);
-    assert.throws(() => exec(['add', 'a1', '--reason=other']), /already deferred/);
+    assert.throws(() => exec(['add', 'a3', '--reason=audio-only', '--note=x']), /reclassify/);
+    assert.throws(() => exec(['add', 'a3', '--reason=other', '--days=31', '--note=x']), /--days/);
+    assert.throws(() => exec(['add', 'nope', '--reason=other', '--note=x']), /not in public\/shader-lists/);
+    assert.throws(() => exec(['add', 'a1', '--reason=other', '--note=x']), /already deferred/);
+  });
+
+  it('add cannot write a deferral without a failure_note, and nothing is written', () => {
+    seed([entry('a1')]);
+    const before = fs.readFileSync(paths.deferrals, 'utf8');
+    assert.throws(() => exec(['add', 'a2', '--reason=other']), /--note=.* is required/);
+    assert.throws(() => exec(['add', 'a2', '--reason=other', '--note=   ']), /--note=.* is required/);
+    assert.throws(() => exec(['add', 'a2', '--reason=other', '--note=x', '--failure-category=because']), /--failure-category must be one of/);
+    assert.strictEqual(fs.readFileSync(paths.deferrals, 'utf8'), before);
+  });
+
+  it('add writes { category, message, adapter, timestamp }, with defaults taken from the reason', () => {
+    seed([entry('a1')], 10);
+    exec(['add', 'a2', '--reason=gpu-capture-pending', '--note=cloud VM has no GPU']);
+    exec(['add', 'a3', '--reason=known-magenta', '--note=magenta on RTX 4090', '--adapter=nvidia | ada | RTX 4090']);
+    exec(['add', 'b1', '--reason=other', '--note=compile error 12:4', '--failure-category=compile']);
+    const byId = Object.fromEntries(read(paths.deferrals).entries.map(e => [e.id, e.failure_note]));
+    assert.deepStrictEqual(byId.a2, { category: 'no-gpu', message: 'cloud VM has no GPU', adapter: 'none', timestamp: NOW_ISO });
+    assert.deepStrictEqual(byId.a3, { category: 'magenta_frame', message: 'magenta on RTX 4090', adapter: 'nvidia | ada | RTX 4090', timestamp: NOW_ISO });
+    assert.deepStrictEqual(byId.b1, { category: 'compile', message: 'compile error 12:4', adapter: 'none', timestamp: NOW_ISO });
+    assert.deepStrictEqual(
+      validateDeferrals(read(paths.deferrals).entries, { now: NOW, ratchet: { maxGpuCapturePending: 10 }, baseEntries: [entry('a1')] }),
+      [],
+      'the writer\'s own output passes the gate as a new row',
+    );
   });
 
   it('--dry-run writes nothing for every subcommand', () => {
@@ -191,7 +230,7 @@ describe('defer-thumbnail writer', () => {
     const before = snapshot();
     const lines = [];
     const argvs = [
-      ['add', 'a3', '--reason=other'],
+      ['add', 'a3', '--reason=other', '--note=n'],
       ['renew', '--category=alpha', '--note=n'],
       ['remove', '--expired'],
       ['reclassify', 'a2', '--reason=interactive-no-still', '--why=needs mouse'],

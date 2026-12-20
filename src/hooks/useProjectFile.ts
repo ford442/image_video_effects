@@ -22,6 +22,7 @@ import {
 } from '../services/project';
 import type { BeatGrid } from '../modulation/beatGrid';
 import { modulationStore } from '../modulation/store';
+import { getOutputLayoutStore } from '../output/outputLayoutStore';
 
 export interface UseProjectFileOptions {
   modes: RenderMode[];
@@ -113,6 +114,10 @@ async function applyPlan(plan: ProjectApplyPlan, options: UseProjectFileOptions)
   modulationStore.setBpm(plan.tempo.bpm);
   modulationStore.setClockSource(plan.tempo.clockSource);
   modulationStore.setRememberedGrid(plan.tempo.beatGrid ?? null);
+  // Stage outputs (v5, #1676): the file wins over the localStorage cache. Pre-v5 files carry
+  // no word on outputs (plan.outputs undefined), so the session's calibration stays. Windows
+  // are never opened here (popups need a gesture); the stage panel offers "Reopen outputs".
+  if (plan.outputs) getOutputLayoutStore().replaceAll(plan.outputs, 'project');
 
   try {
     switch (plan.source.kind) {
@@ -179,6 +184,7 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
         clockSource: modulationStore.getBeatSnapshot().mode,
         ...(modulationStore.getPersistableGrid() ? { beatGrid: modulationStore.getPersistableGrid() as BeatGrid } : {}),
       },
+      outputs: getOutputLayoutStore().snapshot(),
     });
     return {
       contents: serializeProjectFile(project),
@@ -201,6 +207,7 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
 
     const plan = createProjectApplyPlan(parsed.project, {
       knownShaderIds: new Set(options.availableModes.map(mode => mode.id)),
+      migratedFrom: parsed.migratedFrom,
       isMediaRefAvailable: source => {
         if (!source.ref) return false;
         if (source.kind === 'image') return imageRefs.has(source.ref);
@@ -210,6 +217,7 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
       },
     });
     const warnings = await applyPlan(plan, options);
+    if (parsed.warnings) warnings.push(...parsed.warnings);
     if (parsed.migrationReason) warnings.unshift(parsed.migrationReason);
     return { ok: true, errors: [], warnings };
   }, [options]);

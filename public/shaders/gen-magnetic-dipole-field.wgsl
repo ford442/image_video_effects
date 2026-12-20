@@ -3,9 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-18
-//  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14
+//  Fixed: 2026-12-14 (display-space trails; pointer and clicks in storage orientation)
+//  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null; plasmasphere; equatorial ring current
+//  A packing: ACES display RGBA of the trail layer (field + particles), before the planet,
+//             belt, magnetopause and null overlays; writeTexture holds the full composite
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -80,10 +82,10 @@ fn dipoleB(r: vec2<f32>, moment: f32) -> vec2<f32> {
 // perpendicular to B with gyroradius ∝ v⊥/|B| (tight near the poles) and
 // cyclotron frequency ∝ |B|. Returns xy = position, z = brightness gate.
 fn gyroMirrorParticle(dipole: vec2<f32>, moment: f32, time: f32, rate: f32, lineL: f32,
-                      h1: f32, pitch: f32, charge: f32, side: f32, lossFrac: f32) -> vec3<f32> {
+                      h1: f32, pitch: f32, charge: f32, side: f32, lossFrac: f32, phaseOff: f32) -> vec3<f32> {
   let psiFoot = asin(sqrt(clamp(PLANET_R / lineL, 0.0, 0.999)));
   let inLossCone = pitch < lossFrac;
-  let phase = h1 + time * rate;
+  let phase = h1 + time * rate + phaseOff;
 
   // Trapped: harmonic bounce between conjugate mirror points
   let psiMirror = mix(psiFoot + 0.12, HALF_PI - 0.1, clamp((pitch - lossFrac) / max(1.0 - lossFrac, 0.001), 0.0, 1.0));
@@ -200,7 +202,9 @@ fn sampleField(uv: vec2<f32>, time: f32, p1: f32, p2: f32, p3: f32, p4: f32, dip
     // ── FAST MOTION: analytic closed-form guiding-centre motion along dipole
     // shells (r = L·sin²ψ) — pure function of time, frame-rate independent —
     // now with gyro-helix + mirror bounce (IDEA 1).
-    let speed_scale = (0.4 + p2 * 3.5) * (1.0 + bass * 0.4);
+      // Default Particle Speed 0.35 is 0.4 + 0.35 * 3.5 = 1.625. Slider and bass offset phase.
+      let speed_scale = 1.625;
+      let speedPhase = (p2 - 0.35) * 1.6 + bass * 0.8;
     let num_particles = min(i32(4.0 + p1 * 10.0), MAX_PARTICLES);
     for (var i = 0; i < num_particles; i++) {
       let seed = f32(i) * 157.0;
@@ -212,7 +216,7 @@ fn sampleField(uv: vec2<f32>, time: f32, p1: f32, p2: f32, p3: f32, p4: f32, dip
       let side = select(-1.0, 1.0, h3 > 0.5);
       let charge = select(-1.0, 1.0, h4 > 0.35);           // ions vs electrons gyrate oppositely
       let q = gyroMirrorParticle(dipole, dipole_moment, time, (0.08 + h3 * 0.22) * speed_scale * 0.5,
-                                 line_L, h1, fract(h4 * 3.7 + h2), charge, side, lossFrac);
+                                 line_L, h1, fract(h4 * 3.7 + h2), charge, side, lossFrac, speedPhase);
       let d = uv - q.xy;
       particle_glow += exp(-dot(d, d) * 500.0) * 0.35 * q.z;
     }
@@ -227,7 +231,7 @@ fn sampleField(uv: vec2<f32>, time: f32, p1: f32, p2: f32, p3: f32, p4: f32, dip
       let line_L = 0.06 + h2 * 0.16;
       let side = select(-1.0, 1.0, h3 > 0.5);
       let q = gyroMirrorParticle(dipole, dipole_moment, time, (0.35 + h3 * 0.6) * speed_scale * 0.5,
-                                 line_L, h1, fract(h2 * 5.3 + h3), 1.0, side, lossFrac);
+                                 line_L, h1, fract(h2 * 5.3 + h3), 1.0, side, lossFrac, speedPhase);
       let d = uv - q.xy;
       particle_glow += exp(-dot(d, d) * 700.0) * 0.28 * (1.0 + bass * 0.5) * q.z;
     }
@@ -252,7 +256,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let uv = (vec2<f32>(pixel) - resolution * 0.5) / min(resolution.x, resolution.y);
   let time = u.config.x;
-  let mouse = u.zoom_config.yz;
+  // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
+  // bottom of the screen, so flip y into the same space as uv.
+  let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
   let mouseDown = u.zoom_config.w > 0.5;
   let p1 = u.zoom_params.x;
   let p2 = u.zoom_params.y;
@@ -277,7 +283,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let age = time - rip.z;
     if (age >= 0.0 && age < 3.0) {
       substorm += exp(-age * 1.3);
-      let ruv = (rip.xy * resolution - resolution * 0.5) / minRes;
+      let ruv = (vec2<f32>(rip.x, 1.0 - rip.y) * resolution - resolution * 0.5) / minRes;
       front = max(front, exp(-abs(length(uv - ruv) - age * 0.45) * 70.0) * exp(-age * 1.5));
     }
   }
@@ -285,7 +291,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lossFrac = clamp(0.12 + bass * 0.2 + substorm * 0.25, 0.0, 0.7);
 
   // Branchless dipole selection (mouse when pressed, slow auto-drift otherwise)
-  let auto_dipole = vec2<f32>(0.0, sin(time * p2 * 0.15) * 0.1);
+  let auto_dipole = vec2<f32>(0.0, sin(time * 0.0525 + (p2 - 0.35) * 1.2) * 0.1);
   let mouse_dipole = (mouse * resolution - resolution * 0.5) / minRes;  // same centred space as uv
   let dipole = select(auto_dipole, mouse_dipole, mouseDown);
 
@@ -299,7 +305,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var color = gResult.rgb;
 
   // Ghost dipole orbiting for topological complexity — cheap variant, no particle loops
-  let ghost_angle = time * p2 * 0.4 + bass * 3.0;
+  let ghost_angle = time * 0.14 + (p2 - 0.35) * 2.0 + bass * 1.2;
   let ghost_dipole = dipole + vec2<f32>(cos(ghost_angle), sin(ghost_angle)) * 0.12;
   let ghostResult = sampleField(uv, time, p1 * 0.4, p2, p3, p4 + 0.3, ghost_dipole, bass, 0.0, 0.0, false);
   color += ghostResult.rgb * 0.12 * (1.0 + bass * 0.6);
@@ -325,11 +331,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color += vec3<f32>(0.3, 0.5, 0.8) * (bass * 0.12 + treble * 0.3) * storm * min(field_intensity * 0.1, 1.0);
 
   // Aurora-like background glow
-  let aurora = sin(uv.x * 3.0 + time * p2 * 0.6) * exp(-abs(uv.y) * 2.0);
+  let aurora = sin(uv.x * 3.0 + time * 0.21 + (p2 - 0.35) * 1.5) * exp(-abs(uv.y) * 2.0);
   color += vec3<f32>(0.1, 0.4, 0.3) * aurora * 0.05 * (1.0 + bass);
 
   // Subtle pulsing (time-warped, frame-rate independent)
-  color *= 1.0 + sin(time * (1.2 + p2 * 2.0)) * 0.07;
+  color *= 1.0 + sin(time * 1.9 + (p2 - 0.35) * 2.5) * 0.07;
 
   // Depth-based intensity falloff + bass modulation
   color *= 0.5 + 0.5 * depth;
@@ -339,24 +345,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── FAST MOTION: velocity-aligned motion-blur feedback ──
   // Backtrace along the local field direction (particle velocity is tangent to
   // B) so fast particles streak along field lines. textureLoad only, integer
-  // pixel offset, displacement clamped. HDR history hard-clamped ≤ HDR_CAP so
-  // speed never blows up the feedback loop.
+  // pixel offset, displacement clamped. C holds last frame's tone-mapped trail
+  // layer, so the history is blended in display space: re-feeding it through
+  // ACES with gain every frame latched the whole frame to grey within seconds.
   let Bv = dipoleB(r, dipole_moment);
   let Bv_len = length(Bv);
   let Bv_dir = Bv / max(Bv_len, 0.0001);
   let blur_px = clamp((2.0 + p2 * 14.0) * (0.5 + bass * 0.9), 0.0, 22.0);
   let max_px = vec2<i32>(resolution) - vec2<i32>(1);
-  let back_px = clamp(pixel - vec2<i32>(Bv_dir * blur_px), vec2<i32>(0), max_px);
-  let hist = min(textureLoad(dataTextureC, back_px, 0).rgb, vec3<f32>(HDR_CAP));
-  let persistence = 0.90 - bass * 0.05;
-  let temporal = hist * persistence * (0.6 + depth * 0.4);
-  color = max(color, temporal);
+  let back_px = clamp(pixel - vec2<i32>(round(Bv_dir * blur_px)), vec2<i32>(0), max_px);
+  let hist = clamp(textureLoad(dataTextureC, back_px, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  let persistence = 0.86 - bass * 0.05;
+  let gain = 1.3 + mids * 0.3;
+  var trail = acesToneMap(min(color, vec3<f32>(HDR_CAP)) * gain);
+  trail = max(trail, hist * persistence * (0.6 + depth * 0.4));
+  // Everything below is drawn over the trail layer, so it never smears.
+  color = vec3<f32>(0.0);
 
   // ── Planet body + auroral oval (after feedback so trails never smear the limb) ──
   let rp = length(r);
   let planetMask = smoothstep(PLANET_R - 0.003, PLANET_R + 0.001, rp);
   let nightSide = vec3<f32>(0.015, 0.02, 0.04) * (0.6 + 0.4 * smoothstep(0.0, PLANET_R, rp));
-  color = mix(nightSide, color, planetMask);
   // Stronger field (p1) = bigger magnetosphere = poleward (larger-L) oval;
   // substorms push it equatorward. Precipitating flux ∝ loss-cone fraction.
   let lAur = (0.2 + p1 * 0.14) * (1.0 - substorm * 0.18);
@@ -367,6 +376,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Radiation belts + magnetopause (after feedback so they never smear)
   let belts = vanAllenBelts(r, time, dipole_moment, bass, substorm);
   color += belts.rgb * planetMask * (0.8 + mids * 0.3);
+
+  // Plasmasphere — cold plasma inside the inner belt, hugging the planet.
+  let spEq = clamp(abs(r.x) / max(rp, 0.0001), 0.0, 1.0);
+  let lPix = rp / max(spEq * spEq, 0.0005);
+  let plasmasphere = smoothstep(0.1, 0.04, lPix) * smoothstep(PLANET_R * 1.2, PLANET_R * 2.1, rp);
+  color += vec3<f32>(0.15, 0.62, 0.72) * plasmasphere * 0.55 * planetMask;
+  // Ring current — a thin equatorial current just outside the surface, seen in cross-section.
+  let ringR = 0.072 + 0.008 * dipole_moment;
+  let ringCurrent = exp(-r.y * r.y * 1400.0) * exp(-abs(abs(r.x) - ringR) * 55.0);
+  color += vec3<f32>(1.0, 0.62, 0.22) * ringCurrent * 1.15 * planetMask;
   let mpause = magnetopause(r, time, dipole_moment, bass, substorm);
   color += (vec3<f32>(0.75, 0.6, 1.0) * mpause.x + vec3<f32>(0.4, 0.7, 1.0) * mpause.y) * 0.7;
 
@@ -384,12 +403,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let f_intensity = clamp(field_intensity * 0.5, 0.0, 1.0) * planetMask;
   let alpha = clamp(f_intensity * 0.55 + particle_density * 0.85 + aurora_oval.w * 0.6 + front * 0.3 + belts.w * 0.35 + (mpause.x + mpause.y) * 0.3 + xpoint * 0.4, 0.05, 1.0) * (0.45 + 0.55 * depth);
 
-  // ACES tone mapping; the same display RGBA goes to screen and to A (read back via C)
-  color = acesToneMap(min(color, vec3<f32>(HDR_CAP)) * (1.3 + mids * 0.3));
-  let finalColor = vec4<f32>(color, alpha);
+  // Overlays are tone-mapped on their own and screen-blended over the trail
+  // layer; the planet's night side covers both. A keeps only the trail layer.
+  let overlay = acesToneMap(min(color, vec3<f32>(HDR_CAP)) * gain);
+  var display = vec3<f32>(1.0) - (vec3<f32>(1.0) - trail) * (vec3<f32>(1.0) - overlay);
+  display = mix(nightSide + overlay, display, planetMask);
+  let finalColor = vec4<f32>(display, alpha);
 
   textureStore(writeTexture, pixel, finalColor);
-  textureStore(dataTextureA, pixel, finalColor);
+  textureStore(dataTextureA, pixel, vec4<f32>(trail * planetMask, alpha));
   let planetDepth = (1.0 - planetMask) * 0.9;
   textureStore(writeDepthTexture, pixel, vec4<f32>(clamp(max(f_intensity * 0.6 + particle_density * 0.4, planetDepth), 0.0, 1.0), 0.0, 0.0, 0.0));
 }

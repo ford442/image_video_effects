@@ -20,8 +20,14 @@ export interface OfflineFramesRequest {
   fps?: number;
   /** Frame indices to capture (every frame up to the largest is rendered). */
   frames: number[];
-  /** 'pattern' = a fixed procedural still uploaded as the image source. */
-  source?: 'pattern' | 'generative';
+  /**
+   * 'pattern' = a fixed procedural still uploaded as the image source (default);
+   * 'image' = the still at `imageUrl` (the thumbnail fixture: scripts/lib/thumbnailHarness.mjs);
+   * 'generative' = no input image.
+   */
+  source?: 'pattern' | 'image' | 'generative';
+  /** Same-origin URL of the still for `source: 'image'`. */
+  imageUrl?: string;
   params?: [number, number, number, number];
   mouse?: [number, number];
   audio?: [number, number, number];
@@ -95,6 +101,10 @@ export async function renderOfflineFrames(manager: RendererManager, req: Offline
     job.setSlotShader(0, req.shaderId);
     if (req.source === 'generative') {
       job.setInputSource('generative');
+    } else if (req.source === 'image') {
+      if (!req.imageUrl) throw new Error('source "image" needs an imageUrl');
+      job.setInputSource('image');
+      await job.loadImage(req.imageUrl);
     } else {
       job.setInputSource('image');
       await job.loadImage(patternDataUrl(size));

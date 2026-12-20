@@ -18,7 +18,7 @@ import {
   type CanvasConfigureOptIns,
 } from './webgpu/device';
 import { WebGPUResourcePool } from './webgpu/resources';
-import { OutputPresenter, type AttachOutputResult, type OutputCanvas, type OutputStatus } from './webgpu/outputs';
+import { OutputPresenter, type AttachOutputResult, type OutputCanvas, type OutputCaptureOptions, type OutputCaptureResult, type OutputStatus } from './webgpu/outputs';
 import { WebGPUPipelineModule, createComputeBindGroup, type ShaderPrecision } from './webgpu/pipeline';
 
 /** shader-f16 support, whether the half path is on, and what each opted-in shader compiled at. */
@@ -899,6 +899,15 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
 
   getOutputStatus(): OutputStatus[] {
     return this.outputs.status();
+  }
+
+  /**
+   * One output's warped picture, read back on demand (the output pass drawn once off-screen,
+   * never per frame). See OutputPresenter.capture.
+   */
+  async captureOutputFrame(id: string, options: OutputCaptureOptions = {}): Promise<OutputCaptureResult> {
+    if (!this.device || !this.initialized || !this.blitReadTex) return { ok: false, error: 'renderer is not initialized' };
+    return this.outputs.capture(id, this.blitReadTex, this.inputSource === 'generative', options);
   }
 
   afterFrameSubmitChores(): void {

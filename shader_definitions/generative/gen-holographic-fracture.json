@@ -3,7 +3,7 @@
   "name": "Holographic Fracture",
   "category": "generative",
   "url": "shaders/gen-holographic-fracture.wgsl",
-  "description": "Iridescent cracked planes with SDF fracture lines and thin-film holographic shards. Audio drives crack glow, mouse interaction spawns new radial cracks, and Wallner stress-wave hackle arcs with photoelastic isochromatic fringes ripple across stressed shards.",
+  "description": "Iridescent cracked planes with SDF fracture lines and thin-film holographic shards. Audio drives crack glow, mouse interaction spawns new radial cracks, and Wallner stress-wave hackle arcs with photoelastic isochromatic fringes ripple across stressed shards. Each crack origin stays mirror-smooth, and stationary arrest marks rib the fracture.",
   "features": [
     "generative",
     "sdf",

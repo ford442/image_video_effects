@@ -5,10 +5,12 @@
 //            temporal-symmetry-memory, audio-cymatic-frequency, depth-edge-glow
 //  Complexity: High
 //  Created: 2026-05-10
-//  Upgraded: 2026-10-25
+//  Upgraded: 2026-10-25, 2026-12-13
 //  Ideas: three-band wave interference replacing the single-sine cymatic fake;
 //         standing-wave sand speckle gathering at true zero-crossing nodes; antinode bellies; circular nodal rings;
-//         angular Chladni spokes; belly evacuation of nodal sand
+//         angular Chladni spokes; belly evacuation of nodal sand;
+//         Chladni plate figure (frequency selects the mode); film iridescence keyed to wave height
+//  Rescue 2026-12-13: swirl centre and click ripples took the pointer without the generative y flip
 //  A packing: A/C = final ACES display RGBA; exact temporal symmetry memory
 // ═══════════════════════════════════════════════════════════════════
 
@@ -103,7 +105,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let audio = bass * 0.05;
 
     let mX = mouseUv.x * 2.0 - 1.0;
-    let mY = mouseUv.y * 2.0 - 1.0;
+    // Generative input presents storage row 0 at the screen bottom; the pointer's y runs from the top.
+    let mY = (1.0 - mouseUv.y) * 2.0 - 1.0;
     let mouse = vec2<f32>(mX, mY);
 
     let mDist = length(uv - mouse);
@@ -113,6 +116,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let s = sin(swirlAngle);
     let c = cos(swirlAngle);
     let rotMat = mat2x2<f32>(c, -s, s, c);
+    let uvPlate = uv;   // the plate is rigid: it does not take the cursor swirl
     uv = rotMat * uv;
 
     let foldedUv = fold(uv, symmetryOrder);
@@ -129,7 +133,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = u.config.x - ripple.z;
         if (age >= 0.0 && age < 2.0) {
-            let delta = (uv01 - ripple.xy) * vec2<f32>(aspect, 1.0);
+            let delta = (uv01 - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(aspect, 1.0);
             let r = length(delta);
             clickNode += sin((r - age * 0.28) * 90.0) * exp(-r * 3.0 - age * 1.7);
         }
@@ -155,6 +159,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     d = d + sin(d * 10.0 - t * 3.0 + audio * 10.0 + treble * 2.0) * 0.02;
 
     let colorBase = getPalette(radius * 0.5 - t * 0.2 + audio);
+    // Idea 8 — film iridescence: the film's thickness is the summed wave, so on the antinode bellies
+    // the hue follows surface height: crests and troughs carry opposite hues.
+    let filmColor = getPalette(radius * 0.5 - t * 0.2 + audio + waveSum * 0.34);
 
     let distR = d - 0.01 * plasmaDensity * (1.0 + bass * 0.3);
     let distG = d;
@@ -169,7 +176,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // ── Idea: belly evacuation — grains slide off the antinodes onto the nodes ──
     let settledSand = sandSpeckle * (1.0 - belly * 0.85);
     col += vec3<f32>(0.95, 0.92, 0.85) * settledSand * (0.6 + treble * 0.5);
-    col += colorBase * belly * 0.4;
+    col += mix(colorBase, filmColor, 0.75) * belly * 0.4;
     // ── Idea: angular Chladni spokes — zeros of the fold's angular mode ──
     let spoke = 1.0 - smoothstep(0.0, 0.08, abs(cos(foldedAngle * symmetryOrder + t)));
     col += vec3<f32>(0.82, 0.90, 0.72) * spoke * (0.10 + nodeProximity * 0.45);
@@ -187,6 +194,27 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let relief = clamp(1.0 - abs(d) * 7.0, 0.0, 1.0);
     let edgeGlow = smoothstep(0.05, 0.0, abs(d)) * (0.65 + inputDepth * 0.25 + relief * 0.35);
     col += vec3<f32>(0.4, 0.7, 0.9) * edgeGlow * treble;
+
+    // Idea 7 — Chladni plate figure. A square plate's nodal lines are P = 0 with
+    // P = cos(n pi x) cos(m pi y) - cos(m pi x) cos(n pi y). Mirror-folding the sector keeps the
+    // figure seamless across sector boundaries. The frequency slider (and the mids) pick the mode, with a
+    // slow bounded wander so the plate retunes on its own; grains sit where |P| is small.
+    let plateRadius = length(uvPlate);
+    let plateAngle = atan2(uvPlate.y, uvPlate.x);
+    let mirrorAngle = abs(plateAngle - sector * floor((plateAngle + sector * 0.5) / sector));
+    let plateUv = vec2<f32>(cos(mirrorAngle), sin(mirrorAngle)) * plateRadius;
+    let plateN = clamp(cymaticFreq * 0.26 + 0.8 * sin(t * 0.4), 0.8, 9.0);
+    let plateM = plateN + 1.0;
+    let pnx = cos(plateN * 3.14159265 * plateUv.x);
+    let pny = cos(plateN * 3.14159265 * plateUv.y);
+    let pmx = cos(plateM * 3.14159265 * plateUv.x);
+    let pmy = cos(plateM * 3.14159265 * plateUv.y);
+    let plate = pnx * pmy - pmx * pny;
+    let plateEdge = abs(plate) / (0.6 * 3.14159265 * (plateN + plateM));
+    let plateWidth = 0.007 * (1.0 + bass * 0.8);
+    let plateLine = exp(-(plateEdge * plateEdge) / (plateWidth * plateWidth));
+    let plateEnv = 1.0 - smoothstep(0.85, 1.2, plateRadius);
+    col += mix(colorBase, vec3<f32>(1.0), 0.65) * plateLine * plateEnv * (0.2 + treble * 0.3);
 
     let luma = dot(col, vec3<f32>(0.299, 0.587, 0.114));
     let alpha = clamp(luma * 0.7 + 0.2 + bass * 0.05 + settledSand * 0.15 + spoke * 0.08, 0.0, 1.0);

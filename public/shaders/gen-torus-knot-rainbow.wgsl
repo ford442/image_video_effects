@@ -6,10 +6,12 @@
 //            fbm-domain-warp, psychedelic-halo, depth-output, aces-tone-map
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-10-19
+//  Upgraded: 2026-10-19, 2026-12-14
+//  Fixed: 2026-12-14 (carrier torus in the knot's own x-y plane; ribbon on a signed cross-tube coordinate)
 //  Ideas: Kelvin wave packets along the knot; braid-crossing flare bursts; magnetic flux tube core; plasma pinch instabilities;
 //         over/under crossing breaks (knot-diagram occlusion from the projected strand depth);
-//         Cauchy-dispersed flux core (§12.2F: n(λ)=A+B/λ² splits the core light into R/G/B bands across the tube)
+//         Cauchy-dispersed flux core (§12.2F: n(λ)=A+B/λ² splits the core light into R/G/B bands across the tube);
+//         carrier torus; helical ribbon edge
 //  A packing: ACES display RGBA in A (trails blended in display space; alpha = 0.85 field + knot coverage)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -186,7 +188,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let prev = textureLoad(dataTextureC, pixel, 0);
 
     // ── Parameter mapping ──────────────────────────────────────────
-    let spinSpeed = mix(0.05, 1.8, p1);
+    // Default Spin Speed 0.3 is mix(0.05, 1.8, 0.3) = 0.575. The slider offsets phase.
+    let spinRate = 0.575;
+    let spinPhase = (p1 - 0.3) * 1.4;
     let pWind = floor(mix(2.0, 7.0, p2));
     let qWind = floor(mix(3.0, 8.0, p3));
     let baseRad = mix(0.045, 0.012, p4);
@@ -199,7 +203,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // projected knot (radius ~0.25) covered ~18% of the frame and was squashed on
     // wide canvases. Frame the knot at ~75% of the short side; the Julia trap
     // keeps its original coordinate scale.
-    let rot = time * spinSpeed * 0.25 + mouse.x * TAU;
+    let rot = time * spinRate * 0.25 + spinPhase * 0.25 + mouse.x * TAU;
     let p2d = rot2(rot) * (uv * 0.68);
     let pJulia = rot2(rot) * (uv * 2.8);
 
@@ -210,7 +214,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // HEAD's range 3..5; with the dolly-zoom projection the knot stays inside
     // the frame over the full pointer range (a plain zoom overflowed at y≈0.2).
     let cam = 4.0 + (mouse.y - 0.5) * 2.0;
-    let tumble = time * spinSpeed * 0.08;
+    let tumble = time * spinRate * 0.08 + spinPhase * 0.08;
 
     // Organic domain warp for tube modulation and background
     let warp = domainWarp(uv * 3.0 + vec2<f32>(time * 0.07, -time * 0.05), 0.35, 3);
@@ -228,6 +232,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var frontT = 0.0;
     var frontD = 1e5;
     var frontR = baseRad;
+    var frontSide = 1.0;   // which side of the over-strand's centreline this pixel is on
     var nearZ = -1e5;
     let gapW = baseRad * 0.4 + 0.004;
     let invN = 1.0 / f32(SEGMENTS);
@@ -275,6 +280,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         frontT = select(frontT, f32(i) * invN, covers);
         frontD = select(frontD, dseg, covers);
         frontR = select(frontR, rad, covers);
+        let segDir = pb - pa;
+        let rel = p2d - pa;
+        frontSide = select(frontSide, select(-1.0, 1.0, segDir.x * rel.y - segDir.y * rel.x >= 0.0), covers);
         nearZ = select(nearZ, max(nearZ, zSeg), dseg < rad + gapW);
 
         // Layered halo for glow and depth
@@ -291,6 +299,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         pa = pb;
     }
 
+    // Carrier torus — the donut the knot winds around, drawn under the tube.
+    // The knot winds on a torus whose axis is z (torusKnotPoint), so its
+    // equator lies in the tumbled x-y plane. Cast this pixel's ray onto that
+    // plane (inverting project()) and read the in-plane radius: a glassy fill
+    // across the donut's width plus a fine core ring at R. (#1886 drew one
+    // ring in the x-z plane, which projected to a faint line hidden under
+    // the knot.)
+    let torusN = tumble3(vec3<f32>(0.0, 0.0, 1.0), tcs);
+    let projK = 4.0 / cam;                       // project(): pt.xy = p2d * (cam - z) * projK
+    let rayA = dot(torusN.xy, p2d) * projK;
+    let planeDen = rayA - torusN.z;
+    let planeOk = abs(planeDen) > 0.05;
+    let planeZ = rayA * cam / select(1.0, planeDen, planeOk);
+    let planeHit = planeOk && planeZ < cam - 0.5;   // in front of the camera
+    let planeP = vec3<f32>(p2d * (cam - planeZ) * projK, planeZ);
+    let rho = length(planeP);
+    let donut = select(0.0, exp(-pow((rho - R) / r, 2.0) * 2.5), planeHit);
+    let coreRing = select(0.0, exp(-pow((rho - R) / (r * 0.06), 2.0)), planeHit);
+
     // ── Fractal orbit trap in the halo field ───────────────────────
     let jCoord = pJulia * (2.0 + bass) + warp * 0.5;
     let jc = vec2<f32>(cos(time * 0.13) * 0.55, sin(time * 0.17) * 0.38) + (mouse - 0.5) * 0.4;
@@ -302,11 +329,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // flips between strands along the diagonal of every crossing).
     let ownT = select(bestT, frontT, covered);
     let ownD = select(bestD, frontD, covered);
-    let hue = fract(ownT + time * spinSpeed * 0.08 + treble * 0.12 + jTrap * 0.15);
+    let hue = fract(ownT + time * spinRate * 0.08 + spinPhase * 0.08 + treble * 0.12 + jTrap * 0.15);
     let sat = clamp(0.78 + mids * 0.2 + jTrap * 0.25, 0.0, 1.0);
     var knotCol = hsv2rgb(vec3<f32>(hue, sat, 1.0));
     // Idea 1: Kelvin wave packets propagating along the knot arc.
-    let kelvin = pow(0.5 + 0.5 * sin(ownT * TAU * 11.0 - time * (4.0 + bass * 3.2)), 4.0);
+    let kelvin = pow(0.5 + 0.5 * sin(ownT * TAU * 11.0 - time * 4.0 - bass * 1.6), 4.0);
     knotCol += vec3<f32>(0.35, 0.95, 1.0) * kelvin * (0.2 + mids * 0.25);
 
     let haloCol = psychedelicPalette(ownT * 3.0 + time * 0.06 + jTrap);
@@ -330,6 +357,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let coreK = 11.0 / max(frontR, 1e-3);
     let fluxCore = exp(-abs(vec3<f32>(ownD) - bandOff) * coreK) * (0.5 + bass) * 0.9;
     knotCol += fluxCore;
+    // Helical ribbon — one bright edge that twists with the knot's winding.
+    // It crosses from one side of the tube to the other, so it needs a signed
+    // cross-tube coordinate; on the unsigned distance it vanished half the time.
+    let ribbonPhase = sin(ownT * TAU * max(pWind, 1.0) * 2.0 - time * 0.6);
+    let crossTube = ownD * select(1.0, frontSide, covered);
+    let ribbon = exp(-abs(crossTube - frontR * 0.6 * ribbonPhase) * (14.0 / max(frontR, 1e-3)));
 
     // ── Domain-warped background ───────────────────────────────────
     let bgP = domainWarp(uv * 2.5 + vec2<f32>(time * 0.04, time * 0.03), 0.5, 4);
@@ -341,6 +374,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let gap = select(0.0, smoothstep(0.03, 0.12, nearZ - frontZ), covered);
     let knotCover = field * (1.0 - gap);
     var col = mix(bgCol * 0.25, knotCol, knotCover);
+    col += vec3<f32>(0.5, 0.6, 0.85) * (donut * 0.3 + coreRing * 0.7) * (1.0 - knotCover);
+    col += vec3<f32>(1.0, 0.96, 0.88) * ribbon * knotCover * 0.38;
     col = col + bgCol * 0.05 * (1.0 - bgMask);
     col = col + haloCol * halo * 0.03 * (1.0 - gap);
     // Idea 2: braid-crossing flare bursts from local segment crowding.

@@ -3,8 +3,9 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-18
-//  Ideas: iron-filing LIC along B; reconnection X-point; cyclotron gyration helices; magnetic-mirror pile-up; equatorial current sheet; polar cusp
+//  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14
+//  Fixed: 2026-12-14 (pointer and clicks in storage orientation; tearing islands kept inside the field-line shells)
+//  Ideas: iron-filing LIC along B; reconnection X-point; cyclotron gyration helices; magnetic-mirror pile-up; equatorial current sheet; polar cusp; tearing-mode islands; moment barb
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
@@ -179,7 +180,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let aspect = resolution.x / resolution.y;
     let p = (uv - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
     
-    let mousePos = (u.zoom_config.yz - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
+    // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
+    // bottom of the screen, so flip y into the same space as p.
+    let mouseUv = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let mousePos = (mouseUv - 0.5) * vec2<f32>(aspect, 1.0) * 2.0;
 
     // Calculate total field and render a compact analytic family of field
     // lines. This replaces the former 20x5 samples for every dipole.
@@ -229,13 +233,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Field lines dive in along the moment. A bright cap at small radius.
         let cuspAlign = abs(cos(polarAngle));
         let cusp = exp(-polarRadius * 16.0) * cuspAlign * cuspAlign * cuspAlign * cuspAlign * cuspAlign * cuspAlign;
-        let spectralFlow = 0.6 + 0.4 * sin(polarAngle * 9.0 - t * (4.0 + particleSpeed * 3.0) + fd);
+        // Default Particle Speed 0.7 is mix(0.2, 2.0, 0.7) = 1.46, so the old rate is 4 + 1.46 * 3 = 8.38.
+        let spectralFlow = 0.6 + 0.4 * sin(polarAngle * 9.0 - (t * 8.38 + (particleSpeed - 1.46) * 1.8) + fd);
         col += fieldCol * lineIntensity * (0.55 + spectralFlow * (0.45 + mids * 0.35)) +
                vec3<f32>(1.0) * lineCore * (0.22 + treble * 0.22);
         col = col * (1.0 - sheet * 0.55);
         col += vec3<f32>(0.16, 0.38, 0.62) * sheet * (0.25 + mids * 0.2);
         col += fieldCol * cusp * (0.55 + bass * 0.35);
-        lineEnergy = max(lineEnergy, max(lineIntensity, sheet * 0.4 + cusp));
+        // Tearing-mode islands — bright beads along the current sheet, inside the
+        // closed shells (the sheet itself runs to the frame edge; unbounded beads
+        // read as a dotted beam across the screen).
+        let islandZone = smoothstep(0.1, 0.18, polarRadius) * smoothstep(0.72, 0.42, polarRadius);
+        let island = sheet * islandZone * pow(0.5 + 0.5 * cos(polarRadius * 26.0 - fd * 1.7), 8.0);
+        col += vec3<f32>(0.86, 0.92, 1.0) * island * 0.55;
+        // Moment barb — a short needle showing which way this dipole points.
+        let barbD = sdSegment(p, dipolePos + moment * 0.034, dipolePos + moment * 0.08);
+        col += fieldCol * exp(-barbD * barbD * 16000.0) * 0.85;
+        lineEnergy = max(lineEnergy, max(lineIntensity, sheet * 0.4 + cusp + island));
         
         // Draw dipole itself
         let dipoleDist = length(p - dipolePos);
@@ -244,8 +258,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col = mix(col, fieldColor(1.0, isNorth), dipoleMask);
     }
 
-    // The cursor becomes a live auxiliary magnetic source. Top-down mouse Y
-    // maps directly into the same aspect-correct field space.
+    // The cursor becomes a live auxiliary magnetic source in the same
+    // aspect-correct field space (y flipped above).
     let mouseMoment = normalize(vec2<f32>(cos(t * 0.7), sin(t * 0.7)));
     let mouseStrength = fieldStrength * (0.28 + u.zoom_config.w * 0.72);
     let mouseField = dipoleField(p, mousePos, mouseMoment, mouseStrength);
@@ -267,7 +281,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let momentAngle = t * 0.2 + fd * 0.5;
         let moment = vec2<f32>(cos(momentAngle), sin(momentAngle));
         let radius = 0.16 + hash21(vec2<f32>(fi, 3.7)) * 0.58;
-        let phase = fract(t * particleSpeed * (0.16 + bass * 0.08) + fi * 0.117);
+        let phase = fract(t * 0.2336 + (particleSpeed - 1.46) * 0.2 + bass * 0.15 + fi * 0.117);
         let particlePos = particleOnFieldLine(phase, dipolePos, moment, radius);
         let flow = dipoleField(particlePos, dipolePos, moment, fieldStrength);
         let bMagP = length(flow);
@@ -279,13 +293,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Idea: cyclotron gyration. The charge circles B; the helix tightens where |B| is strong.
         let gyroR = 0.028 / (0.45 + bMagP);
         let perp = vec2<f32>(-flowDir.y, flowDir.x);
-        let omega = (3.0 + particleSpeed * 4.0) * (0.6 + bMagP);
+        let omega = 8.84 * (0.6 + bMagP);
         var helix = 0.0;
         var prevNode = particlePos;
         for (var s: i32 = 0; s < 4; s = s + 1) {
             let sp = fract(phase + (f32(s) - 1.5) * 0.018);
             let posS = particleOnFieldLine(sp, dipolePos, moment, radius);
-            let node = posS + perp * sin(sp * 48.0 + t * omega + fi) * gyroR;
+            let node = posS + perp * sin(sp * 48.0 + t * omega + (particleSpeed - 1.46) * 1.5 + fi) * gyroR;
             if (s > 0) {
                 let hd = sdSegment(p, prevNode, node);
                 helix = max(helix, exp(-hd * hd * 16000.0));
@@ -310,7 +324,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = t - ripple.z;
         if (age >= 0.0 && age < 1.5) {
-            let delta = (uv - ripple.xy) * vec2<f32>(aspect, 1.0) * 2.0;
+            let delta = (uv - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(aspect, 1.0) * 2.0;
             cmePulse = max(cmePulse, exp(-abs(length(delta) - age * 0.75) * 58.0) * exp(-age * 1.7));
         }
     }
@@ -349,7 +363,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let e1 = vec2<f32>(cos(sepAngle), sin(sepAngle));
     let e2 = vec2<f32>(-e1.y, e1.x);
     let armDist = min(abs(dot(delta, e1)), abs(dot(delta, e2)));
-    let reconnectRate = 0.55 + 0.45 * sin(t * (3.0 + particleSpeed * 2.0 + treble * 5.0));
+    let reconnectRate = 0.55 + 0.45 * sin(t * 5.92 + (particleSpeed - 1.46) * 1.4 + treble * 1.2);
     let xGate = isSaddle * clearOfCores * (0.35 + u.zoom_config.w * 0.9 + bass * 0.5) * reconnectRate;
     let xCore = exp(-deltaLen * deltaLen * 1400.0);
     let xArms = exp(-armDist * armDist * 26000.0) * exp(-deltaLen * 11.0);

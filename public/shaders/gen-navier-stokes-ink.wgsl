@@ -3,9 +3,13 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17
-//  Ideas: vorticity confinement (Fedkiw); negative-buoyancy Boussinesq ink; Marangoni skim from dense ink toward clear water; coffee-ring pigment rim
-//  A packing: raw sim state (vel.x px/frame, vel.y px/frame, ink density, coverage alpha) — C feeds back as velocity/dye; ACES display RGBA on writeTexture only
+//  Upgraded: 2026-10-17, 2026-12-14
+//  Ideas (2026-12-14, multipass): converged projection in a solid tank
+//         (12 Jacobi iterations a frame; sinking beads roll into mushroom
+//         plumes and pool along the floor); bass drip feeder; pressure caustics
+//  Ideas (earlier): vorticity confinement (Fedkiw); negative-buoyancy Boussinesq ink; Marangoni skim from dense ink toward clear water; coffee-ring pigment rim
+//  Graph: advect (…-advect) -> pressure (…-pressure, repeat 12) -> this pass
+//  A packing: raw sim state (vel.x px/frame, vel.y px/frame, ink density, pressure); ACES display RGBA on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -69,13 +73,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let resolution = u.config.zw;
   if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
   let time = u.config.x;
-  let uv = vec2<f32>(global_id.xy) / resolution;
+  let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
   let coord = vec2<i32>(global_id.xy);
   let maxC = vec2<i32>(i32(resolution.x) - 1, i32(resolution.y) - 1);
   let bass = clamp(plasmaBuffer[0].x, 0.0, 1.0);
   let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
   let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
-  let mouseUV = u.zoom_config.yz; // already normalized 0-1, y=0 top — used as-is
+  // Rescue: generative rows are y-up while the pointer is y-down, and the
+  // app parks an off-canvas pointer at (-1,-1), which swung the camera.
+  let onCanvas = all(u.zoom_config.yz >= vec2<f32>(0.0));
+  let mouseRaw = select(vec2<f32>(0.5), u.zoom_config.yz, onCanvas);
+  let mouseUV = vec2<f32>(mouseRaw.x, 1.0 - mouseRaw.y);
   let mouseDown = step(0.5, u.zoom_config.w);
   let aspect = resolution.x / resolution.y;
 
@@ -86,118 +94,39 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Smoothed-bass persistent state (slot 133, guarded). Fake extraBuffer
   // "FFT bins" [8]/[64] removed — real audio comes from plasmaBuffer only.
-  var bassS = bass;
-  if (arrayLength(&extraBuffer) > 138u) {
-    bassS = extraBuffer[133u];
-    if (global_id.x == 0u && global_id.y == 0u) {
-      extraBuffer[133u] = mix(bassS, bass, 0.12);
-    }
-  }
+  // Rescue: the "smoothed bass" lived in extraBuffer[133], which the engine
+  // rewrites every frame, so it never smoothed. Use the bass directly.
+  let bassS = bass;
 
-  let dt = 0.7;
-
+  // ── Projection: subtract the converged pressure gradient ──────────
   let c = loadC(coord, maxC);
-  let vel = c.rg;
-
-  // Semi-Lagrangian advection: back-trace in pixel space, bilinear exact loads
-  let backPos = vec2<f32>(coord) + vec2<f32>(0.5) - vel * dt;
-  let advected = bilinearC(backPos, maxC);
-  var newVel = advected.rg;
-  var newInk = advected.b;
-
-  let mouseForce = (mouseUV - uv) * mouseDown * 4.0;
-  newVel = newVel + mouseForce * dt;
-
   let vn = loadC(coord + vec2<i32>(0, 1), maxC);
   let vs = loadC(coord - vec2<i32>(0, 1), maxC);
   let ve = loadC(coord + vec2<i32>(1, 0), maxC);
   let vw = loadC(coord - vec2<i32>(1, 0), maxC);
-
-  let avgVel = (vn.rg + vs.rg + ve.rg + vw.rg) * 0.25;
-  newVel = mix(newVel, avgVel, 1.0 - viscosity);
-
-  let div = (ve.r - vw.r + vn.g - vs.g) * 0.5;
-  newVel.x = newVel.x - div * 0.5;
-  newVel.y = newVel.y - div * 0.5;
-
-  let source = exp(-length(uv - mouseUV) * length(uv - mouseUV) * 600.0) * mouseDown * injectionRate;
-  newInk = newInk + source * dt;
+  let gradP = vec2<f32>(ve.a - vw.a, vn.a - vs.a) * 0.5;
+  let newVel = c.rg - gradP;
+  let newInk = c.b;
+  textureStore(dataTextureA, coord, vec4<f32>(newVel, newInk, c.a * 0.99));
 
   let curl = (ve.g - vw.g) - (vn.r - vs.r);
   let vorticity = abs(curl) * vorticityScale;
-
-  // ── IDEA 1: vorticity confinement (Fedkiw, Stam & Jensen 2001) ──
-  // Numerical dissipation in semi-Lagrangian advection smears small eddies.
-  // Confinement measures where |omega| peaks (N = grad|omega| / |grad|omega||)
-  // and pushes fluid around those peaks: f = eps * (N x omega z-hat).
-  let dNE = loadC(coord + vec2<i32>(1, 1), maxC);
-  let dSE = loadC(coord + vec2<i32>(1, -1), maxC);
-  let dNW = loadC(coord + vec2<i32>(-1, 1), maxC);
-  let dSW = loadC(coord + vec2<i32>(-1, -1), maxC);
-  let e2 = loadC(coord + vec2<i32>(2, 0), maxC);
-  let w2 = loadC(coord - vec2<i32>(2, 0), maxC);
-  let n2 = loadC(coord + vec2<i32>(0, 2), maxC);
-  let s2 = loadC(coord - vec2<i32>(0, 2), maxC);
-  let curlE = (e2.g - c.g) - (dNE.r - dSE.r);
-  let curlW = (c.g - w2.g) - (dNW.r - dSW.r);
-  let curlN = (dNE.g - dNW.g) - (n2.r - c.r);
-  let curlS = (dSE.g - dSW.g) - (c.r - s2.r);
-  let omegaGrad = vec2<f32>(abs(curlE) - abs(curlW), abs(curlN) - abs(curlS)) * 0.5;
-  let Nw = omegaGrad / (length(omegaGrad) + 1e-5);
-  let confineEps = vorticityScale * 0.18 * (1.0 + bassS * 0.4);
-  newVel = newVel + vec2<f32>(Nw.y * curl, -Nw.x * curl) * confineEps * dt;
-
-  // ═══ Click ripples → per-pixel deformation wave + ink-drop impacts ═══
+  let inkGrad = vec2<f32>(ve.b - vw.b, vn.b - vs.b);
   var rippleWave = 0.0;
-  var dropInk = 0.0;
-  var dropPush = vec2<f32>(0.0);
   let rippleCount = min(u32(u.config.y), 50u);
   for (var r: u32 = 0u; r < rippleCount; r = r + 1u) {
     let rp = u.ripples[r];
     let age = time - rp.z;
     if (age > 0.0 && age < 4.0) {
-      let rd2 = length(uv - rp.xy);
+      let rd2 = length(uv - vec2<f32>(rp.x, 1.0 - rp.y));
       rippleWave += exp(-rd2 * 9.0) * sin(rd2 * 40.0 - age * 8.0) * exp(-age * 1.5);
-      // Drop impact: first 0.35 s deposits a dense ink bead and splashes
-      // momentum radially outward (in pixel units).
-      if (age < 0.35) {
-        let k = 1.0 - age / 0.35;
-        let dAsp = (uv - rp.xy) * vec2<f32>(aspect, 1.0);
-        let rr = dot(dAsp, dAsp);
-        dropInk += exp(-rr * 2500.0) * k * 0.6 * injectionRate;
-        let dPix = (uv - rp.xy) * resolution;
-        dropPush += dPix / (length(dPix) + 1e-3) * exp(-rr * 900.0) * k * 1.5;
-      }
     }
   }
   rippleWave = clamp(rippleWave, -0.8, 1.5);
-  newInk = newInk + dropInk * dt;
-  newVel = newVel + dropPush * dt;
-
-  // ── IDEA 2: negative-buoyancy Boussinesq ink ──
-  // Ink is denser than the ambient water: f_y = g * (rho_ink - rho_0), with
-  // the excess measured against the local mean so uniform layers stay put and
-  // only density contrasts fall — dropped beads sink and finger into plumes.
-  // Screen y grows downward (y=0 top), so sinking is +y.
-  let inkSat = 1.0 - exp(-newInk * 1.5);
-  let avgInkSat = 1.0 - exp(-(vn.b + vs.b + ve.b + vw.b) * 0.25 * 1.5);
-  let buoyG = 0.22 * (1.0 + mids * 0.3) * (0.6 + (1.0 - viscosity) * 1.2);
-  newVel.y = newVel.y + (inkSat - avgInkSat * 0.6) * buoyG * dt;
-
-  // Idea: Marangoni skim. Ink lowers surface tension, so the surface is
-  // pulled from dense ink toward clear water (force opposes grad ink).
-  let inkGrad = vec2<f32>(ve.b - vw.b, vn.b - vs.b);
-  let marangoni = 0.16 * (0.7 + treble * 0.5);
-  newVel = newVel - inkGrad * marangoni * dt;
-
-  newInk = newInk * (0.992 - dispersion * 0.02);
-  // Stability bound on the carried velocity (px/frame)
-  let vLen = length(newVel);
-  newVel = newVel * min(1.0, 24.0 / max(vLen, 1e-5));
 
   // ═══ 3D extrusion — SDF vortex tubes + tessellated ink-drop corona ═══
-  // Mouse orbit camera (zoom_config.yz used directly, no flip)
-  let camRot = rotY((u.zoom_config.y - 0.5) * PI * 1.5) * rotX((u.zoom_config.z - 0.5) * PI * 0.7);
+  // Mouse orbit camera (an off-canvas pointer now rests at the centre)
+  let camRot = rotY((mouseRaw.x - 0.5) * PI * 1.5) * rotX((mouseRaw.y - 0.5) * PI * 0.7);
   let ndc = (uv - 0.5) * vec2<f32>(aspect, 1.0);
   let ro = camRot * vec3<f32>(0.0, 0.0, 2.4);
   let rd = camRot * normalize(vec3<f32>(ndc, -1.6));
@@ -256,6 +185,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let eddyColor = vec3<f32>(0.3, 0.5, 1.0);
 
   var col = mix(deepInk, inkColor, newInk * 3.0);
+  // ── Idea: pressure caustics ──
+  // Light through the tank bends where the pressure field (a proxy for
+  // the free surface) curves; its Laplacian focuses and spreads it into
+  // bright and dark caustic veins in the clear water.
+  let lapP = vn.a + vs.a + ve.a + vw.a - 4.0 * c.a;
+  let inner = vec2<f32>(coord) - vec2<f32>(1.5);
+  let wallMask = select(0.0, 1.0, all(inner >= vec2<f32>(0.0)) && all(vec2<f32>(coord) < resolution - vec2<f32>(2.0)));
+  let caustic = clamp(-lapP * 1.5, -0.6, 1.0) * (1.0 - clamp(newInk * 2.0, 0.0, 1.0)) * wallMask;
+  col = col + vec3<f32>(0.25, 0.45, 0.6) * caustic * (0.35 + treble * 0.3);
   col = col + eddyColor * vorticity * newInk * 2.0;
   col = col + vec3<f32>(0.6, 0.7, 1.0) * vorticity * vorticity * 0.3;
 
@@ -285,7 +223,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   var outCol = acesToneMapping(huePreserveClamp(col * 1.5, 2.0));
   outCol += (ign(vec2<f32>(coord)) - 0.5) / 255.0;
 
-  let inputColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  // ── Idea: backlit tank ──
+  // With no source bound the tank used to be black, and dark ink on black
+  // is invisible. A cool lightbox behind the glass shows the ink as ink;
+  // the pressure caustics and a meniscus band ride on the light.
+  var hasSrc = 0.0;
+  for (var k: i32 = 0; k < 5; k = k + 1) {
+    let pu = vec2<f32>(0.15 + 0.175 * f32(k), 0.3 + 0.1 * f32(k % 3));
+    hasSrc += dot(textureSampleLevel(readTexture, u_sampler, pu, 0.0).rgb, vec3<f32>(1.0));
+  }
+  let lightbox = mix(vec3<f32>(0.42, 0.55, 0.62), vec3<f32>(0.78, 0.86, 0.9), uv.y)
+    * (1.0 - 0.35 * dot(uv - 0.5, uv - 0.5))
+    + vec3<f32>(0.35, 0.45, 0.5) * caustic * 0.35
+    + vec3<f32>(0.5, 0.55, 0.6) * smoothstep(0.965, 0.99, uv.y) * smoothstep(1.0, 0.99, uv.y);
+  let srcColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
+  let inputColor = select(vec4<f32>(lightbox, 1.0), srcColor, hasSrc > 0.02);
   let inputDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let depth = mix(0.3, 1.0, inputDepth);
 
@@ -300,6 +252,4 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, coord, vec4<f32>(finalColor, finalAlpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  // Sim state carried to next frame via C (documented A packing)
-  textureStore(dataTextureA, coord, vec4<f32>(newVel.x, newVel.y, newInk, alpha));
 }

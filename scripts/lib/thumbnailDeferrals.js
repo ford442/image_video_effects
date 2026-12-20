@@ -11,6 +11,24 @@ const DEFERRALS_PATH = path.join(ROOT, 'reports', 'thumbnail_deferrals.json');
 const RATCHET_PATH = path.join(ROOT, 'reports', 'thumbnail_deferral_ratchet.json');
 
 const REASONS = ['gpu-capture-pending', 'audio-only', 'interactive-no-still', 'known-magenta', 'other'];
+
+/**
+ * `failure_note` is the captured failure behind a deferral: `{ category, message, adapter, timestamp }`.
+ * `category` is the generator's failure reason (generate-shader-thumbnails.js classifyFailure and the
+ * pixel gate) or one of the host-level ones: `no-gpu` (the capture host had no GPU, the usual reason
+ * a PR defers) and `software-adapter` (SwiftShader / llvmpipe cannot render it).
+ */
+const FAILURE_CATEGORIES = [
+  'no-gpu', 'software-adapter', 'gpu_unavailable', 'device_lost',
+  'black_frame', 'magenta_frame', 'error_frame', 'flat_frame', 'transparent_frame',
+  'compile', 'pipeline', 'load_failed', 'no_wgsl', 'capture_failed', 'timeout', 'nondeterministic',
+  'other', 'unknown',
+];
+/**
+ * Deferrals first added on or after this day (and every id that is new against the base ref) need a
+ * structured failure_note. Older rows keep the free-text note they were written with.
+ */
+const FAILURE_NOTE_REQUIRED_FROM = '2026-12-14';
 const PERMANENT_REASONS = new Set(['audio-only', 'interactive-no-still']);
 const MAX_DEFERRAL_DAYS = 30;
 const MAX_RENEWALS_WITHOUT_NOTE = 1;
@@ -30,6 +48,46 @@ function today(env = process.env) {
   if (override === undefined || override === '') return new Date().toISOString().split('T')[0];
   if (!isoDate(override)) throw new Error(`THUMBS_DEFERRALS_NOW must be YYYY-MM-DD, got "${override}"`);
   return override;
+}
+
+const isoTimestamp = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value));
+
+/** A well-formed failure_note, ready to write. Throws on an unknown category or an empty message. */
+function makeFailureNote({ category, message, adapter = 'none', now = new Date().toISOString() }) {
+  const note = { category, message: String(message ?? '').trim(), adapter: String(adapter ?? '').trim(), timestamp: now };
+  const errors = validateFailureNote(note);
+  if (errors.length) throw new Error(`invalid failure_note: ${errors.join('; ')}`);
+  return note;
+}
+
+/** Problems with a structured failure_note; [] when it is well formed. */
+function validateFailureNote(note) {
+  if (!note || typeof note !== 'object' || Array.isArray(note)) {
+    return ['failure_note must be { category, message, adapter, timestamp }'];
+  }
+  const errors = [];
+  if (!FAILURE_CATEGORIES.includes(note.category)) {
+    errors.push(`failure_note.category "${note.category}" not in [${FAILURE_CATEGORIES.join(', ')}]`);
+  }
+  if (typeof note.message !== 'string' || !note.message.trim()) errors.push('failure_note.message is empty');
+  if (typeof note.adapter !== 'string' || !note.adapter.trim()) errors.push('failure_note.adapter is empty (use "none" when no adapter was available)');
+  if (!isoTimestamp(note.timestamp)) errors.push('failure_note.timestamp must be an ISO-8601 date-time');
+  return errors;
+}
+
+/** The note's text: the message of a structured note, the string of a legacy one, '' when absent. */
+function failureNoteText(note) {
+  if (typeof note === 'string') return note;
+  return note && typeof note === 'object' && typeof note.message === 'string' ? note.message : '';
+}
+
+/**
+ * True when the row must carry a structured failure_note: it is new against the base ref or, with no base
+ * to compare with, it was first deferred on or after FAILURE_NOTE_REQUIRED_FROM. A renewal is not new.
+ */
+function requiresFailureNote(entry, baseIds = null) {
+  if (baseIds) return !baseIds.has(entry.id);
+  return !Number(entry.renewals || 0) && typeof entry.deferred_at === 'string' && entry.deferred_at >= FAILURE_NOTE_REQUIRED_FROM;
 }
 
 function loadDeferralFile(file = DEFERRALS_PATH) {
@@ -72,6 +130,7 @@ function checkDeferrals(entries, { now = today(), ratchet = loadRatchet(), expir
   if (!EXPIRY_MODES.includes(expiryMode)) throw new Error(`expiryMode must be one of [${EXPIRY_MODES.join(', ')}], got "${expiryMode}"`);
   const enforce = expiryMode === 'enforce';
   const baseExpiry = baseEntries ? new Map(baseEntries.map(e => [e.id, e.expires || e.until])) : null;
+  const baseIds = baseEntries ? new Set(baseEntries.map(e => e.id)) : null;
   const errors = [];
   const warnings = [];
   const expiringSoon = [];
@@ -94,6 +153,12 @@ function checkDeferrals(entries, { now = today(), ratchet = loadRatchet(), expir
     }
     if (e.reason === 'gpu-capture-pending') pending++;
 
+    if (e.failure_note !== undefined && typeof e.failure_note !== 'string') {
+      for (const problem of validateFailureNote(e.failure_note)) errors.push(`${id}: ${problem}`);
+    } else if (requiresFailureNote(e, baseIds) && typeof e.failure_note !== 'object') {
+      errors.push(`${id}: a new deferral needs a failure_note { category, message, adapter, timestamp } (defer-thumbnail.js add --note=… )`);
+    }
+
     if (!isoDate(e.deferred_at) || !isoDate(expires)) {
       errors.push(`${id}: deferred_at and expires must be YYYY-MM-DD`);
       continue;
@@ -114,7 +179,7 @@ function checkDeferrals(entries, { now = today(), ratchet = loadRatchet(), expir
       errors.push(`${id}: expires ${expires} is more than ${MAX_DEFERRAL_DAYS} days after deferred_at ${e.deferred_at}`);
     }
     const renewals = Number(e.renewals || 0);
-    if (renewals > MAX_RENEWALS_WITHOUT_NOTE && !String(e.failure_note || '').trim()) {
+    if (renewals > MAX_RENEWALS_WITHOUT_NOTE && !failureNoteText(e.failure_note).trim()) {
       errors.push(`${id}: renewed ${renewals}x without a failure_note describing the captured failure`);
     }
   }
@@ -138,7 +203,7 @@ function validateDeferrals(entries, opts) {
 }
 
 module.exports = {
-  REASONS, PERMANENT_REASONS, MAX_DEFERRAL_DAYS, MAX_RENEWALS_WITHOUT_NOTE, EXPIRY_WARNING_DAYS, EXPIRY_MODES,
+  REASONS, FAILURE_CATEGORIES, FAILURE_NOTE_REQUIRED_FROM, PERMANENT_REASONS, MAX_DEFERRAL_DAYS, MAX_RENEWALS_WITHOUT_NOTE, EXPIRY_WARNING_DAYS, EXPIRY_MODES,
   DEFERRALS_PATH, RATCHET_PATH,
-  today, isoDate, daysBetween, loadDeferralFile, loadRatchet, loadBaseDeferrals, checkDeferrals, validateDeferrals,
+  today, isoDate, isoTimestamp, daysBetween, makeFailureNote, validateFailureNote, failureNoteText, requiresFailureNote, loadDeferralFile, loadRatchet, loadBaseDeferrals, checkDeferrals, validateDeferrals,
 };

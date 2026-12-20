@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
-//  Upgraded: 2026-11-01
-//  Ideas: parent star then four-way fork at splitDelay; split-instant X flash; parent comet sheath; split stagger; broken core; axis ghost
+//  Upgraded: 2026-11-01, 2026-12-14
+//  Ideas: parent star then four-way fork at splitDelay; split-instant X flash; parent comet sheath; split stagger; broken core; axis ghost; pistil at the fork; charcoal stem behind each parent star
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -107,6 +107,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let cometTail = parentPos - armDir * min(parentAge, 0.22) * 0.42 * energy;
         col += armColor(af, hueShift)*hexBokeh(uv, mix(cometTail, parentPos, 0.35), 0.006, fade*energy*0.65*broken);
         col += armColor(af, hueShift)*hexBokeh(uv, mix(cometTail, parentPos, 0.7), 0.007, fade*energy*0.9*broken);
+        // ── Charcoal stem: what the parent leaves once it goes dark.
+        let stem = parentPos - armDir * 0.045 * energy;
+        col += vec3<f32>(0.28, 0.16, 0.08) * hexBokeh(uv, stem, 0.006, fade * energy * 0.4 * (1.0 - broken));
         // ── Idea 2: axis ghost — the cross stays as a thin line after the fork
         let axisPerp = abs(dot(uv - center, vec2<f32>(-armDir.y, armDir.x)));
         let axisAlong = dot(uv - center, armDir);
@@ -135,6 +138,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let sp = sparkPos(fork, vec2<f32>(cos(subAng),sin(subAng))*spd, armAge, GRAVITY);
             col += armColor(af, hueShift+js*0.2)*hexBokeh(uv, sp, 0.005+js*0.003, fade*energy*(0.85+treble*0.4));
           }
+        }
+      }
+      // ── Pistil: a tight, slower burst of a second colour at the heart of the cross.
+      let pistilAge = max(0.0, bAge - splitBase);
+      if (pistilAge > 0.0) {
+        for (var p = 0; p < 8; p = p + 1) {
+          let ps = hash1(si * 19.0 + f32(p) * 3.1);
+          let pang = ps * TAU;
+          let pistil = sparkPos(center, vec2<f32>(cos(pang), sin(pang)) * 0.14 * energy, pistilAge, GRAVITY * 0.35);
+          col += vec3<f32>(1.0, 0.42, 0.72) * hexBokeh(uv, pistil, 0.0045, fade * energy * 0.5);
         }
       }
     }

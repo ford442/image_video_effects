@@ -11,10 +11,20 @@
  * main bundle eagerly: the stage panel loads it on first open.
  */
 
-import type { AttachOutputResult, OutputCanvas, OutputStatus } from '../renderer/webgpu/outputs';
+import type { AttachOutputResult, OutputCanvas, OutputCaptureOptions, OutputCaptureResult, OutputStatus } from '../renderer/webgpu/outputs';
 import { applyCalibrationKey } from './calibrationKeys';
 import { CalibrationStore } from './calibrationStore';
-import { defaultOutputConfig, sanitizeOutputConfig, type OutputConfig } from './outputConfig';
+import { sanitizeOutputConfig, type OutputConfig } from './outputConfig';
+import {
+  defaultOutputEntry,
+  entryToConfig,
+  matchDisplay,
+  withConfig,
+  type OutputDisplayHint,
+  type OutputLayoutEntry,
+} from './outputLayout';
+import { getFramePacer, type PacingStatus } from './framePacer';
+import { getOutputLayoutStore, OutputLayoutStore, resetOutputLayoutStoreForTests } from './outputLayoutStore';
 import {
   isValidOutputId,
   parseStageToControl,
@@ -31,6 +41,16 @@ export interface StageOutputBackend {
   setOutputConfig(id: string, config: unknown): void;
   setOutputSize(id: string, width: number, height: number): void;
   getOutputStatus(): OutputStatus[];
+  /**
+   * Pacing master (framePacer.ts). The render-worker backend implements these (the frame loop
+   * lives in the worker); a backend without them runs the frame loop in this window's thread,
+   * where the controller talks to the thread's own pacer.
+   */
+  setPacingMaster?(id: string | null): void;
+  paceTick?(id: string): void;
+  getPacingStatus?(): PacingStatus | null;
+  /** Read one output's warped picture back (on demand; both backends implement it). */
+  captureOutputFrame?(id: string, options?: OutputCaptureOptions): Promise<OutputCaptureResult>;
 }
 
 export type StageState = 'opening' | 'attaching' | 'live' | 'failed' | 'closed';
@@ -46,6 +66,12 @@ export interface StageInfo {
   selected: number;
   /** Where the window was placed ('' when the Window Management API was not used). */
   screenLabel: string;
+  /** Operator-facing name (project file `outputs[].name`). */
+  name: string;
+  /** The show brings this output up on "reopen". */
+  enabled: boolean;
+  /** Opt-in: this stage's requestAnimationFrame paces the renderer (at most one output). */
+  pacingMaster: boolean;
 }
 
 /** Minimal Window Management API surface (Chromium; permission-gated). */
@@ -99,6 +125,8 @@ export function windowFeatures(screen: ScreenPlacement | null): string {
 interface StageEntry {
   info: StageInfo;
   win: Window | null;
+  /** Whether the stage window was last told to post ticks. */
+  pacingSent: boolean;
   /** Serial of the canvas that is attached (late canvases from an older request are ignored). */
   attachedSerial: number;
 }
@@ -106,7 +134,13 @@ interface StageEntry {
 export interface StageControllerDeps {
   win: Window;
   getBackend(): StageOutputBackend | null;
+  /** Named calibrations (and, unless `layout` is given, the layout cache). */
   store?: CalibrationStore;
+  /**
+   * The session layout (project `outputs[]`). Default: the shared store the project
+   * export / import uses; with an explicit `store` and no `layout`, one cached in that store.
+   */
+  layout?: OutputLayoutStore;
   /** How often to check for stage windows closed without a `bye` (ms). */
   pollMs?: number;
 }
@@ -117,13 +151,158 @@ export class StageController {
   private readonly stages = new Map<string, StageEntry>();
   private readonly listeners = new Set<Listener>();
   private readonly store: CalibrationStore;
+  private readonly layout: OutputLayoutStore;
+  private readonly unsubscribeLayout: () => void;
   private readonly poll: ReturnType<typeof setInterval>;
   private nextIndex = 1;
 
   constructor(private readonly deps: StageControllerDeps) {
     this.store = deps.store ?? new CalibrationStore();
+    this.layout = deps.layout ?? (deps.store ? new OutputLayoutStore(deps.store) : getOutputLayoutStore());
+    this.unsubscribeLayout = this.layout.subscribe((entries, source) => {
+      if (source === 'project') this.adoptProjectLayout(entries);
+    });
     deps.win.addEventListener('message', this.onMessage);
     this.poll = setInterval(() => this.reapClosed(), deps.pollMs ?? 1000);
+  }
+
+  /** Saved outputs that have no open window (from the project file or the cache). */
+  savedOutputs(): OutputLayoutEntry[] {
+    return this.layout.snapshot().filter((e) => {
+      const s = this.stages.get(e.id);
+      return !s || s.info.state === 'closed';
+    });
+  }
+
+  /**
+   * Bring the saved outputs back: every one that is `enabled` (or all when `all`), each placed
+   * on its saved display when the Window Management list has it. A display that is not found
+   * degrades that one output to the default window and says so; it never stops the others.
+   * Needs a user gesture (popups). Returns what opened and what to tell the operator.
+   */
+  reopenSaved(options: { screens?: readonly ScreenPlacement[] | null; all?: boolean } = {}): { opened: string[]; warnings: string[] } {
+    const opened: string[] = [];
+    const warnings: string[] = [];
+    for (const entry of this.savedOutputs()) {
+      if (!options.all && !entry.enabled) continue;
+      let screen: ScreenPlacement | null = null;
+      if (entry.display) {
+        screen = matchDisplay(entry.display, options.screens ?? null);
+        if (!screen) {
+          warnings.push(
+            options.screens
+              ? `Display "${entry.display.label || `${entry.display.width}×${entry.display.height}`}" for "${entry.name}" was not found; opened on the default window.`
+              : `"${entry.name}" was saved on a specific display but display placement is unavailable here; drag it to the right screen.`,
+          );
+        }
+      }
+      const id = this.open({ id: entry.id, screen });
+      if (id) opened.push(id);
+      else warnings.push(`The browser blocked the window for "${entry.name}" — allow popups for this site.`);
+    }
+    return { opened, warnings };
+  }
+
+  rename(id: string, name: string): void {
+    const clean = name.trim().slice(0, 64);
+    const entry = this.stages.get(id);
+    if (!entry || !clean) return;
+    entry.info.name = clean;
+    this.layout.update(id, (e) => ({ ...e, name: clean }));
+    this.emit();
+  }
+
+  /** A project was loaded: its layout won. Live windows take the file's calibration. */
+  private adoptProjectLayout(entries: OutputLayoutEntry[]): void {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const orphans: OutputLayoutEntry[] = [];
+    for (const stage of this.stages.values()) {
+      if (stage.info.state === 'closed') continue;
+      const saved = byId.get(stage.info.id);
+      if (!saved) {
+        // A window that is open is part of the show whether or not the file knew it.
+        orphans.push({ ...this.entryOf(stage), pacingMaster: stage.info.pacingMaster && !entries.some((e) => e.pacingMaster) });
+        continue;
+      }
+      stage.info.name = saved.name;
+      stage.info.enabled = saved.enabled;
+      stage.info.pacingMaster = saved.pacingMaster;
+      stage.info.config = entryToConfig(saved);
+      if (stage.info.state === 'live') this.deps.getBackend()?.setOutputConfig(stage.info.id, stage.info.config);
+    }
+    for (const orphan of orphans) this.layout.upsert(orphan);
+    this.syncPacingFlags();
+    this.applyPacing();
+    this.emit();
+  }
+
+  /**
+   * Make `id` the pacing master — or stop it being one. Opt-in: the main canvas loop stays the
+   * default, and it takes the loop back by itself if this stage closes or stops ticking for
+   * more than 500 ms (framePacer.ts). One master at a time: choosing one clears the others.
+   */
+  setPacingMaster(id: string, on: boolean): void {
+    if (!this.stages.has(id)) return;
+    if (!this.layout.update(id, (e) => ({ ...e, pacingMaster: on }))) return;
+    this.syncPacingFlags();
+    this.applyPacing();
+    this.emit();
+  }
+
+  /**
+   * One output's warped picture as RGBA pixels, read back on demand from the renderer that
+   * draws it (screenshots, warp checks). Never on the frame path.
+   */
+  async captureOutput(id: string, options: OutputCaptureOptions = {}): Promise<OutputCaptureResult> {
+    const entry = this.stages.get(id);
+    if (!entry || entry.info.state !== 'live') return { ok: false, error: `output "${id}" is not live` };
+    const backend = this.deps.getBackend();
+    if (!backend?.captureOutputFrame) return { ok: false, error: 'this renderer cannot capture an output' };
+    return backend.captureOutputFrame(id, options);
+  }
+
+  /** Who paces the frame loop right now, as the thread that runs it reports it. */
+  pacingStatus(): PacingStatus | null {
+    const backend = this.deps.getBackend();
+    if (!backend) return null;
+    return backend.setPacingMaster ? (backend.getPacingStatus?.() ?? null) : getFramePacer().status();
+  }
+
+  private syncPacingFlags(): void {
+    for (const stage of this.stages.values()) stage.info.pacingMaster = this.layout.get(stage.info.id)?.pacingMaster ?? false;
+  }
+
+  /**
+   * Tell the frame loop's thread who the master is (the live stage that opted in, or nobody) and
+   * tell each stage window whether to post ticks. Re-sent after every attach: a recovered worker
+   * is a new thread with a fresh pacer.
+   */
+  private applyPacing(): void {
+    const master = [...this.stages.values()].find((s) => s.info.pacingMaster && s.info.state === 'live') ?? null;
+    const backend = this.deps.getBackend();
+    if (backend) {
+      if (backend.setPacingMaster) backend.setPacingMaster(master?.info.id ?? null);
+      else getFramePacer().setMaster(master?.info.id ?? null);
+    }
+    for (const stage of this.stages.values()) {
+      const want = stage === master;
+      if (stage.pacingSent === want || !stage.win || stage.win.closed) continue;
+      stage.pacingSent = want;
+      this.send(stage, { px: STAGE_TAG, type: 'pacing', outputId: stage.info.id, enabled: want });
+    }
+  }
+
+  private relayTick(entry: StageEntry): void {
+    if (!entry.info.pacingMaster || entry.info.state !== 'live') return;
+    const backend = this.deps.getBackend();
+    if (!backend) return;
+    if (backend.paceTick) backend.paceTick(entry.info.id);
+    else getFramePacer().tick(entry.info.id);
+  }
+
+  private entryOf(stage: StageEntry): OutputLayoutEntry {
+    const saved = this.layout.get(stage.info.id) ?? defaultOutputEntry(stage.info.id);
+    return { ...withConfig(saved, stage.info.config), name: stage.info.name, enabled: stage.info.enabled };
   }
 
   get calibrations(): CalibrationStore {
@@ -164,9 +343,17 @@ export class StageController {
     const screen = options.screen ?? null;
     const url = stageUrl(id, this.deps.win.location.href);
     const win = this.deps.win.open(url, `pixelocity-stage-${id}`, windowFeatures(screen));
-    const config = this.store.loadLayout(id) ?? defaultOutputConfig();
+    // The saved layout (project file, else the localStorage cache) is the starting point; a
+    // calibration pattern or outline never comes back by itself.
+    const saved = this.layout.get(id) ?? defaultOutputEntry(id);
+    const config = entryToConfig(saved);
+    const display: OutputDisplayHint | undefined = screen
+      ? { label: screen.label, left: screen.left, top: screen.top, width: screen.width, height: screen.height }
+      : saved.display;
+    this.layout.upsert({ ...saved, enabled: true, ...(display ? { display } : {}) });
     const entry: StageEntry = {
       win,
+      pacingSent: false,
       attachedSerial: 0,
       info: {
         id,
@@ -176,6 +363,9 @@ export class StageController {
         config,
         selected: 0,
         screenLabel: screen?.label ?? '',
+        name: saved.name,
+        enabled: true,
+        pacingMaster: saved.pacingMaster,
         ...(win ? {} : { error: 'The browser blocked the stage popup — allow popups for this site.' }),
       },
     };
@@ -184,7 +374,15 @@ export class StageController {
     return win ? id : null;
   }
 
+  /** The operator closes a stage: it is parked in the layout (not brought back by "reopen"). */
   close(id: string): void {
+    this.layout.update(id, (e) => ({ ...e, enabled: false }));
+    const entry = this.stages.get(id);
+    if (entry) entry.info.enabled = false;
+    this.closeWindow(id);
+  }
+
+  private closeWindow(id: string): void {
     const entry = this.stages.get(id);
     if (!entry) return;
     this.send(entry, { px: STAGE_TAG, type: 'close', outputId: id });
@@ -214,7 +412,8 @@ export class StageController {
     const entry = this.stages.get(id);
     if (!entry) return;
     entry.info.config = sanitizeOutputConfig(config);
-    this.store.saveLayout(id, entry.info.config);
+    // Layout = corners + colour (the project file); the pattern and outline stay in the session.
+    this.layout.update(id, (e) => withConfig(e, entry.info.config));
     if (entry.info.state === 'live') this.deps.getBackend()?.setOutputConfig(id, entry.info.config);
     this.emit();
   }
@@ -259,13 +458,20 @@ export class StageController {
       delete entry.info.error;
       this.send(entry, { px: STAGE_TAG, type: 'request-canvas', outputId: entry.info.id });
     }
+    // Nothing is live until the new backend has its canvas: the loop is the main canvas's meanwhile.
+    this.applyPacing();
     this.emit();
   }
 
   dispose(): void {
     clearInterval(this.poll);
+    this.unsubscribeLayout();
     this.deps.win.removeEventListener('message', this.onMessage);
-    for (const id of [...this.stages.keys()]) this.close(id);
+    const backend = this.deps.getBackend();
+    if (backend?.setPacingMaster) backend.setPacingMaster(null);
+    else if (backend) getFramePacer().setMaster(null);
+    // Disposing is not the operator parking the outputs: their `enabled` flags stay as they were.
+    for (const id of [...this.stages.keys()]) this.closeWindow(id);
     this.listeners.clear();
   }
 
@@ -285,6 +491,7 @@ export class StageController {
     const id = entry.info.id;
     switch (msg.type) {
       case 'hello':
+        entry.pacingSent = false; // a (re)loaded stage page has no ticker
         entry.info.state = 'attaching';
         this.emit();
         this.send(entry, { px: STAGE_TAG, type: 'request-canvas', outputId: id });
@@ -314,6 +521,7 @@ export class StageController {
         entry.attachedSerial = msg.serial;
         entry.info.state = 'live';
         delete entry.info.error;
+        this.applyPacing();
         this.emit();
         return;
       }
@@ -322,6 +530,9 @@ export class StageController {
         entry.info.height = msg.height;
         if (entry.info.state === 'live') this.deps.getBackend()?.setOutputSize(id, msg.width, msg.height);
         this.emit();
+        return;
+      case 'tick':
+        this.relayTick(entry);
         return;
       case 'key':
         this.handleKey(id, msg.key, { shift: msg.shift, alt: msg.alt });
@@ -343,7 +554,14 @@ export class StageController {
     const wasAttached = entry.info.state === 'live' || entry.info.state === 'attaching';
     entry.info.state = 'closed';
     entry.win = null;
-    if (wasAttached) this.deps.getBackend()?.detachOutput(entry.info.id);
+    if (wasAttached) {
+      const backend = this.deps.getBackend();
+      // The render worker releases a detached master itself; a page renderer shares this thread's pacer.
+      if (backend && !backend.setPacingMaster) getFramePacer().release(entry.info.id);
+      backend?.detachOutput(entry.info.id);
+    }
+    entry.pacingSent = false;
+    this.applyPacing();
     this.emit();
   }
 
@@ -389,4 +607,5 @@ export function getStageController(deps: () => StageControllerDeps): StageContro
 export function resetStageControllerForTests(): void {
   singleton?.dispose();
   singleton = null;
+  resetOutputLayoutStoreForTests();
 }

@@ -2,7 +2,10 @@
  * calibrationStore.ts — persisted output layout and named calibrations.
  *
  *  - layout: the last config of every output id, restored when a stage with that
- *    id is opened again (so a corner pin survives a reload).
+ *    id is opened again (so a corner pin survives a reload). Since schema v5 this is a
+ *    convenience cache: the project file (`outputs[]`) is the source of truth and wins
+ *    when one is loaded (outputLayoutStore.ts). The record per id is an OutputConfig plus
+ *    the layout extras (name, enabled, pacingMaster, display); older builds ignore the extras.
  *  - calibrations: named snapshots ("Club wall", "Left projector") to load into
  *    any output.
  *
@@ -11,6 +14,7 @@
  */
 
 import { sanitizeOutputConfig, type OutputConfig } from './outputConfig';
+import { MAX_OUTPUT_ENTRIES, sanitizeOutputEntry, type OutputLayoutEntry } from './outputLayout';
 
 export const LAYOUT_KEY = 'pixelocity.stageOutputs.v1';
 export const CALIBRATIONS_KEY = 'pixelocity.outputCalibrations.v1';
@@ -54,8 +58,59 @@ function writeMap(storage: StorageLike | null, key: string, map: Record<string, 
   }
 }
 
+function readRawMap(storage: StorageLike | null, key: string): Record<string, Record<string, unknown>> {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const [name, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (name.length > 0 && name.length <= MAX_NAME && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+        out[name] = value as Record<string, unknown>;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+const EXTRA_KEYS = ['name', 'enabled', 'pacingMaster', 'display'] as const;
+
 export class CalibrationStore {
   constructor(private readonly storage: StorageLike | null = defaultStorage()) {}
+
+  /** Every cached output layout entry (corners, colour, name, enabled, display). Bad records are skipped. */
+  loadLayoutEntries(): OutputLayoutEntry[] {
+    const entries: OutputLayoutEntry[] = [];
+    for (const [id, record] of Object.entries(readRawMap(this.storage, LAYOUT_KEY))) {
+      const entry = sanitizeOutputEntry({ ...record, id }).entry;
+      if (entry && entries.length < MAX_OUTPUT_ENTRIES) entries.push(entry);
+    }
+    return entries;
+  }
+
+  /** Replace the cached layout with these entries. */
+  saveLayoutEntries(entries: readonly OutputLayoutEntry[]): void {
+    const map: Record<string, unknown> = {};
+    for (const e of entries) {
+      map[e.id] = {
+        ...sanitizeOutputConfig({ corners: e.corners, colour: e.colour }),
+        name: e.name,
+        enabled: e.enabled,
+        pacingMaster: e.pacingMaster,
+        ...(e.display ? { display: e.display } : {}),
+      };
+    }
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(LAYOUT_KEY, JSON.stringify(map));
+    } catch {
+      /* storage is only a cache */
+    }
+  }
 
   /** The config an output had when it was last changed, or null. */
   loadLayout(outputId: string): OutputConfig | null {
@@ -63,9 +118,11 @@ export class CalibrationStore {
   }
 
   saveLayout(outputId: string, config: OutputConfig): void {
-    const map = readMap(this.storage, LAYOUT_KEY);
-    map[outputId] = sanitizeOutputConfig(config);
-    writeMap(this.storage, LAYOUT_KEY, map);
+    const raw = readRawMap(this.storage, LAYOUT_KEY);
+    const extras: Record<string, unknown> = {};
+    for (const k of EXTRA_KEYS) if (raw[outputId]?.[k] !== undefined) extras[k] = raw[outputId][k];
+    raw[outputId] = { ...sanitizeOutputConfig(config), ...extras };
+    writeMap(this.storage, LAYOUT_KEY, raw as unknown as Record<string, OutputConfig>);
   }
 
   listNamed(): string[] {
