@@ -29292,6 +29292,54 @@
           "note": "2026-12-20 Christmas + Weeks on Fire second pass (Claude): agents/swarm-outputs/claude-2026-12-20-christmas-wof-reupgrade/BRIEFS.md"
         }
       ]
+    },
+    "gen-bauble-reflection-wall": {
+      "hash": "7a5a9fdcc9ac308d",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "7a5a9fdcc9ac308d",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-tinsel-caustics": {
+      "hash": "9ad14957021a8952",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "9ad14957021a8952",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-black-lace-veil": {
+      "hash": "ecbc5c7bc40e420f",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "ecbc5c7bc40e420f",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-deadpan-pizza-freeze": {
+      "hash": "4374b93b0eab26f3",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "4374b93b0eab26f3",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
     }
   }
 }
