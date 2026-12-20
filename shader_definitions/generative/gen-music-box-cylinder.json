@@ -1,0 +1,35 @@
+{
+  "id": "gen-music-box-cylinder",
+  "name": "Music Box Cylinder",
+  "url": "shaders/gen-music-box-cylinder.wgsl",
+  "description": "A Christmas music box with its lid open: a brushed brass cylinder studded with pins turns on its axle over a tuned steel comb of eighteen tines, long bass tines on the left and short treble tines on the right, laid on dark crimson velvet. As each pin passes the comb it plucks its tine, which rings with a decaying cantilever vibration at its own pitch while a warm gold glint flashes at the contact. The cylinder angle is integrated from frame to frame, so Tempo changes the speed without a jump and every pluck lands exactly when its pin arrives. Audio peaks pluck tines too, bass on the low tines, mids in the middle and treble on the high ones, and a click plucks the tine under it and sends a ripple of gold glitter across the velvet. Snow-dust motes drift down through the key light; hold the pointer to move the light and swirl the motes around it. Ring sets how long the tines sing, Glint the gold specular on brass and pins.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "music-box",
+    "brass",
+    "mechanical",
+    "velvet",
+    "snow",
+    "cozy",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "tempo", "name": "Tempo", "default": 0.45, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "ring", "name": "Ring", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "glint", "name": "Glint", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "snow", "name": "Snow", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
