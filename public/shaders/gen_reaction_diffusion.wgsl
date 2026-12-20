@@ -4,8 +4,31 @@
 //  Features: upgraded-rgba, aces-tone-map, depth-aware, audio-reactive, mouse-driven, temporal, hue-preserve-clamp, ign-dither
 //  Complexity: High
 //  Scientific: Dual-mode excitable media with FitzHugh-Nagumo action waves and Gray-Scott fallback kinetics
-//  Upgraded: 2026-09-27, 2026-10-26
+//  Upgraded: 2026-09-27, 2026-10-26, 2026-12-20
 //  Ideas: refractory trough; gradient-stretched feed; refractory stimulus gate; curvature slowing
+//  Ideas (2026-12-20): ripple-ring seeding; mids-driven feed/kill drift; front-tangent anisotropic diffusion
+//
+//  IDEA CARD (2026-12-20, written before the WGSL edit)
+//  SHADER: gen-reaction-diffusion
+//  IDENTITY: dual Gray-Scott / FitzHugh-Nagumo excitable medium with warm
+//    action fronts, dark refractory trough and bass-paced pulses.
+//  KEEP VERBATIM: 9-tap Laplacian, both kinetics, slider roles x/y/z/w,
+//    reseed-on-black init, refractory gate, curvature slowing, A packing.
+//  ADD:
+//    1. Ripple-ring seeding — each click ripple (u.ripples[]) launches an
+//       expanding annulus of stimulus that excites the medium as it travels,
+//       so a click births a ring wave instead of only a held-mouse blob.
+//    2. Mids-driven feed/kill drift — plasmaBuffer mids walk the Gray-Scott
+//       (feed, kill) point along the spot↔stripe ridge and lower the FHN
+//       threshold, so music morphs pattern regime, not just pulse brightness.
+//    3. Front-tangent anisotropic diffusion — the Laplacian gains a
+//       directional term from the local gradient (diffuse along fronts,
+//       less across), driven by treble, so fronts smear into fibrous
+//       stripes on bright passages.
+//  All three are zero when silent and no clicks have occurred: saved looks
+//  are unchanged. No free slider exists (x/y/z/w all owned), so no param added.
+//  FORBID: IQ palettes, extraBuffer springs, replacing the solver.
+//  A PACKING: raw sim state (u/v or a/b, waveFront, fitzMode) — unchanged.
 //  A packing: raw sim fields in A (and B slot-chain). ACES on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 
@@ -102,7 +125,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let initState = mix(grayInit, fitzInit, fitzMode);
   let initMix = select(0.0, 1.0, abs(prev.r) + abs(prev.g) < 0.0001);
   let state = mix(prev.rg, initState, initMix);
-  let lap = laplacian(coord, size);
+  let lapIso = laplacian(coord, size);
+
+  // ── Idea 3: front-tangent anisotropic diffusion ───────────────────
+  // Directional second derivatives of the state along the front tangent
+  // (perpendicular to the activator gradient). Adding (Dtt - Dnn) biases
+  // diffusion along fronts. Strength is treble-driven: 0 when silent.
+  let sE = loadState(coord + vec2<i32>(1, 0), size);
+  let sW = loadState(coord + vec2<i32>(-1, 0), size);
+  let sN = loadState(coord + vec2<i32>(0, -1), size);
+  let sS = loadState(coord + vec2<i32>(0, 1), size);
+  let sNE = loadState(coord + vec2<i32>(1, -1), size);
+  let sNW = loadState(coord + vec2<i32>(-1, -1), size);
+  let sSE = loadState(coord + vec2<i32>(1, 1), size);
+  let sSW = loadState(coord + vec2<i32>(-1, 1), size);
+  let dxx = sE + sW - 2.0 * state;
+  let dyy = sN + sS - 2.0 * state;
+  let dxy = (sSE + sNW - sNE - sSW) * 0.25;
+  let gradVec = vec2<f32>(sE.x - sW.x, sS.x - sN.x);
+  let gradLen = length(gradVec);
+  let tangent = select(vec2<f32>(1.0, 0.0), vec2<f32>(-gradVec.y, gradVec.x) / max(gradLen, 1e-5), gradLen > 1e-4);
+  let dtt = tangent.x * tangent.x * dxx + 2.0 * tangent.x * tangent.y * dxy + tangent.y * tangent.y * dyy;
+  let dnn = dxx + dyy - dtt;
+  let anisoAmt = smoothstep(0.08, 0.7, treble) * 0.22 * smoothstep(0.002, 0.04, gradLen);
+  let lap = lapIso + (dtt - dnn) * anisoAmt;
 
   let mouse = u.zoom_config.yz;
   let mouseStim = (1.0 - smoothstep(0.0, mouseRadius, distance(uv, mouse))) * u.zoom_config.w * (0.6 + pulseStrength * 0.8);
@@ -136,6 +182,23 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let spiralArms = cos(2.0 * mouseAngle - spiralPhase + mouseDist * 34.0);
   let spiralSeed = spiralMask * smoothstep(0.25, 0.95, spiralArms) * (0.35 + 0.65 * pulseStrength);
 
+  // ── Idea 1: ripple-ring seeding ───────────────────────────────────
+  // Each click ripple sends an expanding annulus of stimulus across the
+  // medium for ~1.6 s; the excitable kinetics take it from there.
+  let aspect = resolution.x / max(resolution.y, 1.0);
+  let rippleCount = min(u32(u.config.y), 50u);
+  var ringSeed = 0.0;
+  for (var ri = 0u; ri < rippleCount; ri = ri + 1u) {
+    let rp = u.ripples[ri];
+    let age = time - rp.z;
+    if (age < 0.0 || age > 1.6) { continue; }
+    let rd = length((uv - rp.xy) * vec2<f32>(aspect, 1.0));
+    let radius = age * (0.18 + 0.12 * excite);
+    let band = 1.0 - smoothstep(0.0, 0.012 + 0.01 * stim, abs(rd - radius));
+    ringSeed = ringSeed + band * (1.0 - age / 1.6);
+  }
+  ringSeed = min(ringSeed, 1.0) * (0.4 + 0.6 * pulseStrength);
+
   // ── Bass-paced wandering pulse (existing audio voice, unchanged) ──
   let pacing = mix(0.35, 2.25, 0.15 + bass * 0.85);
   let pulseIndex = floor(time * pacing);
@@ -150,8 +213,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ═══ Gray-Scott morphogenesis branch ═══
   let a = saturate(state.x);
   let b = saturate(state.y);
-  let feed = mix(0.026, 0.074, excite);
-  let kill = mix(0.046, 0.071, recover);
+  // ── Idea 2: mids-driven feed/kill drift ───────────────────────────
+  // Mids walk (feed, kill) along the spot↔stripe ridge (both up together),
+  // morphing the pattern regime with the music. Zero when silent.
+  let midsDrift = smoothstep(0.05, 0.8, mids) * sin(time * 0.37 + mids * 3.0);
+  let feed = clamp(mix(0.026, 0.074, excite) + midsDrift * 0.008, 0.01, 0.09);
+  let kill = clamp(mix(0.046, 0.071, recover) + midsDrift * 0.004, 0.04, 0.075);
   // Stimulus (z) owns diffusion only — disentangled from pulse strength.
   let diffA = mix(0.15, 0.28, stim);
   let diffB = mix(0.07, 0.14, stim);
@@ -164,14 +231,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let feedAniso = feed * (1.0 + alongGrad * excite * 0.35);
   let grayA = saturate(a + (diffA * lap.x - reaction + feedAniso * (1.0 - a)) * 0.55 - mouseStim * 0.05);
   let grayB = saturate(b + (diffB * lap.y + reaction - (kill + feed) * b) * 0.55
-    + mouseStim * 0.85 + audioStim * 0.6 + trebleStim * 0.5 + spiralSeed * 0.9);
+    + mouseStim * 0.85 + audioStim * 0.6 + trebleStim * 0.5 + spiralSeed * 0.9 + ringSeed * 0.7);
 
   // ═══ FitzHugh-Nagumo action-potential branch ═══
   let uState = clamp(state.x, -2.4, 2.4);
   let vState = clamp(state.y, -1.8, 1.8);
   // Excitability (x) lowers the firing threshold; Recovery (y) sets the slow
   // recovery-variable rate epsilon.
-  let aParam = mix(0.9, 0.5, excite);
+  let aParam = mix(0.9, 0.5, excite) - smoothstep(0.05, 0.8, mids) * 0.08;
   let bParam = 0.8;
   let epsilon = mix(0.05, 0.13, recover);
   // ── Idea 1: refractory stimulus gate ───────────────────────────────
@@ -183,7 +250,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let preRef = smoothstep(0.12, troughW, preInh) * (1.0 - smoothstep(0.15, 0.62, preAct));
   let fhnOpen = 1.0 - preRef;
   let du = 0.45 * lap.x + uState - (uState * uState * uState) / 3.0 - vState
-    + (mouseStim * 1.65 + audioStim * 1.55 + trebleStim * 0.8 + spiralSeed * 1.5) * fhnOpen;
+    + (mouseStim * 1.65 + audioStim * 1.55 + trebleStim * 0.8 + spiralSeed * 1.5 + ringSeed * 1.4) * fhnOpen;
   let dv = epsilon * (uState + aParam - bParam * vState);
   // Stimulus (z) also owns the integration timestep (diffusion-adjacent pace).
   // ── Idea 2: curvature slowing ──────────────────────────────────────
@@ -214,6 +281,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Treble speckle shimmer + faint spiral-seed glow so the new voices read on screen.
   fitzColor += vec3<f32>(0.85, 0.95, 1.0) * trebleStim * 0.35;
   fitzColor += vec3<f32>(0.55, 0.85, 1.0) * spiralSeed * 0.25;
+  fitzColor += vec3<f32>(1.0, 0.9, 0.7) * ringSeed * 0.18;
   // Refractory trough: dark band behind the wave where recovery is high and the activator has fallen.
   let troughWidth = 0.18 + recover * 0.45;
   let refractory = smoothstep(0.12, troughWidth, inhibitor) * (1.0 - smoothstep(0.15, 0.62, activator));

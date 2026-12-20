@@ -15244,7 +15244,7 @@
       ]
     },
     "gen-reaction-diffusion": {
-      "hash": "ce5e9e67b107fc20",
+      "hash": "6da4c7d6ddd1f440",
       "history": [
         {
           "event": "upgraded",
@@ -15253,6 +15253,14 @@
           "prev_hash": "961c268545ad250c",
           "commit": "c88e6085",
           "note": "2026-10-26 liquid ten (grok) — docs/agents/swarm-outputs/grok-2026-10-26-liquid-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T01:03:03.384Z",
+          "hash": "6da4c7d6ddd1f440",
+          "prev_hash": "ce5e9e67b107fc20",
+          "commit": "1e7f05e",
+          "note": "2026-12-20 gen-reaction-diffusion re-upgrade (Opus 5.5)"
         }
       ]
     },
