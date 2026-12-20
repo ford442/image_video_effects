@@ -10,7 +10,7 @@ function validationErrors(raw: unknown): string[] {
 }
 
 const minimalProject = (): ProjectFile => ({
-  schemaVersion: 5,
+  schemaVersion: 6,
   app: { name: 'pixelocity', version: '0.1.0' },
   createdAt: '2026-10-11T00:00:00.000Z',
   chain: { v: 1, slots: [] },
@@ -34,8 +34,8 @@ describe('project file v5 validation', () => {
   });
 
   it('rejects a v1 envelope (migrate first) and an unknown version', () => {
-    expect(validationErrors({ ...minimalProject(), schemaVersion: 1 })).toContain('project.schemaVersion must be 5');
-    expect(validationErrors({ ...minimalProject(), schemaVersion: 4 })).toContain('project.schemaVersion must be 5');
+    expect(validationErrors({ ...minimalProject(), schemaVersion: 1 })).toContain('project.schemaVersion must be 6');
+    expect(validationErrors({ ...minimalProject(), schemaVersion: 4 })).toContain('project.schemaVersion must be 6');
   });
 
   it('validates tempo and its beat grid (#1513)', () => {
@@ -171,6 +171,8 @@ describe('project file v5 outputs validation (#1676)', () => {
     const outputs = [{
       id: 'stage-1', name: 'Left', enabled: true, pacingMaster: false,
       corners: [[0, 0], [1, 0], [1, 1], [0, 1]], colour: { gain: 1, gamma: 1, blackLevel: 0 },
+      crop: { x: 0, y: 0, width: 1, height: 1 },
+      blend: { left: 0, right: 0, top: 0, bottom: 0, curve: 2, gamma: 2.2, blackLift: 0 },
     }];
     const r = validateProjectFile({ ...minimalProject(), outputs });
     expect(r.ok && r.project.outputs).toEqual(outputs);

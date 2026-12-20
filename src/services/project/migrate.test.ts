@@ -1,6 +1,7 @@
 import { buildVjSetExport } from '../vjSetExport';
 import type { SharedChain } from '../layerChainShare';
-import { DEFAULT_PROJECT_TEMPO, migrateProjectFile, migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5 } from './migrate';
+import { DEFAULT_BLEND } from '../../output/edgeBlend';
+import { DEFAULT_PROJECT_TEMPO, migrateProjectFile, migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6 } from './migrate';
 import { parseProjectFile } from './importProject';
 import type { ProjectFileV1, ProjectFileV2, ProjectFileV3, ProjectFileV4 } from './types';
 import { createProjectApplyPlan } from './importProject';
@@ -20,7 +21,7 @@ describe('project file migration', () => {
     const migrated = migrateProjectFile(chain, fixedNow);
     expect(migrated.migratedFrom).toBe(0);
     expect(migrated.project).toMatchObject({
-      schemaVersion: 5,
+      schemaVersion: 6,
       modulation: [],
       tempo: { bpm: 120, clockSource: 'auto' },
       outputs: [],
@@ -61,7 +62,7 @@ describe('project file migration', () => {
     expect(migrated.reason).toContain('99');
   });
 
-  it('migrates a v1 project to v5: every slot becomes a replace layer, no routes', () => {
+  it('migrates a v1 project to v6: every slot becomes a replace layer, no routes', () => {
     const v1: ProjectFileV1 = {
       schemaVersion: 1,
       app: { name: 'pixelocity', version: '0.1.0' },
@@ -74,16 +75,16 @@ describe('project file migration', () => {
     };
     const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v1)));
     expect(migrated.migratedFrom).toBe(1);
-    expect(migrated.project).toEqual({ ...v1, schemaVersion: 5, modulation: [], tempo: DEFAULT_PROJECT_TEMPO, outputs: [] });
+    expect(migrated.project).toEqual({ ...v1, schemaVersion: 6, modulation: [], tempo: DEFAULT_PROJECT_TEMPO, outputs: [] });
     expect(migrateV1ToV2(v1)).toEqual({ ...v1, schemaVersion: 2 });
     expect(validateProjectFile(migrated.project).ok).toBe(true);
 
     const parsed = parseProjectFile(JSON.stringify(v1));
-    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v1 to v5');
+    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v1 to v6');
     expect(parsed.ok && parsed.project.chain.slots[0]).toEqual(v1.chain.slots[0]);
   });
 
-  it('migrates a v2 project to v5 with no routes (#1513)', () => {
+  it('migrates a v2 project to v6 with no routes (#1513)', () => {
     const v2: ProjectFileV2 = {
       schemaVersion: 2,
       app: { name: 'pixelocity', version: '0.1.0' },
@@ -95,15 +96,15 @@ describe('project file migration', () => {
     };
     const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v2)));
     expect(migrated.migratedFrom).toBe(2);
-    expect(migrated.project).toEqual({ ...v2, schemaVersion: 5, modulation: [], tempo: DEFAULT_PROJECT_TEMPO, outputs: [] });
+    expect(migrated.project).toEqual({ ...v2, schemaVersion: 6, modulation: [], tempo: DEFAULT_PROJECT_TEMPO, outputs: [] });
     expect(migrateV2ToV3(v2)).toEqual({ ...v2, schemaVersion: 3, modulation: [] });
     const parsed = parseProjectFile(JSON.stringify(v2));
-    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v2 to v5');
+    expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v2 to v6');
     expect(parsed.ok && parsed.project.modulation).toEqual([]);
   });
 
-  it('passes a current v5 project through untouched', () => {
-    const v5 = { schemaVersion: 5, chain: { v: 1, slots: [{ shaderId: 'a', b: 'add' }] }, modulation: [], tempo: DEFAULT_PROJECT_TEMPO, outputs: [] };
+  it('passes a current v6 project through untouched', () => {
+    const v5 = { schemaVersion: 6, chain: { v: 1, slots: [{ shaderId: 'a', b: 'add' }] }, modulation: [], tempo: DEFAULT_PROJECT_TEMPO, outputs: [] };
     const migrated = migrateProjectFile(v5);
     expect(migrated.project).toBe(v5);
     expect(migrated.migratedFrom).toBeUndefined();
@@ -128,12 +129,12 @@ describe('project file migration', () => {
     it('adds the default tempo (no grid) and validates', () => {
       const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v3)));
       expect(migrated.migratedFrom).toBe(3);
-      expect(migrated.project).toEqual({ ...v3, schemaVersion: 5, tempo: { bpm: 120, clockSource: 'auto' }, outputs: [] });
+      expect(migrated.project).toEqual({ ...v3, schemaVersion: 6, tempo: { bpm: 120, clockSource: 'auto' }, outputs: [] });
       expect(migrateV3ToV4(v3)).toEqual({ ...v3, schemaVersion: 4, tempo: { bpm: 120, clockSource: 'auto' } });
       expect(migrateV3ToV4(v3).tempo).not.toBe(DEFAULT_PROJECT_TEMPO);
       expect(validateProjectFile(migrated.project).ok).toBe(true);
       const parsed = parseProjectFile(JSON.stringify(v3));
-      expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v3 to v5');
+      expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v3 to v6');
     });
 
     it('produces identical LFO values from t = 0 to 10 s', () => {
@@ -173,6 +174,7 @@ describe('project file migration', () => {
       expect(parsed.migrationReason).toBeUndefined();
     });
   });
+
   describe('v4 → v5 (#1676 stage outputs)', () => {
     const v4: ProjectFileV4 = {
       schemaVersion: 4,
@@ -189,25 +191,58 @@ describe('project file migration', () => {
     it('adds an empty outputs block and changes nothing else (defaults: none)', () => {
       const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v4)));
       expect(migrated.migratedFrom).toBe(4);
-      expect(migrated.project).toEqual({ ...v4, schemaVersion: 5, outputs: [] });
+      expect(migrated.project).toEqual({ ...v4, schemaVersion: 6, outputs: [] });
       expect(migrateV4ToV5(v4)).toEqual({ ...v4, schemaVersion: 5, outputs: [] });
       expect(migrateV4ToV5(v4).outputs).not.toBe(migrateV4ToV5(v4).outputs);
     });
 
-    it('a migrated v4 file leaves the session layout alone; a v5 file replaces it', () => {
-      const v4ok = { ...v4, tempo: { bpm: 133, clockSource: 'auto' } };
-      const parsed4 = parseProjectFile(JSON.stringify(v4ok));
+    it('a migrated v4 file leaves the session layout alone', () => {
+      const parsed4 = parseProjectFile(JSON.stringify(v4));
       expect(parsed4.ok && parsed4.migratedFrom).toBe(4);
-      expect(parsed4.ok && parsed4.migrationReason).toBe('Upgraded project schema v4 to v5');
+      expect(parsed4.ok && parsed4.migrationReason).toBe('Upgraded project schema v4 to v6');
       if (!parsed4.ok) return;
       const plan4 = createProjectApplyPlan(parsed4.project, { knownShaderIds: new Set(), migratedFrom: parsed4.migratedFrom });
       expect(plan4.outputs).toBeUndefined();
+    });
+  });
 
-      const parsed5 = parseProjectFile(JSON.stringify({ ...v4ok, schemaVersion: 5, outputs: [] }));
-      expect(parsed5.ok && parsed5.migratedFrom).toBeUndefined();
-      if (!parsed5.ok) return;
-      // An explicit empty list is the file's word: no outputs.
-      expect(createProjectApplyPlan(parsed5.project, { knownShaderIds: new Set() }).outputs).toEqual([]);
+  describe('v5 → v6 (#1676 output mapping)', () => {
+    const output = {
+      id: 'stage-1', name: 'Left', enabled: true,
+      corners: [[0.1, 0], [1, 0], [1, 1], [0, 1]], colour: { gain: 1.2, gamma: 1, blackLevel: 0 }, pacingMaster: false,
+    };
+    const v5 = {
+      schemaVersion: 5,
+      app: { name: 'pixelocity', version: '0.1.0' },
+      createdAt: '2026-12-01T00:00:00.000Z',
+      chain: { v: 1, slots: [{ shaderId: 'a', mode: 'parallel' }] },
+      activeSlot: 0,
+      source: { kind: 'none' },
+      render: {},
+      modulation: [],
+      tempo: { bpm: 133, clockSource: 'auto' },
+      outputs: [output],
+    };
+    const env = (migratedFrom?: number) => ({ knownShaderIds: new Set<string>(), migratedFrom });
+
+    it('keeps every output and shows the whole program, as v5 did', () => {
+      const migrated = migrateProjectFile(JSON.parse(JSON.stringify(v5)));
+      expect(migrated.migratedFrom).toBe(5);
+      expect(migrated.project?.schemaVersion).toBe(6);
+      expect(migrateV5ToV6(JSON.parse(JSON.stringify(v5)))).toEqual({ ...v5, schemaVersion: 6 });
+      const parsed = parseProjectFile(JSON.stringify(v5));
+      expect(parsed.ok && parsed.migrationReason).toBe('Upgraded project schema v5 to v6');
+      if (!parsed.ok) return;
+      expect(parsed.project.outputs).toEqual([{ ...output, crop: { x: 0, y: 0, width: 1, height: 1 }, blend: DEFAULT_BLEND }]);
+      expect(parsed.warnings).toBeUndefined();
+    });
+
+    it('keeps the v5 rule that the file wins, even when it says there are no outputs', () => {
+      const full = parseProjectFile(JSON.stringify(v5));
+      const empty = parseProjectFile(JSON.stringify({ ...v5, outputs: [] }));
+      if (!full.ok || !empty.ok) throw new Error('v5 did not parse');
+      expect(createProjectApplyPlan(full.project, env(full.migratedFrom)).outputs?.map((o) => o.id)).toEqual(['stage-1']);
+      expect(createProjectApplyPlan(empty.project, env(empty.migratedFrom)).outputs).toEqual([]);
     });
   });
 });

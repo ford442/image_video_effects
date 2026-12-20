@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pixelocity.app/contracts/project_file.v5.schema.json",
+  "$id": "https://pixelocity.app/contracts/project_file.v6.schema.json",
   "title": "Pixelocity project file",
-  "description": "A user-owned, local project file for the recoverable parts of a Pixelocity VJ session. v5 (#1676) adds `outputs` (the stage output layout: per-output corner pin, colour trim, enabled flag, pacing-master opt-in and a display hint; never test patterns); v4 (#1513) added `tempo` (manual BPM, beat-clock source, the audio-file beat grid without audio bytes); v3 (#1513) added `modulation` (parameter modulation bus routes); v2 (#1512) added the per-slot compositor fields b/o/m/k and render.hdr. Older files migrate one step at a time (src/services/project/migrate.ts migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5). Readers are lenient about `outputs`: a malformed entry is repaired or dropped with a warning and never blocks the load.",
+  "description": "A user-owned, local project file for the recoverable parts of a Pixelocity VJ session. v6 (#1676) adds per-output mapping to `outputs` (`crop`: the rectangle of the program an output shows; `blend`: edge-blend ramps; `mesh`: a warp grid on top of the pin); v5 (#1676) added `outputs` (the stage output layout: per-output corner pin, colour trim, enabled flag, pacing-master opt-in and a display hint; never test patterns); v4 (#1513) added `tempo` (manual BPM, beat-clock source, the audio-file beat grid without audio bytes); v3 (#1513) added `modulation` (parameter modulation bus routes); v2 (#1512) added the per-slot compositor fields b/o/m/k and render.hdr. Older files migrate one step at a time (src/services/project/migrate.ts migrateV1ToV2, migrateV2ToV3, migrateV3ToV4, migrateV4ToV5, migrateV5ToV6). Readers are lenient about `outputs`: a malformed entry is repaired or dropped with a warning and never blocks the load.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": 5
+      "const": 6
     },
     "app": {
       "type": "object",
@@ -1105,6 +1105,52 @@
               "type": "number",
               "minimum": 0,
               "maximum": 0.5
+            }
+          }
+        },
+        "crop": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "v6: the rectangle of the program this output shows (program UV, Y-down, before the generative flip). Absent = the whole program. x + width and y + height stay within 1.",
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 0.99 },
+            "y": { "type": "number", "minimum": 0, "maximum": 0.99 },
+            "width": { "type": "number", "minimum": 0.01, "maximum": 1 },
+            "height": { "type": "number", "minimum": 0.01, "maximum": 1 }
+          }
+        },
+        "blend": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "v6: soft edges where outputs overlap. Ramp widths are fractions of the pinned surface; the weight applies to linear light. Absent = hard edges.",
+          "properties": {
+            "left": { "type": "number", "minimum": 0, "maximum": 1 },
+            "right": { "type": "number", "minimum": 0, "maximum": 1 },
+            "top": { "type": "number", "minimum": 0, "maximum": 1 },
+            "bottom": { "type": "number", "minimum": 0, "maximum": 1 },
+            "curve": { "type": "number", "minimum": 1, "maximum": 4 },
+            "gamma": { "type": "number", "minimum": 1, "maximum": 3.5 },
+            "blackLift": { "type": "number", "minimum": 0, "maximum": 0.25 }
+          }
+        },
+        "mesh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cols", "rows", "offsets"],
+          "description": "v6: warp grid on top of the corner pin for curved surfaces: cols × rows control points evenly spaced on the surface, row by row from the top, each an [x, y] offset in output UV from its pinned position. Absent or all zero = corner pin only.",
+          "properties": {
+            "cols": { "type": "integer", "minimum": 3, "maximum": 9 },
+            "rows": { "type": "integer", "minimum": 3, "maximum": 9 },
+            "offsets": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 81,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "number", "minimum": -1, "maximum": 1 }
+              }
             }
           }
         },

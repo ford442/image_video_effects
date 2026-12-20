@@ -11,6 +11,9 @@ import { PROJECT_FILE_SCHEMA_VERSION } from './types';
 import { toBeatGrid } from '../../modulation/beatGrid';
 import { cloneEntry } from '../../output/outputLayout';
 
+/** The first schema that carries `outputs[]`. */
+const OUTPUTS_SINCE_VERSION = 5;
+
 export interface ProjectImportEnvironment {
   knownShaderIds: ReadonlySet<string>;
   /** Runtime/catalog availability check. URL fetching is deliberately not performed here. */
@@ -110,7 +113,10 @@ export function createProjectApplyPlan(
       clockSource: project.tempo.clockSource,
       ...(project.tempo.beatGrid ? { beatGrid: toBeatGrid(project.tempo.beatGrid) } : {}),
     },
-    ...(env.migratedFrom === undefined ? { outputs: project.outputs.map(cloneEntry) } : {}),
+    // From v5 on the file states the outputs, so it wins; an older one leaves the session's alone.
+    ...(env.migratedFrom === undefined || env.migratedFrom >= OUTPUTS_SINCE_VERSION
+      ? { outputs: project.outputs.map(cloneEntry) }
+      : {}),
     warnings,
   };
 }

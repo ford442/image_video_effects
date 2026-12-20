@@ -14,6 +14,7 @@
 import type { AttachOutputResult, OutputCanvas, OutputCaptureOptions, OutputCaptureResult, OutputStatus } from '../renderer/webgpu/outputs';
 import { applyCalibrationKey } from './calibrationKeys';
 import { CalibrationStore } from './calibrationStore';
+import { controlSurfaceUv } from './meshWarp';
 import { sanitizeOutputConfig, type OutputConfig } from './outputConfig';
 import {
   defaultOutputEntry,
@@ -64,6 +65,10 @@ export interface StageInfo {
   config: OutputConfig;
   /** Corner the keyboard moves (0 TL, 1 TR, 2 BR, 3 BL). */
   selected: number;
+  /** Keys and the panel's handles act on mesh points instead of corners. */
+  meshEdit: boolean;
+  /** The mesh point they move (row by row from the top left). */
+  meshSelected: number;
   /** Where the window was placed ('' when the Window Management API was not used). */
   screenLabel: string;
   /** Operator-facing name (project file `outputs[].name`). */
@@ -227,7 +232,7 @@ export class StageController {
       stage.info.name = saved.name;
       stage.info.enabled = saved.enabled;
       stage.info.pacingMaster = saved.pacingMaster;
-      stage.info.config = entryToConfig(saved);
+      stage.info.config = this.withAids(stage.info, entryToConfig(saved));
       if (stage.info.state === 'live') this.deps.getBackend()?.setOutputConfig(stage.info.id, stage.info.config);
     }
     for (const orphan of orphans) this.layout.upsert(orphan);
@@ -362,6 +367,8 @@ export class StageController {
         height: screen?.height ?? 540,
         config,
         selected: 0,
+        meshEdit: false,
+        meshSelected: 0,
         screenLabel: screen?.label ?? '',
         name: saved.name,
         enabled: true,
@@ -411,8 +418,8 @@ export class StageController {
   setConfig(id: string, config: OutputConfig): void {
     const entry = this.stages.get(id);
     if (!entry) return;
-    entry.info.config = sanitizeOutputConfig(config);
-    // Layout = corners + colour (the project file); the pattern and outline stay in the session.
+    entry.info.config = this.withAids(entry.info, config);
+    // Layout = geometry + colour (the project file); pattern, outline and marker stay in the session.
     this.layout.update(id, (e) => withConfig(e, entry.info.config));
     if (entry.info.state === 'live') this.deps.getBackend()?.setOutputConfig(id, entry.info.config);
     this.emit();
@@ -423,26 +430,63 @@ export class StageController {
     if (entry) this.setConfig(id, fn(entry.info.config));
   }
 
+  /** A config as the renderer gets it: sanitised, with the dot on the mesh point being moved. */
+  private withAids(info: StageInfo, config: OutputConfig): OutputConfig {
+    const { marker: _stale, ...clean } = sanitizeOutputConfig(config);
+    const mesh = clean.mesh;
+    if (!mesh) info.meshEdit = false;
+    if (!mesh || !info.meshEdit) return clean;
+    info.meshSelected = Math.min(mesh.cols * mesh.rows - 1, Math.max(0, info.meshSelected));
+    return { ...clean, marker: controlSurfaceUv(mesh, info.meshSelected) };
+  }
+
   selectCorner(id: string, corner: number): void {
     const entry = this.stages.get(id);
     if (!entry) return;
     entry.info.selected = ((Math.round(corner) % 4) + 4) % 4;
-    this.emit();
+    if (entry.info.meshEdit) {
+      entry.info.meshEdit = false;
+      this.setConfig(id, entry.info.config);
+    } else {
+      this.emit();
+    }
+  }
+
+  /** Switch the handles between corners and mesh points (needs a mesh). */
+  setMeshEdit(id: string, on: boolean): void {
+    const entry = this.stages.get(id);
+    if (!entry) return;
+    entry.info.meshEdit = on && !!entry.info.config.mesh;
+    this.setConfig(id, entry.info.config);
+  }
+
+  selectMeshPoint(id: string, index: number): void {
+    const entry = this.stages.get(id);
+    if (!entry?.info.config.mesh) return;
+    entry.info.meshEdit = true;
+    entry.info.meshSelected = Math.round(index);
+    this.setConfig(id, entry.info.config);
   }
 
   /** Keyboard calibration (panel or stage window). True when the key was used. */
   handleKey(id: string, key: string, mods: { shift?: boolean; alt?: boolean }): boolean {
     const entry = this.stages.get(id);
     if (!entry) return false;
+    const { info } = entry;
     const next = applyCalibrationKey(
-      { config: entry.info.config, selected: entry.info.selected },
+      { config: info.config, selected: info.selected, meshEdit: info.meshEdit, meshSelected: info.meshSelected },
       key,
       mods,
       { width: entry.info.width, height: entry.info.height },
     );
     if (!next) return false;
+    const meshEdit = next.meshEdit ?? false;
+    const meshSelected = next.meshSelected ?? 0;
+    const dotMoves = meshEdit !== info.meshEdit || (meshEdit && meshSelected !== info.meshSelected);
     entry.info.selected = next.selected;
-    if (next.config !== entry.info.config) this.setConfig(id, next.config);
+    entry.info.meshEdit = meshEdit;
+    entry.info.meshSelected = meshSelected;
+    if (dotMoves || next.config !== entry.info.config) this.setConfig(id, next.config);
     else this.emit();
     return true;
   }
