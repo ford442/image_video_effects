@@ -2,7 +2,7 @@
   "id": "gen-snowglobe-refraction",
   "name": "Snowglobe Refraction",
   "url": "shaders/gen-snowglobe-refraction.wgsl",
-  "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
+  "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again, turning the way you drag around the globe. Toward the rim the glass splits the picture into rainbow fringes, and the water ball focuses the room lamp into a warm caustic on the table that blurs and wobbles while the globe is shaken. Treble and mids blow a fine spindrift off the top of the drift. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
   "tags": [
     "christmas",
     "snow",

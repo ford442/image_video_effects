@@ -2,7 +2,7 @@
   "id": "gen-laser-snake-edge-crawl",
   "name": "Laser Snake Edge Crawl",
   "url": "shaders/gen-laser-snake-edge-crawl.wgsl",
-  "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
+  "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky, and a bass drop splits each snake into a braided double helix. Edges a snake has crossed keep a fading phosphor burn. Hold the pointer (or click) and every snake in reach fires a beam that converges on it. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
   "tags": [
     "weeks-on-fire",
     "laser",
