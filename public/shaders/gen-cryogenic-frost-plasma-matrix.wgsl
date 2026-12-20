@@ -233,6 +233,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
   }
   shock = min(shock, 2.0);
+  // Ideas 7–9 (2026-12-20) are input-gated: silent + no clicks renders the pre-upgrade look.
+  let ideaGate = clamp((bass + mid + treble) * 1.5 + shock, 0.0, 1.0);
   let fractureReactive = fracture * (1.0 + bassSmooth * 0.65) + shock * 0.45;
   let plasmaReactive = plasmaHeat * (1.0 + mid * 0.35) + shock * 0.3;
 
@@ -309,9 +311,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       col = iceCol * (diff * 0.5 + 0.3) + spec * vec3<f32>(1.0) * 0.5 + refractCol * fresnel;
       // Idea 7: the growth front thickens the hoarfrost behind it and glints on its edge.
       let front = growthFront(p, time);
-      let frostFeather = hoarfrostDendrites(p * iceDensity, fracture) * (0.6 + 0.8 * front.y);
+      let frostFeather = hoarfrostDendrites(p * iceDensity, fracture) * mix(1.0, 0.6 + 0.8 * front.y, ideaGate);
       col += vec3<f32>(0.82, 0.94, 1.0) * frostFeather * (0.55 + fresnel);
-      col += vec3<f32>(0.75, 0.95, 1.0) * front.x * (0.25 + fracture * 0.5) * (0.6 + diff);
+      col += vec3<f32>(0.75, 0.95, 1.0) * front.x * ideaGate * (0.25 + fracture * 0.5) * (0.6 + diff);
       // Idea 3: rime-plate terracing on frozen shells.
       let plate = 0.5 + 0.5 * sin(length(p) * 26.0 + fbm(p * 4.0) * 5.0 - time * 0.6);
       col += vec3<f32>(0.68, 0.9, 1.0) * pow(max(plate, 0.0), 6.0) * (0.22 + fracture * 0.2);
@@ -348,7 +350,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       // crack glows white-hot at its spine and cools to cyan with distance from the core.
       let seamHotIce = exp(-abs(mres.iceD - mres.plasmaD) * 3.0);
       let stress = clamp(fracture * 0.5 + bassSmooth * 0.4 + shock * 0.8, 0.0, 1.5);
-      let fil = shockFilaments(p * iceDensity + vec3<f32>(0.0, time * 0.04, 0.0)) * seamHotIce * stress;
+      let fil = shockFilaments(p * iceDensity + vec3<f32>(0.0, time * 0.04, 0.0)) * seamHotIce * stress * ideaGate;
       let cool = clamp(length(p) / max(coreR + 1.2, 0.5), 0.0, 1.0);
       let filCol = mix(vec3<f32>(1.4, 0.85, 0.55), vec3<f32>(0.35, 0.85, 1.1), cool);
       col += filCol * fil * (0.6 + plasmaHeat * 0.6);
@@ -393,7 +395,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let dH = vec3<f32>(ang) - devH;
   // Sharp inner edge, slow outer fade, as observed halos have.
   let ringH = exp(-dH * dH * select(vec3<f32>(9000.0), vec3<f32>(900.0), dH > vec3<f32>(0.0)));
-  let haloGain = fogThickness * (0.25 + treble * 0.5) * clamp(plasmaReactive, 0.0, 1.5);
+  let haloGain = fogThickness * (0.25 + treble * 0.5) * clamp(plasmaReactive, 0.0, 1.5) * ideaGate;
   let occl = select(1.0, 0.35, hit && t < 3.0); // the near shell hides part of the ring
   col += ringH * plasmaTint * vec3<f32>(1.0, 0.95, 1.1) * haloGain * occl;
 
