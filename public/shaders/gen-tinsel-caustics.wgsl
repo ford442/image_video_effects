@@ -4,12 +4,18 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-20
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day)
 //  Ideas: scalloped foil garland of twisting strips; icicle tinsel that
 //         swings from the swags; foil caustics thrown on the picture;
 //         drifting reflection flecks; a held pointer is a draft, a click
-//         is a tug
-//  A packing: display RGBA (not read back)
+//         is a tug; prismatic grating fringe on the foil edges (§12.9M
+//         grating equation); breeze front that flutters the strands, with
+//         pointer turbulence; audio caustic focus sweep (§12.9K); sparkle
+//         afterglow in A -> C (§12.9K envelope in history)
+//  A packing: A.rgb = display RGB (not read back); A.a = 2 + sparkle memory
+//         (0..1), read back from C.a. Values of C.a below 1.99 are not
+//         trusted as memory. writeTexture alpha stays semantic coverage.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Hybrid. Swags of foil tinsel garland hang across the picture in
@@ -29,6 +35,16 @@
 //  like a draft. A click tugs the garland there and sends a wobble along
 //  it. Audio: bass swings the swags, mids brighten the caustics, treble
 //  sparkles the foil. Every audio term is a bounded offset.
+//
+//  Second pass (2026-12-20). Prismatic tinsel is embossed with a diffraction
+//  grating, so the strip edges and the icicle strands split the light into a
+//  rainbow that sweeps blue -> green -> red as the strip twists through its
+//  flash. A breeze front (9 s period) runs along the garland: icicle tips
+//  flutter inside it, the strips' twist races as it passes, and it scales with
+//  Sway; where the pointer blows, short-wavelength turbulence joins in. On
+//  music a focal band sweeps across the wall and swells the caustic net and
+//  the flecks inside it. Every flash leaves a short afterglow: a decaying
+//  memory in A (read back as C) re-emits the spark in its own colour.
 //
 //  Screen space below is `scr` (y = 0 at the top). With a picture bound
 //  this is the storage uv; with no picture (generator stage, row 0 shown
@@ -66,8 +82,37 @@ fn foilColor(mode: f32, h: f32) -> vec3<f32> {
   return mix(warm, party, smoothstep(0.5, 1.0, mode));
 }
 
+// A garland / icicle hit: v = (glint, strip hash, coverage, 0), prism = grating
+// fringe colour already weighted by how square the strip is to the light.
+struct TinHit {
+  v: vec4<f32>,
+  prism: vec3<f32>,
+};
+
+// Idea 1: the grating equation, first order, sin(theta_m) = lambda/d - sin(theta_i),
+// lambda = 0.65 / 0.55 / 0.45 um, d = 1 um. `sinView` is the sine of the viewing
+// angle; each channel lights up in a narrow lobe around its own diffraction angle,
+// so sweeping sinView runs the rainbow blue -> green -> red.
+fn foilGrating(sinView: f32, sinIn: f32) -> vec3<f32> {
+  let lam = vec3<f32>(0.65, 0.55, 0.45);
+  let d = sinView + sinIn - lam;
+  return exp(-d * d / 0.012);
+}
+
+// Idea 2: a breeze front, a closed form of t. It enters on the left, crosses the
+// frame in 9 s and leaves on the right; sin(pi * phase) fades it in and out so
+// nothing pops at the wrap.
+fn breeze(x: f32, aspect: f32, t: f32) -> f32 {
+  let ph = fract(t / 9.0);
+  let xf = ph * (aspect + 0.8) - 0.4;
+  let d = (x - xf) / 0.28;
+  return exp(-d * d) * sin(3.14159265 * ph);
+}
+
 // Bright caustic net (the classic iterated water caustic), 0..~1.
-fn causticNet(p: vec2<f32>, t: f32) -> f32 {
+// `body` (0 = as it was) swells the net: Idea 3, the focus band lowers the final
+// exponent so the filaments fatten and brighten.
+fn causticNet(p: vec2<f32>, t: f32, body: f32) -> f32 {
   let pp = p * TAU - vec2<f32>(250.0);
   var i = pp;
   var c = 1.0;
@@ -81,7 +126,7 @@ fn causticNet(p: vec2<f32>, t: f32) -> f32 {
   }
   c = c / 4.0;
   c = 1.17 - pow(c, 1.4);
-  return pow(abs(c), 8.0);
+  return pow(abs(c), mix(8.0, 4.0, clamp(body, 0.0, 1.0)));
 }
 
 // Scalloped swag for one row: (y of the rope centre, dy/dx, place in scallop -1..1).
@@ -101,10 +146,11 @@ fn swagCurve(x: f32, row: f32, aspect: f32, t: f32, swing: f32, tug: f32) -> vec
 // The fluffy garland rope: three layers of thin foil strips around the rope.
 // s = distance along the rope, n = signed distance across it.
 // Returns (glint 0..1, strip hash, coverage, 0).
-fn garland(s: f32, n: f32, radius: f32, dens: f32, t: f32, row: f32, stir: f32, px: f32) -> vec4<f32> {
+fn garland(s: f32, n: f32, radius: f32, dens: f32, t: f32, row: f32, stir: f32, px: f32) -> TinHit {
   var cov = 0.0;
   var glint = 0.0;
   var hid = 0.0;
+  var prism = vec3<f32>(0.0);
   for (var l = 0; l < 3; l++) {
     let lf = f32(l);
     let tilt = (lf - 1.0) * 0.85 + stir;
@@ -127,22 +173,28 @@ fn garland(s: f32, n: f32, radius: f32, dens: f32, t: f32, row: f32, stir: f32, 
     let face = 0.5 + 0.5 * cos(phase);
     let crinkle = tnHash(vec2<f32>(id + 13.0 * lf, floor(abs(n) * 140.0)));
     let g = max(pow(face, 12.0), step(0.9, crinkle) * face * 0.7);
+    // ── Idea 1: the grating fringe sits on the outer half of the strip (its edge)
+    // and sweeps through the spectrum as the strip twists through its flash.
+    let edge = smoothstep(halfW * 0.5, halfW, abs(f));
+    let pr = foilGrating(0.55 + 0.22 * sin(phase), 0.0) * edge * pow(face, 2.5);
     if (c >= cov) {
       hid = h;
     }
     glint = mix(glint, g, c);
+    prism = mix(prism, pr, c);
     cov = max(cov, c);
   }
-  return vec4<f32>(glint, hid, cov, 0.0);
+  return TinHit(vec4<f32>(glint, hid, cov, 0.0), prism);
 }
 
 // Icicle tinsel hanging from one row's swag.
 // Returns (glint 0..1, strand hash, coverage, 0).
 fn icicles(p: vec2<f32>, row: f32, aspect: f32, t: f32, swing: f32, dens: f32,
-           stir: f32, tug: f32, px: f32) -> vec4<f32> {
+           stir: f32, tug: f32, px: f32) -> TinHit {
   var cov = 0.0;
   var glint = 0.0;
   var hid = 0.0;
+  var prism = vec3<f32>(0.0);
   let base = floor(p.x * dens);
   for (var j = -4; j <= 4; j++) {
     let id = base + f32(j);
@@ -156,7 +208,12 @@ fn icicles(p: vec2<f32>, row: f32, aspect: f32, t: f32, swing: f32, dens: f32,
       continue;
     }
     // A strand swings from where it hangs; the tip moves the most.
-    let sw = swing * 0.008 * sin(t * (1.1 + 0.6 * h) + h * TAU) + stir * 0.015;
+    // ── Idea 2: inside the breeze front the strand flutters, with a wobble that
+    // runs down it; the held pointer adds short-wavelength turbulence.
+    let gust = breeze(x0, aspect, t);
+    let flutter = gust * (0.35 + swing) * 0.01 * sin(t * (7.0 + 3.0 * h) + h * TAU + below * 18.0)
+                + abs(stir) * 0.01 * sin(t * 11.0 + h2 * TAU + below * 40.0);
+    let sw = swing * 0.008 * sin(t * (1.1 + 0.6 * h) + h * TAU) + stir * 0.015 + flutter;
     let reachT = below / max(len, 1e-3);
     let xs = x0 + sw * reachT * sqrt(reachT) * (len / 0.15);
     let d = abs(p.x - xs);
@@ -168,13 +225,16 @@ fn icicles(p: vec2<f32>, row: f32, aspect: f32, t: f32, swing: f32, dens: f32,
     }
     let phase = h * TAU + below * (70.0 + 60.0 * h) - t * (1.4 + h) + stir * 4.0;
     let g = pow(0.5 + 0.5 * cos(phase), 10.0);
+    // ── Idea 1: a strand is all edge; its fringe sweeps along its length.
+    let pr = foilGrating(0.55 + 0.22 * sin(phase), 0.0) * pow(0.5 + 0.5 * cos(phase), 3.0);
     if (c >= cov) {
       hid = h2;
     }
     glint = mix(glint, g, c);
+    prism = mix(prism, pr, c);
     cov = max(cov, c);
   }
-  return vec4<f32>(glint, hid, cov, 0.0);
+  return TinHit(vec4<f32>(glint, hid, cov, 0.0), prism);
 }
 
 // Reflection flecks: one moving spot per cell, flashing like the strips.
@@ -295,6 +355,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var nearAbs = 1e3;
   var nearN = 1e3;
   var tNormal = 0.0;
+  var tPrism = vec3<f32>(0.0);
   for (var r = 0; r < ROWS; r++) {
     let rf = f32(r);
     // Row 0 is always there; rows 1 and 2 fade in as the slider rises.
@@ -312,12 +373,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Thicker pom-poms where the swags are pinned.
     let radius = (0.026 + 0.01 * amount) * (0.85 + 0.4 * curve.z * curve.z);
     if (abs(n) < radius + 0.01) {
-      let g = garland(p.x, n, radius, strip, t, rf, stir + tug * 0.5, px);
-      let c = g.z * vis;
+      // Idea 2: the breeze front races the strips' twist as it passes.
+      let gP = breeze(p.x, aspect, t) * (0.25 + swing) * 0.5 * sin(t * 8.0 + rf * 2.0);
+      let g = garland(p.x, n, radius, strip, t, rf, stir + tug * 0.5 + gP, px);
+      let c = g.v.z * vis;
       if (c > 0.001) {
-        tGlint = mix(tGlint, g.x, c);
+        tGlint = mix(tGlint, g.v.x, c);
+        tPrism = mix(tPrism, g.prism, c);
         if (c >= tCov) {
-          tHash = g.y;
+          tHash = g.v.y;
           tNormal = n / radius;
         }
         tCov = max(tCov, c);
@@ -325,11 +389,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     if (n > -0.01) {
       let ic = icicles(p, rf, aspect, t, swing, iceDens, stir, tug, px);
-      let c = ic.z * vis * smoothstep(0.0, 0.25, amount + 0.15);
+      let c = ic.v.z * vis * smoothstep(0.0, 0.25, amount + 0.15);
       if (c > 0.001) {
-        tGlint = mix(tGlint, ic.x, c);
+        tGlint = mix(tGlint, ic.v.x, c);
+        tPrism = mix(tPrism, ic.prism, c);
         if (c >= tCov) {
-          tHash = ic.y;
+          tHash = ic.v.y;
           tNormal = 0.0;
         }
         tCov = max(tCov, c);
@@ -344,10 +409,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let reach = 0.25 + 0.75 * under;
   let ct = t * 0.32 + 0.2 * mids + tug * 0.3;
   let drift = vec2<f32>(swing * 0.12 * sin(t * 0.37) + stir * 0.2, 0.0);
-  let net = causticNet(vec2<f32>(p.x * 2.4, p.y * 1.3) + drift, ct);
+  // ── Idea 3: a focal band sweeps across the wall on the music. Its position is
+  // time * a constant rate plus a small bounded audio offset (never audio * time);
+  // its strength is the music level, so it is zero in silence. Inside it the
+  // caustic net swells and brightens and the flecks lift.
+  let sweepGain = clamp(0.8 * mids + 0.35 * bass + 0.25 * treble, 0.0, 1.0);
+  let xs = (fract(t * 0.06 + 0.06 * mids) * 1.4 - 0.2) * aspect;
+  let fq = (p.x - xs) / (0.14 * aspect);
+  let focus = exp(-fq * fq) * sweepGain;
+  let net = causticNet(vec2<f32>(p.x * 2.4, p.y * 1.3) + drift, ct, focus) * (1.0 + 1.6 * focus);
   let hueField = fract(p.x * 0.6 + p.y * 0.35 + 0.05 * sin(t * 0.2));
   let netCol = foilColor(mode, hueField) * net;
-  let fleck = flecks(p + drift * 0.5, t + tug, mode);
+  let fleck = flecks(p + drift * 0.5, t + tug, mode) * (1.0 + 1.2 * focus);
   let thrown = (netCol * 0.9 + fleck * 1.4) * reach * causticAmt * (0.75 + 0.5 * mids);
 
   // The picture is relit (dimmed a little so the light reads), never tone-mapped.
@@ -365,7 +438,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Emissive: hot caustic spots and foil glints (with treble sparkle).
   let sparkle = 0.6 + 0.9 * treble;
-  var emissive = thrown * 0.45 + foil * tGlint * tCov * 2.6 * sparkle;
+
+  // ── Idea 4: sparkle afterglow in A -> C. The foil glints, the prism fringe and
+  // the flecks leave a memory that decays by a fixed factor per frame (there is no
+  // delta-time uniform); the part of it above the current spark is re-emitted in
+  // the spark's own colour, so a flash trails off instead of cutting. A.a holds
+  // 2 + memory; a C.a below 1.99 is not ours and counts as no memory.
+  let prevA = textureLoad(dataTextureC, coord, 0).a;
+  let prevMem = select(0.0, clamp(prevA - 2.0, 0.0, 1.0), prevA >= 1.99);
+  let sparkNow = clamp(tnLuma(foil * tGlint * tCov + tPrism * tCov * 0.6) * 1.2
+                     + tnLuma(fleck) * reach * causticAmt * 0.35, 0.0, 1.0);
+  let mem = max(sparkNow, prevMem * 0.93);
+  let glowCol = mix(foilColor(mode, hueField), foil, tCov);
+  let afterglow = glowCol * max(mem - sparkNow, 0.0) * 1.0 * sparkle;
+
+  var emissive = thrown * 0.45 + foil * tGlint * tCov * 2.6 * sparkle
+               + tPrism * tCov * 1.8 * sparkle + afterglow;
   emissive = min(emissive, vec3<f32>(8.0));
   let light = tnAces(emissive);
   let lit = base + light * (vec3<f32>(1.0) - base);
@@ -376,5 +464,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(writeTexture, coord, outColor);
   let depth = clamp(0.25 + 0.15 * tnLuma(src.rgb) + 0.55 * tCov, 0.0, 1.0);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, outColor);
+  textureStore(dataTextureA, coord, vec4<f32>(lit, 2.0 + mem));
 }
