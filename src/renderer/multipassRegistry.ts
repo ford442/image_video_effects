@@ -228,6 +228,409 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       }
     ]
   },
+  "gen-bioluminescent-reaction-diffusion": {
+    "maxPassesPerFrame": 4,
+    "nodes": [
+      {
+        "id": "step",
+        "entry": "gen-bioluminescent-reaction-diffusion-step",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 3
+      },
+      {
+        "id": "render",
+        "entry": "gen-bioluminescent-reaction-diffusion",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-cosmic-slime-mold": {
+    "maxPassesPerFrame": 3,
+    "nodes": [
+      {
+        "id": "chemo",
+        "entry": "gen-cosmic-slime-mold-chemo",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 2
+      },
+      {
+        "id": "render",
+        "entry": "gen-cosmic-slime-mold",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-jfa-burn-front": {
+    "maxPassesPerFrame": 10,
+    "nodes": [
+      {
+        "id": "seed",
+        "entry": "gen-jfa-burn-seed",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "flood",
+        "entry": "gen-jfa-burn-flood",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 8
+      },
+      {
+        "id": "render",
+        "entry": "gen-jfa-burn-render",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-lenia-2": {
+    "maxPassesPerFrame": 3,
+    "nodes": [
+      {
+        "id": "step",
+        "entry": "gen-lenia-2-step",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 2
+      },
+      {
+        "id": "render",
+        "entry": "gen-lenia-2",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
+  "gen-navier-stokes-ink": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-navier-stokes-ink-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-navier-stokes-ink-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-navier-stokes-ink",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-quantum-liquid-gold-cymatic-vortex": {
+    "maxPassesPerFrame": 4,
+    "nodes": [
+      {
+        "id": "plate",
+        "entry": "gen-quantum-liquid-gold-cymatic-vortex-plate",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 3
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-liquid-gold-cymatic-vortex",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
+  "gen-quantum-liquid-metal-chronosphere": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "ripple",
+        "entry": "gen-quantum-liquid-metal-chronosphere-ripple",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-liquid-metal-chronosphere",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-quantum-mycelium": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "march",
+        "entry": "gen-quantum-mycelium",
+        "reads": [],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "lens",
+        "entry": "gen-quantum-mycelium-lens",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color"
+        ]
+      }
+    ]
+  },
+  "gen-quantum-singularity-forge": {
+    "maxPassesPerFrame": 2,
+    "nodes": [
+      {
+        "id": "disk",
+        "entry": "gen-quantum-singularity-forge-disk",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "render",
+        "entry": "gen-quantum-singularity-forge",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-rainbow-smoke": {
+    "maxPassesPerFrame": 12,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen_rainbow_smoke_advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen_rainbow_smoke_pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 10
+      },
+      {
+        "id": "render",
+        "entry": "gen_rainbow_smoke",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-stable-fluids-jos-stam": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-stable-fluids-jos-stam-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-stable-fluids-jos-stam-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-stable-fluids-jos-stam",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-verlet-cloth-wind": {
+    "maxPassesPerFrame": 12,
+    "nodes": [
+      {
+        "id": "integrate",
+        "entry": "gen-verlet-cloth-wind-integrate",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "constrain",
+        "entry": "gen-verlet-cloth-wind-constrain",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 10
+      },
+      {
+        "id": "render",
+        "entry": "gen-verlet-cloth-wind",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-von-karman-vortex": {
+    "maxPassesPerFrame": 18,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-von-karman-vortex-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-von-karman-vortex-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 16
+      },
+      {
+        "id": "render",
+        "entry": "gen-von-karman-vortex",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
   "gen-wof-silhouette-laser-cage": {
     "maxPassesPerFrame": 11,
     "nodes": [
@@ -253,6 +656,43 @@ export const GRAPH_REGISTRY: Record<string, MultipassGraphDef> = {
       {
         "id": "render",
         "entry": "gen-wof-silhouette-laser-cage",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "color",
+          "dataA"
+        ]
+      }
+    ]
+  },
+  "gen-wof-stage-haze-fluid": {
+    "maxPassesPerFrame": 14,
+    "nodes": [
+      {
+        "id": "advect",
+        "entry": "gen-wof-stage-haze-fluid-advect",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ]
+      },
+      {
+        "id": "pressure",
+        "entry": "gen-wof-stage-haze-fluid-pressure",
+        "reads": [
+          "dataC"
+        ],
+        "writes": [
+          "dataA"
+        ],
+        "repeat": 12
+      },
+      {
+        "id": "render",
+        "entry": "gen-wof-stage-haze-fluid",
         "reads": [
           "dataC"
         ],

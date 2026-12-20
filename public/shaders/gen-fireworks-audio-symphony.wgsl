@@ -4,10 +4,15 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: antiphonal secondary voices; treble staccato chains
-//  Retained: onset primary; band-tinted stars; energy/centroid latch; wavefront-lit stars
-//  A packing: ACES display RGBA; top-row texels (0..5,0) = shell latch vec4(energy, centroid, cycleId+1, 0), (6,0) = smoothed bass envelope; everything else display history
+//  Upgraded: 2026-12-14 (prev 2026-10-27)
+//  Ideas: spectral silhouette bursts; overtone pistil rings
+//  Retained: onset primary; band-tinted stars; energy/centroid latch; wavefront-lit stars;
+//            antiphonal secondary voices; treble staccato chains
+//  Rescues: stars grow out from the burst instead of popping to full size; Launch Density
+//           sets how many shells fly instead of scaling absolute time
+//  A packing: ACES display RGBA; top-row state texels: (0..5,0) and (7..8,0) = shell latch
+//             vec4(energy, centroid, cycleId+1, 0), (6,0) = smoothed bass envelope,
+//             (10+2s,0) / (11+2s,0) = shell s's latched 8-band spectrum; everything else display history
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -43,11 +48,42 @@ fn softGlow(uv: vec2<f32>, c: vec2<f32>, r: f32, i: f32) -> f32 {
   return (exp(-d * d / (r * r * 0.5)) + 0.3 * exp(-d / (r * 3.0))) * i;
 }
 
+// Rescue: HEAD placed a star at o + v * exp(-drag t), so every star sat at full radius on the
+// first frame of the burst and then shrank back toward the centre. Stars now travel out and
+// slow down (the same final radius |v|), while gravity pulls them down as before.
 fn sparkPos(o: vec2<f32>, v: vec2<f32>, age: f32, g: f32, drag: f32) -> vec2<f32> {
   let t = age;
-  let df = exp(-drag * t);
-  return o + vec2<f32>(v.x * df, v.y * df - g * t * t * 0.5);
+  let reach = 1.0 - exp(-(2.6 + drag * 4.0) * t);
+  return o + vec2<f32>(v.x * reach, v.y * reach - g * t * t * 0.5);
 }
+
+// Engine FFT bins live in extraBuffer[5..132]. Band k (0 = bass .. 7 = air) averages bins
+// [edge k, edge k+1) of a roughly octave-spaced split. Only the state texels call this.
+fn octaveBand(k: i32) -> f32 {
+  var edges = array<i32, 9>(0, 2, 4, 8, 16, 32, 64, 96, 128);
+  let lo = edges[k];
+  let hi = edges[k + 1];
+  var acc = 0.0;
+  for (var b = lo; b < hi; b = b + 1) {
+    let idx = u32(5 + b);
+    acc += select(0.0, extraBuffer[min(idx, arrayLength(&extraBuffer) - 1u)], arrayLength(&extraBuffer) > idx);
+  }
+  return acc / f32(hi - lo);
+}
+
+// Idea 1 — spectral silhouette: a star's reach follows the latched octave spectrum at its
+// angle (bass at the bottom of the shell, air at the top, mirrored left/right), so the burst
+// keeps the shape of the music at the instant it opened. lo / hi are the eight bands divided by
+// their mean (all 1 in silence, which leaves the shell round).
+fn silhouette(dir: vec2<f32>, lo: vec4<f32>, hi: vec4<f32>) -> f32 {
+  let f = clamp((1.0 - acos(clamp(dir.y, -1.0, 1.0)) / PI) * 7.0, 0.0, 7.0);
+  let i0 = i32(f);
+  var bands = array<f32, 8>(lo.x, lo.y, lo.z, lo.w, hi.x, hi.y, hi.z, hi.w);
+  let b = mix(bands[i0], bands[min(i0 + 1, 7)], f - f32(i0));
+  return clamp(1.0 + 0.55 * (b - 1.0), 0.55, 1.6);
+}
+
+fn latchX(s: i32) -> i32 { return select(s, s + 1, s >= 6); }
 
 fn shellColor(hue: f32, hot: f32) -> vec3<f32> {
   let gold = vec3<f32>(1.0, 0.8, 0.25);
@@ -73,7 +109,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mouseDown = u.zoom_config.w;
   let mouseUV = (mouse - vec2<f32>(0.5)) * res / min(res.x, res.y);
 
-  let launchDensity = mix(0.4, 1.3, u.zoom_params.x);
+  // Rescue: HEAD divided absolute time by a Launch-Density cycle, so every nudge of the slider
+  // threw all shells to a new point in their life (worse the longer the app had run). The clock
+  // now runs at the default rate and the slider sets how many shells fly (about 4.4 to 7; 6 at
+  // the 0.6 default, as before), fading the last one in so the slider stays smooth.
+  let shellCount = 4.4 + u.zoom_params.x * 2.6;
   let bassDrive = mix(0.4, 1.6, u.zoom_params.y);
   let midsLayering = mix(0.0, 1.0, u.zoom_params.z);
   let trebleSparkle = mix(0.2, 1.0, u.zoom_params.w);
@@ -92,7 +132,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, vec2<f32>(pixel) / res, 0.0).r;
   // Top-row texels (0..6,0) hold latch state in A, not colour: borrow the texel below for trail history.
-  let isStateTexel = pixel.y == 0 && pixel.x <= 6;
+  let isStateTexel = pixel.y == 0 && pixel.x <= 25;
   let prev = textureLoad(dataTextureC, select(pixel, pixel + vec2<i32>(0, 1), isStateTexel), 0).rgb;
   var latchOut = vec4<f32>(0.0);
 
@@ -107,13 +147,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   col += mix(starBase, starTint / max(bass + mids + treble, 0.001), starMix) * star * 0.65;
 
   // ── Spectrum-driven shells ──
-  let numShells = 6;
+  let numShells = 8;
   for (var s: i32 = 0; s < numShells; s = s + 1) {
     let si = f32(s);
     let seed = hash1(si * 29.0 + 3.0);
     let seed2 = hash1(si * 47.0 + 9.0);
+    let shellGate = clamp(shellCount - si, 0.0, 1.0);
 
-    let baseCycle = 2.4 / launchDensity;
+    let baseCycle = 2.553; // 2.4 / launch density at the 0.6 default
     let cycle = 7.5 + baseCycle * (0.8 + seed * 0.4);
     let shellClock = time / cycle + seed;
     let age = fract(shellClock) * cycle;
@@ -132,15 +173,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let bandSum = bass + mids + treble;
     let liveCentroid = select(0.33, treble / (bandSum + 0.001), bandSum > 0.02);
     let cycleId = floor(shellClock) + 1.0;
-    let latch = textureLoad(dataTextureC, vec2<i32>(s, 0), 0);
+    let latch = textureLoad(dataTextureC, vec2<i32>(latchX(s), 0), 0);
     let frozen = latch.z == cycleId && burstAge > 0.0 && latch.x > 0.0;
-    let shellEnergy = select(liveEnergy, clamp(latch.x, 0.0, 6.0), frozen);
+    let shellEnergy = select(liveEnergy, clamp(latch.x, 0.0, 6.0), frozen) * shellGate;
     let centroid = select(liveCentroid, clamp(latch.y, 0.0, 1.0), frozen);
-    if (pixel.y == 0 && pixel.x == s) {
-      latchOut = vec4<f32>(shellEnergy, centroid, cycleId, 0.0);
+    if (pixel.y == 0 && pixel.x == latchX(s)) {
+      latchOut = vec4<f32>(select(liveEnergy, clamp(latch.x, 0.0, 6.0), frozen), centroid, cycleId, 0.0);
+    }
+    // Idea 1 — the octave spectrum latches with the energy: live while the mortar rises,
+    // frozen from the burst on. Two texels per shell, each written only by its own invocation.
+    let specX = 10 + 2 * s;
+    let specLo = clamp(textureLoad(dataTextureC, vec2<i32>(specX, 0), 0), vec4<f32>(0.0), vec4<f32>(4.0));
+    let specHi = clamp(textureLoad(dataTextureC, vec2<i32>(specX + 1, 0), 0), vec4<f32>(0.0), vec4<f32>(4.0));
+    let specSum = dot(specLo, vec4<f32>(1.0)) + dot(specHi, vec4<f32>(1.0));
+    let specMean = select(vec4<f32>(1.0), vec4<f32>(8.0 / max(specSum, 0.001)), specSum > 0.04);
+    let shapeLo = select(vec4<f32>(1.0), specLo * specMean, specSum > 0.04);
+    let shapeHi = select(vec4<f32>(1.0), specHi * specMean, specSum > 0.04);
+    if (pixel.y == 0 && (pixel.x == specX || pixel.x == specX + 1)) {
+      let o = select(4, 0, pixel.x == specX);
+      let live = vec4<f32>(octaveBand(o), octaveBand(o + 1), octaveBand(o + 2), octaveBand(o + 3));
+      latchOut = select(live, select(specLo, specHi, pixel.x != specX), frozen);
     }
 
-    if (age < 0.0 || age > 7.5) { continue; }
+    if (shellGate <= 0.0 || age < 0.0 || age > 7.5) { continue; }
 
     let baseX = (seed - 0.5) * 1.7;
     let baseY = -0.78;
@@ -159,15 +214,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       // Bass-driven core flash
       col += vec3<f32>(1.0, 0.95, 0.85) * exp(-burstAge * 10.0) * shellEnergy * 2.2 * softGlow(uv, center, 0.07, 1.0);
 
+      // Cost guard: every primary and pistil star of this shell lies inside one disc (largest
+      // speed x silhouette x reach so far, around the gravity-dropped centre). Pixels well
+      // outside it (0.25 beyond, where a star's glow tail is below 1e-4) skip both loops.
+      let drop = burstAge * burstAge;
+      let cullC = center - vec2<f32>(0.0, 0.4625 * drop);
+      let cullR = (1.0 - exp(-3.4 * burstAge)) * 1.08 * 1.6 * shellEnergy + 0.0375 * drop + 0.25;
+      let nearBurst = length(uv - cullC) < cullR;
+
       // Primary sparks — bass controlled
-      let nSparks = i32(30.0 + shellEnergy * 50.0);
+      let nSparks = select(0, i32(30.0 + shellEnergy * 50.0), nearBurst);
       for (var j: i32 = 0; j < nSparks; j = j + 1) {
         let jf = f32(j);
         let js = hash1(si * 71.0 + jf * 4.1);
         let js2 = hash1(si * 17.0 + jf * 6.3);
         let ang = (jf / f32(nSparks)) * TAU + (js - 0.5) * 0.7;
-        let spd = (0.48 + js2 * 0.6) * shellEnergy;
-        let vel = vec2<f32>(cos(ang), sin(ang)) * spd;
+        let dir = vec2<f32>(cos(ang), sin(ang));
+        let spd = (0.48 + js2 * 0.6) * shellEnergy * silhouette(dir, shapeLo, shapeHi);
+        let vel = dir * spd;
         let sp = sparkPos(center, vel, burstAge, 1.0, 0.2);
         let sz = 0.006 + js * 0.004;
         let g = softGlow(uv, sp, sz, fade * shellEnergy * 1.5);
@@ -178,6 +242,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       // ignites the existing star field with a travel delay.
       let ring = smoothstep(0.04, 0.0, abs(length(uv - center) - burstAge * 0.9));
       col += shellColor(hue, 0.6) * star * ring * fade * (0.6 + shellEnergy) * 1.6;
+
+      // Idea 2 — overtone pistil rings: inside the primary shell, two smaller rings at 1/2 and
+      // 1/3 of its reach (the 2nd and 3rd harmonics), burning a little longer like a pistil.
+      // The 2nd harmonic glows with the latched mid octaves, the 3rd with the upper ones.
+      let midShare = select(0.33, (specLo.w + specHi.x + specHi.y) / max(specSum, 0.001), specSum > 0.04);
+      let airShare = select(0.33, (specHi.z + specHi.w) / max(specSum, 0.001), specSum > 0.04);
+      let pistilFade = smoothstep(5.4, 0.25, burstAge);
+      let hMax = select(1, 3, nearBurst);
+      for (var h: i32 = 2; h <= hMax; h = h + 1) {
+        let hf = f32(h);
+        let share = select(airShare, midShare, h == 2);
+        let nH = 8 + 3 * h;
+        let hHue = hue + 0.5 / hf;
+        for (var k: i32 = 0; k < nH; k = k + 1) {
+          let kf = f32(k);
+          let ks = hash1(si * 83.0 + hf * 19.0 + kf * 2.3);
+          let ang = (kf + 0.5 * f32(h % 2)) / f32(nH) * TAU;
+          let dir = vec2<f32>(cos(ang), sin(ang));
+          let vel = dir * (0.78 / hf) * shellEnergy * silhouette(dir, shapeLo, shapeHi);
+          let sp = sparkPos(center, vel, burstAge, 0.85, 0.2);
+          let g = softGlow(uv, sp, 0.0045 + ks * 0.002, pistilFade * shellEnergy * (0.55 + 1.6 * share));
+          col += shellColor(hHue + ks * 0.08, 0.35 + 0.25 / hf) * g;
+        }
+      }
 
       // Mids-driven secondary shells
       let secondaries = i32(1.0 + mids * midsLayering * 4.0);
@@ -272,7 +360,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let generatedDepth = clamp((alpha - 0.14) / 0.82, 0.0, 1.0) * 0.85;
   // A: display RGBA history, except the 7 state texels of the top row.
   var aOut = vec4<f32>(col, alpha);
-  if (pixel.y == 0 && pixel.x < 6) { aOut = latchOut; }
+  if (pixel.y == 0 && pixel.x <= 25) { aOut = latchOut; }
   if (pixel.y == 0 && pixel.x == 6) { aOut = vec4<f32>(smoothBass, 0.0, 0.0, 0.0); }
   textureStore(dataTextureA, pixel, aOut);
   textureStore(writeTexture, pixel, vec4<f32>(col, alpha));

@@ -4,9 +4,11 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Medium-High
 //  Created: 2026-07-05
-//  Upgraded: 2026-10-27
-//  Ideas: entrainment billows; flash-facing smoke silver lining
-//  Retained: buoyancy; burst-lit smoke; vortex-ring cap; smoke extinction
+//  Upgraded: 2026-12-14 (prev 2026-10-27)
+//  Ideas: rising-shell smoke columns; smoke-scattered bloom
+//  Retained: buoyancy; burst-lit smoke; vortex-ring cap; smoke extinction;
+//            entrainment billows; flash-facing smoke silver lining
+//  Rescues: stars grow out from the burst instead of popping to full size
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -43,10 +45,13 @@ fn softGlow(uv: vec2<f32>, c: vec2<f32>, r: f32, i: f32) -> f32 {
   return (exp(-d * d / (r * r * 0.5)) + 0.3 * exp(-d / (r * 3.0))) * i;
 }
 
+// Rescue: HEAD placed a star at o + v * exp(-drag t), so every star sat at full radius on the
+// first frame of the burst and then shrank back toward the centre. Stars now travel out and
+// slow down (the same final radius |v|), while gravity pulls them down as before.
 fn sparkPos(o: vec2<f32>, v: vec2<f32>, age: f32, g: f32, drag: f32) -> vec2<f32> {
   let t = age;
-  let df = exp(-drag * t);
-  return o + vec2<f32>(v.x * df, v.y * df - g * t * t * 0.5);
+  let reach = 1.0 - exp(-(2.6 + drag * 4.0) * t);
+  return o + vec2<f32>(v.x * reach, v.y * reach - g * t * t * 0.5);
 }
 
 fn shellColor(hue: f32, hot: f32) -> vec3<f32> {
@@ -105,6 +110,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let star = step(0.993, hash2(floor(uv * 140.0))) * (0.5 + 0.5 * sin(time * 4.5 + hash2(uv * 55.0) * 20.0));
   col += vec3<f32>(0.8, 0.85, 1.0) * star * 0.6;
 
+  // Smoke at this pixel this frame, gathered for the scattering bloom (idea 6).
+  var smokeHere = 0.0;
+
   // ── Mortar shells with smoke and bloom ──
   let numShells = 6;
   for (var s: i32 = 0; s < numShells; s = s + 1) {
@@ -129,6 +137,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       col += vec3<f32>(1.0, 0.9, 0.6) * softGlow(uv, vec2<f32>(baseX, y), 0.009, shellEnergy * 2.1);
     }
 
+    // Idea 5 — rising-shell smoke column: the mortar's fuse smokes on the way up, leaving a thin
+    // column that thickens, sways and thins out after the shell has passed each height. The
+    // burst flash lights its top from above; the climbing shell lights the fresh smoke under it.
+    let colTop = baseY + 1.28;
+    if (uv.y > baseY && uv.y < colTop && age < burstDelay + 4.5) {
+      let passT = burstDelay * sqrt(max(uv.y - baseY, 0.0) / 1.28);
+      let passAge = age - passT;
+      if (passAge > 0.0) {
+        let width = 0.005 + passAge * 0.014;
+        let sway = sin(uv.y * 7.0 + seed * TAU + time * 0.35) * passAge * 0.018
+          + (vnoise(vec2<f32>(uv.y * 14.0, seed * 9.0 + passAge * 0.6)) - 0.5) * width * 1.4;
+        let dx = uv.x - baseX - sway;
+        let column = exp(-dx * dx / (width * width)) * sqrt(0.005 / width) * exp(-passAge * 0.55)
+          * smokeDensity * (0.7 + 0.3 * vnoise(vec2<f32>(dx * 60.0, uv.y * 30.0 - passAge)));
+        smokeHere += column * 0.6;
+        let headY = select(colTop, baseY + 1.28 * (age / burstDelay) * (age / burstDelay), age < burstDelay);
+        let fuseLit = exp(-max(headY - uv.y, 0.0) * 9.0) * select(0.0, 1.0, age < burstDelay);
+        let burstLit = exp(-max(age - burstDelay, 0.0) * 8.0) * select(0.0, 1.0, age >= burstDelay)
+          * exp(-(colTop - uv.y) * 4.0);
+        col += vec3<f32>(0.16, 0.15, 0.19) * column * (0.6 + bass * 0.25) * shellEnergy;
+        col += vec3<f32>(1.0, 0.78, 0.45) * column * fuseLit * 0.9 * shellEnergy;
+        col += shellColor(hue, 0.6) * column * burstLit * 1.2 * shellEnergy;
+      }
+    }
+
     if (burstAge > 0.0 && burstAge < 5.8) {
       let center = vec2<f32>(baseX, baseY + 1.28);
       let fade = smoothstep(5.2, 0.3, burstAge);
@@ -146,6 +179,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let torusD = length((uv - puffCenter) * vec2<f32>(1.0, 1.9)) - torusR;
       let torus = exp(-torusD * torusD * 220.0);
       let smoke = puffBody * mix(1.0, 0.2 + 1.7 * torus, vortexRing);
+      smokeHere += smoke * fade;
       // Idea 2 — burst-lit smoke: puff brightness from the local flash
       col += vec3<f32>(0.12, 0.1, 0.14) * smoke * fade * shellEnergy * (0.35 + flashLit * 1.45);
       col += shellColor(hue, 0.6) * lining * fade * shellEnergy * (0.18 + flashLit * 1.5);
@@ -171,6 +205,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if (js2 > 0.65) {
           let trailPuff = sp + vec2<f32>(0.0, burstAge * 0.08);
           let trailSmoke = smokePuff(uv, trailPuff, burstAge + js, smokeDensity * 0.6, time);
+          smokeHere += trailSmoke * fade * 0.5;
           col += vec3<f32>(0.08, 0.07, 0.1) * trailSmoke * fade * shellEnergy * 0.7 * (0.4 + flashLit);
         }
       }
@@ -220,6 +255,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       col += vec3<f32>(1.0, 0.96, 0.85) * exp(-mbAge * 10.0) * mEnergy * 2.5 * softGlow(uv, mCenter, 0.08, 1.0);
       let mPuff = mCenter + vec2<f32>(0.0, mbAge * 0.12);
       let mSmoke = smokePuff(uv, mPuff, mbAge, smokeDensity, time);
+      smokeHere += mSmoke * mFade;
       let mLining = smokeLining(uv, mPuff, mbAge, smokeDensity, time, mSmoke);
       col += vec3<f32>(0.1, 0.09, 0.12) * mSmoke * mFade * mEnergy * (0.35 + exp(-mbAge * 8.0) * 1.4);
       col += shellColor(fract(time * 0.02), 0.6) * mLining * mFade * mEnergy * (0.18 + exp(-mbAge * 8.0) * 1.5);
@@ -239,13 +275,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // ── Feedback light bloom from dataTextureC ──
   let maxCoord = vec2<i32>(i32(res.x) - 1, i32(res.y) - 1);
-  let bloom = (
+  let tightBloom = (
     textureLoad(dataTextureC, clamp(pixel + vec2<i32>(1, 0), vec2<i32>(0), maxCoord), 0).rgb +
     textureLoad(dataTextureC, clamp(pixel + vec2<i32>(-1, 0), vec2<i32>(0), maxCoord), 0).rgb +
     textureLoad(dataTextureC, clamp(pixel + vec2<i32>(0, 1), vec2<i32>(0), maxCoord), 0).rgb +
     textureLoad(dataTextureC, clamp(pixel + vec2<i32>(0, -1), vec2<i32>(0), maxCoord), 0).rgb +
     prev
   ) * 0.2;
+  // Idea 6 — smoke-scattered bloom: light scatters in smoke, so where this pixel holds smoke the
+  // halo reaches further (an eight-tap ring a few pixels out, rotated per pixel against banding)
+  // and takes a warmer cast; in clear sky it stays the tight five-tap glow. Same total gain as
+  // the tight bloom, so the feedback loop is no hotter than HEAD's.
+  let scatter = clamp(smokeHere * 1.4, 0.0, 1.0);
+  var bloom = tightBloom;
+  if (scatter > 0.02) {
+    let spread = 2.0 + scatter * 4.0;
+    let rot = hash2(vec2<f32>(pixel)) * 0.785;
+    var wide = vec3<f32>(0.0);
+    for (var k = 0; k < 8; k = k + 1) {
+      let a = f32(k) * 0.785 + rot;
+      let off = vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * spread));
+      wide += textureLoad(dataTextureC, clamp(pixel + off, vec2<i32>(0), maxCoord), 0).rgb;
+    }
+    wide = wide * 0.125 * vec3<f32>(1.06, 1.0, 0.9);
+    bloom = mix(tightBloom, wide, scatter * 0.6);
+  }
   col += bloom * bloomStrength * (0.6 + bass * 0.4);
 
   // ── Temporal persistence ──

@@ -1,0 +1,15 @@
+{
+  "id": "gen-hoarfrost-dla",
+  "name": "Hoarfrost DLA",
+  "url": "shaders/gen-hoarfrost-dla.wgsl",
+  "description": "Hoarfrost furs the edges of the picture. Short silver ice needles nucleate on its outlines and grow outward a pixel at a time, leaning into the wind, with the odd side spur, so edges grow a bristling band of rime while the picture itself stays sharp. Unlike Frost Fern DLA, there is no window pane and no long fronds. Needle Length sets how far each needle reaches, Wind turns the direction they lean, and Edge Threshold sets how strong an edge must be to rime. Hold the mouse down to breathe the frost away; click to throw a gust of new needles. Bass speeds growth and treble makes the tips glint. With no picture bound, a twig, a fence wire and a seed head frost over against a blue winter night.",
+  "tags": ["christmas", "frost", "hoarfrost", "rime", "ice", "needles", "aggregation", "hybrid", "generative"],
+  "features": ["mouse-driven", "audio-reactive", "temporal", "upgraded-rgba"],
+  "params": [
+    { "id": "growth", "name": "Growth", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "needleLength", "name": "Needle Length", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "wind", "name": "Wind", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "edgeThreshold", "name": "Edge Threshold", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ],
+  "category": "generative"
+}

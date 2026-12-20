@@ -1,0 +1,36 @@
+{
+  "id": "gen-tree-box-houses",
+  "name": "Tree Box Houses",
+  "url": "shaders/gen-tree-box-houses.wgsl",
+  "description": "A wall of wooden shadow boxes at night, each one a tiny diorama: a painted night sky on the back, a floor of grass or snow, a tree, and a little house with warm windows, either at the foot of the tree or built up in its branches with a ladder. You look into the boxes from where the pointer is, so the inner walls and floor shift as you move and the tree and house stand out from the back. Boxes goes from two across to six; Lights brings up the windows, fairy lights in the trees and string lights on the frames; Season walks from blossom through summer fireflies and autumn leaves to snow; Depth goes from shallow trays to deep cubbies. Click a box to light its house up, puff the chimney and shake the tree. Bass sways the trees, mids flicker the hearths, treble twinkles the fairy lights.",
+  "category": "generative",
+  "tags": [
+    "diorama",
+    "shadow-box",
+    "treehouse",
+    "house",
+    "tree",
+    "seasons",
+    "snow",
+    "christmas",
+    "cozy",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "boxes", "name": "Boxes", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "lights", "name": "Lights", "default": 0.7, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "season", "name": "Season", "default": 0.9, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "depth", "name": "Depth", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

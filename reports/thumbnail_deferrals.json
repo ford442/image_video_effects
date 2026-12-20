@@ -38,6 +38,14 @@
       "failure_note": "Needs WebGPU to render"
     },
     {
+      "id": "gen-bauble-reflection-wall",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
+    },
+    {
       "id": "gen-bioluminescent-mycelial-nexus",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-11-04",
@@ -81,6 +89,14 @@
       "reason": "other"
     },
     {
+      "id": "gen-girih-mirror-halls",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
       "id": "gen-growing-wreath-lights",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -93,6 +109,21 @@
       "deferred_at": "2026-11-06",
       "expires": "2026-12-06",
       "reason": "other"
+    },
+    {
+      "id": "gen-hoarfrost-dla",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
+      "id": "gen-jfa-burn-front",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
       "id": "gen-laser-harp-haze",
@@ -134,6 +165,13 @@
       "expires": "2026-11-26",
       "reason": "gpu-capture-pending",
       "failure_note": "New shader requires GPU capture for thumbnail"
+    },
+    {
+      "id": "gen-oil-slick-lake-dancers",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
     },
     {
       "id": "gen-orb",
@@ -330,7 +368,22 @@
       "reason": "other"
     },
     {
-      "id": "gen-wof-silhouette-laser-cage",
+      "id": "gen-tinsel-caustics",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-tree-box-houses",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
+      "id": "gen-wof-black-lace-veil",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
@@ -346,6 +399,31 @@
     },
     {
       "id": "gen-wof-black-lace-veil",
+    },
+    {
+      "id": "gen-wof-porchlight-laser-duel",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
+      "id": "gen-wof-serpent-aura-halo",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other",
+      "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-wof-silhouette-laser-cage",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-13",
+      "expires": "2027-01-12",
+      "reason": "other"
+    },
+    {
+      "id": "gen-wof-stage-haze-fluid",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",

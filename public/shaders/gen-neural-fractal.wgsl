@@ -3,9 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-14, 2026-10-19
-//  Ideas: dendritic arborization stalk-trap with advancing growth cone; activation-saturation firing-rate glow; inhibitory surround ring that suppresses over-fired branch pockets; Hebbian potentiation memory that reinforces repeatedly active dendritic corridors through feedback; nodes of Ranvier with saltatory (node-hopping) conduction along the dendrite; axo-somatic synaptic boutons that flash after a synaptic delay
+//  Upgraded: 2026-09-14, 2026-10-19, 2026-12-14
+//  Ideas: dendritic arborization stalk-trap with advancing growth cone; activation-saturation firing-rate glow; inhibitory surround ring that suppresses over-fired branch pockets; Hebbian potentiation memory that reinforces repeatedly active dendritic corridors through feedback; nodes of Ranvier with saltatory (node-hopping) conduction along the dendrite; axo-somatic synaptic boutons that flash after a synaptic delay; activation-layer tint (a dendrite takes the hue of the activation function of the layer that grew it: sigmoid warm, tanh cool, swish green, mixed rose); Golgi stain (a few neuron territories at a time take up the silver stain, dendrites and soma inked sepia-black against the pale field, a new few every ~14 s); backprop sweep (the error signal runs back through the layers, output to input, as a deep-indigo band over the branch order)
 //  A packing: ACES display RGBA in A
+//  Rescue (2026-12-14): uv.y is +1 at the screen top (storage row 0 is the bottom) but the pointer and the click y are top-down, so the pointer's domain pull and the click's stimulus
+//       ring sat at the mirror image of the pointer / click (the file's own comment says "screen-top = +Y/up", but no flip was done). Both are read at 1 - y now.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
 const TAU_N: f32 = 6.28318530718;
@@ -74,6 +76,10 @@ fn fresnelRim(n: vec3<f32>, v: vec3<f32>, power: f32) -> f32 {
     return pow(1.0 + dot(n, v), power);
 }
 
+fn hash21(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
 // Activation functions
 fn sigmoid(x: f32) -> f32 { return 1.0 / (1.0 + exp(-x)); }
 fn tanh_activation(x: f32) -> f32 { return tanh(x); }
@@ -125,9 +131,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
     let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
 
-    // Mouse Y-flip: screen-top = +Y/up
+    // Mouse Y-flip: screen-top = +Y/up (the pointer y is top-down, uv.y is up)
     let mouseX = u.zoom_config.y;
-    let mouseY = u.zoom_config.z;
+    let mouseY = 1.0 - u.zoom_config.z;
     let mouseHeld = clamp(u.zoom_config.w, 0.0, 1.0);
     let mouseDist = length(uv - vec2<f32>(mouseX, mouseY));
     let mouseInfluence = smoothstep(0.5, 0.0, mouseDist);
@@ -154,7 +160,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = t - rp.z;
         if (age >= 0.0 && age < 3.0) {
-            let dv = (uv - rp.xy) * vec2<f32>(aspect, 1.0);
+            let dv = (uv - vec2<f32>(rp.x, 1.0 - rp.y)) * vec2<f32>(aspect, 1.0);   // ripple y is top-down
             let rd = length(dv);
             let front = age * 0.4;
             let ring = exp(-(rd - front) * (rd - front) * 180.0) * exp(-age * 1.4);
@@ -263,9 +269,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let release = delayed * delayed * delayed * delayed;
     col += vec3<f32>(1.0, 0.55, 0.85) * bouton * (0.06 + release * (0.35 + mids * 0.25));
 
+    // IDEA 5 — activation-layer tint: the activation function changes every 10 iterations, so the layer that grew a dendrite is (dendIter / 10) % 4; the dendrite takes
+    // that function's hue (sigmoid warm, tanh cool, swish green, the sigmoid / tanh mix rose).
+    let layerIdx = (dendIter / 10) % 4;
+    let layerTint = select(select(select(vec3<f32>(1.0, 0.72, 0.38), vec3<f32>(0.42, 0.62, 1.0), layerIdx == 1), vec3<f32>(0.45, 0.95, 0.55), layerIdx == 2), vec3<f32>(1.0, 0.45, 0.75), layerIdx == 3);
+    col = mix(col, col * layerTint * 1.15, clamp(dendrite * 0.9, 0.0, 0.55));
+
+    // IDEA 7 — backprop sweep: the error signal runs back through the layers (output to input) at a constant rate; pixels whose branch order lies under the moving front
+    // take a deep indigo flash, strongest on the dendrites.
+    let backFront = mix(0.75, 0.05, fract(t * 0.11));            // the populated range of branch orders (5th to 95th percentile is 0.05 to 0.7)
+    let backD = (branchOrder - backFront) / 0.09;
+    let backBand = exp(-backD * backD);
+    col = mix(col, col * vec3<f32>(0.4, 0.34, 1.0), backBand * clamp(dendrite * 1.5 + 0.3, 0.0, 0.95));
+
     // IDEA 4: Hebbian potentiation from exact C feedback: repeatedly active paths persist.
     let hebbian = clamp(firing * 0.7 + dendrite * 0.6, 0.0, 1.0);
     col = mix(col, max(col, prevData.rgb * 0.96), 0.16 * hebbian);
+
+    // IDEA 6 — Golgi stain: a few neuron territories (soft discs over a 2.2-per-unit grid) take up the silver stain, their dendrites and soma go sepia-black against the pale
+    // field. The stained few change every 14 s, crossfaded; after the Hebbian step so the memory cannot lift the ink.
+    let terrP = p * 2.2;
+    let terrD = length(fract(terrP) - vec2<f32>(0.5));
+    let terr = 1.0 - smoothstep(0.22, 0.46, terrD);
+    let terrCell = floor(terrP);
+    let epoch = floor(t / 14.0);
+    let pickA = step(hash21(terrCell + vec2<f32>(epoch, epoch * 1.7)), 0.3);
+    let pickB = step(hash21(terrCell + vec2<f32>(epoch + 1.0, (epoch + 1.0) * 1.7)), 0.3);
+    let golgi = mix(pickA, pickB, smoothstep(0.78, 1.0, fract(t / 14.0))) * terr * clamp(dendrite * 2.2 + glow1 * 0.8, 0.0, 1.0);
+    col = mix(col, vec3<f32>(0.10, 0.06, 0.03), golgi * 0.92);
 
     // Vignette
     let vignette = 1.0 - length(uv - 0.5) * 0.8;

@@ -3,8 +3,8 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-11-01, 2026-12-07
-//  Ideas: refractive time-fault seams; hour-line facet caustics; growth-zoning bands; corridor near-miss glow; Cauchy-dispersed hour lines (§12.2F); step-count AO from SDF taps (§12.2E); chrono-echo of the receding walls (C read: held wall nearness, real-time 0.3 s; where a wall just slid off, a fading violet echo wall); chlorite phantom shell (a ghost inner octahedron seen through the facet)
+//  Upgraded: 2026-10-10, 2026-11-01, 2026-12-07, 2026-12-13
+//  Ideas: refractive time-fault seams; hour-line facet caustics; growth-zoning bands; corridor near-miss glow; Cauchy-dispersed hour lines (§12.2F); step-count AO from SDF taps (§12.2E); chrono-echo of the receding walls (C read: held wall nearness, real-time 0.3 s; where a wall just slid off, a fading violet echo wall); chlorite phantom shell (a ghost inner octahedron seen through the facet); cleavage-edge catchlight; negative-crystal inclusions; Ariadne thread in the corridor valley
 //  A packing: A = state, not colour: (held wall nearness N, frame clock = time mod 8 s, 0, tag -92.5); C reads it back.
 //             writeTexture = ACES display RGBA (coverage alpha), unchanged; depth unchanged
 // ═══════════════════════════════════════════════════════════════════
@@ -13,6 +13,18 @@
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
+
+// Rescue: the flight is z = time * 0.5 through one fold, so after a few tens of seconds
+// the camera has left the maze and the frame is only the background. Mirror z every 16
+// units. The march is only 20 units and the camera looks along +z, so a longer period
+// leaves the next copy out of reach. For |z| < 8 this is the identity; the crystal the
+// early flight hits sits inside that.
+fn mazeP(p: vec3<f32>) -> vec3<f32> {
+    var q = p;
+    let period = 16.0;
+    q.z = (fract(q.z / period + 0.5) - 0.5) * period;
+    return q;
+}
 
 // Distance functions
 fn sdOctahedron(p: vec3<f32>, s: f32) -> f32 {
@@ -31,7 +43,8 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 
 // Map the world
 fn map(p: vec3<f32>) -> vec2<f32> {
-    var q = p;
+    let mp = mazeP(p);
+    var q = mp;
 
     // Domain repetition / folding
     q = abs(q) - u.zoom_params.z;
@@ -41,13 +54,14 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let d = sdOctahedron(q, 1.0);
 
     let audio = plasmaBuffer[0].xyz;
-    let displacement = audio.x * 0.08 * sin(p.x * 10.0 + u.config.x) *
-        cos(p.y * 10.0 + u.config.x);
+    let displacement = audio.x * 0.08 * sin(mp.x * 10.0 + u.config.x) *
+        cos(mp.y * 10.0 + u.config.x);
 
     // Idea 1: diagonal time-fault planes pass through the repeated crystal cells.
-    let fault_phase = abs(fract(dot(p, vec3<f32>(0.17, 0.11, -0.13)) - u.config.x * 0.035) - 0.5);
+    let fault_phase = abs(fract(dot(mp, vec3<f32>(0.17, 0.11, -0.13)) - u.config.x * 0.035) - 0.5);
     let fault_seam = 1.0 - smoothstep(0.025, 0.09, fault_phase);
-    let fault_offset = fault_seam * 0.018 * sin(p.z * 4.0 - u.config.x * (0.7 + audio.y * 0.15));
+    // Rescue: mids used to scale absolute time inside the sine. Silence matches the old rate.
+    let fault_offset = fault_seam * 0.018 * sin(mp.z * 4.0 - u.config.x * 0.7 - audio.y * 1.2);
 
     return vec2<f32>(d + displacement + fault_offset, fault_seam);
 }
@@ -77,6 +91,24 @@ fn aoFour(p: vec3<f32>, n: vec3<f32>) -> f32 {
 fn hourLine(pp: vec3<f32>) -> f32 {
     let hour_phase = abs(fract(atan2(pp.y, pp.x) / TAU * 12.0 + pp.z * 0.18 - u.config.x * 0.12) - 0.5);
     return pow(1.0 - clamp(hour_phase * 7.0, 0.0, 1.0), 3.0);
+}
+
+fn hash13(c: vec3<f32>) -> vec3<f32> {
+    var q = fract(c * vec3<f32>(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+// Idea 11 — the corridor valley is the two smaller folded axes. A hairline there is the path.
+fn threadLine(p: vec3<f32>) -> f32 {
+    let fold = u.zoom_params.z;
+    var q = abs(mazeP(p)) - fold;
+    q = abs(q) - fold * 0.5;
+    let a = abs(q);
+    let lo = min(a.x, min(a.y, a.z));
+    let hi = max(a.x, max(a.y, a.z));
+    let mid = a.x + a.y + a.z - lo - hi;
+    return exp(-length(vec2<f32>(lo, mid)) * 7.0);
 }
 
 // Raymarching loop
@@ -123,6 +155,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var d = 0.0;
     var fault_seam = 0.0;
     var corridor = 0.0;
+    var threadAcc = 0.0;
     for(var i = 0; i < 100; i = i + 1) {
         let p = ro + rd * t;
         let res = map(p);
@@ -131,9 +164,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if(d < 0.001 || t > 20.0) { break; }
         // Idea 4 — corridor near-miss glow: rays grazing crystal walls collect leaked light
         corridor += exp(-abs(d) * 30.0) * 0.012 / (1.0 + t * 0.15);
+        // Idea 11 — Ariadne thread, same step, no extra map() call
+        threadAcc += threadLine(p) * exp(-abs(d) * 5.0) * 0.008;
         t += d * 0.5; // Step size
     }
     corridor = min(corridor, 1.5);
+    threadAcc = min(threadAcc, 1.5);
 
     var col = vec3<f32>(0.0);
     var alpha = 0.04;
@@ -175,15 +211,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let refR = refract(rd, n, 1.0 / nCol.x);
         let refG = refract(rd, n, 1.0 / nCol.y);
         let refB = refract(rd, n, 1.0 / nCol.z);
-        let pR = p + (refR - refG) * 3.0;
-        let pB = p + (refB - refG) * 3.0;
-        let hourRGB = vec3<f32>(hourLine(pR), hourLine(p), hourLine(pB));
+        let pm = mazeP(p);
+        let pR = pm + (refR - refG) * 3.0;
+        let pB = pm + (refB - refG) * 3.0;
+        let hourRGB = vec3<f32>(hourLine(pR), hourLine(pm), hourLine(pB));
         let hour_caustic = hourRGB.y;
         let caustic_color = mix(vec3<f32>(0.15, 0.55, 1.0), vec3<f32>(1.0, 0.65, 0.12), fault_seam);
         col += caustic_color * hourRGB * (0.3 + glow * 0.15 + audio.z * 0.08);
 
         // Idea 3 — growth zoning: bands parallel to facet edges, like zoned quartz; Fractal Fold sets density
-        var zq = abs(p) - u.zoom_params.z;
+        var zq = abs(pm) - u.zoom_params.z;
         zq = abs(abs(zq) - u.zoom_params.z * 0.5);
         let edgeDist = min(zq.x, min(zq.y, zq.z));
         let bandCount = 5.0 + u.zoom_params.z * 3.0;
@@ -195,20 +232,56 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // inside the crystal as a ghost octahedron. Step a short way along the refracted ray (n = 1.45),
         // apply map's two folds, and draw a thin green-grey line where the phantom (scale 0.8) is crossed;
         // the parallax places it behind the facet. No extra map calls.
-        let pIn = p + refract(rd, n, 1.0 / 1.45) * 0.35;
+        let pIn = pm + refract(rd, n, 1.0 / 1.45) * 0.35;
         var qPh = abs(pIn) - u.zoom_params.z;
         qPh = abs(qPh) - u.zoom_params.z * 0.5;
         let phantomD = abs(sdOctahedron(qPh, 0.8));
         let phantom = exp(-phantomD * 70.0) * smoothstep(0.0, 0.3, dif + 0.2);
         col = mix(col, col * 0.7 + vec3<f32>(0.32, 0.5, 0.36), phantom * 0.45);
-        alpha = clamp(0.2 + dif * 0.45 + fault_seam * 0.2 + max(hourRGB.x, max(hourRGB.y, hourRGB.z)) * 0.25 + glow * 0.08 + zoneLine * 0.05, 0.0, 1.0);
+
+        // ── Idea 9: cleavage-edge catchlight. Octahedron edges are where two folded axes match.
+        // A thin trace stays on the edge; a tight Blinn term on the existing light is the flash.
+        var fq = abs(pm) - u.zoom_params.z;
+        fq = abs(fq) - u.zoom_params.z * 0.5;
+        let fa = abs(fq);
+        let eGap = min(abs(fa.x - fa.y), min(abs(fa.y - fa.z), abs(fa.z - fa.x)));
+        let edge = exp(-eGap * 22.0);
+        let hv = l - rd;
+        let hl = length(hv);
+        let ndh = clamp(dot(n, hv / max(hl, 1e-4)), 0.0, 1.0);
+        let spec = select(0.0, pow(ndh, 20.0), hl > 1e-3);
+        col += vec3<f32>(0.85, 0.92, 1.0) * edge * (0.18 + 0.82 * spec) * (0.28 + glow * 0.12);
+
+        // ── Idea 10: negative-crystal inclusions. A few cavities sit just inside the facet.
+        // Projected along the green refracted ray (already used for the hour lines). Not another march,
+        // and not the chlorite shell — these are small holes with a bright rim, stuck to the world cell.
+        let rlen = length(refG);
+        if (rlen > 0.5) {
+            let view = refG / rlen;
+            let inward = fq / max(length(fq), 1e-3);
+            var speck = 0.0;
+            for (var k = 0; k < 3; k = k + 1) {
+                let h = hash13(floor(pm * 2.0) + vec3<f32>(f32(k) * 1.7, 0.4, 0.9));
+                let center = fq - inward * (0.05 + h.x * 0.16) + (h - 0.5) * 0.12;
+                let toC = center - fq;
+                let along = dot(toC, view);
+                let lateral = length(toC - view * along);
+                let seen = smoothstep(0.01, 0.05, along) * smoothstep(0.45, 0.18, along);
+                speck = max(speck, exp(-lateral * 26.0) * seen);
+            }
+            let hole = smoothstep(0.4, 0.8, speck);
+            col = mix(col, col * 0.42 + vec3<f32>(0.1, 0.18, 0.15), hole * 0.65);
+            col += vec3<f32>(0.7, 0.95, 0.82) * speck * (1.0 - hole) * 0.45;
+        }
+        alpha = clamp(0.2 + dif * 0.45 + fault_seam * 0.2 + max(hourRGB.x, max(hourRGB.y, hourRGB.z)) * 0.25 + glow * 0.08 + zoneLine * 0.05 + edge * 0.06, 0.0, 1.0);
     } else {
         // Background
         col = vec3<f32>(0.05, 0.05, 0.1) * (1.0 - length(uv) * 0.5);
     }
     let corridor_col = mix(vec3<f32>(0.25, 0.5, 1.0), vec3<f32>(0.9, 0.5, 1.0), 0.5 + 0.5 * sin(t * 0.4 + u.config.x * 0.3));
     col += corridor_col * corridor * u.zoom_params.w * (0.6 + audio.x * 0.4);
-    alpha = clamp(max(alpha, corridor * 0.35), 0.0, 1.0);
+    col += vec3<f32>(1.0, 0.68, 0.22) * threadAcc * (0.2 + u.zoom_params.w * 0.1);
+    alpha = clamp(max(alpha, max(corridor * 0.35, threadAcc * 0.18)), 0.0, 1.0);
 
     col += vec3<f32>(audio.x * 0.08, audio.y * 0.04, audio.z * 0.1) *
         (0.35 + 0.65 * (1.0 - length(base_uv - vec2<f32>(0.5))));

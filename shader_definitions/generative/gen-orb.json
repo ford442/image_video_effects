@@ -2,7 +2,7 @@
   "id": "gen-orb",
   "name": "Lorenz Strange Attractor",
   "url": "shaders/gen_orb.wgsl",
-  "description": "Audio-reactive Lorenz strange attractor (\u03c3, \u03c1, \u03b2) with bioluminescent depth halos and persistent scent trails. Mids drive rotation, bass adds streams, treble jitters chaos.",
+  "description": "Audio-reactive Lorenz strange attractor (\u03c3, \u03c1, \u03b2) with bioluminescent depth halos and persistent scent trails. Mids drive rotation, bass adds streams, treble jitters chaos. Short whiskers leave each fixed-point eye along the wing, and a dim convection roll sits under each lobe.",
   "features": [
     "mouse-driven",
     "depth-aware",

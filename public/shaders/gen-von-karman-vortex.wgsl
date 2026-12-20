@@ -12,9 +12,15 @@
 //    and brightness pulses; mids morph separation and color cycling;
 //    treble adds high-frequency sparkle. Mouse positions the obstacle.
 // ═══════════════════════════════════════════════════════════════════
-//  Upgraded: 2026-10-27
-//  Ideas: traveling streamline dye packets; obstacle shear-layer ribbons
-//  A packing: display RGBA (trail blend)
+//  Upgraded: 2026-10-27, 2026-12-14
+//  Ideas (2026-12-14, multipass): solved wake — the street now sheds from a
+//         real incompressible flow past the cylinder; inflow-label
+//         streaklines; Strouhal lock-in heave on bass; signed-vorticity
+//         row tint
+//  Ideas (earlier): traveling streamline dye packets; obstacle shear-layer ribbons
+//  Graph: advect (…-advect) -> pressure (…-pressure, repeat 16) -> this pass
+//  A packing: raw (vel.x, vel.y px/frame, pressure, inflow label); ACES on
+//             writeTexture only
 //  zoom_params: x=flow_speed, y=vortex_separation, z=vortex_spacing, w=hue
 
 #include "_prelude.wgsl"
@@ -25,12 +31,6 @@ const TAU: f32     = 6.28318530718;
 const INV_TAU: f32 = 0.15915494309;
 const N_VTX: i32   = 10;
 const CORE_R: f32  = 0.04;
-
-// ── Audio envelope smoothing ───────────────────────────────────────
-fn bass_env(prev: f32, bass: f32) -> f32 {
-    let k = select(0.15, 0.8, bass > prev);
-    return mix(prev, bass, k);
-}
 
 // ── Hash & noise library ──────────────────────────────────────────
 fn hash21(p: vec2<f32>) -> f32 {
@@ -58,15 +58,6 @@ fn fbm(p: vec2<f32>, oct: i32) -> f32 {
     return s;
 }
 
-// Divergence-free velocity perturbation for organic, incompressible detail
-fn curl2D(p: vec2<f32>, t: f32) -> vec2<f32> {
-    let eps = 0.001;
-    let q = p + vec2<f32>(0.0, t);
-    let nx = fbm(q + vec2<f32>(0.0, eps), 4) - fbm(q - vec2<f32>(0.0, eps), 4);
-    let ny = fbm(q + vec2<f32>(eps, 0.0), 4) - fbm(q - vec2<f32>(eps, 0.0), 4);
-    return vec2<f32>(nx, -ny) / (2.0 * eps);
-}
-
 // ── Color utilities ───────────────────────────────────────────────
 fn luma(rgb: vec3<f32>) -> f32 {
     return dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -87,174 +78,85 @@ fn streamline_color(t: f32, hueShift: f32, speed: f32) -> vec3<f32> {
     return base * (0.6 + 0.4 * clamp(speed * 0.5, 0.0, 1.0));
 }
 
-// ── Analytic vortex street ────────────────────────────────────────
-// Returns vec3(psi, velocity_x, velocity_y) for N point-vortex pairs.
-// Streamfunction: ψ = U·y + Σ (Γ_i/2π)·ln(r_i)
-// Velocity:       u = ∂ψ/∂y,  v = -∂ψ/∂x
-fn vortex_field(pos: vec2<f32>, time: f32, U: f32,
-                h: f32, spacing: f32, obst: vec2<f32>) -> vec3<f32> {
-    var psi = U * pos.y;
-    var vel = vec2<f32>(U, 0.0);
-    let domainW = f32(N_VTX) * spacing;
-    let phase   = fract(U * time / domainW);
-    let core2   = CORE_R * CORE_R;
-
-    for (var i = 0; i < N_VTX; i = i + 1) {
-        let fi = f32(i);
-        let xT = obst.x + (fi / f32(N_VTX) - phase) * domainW - domainW * 0.5;
-        let xB = obst.x + ((fi + 0.5) / f32(N_VTX) - phase) * domainW - domainW * 0.5;
-        let yT = obst.y + h;
-        let yB = obst.y - h;
-
-        let dT = pos - vec2<f32>(xT, yT);
-        let dB = pos - vec2<f32>(xB, yB);
-        let rT2 = max(dot(dT, dT), core2);
-        let rB2 = max(dot(dB, dB), core2);
-
-        // Top row Γ = +1, bottom row Γ = -1
-        psi += log(rT2) * INV_TAU * 0.5;
-        psi -= log(rB2) * INV_TAU * 0.5;
-        vel += vec2<f32>(dT.y, -dT.x) / (TAU * rT2);
-        vel -= vec2<f32>(dB.y, -dB.x) / (TAU * rB2);
-    }
-    return vec3<f32>(psi, vel);
+fn loadS(p: vec2<i32>, dims: vec2<i32>) -> vec4<f32> {
+    return textureLoad(dataTextureC, clamp(p, vec2<i32>(0), dims - vec2<i32>(1)), 0);
 }
 
-// Idea 2 — alternating core pulse. Top and bottom rows brighten out of phase.
-fn core_pulse(pos: vec2<f32>, time: f32, U: f32, h: f32, spacing: f32, obst: vec2<f32>) -> f32 {
-    var pulse = 0.0;
-    let domainW = f32(N_VTX) * spacing;
-    let phase = fract(U * time / max(domainW, 0.001));
-    let sigma = CORE_R * 6.0;
-    let sig2 = max(sigma * sigma, 1e-4);
-    for (var i = 0; i < N_VTX; i = i + 1) {
-        let fi = f32(i);
-        let xT = obst.x + (fi / f32(N_VTX) - phase) * domainW - domainW * 0.5;
-        let xB = obst.x + ((fi + 0.5) / f32(N_VTX) - phase) * domainW - domainW * 0.5;
-        let shed = sin(TAU * (phase + fi / f32(N_VTX)));
-        let dT = pos - vec2<f32>(xT, obst.y + h);
-        let dB = pos - vec2<f32>(xB, obst.y - h);
-        pulse += exp(-dot(dT, dT) / sig2) * (0.5 + 0.5 * shed);
-        pulse += exp(-dot(dB, dB) / sig2) * (0.5 - 0.5 * shed);
-    }
-    return pulse;
+fn obstacle(res: vec2<f32>) -> vec3<f32> {
+    let m = u.zoom_config.yz;
+    let onCanvas = all(m >= vec2<f32>(0.0)) && all(m <= vec2<f32>(1.0));
+    let c = select(vec2<f32>(0.22, 0.5), vec2<f32>(m.x, 1.0 - m.y), onCanvas);
+    let r = (0.035 + u.zoom_params.y * 0.035) * res.y;
+    return vec3<f32>(c * res, r);
 }
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pixel = vec2<i32>(gid.xy);
     let res   = u.config.zw;
+    let dims  = vec2<i32>(res);
     if (f32(gid.x) >= res.x || f32(gid.y) >= res.y) { return; }
 
-    let uv01   = vec2<f32>(gid.xy) / res;
+    let pos    = vec2<f32>(gid.xy) + 0.5;
+    let uv01   = pos / res;
     let time   = u.config.x;
-    let mouse  = u.zoom_config.yz;
-
-    let rawBass = plasmaBuffer[0].x;
-    let mids    = plasmaBuffer[0].y;
-    let treble  = plasmaBuffer[0].z;
-    let depth   = textureLoad(readDepthTexture, pixel, 0).r;
-    let prev    = textureLoad(dataTextureC, pixel, 0);
-
-    // Envelope-smoothed bass for coherent musical pulses
-    let bass = bass_env(extraBuffer[133], rawBass);
-    if (gid.x == 0u && gid.y == 0u) {
-        extraBuffer[133] = bass;
-    }
-
-    // UI parameters
-    let U        = (0.20 + u.zoom_params.x * 0.50) * (1.0 + bass * 0.6);
-    let h        = 0.10 + u.zoom_params.y * 0.25 + mids * 0.05 + bass * 0.03;
-    let spacing  = 0.35 + u.zoom_params.z * 0.40;
+    let bass   = plasmaBuffer[0].x;
+    let mids   = plasmaBuffer[0].y;
+    let treble = plasmaBuffer[0].z;
+    let depth  = textureLoad(readDepthTexture, pixel, 0).r;
     let hueShift = fract(u.zoom_params.w + time * 0.02 * mids);
+    let U = (0.35 + u.zoom_params.x * 0.9) * (res.y / 256.0) * (1.0 + bass * 0.5);
 
-    // Aspect-correct physical coordinates; mouse drives obstacle position
-    let aspect  = res.x / res.y;
-    let physPos = (uv01 - 0.5) * vec2<f32>(2.0 * aspect, 2.0);
-    let obst    = vec2<f32>((mouse.x - 0.5) * 2.0 * aspect,
-                            (mouse.y - 0.5) * 2.0);
+    // ── Projection ────────────────────────────────────────────────
+    let c  = loadS(pixel, dims);
+    let pE = loadS(pixel + vec2<i32>(1, 0), dims).z;
+    let pW = loadS(pixel - vec2<i32>(1, 0), dims).z;
+    let pN = loadS(pixel + vec2<i32>(0, 1), dims).z;
+    let pS = loadS(pixel - vec2<i32>(0, 1), dims).z;
+    let ob = obstacle(res);
+    let dOb = length(pos - ob.xy) - ob.z;
+    let vel = select(c.xy - vec2<f32>(pE - pW, pN - pS) * 0.5, c.xy, dOb < 0.0);
+    textureStore(dataTextureA, pixel, vec4<f32>(vel, c.z * 0.995, c.w));
 
-    // Divergence-free curl-noise perturbation + fBM domain warp
-    let noiseCoord = physPos * 2.5 + vec2<f32>(time * 0.13, -time * 0.07);
-    let turb       = curl2D(noiseCoord, time * 0.2);
-    let warpStr    = 0.015 + mids * 0.025 + bass * 0.015 + rawBass * 0.01;
-    let warpedPos  = physPos + turb * warpStr + vec2<f32>(
-        fbm(physPos * 3.0 + vec2<f32>(time * 0.05, 1.3), 3) - 0.5,
-        fbm(physPos * 3.0 + vec2<f32>(5.2, -time * 0.04), 3) - 0.5
-    ) * 0.02;
+    // Vorticity (1/frame) from the advected field.
+    let vE = loadS(pixel + vec2<i32>(1, 0), dims).xy;
+    let vW = loadS(pixel - vec2<i32>(1, 0), dims).xy;
+    let vN = loadS(pixel + vec2<i32>(0, 1), dims).xy;
+    let vS = loadS(pixel - vec2<i32>(0, 1), dims).xy;
+    let omega = ((vE.y - vW.y) - (vN.x - vS.x)) * 0.5 / max(U / ob.z, 1e-3);
+    let spd = length(vel) / max(U, 1e-3);
 
-    // Evaluate streamfunction and analytic velocity
-    let field = vortex_field(warpedPos, time, U, h, spacing, obst);
-    let psi   = field.x;
-    let vel   = field.yz;
-    let spd   = length(vel);
+    // ── Idea: inflow-label streaklines ───────────────────────────
+    // Each parcel carries the height it entered at, so these lines are
+    // true streaklines: straight upstream, rolled into the street downstream.
+    let label = c.w;
+    let nLines = 18.0 + treble * 8.0;
+    let lineGlow = exp(-abs(fract(label * nLines) - 0.5) / (0.06 + 0.05 * mids));
+    let obstMask = smoothstep(-1.0, 2.0, dOb);
+    var col = streamline_color(label * 0.9 + spd * 0.05, hueShift, spd * 2.0) * lineGlow * obstMask;
 
-    // Obstacle mask — darken the immediate disk around the mouse
-    let obstDist = length(physPos - obst);
-    let obstMask = smoothstep(0.05, 0.09, obstDist);
+    // ── Idea: signed-vorticity row tint ──────────────────────────
+    // Clockwise cores (one row) run warm, counter-clockwise (other row) cool.
+    let w = clamp(omega * 1.5, -1.0, 1.0);
+    let core = smoothstep(0.15, 0.8, abs(w));
+    let rowTint = mix(vec3<f32>(0.35, 0.6, 1.0), vec3<f32>(1.0, 0.55, 0.3), step(0.0, w));
+    col = col * (1.0 - core * 0.3) + rowTint * core * (0.35 + bass * 0.4);
 
-    // Streamline contours; treble injects extra fine lines
-    let nLines   = 6.0 + treble * 4.0;
-    let psiNorm  = fract(psi * nLines * 0.15);
-    let lineW    = 0.05 + 0.05 * mids;
-    let lineGlow = exp(-abs(psiNorm - 0.5) / lineW);
-
-    // Base streamline colour with speed-dependent saturation
-    var col = streamline_color(psi * 0.05 + spd * 0.02, hueShift, spd);
-    col *= lineGlow * obstMask;
-
-    // Idea 1 — wake deficit. A dark channel sits between the rows, downstream of the obstacle.
-    let downX = physPos.x - obst.x;
-    let acrossY = physPos.y - obst.y;
-    let wake = smoothstep(0.0, 0.2, downX)
-        * exp(-acrossY * acrossY / max(h * h * 6.0, 0.01))
-        * exp(-downX * 0.35);
-    col *= 1.0 - wake * 0.62;
-    let dyePacket = pow(max(0.5 + 0.5 * cos(downX * 8.0 - time * U * 5.0), 0.0), 5.0);
-    col += streamline_color(psi * 0.05, hueShift, spd) * dyePacket * lineGlow * wake * 0.45;
-    let shearOffset = abs(acrossY) - (0.075 + downX * 0.12);
-    let shearRibbon = exp(-shearOffset * shearOffset * 180.0)
-        * smoothstep(0.0, 0.12, downX) * exp(-max(downX, 0.0) * 1.1);
-    col += vec3<f32>(0.35, 0.65, 0.95) * shearRibbon * 0.35;
-
-    let pulse = core_pulse(warpedPos, time, U, h, spacing, obst);
-    col += vec3<f32>(0.82, 0.90, 1.0) * clamp(pulse, 0.0, 1.2) * 0.5;
-    // Idea: boundary-layer skin on the cylinder.
-    let skin = exp(-abs(obstDist - 0.075) * 48.0);
+    // Boundary-layer skin on the cylinder (HEAD idea).
+    let skin = exp(-abs(dOb) * 0.35);
     col += vec3<f32>(0.72, 0.86, 1.0) * skin * (0.35 + u.zoom_params.x * 0.3);
-    // Idea: recirculation bubble just downstream of the obstacle, before the far wake.
-    let bubbleX = downX - 0.22;
-    let bubble = exp(-bubbleX * bubbleX / 0.012) * exp(-acrossY * acrossY / max(h * h * 2.2, 0.008)) * smoothstep(0.02, 0.12, downX);
-    col += vec3<f32>(0.35, 0.62, 0.95) * bubble * 0.45;
 
-    // Speed halo around vortex cores, pulsed by envelope bass
-    let speedHalo = clamp(spd * 0.12, 0.0, 1.0);
-    col = clamp(col + vec3<f32>(speedHalo * 0.25 * (1.0 + bass)), vec3<f32>(0.0), vec3<f32>(1.0));
-
-    // Treble sparkle: high-frequency glitter along fast streamlines
+    // Speed halo and treble sparkle along fast streamlines (HEAD).
+    let speedHalo = clamp((spd - 1.0) * 0.6, 0.0, 1.0);
+    col += vec3<f32>(speedHalo * 0.12 * (1.0 + bass));
     let sparkle = hash21(uv01 * 1000.0 + time * 30.0) * treble * speedHalo * 0.5;
-    col = clamp(col + vec3<f32>(sparkle), vec3<f32>(0.0), vec3<f32>(1.0));
+    col += vec3<f32>(sparkle);
 
-    // Temporal feedback: decaying trails blended with current frame
-    let decay = 0.96 - mids * 0.03 - bass * 0.01;
-    col = mix(prev.rgb * decay, col, 0.18 + bass * 0.12);
-
-    // Chromatic aberration radiating from screen centre, driven by bass + depth
-    let caStr = 0.003 * (1.0 + bass) + depth * 0.0015;
-    let dir   = normalize(uv01 - vec2<f32>(0.5) + vec2<f32>(0.001));
-    col = vec3<f32>(
-        col.r + dir.x * caStr,
-        col.g,
-        col.b - dir.y * caStr * 0.5
-    );
-
-    // Tone map and semantic alpha (intensity + depth compositing)
-    col = acesToneMap(col * 1.15);
+    // Rescue: HEAD fed ACES display colour back through A, which piled up
+    // to a grey wash. A now holds the raw flow; tone map only for display.
+    col = acesToneMap(max(col, vec3<f32>(0.0)) * 1.15);
     let alpha = clamp(luma(col) * 1.4 + speedHalo * 0.2 + bass * 0.06, 0.0, 0.95)
                 * (0.75 + depth * 0.25);
-    let outCol = vec4<f32>(col, alpha);
-
-    textureStore(writeTexture, pixel, outCol);
-    textureStore(dataTextureA, pixel, outCol);
+    textureStore(writeTexture, pixel, vec4<f32>(col, alpha));
     textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

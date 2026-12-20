@@ -1,4 +1,4 @@
-import type { ShaderDefinitionParam } from '../types/ShaderDefinition';
+import type { ShaderDefinitionCapture, ShaderDefinitionParam, ShaderDefinitionSimRing } from '../types/ShaderDefinition';
 
 export type RenderMode = string;
 
@@ -49,6 +49,10 @@ export interface ShaderEntry {
     requiresHistoryRing?: boolean;
     /** When true, shader needs rgba32float storage (physics / RD sims). */
     requiresRgba32Float?: boolean;
+    /** Opt-in @group(1) sim ring (bind_group1.json): thumbnails warm up like a simulation. */
+    simRing?: ShaderDefinitionSimRing;
+    /** Thumbnail capture overrides (shader_definition.schema.json `capture`). */
+    capture?: ShaderDefinitionCapture;
 }
 
 export interface SlotParams {
