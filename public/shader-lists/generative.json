@@ -3797,6 +3797,79 @@
     ]
   },
   {
+    "id": "gen-aurora-snowdrift-lanterns",
+    "name": "Aurora Snowdrift Lanterns",
+    "url": "shaders/gen-aurora-snowdrift-lanterns.wgsl",
+    "description": "Christmas generative. Warm paper lanterns bob over sculpted snowdrifts at night while three curtains of northern lights sway overhead, green at the hem and violet above, with fine rays running through them. Each lantern lights the snow beneath it from the inside, warm at the crest and reddening deeper in, and big out-of-focus snowflakes drift down through the scene, catching the lantern light as they pass. Hold the pointer to drag the hero lantern across the drifts; it springs after you and floats where you let go. Click to release a small ember lantern that rises and fades into the sky. Lanterns sets how many float and how bright they burn, Aurora the curtains, Snowfall the bokeh snow, Glow how far the light spreads in the snow. Bass sways the curtains, mids brighten them, treble flickers the flames.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "aurora",
+      "northern-lights",
+      "lanterns",
+      "snow",
+      "bokeh",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "lanterns",
+        "name": "Lanterns",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "aurora",
+        "name": "Aurora",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "snowfall",
+        "name": "Snowfall",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glow",
+        "name": "Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Auroral Ferrofluid-Monolith",
     "category": "generative",
     "tags": [
@@ -14741,6 +14814,79 @@
     ]
   },
   {
+    "id": "gen-frost-pinecone-bloom",
+    "name": "Frost Pinecone Bloom",
+    "url": "shaders/gen-frost-pinecone-bloom.wgsl",
+    "description": "Christmas generative. A pinecone seen from above, its scales packed on the golden-angle spiral, opens in a slow wave from the rim inward, the gaps between the scales widening into resin-dark shadow. Rime frost grows over it: a white crust on the plate tops and feathery needles reaching out from every scale edge, with a pearlescent winter sheen on the ice and crystals that sparkle as they catch the light. Hover to warm a halo that melts the frost back to wet, glossy cedar; the thaw lingers, then the frost creeps back. Hold for more heat. A click sends a crystallization wave out across the spiral. Bloom sets how far the scales open, Frost how fast and how far the rime grows, Sheen the pearlescent colour and sparkle, Warmth the size and heat of the halo. Bass opens the scales wider, mids lift the sheen, treble sparkles the ice.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "pinecone",
+      "frost",
+      "golden-angle",
+      "phyllotaxis",
+      "ice",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "bloom",
+        "name": "Bloom",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "frost",
+        "name": "Frost",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "sheen",
+        "name": "Sheen",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "warmth",
+        "name": "Warmth",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Galactic Aether-Crystal Geode-Core",
     "category": "generative",
     "tags": [
@@ -15166,6 +15312,79 @@
       "audio-reactive"
     ],
     "feedbackPacking": "dataTextureA/C = tone-mapped display RGBA history"
+  },
+  {
+    "id": "gen-glass-origami-flock",
+    "name": "Glass Origami Flock",
+    "url": "shaders/gen-glass-origami-flock.wgsl",
+    "description": "A flock of origami cranes folded from thin iridescent glass wheels through a deep midnight void. The cranes circle a drifting centre in 3D, pushed off their orbit by a swirling curl flow, near ones large and far ones fading into the dark. Each wing is two folded facets of thin film, so the colour shifts as it tilts through the beat, and every edge and fold throws a split red, green and blue prism glint with a spectrum running along it. The wings leave faint iridescent wakes that fade behind them. Hover to draw the flock toward the pointer; hold to scatter it, or click for a burst. Flock sets the number of cranes, Iridescence the film colour, Wake how long the trails linger, Attraction how hard hovering pulls. Bass shifts the wing-beat to a faster cadence, treble lights the edge shimmer, mids lift the film.",
+    "category": "generative",
+    "tags": [
+      "origami",
+      "cranes",
+      "glass",
+      "iridescent",
+      "thin-film",
+      "flock",
+      "curl-noise",
+      "prism",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "flock",
+        "name": "Flock",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "iridescence",
+        "name": "Iridescence",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "wake",
+        "name": "Wake",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "attraction",
+        "name": "Attraction",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-gravitational-ferrofluid-singularity-engine",
@@ -34253,6 +34472,78 @@
     ],
     "updated": true,
     "category": "generative"
+  },
+  {
+    "id": "gen-wof-amp-feedback-halos",
+    "name": "WoF Amp Feedback Halos",
+    "url": "shaders/gen-wof-amp-feedback-halos.wgsl",
+    "description": "Weeks on Fire cutaway for cast stills or video: the guitar amp and the stage monitors start to feed back, and the howl hangs around everyone in frame as standing-wave halos. A Sobel pass finds the silhouettes, and rings stand in place around every outline, amber for the bass, magenta for the mids and cyan for the treble, each mode swelling with its band. Every pixel's halo is a spring that rings and leaves an echo when the level jumps. Over each ten-second segment the feedback builds, then surges: the halos push outward and howl, and a click or a heavy bass fires the surge at once. The pointer is the microphone: halos near it get louder, it radiates its own howl rings, holding it locks the howl, and a click fires a ring burst from where you clicked. Edge Gate keeps only strong outlines. Face Radius, off by default, keeps a hand-placed ellipse untouched so a face stays still; while it is on, hold the pointer to park it. With no picture bound, a guitarist plays in warm backlit haze beside an amp stack and a monitor wedge.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "feedback",
+      "halo",
+      "standing-wave",
+      "sobel",
+      "silhouette",
+      "stage",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "feedback",
+        "name": "Feedback",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "hum",
+        "name": "Hum",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "edgeGate",
+        "name": "Edge Gate",
+        "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "id": "gen-wof-black-cat-laser-chase",

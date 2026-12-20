@@ -1,14 +1,14 @@
 # Thumbnail coverage
 
-- Catalog: **1450**
+- Catalog: **1454**
 - Skip allowlist: **1**
-- Eligible: **1449**
-- Healthy: **1307** (90.2%)
-- Unexpired deferrals: **24** (do not count as coverage)
+- Eligible: **1453**
+- Healthy: **1307** (90.0%)
+- Unexpired deferrals: **28** (do not count as coverage)
 - gpu-capture-pending: **23** — ratchet max **23**, target **200**
 - Deferral violations: **0**
 - Missing (no healthy PNG, no deferral): **118**
-- Newly eligible: **0**
+- Newly eligible: **4**
 - Newly eligible without thumb or deferral: **0**
 
 Integrity audit is stale for the current PNG set; flags were not applied.
