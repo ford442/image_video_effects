@@ -60,9 +60,21 @@ export const SHADER_FILES_BASE_URL = process.env.REACT_APP_SHADER_FILES_BASE_URL
 // issues (POST {STORAGE_VPS_URL}/upload-token). No signing secret is ever shipped
 // to the browser — anything inlined here is readable from the bundle.
 
-// Google Cloud Storage Bucket
+// Media (images / videos) base URL. Relative paths in public/image_manifest.json
+// (e.g. "images/x.jpg", "videos/y.mp4") are resolved against this.
+// Moved off the Google Cloud Storage bucket (my-sd35-space-images-2025).
+// NOTE: the directory really is spelled "ouputs" on the server.
 export const LOCAL_MANIFEST_URL = './image_manifest.json';
-export const BUCKET_BASE_URL = 'https://storage.googleapis.com/my-sd35-space-images-2025';
+export const MEDIA_BASE_URL = (
+    import.meta.env.VITE_MEDIA_BASE_URL ||
+    'https://storage.1ink.us/image-effects/ouputs/alternate_pixelocity_assets'
+).replace(/\/+$/, '');
+
+// By default images/videos come only from the static manifest + MEDIA_BASE_URL, so the
+// catalog is deterministic and independent of what the storage.noahcohn.com API lists
+// (its /api/songs?type=video can include other videos on the VPS).
+// Set VITE_USE_STORAGE_API_MEDIA=true to merge the API listings back in as the primary source.
+export const USE_STORAGE_API_MEDIA = import.meta.env.VITE_USE_STORAGE_API_MEDIA === 'true';
 export const IMAGE_SUGGESTIONS_URL = '/image_suggestions.md';
 
 // ═══════════════════════════════════════════════════════════════════════════════
