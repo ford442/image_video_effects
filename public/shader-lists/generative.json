@@ -5615,6 +5615,81 @@
     ]
   },
   {
+    "id": "gen-candlelit-hearth-embers",
+    "name": "Candlelit Hearth Embers",
+    "url": "shaders/gen-candlelit-hearth-embers.wgsl",
+    "description": "A Christmas fireplace at night: a brick arch under a mantel hung with a pine garland, berries and two stockings, with two logs glowing along their cracks. The fire is a small fluid simulation kept from frame to frame: heat rises off the logs by buoyancy, swirls on curl-noise turbulence and cools as it climbs, through white-yellow, orange and dull red into smoke that pools under the arch and pours up the chimney throat. Sparks and burning pine needles ride the draft up out of the flames, each cooling to a dim red before it winks out, and the light on the room is measured from the fire's own heat, so the bricks, garland and stockings flicker with the flames. Hold the pointer for an updraft gust that drags the fire with it; click to throw a fresh shower of sparks. Bass stokes the draft, mids breathe the firelight, treble crackles the needles.",
+    "category": "generative",
+    "tags": [
+      "generative",
+      "christmas",
+      "holiday",
+      "winter",
+      "fireplace",
+      "hearth",
+      "fire",
+      "embers",
+      "sparks",
+      "smoke",
+      "fluid",
+      "audio"
+    ],
+    "features": [
+      "procedural",
+      "temporal",
+      "mouse-driven",
+      "held-drag",
+      "click-reactive",
+      "audio-reactive",
+      "semantic-alpha",
+      "generated-depth"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "fire",
+        "name": "Fire",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "draft",
+        "name": "Draft",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "sparks",
+        "name": "Sparks",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "smoke",
+        "name": "Smoke",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-capabilities",
     "name": "System Monitor",
     "url": "shaders/gen_capabilities.wgsl",
@@ -8093,6 +8168,81 @@
       "mouse-driven",
       "audio-reactive",
       "upgraded-rgba"
+    ]
+  },
+  {
+    "id": "gen-cryo-forge-quenching",
+    "name": "Cryo-Forge Quenching",
+    "url": "shaders/gen-cryo-forge-quenching.wgsl",
+    "description": "A Christmas ornament forged in the glow of a furnace, then plunged on its chain into a glass bath of glacial cyan cryo-liquid. The metal's temperature is a field kept from frame to frame that travels with the ornament, so under the waterline a quench front sweeps inward: molten amber-gold gives way to temper colours (straw, bronze, purple, blue) and then to cold, frosted steel-blue. Where the shock was hardest, frost cracks seed and spread along a crack network; steam boils off where hot metal meets the bath and curls up past the chain. Lifted back into the furnace light, the ornament reheats and the cracks melt shut. Click for a thermal shock: a cyan ring that chills and cracks the metal it crosses and sends a ring wave across the bath. Hold the pointer for a cryo jet that frosts the metal under it. Bass boils the bath, mids breathe the furnace, treble glitters the frost.",
+    "category": "generative",
+    "tags": [
+      "generative",
+      "christmas",
+      "holiday",
+      "winter",
+      "ornament",
+      "forge",
+      "quench",
+      "frost",
+      "cracks",
+      "steam",
+      "simulation",
+      "audio"
+    ],
+    "features": [
+      "procedural",
+      "temporal",
+      "mouse-driven",
+      "held-drag",
+      "click-reactive",
+      "audio-reactive",
+      "semantic-alpha",
+      "generated-depth"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "heat",
+        "name": "Heat",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "frost",
+        "name": "Frost",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "steam",
+        "name": "Steam",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "cycle",
+        "name": "Cycle",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -34380,6 +34530,80 @@
     ]
   },
   {
+    "id": "gen-wof-neon-rain-porch-puddle",
+    "name": "Neon Rain Porch Puddle",
+    "url": "shaders/gen-wof-neon-rain-porch-puddle.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 wet backyard patio at night. Rain falls on the patio and every drop starts a ring in a real wave equation kept from frame to frame in the shader's own state, so rings spread, cross and reflect off each other. The rings refract the cast footage, and the lower part of the frame becomes a standing puddle that mirrors the upper frame through the same rings. The warm sodium porch lamp and two sweeping lasers, cyan and magenta, reflect in the puddle as long vertical streaks the way lights do on wet pavement, every ripple crest catches them as a glint, and the paving darkens where drops land and slowly dries. Each ten-second segment the neon glare surges on the drop; a click drops a heavy splash and surges it too. Hold the pointer and drag to pull a wake through the puddle. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard with the back of the house, a lit window, the porch lamp, a fence and wet pavers.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "rain",
+      "puddle",
+      "reflection",
+      "neon",
+      "laser",
+      "porchlight",
+      "ripples",
+      "wave-equation",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "rain",
+        "name": "Rain",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "neon",
+        "name": "Neon",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "puddle",
+        "name": "Puddle",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-porchlight-laser-duel",
     "name": "Porchlight Laser Duel",
     "url": "shaders/gen-wof-porchlight-laser-duel.wgsl",
@@ -34712,6 +34936,79 @@
       }
     ],
     "category": "generative"
+  },
+  {
+    "id": "gen-wof-suburban-fence-laser-web",
+    "name": "Suburban Fence Laser Web",
+    "url": "shaders/gen-wof-suburban-fence-laser-web.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 backyard at night, with the fence as the silhouette. Three emitters fire fans of thin lasers through the haze: cyan from the left, magenta from the right, and a node over the yard that fires both and that the pointer steers. The beams waver like a cheap party laser on a cold night. Where a beam crosses an edge in the footage (fence pickets, roofline, people) it burns in, and the burn persists in the shader's own state and fades slowly through a green phosphor afterglow, so the outline of the yard is gradually drawn in laser light. Each ten-second segment the web snaps taut on the drop: every beam straightens, thickens and goes white-hot, and every crossing overloads into a flare. A click fires a cross-web pulse: new strands string from the click to every emitter and light runs out along them. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in suburb with a roofline, chimney, picket fence and lawn.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "laser",
+      "fence",
+      "backyard",
+      "neon",
+      "phosphor",
+      "burn-in",
+      "edges",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "web",
+        "name": "Web",
+        "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "burn",
+        "name": "Burn",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "emitter",
+        "name": "Emitter",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "name": "Worley Cellular Noise",
