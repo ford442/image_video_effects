@@ -11215,7 +11215,7 @@
       ]
     },
     "gen-liquid-metal-cymatic-resonator": {
-      "hash": "bbf6a17e9bca307e",
+      "hash": "b15792725f885bd1",
       "history": [
         {
           "event": "upgraded",
@@ -11232,6 +11232,14 @@
           "prev_hash": "46ee86a9aa8ed55a",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T08:18:19.053Z",
+          "hash": "b15792725f885bd1",
+          "prev_hash": "bbf6a17e9bca307e",
+          "commit": "b0489da",
+          "note": null
         }
       ]
     },
