@@ -58,8 +58,6 @@ export function sanitizeBlend(raw: unknown): OutputBlend {
   return out;
 }
 
-export const hasRamps = (b: OutputBlend): boolean => b.left > 0 || b.right > 0 || b.top > 0 || b.bottom > 0;
-
 /** Weight at `t` across a ramp: 0 at the edge, 1 at its inner end. w(t) + w(1 − t) = 1. */
 export function rampWeight(t: number, curve: number): number {
   const c = Math.min(1, Math.max(0, t));

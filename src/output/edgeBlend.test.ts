@@ -1,4 +1,4 @@
-import { blendWeight, DEFAULT_BLEND, hasRamps, liftLinear, missingFloors, rampWeight, sanitizeBlend } from './edgeBlend';
+import { blendWeight, DEFAULT_BLEND, liftLinear, missingFloors, rampWeight, sanitizeBlend } from './edgeBlend';
 
 describe('rampWeight', () => {
   it.each([1, 1.5, 2, 3, 4])('sums with its mirror to 1 (curve %s)', (curve) => {
@@ -48,7 +48,6 @@ describe('blendWeight', () => {
   });
 
   it('is 1 everywhere with no ramps', () => {
-    expect(hasRamps(DEFAULT_BLEND)).toBe(false);
     expect(blendWeight(DEFAULT_BLEND, 0, 0)).toBe(1);
   });
 });

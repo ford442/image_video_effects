@@ -118,5 +118,26 @@ describe('StageOutputPanel', () => {
     expect(screen.getByText(/0\.250 of the program/)).toBeTruthy();
     open.mockRestore();
   });
+
+  it('adds a warp mesh, shows its points to drag, resizes and removes it', () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    expect(screen.queryByLabelText('mesh point 1,1')).toBeNull();
+    fireEvent.click(screen.getByText('Add mesh'));
+    expect(screen.getAllByLabelText(/^mesh point/)).toHaveLength(9);
+    expect(screen.queryByLabelText('top-left')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Mesh columns'), { target: { value: '5' } });
+    expect(screen.getAllByLabelText(/^mesh point/)).toHaveLength(15);
+    expect(getOutputLayoutStore().get('stage-1')?.mesh).toMatchObject({ cols: 5, rows: 3 });
+    fireEvent.click(screen.getByLabelText('Edit mesh points'));
+    expect(screen.getByLabelText('top-left')).toBeTruthy();
+    fireEvent.click(screen.getByText('Remove mesh'));
+    expect(getOutputLayoutStore().get('stage-1')?.mesh).toBeUndefined();
+    expect(screen.getByText('Add mesh')).toBeTruthy();
+    open.mockRestore();
+  });
 });
 

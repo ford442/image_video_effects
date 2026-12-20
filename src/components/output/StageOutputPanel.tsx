@@ -18,6 +18,9 @@ import {
     type StageInfo,
 } from '../../output/stageController';
 import { MappingControls } from './MappingControls';
+import { MeshControls } from './MeshControls';
+import { isFlatMesh, setMeshPoint, warpPoint, type OutputMesh } from '../../output/meshWarp';
+import type { Quad } from '../../output/homography';
 
 export interface StageOutputPanelProps {
     rendererRef: RefObject<RendererManager | null>;
@@ -51,6 +54,18 @@ const STATE_COLOURS: Record<StageInfo['state'], string> = {
     closed: '#777',
 };
 
+/** The warped grid lines through the control points, as SVG polyline point lists. */
+function meshLines(corners: Quad, mesh: OutputMesh, toView: (x: number, y: number) => readonly [number, number]): string[] {
+    const line = (at: (t: number) => [number, number]) => Array.from({ length: 25 }, (_, i) => {
+        const p = warpPoint(corners, mesh, ...at(i / 24));
+        return p ? toView(p[0], p[1]).join(',') : '';
+    }).join(' ');
+    return [
+        ...Array.from({ length: mesh.rows }, (_, j) => line((t) => [t, j / (mesh.rows - 1)])),
+        ...Array.from({ length: mesh.cols }, (_, i) => line((t) => [i / (mesh.cols - 1), t])),
+    ];
+}
+
 function CornerEditor({ stage, controller }: { stage: StageInfo; controller: StageController }) {
     const ref = useRef<SVGSVGElement | null>(null);
     const [drag, setDrag] = useState<number | null>(null);
@@ -73,10 +88,15 @@ function CornerEditor({ stage, controller }: { stage: StageInfo; controller: Sta
     const [ox1, oy1] = toView(1, 1);
     const convex = isConvexQuad(corners);
 
+    const mesh = stage.config.mesh;
+    const editingMesh = stage.meshEdit && !!mesh;
+
     const onPointerMove = (e: React.PointerEvent) => {
         if (drag === null) return;
         const p = fromEvent(e);
-        if (p) controller.setConfig(stage.id, setCorner(stage.config, drag, p[0], p[1]));
+        if (!p) return;
+        if (editingMesh) controller.setConfig(stage.id, { ...stage.config, mesh: setMeshPoint(corners, mesh, drag, p[0], p[1]) });
+        else controller.setConfig(stage.id, setCorner(stage.config, drag, p[0], p[1]));
     };
 
     return (
@@ -86,7 +106,7 @@ function CornerEditor({ stage, controller }: { stage: StageInfo; controller: Sta
             height={h}
             tabIndex={0}
             role="application"
-            aria-label={`Corner pin for ${stage.id}: 1–4 or Tab select a corner, arrows move it (Shift ×10)`}
+            aria-label={`Corner pin for ${stage.id}: 1–4 or Tab select a corner, arrows move it (Shift ×10), M mesh points`}
             style={{ background: '#05050a', border: '1px solid #333', borderRadius: 4, touchAction: 'none', outline: 'none' }}
             onKeyDown={(e) => {
                 if (controller.handleKey(stage.id, e.key, { shift: e.shiftKey, alt: e.altKey })) e.preventDefault();
@@ -97,7 +117,34 @@ function CornerEditor({ stage, controller }: { stage: StageInfo; controller: Sta
         >
             <rect x={ox0} y={oy0} width={ox1 - ox0} height={oy1 - oy0} fill="#111" stroke="#555" strokeDasharray="4 3" />
             <polygon points={points} fill={convex ? 'rgba(80,160,255,0.18)' : 'rgba(255,80,80,0.25)'} stroke={convex ? '#5aa0ff' : '#ff6b6b'} />
-            {corners.map((c, i) => {
+            {mesh && (editingMesh || !isFlatMesh(mesh))
+                ? meshLines(corners, mesh, toView).map((line, i) => (
+                    <polyline key={i} points={line} fill="none" stroke={editingMesh ? '#d070ff' : '#6a4a80'} />
+                ))
+                : null}
+            {editingMesh ? mesh.offsets.map((_, k) => {
+                const at = warpPoint(corners, mesh, (k % mesh.cols) / (mesh.cols - 1), Math.floor(k / mesh.cols) / (mesh.rows - 1));
+                if (!at) return null;
+                const [x, y] = toView(at[0], at[1]);
+                const selected = k === stage.meshSelected;
+                return (
+                    <circle
+                        key={k}
+                        cx={x}
+                        cy={y}
+                        r={selected ? 6 : 4}
+                        fill={selected ? '#ff40e0' : '#ddd'}
+                        stroke="#000"
+                        style={{ cursor: 'grab' }}
+                        aria-label={`mesh point ${Math.floor(k / mesh.cols) + 1},${(k % mesh.cols) + 1}`}
+                        onPointerDown={(e) => {
+                            (e.target as Element).setPointerCapture?.(e.pointerId);
+                            controller.selectMeshPoint(stage.id, k);
+                            setDrag(k);
+                        }}
+                    />
+                );
+            }) : corners.map((c, i) => {
                 const [x, y] = toView(c[0], c[1]);
                 const selected = i === stage.selected;
                 return (
@@ -240,6 +287,7 @@ function StageCard({ stage, controller }: { stage: StageInfo; controller: StageC
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 220 }}>
                     <MappingControls config={stage.config} patch={patch} />
+                    <MeshControls stage={stage} controller={controller} />
                 </div>
             </div>
         </div>
@@ -319,7 +367,7 @@ export function StageOutputPanel({ rendererRef, onClose }: StageOutputPanelProps
                 </p>
             ) : null}
             <p style={{ color: '#777', margin: '6px 0 0' }}>
-                In a stage window: F or double-click toggles fullscreen · 1–4 / Tab select a corner · arrows nudge (Shift ×10) · T test pattern · O outline.
+                In a stage window: F or double-click toggles fullscreen · 1–4 / Tab select a corner · arrows nudge (Shift ×10) · T test pattern · O outline · M mesh points.
             </p>
             {saved.length > 0 ? (
                 <div style={{ border: '1px dashed #3a3a50', borderRadius: 6, padding: 8, marginTop: 8 }}>

@@ -1,19 +1,27 @@
 /**
- * Stage output mapping (#1676): program crop and edge blending on a software WebGPU device.
- * docs/STAGE_OUTPUTS.md.
+ * Stage output mapping (#1676): program crop, edge blending and mesh warp on a software WebGPU
+ * device. docs/STAGE_OUTPUTS.md.
  *
  * The product's own OutputPresenter is bundled into a blank page and run on a standalone
  * device: same shader, pipeline, uniform packing and capture as a stage window, over a
  * program texture whose content is known. The expected pixels come from a model written here
  * (its own sampling and mapping), and every check has a counterpart that must not match.
  *
- * No server or build needed beyond the project's sources.
+ * Those need only the sources. The last tests run the whole app (worker and `?renderer=main`)
+ * from a production build: `npm run build && npm run test:engine2`.
  */
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { expect, test, type Page } from '@playwright/test';
+import {
+  installGpuUncapturedErrorHook,
+  readGpuUncapturedErrors,
+  startStaticServer,
+  stopStaticServer,
+  waitForBootDefaultShader,
+} from './helpers/rendererHarness';
 import { defaultOutputConfig, type OutputConfig } from '../src/output/outputConfig';
-import { applyMat3, cornerPinInverse, type Mat3, type Quad, type Vec2 } from '../src/output/homography';
+import { applyMat3, cornerPinInverse, squareToQuad, type Mat3, type Quad, type Vec2 } from '../src/output/homography';
 
 const ORIGIN = 'http://localhost:3477';
 
@@ -338,4 +346,225 @@ test('the align pattern marks the crop edge of one output where the other ends i
   // Program column 249: A's picture ends (orange), B's ramp ends (cyan).
   expect(isOrange(rgb(gotA, 249))).toBe(true);
   expect(isCyan(rgb(gotB, 99))).toBe(true);
+});
+
+// ── Warp mesh ────────────────────────────────────────────────────────────────
+
+/**
+ * The warp written a second way: Hermite cubics with central-difference tangents (which is
+ * what Catmull-Rom is), solved backwards per output pixel by Newton's method. Nothing here
+ * comes from src/output/meshWarp.ts.
+ */
+function meshSurface(corners: Quad, mesh: { cols: number; rows: number; offsets: Vec2[] }): Surface {
+  const forward = squareToQuad(corners) as Mat3;
+  const start = pinSurface(corners);
+  const inverse = cornerPinInverse(corners) as Mat3;
+
+  const spline = (values: number[], x: number): number => {
+    const n = values.length;
+    // One phantom point each side, continuing the end segment in a straight line.
+    const p = [2 * values[0]! - values[1]!, ...values, 2 * values[n - 1]! - values[n - 2]!];
+    const k = Math.min(n - 2, Math.max(0, Math.floor(x)));
+    const t = x - k;
+    const [before, a, b, after] = [p[k]!, p[k + 1]!, p[k + 2]!, p[k + 3]!];
+    const [ma, mb] = [(b - before) / 2, (after - a) / 2];
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * ma + (-2 * t3 + 3 * t2) * b + (t3 - t2) * mb;
+  };
+  const offset = (u: number, v: number, axis: 0 | 1): number => {
+    const column = Array.from({ length: mesh.rows }, (_, j) =>
+      spline(mesh.offsets.slice(j * mesh.cols, (j + 1) * mesh.cols).map((o) => o[axis]), u * (mesh.cols - 1)));
+    return spline(column, v * (mesh.rows - 1));
+  };
+  const warp = (u: number, v: number): Vec2 => {
+    const pinned = applyMat3(forward, [u, v]) as Vec2;
+    return [pinned[0] + offset(u, v, 0), pinned[1] + offset(u, v, 1)];
+  };
+
+  return (ouv) => {
+    let [u, v] = start(ouv) ?? (applyMat3(inverse, ouv) as Vec2);
+    u = Math.min(1, Math.max(0, u));
+    v = Math.min(1, Math.max(0, v));
+    for (let i = 0; i < 20; i++) {
+      const [x, y] = warp(u, v);
+      const [ex, ey] = [x - ouv[0], y - ouv[1]];
+      if (Math.abs(ex) < 1e-7 && Math.abs(ey) < 1e-7) {
+        return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null;
+      }
+      const h = 1e-6;
+      const [xu, yu] = warp(u + h, v);
+      const [xv, yv] = warp(u, v + h);
+      const [a, b, c, d] = [(xu - x) / h, (xv - x) / h, (yu - y) / h, (yv - y) / h];
+      const det = a * d - b * c;
+      if (Math.abs(det) < 1e-12) return null;
+      // Stay near the surface: the spline is only defined on it.
+      u = Math.min(1.2, Math.max(-0.2, u - (d * ex - b * ey) / det));
+      v = Math.min(1.2, Math.max(-0.2, v - (a * ey - c * ex) / det));
+    }
+    return null;
+  };
+}
+
+/** A curved screen: the middle bows down and right, the top edge sags, one side point pulls in. */
+const bowed = (cols: number, rows: number) => ({
+  cols,
+  rows,
+  offsets: Array.from({ length: cols * rows }, (_, k): Vec2 => {
+    const u = (k % cols) / (cols - 1);
+    const v = Math.floor(k / cols) / (rows - 1);
+    const bow = Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+    return [
+      0.05 * bow - (u === 1 && v > 0 && v < 1 ? 0.03 : 0),
+      0.09 * bow + (v === 0 ? 0.06 * Math.sin(Math.PI * u) : 0),
+    ];
+  }),
+});
+
+const MW = 320;
+const MH = 180;
+
+for (const [cols, rows] of [[3, 3], [6, 4], [9, 9]] as const) {
+  for (const generative of [false, true]) {
+    const input = generative ? 'generative input' : 'image input';
+    test(`a ${cols}×${rows} mesh warps the surface like the model, and not like the bare pin (${input})`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const config: OutputConfig = {
+        ...defaultOutputConfig(),
+        corners: PIN,
+        crop: { x: 0.1, y: 0.2, width: 0.8, height: 0.7 },
+        blend: blendOf({ right: 0.3, top: 0.2 }),
+        mesh: bowed(cols, rows),
+      };
+      const [got] = await render(page, [{ config, generative, width: MW, height: MH }]) as [number[]];
+      const warped = expected({ config, generative, surface: meshSurface(PIN, config.mesh!) }, MW, MH);
+      const ratio = mismatch(got, warped, 3);
+      expect(ratio, `${(ratio * 100).toFixed(2)}% of pixels differ from the warp model`).toBeLessThan(0.01);
+      const unwarped = mismatch(got, expected({ config, generative }, MW, MH), 3);
+      expect(unwarped, 'the bare corner pin must not match a warped render').toBeGreaterThan(0.2);
+    });
+  }
+}
+
+test('a flat mesh is byte-for-byte the corner pin, and the triangle path keeps perspective', async ({ page }) => {
+  // A strong keystone: interpolating the triangles without perspective would be visibly wrong.
+  const keystone: Quad = [[0.3, 0.05], [0.7, 0.05], [0.98, 0.95], [0.02, 0.95]];
+  const config: OutputConfig = { ...defaultOutputConfig(), corners: keystone };
+  const flat = { ...config, mesh: { cols: 4, rows: 4, offsets: Array.from({ length: 16 }, (): Vec2 => [0, 0]) } };
+  // A millionth of the output is no visible warp, but it takes the triangle path.
+  const hair = { ...flat, mesh: { ...flat.mesh, offsets: flat.mesh.offsets.map((o, i): Vec2 => (i === 5 ? [1e-6, 0] : o)) } };
+  const images = await render(page, [config, flat, hair].map((c) => ({ config: c, generative: false, width: MW, height: MH })));
+  const [pin, flatMesh, triangles] = images as [number[], number[], number[]];
+  expect(flatMesh).toEqual(pin);
+  const ratio = mismatch(triangles, expected({ config, generative: false }, MW, MH), 3);
+  expect(ratio, `${(ratio * 100).toFixed(2)}% of pixels differ from the pin model`).toBeLessThan(0.01);
+});
+
+test('the marker dot sits on the warped mesh point', async ({ page }) => {
+  const mesh = bowed(3, 3);
+  const config: OutputConfig = { ...defaultOutputConfig(), corners: PIN, mesh, marker: [0.5, 0.5] };
+  const [got] = await render(page, [{ config, generative: false, width: MW, height: MH }]) as [number[]];
+  const forward = squareToQuad(PIN) as Mat3;
+  const [px, py] = applyMat3(forward, [0.5, 0.5]) as Vec2;
+  const [ox, oy] = mesh.offsets[4]!;
+  const at = (x: number, y: number) => got.slice((y * MW + x) * 4, (y * MW + x) * 4 + 3);
+  expect(at(Math.round((px + ox) * MW), Math.round((py + oy) * MH))).toEqual([255, expect.any(Number), expect.any(Number)]);
+  expect((at(Math.round((px + ox) * MW), Math.round((py + oy) * MH))[1] as number)).toBeLessThan(120);
+  // Not where the flat pin would have put it.
+  expect((at(Math.round(px * MW), Math.round(py * MH))[0] as number)).toBeLessThan(250);
+});
+
+// ── Through the app: the config crosses to the renderer and the stage drives it ──
+
+const APP_PORT = 3478;
+
+test.describe('mapping in the running app', () => {
+  test.beforeAll(async () => {
+    await startStaticServer(APP_PORT, { isolated: process.env.PX_ISOLATED === '1' });
+  });
+  test.afterAll(async () => {
+    await stopStaticServer();
+  });
+
+  /** The 'bars' pattern is drawn in program UV (encoded values), so it shows the whole mapping. */
+  function expectedBars(config: OutputConfig, surface: Surface, width: number, height: number): Uint8Array {
+    const bars = [[1, 1, 1], [1, 1, 0], [0, 1, 1], [0, 1, 0], [1, 0, 1], [1, 0, 0], [0, 0, 1]];
+    const out = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        out[i + 3] = 255;
+        const s = surface([(x + 0.5) / width, (y + 0.5) / height]);
+        if (!s) continue;
+        const u = config.crop.x + s[0] * config.crop.width;
+        const v = config.crop.y + s[1] * config.crop.height;
+        const bar = bars[Math.min(6, Math.floor(u * 7))]!;
+        const { weight } = blendAt(config, s[0], s[1]);
+        for (let c = 0; c < 3; c++) out[i + c] = encode((v > 0.7 ? u : 0.75 * bar[c]!) ** 2.2 * weight);
+      }
+    }
+    return out;
+  }
+
+  for (const mode of ['worker', 'main'] as const) {
+    test(`crop, blend and mesh reach the renderer, and the stage keys move mesh points (${mode})`, async ({ page, context }) => {
+      test.setTimeout(180_000);
+      await installGpuUncapturedErrorHook(page);
+      await page.goto(`http://localhost:${APP_PORT}/?renderer=${mode}&testMode=1`, { waitUntil: 'load' });
+      await page.waitForFunction(() => (window as any).__pixelocity__?.renderer != null, null, { timeout: 60_000 });
+      await waitForBootDefaultShader(page);
+      const frames = () => page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend()?.getOutputStatus()[0]?.framesPresented ?? 0);
+      const moreFrames = async () => {
+        const before = await frames();
+        await expect.poll(frames, { timeout: 30_000 }).toBeGreaterThan(before + 2);
+      };
+
+      await page.getByRole('button', { name: /Stage/ }).first().click();
+      const popup = context.waitForEvent('page');
+      await page.getByRole('button', { name: 'Open stage window' }).click();
+      const stage = await popup;
+      await stage.waitForLoadState('load');
+      await expect.poll(frames, { timeout: 60_000 }).toBeGreaterThan(3);
+
+      // Operator: type the crop and blend in the panel, then bend the middle point from the stage.
+      const type = async (label: string, value: string) => {
+        await page.getByLabel(label, { exact: true }).fill(value);
+        await page.getByLabel(label, { exact: true }).press('Enter');
+      };
+      await type('Crop W', '0.625');
+      await type('Right', '0.4');
+      await stage.keyboard.press('m');
+      for (let i = 0; i < 5; i++) await stage.keyboard.press('Shift+ArrowDown');
+      await expect(page.getByLabel('Edit mesh points')).toBeChecked();
+      await stage.keyboard.press('m');
+      await expect(page.getByLabel('Edit mesh points')).not.toBeChecked();
+      await stage.keyboard.press('t'); // grid
+      await stage.keyboard.press('t'); // crosshatch
+      await stage.keyboard.press('t'); // bars
+      await moreFrames();
+
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pixelocity.stageOutputs.v1') ?? '{}')['stage-1']);
+      expect(saved.crop).toMatchObject({ width: 0.625 });
+      expect(saved.blend).toMatchObject({ right: 0.4 });
+      expect(saved.mesh.offsets[4][1]).toBeGreaterThan(0.05);
+      expect(saved).not.toHaveProperty('marker');
+
+      const shot = await page.evaluate(async ([w, h]) => {
+        const backend = (window as any).__pixelocity__.renderer.getOutputBackend();
+        const r = await backend.captureOutputFrame('stage-1', { width: w, height: h });
+        return r.ok ? { rgba: Array.from(r.rgba as Uint8Array), error: null } : { rgba: [], error: r.error as string };
+      }, [MW, MH]);
+      expect(await readGpuUncapturedErrors(page)).toEqual([]);
+      expect((await page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend().getOutputStatus()))[0]?.lastError).toBeUndefined();
+      // As in stage-output-b2: some software WebGPU builds cannot map a buffer on the renderer's device.
+      test.skip(/external Instance/i.test(shot.error ?? ''), `renderer device cannot map buffers here: ${shot.error}`);
+      expect(shot.error).toBeNull();
+      const config: OutputConfig = { ...defaultOutputConfig(), crop: saved.crop, blend: saved.blend, mesh: saved.mesh };
+      const ratio = mismatch(shot.rgba, expectedBars(config, meshSurface(config.corners, config.mesh!), MW, MH), 6);
+      expect(ratio, `${(ratio * 100).toFixed(2)}% of pixels differ from the model`).toBeLessThan(0.02);
+      const { mesh: _flat, ...bare } = config;
+      expect(mismatch(shot.rgba, expectedBars(bare as OutputConfig, pinSurface(config.corners), MW, MH), 6)).toBeGreaterThan(0.02);
+      await stage.close();
+    });
+  }
 });

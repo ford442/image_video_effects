@@ -27,9 +27,9 @@ as the control window: no second device, no readback.
 3. Drag the four corners in the panel, or calibrate from the stage itself:
    **1–4 / Tab** select a corner, **arrows** move it one output pixel (**Shift** ×10,
    **Alt** ×¼), **T** cycles test patterns (grid, crosshatch, bars, white, align), **O** toggles
-   the outline. **Identify** flashes the output's name on its stage.
-4. Gain / gamma / black level trim each output. Calibrations can be saved by name and
-   loaded into any output.
+   the outline, **M** switches to mesh points (below). **Identify** flashes the output's name on its stage.
+4. Gain / gamma / black level trim each output. Calibrations (corners, crop, blend, mesh and
+   trim) can be saved by name and loaded into any output.
 
 The output layout lives in the **project file** (schema v6, below). The last layout is also
 cached in `localStorage` (`pixelocity.stageOutputs.v1`) so a reload brings it back even
@@ -82,7 +82,7 @@ A wide picture across two projectors, side by side, sharing a quarter of the pro
 
 1. Open two stage windows, one per projector (**Find displays**, or drag), and press **F** in each.
 2. Crop: left output `X 0, W 0.625`; right output `X 0.375, W 0.625`. They share `0.25` of the
-   program. In general, `crop width = (1 + overlap) / 2`.
+   program. In general, `crop width = (1 + overlap) / 2`. For undistorted shapes set `H` too (below).
 3. Blend: left output **Right** `0.4`; right output **Left** `0.4` (`overlap ÷ crop width`). The
    panel should read `0.250 of the program` on both.
 4. Select the **align** test pattern on both. Each shows the program grid, the shared strip in
@@ -95,8 +95,10 @@ A wide picture across two projectors, side by side, sharing a quarter of the pro
    disappears.
 7. Save the project: crop and blend travel with the corner pins.
 
-The aspect of the program is stretched to the surfaces, so choose crops whose pixel shape
-matches the projectors: two 16:9 projectors with a quarter overlap form a 2.84:1 picture.
+Each crop is stretched to fill its surface. To keep shapes undistorted, give the crop the
+projector's aspect: `H = W × program aspect ÷ projector aspect` (program pixels, with `Y`
+chosen to centre the band). Two 16:9 projectors sharing a quarter of the picture as above form a 2.84:1 wall, so
+with a 16:9 program use `W 0.625, H 0.625` (and `Y 0.1875` on both).
 
 ### Limits
 
@@ -114,6 +116,39 @@ matches the projectors: two 16:9 projectors with a quarter overlap form a 2.84:1
 - **Opposite ramps on one output must not cross** (left + right ≤ 1).
 - Colour matching between two projectors (white point, primaries) is not handled.
 
+## Warp mesh (curved surfaces)
+
+For a surface four corners cannot describe (a cylinder, a dome section, a sagging screen), add a
+**mesh** on top of the corner pin: 3×3 to 9×9 control points evenly spaced on the surface.
+
+1. Set the corner pin first, so the four corners are right.
+2. **Add mesh** in the panel (or press **M** in the stage window). Start with 3×3.
+3. Drag the points in the panel, or stand at the projector: **M** toggles mesh editing, **Tab**
+   steps through the points (**Shift+Tab** back), **arrows** move one (**Shift** ×10, **Alt**
+   ×¼). A magenta dot shows the point being moved. **1–4** go back to the corners.
+4. Need finer control? Raise **Columns** / **Rows**: the current shape is resampled onto the new
+   grid (points are read off the curve, so going back down can lose detail).
+5. **Flatten** zeroes the mesh; **Remove mesh** deletes it. Press **M** once more (or untick
+   **Edit mesh points**) before the show, so the dot is gone. The dot is never saved.
+
+Each point stores an **offset from where the corner pin puts it**, so an all-zero mesh is
+exactly the corner-pinned picture, and moving a corner carries the mesh with it. Between points
+the offsets follow a bicubic Catmull-Rom spline (piecewise Bezier patches that pass through the
+points). The crop, the blend ramps and the test patterns all live in surface UV, so they bend
+with the mesh.
+
+**Why a vertex mesh and not a per-pixel inverse.** The pin has a closed-form inverse; a spline
+on top of it does not. Inverting it in the fragment shader means a Newton solve per pixel per
+projector per frame, which costs GPU time and can fail to converge on a strong bend. Instead the
+CPU evaluates the warp forward on a grid of at least 64 × 64 cells, only when the config changes,
+and the output draws those triangles. Vertices carry the homography's `w`, so the rasteriser
+interpolates surface UV in perspective and a flat mesh matches the pin even under a strong
+keystone. Across one small cell the spline is approximated by flat triangles. A flat mesh skips
+all of this and uses the same full-screen pass as before. Code: `src/output/meshWarp.ts`,
+`vs_mesh` / `fs_mesh` in the shader.
+
+A mesh dragged over itself draws part of the picture twice; the panel says so.
+
 ## Project file (schema v6)
 
 `project.outputs[]` (`src/contracts/project_file.json`, validated in
@@ -127,6 +162,7 @@ matches the projectors: two 16:9 projectors with a quarter overlap form a 2.84:1
 | `corners` | the four corner-pin points (output UV, TL/TR/BR/BL); the homography is derived from them |
 | `crop` | v6: `{ x, y, width, height }` of the program; absent = the whole program |
 | `blend` | v6: ramp widths, curve, blend gamma, black lift; absent = hard edges |
+| `mesh` | v6: `{ cols, rows, offsets }`, offsets in output UV; absent = corner pin only |
 | `colour` | gain / gamma / black level |
 | `pacingMaster` | opt-in pacing master (see below); at most one output |
 | `display` | optional hint `{ label, left, top, width, height }` of where it was shown |
@@ -140,8 +176,8 @@ at show start.
   rewritten to match).
 - **v5 → v6** (`migrateV5ToV6`) only bumps the version: the new mapping fields are optional
   and their absence means what v5 showed.
-- **Degrades per output, never blocks the load.** A bad corner, crop, blend, colour, name or display is
-  repaired to its default with a warning; an entry without a valid id, a duplicate id, an
+- **Degrades per output, never blocks the load.** A bad corner, crop, blend, mesh, colour, name or display is
+  repaired to its default with a warning (an unusable mesh grid is dropped); an entry without a valid id, a duplicate id, an
   entry past the 8-output cap or a second pacing master is dropped / demoted with a warning;
   an `outputs` that is not an array, or missing, is "no outputs". Warnings show in the
   import result.
@@ -199,8 +235,10 @@ renderer-path checks then skip with that reason and the standalone golden still 
 | File | Role |
 |---|---|
 | `src/output/homography.ts` | Square → quad projective map (Heckbert), inverse, convexity check |
-| `src/output/outputConfig.ts` | `OutputConfig` (corners, test pattern, outline, colour), sanitiser, uniform packing |
-| `public/shaders/_output/corner_pin.wgsl` | Present pass per output: inverse pin, manual bilinear (rgba32float is unfilterable), patterns in program space, colour, sRGB encode |
+| `src/output/edgeBlend.ts` | Edge-blend ramps and black-level compensation (the maths the shader mirrors) |
+| `src/output/meshGrid.ts`, `meshWarp.ts` | Warp mesh data and its repair (main bundle); spline, tessellation, fold check (lazy) |
+| `src/output/outputConfig.ts` | `OutputConfig` (corners, crop, blend, mesh, colour, test pattern, outline), sanitiser, uniform packing |
+| `public/shaders/_output/corner_pin.wgsl` | Present pass per output: inverse pin or warp mesh, crop, manual bilinear (rgba32float is unfilterable), patterns in program space, edge blend, colour, sRGB encode |
 | `src/renderer/webgpu/outputs.ts` | `OutputPresenter`: one `GPUCanvasContext` per output on the renderer's device, one pipeline per swapchain format, cached bind group, dirty-only uniform writes |
 | `src/renderer/WebGPURenderer.ts` | `attachOutput / detachOutput / setOutputConfig / setOutputSize / getOutputStatus`; frame hook `encodeOutputs` |
 | `src/renderer/worker/protocol.ts` | `attachOutput` RPC (transfers the canvas), `detachOutput` / `setOutputConfig` / `setOutputSize` commands, `snapshot.outputs` |
@@ -239,6 +277,13 @@ The control window's Display P3 / HDR negotiation is unaffected.
 
 ## Verified
 
+- Mapping (`tests/stage-output-mapping.swiftshader.spec.ts`): the product's `OutputPresenter` on
+  a software device, against a model written in the spec. Crop, ramps, black lift and meshes
+  (3×3, 6×4, 9×9) for image and generative input; two complementary outputs added in linear
+  light match the uncropped program in the overlap within **2 levels of 255**, and do not with
+  blending off; a flat mesh is byte-for-byte the corner pin. The same through the running app
+  on both render threads. None of this has been checked on physical projectors.
+
 - Unit: homography round-trips, uniform layout vs. the WGSL struct, naga validation of
   `corner_pin.wgsl`, presenter (passes per output, caching, detach, caps), worker protocol
   (attach RPC transfers the canvas, commands reach the renderer), controller (attach,
@@ -256,8 +301,10 @@ The control window's Display P3 / HDR negotiation is unaffected.
 - **Renderer-path pixel goldens on a real GPU.** They are written (above) but skip on
   SwiftShader builds whose renderer device cannot map buffers.
 - **Direct stage → worker pacing port.** Ticks currently hop through the control window.
-- **Low-res control preview as an output**, mesh warp, several surfaces per output, masks,
-  slot → surface routing, live thumbnails in the calibration UI.
+- **Low-res control preview as an output**, several surfaces per output, masks, slot →
+  surface routing, live thumbnails in the calibration UI.
+- **Black-level compensation outside the pinned surface**, and colour matching between
+  projectors.
 - **Window Management fullscreen from the control window** (`requestFullscreen({ screen })`
   needs a gesture in the stage); the stage is placed on the chosen display and F there
   makes it fullscreen.

@@ -1,3 +1,5 @@
+import type { OutputConfig } from './outputConfig';
+import { createMesh } from './meshWarp';
 import { CalibrationStore } from './calibrationStore';
 import { defaultOutputEntry } from './outputLayout';
 import { OutputLayoutStore } from './outputLayoutStore';
@@ -491,3 +493,40 @@ describe('StageController: output capture (#1676)', () => {
   });
 });
 
+
+describe('StageController: warp mesh (#1676)', () => {
+  const last = (backend: StageOutputBackend) => (backend.setOutputConfig as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1] as OutputConfig;
+
+  it('shows a dot on the mesh point being moved, only while editing, and never saves it', async () => {
+    const store = memoryStore();
+    const { controller, backend, fromStage } = setup({ store });
+    controller.open();
+    await fromStage(0, { type: 'canvas', outputId: 'stage-1', canvas: canvas(), width: 1000, height: 500, serial: 1 });
+    await fromStage(0, { type: 'key', outputId: 'stage-1', key: 'm', shift: false, alt: false });
+    expect(controller.get('stage-1')).toMatchObject({ meshEdit: true, meshSelected: 4 });
+    expect(last(backend).marker).toEqual([0.5, 0.5]);
+    await fromStage(0, { type: 'key', outputId: 'stage-1', key: 'Tab', shift: false, alt: false });
+    expect(last(backend).marker).toEqual([1, 0.5]);
+    await fromStage(0, { type: 'key', outputId: 'stage-1', key: 'ArrowDown', shift: true, alt: false });
+    expect(last(backend).mesh?.offsets[5]).toEqual([0, 0.02]);
+    expect(store.loadLayoutEntries()[0]?.mesh?.offsets[5]).toEqual([0, 0.02]);
+    expect(store.loadLayoutEntries()[0]).not.toHaveProperty('marker');
+
+    controller.selectCorner('stage-1', 0);
+    expect(controller.get('stage-1')?.meshEdit).toBe(false);
+    expect(last(backend)).not.toHaveProperty('marker');
+  });
+
+  it('removing the mesh removes it from the layout too', () => {
+    const store = memoryStore();
+    const { controller } = setup({ store });
+    controller.open();
+    controller.updateConfig('stage-1', (c) => ({ ...c, mesh: createMesh(4, 4) }));
+    expect(store.loadLayoutEntries()[0]?.mesh).toMatchObject({ cols: 4, rows: 4 });
+    controller.setMeshEdit('stage-1', true);
+    controller.updateConfig('stage-1', ({ mesh: _gone, ...c }) => c);
+    expect(store.loadLayoutEntries()[0]).not.toHaveProperty('mesh');
+    expect(controller.get('stage-1')).toMatchObject({ meshEdit: false });
+    expect(controller.get('stage-1')?.config).not.toHaveProperty('marker');
+  });
+});

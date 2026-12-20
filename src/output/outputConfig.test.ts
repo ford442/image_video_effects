@@ -77,9 +77,9 @@ describe('program crop', () => {
 });
 
 describe('packOutputUniform', () => {
-  it('matches the OutputParams layout (8 × vec4)', () => {
+  it('matches the OutputParams layout (9 × vec4)', () => {
     expect(OUTPUT_UNIFORM_FLOATS * 4).toBe(OUTPUT_UNIFORM_BYTES);
-    expect(OUTPUT_UNIFORM_BYTES).toBe(128);
+    expect(OUTPUT_UNIFORM_BYTES).toBe(144);
   });
 
   it('packs an identity pin, colour, flip and pattern', () => {
@@ -96,6 +96,7 @@ describe('packOutputUniform', () => {
     expect([...u.slice(20, 24)]).toEqual([0, 0, 1, 1]);
     // No blend: zero ramp widths, curve 2, weight exponent 1, no lift.
     expect([...u.slice(24, 32)]).toEqual([0, 0, 0, 0, 2, 1, 0, 0]);
+    expect([...u.slice(32, 36)]).toEqual([0, 0, 0, 0]); // no marker
   });
 
   it('packs the inverse pin: an output corner maps to its program corner', () => {
@@ -194,5 +195,35 @@ describe('CalibrationStore', () => {
     expect(store.saveNamed('x', defaultOutputConfig())).toBe(false);
     expect(() => store.saveLayout('x', defaultOutputConfig())).not.toThrow();
     expect(new CalibrationStore(null).listNamed()).toEqual([]);
+  });
+});
+
+describe('mesh keys', () => {
+  const size = { width: 1000, height: 500 };
+  const state = { config: defaultOutputConfig(), selected: 0 };
+  const press = (s: Parameters<typeof applyCalibrationKey>[0], key: string, mods = {}) => applyCalibrationKey(s, key, mods, size)!;
+
+  it('M adds a flat 3×3 mesh and starts on the middle point; M again goes back to the corners', () => {
+    const on = press(state, 'm');
+    expect(on).toMatchObject({ meshEdit: true, meshSelected: 4 });
+    expect(on.config.mesh).toMatchObject({ cols: 3, rows: 3 });
+    const off = press(on, 'M');
+    expect(off.meshEdit).toBe(false);
+    expect(off.config).toBe(on.config);
+  });
+
+  it('arrows and Tab act on mesh points while editing, and leave the corners alone', () => {
+    const on = press(state, 'm');
+    const moved = press(on, 'ArrowRight', { shift: true });
+    expect(moved.config.mesh?.offsets[4]).toEqual([0.01, 0]);
+    expect(moved.config.corners).toEqual(state.config.corners);
+    expect(press(on, 'Tab').meshSelected).toBe(5);
+    expect(press(on, 'Tab', { shift: true }).meshSelected).toBe(3);
+  });
+
+  it('a number key returns to corner editing', () => {
+    const corner = press(press(state, 'm'), '3');
+    expect(corner).toMatchObject({ meshEdit: false, selected: 2 });
+    expect(press(corner, 'ArrowLeft').config.corners[2]?.[0]).toBeCloseTo(0.999);
   });
 });

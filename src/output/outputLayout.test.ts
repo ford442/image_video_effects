@@ -154,4 +154,29 @@ describe('output mapping fields (v6)', () => {
       expect(bad.warnings.join()).toMatch(/project\.outputs\[0\]\.blend/);
     }
   });
+
+  it('keeps a good mesh, repairs bad points and ignores an unusable grid, each with a warning', () => {
+    const mesh = { cols: 3, rows: 3, offsets: Array.from({ length: 9 }, (_, i) => [i * 0.01, 0]) };
+    const good = sanitizeOutputEntry({ ...base, mesh });
+    expect(good.entry?.mesh).toEqual(mesh);
+    expect(good.warnings).toEqual([]);
+    const points = sanitizeOutputEntry({ ...base, mesh: { ...mesh, offsets: [['x', 0], ...mesh.offsets.slice(1)] } }, 'project.outputs[0]');
+    expect(points.entry?.mesh?.offsets[0]).toEqual([0, 0]);
+    expect(points.warnings.join()).toMatch(/outputs\[0\]\.mesh has offsets/);
+    for (const bad of [{ cols: 12, rows: 3, offsets: [] }, { ...mesh, offsets: [] }, 'mesh']) {
+      const r = sanitizeOutputEntry({ ...base, mesh: bad }, 'project.outputs[0]');
+      expect(r.entry).not.toBeNull();
+      expect(r.entry).not.toHaveProperty('mesh');
+      expect(r.warnings.join()).toMatch(/outputs\[0\]\.mesh is not/);
+    }
+  });
+
+  it('copies the mesh, and a config without one removes it', () => {
+    const entry = { ...defaultOutputEntry('stage-1'), mesh: { cols: 3, rows: 3, offsets: Array.from({ length: 9 }, () => [0.1, 0] as [number, number]) } };
+    const copy = cloneEntry(entry);
+    expect(copy.mesh).toEqual(entry.mesh);
+    expect(copy.mesh?.offsets[0]).not.toBe(entry.mesh.offsets[0]);
+    expect(entryToConfig(entry).mesh).toEqual(entry.mesh);
+    expect(withConfig(entry, entryToConfig(defaultOutputEntry('stage-1')))).not.toHaveProperty('mesh');
+  });
 });

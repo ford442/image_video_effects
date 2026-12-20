@@ -19,6 +19,7 @@
 import { defaultOutputConfig, DEFAULT_OUTPUT_COLOUR, sanitizeOutputConfig, type OutputColour, type OutputConfig, type OutputCrop } from './outputConfig';
 import type { OutputBlend } from './edgeBlend';
 import type { Quad } from './homography';
+import { cloneMesh, MESH_MAX, MESH_MIN, MESH_OFFSET_LIMIT, type OutputMesh } from './meshGrid';
 import { isValidOutputId } from './stageProtocol';
 
 /** Mirrors `MAX_OUTPUTS` of the renderer (webgpu/outputs.ts; a test pins them together). */
@@ -48,6 +49,8 @@ export interface OutputLayoutEntry {
   crop: OutputCrop;
   /** v6: soft edges where it overlaps another output. */
   blend: OutputBlend;
+  /** v6: control-point offsets for a curved surface; absent = flat (corner pin only). */
+  mesh?: OutputMesh;
   /** Opt-in: this output's requestAnimationFrame paces the renderer (docs/STAGE_OUTPUTS.md). */
   pacingMaster: boolean;
   display?: OutputDisplayHint;
@@ -63,13 +66,21 @@ export function defaultOutputEntry(id: string, name = id): OutputLayoutEntry {
 
 /** The renderer-side config for an entry: layout + a clean slate of calibration aids. */
 export function entryToConfig(entry: OutputLayoutEntry): OutputConfig {
-  return { corners: entry.corners, colour: { ...entry.colour }, crop: { ...entry.crop }, blend: { ...entry.blend }, testPattern: 'none', outline: false };
+  return {
+    corners: entry.corners, colour: { ...entry.colour }, crop: { ...entry.crop }, blend: { ...entry.blend }, testPattern: 'none', outline: false,
+    ...(entry.mesh ? { mesh: cloneMesh(entry.mesh) } : {}),
+  };
 }
 
 /** The entry with its geometry and colour replaced by a config's (test pattern and outline are dropped). */
 export function withConfig(entry: OutputLayoutEntry, config: OutputConfig): OutputLayoutEntry {
   const clean = sanitizeOutputConfig(config);
-  return { ...entry, corners: clean.corners, colour: clean.colour, crop: clean.crop, blend: clean.blend };
+  // A config without a mesh means the mesh was removed: do not keep the old one.
+  const { mesh: _removed, ...rest } = entry;
+  return {
+    ...rest, corners: clean.corners, colour: clean.colour, crop: clean.crop, blend: clean.blend,
+    ...(clean.mesh ? { mesh: clean.mesh } : {}),
+  };
 }
 
 function sanitizeDisplay(raw: unknown): OutputDisplayHint | undefined {
@@ -97,6 +108,15 @@ function matchesSanitized(raw: unknown, clean: object): boolean {
     const given = raw[key];
     if (given === undefined) return true;
     return finiteNum(given) && Math.abs(given - (value as number)) < 1e-9;
+  });
+}
+
+function meshMatches(raw: unknown, clean: OutputMesh): boolean {
+  const offsets = (raw as { offsets: unknown[] }).offsets;
+  return clean.offsets.every((o, i) => {
+    const given = offsets[i];
+    return Array.isArray(given) && given.length === 2
+      && o.every((v, k) => finiteNum(given[k]) && Math.abs((given[k] as number) - v) < 1e-8);
   });
 }
 
@@ -149,7 +169,7 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
   const colourOk = raw.colour === undefined || (isObj(raw.colour)
     && ['gain', 'gamma', 'blackLevel'].every((k) => (raw.colour as Record<string, unknown>)[k] === undefined || finiteNum((raw.colour as Record<string, unknown>)[k])));
   if (!colourOk) warnings.push(`${path}.colour is malformed; unusable values reset to defaults.`);
-  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour, crop: raw.crop, blend: raw.blend });
+  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour, crop: raw.crop, blend: raw.blend, mesh: raw.mesh });
   if (raw.crop !== undefined && !matchesSanitized(raw.crop, config.crop)) {
     warnings.push(`${path}.crop must be a rectangle inside the program (x, y, width, height in 0..1); repaired.`);
   }
@@ -164,6 +184,14 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
     warnings.push(`${path}.blend has values out of range or of the wrong type; repaired.`);
   }
 
+  if (raw.mesh !== undefined) {
+    if (!config.mesh) {
+      warnings.push(`${path}.mesh is not a ${MESH_MIN}×${MESH_MIN} to ${MESH_MAX}×${MESH_MAX} grid of offsets; ignored (corner pin only).`);
+    } else if (!meshMatches(raw.mesh, config.mesh)) {
+      warnings.push(`${path}.mesh has offsets that are not [x, y] within ±${MESH_OFFSET_LIMIT}; repaired.`);
+    }
+  }
+
   return done({
     id,
     name,
@@ -172,6 +200,7 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
     colour: config.colour,
     crop: config.crop,
     blend: config.blend,
+    ...(config.mesh ? { mesh: config.mesh } : {}),
     pacingMaster,
     ...(display ? { display } : {}),
   });
@@ -232,6 +261,7 @@ export function cloneEntry(entry: OutputLayoutEntry): OutputLayoutEntry {
     colour: { ...entry.colour },
     crop: { ...entry.crop },
     blend: { ...entry.blend },
+    ...(entry.mesh ? { mesh: cloneMesh(entry.mesh) } : {}),
     ...(entry.display ? { display: { ...entry.display } } : {}),
   };
 }

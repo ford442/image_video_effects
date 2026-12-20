@@ -132,6 +132,7 @@ describe('project file v5 stage outputs (#1676)', () => {
       colour: { gain: 1.1, gamma: 0.9, blackLevel: 0.02 },
       crop: { x: 0, y: 0, width: 0.6, height: 1 },
       blend: { left: 0, right: 0.4, top: 0, bottom: 0, curve: 2, gamma: 1.8, blackLift: 0.05 },
+      mesh: { cols: 3, rows: 3, offsets: [[0, 0], [0, -0.02], [0, 0], [0, 0], [0.01, 0.015], [0, 0], [0, 0], [0, 0.02], [0, 0]] as never },
       pacingMaster: true,
       display: { label: 'DELL U2720Q', left: 1920, top: 0, width: 1920, height: 1080 },
     },

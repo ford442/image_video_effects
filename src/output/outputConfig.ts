@@ -8,6 +8,7 @@
 
 import { DEFAULT_BLEND, liftLinear, sanitizeBlend, type OutputBlend } from './edgeBlend';
 import { cornerPinInverse, IDENTITY_MAT3, IDENTITY_QUAD, isConvexQuad, type Mat3, type Quad, type Vec2 } from './homography';
+import { sanitizeMesh, type OutputMesh } from './meshGrid';
 
 /**
  * Patterns the output stage draws itself. They are drawn in program space (after the crop),
@@ -47,6 +48,10 @@ export interface OutputConfig {
   crop: OutputCrop;
   /** Soft edges where this output overlaps another (default: none). */
   blend: OutputBlend;
+  /** Offsets on top of the corner pin for curved surfaces (default: none). */
+  mesh?: OutputMesh;
+  /** Calibration aid, like the outline: a dot at this surface UV (the mesh point being moved). */
+  marker?: Vec2;
 }
 
 export const FULL_CROP: OutputCrop = { x: 0, y: 0, width: 1, height: 1 };
@@ -119,6 +124,11 @@ export function setCropField(crop: OutputCrop, field: keyof OutputCrop, value: n
 export function sanitizeOutputConfig(raw: unknown): OutputConfig {
   const def = defaultOutputConfig();
   if (!isObj(raw)) return def;
+  const mesh = sanitizeMesh(raw.mesh);
+  const m: unknown = raw.marker;
+  const marker: Vec2 | null = Array.isArray(m) && m.length === 2 && Number.isFinite(m[0]) && Number.isFinite(m[1])
+    ? [clamp(m[0] as number, 0, 1), clamp(m[1] as number, 0, 1)]
+    : null;
   const colour = isObj(raw.colour) ? raw.colour : {};
   const pattern = raw.testPattern;
   return {
@@ -132,6 +142,8 @@ export function sanitizeOutputConfig(raw: unknown): OutputConfig {
     },
     crop: sanitizeCrop(raw.crop),
     blend: sanitizeBlend(raw.blend),
+    ...(mesh ? { mesh } : {}),
+    ...(marker ? { marker } : {}),
   };
 }
 
@@ -154,15 +166,16 @@ export function setCorner(config: OutputConfig, index: number, x: number, y: num
 
 // ── Uniform packing ─────────────────────────────────────────────────────────
 //
-// public/shaders/_output/corner_pin.wgsl `OutputParams` (8 × vec4<f32> = 128 bytes):
+// public/shaders/_output/corner_pin.wgsl `OutputParams` (9 × vec4<f32> = 144 bytes):
 //   [0..2]  rows of the inverse corner pin (output UV → surface UV), .w unused
 //   [3]     gain, gamma, blackLevel, flipY (1 = generative / Y-up program)
 //   [4]     pattern id, outline (0/1), output width px, output height px
 //   [5]     crop x, y, width, height (surface UV → program UV)
 //   [6]     blend ramp widths left, right, top, bottom (surface UV)
 //   [7]     ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), unused
+//   [8]     marker surface u, v, show (0/1), unused
 
-export const OUTPUT_UNIFORM_FLOATS = 32;
+export const OUTPUT_UNIFORM_FLOATS = 36;
 export const OUTPUT_UNIFORM_BYTES = OUTPUT_UNIFORM_FLOATS * 4;
 
 export const TEST_PATTERN_IDS: Record<TestPattern, number> = {
@@ -204,5 +217,6 @@ export function packOutputUniform(
   const { blend } = config;
   out.set([blend.left, blend.right, blend.top, blend.bottom], 24);
   out.set([blend.curve, DEFAULT_BLEND.gamma / blend.gamma, liftLinear(blend), 0], 28);
+  out.set([config.marker?.[0] ?? 0, config.marker?.[1] ?? 0, config.marker ? 1 : 0, 0], 32);
   return out;
 }

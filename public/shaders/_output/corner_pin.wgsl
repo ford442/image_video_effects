@@ -1,6 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════
 //  _output/corner_pin.wgsl — stage output present pass (Part A/B of the
-//  "leave the tab" plan). One full-screen triangle per output canvas:
+//  "leave the tab" plan). One full-screen triangle per output canvas
+//  (vs/fs), or, when the output has a warped mesh, the surface as a triangle
+//  mesh built on the CPU (vs_mesh/fs_mesh, src/output/meshWarp.ts). Both end
+//  in shade():
 //
 //    output pixel → inverse corner pin → surface UV (0..1 in the pinned quad)
 //      → crop rectangle → program UV → generative Y flip → program texture
@@ -28,6 +31,8 @@ struct OutputParams {
   ramps: vec4<f32>,
   // ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), unused
   shape: vec4<f32>,
+  // calibration dot: surface u, v, show (0/1), unused
+  marker: vec4<f32>,
 };
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -197,6 +202,13 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
       rgb = vec3<f32>(1.0, 0.35, 0.1);
     }
   }
+  if (op.marker.z > 0.5) {
+    // The mesh point being moved: a dot about 14 output pixels across, ringed in black.
+    let r = length((s - op.marker.xy) / max(fw, vec2<f32>(1e-6)));
+    if (r < 9.0) {
+      rgb = select(vec3<f32>(0.0), vec3<f32>(1.0, 0.15, 0.9), r < 7.0);
+    }
+  }
   return vec4<f32>(rgb, 1.0);
 }
 
@@ -216,4 +228,27 @@ fn fs(in: VSOut) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
   }
   return shade(s, fw);
+}
+
+// ── Warped mesh ──────────────────────────────────────────────────────────────
+
+struct MeshOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) s: vec2<f32>,
+};
+
+// `h` is homogeneous output UV (x, y, w) with the homography's w, so `s` is interpolated in
+// perspective: a flat mesh is the corner pin itself.
+@vertex
+fn vs_mesh(@location(0) h: vec3<f32>, @location(1) s: vec2<f32>) -> MeshOut {
+  var out: MeshOut;
+  out.pos = vec4<f32>(2.0 * h.x - h.z, h.z - 2.0 * h.y, 0.0, h.z);
+  out.s = s;
+  return out;
+}
+
+@fragment
+fn fs_mesh(in: MeshOut) -> @location(0) vec4<f32> {
+  let fw = fwidth(in.s);
+  return shade(clamp(in.s, vec2<f32>(0.0), vec2<f32>(1.0)), fw);
 }
