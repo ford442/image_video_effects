@@ -201,7 +201,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let diversity    = u.zoom_params.w;                // 0..1
 
     // Mouse interaction
-    let mousePos = u.zoom_config.yz;
+    let mousePos = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
     let mouseDown = u.zoom_config.w;
     let mouseDist = length(uv - mousePos);
     let mouseInfluence = smoothstep(0.15, 0.0, mouseDist) * mouseDown;
@@ -284,7 +284,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     newS3 -= s3 * smoothstep(0.3, 0.9, canopy) * 0.008;
     // Allelopathy: coral in the near disc or the far ring suppresses lichen.
     let coralReach = max(nearNeighbours.r, farNeighbours.r);
-    newS3 *= mix(1.0, 0.15, smoothstep(0.02, 0.16, coralReach));
+    // A per-frame rate like the others (~0.01), not a x0.15 per-frame cull.
+    newS3 *= 1.0 - 0.05 * smoothstep(0.02, 0.16, coralReach);
 
     // Resource dynamics: slowly regenerates, consumed by all species
     let totalConsumption = (newS1 + newS2 + newS3) * 0.012;
@@ -322,7 +323,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = t - rp.z;
         if (age > 0.0 && age < 1.5) {
-            let d = length((uv - rp.xy) * vec2<f32>(aspect, 1.0));
+            let d = length((uv - vec2<f32>(rp.x, 1.0 - rp.y)) * vec2<f32>(aspect, 1.0));
             let ringD = d - age * 0.22;
             founder += exp(-ringD * ringD / 0.0004) * (1.0 - age / 1.5);
         }
