@@ -1,0 +1,37 @@
+{
+  "id": "gen-glass-origami-flock",
+  "name": "Glass Origami Flock",
+  "url": "shaders/gen-glass-origami-flock.wgsl",
+  "description": "A flock of origami cranes folded from thin iridescent glass wheels through a deep midnight void. The cranes circle a drifting centre in 3D, pushed off their orbit by a swirling curl flow, near ones large and far ones fading into the dark. Each wing is two folded facets of thin film, so the colour shifts as it tilts through the beat, and every edge and fold throws a split red, green and blue prism glint with a spectrum running along it. The wings leave faint iridescent wakes that fade behind them. Hover to draw the flock toward the pointer; hold to scatter it, or click for a burst. Flock sets the number of cranes, Iridescence the film colour, Wake how long the trails linger, Attraction how hard hovering pulls. Bass shifts the wing-beat to a faster cadence, treble lights the edge shimmer, mids lift the film.",
+  "category": "generative",
+  "tags": [
+    "origami",
+    "cranes",
+    "glass",
+    "iridescent",
+    "thin-film",
+    "flock",
+    "curl-noise",
+    "prism",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "flock", "name": "Flock", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "iridescence", "name": "Iridescence", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "wake", "name": "Wake", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "attraction", "name": "Attraction", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

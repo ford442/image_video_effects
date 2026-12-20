@@ -1,0 +1,37 @@
+{
+  "id": "gen-aurora-snowdrift-lanterns",
+  "name": "Aurora Snowdrift Lanterns",
+  "url": "shaders/gen-aurora-snowdrift-lanterns.wgsl",
+  "description": "Christmas generative. Warm paper lanterns bob over sculpted snowdrifts at night while three curtains of northern lights sway overhead, green at the hem and violet above, with fine rays running through them. Each lantern lights the snow beneath it from the inside, warm at the crest and reddening deeper in, and big out-of-focus snowflakes drift down through the scene, catching the lantern light as they pass. Hold the pointer to drag the hero lantern across the drifts; it springs after you and floats where you let go. Click to release a small ember lantern that rises and fades into the sky. Lanterns sets how many float and how bright they burn, Aurora the curtains, Snowfall the bokeh snow, Glow how far the light spreads in the snow. Bass sways the curtains, mids brighten them, treble flickers the flames.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "aurora",
+    "northern-lights",
+    "lanterns",
+    "snow",
+    "bokeh",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "lanterns", "name": "Lanterns", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "aurora", "name": "Aurora", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "snowfall", "name": "Snowfall", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "glow", "name": "Glow", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

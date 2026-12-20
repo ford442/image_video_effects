@@ -1,0 +1,37 @@
+{
+  "id": "gen-frost-pinecone-bloom",
+  "name": "Frost Pinecone Bloom",
+  "url": "shaders/gen-frost-pinecone-bloom.wgsl",
+  "description": "Christmas generative. A pinecone seen from above, its scales packed on the golden-angle spiral, opens in a slow wave from the rim inward, the gaps between the scales widening into resin-dark shadow. Rime frost grows over it: a white crust on the plate tops and feathery needles reaching out from every scale edge, with a pearlescent winter sheen on the ice and crystals that sparkle as they catch the light. Hover to warm a halo that melts the frost back to wet, glossy cedar; the thaw lingers, then the frost creeps back. Hold for more heat. A click sends a crystallization wave out across the spiral. Bloom sets how far the scales open, Frost how fast and how far the rime grows, Sheen the pearlescent colour and sparkle, Warmth the size and heat of the halo. Bass opens the scales wider, mids lift the sheen, treble sparkles the ice.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "pinecone",
+    "frost",
+    "golden-angle",
+    "phyllotaxis",
+    "ice",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "bloom", "name": "Bloom", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "frost", "name": "Frost", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "sheen", "name": "Sheen", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "warmth", "name": "Warmth", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

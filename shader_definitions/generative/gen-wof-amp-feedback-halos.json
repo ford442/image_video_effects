@@ -1,0 +1,36 @@
+{
+  "id": "gen-wof-amp-feedback-halos",
+  "name": "WoF Amp Feedback Halos",
+  "url": "shaders/gen-wof-amp-feedback-halos.wgsl",
+  "description": "Weeks on Fire cutaway for cast stills or video: the guitar amp and the stage monitors start to feed back, and the howl hangs around everyone in frame as standing-wave halos. A Sobel pass finds the silhouettes, and rings stand in place around every outline, amber for the bass, magenta for the mids and cyan for the treble, each mode swelling with its band. Every pixel's halo is a spring that rings and leaves an echo when the level jumps. Over each ten-second segment the feedback builds, then surges: the halos push outward and howl, and a click or a heavy bass fires the surge at once. The pointer is the microphone: halos near it get louder, it radiates its own howl rings, holding it locks the howl, and a click fires a ring burst from where you clicked. Edge Gate keeps only strong outlines. Face Radius, off by default, keeps a hand-placed ellipse untouched so a face stays still; while it is on, hold the pointer to park it. With no picture bound, a guitarist plays in warm backlit haze beside an amp stack and a monitor wedge.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "feedback",
+    "halo",
+    "standing-wave",
+    "sobel",
+    "silhouette",
+    "stage",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "feedback", "name": "Feedback", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "hum", "name": "Hum", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "edgeGate", "name": "Edge Gate", "default": 0.35, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
