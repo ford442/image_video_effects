@@ -34,13 +34,14 @@
  *                      MINIRENDER_WEBGPU_MODULE at it if it is not resolvable. On a GPU-less Linux
  *                      host it needs a software Vulkan driver (mesa lavapipe:
  *                      VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json).
- *   --size=128 --frames=16 --t0=20 --tend=1.0
+ *   --size=128 --frames=16 --t0=20 --tend=1.0   (size: a multiple of 16)
  *   --json=<path>      write every measurement as JSON
  *   --md=<path>        write a markdown table
  *   --calibrate        probe the known-bad parents and the fixed versions listed in
  *                      scripts/fixtures/pointer_orientation/calibration.json (read with git show;
  *                      fetch a missing commit with `git fetch --depth=1 origin <sha>`) and exit 1
- *                      if any expectation fails.
+ *                      if any expectation fails. Any run also exits 1 when a shader cannot be
+ *                      probed (missing file, compile or validation error).
  *
  * Limits: the target is square and the source black (no image input), so a shader whose pointer
  * effect needs an image or a longer warm-up can read "no response". The probe tests storage
@@ -191,6 +192,8 @@ function parseArgs(argv) {
     else throw new Error(`unknown option --${k}`);
   }
   if (!['swiftshader', 'node'].includes(opts.gpu)) throw new Error(`--gpu must be swiftshader or node, not ${opts.gpu}`);
+  // The readback copies rgba32float rows (16 bytes a pixel) and WebGPU needs 256-byte rows.
+  if (!(opts.size > 0 && opts.size % 16 === 0)) throw new Error(`--size must be a positive multiple of 16, not ${opts.size}`);
   return opts;
 }
 
@@ -225,7 +228,7 @@ async function openRenderer(kind) {
     }
     Object.assign(globalThis, mod.globals);
     globalThis.__minirenderGpu = mod.create([]);
-    return { render: (o) => renderComputeFrames(o), close: async () => {} };
+    return { render: (o) => renderComputeFrames(o), close: async () => { delete globalThis.__minirenderGpu; } };
   }
   const { chromium } = createRequire(import.meta.url)('playwright');
   const { SWIFTSHADER_WEBGPU_ARGS } = createRequire(import.meta.url)('./lib/swiftshaderArgs.js');
@@ -306,6 +309,7 @@ async function main() {
   const renderer = await openRenderer(opts.gpu);
   const out = [];
   let failures = 0;
+  let errors = 0;
   try {
     for (const j of jobs) {
       const t = Date.now();
@@ -318,6 +322,7 @@ async function main() {
         res = { error: String(e.message || e) };
       }
       const entry = { name: j.name, ms: Date.now() - t, ...res };
+      if (res.error) errors++;
       if (j.c) {
         const want = j.c.expect[j.which];
         entry.expect = want;
@@ -342,7 +347,10 @@ async function main() {
     fs.writeFileSync(opts.md, `${lines.join('\n')}\n`);
   }
   if (cases) console.log(failures ? `${failures} calibration expectation(s) failed` : 'calibration: every expectation met');
-  process.exitCode = failures ? 1 : 0;
+  if (errors) console.log(`${errors} shader(s) could not be probed (load, compile or validation error)`);
+  // 1: a calibration expectation failed or a shader could not be probed. A measured verdict
+  // (mirrored, inconclusive) is a result, not an error, and leaves the exit status at 0.
+  process.exitCode = failures || errors ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
