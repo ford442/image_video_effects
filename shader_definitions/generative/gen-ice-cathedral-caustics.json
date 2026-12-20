@@ -1,0 +1,38 @@
+{
+  "id": "gen-ice-cathedral-caustics",
+  "name": "Ice Cathedral Caustics",
+  "url": "shaders/gen-ice-cathedral-caustics.wgsl",
+  "description": "A raymarched gothic nave carved from glacial ice: fluted clustered piers, pointed transverse ribs, a ridge rib and a pointed barrel vault hung with icicles, over a polished ice floor that mirrors the vault. Warm candlelight from a lantern is set against the cyan of the ice. The lantern throws caustics across the floor and piers with each colour channel at a slightly different scale, so their edges split into rainbows, and every icicle turns it into a small spectral glint, reflected and transmitted. A resonance pulse rings down the ribs on a slow bell cadence, breathes with the bass, and tolls outward from the clicked side of the nave on every click; mids shimmer the icicles. Hold the pointer to carry the lantern across the nave and up or down; it stays where released. Christmas.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "winter",
+    "ice",
+    "cathedral",
+    "gothic",
+    "caustics",
+    "dispersion",
+    "raymarching",
+    "candlelight",
+    "audio"
+  ],
+  "features": [
+    "raymarched",
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "lantern", "name": "Lantern", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "dispersion", "name": "Dispersion", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "frost", "name": "Frost", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "resonance", "name": "Resonance", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
