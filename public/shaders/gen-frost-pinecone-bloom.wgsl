@@ -242,10 +242,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Rime frost: crust on the plate tops, needles feathering out from the edges.
   let crustN = pineNoise(p * 38.0 + vec2<f32>(cellH * 7.0)) * 0.6 + pineNoise(p * 90.0) * 0.4;
   let crust = smoothstep(1.0 - frost, 1.0 - frost + 0.25, crustN * 0.7 + height * 0.5) * frost;
-  // Needles: thin streaks running out along the radius, rooted at the plate edge.
-  let rdir = p / max(r, 1e-4);
-  let tang = vec2<f32>(-rdir.y, rdir.x);
-  let streak = fract(dot(p, tang) * 140.0 / max(r, 0.2) + cellH * 9.0);
+  // Needles: thin streaks running out along the radius (constant angle), rooted at
+  // the plate edge.
+  let ang = atan2(p.y, p.x) / PINE_TAU;
+  let streak = fract(ang * 420.0 + cellH * 9.0);
   let needleLine = 1.0 - smoothstep(0.06, 0.2, abs(streak - 0.5));
   let edgeBand = 1.0 - smoothstep(0.0, 0.05 + 0.25 * needle, abs(sc.z));
   let needles = needleLine * edgeBand * needle * frost * (0.5 + 0.5 * pineNoise(p * 60.0 + vec2<f32>(cellH * 3.0)));
