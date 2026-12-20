@@ -2,16 +2,18 @@
 //  _output/corner_pin.wgsl — stage output present pass (Part A/B of the
 //  "leave the tab" plan). One full-screen triangle per output canvas:
 //
-//    output pixel → inverse corner pin → program UV → program texture
+//    output pixel → inverse corner pin → surface UV (0..1 in the pinned quad)
+//      → crop rectangle → program UV → generative Y flip → program texture
 //
 //  then per-output colour (gain, gamma, black level) and the sRGB encode.
 //  Calibration test patterns are drawn here, in program UV, so they warp
-//  with the pin exactly like the picture does. Never a catalog shader;
+//  with the pin like the picture does, and two outputs with overlapping
+//  crops draw the same line at the same spot. Never a catalog shader;
 //  bundled by src/renderer/webgpu/outputs.ts. Layout: src/output/outputConfig.ts.
 // ═══════════════════════════════════════════════════════════════════
 
 struct OutputParams {
-  // Rows of the inverse homography (output UV → program UV); .w unused.
+  // Rows of the inverse homography (output UV → surface UV); .w unused.
   h0: vec4<f32>,
   h1: vec4<f32>,
   h2: vec4<f32>,
@@ -19,6 +21,8 @@ struct OutputParams {
   colour: vec4<f32>,
   // pattern id (0 none, 1 grid, 2 crosshatch, 3 bars, 4 white), outline, width px, height px
   misc: vec4<f32>,
+  // crop origin x, y, size w, h in program UV (0,0,1,1 = the whole program)
+  crop: vec4<f32>,
 };
 
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -80,21 +84,11 @@ fn bars(uv: vec2<f32>) -> vec3<f32> {
   return c[i];
 }
 
-@fragment
-fn fs(in: VSOut) -> @location(0) vec4<f32> {
-  let size = max(op.misc.zw, vec2<f32>(1.0));
-  let ouv  = in.pos.xy / size;
-  let p    = vec3<f32>(ouv, 1.0);
-  let q    = vec3<f32>(dot(op.h0.xyz, p), dot(op.h1.xyz, p), dot(op.h2.xyz, p));
-  let w    = select(1e-6, q.z, abs(q.z) > 1e-6);
-  let uv   = q.xy / w;
-  // Derivatives first, in uniform control flow.
-  let fw   = fwidth(uv);
-
-  let inside = q.z > 1e-6 && all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0));
-  if (!inside) {
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
-  }
+// What the surface shows at surface UV `s` (fw = fwidth(s)), as the encoded output colour.
+fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
+  // Surface UV → program UV: the crop rectangle. Identity for the default crop.
+  let uv  = op.crop.xy + s * op.crop.zw;
+  let fwp = fw * op.crop.zw;
 
   let pattern = i32(op.misc.x + 0.5);
   var lin: vec3<f32>;
@@ -108,10 +102,10 @@ fn fs(in: VSOut) -> @location(0) vec4<f32> {
   } else {
     // Grid: fine 1/16, bold 1/4, a centre cross and circle; crosshatch adds diagonals.
     var v = 0.08;
-    v = max(v, 0.55 * lattice(uv, fw, 16.0, 1.0));
-    v = max(v, lattice(uv, fw, 4.0, 2.5));
+    v = max(v, 0.55 * lattice(uv, fwp, 16.0, 1.0));
+    v = max(v, lattice(uv, fwp, 4.0, 2.5));
     let c = uv - 0.5;
-    let fwl = length(fw);
+    let fwl = length(fwp);
     v = max(v, lineDist(length(c) - 0.25, fwl, 2.0));
     if (pattern == 2) {
       v = max(v, lineDist(c.x - c.y, fwl, 1.5));
@@ -128,11 +122,29 @@ fn fs(in: VSOut) -> @location(0) vec4<f32> {
   rgb = black + rgb * (1.0 - black);
 
   if (op.misc.y > 0.5) {
-    // Outline: within ~2 output pixels of the quad's edge.
-    let e = min(min(uv.x, 1.0 - uv.x) / max(fw.x, 1e-6), min(uv.y, 1.0 - uv.y) / max(fw.y, 1e-6));
+    // Outline: within ~2 output pixels of the surface's edge.
+    let e = min(min(s.x, 1.0 - s.x) / max(fw.x, 1e-6), min(s.y, 1.0 - s.y) / max(fw.y, 1e-6));
     if (e < 2.0) {
       rgb = vec3<f32>(1.0, 0.35, 0.1);
     }
   }
   return vec4<f32>(rgb, 1.0);
+}
+
+@fragment
+fn fs(in: VSOut) -> @location(0) vec4<f32> {
+  let size = max(op.misc.zw, vec2<f32>(1.0));
+  let ouv  = in.pos.xy / size;
+  let p    = vec3<f32>(ouv, 1.0);
+  let q    = vec3<f32>(dot(op.h0.xyz, p), dot(op.h1.xyz, p), dot(op.h2.xyz, p));
+  let w    = select(1e-6, q.z, abs(q.z) > 1e-6);
+  let s    = q.xy / w;
+  // Derivatives first, in uniform control flow.
+  let fw   = fwidth(s);
+
+  let inside = q.z > 1e-6 && all(s >= vec2<f32>(0.0)) && all(s <= vec2<f32>(1.0));
+  if (!inside) {
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+  }
+  return shade(s, fw);
 }

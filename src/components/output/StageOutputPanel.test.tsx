@@ -86,5 +86,20 @@ describe('StageOutputPanel', () => {
     expect(pacing.setPacingMaster).toHaveBeenLastCalledWith(null);
     open.mockRestore();
   });
+
+  it('types a program crop into an output and sends it to the renderer', () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    fireEvent.click(screen.getByText('Open stage window'));
+    const field = screen.getByLabelText('Crop X') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '0.4' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(getOutputLayoutStore().get('stage-1')?.crop).toEqual({ x: 0.4, y: 0, width: 0.6, height: 1 });
+    fireEvent.click(screen.getByText('Whole program'));
+    expect(getOutputLayoutStore().get('stage-1')?.crop).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    open.mockRestore();
+  });
 });
 

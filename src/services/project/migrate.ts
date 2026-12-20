@@ -8,6 +8,7 @@ import {
   type ProjectFileV2,
   type ProjectFileV3,
   type ProjectFileV4,
+  type ProjectFileV5,
   type ProjectMigrationResult,
   type ProjectTempo,
 } from './types';
@@ -62,11 +63,23 @@ export function migrateV3ToV4(project: ProjectFileV3): ProjectFileV4 {
  * adds an empty `outputs` and nothing else. The import path knows the file was migrated and
  * leaves the session's own layout alone instead of treating "[]" as "no outputs".
  */
-export function migrateV4ToV5(project: ProjectFileV4): ProjectFile {
-  return { ...project, schemaVersion: PROJECT_FILE_SCHEMA_VERSION, outputs: [] };
+export function migrateV4ToV5(project: ProjectFileV4): ProjectFileV5 {
+  return { ...project, schemaVersion: 5, outputs: [] };
 }
 
-const v3ToCurrent = (project: ProjectFileV3): ProjectFile => migrateV4ToV5(migrateV3ToV4(project));
+/**
+ * v5 → v6 (#1676). v6 only adds optional mapping fields to each output, which a v5 file
+ * cannot contain: the step is the version bump, and validation fills the defaults (the whole
+ * program), which is what v5 showed. A v5 file still says what the outputs are, so importing
+ * it replaces the session layout (importProject.ts).
+ */
+export function migrateV5ToV6(project: ProjectFileV5): ProjectFile {
+  // Validation completes each entry; a v5 entry is a valid v6 entry with the fields left out.
+  return { ...project, schemaVersion: PROJECT_FILE_SCHEMA_VERSION, outputs: project.outputs as ProjectFile['outputs'] };
+}
+
+const v4ToCurrent = (project: ProjectFileV4): ProjectFile => migrateV5ToV6(migrateV4ToV5(project));
+const v3ToCurrent = (project: ProjectFileV3): ProjectFile => v4ToCurrent(migrateV3ToV4(project));
 const v2ToCurrent = (project: ProjectFileV2): ProjectFile => v3ToCurrent(migrateV2ToV3(project));
 const v1ToCurrent = (project: ProjectFileV1): ProjectFile => v2ToCurrent(migrateV1ToV2(project));
 
@@ -74,7 +87,7 @@ const v1ToCurrent = (project: ProjectFileV1): ProjectFile => v2ToCurrent(migrate
  * Migrate one version at a time toward the current project format.
  *
  * v0 is the pair of pre-project portable formats: a bare SharedChain or a bare
- * VjSetExportPayload, lifted into v1 and then stepped to v5. Current v5 input
+ * VjSetExportPayload, lifted into v1 and then stepped to v6. Current v6 input
  * is returned unchanged; the caller validates the result.
  */
 export function migrateProjectFile(
@@ -85,8 +98,11 @@ export function migrateProjectFile(
 
   if ('schemaVersion' in raw) {
     if (raw.schemaVersion === PROJECT_FILE_SCHEMA_VERSION) return { project: raw as unknown as ProjectFile };
+    if (raw.schemaVersion === 5) {
+      return { project: migrateV5ToV6(raw as unknown as ProjectFileV5), migratedFrom: 5 };
+    }
     if (raw.schemaVersion === 4) {
-      return { project: migrateV4ToV5(raw as unknown as ProjectFileV4), migratedFrom: 4 };
+      return { project: v4ToCurrent(raw as unknown as ProjectFileV4), migratedFrom: 4 };
     }
     if (raw.schemaVersion === 3) {
       return { project: v3ToCurrent(raw as unknown as ProjectFileV3), migratedFrom: 3 };

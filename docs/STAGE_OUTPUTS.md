@@ -31,12 +31,30 @@ as the control window: no second device, no readback.
 4. Gain / gamma / black level trim each output. Calibrations can be saved by name and
    loaded into any output.
 
-The output layout lives in the **project file** (schema v5, below). The last layout is also
+The output layout lives in the **project file** (schema v6, below). The last layout is also
 cached in `localStorage` (`pixelocity.stageOutputs.v1`) so a reload brings it back even
 without a project; the project file wins when one is loaded. Named calibrations live under
 `pixelocity.outputCalibrations.v1` and are not part of the project.
 
-## Project file (schema v5)
+## Program crop
+
+Each output shows a rectangle of the program (**Program crop** in the panel: X, Y, W, H as
+fractions of the picture; default `0, 0, 1, 1`, the whole program). The rectangle fills the
+pinned surface. Coordinates go one way, per output pixel:
+
+```
+output pixel → inverse corner pin → surface UV (0..1) → crop → program UV → generative Y flip → sample
+```
+
+So the crop is in the picture as the operator sees it (Y down), for image, video and generative
+input alike. Test patterns are drawn in **program** UV, after the crop: two projectors with
+overlapping crops draw the same grid line at the same spot on the wall, which is how you line
+them up. The outline marks the surface edge, which is the crop edge.
+
+The crop changes which pixels of the program an output samples, not the program's resolution:
+half the width of a 2048-pixel program is 1024 pixels, stretched over the projector.
+
+## Project file (schema v6)
 
 `project.outputs[]` (`src/contracts/project_file.json`, validated in
 `src/services/project/validate.ts`) stores, per output:
@@ -47,6 +65,7 @@ without a project; the project file wins when one is loaded. Named calibrations 
 | `name` | operator-facing name |
 | `enabled` | "Reopen outputs" brings it up; **Close** parks it (`false`) |
 | `corners` | the four corner-pin points (output UV, TL/TR/BR/BL); the homography is derived from them |
+| `crop` | v6: `{ x, y, width, height }` of the program; absent = the whole program |
 | `colour` | gain / gamma / black level |
 | `pacingMaster` | opt-in pacing master (see below); at most one output |
 | `display` | optional hint `{ label, left, top, width, height }` of where it was shown |
@@ -54,11 +73,13 @@ without a project; the project file wins when one is loaded. Named calibrations 
 Test patterns and the outline are **not** saved: a grid must never come back on a projector
 at show start.
 
-- **v4 → v5** (`migrateV4ToV5`) adds `outputs: []`. A file that was *migrated* never said
-  anything about outputs, so importing it **leaves the session's layout alone**; a real v5
+- **v4 → v5** (`migrateV4ToV5`) adds `outputs: []`. A file from before v5 never said
+  anything about outputs, so importing it **leaves the session's layout alone**; a v5 or v6
   file, even with `outputs: []`, replaces it (the file wins; the localStorage cache is
   rewritten to match).
-- **Degrades per output, never blocks the load.** A bad corner, colour, name or display is
+- **v5 → v6** (`migrateV5ToV6`) only bumps the version: the new mapping fields are optional
+  and their absence means what v5 showed.
+- **Degrades per output, never blocks the load.** A bad corner, crop, colour, name or display is
   repaired to its default with a warning; an entry without a valid id, a duplicate id, an
   entry past the 8-output cap or a second pacing master is dropped / demoted with a warning;
   an `outputs` that is not an array, or missing, is "no outputs". Warnings show in the

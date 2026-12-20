@@ -37,7 +37,7 @@ describe('project file export/import', () => {
       createdAt: '2026-10-11T00:00:00.000Z',
       appVersion: 'test-version',
     });
-    expect(project.schemaVersion).toBe(5);
+    expect(project.schemaVersion).toBe(6);
     expect(project.outputs).toEqual([]);
     expect(project.tempo).toEqual({ bpm: 120, clockSource: 'auto' });
     expect(project.modulation).toHaveLength(1);
@@ -130,6 +130,7 @@ describe('project file v5 stage outputs (#1676)', () => {
       id: 'stage-1', name: 'Left projector', enabled: true,
       corners: [[0.02, 0.03], [0.98, 0], [1, 1], [0, 0.97]] as never,
       colour: { gain: 1.1, gamma: 0.9, blackLevel: 0.02 },
+      crop: { x: 0, y: 0, width: 0.6, height: 1 },
       pacingMaster: true,
       display: { label: 'DELL U2720Q', left: 1920, top: 0, width: 1920, height: 1080 },
     },
@@ -137,6 +138,7 @@ describe('project file v5 stage outputs (#1676)', () => {
       id: 'wall', name: 'LED wall', enabled: false,
       corners: [[0, 0], [1, 0], [1, 1], [0, 1]] as never,
       colour: { gain: 1, gamma: 1, blackLevel: 0 },
+      crop: { x: 0.4, y: 0, width: 0.6, height: 1 },
       pacingMaster: false,
     },
   ];

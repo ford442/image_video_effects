@@ -17,6 +17,7 @@ import {
     type StageController,
     type StageInfo,
 } from '../../output/stageController';
+import { MappingControls } from './MappingControls';
 
 export interface StageOutputPanelProps {
     rendererRef: RefObject<RendererManager | null>;
@@ -236,6 +237,9 @@ function StageCard({ stage, controller }: { stage: StageInfo; controller: StageC
                             </select>
                         </div>
                     ) : null}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 220 }}>
+                    <MappingControls config={stage.config} patch={patch} />
                 </div>
             </div>
         </div>

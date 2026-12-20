@@ -8,7 +8,10 @@ import {
   OUTPUT_UNIFORM_FLOATS,
   packOutputUniform,
   sanitizeOutputConfig,
+  sanitizeCrop,
   setCorner,
+  setCropField,
+  FULL_CROP,
   TEST_PATTERN_IDS,
 } from './outputConfig';
 
@@ -53,10 +56,30 @@ describe('corner edits', () => {
   });
 });
 
+describe('program crop', () => {
+  it('defaults to the whole program', () => {
+    expect(defaultOutputConfig().crop).toEqual(FULL_CROP);
+    expect(sanitizeCrop(undefined)).toEqual(FULL_CROP);
+    expect(sanitizeCrop({ x: 'a', width: NaN })).toEqual(FULL_CROP);
+  });
+
+  it('keeps the rectangle inside the program: the origin wins, the size shrinks', () => {
+    expect(sanitizeCrop({ x: 0.4, y: 0.25, width: 0.6, height: 0.5 })).toEqual({ x: 0.4, y: 0.25, width: 0.6, height: 0.5 });
+    expect(sanitizeCrop({ x: 0.5, width: 0.9 })).toMatchObject({ x: 0.5, width: 0.5 });
+    expect(sanitizeCrop({ x: -3, y: 9, width: 0, height: -1 })).toEqual({ x: 0, y: 0.99, width: 0.01, height: 0.01 });
+  });
+
+  it('an edited field wins over the other one', () => {
+    expect(setCropField(FULL_CROP, 'x', 0.4)).toMatchObject({ x: 0.4, width: 0.6 });
+    expect(setCropField({ ...FULL_CROP, x: 0.4, width: 0.6 }, 'width', 0.8)).toMatchObject({ x: expect.closeTo(0.2), width: 0.8 });
+    expect(setCropField(FULL_CROP, 'height', 0.5)).toEqual({ x: 0, y: 0, width: 1, height: 0.5 });
+  });
+});
+
 describe('packOutputUniform', () => {
-  it('matches the OutputParams layout (5 × vec4)', () => {
+  it('matches the OutputParams layout (6 × vec4)', () => {
     expect(OUTPUT_UNIFORM_FLOATS * 4).toBe(OUTPUT_UNIFORM_BYTES);
-    expect(OUTPUT_UNIFORM_BYTES).toBe(80);
+    expect(OUTPUT_UNIFORM_BYTES).toBe(96);
   });
 
   it('packs an identity pin, colour, flip and pattern', () => {
@@ -69,7 +92,8 @@ describe('packOutputUniform', () => {
     expect(u[13]).toBeCloseTo(1.1);
     expect(u[14]).toBeCloseTo(0.02);
     expect(u[15]).toBe(1);
-    expect([...u.slice(16)]).toEqual([TEST_PATTERN_IDS.crosshatch, 1, 1920, 1080]);
+    expect([...u.slice(16, 20)]).toEqual([TEST_PATTERN_IDS.crosshatch, 1, 1920, 1080]);
+    expect([...u.slice(20, 24)]).toEqual([0, 0, 1, 1]);
   });
 
   it('packs the inverse pin: an output corner maps to its program corner', () => {

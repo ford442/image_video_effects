@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { NagaValidator } from '../utils/nagaWasm';
+import { OUTPUT_UNIFORM_FLOATS } from './outputConfig';
 import {
   applyMat3,
   cornerPinInverse,
@@ -249,9 +250,9 @@ describe('_output/corner_pin.wgsl', () => {
     expect(r.ok, r.message).toBe(true);
   });
 
-  it('declares the 80-byte OutputParams packOutputUniform writes', () => {
+  it('declares the OutputParams packOutputUniform writes', () => {
     const src = fs.readFileSync(path.join(ROOT, 'public/shaders/_output/corner_pin.wgsl'), 'utf8');
     const body = /struct OutputParams \{([\s\S]*?)\};/.exec(src)?.[1] ?? '';
-    expect(body.match(/vec4<f32>/g)?.length).toBe(5);
+    expect(body.match(/vec4<f32>/g)?.length).toBe(OUTPUT_UNIFORM_FLOATS / 4);
   });
 });

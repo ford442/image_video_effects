@@ -181,7 +181,7 @@ test('corner_pin.wgsl warps the bars pattern like the model (standalone device)'
       fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
     });
     const src = device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING });
-    const ubuf = device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const ubuf = device.createBuffer({ size: uniform.length * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(ubuf, 0, new Float32Array(uniform));
     const bg = device.createBindGroup({ layout: bgl, entries: [{ binding: 0, resource: src.createView() }, { binding: 1, resource: { buffer: ubuf } }] });
     const target = device.createTexture({ size: [W, H], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });

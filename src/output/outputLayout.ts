@@ -1,8 +1,9 @@
 /**
  * outputLayout.ts — the part of a stage output that belongs in the project file.
  *
- * `OutputLayoutEntry` is what `project.outputs[]` stores (schema v5): which output,
- * its name, whether the show brings it up, the corner pin, the colour trim, whether
+ * `OutputLayoutEntry` is what `project.outputs[]` stores (schema v5; v6 adds the mapping):
+ * which output, its name, whether the show brings it up, the corner pin, the program crop,
+ * the colour trim, whether
  * it is the pacing master, and a hint at which display it lives on. Test patterns
  * and the outline are calibration aids, not layout: they never persist (a grid
  * must not come back on a projector at show start).
@@ -15,7 +16,7 @@
  * repaired, or dropped, and a warning says so. Nothing here throws.
  */
 
-import { defaultOutputConfig, DEFAULT_OUTPUT_COLOUR, sanitizeOutputConfig, type OutputColour, type OutputConfig } from './outputConfig';
+import { defaultOutputConfig, DEFAULT_OUTPUT_COLOUR, sanitizeOutputConfig, type OutputColour, type OutputConfig, type OutputCrop } from './outputConfig';
 import type { Quad } from './homography';
 import { isValidOutputId } from './stageProtocol';
 
@@ -42,6 +43,8 @@ export interface OutputLayoutEntry {
   /** Corner pin (output UV, top-left / top-right / bottom-right / bottom-left). */
   corners: Quad;
   colour: OutputColour;
+  /** v6: the part of the program this output shows. */
+  crop: OutputCrop;
   /** Opt-in: this output's requestAnimationFrame paces the renderer (docs/STAGE_OUTPUTS.md). */
   pacingMaster: boolean;
   display?: OutputDisplayHint;
@@ -52,18 +55,18 @@ const finiteNum = (v: unknown): v is number => typeof v === 'number' && Number.i
 
 export function defaultOutputEntry(id: string, name = id): OutputLayoutEntry {
   const def = defaultOutputConfig();
-  return { id, name, enabled: true, corners: def.corners, colour: { ...DEFAULT_OUTPUT_COLOUR }, pacingMaster: false };
+  return { id, name, enabled: true, corners: def.corners, colour: { ...DEFAULT_OUTPUT_COLOUR }, crop: def.crop, pacingMaster: false };
 }
 
 /** The renderer-side config for an entry: layout + a clean slate of calibration aids. */
 export function entryToConfig(entry: OutputLayoutEntry): OutputConfig {
-  return { corners: entry.corners, colour: { ...entry.colour }, testPattern: 'none', outline: false };
+  return { corners: entry.corners, colour: { ...entry.colour }, crop: { ...entry.crop }, testPattern: 'none', outline: false };
 }
 
-/** The entry with its corners / colour replaced by a config's (test pattern and outline are dropped). */
+/** The entry with its geometry and colour replaced by a config's (test pattern and outline are dropped). */
 export function withConfig(entry: OutputLayoutEntry, config: OutputConfig): OutputLayoutEntry {
   const clean = sanitizeOutputConfig(config);
-  return { ...entry, corners: clean.corners, colour: clean.colour };
+  return { ...entry, corners: clean.corners, colour: clean.colour, crop: clean.crop };
 }
 
 function sanitizeDisplay(raw: unknown): OutputDisplayHint | undefined {
@@ -79,6 +82,19 @@ function sanitizeDisplay(raw: unknown): OutputDisplayHint | undefined {
     width: Math.round(width),
     height: Math.round(height),
   };
+}
+
+/**
+ * True when the raw value already said what the sanitiser returned (absent fields aside,
+ * rounding noise allowed): otherwise something was repaired and the operator is told.
+ */
+function matchesSanitized(raw: unknown, clean: object): boolean {
+  if (!isObj(raw)) return false;
+  return Object.entries(clean).every(([key, value]) => {
+    const given = raw[key];
+    if (given === undefined) return true;
+    return finiteNum(given) && Math.abs(given - (value as number)) < 1e-9;
+  });
 }
 
 export interface OutputEntryResult {
@@ -130,7 +146,10 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
   const colourOk = raw.colour === undefined || (isObj(raw.colour)
     && ['gain', 'gamma', 'blackLevel'].every((k) => (raw.colour as Record<string, unknown>)[k] === undefined || finiteNum((raw.colour as Record<string, unknown>)[k])));
   if (!colourOk) warnings.push(`${path}.colour is malformed; unusable values reset to defaults.`);
-  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour });
+  const config = sanitizeOutputConfig({ corners: cornersOk ? raw.corners : undefined, colour: raw.colour, crop: raw.crop });
+  if (raw.crop !== undefined && !matchesSanitized(raw.crop, config.crop)) {
+    warnings.push(`${path}.crop must be a rectangle inside the program (x, y, width, height in 0..1); repaired.`);
+  }
 
   let display: OutputDisplayHint | undefined;
   if (raw.display !== undefined) {
@@ -144,6 +163,7 @@ export function sanitizeOutputEntry(raw: unknown, path = 'output'): OutputEntryR
     enabled,
     corners: config.corners,
     colour: config.colour,
+    crop: config.crop,
     pacingMaster,
     ...(display ? { display } : {}),
   });
@@ -202,6 +222,7 @@ export function cloneEntry(entry: OutputLayoutEntry): OutputLayoutEntry {
     ...entry,
     corners: entry.corners.map((c) => [c[0], c[1]] as const) as unknown as Quad,
     colour: { ...entry.colour },
+    crop: { ...entry.crop },
     ...(entry.display ? { display: { ...entry.display } } : {}),
   };
 }

@@ -17,6 +17,7 @@ const good = {
   enabled: true,
   corners: [[0.02, 0.03], [0.98, 0.0], [1.0, 1.0], [0.0, 0.97]],
   colour: { gain: 1.1, gamma: 0.9, blackLevel: 0.02 },
+  crop: { x: 0, y: 0, width: 0.6, height: 1 },
   pacingMaster: false,
   display: { label: 'DELL U2720Q', left: 1920, top: 0, width: 1920, height: 1080 },
 };
@@ -117,4 +118,28 @@ describe('matchDisplay', () => {
     expect(matchDisplay({ label: 'LED', left: 1920, top: 0, width: 1920, height: 1080 }, twin)).toBe(twin[1]);
     expect(matchDisplay({ label: 'LED', left: 777, top: 0, width: 1920, height: 1080 }, twin)).toBeNull();
   });
+});
+
+describe('output mapping fields (v6)', () => {
+  const base = { id: 'stage-1' };
+
+  it('fills defaults silently when a field is absent', () => {
+    const { entry, warnings } = sanitizeOutputEntry(base);
+    expect(entry?.crop).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(warnings).toEqual([]);
+  });
+
+  it('keeps a good crop without a warning', () => {
+    const crop = { x: 0.4, y: 0, width: 0.6, height: 1 };
+    const { entry, warnings } = sanitizeOutputEntry({ ...base, crop });
+    expect(entry?.crop).toEqual(crop);
+    expect(warnings).toEqual([]);
+  });
+
+  it.each([['a string', 'left half'], ['out of range', { x: 0.5, width: 2 }], ['not numbers', { x: '0.5' }]])(
+    'repairs a crop that is %s and says so', (_label, crop) => {
+      const { entry, warnings } = sanitizeOutputEntry({ ...base, crop }, 'project.outputs[0]');
+      expect(entry).not.toBeNull();
+      expect(warnings.join()).toMatch(/project\.outputs\[0\]\.crop/);
+    });
 });
