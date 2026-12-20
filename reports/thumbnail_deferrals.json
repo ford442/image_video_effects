@@ -74,6 +74,19 @@
       "failure_note": "New shader requires GPU capture for thumbnail"
     },
     {
+      "id": "gen-clockwork-nutcracker-orrery",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:23:07.691Z"
+      }
+    },
+    {
       "id": "gen-cymatic-void-glass-geode",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-11-09",
@@ -217,6 +230,19 @@
       "expires": "2026-11-26",
       "reason": "gpu-capture-pending",
       "failure_note": "New shader requires GPU capture for thumbnail"
+    },
+    {
+      "id": "gen-melting-tallow-candle-wax",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:23:08.149Z"
+      }
     },
     {
       "id": "gen-music-box-cylinder",
@@ -454,6 +480,19 @@
       }
     },
     {
+      "id": "gen-wof-backyard-fog-beams",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:23:06.691Z"
+      }
+    },
+    {
       "id": "gen-wof-black-cat-laser-chase",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -522,6 +561,19 @@
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
       "reason": "other"
+    },
+    {
+      "id": "gen-wof-vhs-laser-burnin",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:23:07.168Z"
+      }
     }
   ]
 }

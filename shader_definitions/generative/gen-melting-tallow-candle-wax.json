@@ -1,0 +1,71 @@
+{
+  "id": "gen-melting-tallow-candle-wax",
+  "name": "Melting Tallow Candle Wax",
+  "url": "shaders/gen-melting-tallow-candle-wax.wgsl",
+  "description": "A fluted Christmas pillar candle melting in real time: a persistent viscous heightfield carries warm beeswax drips down between the flutes, with heat advecting from the melt pool and cooling drips freezing into translucent ridges. Amber light scatters through the wax beneath the flickering wick flame, brightest through thin drips, and soot wisps rise from the tip. The pointer is a breeze that bends the flame and tips the melt pool so it spills downwind (hold to blow harder); a click sends a warm wax surge over the rim. Audio drives the flame dance and the candle glow's breathing.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "candle",
+    "wax",
+    "simulation",
+    "flame",
+    "subsurface",
+    "drip",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "meltRate",
+      "name": "Melt Rate",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "viscosity",
+      "name": "Viscosity",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "flameHeight",
+      "name": "Flame Height",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "ridgeMemory",
+      "name": "Ridge Memory",
+      "default": 0.7,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}
