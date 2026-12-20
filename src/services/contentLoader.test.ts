@@ -1,6 +1,12 @@
 import { fetchContentManifest } from './contentLoader';
+
+// These tests cover the storage-API path, so opt in to it.
+vi.mock('../config/appConfig', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../config/appConfig')>()),
+    USE_STORAGE_API_MEDIA: true,
+}));
 import {
-    BUCKET_BASE_URL,
+    MEDIA_BASE_URL,
     FALLBACK_IMAGES,
     FALLBACK_VIDEOS,
     IMAGE_MANIFEST_URL,
@@ -53,7 +59,7 @@ describe('fetchContentManifest', () => {
                 description: 'Neon Grid',
             },
         ]);
-        expect(result.videos).toEqual([{ url: `${BUCKET_BASE_URL}/clips/demo.mp4` }]);
+        expect(result.videos).toEqual([{ url: `${MEDIA_BASE_URL}/clips/demo.mp4` }]);
     });
 
     it('falls back to the local manifest and bundled defaults when needed', async () => {
@@ -79,7 +85,7 @@ describe('fetchContentManifest', () => {
 
         expect(result.manifest).toEqual([
             {
-                url: `${BUCKET_BASE_URL}/gallery/pulse.png`,
+                url: `${MEDIA_BASE_URL}/gallery/pulse.png`,
                 tags: ['pulse', 'glow'],
                 description: 'pulse, glow',
             },
@@ -127,7 +133,7 @@ describe('fetchContentManifest', () => {
 
         expect(result.manifest).toEqual([
             {
-                url: `${BUCKET_BASE_URL}/gallery/fallback.png`,
+                url: `${MEDIA_BASE_URL}/gallery/fallback.png`,
                 tags: ['fallback'],
                 description: 'fallback',
             },
