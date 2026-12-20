@@ -1,0 +1,39 @@
+{
+  "id": "gen-cryo-forge-quenching",
+  "name": "Cryo-Forge Quenching",
+  "url": "shaders/gen-cryo-forge-quenching.wgsl",
+  "description": "A Christmas ornament forged in the glow of a furnace, then plunged on its chain into a glass bath of glacial cyan cryo-liquid. The metal's temperature is a field kept from frame to frame that travels with the ornament, so under the waterline a quench front sweeps inward: molten amber-gold gives way to temper colours (straw, bronze, purple, blue) and then to cold, frosted steel-blue. Where the shock was hardest, frost cracks seed and spread along a crack network; steam boils off where hot metal meets the bath and curls up past the chain. Lifted back into the furnace light, the ornament reheats and the cracks melt shut. Click for a thermal shock: a cyan ring that chills and cracks the metal it crosses and sends a ring wave across the bath. Hold the pointer for a cryo jet that frosts the metal under it. Bass boils the bath, mids breathe the furnace, treble glitters the frost.",
+  "category": "generative",
+  "tags": [
+    "generative",
+    "christmas",
+    "holiday",
+    "winter",
+    "ornament",
+    "forge",
+    "quench",
+    "frost",
+    "cracks",
+    "steam",
+    "simulation",
+    "audio"
+  ],
+  "features": [
+    "procedural",
+    "temporal",
+    "mouse-driven",
+    "held-drag",
+    "click-reactive",
+    "audio-reactive",
+    "semantic-alpha",
+    "generated-depth"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "heat", "name": "Heat", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "frost", "name": "Frost", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "steam", "name": "Steam", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "cycle", "name": "Cycle", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
