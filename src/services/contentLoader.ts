@@ -1,11 +1,12 @@
 import type { ImageRecord } from '../types/aiVj';
 import { VideoRecord } from '../syncTypes';
 import {
-    BUCKET_BASE_URL,
     FALLBACK_IMAGES,
     FALLBACK_VIDEOS,
     IMAGE_MANIFEST_URL,
     LOCAL_MANIFEST_URL,
+    MEDIA_BASE_URL,
+    USE_STORAGE_API_MEDIA,
     VIDEO_MANIFEST_URL,
 } from '../config/appConfig';
 
@@ -29,12 +30,22 @@ export interface LoadedContent {
     videos: VideoRecord[];
 }
 
+/** Encode each path segment (filenames may contain spaces/parentheses) without double-encoding. */
+function encodeMediaPath(path: string): string {
+    return path
+        .replace(/^\/+/, '')
+        .split('/')
+        .map((seg) => encodeURIComponent(decodeURIComponent(seg)))
+        .join('/');
+}
+
 export async function fetchContentManifest(): Promise<LoadedContent> {
     let manifest: ImageRecord[] = [];
     let videos: VideoRecord[] = [];
 
-    // 1. Fetch images from API
+    // 1. Fetch images from API (skipped unless VITE_USE_STORAGE_API_MEDIA=true)
     try {
+        if (!USE_STORAGE_API_MEDIA) throw new Error('storage API media disabled');
         const response = await fetch(IMAGE_MANIFEST_URL);
         if (response.ok) {
             const responseData = await response.json();
@@ -56,11 +67,12 @@ export async function fetchContentManifest(): Promise<LoadedContent> {
             }));
         }
     } catch (error) {
-        console.warn('Backend API failed, trying local manifest...', error);
+        if (USE_STORAGE_API_MEDIA) console.warn('Backend API failed, trying local manifest...', error);
     }
 
     // 2. Fetch videos from API
     try {
+        if (!USE_STORAGE_API_MEDIA) throw new Error('storage API media disabled');
         const response = await fetch(VIDEO_MANIFEST_URL);
         if (response.ok) {
             const data = await response.json() as any[];
@@ -85,7 +97,7 @@ export async function fetchContentManifest(): Promise<LoadedContent> {
             }
         }
     } catch (error) {
-        console.warn('Video manifest API failed, will try local manifest...', error);
+        if (USE_STORAGE_API_MEDIA) console.warn('Video manifest API failed, will try local manifest...', error);
     }
 
     // 3. Try Local Manifest (Bucket Images & Videos) if API Empty OR Videos Missing
@@ -99,7 +111,7 @@ export async function fetchContentManifest(): Promise<LoadedContent> {
                     manifest = (data.images || []).map((item) => {
                         const cleanUrl = item.url.replace('my-sd35-space-images-2025/', '');
                         return {
-                            url: item.url.startsWith('http') ? item.url : `${BUCKET_BASE_URL}/${cleanUrl}`,
+                            url: item.url.startsWith('http') ? item.url : `${MEDIA_BASE_URL}/${encodeMediaPath(cleanUrl)}`,
                             tags: item.tags || [],
                             description: item.tags ? item.tags.join(', ') : '',
                         };
@@ -110,7 +122,7 @@ export async function fetchContentManifest(): Promise<LoadedContent> {
                     videos = (data.videos || []).map((item) => {
                         const cleanUrl = item.url.replace('my-sd35-space-images-2025/', '');
                         return {
-                            url: item.url.startsWith('http') ? item.url : `${BUCKET_BASE_URL}/${cleanUrl}`,
+                            url: item.url.startsWith('http') ? item.url : `${MEDIA_BASE_URL}/${encodeMediaPath(cleanUrl)}`,
                         };
                     });
                 }
