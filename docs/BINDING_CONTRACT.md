@@ -148,7 +148,8 @@ Total size **848 bytes** (212 floats) — matches `UNIFORM_BUFFER_LAYOUT.TOTAL_S
    2df6f0da, 314b6399, 3a45ac00 and #1904.
    *Until `_gen_pointer.wgsl` is bundled into the app* (`scripts/generate_shader_libs.py` `BUNDLED_HAND_WRITTEN`;
    the deploy does not serve `_` libraries as siblings), a shipped shader writes the same thing inline:
-   `vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z)` and `vec2<f32>(r.x, 1.0 - r.y)`.
+   with `let m = u.zoom_config.yz;` the pointer is `vec2<f32>(m.x, 1.0 - m.y)`, and a ripple `r` is
+   `vec2<f32>(r.x, 1.0 - r.y)`.
 2. A shader that builds its own screen-space or y-up coordinates (for example `scr = vec2(uv.x, 1.0 - uv.y)`)
    converts the pointer into the same space once. Flip either the pixel or the pointer, never both.
 3. **Image-input effects** use `u.zoom_config.yz` and `u.ripples[i].xy` as they are. Do not add a flip.
