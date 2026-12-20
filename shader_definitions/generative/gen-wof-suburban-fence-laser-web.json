@@ -1,0 +1,37 @@
+{
+  "id": "gen-wof-suburban-fence-laser-web",
+  "name": "Suburban Fence Laser Web",
+  "url": "shaders/gen-wof-suburban-fence-laser-web.wgsl",
+  "description": "Weeks on Fire hybrid for the Episode 3 backyard at night, with the fence as the silhouette. Three emitters fire fans of thin lasers through the haze: cyan from the left, magenta from the right, and a node over the yard that fires both and that the pointer steers. The beams waver like a cheap party laser on a cold night. Where a beam crosses an edge in the footage (fence pickets, roofline, people) it burns in, and the burn persists in the shader's own state and fades slowly through a green phosphor afterglow, so the outline of the yard is gradually drawn in laser light. Each ten-second segment the web snaps taut on the drop: every beam straightens, thickens and goes white-hot, and every crossing overloads into a flare. A click fires a cross-web pulse: new strands string from the click to every emitter and light runs out along them. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in suburb with a roofline, chimney, picket fence and lawn.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "laser",
+    "fence",
+    "backyard",
+    "neon",
+    "phosphor",
+    "burn-in",
+    "edges",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "web", "name": "Web", "default": 0.7, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "burn", "name": "Burn", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "emitter", "name": "Emitter", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "faceRadius", "name": "Face Radius", "default": 0.0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
