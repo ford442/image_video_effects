@@ -9,7 +9,7 @@
     "raymarching",
     "audio-reactive"
   ],
-  "description": "A Sierpinski-fold ice fractal around a magenta plasma core. Facets glow in crossed-polariser grain colours, the core shows through the ice with a dispersive fringe, and hoarfrost dendrites, rime terraces and plasma tongues mark the fractures.",
+  "description": "A Sierpinski-fold ice fractal around a magenta plasma core. Facets glow in crossed-polariser grain colours, the core shows through the ice with a dispersive fringe, and hoarfrost dendrites, rime terraces and plasma tongues mark the fractures. A freezing front sweeps out through the shell, thermal-shock filaments crack the ice near the core when it is struck, and a 22-degree ice halo rings the core through the fog.",
   "workgroup_size": [
     16,
     16,

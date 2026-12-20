@@ -11215,7 +11215,7 @@
       ]
     },
     "gen-liquid-metal-cymatic-resonator": {
-      "hash": "bbf6a17e9bca307e",
+      "hash": "b15792725f885bd1",
       "history": [
         {
           "event": "upgraded",
@@ -11232,6 +11232,14 @@
           "prev_hash": "46ee86a9aa8ed55a",
           "commit": "219f8c3",
           "note": "2026-10-27 liquid vortex batch (GPT-6.1 Terra) — native idea cards in agents/swarm-outputs/copilot-2026-10-27-liquid-batch"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T08:18:19.053Z",
+          "hash": "b15792725f885bd1",
+          "prev_hash": "bbf6a17e9bca307e",
+          "commit": "b0489da",
+          "note": null
         }
       ]
     },
@@ -15244,7 +15252,7 @@
       ]
     },
     "gen-reaction-diffusion": {
-      "hash": "ce5e9e67b107fc20",
+      "hash": "6da4c7d6ddd1f440",
       "history": [
         {
           "event": "upgraded",
@@ -15253,6 +15261,14 @@
           "prev_hash": "961c268545ad250c",
           "commit": "c88e6085",
           "note": "2026-10-26 liquid ten (grok) — docs/agents/swarm-outputs/grok-2026-10-26-liquid-ten/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T01:03:03.384Z",
+          "hash": "6da4c7d6ddd1f440",
+          "prev_hash": "ce5e9e67b107fc20",
+          "commit": "1e7f05e",
+          "note": "2026-12-20 gen-reaction-diffusion re-upgrade (Opus 5.5)"
         }
       ]
     },
@@ -15270,7 +15286,7 @@
       ]
     },
     "gen-wave-equation": {
-      "hash": "e1bf4abeaed0dc3a",
+      "hash": "32f00c243a05c0a1",
       "history": [
         {
           "event": "upgraded",
@@ -15279,6 +15295,14 @@
           "prev_hash": "d3c83cd03959fa6d",
           "commit": "90108437",
           "note": "2026-10-26 fluid twelve (grok) — docs/agents/swarm-outputs/grok-2026-10-26-fluid-twelve/BRIEFS.md"
+        },
+        {
+          "event": "upgraded",
+          "date": "2026-12-20T01:03:32.233Z",
+          "hash": "32f00c243a05c0a1",
+          "prev_hash": "e1bf4abeaed0dc3a",
+          "commit": "cbabb8a",
+          "note": "2026-12-20 gen-wave-equation re-upgrade (Opus 5.5) — click wave packets, held dipper, bass standing modes"
         }
       ]
     },
