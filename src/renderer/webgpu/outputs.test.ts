@@ -1,5 +1,6 @@
 import { createFakeGpu, type FakeGpu } from '../testing/fakeGpu';
 import { defaultOutputConfig } from '../../output/outputConfig';
+import { createMesh } from '../../output/meshWarp';
 import { directPresentBlocker } from './directPresent';
 import { MAX_CAPTURE_DIM, MAX_OUTPUTS, OutputPresenter, type OutputCanvas } from './outputs';
 
@@ -232,4 +233,58 @@ describe('OutputPresenter capture (on-demand readback, #1676)', () => {
       expect(Array.from(u?.slice(16, 20) ?? [])).toEqual([3, 0, 32, 18]); // bars, no outline, capture size
     });
   }
+});
+
+describe('OutputPresenter warp mesh (#1676)', () => {
+  let gpu: FakeGpu;
+  beforeEach(() => {
+    gpu = createFakeGpu();
+  });
+
+  const warped = (dx: number) => {
+    const mesh = createMesh();
+    mesh.offsets[4] = [dx, 0];
+    return { ...defaultOutputConfig(), mesh };
+  };
+
+  /** The fake's passes, plus the indexed-draw calls a mesh output makes. */
+  function meshFrame(p: OutputPresenter, generative = false) {
+    const calls: string[] = [];
+    const encoder = gpu.device.createCommandEncoder({ label: 'frame' });
+    const begin = encoder.beginRenderPass.bind(encoder);
+    encoder.beginRenderPass = (d) => Object.assign(begin(d), {
+      setVertexBuffer: (_slot: number, b: GPUBuffer) => { calls.push(`vertices:${b.label}`); },
+      setIndexBuffer: (b: GPUBuffer, f: string) => { calls.push(`indices:${b.label}:${f}`); },
+      drawIndexed: (n: number) => { calls.push(`drawIndexed:${n > 0}`); },
+      draw: (n: number) => { calls.push(`draw:${n}`); },
+    });
+    p.encode(encoder, gpu.texture('program'), generative);
+    return calls;
+  }
+
+  it('draws a flat mesh with the plain full-screen pass', () => {
+    const p = new OutputPresenter();
+    p.attach(gpu.device, 'a', fakeCanvas('a', gpu).canvas, { width: 64, height: 64 }, { ...defaultOutputConfig(), mesh: createMesh(5, 5) }, 'bgra8unorm');
+    expect(meshFrame(p)).toEqual(['draw:3']);
+  });
+
+  it('draws a warped mesh indexed, uploading geometry only when the config changes', () => {
+    const p = new OutputPresenter();
+    p.attach(gpu.device, 'a', fakeCanvas('a', gpu).canvas, { width: 64, height: 64 }, warped(0.1), 'bgra8unorm');
+    const want = ['vertices:outputMeshVertices:a', 'indices:outputMeshIndices:a:uint16', 'drawIndexed:true'];
+    expect(meshFrame(p)).toEqual(want);
+    const writes = gpu.counters.writeBuffer;
+    expect(meshFrame(p)).toEqual(want);
+    expect(gpu.counters.writeBuffer).toBe(writes);
+    // The Y flip is a uniform matter: no new geometry.
+    meshFrame(p, true);
+    expect(gpu.counters.writeBuffer).toBe(writes + 1);
+    p.setConfig('a', warped(0.2));
+    meshFrame(p, true);
+    expect(gpu.counters.writeBuffer).toBe(writes + 4); // uniform, vertices, indices
+    // Flattening goes back to the full-screen pipeline.
+    p.setConfig('a', defaultOutputConfig());
+    expect(meshFrame(p)).toEqual(['draw:3']);
+    expect(gpu.counters.createRenderPipeline).toBe(2);
+  });
 });

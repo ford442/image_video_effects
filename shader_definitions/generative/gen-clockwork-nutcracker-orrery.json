@@ -1,0 +1,71 @@
+{
+  "id": "gen-clockwork-nutcracker-orrery",
+  "name": "Clockwork Nutcracker Orrery",
+  "url": "shaders/gen-clockwork-nutcracker-orrery.wgsl",
+  "description": "A raymarched Christmas clockwork over a dark walnut workshop: a crimson-enamel drive gear meshes with a brass pinion that drives a glowing starlight escapement wheel, while red, green and gold glass-ornament planets orbit on tilted brass orrery rings. The escapement ticks with the gear train and bass transients kick impulses through it; warm golden specular highlights and tiny brass-dust glints drift in the lamp beam. Hold the pointer to apply torque to the drive gear's flywheel (left or right of centre spins it either way); click to chime a starlight pulse across the rings.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "clockwork",
+    "gears",
+    "orrery",
+    "raymarch",
+    "brass",
+    "ornament",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "gearSpeed",
+      "name": "Gear Speed",
+      "default": 0.4,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "tickSnap",
+      "name": "Tick Snap",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "brassGlow",
+      "name": "Brass Glow",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "ornamentOrbit",
+      "name": "Ornament Orbit",
+      "default": 0.45,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}

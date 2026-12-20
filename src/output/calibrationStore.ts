@@ -97,7 +97,7 @@ export class CalibrationStore {
     const map: Record<string, unknown> = {};
     for (const e of entries) {
       map[e.id] = {
-        ...sanitizeOutputConfig({ corners: e.corners, colour: e.colour }),
+        ...sanitizeOutputConfig({ corners: e.corners, colour: e.colour, crop: e.crop, blend: e.blend, mesh: e.mesh }),
         name: e.name,
         enabled: e.enabled,
         pacingMaster: e.pacingMaster,
