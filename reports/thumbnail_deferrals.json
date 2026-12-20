@@ -38,6 +38,19 @@
       "failure_note": "Needs WebGPU to render"
     },
     {
+      "id": "gen-aurora-snowdrift-lanterns",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:02:22.000Z"
+      }
+    },
+    {
       "id": "gen-bauble-reflection-wall",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -82,6 +95,19 @@
       "reason": "other"
     },
     {
+      "id": "gen-frost-pinecone-bloom",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:02:22.000Z"
+      }
+    },
+    {
       "id": "gen-gingerbread-sdf-village",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -95,6 +121,19 @@
       "expires": "2027-01-12",
       "reason": "other",
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-glass-origami-flock",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:02:22.000Z"
+      }
     },
     {
       "id": "gen-growing-wreath-lights",
@@ -400,6 +439,19 @@
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
       "reason": "other"
+    },
+    {
+      "id": "gen-wof-amp-feedback-halos",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-20",
+      "expires": "2027-01-19",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-20T18:02:22.000Z"
+      }
     },
     {
       "id": "gen-wof-black-cat-laser-chase",
