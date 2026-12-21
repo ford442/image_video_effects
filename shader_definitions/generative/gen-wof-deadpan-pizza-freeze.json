@@ -3,7 +3,7 @@
   "name": "Deadpan Pizza Freeze",
   "category": "generative",
   "url": "shaders/gen-wof-deadpan-pizza-freeze.wgsl",
-  "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it.",
+  "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it. Second pass: once per segment a neon laser scans down the frame and a thin slit lets the live picture through the freeze; on the hit (segment drop or click) cracks run out from the subject, the shards slide a few texels and a cold snap flash pops with speed lines and a shock ring; with music, neon streaks race across the background and stay off the subject.",
   "tags": [
     "freeze",
     "portrait",
@@ -14,6 +14,7 @@
   ],
   "features": [
     "mouse-driven",
+    "click-reactive",
     "audio-reactive",
     "temporal",
     "upgraded-rgba"

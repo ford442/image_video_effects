@@ -2,7 +2,7 @@
   "id": "gen-wof-silhouette-laser-cage",
   "name": "WoF Silhouette Laser Cage",
   "url": "shaders/gen-wof-silhouette-laser-cage-seed.wgsl",
-  "description": "A red laser cage stands around the cast. A jump flood finds the distance from every pixel to the edge of each silhouette (near depth, or dark shapes when there is no depth map), and laser rings and spokes follow that outline at a distance. Over each ten-second segment the cage builds, then snaps shut on the drop and flashes white-hot along the outline; a click or a heavy bass hit snaps it at once, and Decay sets how fast it springs open again. Face Radius, default off, keeps the lasers off a face; hold the pointer to move it. With no picture bound, two dancers sway on a warm stage.",
+  "description": "A red laser cage stands around the cast. A jump flood finds the distance from every pixel to the edge of each silhouette (near depth, or dark shapes when there is no depth map), and laser rings and spokes follow that outline at a distance. Over each ten-second segment the cage builds, then snaps shut on the drop and flashes white-hot along the outline; a click or a heavy bass hit snaps it at once, and Decay sets how fast it springs open again. Face Radius, default off, keeps the lasers off a face; hold the pointer to move it. With no picture bound, two dancers sway on a warm stage. The three rings pulse with bass, mids and treble. At tight points of the outline (fingertips, feet) the rings split into rainbow diffraction fringes. Holding the pointer pinches the bars near it toward the cast, and the drop throws anamorphic flare streaks off the rings.",
   "multipass": {
     "graph": {
       "maxPassesPerFrame": 11,

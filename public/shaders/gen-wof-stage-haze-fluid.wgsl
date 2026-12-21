@@ -7,6 +7,11 @@
 //         laser fan that is only visible where it cuts through the haze;
 //         drop blast that throws the haze outward and flares the beams;
 //         face guard keeps haze and beams off a face
+//  Upgraded: 2026-12-21
+//  Ideas (2nd pass): vorticity-confinement wisps that scatter the beams
+//         harder (curl from the projection neighbours); click vortex-ring
+//         jet (advect); haze slides round the cast with a rim where it
+//         piles up (source bound); drop haze-machine surge with nozzle flare
 //  A packing: raw (projected velocity px/frame xy, haze density, pressure)
 // ═══════════════════════════════════════════════════════════════════
 //  Subtracts the pressure gradient (the projection), stores the state, and
@@ -19,6 +24,18 @@
 
 fn loadS(p: vec2<i32>, maxC: vec2<i32>) -> vec4<f32> {
   return textureLoad(dataTextureC, clamp(p, vec2<i32>(0), maxC), 0);
+}
+
+// Same obstacle as the advect pass (near depth, else very dark shapes).
+fn castSolid(uv: vec2<f32>, useDepth: bool) -> f32 {
+  // Source bound means image rows (y down); the floor band, where the
+  // hazers sit, is never a wall.
+  let aboveFloor = smoothstep(0.1, 0.22, 1.0 - uv.y);
+  if (useDepth) {
+    return smoothstep(0.74, 0.84, textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r) * aboveFloor;
+  }
+  let l = dot(textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+  return smoothstep(0.1, 0.05, l) * aboveFloor;
 }
 
 fn luma(c: vec3<f32>) -> f32 {
@@ -81,16 +98,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Projection: subtract the pressure gradient ────────────────────
   let c = loadS(coord, maxC);
-  let pl = loadS(coord - vec2<i32>(1, 0), maxC).w;
-  let pr = loadS(coord + vec2<i32>(1, 0), maxC).w;
-  let pd = loadS(coord - vec2<i32>(0, 1), maxC).w;
-  let pu = loadS(coord + vec2<i32>(0, 1), maxC).w;
+  let nl = loadS(coord - vec2<i32>(1, 0), maxC);
+  let nr = loadS(coord + vec2<i32>(1, 0), maxC);
+  let nd = loadS(coord - vec2<i32>(0, 1), maxC);
+  let nu = loadS(coord + vec2<i32>(0, 1), maxC);
+  let pl = nl.w;
+  let pr = nr.w;
+  let pd = nd.w;
+  let pu = nu.w;
   let vel = c.xy - 0.5 * vec2<f32>(pr - pl, pu - pd);
+  // Idea 5 (render side): curl over ±2 px. Curling filaments, which the
+  // advect pass's vorticity confinement keeps alive, scatter more of a beam
+  // than smooth haze does.
+  let fl = loadS(coord - vec2<i32>(2, 0), maxC);
+  let fr = loadS(coord + vec2<i32>(2, 0), maxC);
+  let fd = loadS(coord - vec2<i32>(0, 2), maxC);
+  let fu = loadS(coord + vec2<i32>(0, 2), maxC);
+  let curl = 0.25 * ((fr.y - fl.y) - (fu.x - fd.x)) + 0.25 * ((nr.y - nl.y) - (nu.x - nd.x));
   // Pressure is relaxed toward 0 so the warm start cannot drift.
   textureStore(dataTextureA, coord, vec4<f32>(vel, c.z, c.w * 0.98));
 
   let dens = clamp(c.z, 0.0, 3.0);
   let hz = 1.0 - exp(-dens * 1.6);
+  let kS = res.y / 360.0;
+  let wisp = smoothstep(0.04, 0.2, abs(curl) / kS) * hz;
 
   // Drop, recomputed statelessly (same formula as the advect pass).
   let decayT = mix(0.2, 1.8, decay);
@@ -119,7 +150,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (hueSel == 1) { colB = vec3<f32>(0.2, 0.9, 1.6); }
     if (hueSel == 2) { colB = vec3<f32>(1.5, 0.2, 1.1); }
     // A thin floor of visibility so a beam never vanishes entirely.
-    let vis = 0.04 + 1.8 * hz;
+    let vis = 0.04 + 1.8 * hz * (1.0 + 1.3 * wisp);
     beams += colB * (core + sheath) * vis * (0.7 + 0.5 * build + 1.4 * blast);
   }
   beams *= laserAmt * (1.0 + treble * 0.3);
@@ -140,6 +171,36 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hazeCol = vec3<f32>(0.22, 0.24, 0.3) * (0.6 + 0.4 * up.y) + vec3<f32>(0.25, 0.1, 0.2) * blast;
   let veil = hz * hazeAmt * 0.7 * guard;
   var col = mix(base, hazeCol, veil) + hazeCol * veil * 0.3;
+
+  // Idea 7 (render side): where the haze slides round the cast it piles up
+  // against the outline; a soft rim of lit haze traces it (source bound).
+  var castRim = 0.0;
+  if (hasSource) {
+    var dMin = 1.0;
+    var dMax = 0.0;
+    for (var i = 0; i < 5; i++) {
+      let o = vec2<f32>(0.2 + 0.15 * f32(i), 0.3 + 0.1 * f32(i));
+      let dz = textureSampleLevel(readDepthTexture, non_filtering_sampler, o, 0.0).r;
+      dMin = min(dMin, dz);
+      dMax = max(dMax, dz);
+    }
+    let useDepth = dMax - dMin > 0.08;
+    let e = 3.0 / res;
+    let gS = vec2<f32>(castSolid(suv + vec2<f32>(e.x, 0.0), useDepth) - castSolid(suv - vec2<f32>(e.x, 0.0), useDepth),
+                       castSolid(suv + vec2<f32>(0.0, e.y), useDepth) - castSolid(suv - vec2<f32>(0.0, e.y), useDepth));
+    castRim = clamp(length(gS), 0.0, 1.0) * (1.0 - castSolid(suv, useDepth)) * hz;
+  }
+  col += (hazeCol * 1.6 + vec3<f32>(0.1, 0.25, 0.35)) * castRim * hazeAmt * guard;
+
+  // Idea 8 (render side): the hazer nozzles flare as they surge on the drop.
+  var nozzle = 0.0;
+  for (var h = 0; h < 2; h++) {
+    let nz = vec2<f32>((0.5 + select(-1.0, 1.0, h == 1) * 0.38) * aspect, 0.06);
+    let dn = length(pA - nz);
+    nozzle += exp(-dn * dn / 0.0012);
+  }
+  col += vec3<f32>(1.0, 0.62, 0.38) * nozzle * blast * (0.3 + hazeAmt) * 1.2 * guard;
+
   col += clamp(beams, vec3<f32>(0.0), vec3<f32>(8.0)) * guard;
   col = clamp(col, vec3<f32>(0.0), vec3<f32>(10.0));
 

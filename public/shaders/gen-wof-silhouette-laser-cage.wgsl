@@ -6,6 +6,12 @@
 //  Ideas: contour cage rings from the jump-flood distance field; normal
 //         spokes keyed to the nearest edge seed; the cage snaps shut on
 //         the drop envelope with a white-hot hug flash; face guard
+//  Upgraded: 2026-12-21
+//  Ideas (2nd pass): harmonic iso-contour cage — rings 1/2/3 pulse with
+//         bass / mids / treble; chromatic diffraction at sharp silhouette
+//         corners (corner factor from how fast the flood's nearest seed
+//         moves); held-pointer cage pinch; drop lock-and-flare — anamorphic
+//         streaks off the rings on the snap
 // ═══════════════════════════════════════════════════════════════════
 //  Reads the flood result in dataTextureC: nearest silhouette edge seed and
 //  the inside flag. Distance is in units of frame height, + outside.
@@ -24,6 +30,26 @@ fn luma(c: vec3<f32>) -> f32 {
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
   return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Distance of a flood texel's pixel to the silhouette edge (frame-height
+// units, + outside), the same formula main uses for its own texel.
+fn floodSd(p: vec2<i32>, dimsI: vec2<i32>, res: vec2<f32>) -> f32 {
+  let q = clamp(p, vec2<i32>(0), dimsI - vec2<i32>(1));
+  let g = textureLoad(dataTextureC, q, 0);
+  let quv = (vec2<f32>(q) + 0.5) / res;
+  var d = select(9.0, length((quv - g.xy) * res / res.y), g.x >= 0.0);
+  return select(d, -d, g.z > 0.5);
+}
+
+// The three contour rings at one signed distance (outside only).
+fn cageRings(sd: f32, cageR: f32, w: f32) -> f32 {
+  var acc = 0.0;
+  for (var k = 1; k <= 3; k++) {
+    let dd = abs(sd - cageR * f32(k) / 3.0);
+    acc += exp(-dd * dd / (w * w));
+  }
+  return acc * step(0.0, sd);
 }
 
 fn stage(up: vec2<f32>, inside: bool, t: f32) -> vec3<f32> {
@@ -48,6 +74,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let decay = u.zoom_params.z;
   let faceRadius = u.zoom_params.w;
   let bass = plasmaBuffer[0].x;
+  let bands = plasmaBuffer[0].xyz;
 
   var srcSum = 0.0;
   for (var i = 0; i < 5; i++) {
@@ -75,18 +102,71 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let snapE = snap * snap * (3.0 - 2.0 * snap);
   // Open radius breathes a little with the build, closes to a hug on the hit.
   let openR = mix(0.2, 0.15, build);
-  let cageR = mix(openR, 0.012, snapE);
+  var cageR = mix(openR, 0.012, snapE);
+
+  // ── Idea 7: held-pointer pinch — the bars near the hand squeeze in ───
+  // toward the silhouette and run hotter. Holding also moves the face guard,
+  // as before; with the guard off (default) that move has no visible effect.
+  let aspectP = res.x / res.y;
+  let held = u.zoom_config.w > 0.5;
+  let pUp = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+  let dPin = length((up - pUp) * vec2<f32>(aspectP, 1.0));
+  let pinch = select(0.0, exp(-dPin * dPin / (0.18 * 0.18)), held);
+  cageR *= 1.0 - 0.6 * pinch;
+
+  // ── Idea 6: corner factor for diffraction. The direction from a pixel to
+  // its nearest seed turns by κ = 1 / (R + d) radians per pixel along an
+  // iso-contour at distance d outside a boundary feature of radius R (0 along
+  // a straight edge). It turns smoothly even where the seed itself jumps on
+  // the pixel grid, so measure it across 16 px and invert: R = 1/κ − d. A
+  // corner is a feature far tighter than the cage (a fingertip, a hat brim,
+  // a foot), not just any convex outline. max over x / y, because along the
+  // normal the direction does not turn. Fringes fade away from the edge.
+  let maxI = dimsI - vec2<i32>(1);
+  var turn = 0.0;
+  var seedsOk = hasSeed;
+  for (var ax = 0; ax < 2; ax++) {
+    let o = select(vec2<i32>(0, 8), vec2<i32>(8, 0), ax == 0);
+    let qp = clamp(coord + o, vec2<i32>(0), maxI);
+    let qm = clamp(coord - o, vec2<i32>(0), maxI);
+    let gp = textureLoad(dataTextureC, qp, 0);
+    let gm = textureLoad(dataTextureC, qm, 0);
+    seedsOk = seedsOk && gp.x >= 0.0 && gm.x >= 0.0 && gp.z < 0.5 && gm.z < 0.5;
+    let np = ((vec2<f32>(qp) + 0.5) / res - gp.xy) * res;
+    let nm = ((vec2<f32>(qm) + 0.5) / res - gm.xy) * res;
+    let c = dot(np, nm) / max(length(np) * length(nm), 1e-4);
+    turn = max(turn, acos(clamp(c, -1.0, 1.0)));
+  }
+  let kappa = turn / 16.0;                                   // rad per pixel
+  let featR = (1.0 / max(kappa, 1e-4) - max(sd, 0.0) * res.y) / res.y;
+  let corner = select(0.0, smoothstep(0.024, 0.006, featR), seedsOk)
+             * smoothstep(0.004, 0.02, sd) * exp(-max(sd, 0.0) / 0.06);
 
   // ── Idea 1: contour cage — three laser rings at fractions of cageR ─
+  // Idea 5 (harmonic cage): ring k rides audio band k (bass / mids /
+  // treble): wider, brighter and breathing out a touch with its band.
+  // Idea 6: in corner fans the rings split per channel into diffraction
+  // fringes (R inside, B outside); straight edges stay pure red.
   let px = 1.5 / res.y;
+  let disp = 2.8 * px * corner;
   var lasers = 0.0;
+  var core = 0.0;
+  var fringe = vec3<f32>(0.0);
   for (var k = 1; k <= 3; k++) {
-    let rk = cageR * f32(k) / 3.0;
-    let w = px * (1.0 + 1.5 * snapE);
+    let band = bands[k - 1];
+    let rk = cageR * f32(k) / 3.0 * (1.0 + 0.07 * band);
+    let w = px * (1.0 + 1.5 * snapE) * (1.0 + 1.1 * band);
+    let gain = 1.0 + 1.4 * band;
     let dd = abs(sd - rk);
-    lasers += exp(-dd * dd / (w * w)) + 0.25 * exp(-dd / (w * 6.0));
+    let ck = exp(-dd * dd / (w * w)) * gain;
+    core += ck;
+    lasers += ck + 0.25 * exp(-dd / (w * 6.0)) * gain;
+    let ddC = abs(vec3<f32>(sd + disp, sd, sd - disp) - rk);
+    fringe += exp(-ddC * ddC / (w * w)) * gain;
   }
   lasers *= step(0.0, sd);
+  core *= step(0.0, sd);
+  fringe *= step(0.0, sd);
 
   // ── Idea 2: spokes along the edge normal, keyed to the nearest seed ─
   let aspect = res.x / res.y;
@@ -119,7 +199,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let red = vec3<f32>(1.6, 0.08, 0.12);
   let hot = vec3<f32>(1.8, 1.4, 1.3);
-  let glow = (red * (lasers * (0.6 + 0.8 * build + 1.2 * snapE) + haze) + hot * hug * 1.5) * cageAmt;
+  let drive = 0.6 + 0.8 * build + 1.2 * snapE;
+  let spectral = vec3<f32>(1.7, 1.15, 1.6) * fringe + vec3<f32>(0.5, 0.45, 0.5) * fringe.g;
+  var glow = (red * ((lasers - 0.75 * corner * core) * drive + haze) + spectral * corner * drive * 0.9
+             + hot * hug * 1.5) * cageAmt * (1.0 + 0.8 * pinch);
+
+  // ── Idea 8: drop lock-and-flare — on the snap the ring crossings throw
+  // anamorphic horizontal streaks (ring energy gathered along the row).
+  if (snapE > 0.02) {
+    let stepPx = max(3, i32(res.x / 64.0));
+    let wF = px * 2.5;
+    var flare = 0.0;
+    for (var j = 1; j <= 6; j++) {
+      let fall = exp(-f32(j) * 0.45);
+      flare += (cageRings(floodSd(coord + vec2<i32>(j * stepPx, 0), dimsI, res), cageR, wF)
+              + cageRings(floodSd(coord - vec2<i32>(j * stepPx, 0), dimsI, res), cageR, wF)) * fall;
+    }
+    // Over the cast the streak is a faint veil, so the silhouette still reads.
+    glow += vec3<f32>(1.3, 0.3, 0.45) * flare * snapE * 0.22 * cageAmt * select(1.0, 0.25, inside);
+  }
   var col = base + clamp(glow, vec3<f32>(0.0), vec3<f32>(8.0)) * guard;
   col = clamp(col, vec3<f32>(0.0), vec3<f32>(10.0));
 

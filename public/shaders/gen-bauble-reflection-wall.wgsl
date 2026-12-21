@@ -4,12 +4,18 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-20
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day)
 //  Ideas: staggered wall of hanging glass baubles; each one a convex
 //         mirror holding its own fisheye of the picture; silvered vs
 //         tinted glass with a Fresnel rim that shows the wall behind;
 //         glitter bands, dots and stripes that turn with the swing;
-//         pendulum swing that the pointer and clicks push around
+//         pendulum swing that the pointer and clicks push around;
+//         aurora thin-film glaze on about one ball in four (§12.2F, view
+//         cosine + swing-rotated film thickness); rims that pick up the
+//         neighbouring balls' tints; fairy-light bokeh glints that slide
+//         with the swing; harmonic shimmer along the rows (§12.9K, mids
+//         fundamental, treble octave)
 //  A packing: display RGBA (not read back)
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -32,6 +38,15 @@
 //  away. A click sends a knock through the wall from that point. Audio:
 //  bass bounces them on their threads, mids add a second swing, treble
 //  sparkles the glitter. Every audio term is a bounded offset.
+//
+//  Second pass (2026-12-20). About one ball in four wears the iridescent
+//  aurora coat (silvered coat only, so it follows Mirror): thin-film
+//  colour that slides as the ball swings. A mirror in a wall of mirrors
+//  shows its neighbours at the rim, so each rim takes the tint of the ball
+//  beside it. Fairy lights in the room show as small coloured points with
+//  a soft bokeh on every ball (scaled by Glitter, lifted by treble). The
+//  wall also rings: a shimmer runs along each row, its fundamental at the
+//  mids level and its octave at the treble level, zero in silence.
 //
 //  Screen space below is `scr` (y = 0 at the top). With a picture bound
 //  this is the storage uv; with no picture (generator stage, row 0 shown
@@ -66,6 +81,15 @@ fn rot2(v: vec2<f32>, a: f32) -> vec2<f32> {
   let c = cos(a);
   let s = sin(a);
   return vec2<f32>(c * v.x - s * v.y, s * v.x + c * v.y);
+}
+
+// Thin-film reflectance per channel (650 / 550 / 450 nm) for a film of
+// index 1.33 and thickness `thicknessNm`, seen at view cosine `cosT`.
+fn thinFilm(cosT: f32, thicknessNm: f32) -> vec3<f32> {
+  let lam = vec3<f32>(650.0, 550.0, 450.0);
+  let delta = (4.0 * 3.14159265 * 1.33 * thicknessNm * max(cosT, 0.05)) / lam;
+  let c = cos(delta * 0.5);
+  return c * c;
 }
 
 fn baubleTint(h: f32) -> vec3<f32> {
@@ -263,6 +287,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let d2 = min(dot(q, q), 1.0);
         let nz = sqrt(max(1.0 - d2, 0.0));
         let nrm = vec3<f32>(q.x, q.y, nz);
+        let qr = rot2(q, -theta);
         let refl = vec3<f32>(2.0 * nz * nrm.x, 2.0 * nz * nrm.y, 2.0 * nz * nz - 1.0);
         // Sphere map of the reflected direction, nudged by where the ball hangs.
         let m = 2.0 * sqrt(refl.x * refl.x + refl.y * refl.y + (refl.z + 1.0) * (refl.z + 1.0));
@@ -278,6 +303,50 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
         let fres = 0.25 + 0.75 * pow(1.0 - nz, 3.0);
         let silver = clamp(mirrorAmt * 1.3 - 0.15 + (h4 - 0.5) * 0.5, 0.0, 1.0);
+
+        // ── Idea 2: neighbour inter-reflection. A convex mirror in a wall of
+        // mirrors shows the balls beside it at the rim: blend the tints of the
+        // six lattice neighbours (left, right and the two above and below,
+        // which sit half a cell across because of the brick offset) by how
+        // closely each lies along the reflected ray. The weights are smooth
+        // in angle, so there are no seams. The outer rim stays the wall.
+        let rl = length(refl.xy);
+        let nbrW = smoothstep(0.35, 0.8, rl) * smoothstep(0.42, 0.7, rq)
+                 * (1.0 - smoothstep(0.84, 1.0, rq)) * (0.3 + 0.5 * silver);
+        if (nbrW > 0.002) {
+          let rd = refl.xy / max(rl, 1e-4);
+          let dxl = select(-1.0, 0.0, odd > 0.5);
+          var nsum = vec3<f32>(0.0);
+          var wsum = 0.0;
+          for (var k = 0; k < 6; k++) {
+            // directions: right, down-right, down-left, left, up-left, up-right
+            var dirv = vec2<f32>(1.0, 0.0);
+            var off = vec2<f32>(1.0, 0.0);
+            if (k == 1) { dirv = vec2<f32>(0.447, 0.894); off = vec2<f32>(dxl + 1.0, 1.0); }
+            if (k == 2) { dirv = vec2<f32>(-0.447, 0.894); off = vec2<f32>(dxl, 1.0); }
+            if (k == 3) { dirv = vec2<f32>(-1.0, 0.0); off = vec2<f32>(-1.0, 0.0); }
+            if (k == 4) { dirv = vec2<f32>(-0.447, -0.894); off = vec2<f32>(dxl, -1.0); }
+            if (k == 5) { dirv = vec2<f32>(0.447, -0.894); off = vec2<f32>(dxl + 1.0, -1.0); }
+            let a = max(dot(rd, dirv), 0.0);
+            let w = a * a * a;
+            nsum += baubleTint(bwHash(id + off + vec2<f32>(6.3, 8.8))) * w;
+            wsum += w;
+          }
+          env = mix(env, nsum / max(wsum, 1e-3) * 0.5 + vec3<f32>(0.05), nbrW * 0.6);
+        }
+
+        // ── Idea 4: harmonic shimmer along the rows. The mids ring the
+        // fundamental (broad, one lobe per few balls), the treble rings the
+        // octave (finer, brighter); rows alternate direction. Constant phase
+        // rate, audio only sets the amplitude, so there is no jump and no
+        // change in silence.
+        let rowDir = 1.0 - 2.0 * odd;
+        let ph = TAU * (id.x * 0.17 + rowDir * t * 0.4 + id.y * 0.29);
+        let fund = 0.5 + 0.5 * cos(ph);
+        let oct = 0.5 + 0.5 * cos(2.0 * ph + 1.3);
+        let shim = fund * fund * fund * mids * 0.9 + pow(oct, 6.0) * treble * 1.1;
+        env = env * (1.0 + 0.8 * shim);
+        pieceEm += tint * (0.4 + 0.6 * env) * shim * 0.3 * (0.4 + 0.6 * fres) * ballCov;
         let glassCol = tint * 0.1 + env * tint * 1.4 * (0.4 + 0.6 * fres);
         let mirrorCol = env * mix(vec3<f32>(0.92), tint * 1.1, 0.2) * (0.8 + 0.2 * fres);
         var ball = mix(glassCol, mirrorCol, silver);
@@ -285,8 +354,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let frosted = step(h3, 0.18) * (1.0 - mirrorAmt * 0.6);
         ball = mix(ball, tint * (0.18 + 0.7 * lambert) + env * 0.08, frosted);
 
+        // ── Idea 1: aurora thin-film glaze. The iridescent AB coat: about one
+        // ball in four, silvered coat only (so it follows Mirror), never on a
+        // frosted ball. Interference colour from the view cosine nz; the film
+        // thickness flows across the swing-rotated frame qr, so the hue slides
+        // as the ball turns on its thread. Stronger toward the rim (grazing).
+        let h7 = bwHash(id + vec2<f32>(1.9, 6.1));
+        let aurora = step(0.74, h7) * smoothstep(0.15, 0.6, mirrorAmt) * (1.0 - frosted);
+        if (aurora > 0.001) {
+          let thick = 360.0 + 170.0 * sin(qr.y * 2.3 + qr.x * 1.4 + t * 0.3 + h7 * TAU);
+          let film = thinFilm(nz, thick);
+          ball = mix(ball, env * (0.3 + 1.15 * film), aurora * 0.6 * (0.35 + 0.65 * (1.0 - nz)));
+        }
+
         // Decoration turns with the swing: band, dots, or stripes.
-        let qr = rot2(q, -theta);
         let deco = h1 * 3.0;
         if (glitterAmt > 0.001) {
           let gc = floor(qr * 42.0);
@@ -316,6 +397,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let gloss = 1.0 - frosted * 0.8;
         pieceEm += (vec3<f32>(1.0, 0.97, 0.9) * key * 3.2 + vec3<f32>(1.0, 0.55, 0.25) * fire * 0.7)
                   * gloss * ballCov * (1.0 + 0.6 * bass);
+        // ── Idea 3: fairy-light bokeh glints. A string of fairy lights in the
+        // room shows as small coloured points with a soft bokeh on every ball.
+        // Positions are hashed in reflected-direction space, offset by where
+        // the ball hangs (so they slide as it swings), twinkle with time and
+        // treble, and scale with Glitter.
+        if (glitterAmt > 0.001) {
+          let fg = (refl.xy + (cScr - vec2<f32>(0.5)) * 0.6) * 2.2 + vec2<f32>(h5, h6) * 11.0;
+          let fc = floor(fg);
+          let fh = bwHash(fc + vec2<f32>(21.3, 5.7));
+          let fh2 = bwHash(fc + vec2<f32>(3.1, 17.9));
+          let fd = length(fract(fg) - (vec2<f32>(0.5) + (vec2<f32>(fh, fh2) - 0.5) * 0.3));
+          let fon = step(0.7, fh);
+          let fcol = 0.6 + 0.4 * cos(TAU * (fh2 + vec3<f32>(0.0, 0.33, 0.67)));
+          let ftw = 0.55 + 0.45 * sin(t * (1.3 + 1.7 * fh2) + fh * TAU);
+          let fglint = exp(-fd * fd * 140.0) * 3.0 + exp(-fd * fd * 24.0) * 0.4;
+          pieceEm += fcol * fglint * fon * ftw * (0.45 + 1.1 * treble) * glitterAmt
+                   * gloss * ballCov * nz;
+        }
         piece = ball;
         pieceCov = ballCov;
       }

@@ -4,10 +4,14 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-20
 //  Ideas: three-layer lace (hex tulle, rosette motifs with eyelets and jet
 //         beads, scroll vines); scalloped hem with a cord border and picots;
 //         drape that sways, pleats and takes a gust down its length;
-//         lace shadow on the footage; warm/cyan sheen on the threads
+//         lace shadow on the footage; warm/cyan sheen on the threads;
+//         backlight laser rim along the filaments, flaring on the drop;
+//         silk tension ripples from a click and creases round a held
+//         pointer; crimson/cyan stage-gel bleed through the lace on bass
 //  A packing: display RGBA, texel (0,0) = (0, 0, face centre x, face centre y)
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -32,9 +36,20 @@
 //                   trim edges the opening, and clicks stop sending gusts.
 //  With the guard off, holding the pointer brushes the lace aside.
 //
+//  Second pass (2026-12-20). A cyan laser sheet sweeps slowly behind the
+//  veil and the threads it grazes catch a hot rim (the thread edge is the
+//  difference between two lace samples the shadow already takes); on the
+//  drop the same rim flares down the veil with the gust. A click throws a
+//  damped ripple through the silk from the point struck, and a held pointer
+//  pulls radial tension creases around the fingertip (both off while the
+//  face guard is on, as gusts are). On a bass hit the thread sheen takes the
+//  stage gels, crimson one side and cyan the other, and a wash of that gel
+//  falls through the lace holes onto the footage, cut by the thread pattern
+//  (the lace is a gobo). Ripples and gel are zero at rest and in silence.
+//
 //  The footage is never tone-mapped: the lace darkens it and only the
-//  sheen goes through ACES, so inside the guard the output is the source
-//  exactly.
+//  added light (sheen, laser rim, gel wash) goes through ACES, so inside
+//  the guard the output is the source exactly.
 //
 //  Screen space below is `scr` (y = 0 at the top of the screen). With a
 //  picture bound this is the storage uv; with no picture (generator stage,
@@ -47,6 +62,7 @@
 
 const VEIL_WARM = vec3<f32>(1.0, 0.6, 0.28);
 const VEIL_CYAN = vec3<f32>(0.2, 0.9, 1.0);
+const VEIL_CRIMSON = vec3<f32>(1.0, 0.08, 0.2);
 const VEIL_THREAD = vec3<f32>(0.016, 0.012, 0.018);
 const VEIL_PI = 3.14159265;
 const NET_SCALE = 95.0;       // tulle cells per screen height
@@ -134,7 +150,8 @@ fn veilSource(scr: vec2<f32>, hasSource: bool, aspect: f32, t: f32) -> vec4<f32>
 
 // Cloth drape at a screen point: xy = where the cloth there came from
 // (offset added to scr), z = fold height for shading. Pinned at the top.
-fn veilDrape(scr: vec2<f32>, t: f32, billow: f32, bass: f32, gustAmt: f32, gustAge: f32, brush: vec3<f32>) -> vec3<f32> {
+fn veilDrape(scr: vec2<f32>, t: f32, billow: f32, bass: f32, gustAmt: f32, gustAge: f32, brush: vec3<f32>,
+             ring: vec4<f32>, aspect: f32) -> vec3<f32> {
   let pin = smoothstep(0.0, 0.35, scr.y);
   let sway = 0.6 * sin(scr.x * 5.0 + t * 0.9 + 2.0 * sin(scr.y * 2.3 + t * 0.31))
            + 0.4 * sin(scr.y * 8.0 - t * 1.3 + scr.x * 3.1);
@@ -145,6 +162,22 @@ fn veilDrape(scr: vec2<f32>, t: f32, billow: f32, bass: f32, gustAmt: f32, gustA
   let gy = (scr.y - gustAge * 0.9) / 0.18;
   let gustWave = exp(-gy * gy) * gustAmt;
   h += 0.03 * gustWave * sin(scr.x * 9.0 + scr.y * 12.0 - gustAge * 8.0) * pin;
+  // ── Idea 2: silk tension ripples. A click throws a damped travelling ring
+  // through the cloth from the point struck (ring = click uv, age, amplitude).
+  if (ring.w > 0.001) {
+    let rr = length((scr - ring.xy) * vec2<f32>(aspect, 1.0));
+    let front = ring.z * 0.55;
+    let rq = (rr - front) / 0.11;
+    h += 0.014 * ring.w * exp(-rq * rq) * cos((rr - front) * 48.0) * pin;
+  }
+  // A held pointer pulls the silk taut: radial creases round the fingertip
+  // (an integer multiple of the angle, so there is no seam).
+  if (brush.z > 0.5) {
+    let dd = (scr - brush.xy) * vec2<f32>(aspect, 1.0);
+    let rr = length(dd);
+    let crease = cos(atan2(dd.y, dd.x + 1e-5) * 9.0);
+    h += 0.009 * crease * smoothstep(0.02, 0.08, rr) * exp(-rr * rr / 0.03) * pin;
+  }
   var off = vec2<f32>(h, 0.25 * h);
   // The pointer brushes the lace aside.
   if (brush.z > 0.5) {
@@ -275,14 +308,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       gustAge = clickAge;
     }
   }
+  // Idea 2: the newest click's ripple (off while the guard is on, like the gusts).
+  var ring = vec4<f32>(0.0);
+  if (!guardOn && lastHit.z > 0.0) {
+    let ringAge = t - lastHit.z;
+    ring = vec4<f32>(lastHit.xy, ringAge, dropEnvelope(ringAge, 0.02, 1.4));
+  }
   let billow = clamp(billowAmt * (0.75 + 0.35 * breathe), 0.0, 1.2);
   let brush = vec3<f32>(mouse, select(0.0, 1.0, down && !guardOn));
 
   // ── Drape and fold shading.
-  let drape = veilDrape(scr, t, billow, bass, gustAmt, gustAge, brush);
+  let drape = veilDrape(scr, t, billow, bass, gustAmt, gustAge, brush, ring, aspect);
   let eps = 0.004;
-  let hR = veilDrape(scr + vec2<f32>(eps, 0.0), t, billow, bass, gustAmt, gustAge, brush).z;
-  let hL = veilDrape(scr - vec2<f32>(eps, 0.0), t, billow, bass, gustAmt, gustAge, brush).z;
+  let hR = veilDrape(scr + vec2<f32>(eps, 0.0), t, billow, bass, gustAmt, gustAge, brush, ring, aspect).z;
+  let hL = veilDrape(scr - vec2<f32>(eps, 0.0), t, billow, bass, gustAmt, gustAge, brush, ring, aspect).z;
   let slope = clamp((hR - hL) / (2.0 * eps) * 1.5, -1.0, 1.0);
   let cuv = scr + drape.xy;
   let c = vec2<f32>(cuv.x * aspect, cuv.y);
@@ -326,12 +365,37 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let threadCol = VEIL_THREAD * (0.6 + 0.8 * facing);
   let veiled = mix(under, threadCol, opacity);
 
-  let sheenTint = mix(VEIL_WARM, VEIL_CYAN, smoothstep(0.25, 0.85, scr.x));
+  // ── Idea 3: stage-gel bleed on bass hits. The thread sheen takes the gels
+  // (crimson one side, cyan the other, the split drifting) and a wash of the
+  // same gel falls through the lace holes onto the footage; the lace is the
+  // gobo, so the wash is cut by the thread pattern (1 - shadowLace).
+  let bassHit = smoothstep(0.25, 0.75, bass);
+  let gel = mix(VEIL_CRIMSON, VEIL_CYAN, smoothstep(0.25, 0.75, scr.x + 0.2 * sin(t * 0.4)));
+  let gelWash = gel * bassHit * insideVeil * (1.0 - shadowLace) * 0.13 * (0.5 + 0.5 * laceAmt);
+  let sheenBase = mix(VEIL_WARM, VEIL_CYAN, smoothstep(0.25, 0.85, scr.x));
+  let sheenTint = mix(sheenBase, gel, bassHit * 0.75);
   let spec = pow(clamp(facing, 0.0, 1.0), 6.0);
   let sheen = sheenTint * spec * opacity * (0.12 + 0.18 * mids + 0.1 * breathe);
   let glintPulse = 0.5 + 0.5 * sin(t * 1.7 + lace.z * 40.0);
   let glint = sheenTint * lace.y * (0.25 + 0.9 * treble * glintPulse + 0.6 * spec);
-  var emissive = sheen + glint;
+  // ── Idea 1: backlight laser rim along the filaments. A cyan laser sheet
+  // sweeps slowly behind the veil; a thread's lit edge is the lace coverage
+  // minus the same lace one shadow-offset away (no extra lace sample), and
+  // the rim is bright where the sheet crosses it. On the drop the rim flares
+  // down the veil on the gust front, so the segment hit and a click flash the
+  // filaments as the hem lifts.
+  let rimEdge = clamp(lace.x - shadowLace, 0.0, 1.0);
+  let beamAng = 0.55 + 0.35 * sin(t * 0.29);
+  let beamN = vec2<f32>(cos(beamAng), sin(beamAng));
+  let bd = dot((scr - vec2<f32>(0.5)) * vec2<f32>(aspect, 1.0), beamN) - 0.35 * sin(t * 0.21);
+  let bq = bd / (0.09 + 0.1 * gustAmt);
+  let beam = exp(-bq * bq);
+  let flareY = (scr.y - gustAge * 0.9) / 0.18;
+  let flare = exp(-flareY * flareY) * gustAmt;
+  let beamCol = mix(VEIL_CYAN, vec3<f32>(1.0), 0.35 * beam * beam);
+  let rimLight = beamCol * rimEdge * (0.5 * beam + 1.4 * flare) * (0.5 + 0.5 * laceAmt);
+
+  var emissive = sheen + glint + rimLight + gelWash;
   emissive = min(emissive, vec3<f32>(8.0));
   let light = veilAces(emissive);
   let lit = veiled + light * (vec3<f32>(1.0) - veiled);

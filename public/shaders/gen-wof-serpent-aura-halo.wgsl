@@ -4,6 +4,7 @@
 //  Features: hybrid, temporal, mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-13, 2026-12-21
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, faceGuardAmount, dropFromClicks, segmentPhase,
 //           segmentBuild, segmentDrop. The bass onset and its held envelope are local, because _wof.wgsl is
 //           stateless.
@@ -12,7 +13,11 @@
 //         serpents (two scaled snakes coil around the entire figure on that halo, crossing over and under
 //         each other); silhouette backlight (a thin continuous rim just outside the outline); the drop (click,
 //         bass onset or a 10 s build-hit-settle arc): the coil tightens, the heads strike outward and a halo
-//         shell bursts off the body; face guard (hand-placed ellipse, default off).
+//         shell bursts off the body; face guard (hand-placed ellipse, default off);
+//         counter-rotating scale filaments (two dashed neon threads wrap the halo against the strands, five
+//         swells per lap); ionized afterglow wake (each strand leaves a decaying trail in A.b / A.a, white-hot
+//         then relaxing to its colour); strike arc (a click, or a held pointer with the guard off, sends a
+//         serpent from the body toward that point); drop corona (radial streamers off the halo on the drop).
 //  Not the edge crawl: gen-laser-snake-edge-crawl runs streaks along every Sobel edge inside the picture
 //         (fence slats, porch, cat). This shader never looks at inner edges: it finds the body as one shape
 //         and lights only the space around it, so the figure reads as haloed, not traced.
@@ -20,10 +25,10 @@
 //          dark shapes (Threshold sets the cut, as in gen-wof-silhouette-laser-cage). With none (Generative
 //          input) a dancer in a black-lace dress sways on a night porch.
 //  A packing: raw state, never tone-mapped. Per texel r = distance from the body in pixels (0 inside),
-//             g = body mask (0..1), b,a = 0.
+//             g = body mask (0..1), b = afterglow wake of strand A, a = wake of strand B (0..1).
 //             Texel (0,0) = (body centre x, body centre y, bass running average, audio drop envelope).
 //             Texel (1,0) = (previous time, init marker, guard centre x, guard centre y).
-//             Those two texels carry no distance. writeTexture = source + ACES(added light) - ACES(source):
+//             Those two texels carry no distance and no wake. writeTexture = source + ACES(added light) - ACES(source):
 //             a source pixel with nothing added is unchanged.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -362,11 +367,102 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   snake += vec3<f32>(1.0) * max(topS.y, botS.y * occl) * smoothstep(0.6, 1.0, max(drop, build)) * 0.8;
   emis += snake * outside * pSerp * (1.0 + 0.4 * build + 0.6 * drop);
 
+  // ── Idea 5: counter-rotating scale filaments ──
+  // Two thin neon threads wrap the halo against the strands' direction. Each swells in and out five times a
+  // lap (an integer, so no seam) and is a dashed chain of scale-lights; they weave across the braid and pass
+  // under the strand that is on top.
+  let filW = 0.0042 * (1.0 + 0.3 * drop);
+  var fil = vec3<f32>(0.0);
+  for (var k = 0; k < 2; k++) {
+    let kf = f32(k);
+    let orbitF = orbitBase * (1.0 + 0.45 * sin(5.0 * theta + 2.5 * t + kf * 3.14159265)) + 0.004;
+    let fAcross = (dS - orbitF) / filW;
+    let fCore = exp(-fAcross * fAcross * 2.0);
+    let fDash = smoothstep(0.1, 0.55, 0.5 + 0.5 * sin(36.0 * theta + 3.5 * t + kf * 1.7));
+    let fCol = select(vec3<f32>(1.0, 0.88, 0.5), vec3<f32>(0.55, 0.92, 1.0), k == 1);
+    fil += fCol * fCore * (0.3 + 0.7 * fDash);
+  }
+  emis += fil * (1.0 - 0.7 * topS.x) * outside * pSerp * (0.8 + 0.5 * build + 0.7 * drop);
+
+  // ── Idea 6: ionized afterglow wake ──
+  // A trail does not vanish when the strand moves on: it recombines over a second or two, white-hot first,
+  // then back to the strand's colour. The strand's cover is deposited into A.b (strand A) and A.a (strand B)
+  // and read back exactly from C; only where the strand no longer is does it show.
+  let isStateTexel = coord.y == 0 && coord.x < 2;
+  let wakePrev = select(textureLoad(dataTextureC, coord, 0).ba, vec2<f32>(0.0), isInit || isStateTexel);
+  // deposited from the strands' bright cores, so the wake is a thin trail, not a second body
+  let wakeDeposit = vec2<f32>(sA.y, sB.y) * outside * clamp(pSerp, 0.0, 1.0);
+  let wakeNew = clamp(max(wakeDeposit, wakePrev * exp(-dt / 1.4)), vec2<f32>(0.0), vec2<f32>(1.0));
+  let wake = max(wakeNew - wakeDeposit, vec2<f32>(0.0));
+  let hotA = mix(colA, vec3<f32>(0.85, 1.0, 0.95), 0.5 * wake.x);
+  let hotB = mix(colB, vec3<f32>(1.0, 0.88, 0.98), 0.5 * wake.y);
+  emis += (hotA * wake.x + hotB * wake.y) * 1.1 * (1.0 + 0.4 * build + 0.6 * drop);
+
+  // ── Idea 7: strike arc ──
+  // A click, or a held pointer while the guard is off (held moves the guard when it is on), sends a serpent
+  // from the body centre toward that point: a tapered, slithering body with scale chevrons and a gold fang
+  // tip, extending over 0.2 s and relaxing with the click envelope. It starts under the body, so it leaves
+  // the outline. Click-driven drops only; audio and segment drops have no aim.
+  let held = u.zoom_config.w > 0.5 && guardOn < 0.5;
+  let lastHit = dropLastHit();
+  let aimUv = select(lastHit.xy, mp, held);
+  let strikeAge = select(t - lastHit.z, 1.0, lastHit.z < 0.0);
+  let strikeAmt = select(smoothstep(0.03, 0.5, manual), 1.0, held) * step(0.0, aimUv.x);
+  let toAim = (aimUv - cen) * vec2<f32>(aspect, 1.0);
+  let aimLen = length(toAim);
+  var strikeCol = vec3<f32>(0.0);
+  if (strikeAmt > 0.002 && aimLen > 0.06) {
+    let reachS = smoothstep(0.0, 0.22, strikeAge) * smoothstep(0.0, 0.3, strikeAmt);
+    let aimDir = toAim / aimLen;
+    let aimPerp = vec2<f32>(-aimDir.y, aimDir.x);
+    var bestD = 1000.0;
+    var bestS = 0.0;
+    var prevP = vec2<f32>(0.0);
+    for (var i = 0; i <= 12; i++) {
+      let si = f32(i) / 12.0;
+      let sr = si * reachS;
+      let lat = (0.22 * sin(sr * 3.14159265) + 0.035 * sin(sr * 9.4 - t * 6.0) * sin(sr * 3.14159265)) * aimLen;
+      let pt = aimDir * sr * aimLen + aimPerp * lat;
+      if (i > 0) {
+        let seg = pt - prevP;
+        let hh = clamp(dot(v - prevP, seg) / max(dot(seg, seg), 1e-7), 0.0, 1.0);
+        let dd = length(v - (prevP + seg * hh));
+        let better = dd < bestD;
+        bestD = select(bestD, dd, better);
+        bestS = select(bestS, (f32(i - 1) + hh) / 12.0, better);
+      }
+      prevP = pt;
+    }
+    let wS = mix(0.02, 0.006, bestS) * (1.0 + 0.5 * exp(-((bestS - 0.93) / 0.06) * ((bestS - 0.93) / 0.06)));
+    let sAcross = bestD / wS;
+    let sCover = exp(-sAcross * sAcross * 1.4);
+    let sCore = exp(-sAcross * sAcross * 9.0);
+    let sChev = fract(bestS * 26.0 + abs(sAcross) * 0.9);
+    let sScales = smoothstep(0.78, 0.98, sChev) * smoothstep(1.2, 0.3, abs(sAcross));
+    let tipD = length(v - prevP);
+    let fang = exp(-tipD * tipD / 0.00016);
+    let sCol = mix(colA, colB, bestS);
+    strikeCol = sCol * (sCover * 0.9 + sCore * 1.4) * (1.0 - 0.6 * sScales) + gold * fang * 2.5;
+  }
+  emis += strikeCol * outside * strikeAmt * min(pSerp, 1.0) * 2.0;
+
   // ── The drop: a halo shell bursts off the body ──
   let shellR = (1.0 - drop) * 0.4;
   let shellX = (dS - shellR) / (0.012 + 0.03 * (1.0 - drop));
   let shell = exp(-shellX * shellX) * drop * smoothstep(0.02, 0.1, drop);
   emis += vec3<f32>(1.0, 0.9, 0.65) * shell * outside * (0.6 + 0.6 * flame);
+
+  // ── Idea 8: drop corona ──
+  // The outermost layer of a halo is a corona, and on an eruption its streamers lengthen. Radial streamers
+  // come from noise sampled on the unit circle (cos, sin), so there is no atan2 seam, and they do not depend
+  // on the distance, so they stay radial. They shoot out of the halo on the drop; the build only hints.
+  let ring2 = vec2<f32>(cos(theta), sin(theta));
+  let rayN = haloFbm(ring2 * 3.2 + vec2<f32>(11.0, 3.0 + t * 0.25)) * 0.65 + haloNoise(ring2 * 9.0 + vec2<f32>(t * 0.4, 5.0)) * 0.35;
+  let ray = pow(smoothstep(0.36, 0.82, rayN), 1.4);
+  let reachC = ext * (0.9 + 1.7 * drop) * (0.5 + 0.9 * ray);
+  let coronaK = drop * smoothstep(0.02, 0.12, drop) + 0.12 * build;
+  let coronaCol = mix(vec3<f32>(1.0, 0.95, 0.8), rose, smoothstep(0.0, 1.2, dS / max(reachC, 0.001)));
+  emis += coronaCol * ray * exp(-dS / max(reachC, 0.001)) * coronaK * outside * 1.1 * mix(0.4, 1.0, pAura);
 
   emis = clamp(emis * fg, vec3<f32>(0.0), vec3<f32>(6.0));
 
@@ -386,7 +482,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(writeDepthTexture, coord, vec4<f32>(mix(d0, 0.15, clamp(serpCover * 0.6, 0.0, 1.0)), 0.0, 0.0, 0.0));
 
   // ── State out ──
-  var state = vec4<f32>(dist, body, 0.0, 0.0);
+  var state = vec4<f32>(dist, body, wakeNew.x, wakeNew.y);
   if (coord.x == 0 && coord.y == 0) {
     state = vec4<f32>(cenNew, avgNew, eAudio);
   } else if (coord.x == 1 && coord.y == 0) {

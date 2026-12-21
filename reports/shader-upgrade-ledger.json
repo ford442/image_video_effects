@@ -29292,6 +29292,150 @@
           "note": "2026-12-20 Christmas + Weeks on Fire second pass (Claude): agents/swarm-outputs/claude-2026-12-20-christmas-wof-reupgrade/BRIEFS.md"
         }
       ]
+    },
+    "gen-bauble-reflection-wall": {
+      "hash": "7a5a9fdcc9ac308d",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "7a5a9fdcc9ac308d",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-tinsel-caustics": {
+      "hash": "9ad14957021a8952",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "9ad14957021a8952",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-black-lace-veil": {
+      "hash": "ecbc5c7bc40e420f",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "ecbc5c7bc40e420f",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-deadpan-pizza-freeze": {
+      "hash": "4374b93b0eab26f3",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-20T22:34:29.583Z",
+          "hash": "4374b93b0eab26f3",
+          "commit": "e7c0b6a",
+          "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-frost-fern-dla": {
+      "hash": "e64a299ad7d9e614",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "e64a299ad7d9e614",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-hoarfrost-dla": {
+      "hash": "9a30c6b81db5d26e",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "9a30c6b81db5d26e",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-silhouette-laser-cage": {
+      "hash": "8290339872da322b",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "8290339872da322b",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-stage-haze-fluid": {
+      "hash": "45c78b3ec1c905d9",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "45c78b3ec1c905d9",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-growing-wreath-lights": {
+      "hash": "aa4c82cec38a65e3",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "aa4c82cec38a65e3",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
+    },
+    "gen-wof-serpent-aura-halo": {
+      "hash": "3ed60df480f6a901",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "3ed60df480f6a901",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
+    },
+    "gen-laser-harp-haze": {
+      "hash": "08e165b19e6d5b2b",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "08e165b19e6d5b2b",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
+    },
+    "gen-drop-hit-kit": {
+      "hash": "ca5abb29186b5b94",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "ca5abb29186b5b94",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
     }
   }
 }

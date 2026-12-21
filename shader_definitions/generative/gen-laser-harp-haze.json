@@ -3,7 +3,7 @@
   "name": "Laser Harp Haze",
   "category": "generative",
   "url": "shaders/gen-laser-harp-haze.wgsl",
-  "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string.",
+  "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string. Strings now vibrate as standing waves: a click or the segment hit strums the harp left to right, a pointer cutting a beam plucks that string where it crosses, and neighbouring strings resonate. Dense haze pockets drift through and light bright beads on the beams; bass lifts the haze in billows.",
   "tags": [
     "laser",
     "harp",

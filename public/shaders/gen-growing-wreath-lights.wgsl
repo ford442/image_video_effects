@@ -5,7 +5,14 @@
 //  Features: procedural, temporal, mouse-driven, click-reactive, audio-reactive,
 //            generated-depth
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-13, 2026-12-21
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day)
+//  Ideas: growing sprigs; ripening berries; C9 bulbs switching on from the bow; twinkle; mids chase;
+//         frosted-tip glitter; Kajiya-Kay needle glint (each herringbone needle catches the nearby bulbs
+//         along its own axis, frost glints white and tighter); filament heat (cold-filament inrush flare as
+//         the switch-on front passes each bulb, a three-harmonic audio chase with thermal lag that droops
+//         amber when a bulb cools); hand through the boughs (the pointer pushes needles and swings the
+//         ribbon tails, the hovered bulb throws a warm cross-filter star)
 //
 //  An illuminated Christmas wreath that grows itself, then lights up.
 //    - Fir sprigs in three overlapping layers grow out from the red bow at the
@@ -28,7 +35,7 @@
 //  draws one growth value; only texel (0,0) stores it.
 //  Orientation: generator stage, storage row 0 at the screen bottom, so +y in
 //  storage is screen-up and the pointer acts at 1 - mouse.y.
-//  A packing: texel (0,0) state; elsewhere HDR display RGB + coverage alpha.
+//  A packing: texel (0,0) state; elsewhere HDR display RGB + coverage alpha (unchanged).
 //  Depth: 0 on the wall, rising through the greenery to the bulbs.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -91,8 +98,21 @@ fn bulbPalette(i: f32) -> vec3<f32> {
   }
 }
 
-// One fir sprig layer. Returns needle colour (rgb) and coverage (a).
-fn sprigLayer(p: vec2<f32>, layer: f32, greenGrowth: f32, px: f32, treble: f32, time: f32) -> vec4<f32> {
+struct Sprig {
+  rgb: vec3<f32>,
+  a: f32,
+  glint: f32,
+};
+
+// One fir sprig layer. Returns needle colour (rgb), coverage (a) and the
+// Kajiya-Kay needle glint (a scalar the caller colours with the bulb light).
+// lightDir is the brightness-weighted direction to the nearby lit bulbs.
+fn sprigLayer(p: vec2<f32>, layer: f32, greenGrowth: f32, px: f32, treble: f32, time: f32, lightDir: vec2<f32>) -> Sprig {
+  let lightLen = length(lightDir);
+  let L2 = lightDir / max(lightLen, 1e-5);
+  let Lv = normalize(vec3<f32>(L2 * 0.8, 0.6));
+  let Hv = normalize(Lv + vec3<f32>(0.0, 0.0, 1.0));
+  var needleGlint = 0.0;
   let a01 = ringFrac(p);
   let shift = layer * 0.37;
   let k = floor(a01 * SPRIGS + shift);
@@ -145,10 +165,22 @@ fn sprigLayer(p: vec2<f32>, layer: f32, greenGrowth: f32, px: f32, treble: f32, 
       let glint = step(0.985, hash21(floor(p / (px * 2.0)) + floor(time * 6.0)));
       g = mix(g, vec3<f32>(0.85, 0.9, 0.95), frost * 0.8) + vec3<f32>(glint * frost * (0.4 + 1.2 * treble));
     }
+    // ── Idea 1: Kajiya-Kay needle glint ──────────────────────────────────
+    // A needle is a thin cylinder, so a bulb lights it with a highlight that
+    // runs along its axis: bright where the needle is perpendicular to the
+    // half-vector, sin(T.H)^n. The herringbone iso-lines x -/+ 0.9|y| = const
+    // give the needle axis in the sprig frame; frosted sprigs glint tighter.
+    let needleT = normalize(vec2<f32>(0.9, select(-1.0, 1.0, y >= 0.0)));
+    let T2 = dir * needleT.x + perp * needleT.y;
+    let TH = dot(T2, Hv.xy);
+    let sinTH = sqrt(max(1.0 - TH * TH, 0.0));
+    let frosted = select(0.0, 1.0, h.z < 0.32);
+    let spec = pow(sinTH, mix(40.0, 90.0, frosted)) * mix(1.0, 1.8, frosted);
+    needleGlint = max(needleGlint, c * spec * (1.0 + 0.8 * treble) * (1.0 - 0.5 * edge * edge));
     col = mix(col, g, c);
     cov = max(cov, c);
   }
-  return vec4<f32>(col, cov);
+  return Sprig(col, cov, needleGlint);
 }
 
 fn sdSegment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
@@ -162,6 +194,18 @@ fn rot(v: vec2<f32>, a: f32) -> vec2<f32> {
   let c = cos(a);
   let s = sin(a);
   return vec2<f32>(c * v.x - s * v.y, s * v.x + c * v.y);
+}
+
+// ── Idea 3: hand through the boughs ──────────────────────────────────────────
+// The pointer pushes what it touches away, with a small flutter. A backward warp
+// (the content is drawn from p - sway, so it appears pushed to p + sway). The
+// footprint is 0.1 of the frame height, clear of the ring while the pointer idles.
+fn sway(p: vec2<f32>, mouse: vec2<f32>, time: f32) -> vec2<f32> {
+  let d = p - mouse;
+  let r2 = dot(d, d);
+  let fall = exp(-r2 / 0.0125);
+  let flutter = 0.65 + 0.35 * sin(time * 5.0 + r2 * 160.0);
+  return d / sqrt(r2 + 0.0009) * fall * 0.02 * flutter;
 }
 
 // Ribbon bow at the bottom of the ring. Returns colour and coverage.
@@ -263,6 +307,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var halo = vec3<f32>(0.0);           // glow seen directly
   var bulbCol = vec3<f32>(0.0);
   var bulbCov = 0.0;
+  var lightDir = vec2<f32>(0.0);       // brightness-weighted direction to the lit bulbs
   for (var j: i32 = -2; j <= 2; j = j + 1) {
     let bi = (idx + f32(j) + nb) % nb;
     let b01 = (bi + 0.5) / nb;
@@ -282,7 +327,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let tw = 1.0 - twinkle * 0.75 * (0.5 + 0.5 * sin(time * (1.2 + 2.6 * hb) + hb * TAU));
     let chase = 0.5 + 0.5 * sin(f * 22.0 - time * 4.0);
     let hover = smoothstep(0.09, 0.0, length(mouse - centre));
-    let bright = on * tw * (1.0 + 0.45 * bass + 0.9 * mids * chase) + on * 1.4 * hover;
+    // ── Idea 2: filament heat ────────────────────────────────────────────
+    // (a) inrush: a cold filament overshoots as its switch-on front passes, then
+    //     settles. ageOn is "time since this bulb switched on" in lightPhase
+    //     units; the window closes by 0.085 so the last bulb (which only gets
+    //     0.108) has settled when growth stops at 1.
+    let ageOn = lightPhase * 1.08 - f;
+    let inrush = smoothstep(0.0, 0.012, ageOn) * (1.0 - smoothstep(0.0, 0.085, ageOn));
+    // (b) a three-harmonic travelling wave (bass 1st, mids 2nd, treble 3rd) with
+    //     thermal lag: the filament follows the wave through three earlier
+    //     instants, which low-passes the higher harmonics most.
+    var harm = 0.0;
+    for (var lg: i32 = 0; lg < 3; lg = lg + 1) {
+      let lagT = f32(lg) * 0.07;
+      let ph = f * TAU - (time - lagT) * 1.3;
+      let s1 = sin(ph);
+      let c1 = cos(ph);
+      let s2 = 2.0 * s1 * c1;
+      let s3 = 3.0 * s1 - 4.0 * s1 * s1 * s1;
+      let wv = bass * s1 + 0.6 * mids * s2 + 0.4 * treble * s3;
+      harm = harm + wv * select(0.2, select(0.3, 0.5, lg == 0), lg < 2);
+    }
+    harm = clamp(harm * 0.6, -0.5, 0.5);
+    let cool = clamp(-harm * 2.0, 0.0, 1.0);
+    let hueHeat = mix(hue, mix(hue, vec3<f32>(1.0, 0.5, 0.16), 0.5), cool);
+    let bright = on * tw * (1.0 + 0.45 * bass + 0.9 * mids * chase + harm + 1.4 * inrush) + on * 1.4 * hover;
     // C9 bulb: an egg pointing out from the wire, with a green socket
     let lq = vec2<f32>(dot(p - centre, vec2<f32>(radial.y, -radial.x)), dot(p - centre, radial));
     let e = length(lq / vec2<f32>(0.0085, 0.014 + 0.003 * clamp(lq.y * 80.0, 0.0, 1.0)));
@@ -290,7 +359,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let sockD = length(max(abs(lq + vec2<f32>(0.0, 0.011)) - vec2<f32>(0.0045, 0.004), vec2<f32>(0.0)));
     let sock = smoothstep(px, -px, sockD - 0.001) * wireOn;
     let core = 1.0 - clamp(e, 0.0, 1.0);
-    let lit = hue * (0.15 + bright * (1.4 + 2.2 * core)) + vec3<f32>(bright * core * core * 1.5);
+    let lit = hueHeat * (0.15 + bright * (1.4 + 2.2 * core)) + vec3<f32>(bright * core * core * 1.5);
     let unlit = hue * 0.1 + vec3<f32>(0.05) * core;
     var gc = mix(unlit, lit, on);
     gc = mix(gc, vec3<f32>(0.02, 0.07, 0.03), sock);
@@ -301,8 +370,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dd = length(p - centre);
     let tight = (0.011 * 0.011) / (dd * dd + 0.011 * 0.011);
     let wide = exp(-dd * dd / 0.0028);
-    halo = halo + hue * bright * glowAmt * (0.5 * tight + 0.12 * wide);
-    light = light + hue * bright * (0.9 * wide + 0.6 * tight);
+    halo = halo + hueHeat * bright * glowAmt * (0.5 * tight + 0.12 * wide);
+    light = light + hueHeat * bright * (0.9 * wide + 0.6 * tight);
+    lightDir = lightDir + (centre - p) / max(dd, 1e-3) * bright * (0.9 * wide + 0.6 * tight);
+    // ── Idea 3 (hover): a warm four-point cross-filter star on the hovered bulb ──
+    let sq = p - centre;
+    let su = (sq.x + sq.y) * 0.70711;
+    let sv = (sq.x - sq.y) * 0.70711;
+    let star = exp(-abs(sv) / (px * 1.6)) * exp(-abs(su) / 0.07) + exp(-abs(su) / (px * 1.6)) * exp(-abs(sv) / 0.07);
+    halo = halo + mix(hueHeat, vec3<f32>(1.0, 0.8, 0.5), 0.6) * star * hover * on * glowAmt * 0.55;
   }
 
   // ── wall: warm dark plaster, bokeh, the wreath's soft shadow ───────────────
@@ -343,9 +419,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   depth = max(depth, baseCov * 0.5);
   for (var l: i32 = 0; l < 3; l = l + 1) {
     let lf = f32(l);
-    let s = sprigLayer(p, lf, greenGrowth, px, treble, time);
+    let s = sprigLayer(p - sway(p, mouse, time), lf, greenGrowth, px, treble, time, lightDir);
     let shade = 0.5 + 0.25 * lf;
-    let lit = s.rgb * (shade + 0.15 * clamp(p.y / RING_R, -1.0, 1.0)) + s.rgb * light * 1.6 + light * 0.03;
+    let glintCol = mix(light, vec3<f32>(dot(light, vec3<f32>(0.3333))), 0.5);
+    let lit = s.rgb * (shade + 0.15 * clamp(p.y / RING_R, -1.0, 1.0)) + s.rgb * light * 1.6 + light * 0.03 + glintCol * s.glint * 0.9;
     col = mix(col, lit, s.a);
     alpha = max(alpha, s.a);
     depth = mix(depth, 0.56 + 0.06 * lf, s.a);
@@ -385,7 +462,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   // ── the bow is there from the start ────────────────────────────────────────
-  let bw = bow(p, px);
+  // the free ribbon tails swing harder than the knot
+  let bowP = p - sway(p, mouse, time) * (1.0 + 2.2 * clamp((-RING_R - p.y) / 0.14, 0.0, 1.0));
+  let bw = bow(bowP, px);
   col = mix(col, bw.rgb + bw.rgb * light * 0.8, bw.a);
   alpha = max(alpha, bw.a);
   depth = mix(depth, 0.84, bw.a);

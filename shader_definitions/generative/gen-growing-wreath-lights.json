@@ -2,7 +2,7 @@
   "id": "gen-growing-wreath-lights",
   "name": "Growing Wreath Lights",
   "url": "shaders/gen-growing-wreath-lights.wgsl",
-  "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost.",
+  "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost. The bulbs are real filaments: each flares as the switch-on front passes and droops amber as the audio chase (bass, mids, treble as three harmonics) passes. Needles catch the bulb light along their own axis, frosted tips glint white. Hover brushes the boughs and ribbon tails aside and throws a warm star off the bulb under the pointer.",
   "category": "generative",
   "tags": [
     "generative",
