@@ -2,7 +2,7 @@
   "id": "gen-drop-hit-kit",
   "name": "Drop Hit Kit",
   "url": "shaders/gen-drop-hit-kit.wgsl",
-  "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail.",
+  "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail. The shock ring refracts the picture behind it (a blast-wave profile with a red and blue split), a thin chromatic anamorphic streak sweeps out of the impact with bass and treble transients, and an iris of darkness closes in as the countdown ring tightens and snaps off on the downbeat.",
   "tags": [
     "drop",
     "impact",
