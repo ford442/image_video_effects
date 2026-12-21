@@ -3,7 +3,7 @@
   "name": "Girih Mirror Halls",
   "category": "generative",
   "url": "shaders/gen-girih-mirror-halls.wgsl",
-  "description": "A receding hall of girih straps and mirror shards, not a flat star rose. Five line directions tile the walls, the straps are dark wood, and the cells between them are small mirrors that shrink toward a warm doorway. With a picture bound, each shard holds a shifted piece of it. With none, the glass is candlelight and silver. Strap, depth, glint, and mirror change the geometry and the glass. Drag moves the doorway.",
+  "description": "A receding hall of girih straps and mirror shards, not a flat star rose. Five line directions tile the walls, the straps are dark wood, and the cells between them are small mirrors that shrink toward a warm doorway. With a picture bound, each shard holds a shifted piece of it. With none, the glass is candlelight and silver. Strap, depth, glint, and mirror change the geometry and the glass. Drag moves the doorway and carries a lantern that lights the bevelled strap seams, which split the light into a thin stained-glass fringe. A click throws a flash down the hall. Treble lets the doorway rake the seams, and mids run a shimmer along a brass inlay in the straps.",
   "tags": [
     "girih",
     "mirror",
@@ -14,6 +14,7 @@
   ],
   "features": [
     "mouse-driven",
+    "click-reactive",
     "audio-reactive",
     "upgraded-rgba"
   ],

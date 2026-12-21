@@ -3797,79 +3797,6 @@
     ]
   },
   {
-    "id": "gen-aurora-snowdrift-lanterns",
-    "name": "Aurora Snowdrift Lanterns",
-    "url": "shaders/gen-aurora-snowdrift-lanterns.wgsl",
-    "description": "Christmas generative. Warm paper lanterns bob over sculpted snowdrifts at night while three curtains of northern lights sway overhead, green at the hem and violet above, with fine rays running through them. Each lantern lights the snow beneath it from the inside, warm at the crest and reddening deeper in, and big out-of-focus snowflakes drift down through the scene, catching the lantern light as they pass. Hold the pointer to drag the hero lantern across the drifts; it springs after you and floats where you let go. Click to release a small ember lantern that rises and fades into the sky. Lanterns sets how many float and how bright they burn, Aurora the curtains, Snowfall the bokeh snow, Glow how far the light spreads in the snow. Bass sways the curtains, mids brighten them, treble flickers the flames.",
-    "category": "generative",
-    "tags": [
-      "christmas",
-      "holiday",
-      "winter",
-      "aurora",
-      "northern-lights",
-      "lanterns",
-      "snow",
-      "bokeh",
-      "generative",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "lanterns",
-        "name": "Lanterns",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "aurora",
-        "name": "Aurora",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "snowfall",
-        "name": "Snowfall",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "glow",
-        "name": "Glow",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "name": "Auroral Ferrofluid-Monolith",
     "category": "generative",
     "tags": [
@@ -4019,7 +3946,7 @@
     "id": "gen-bauble-reflection-wall",
     "name": "Bauble Reflection Wall",
     "url": "shaders/gen-bauble-reflection-wall.wgsl",
-    "description": "Christmas hybrid. A staggered wall of glass baubles hangs on short threads in front of the picture, and every bauble is a convex mirror holding its own small fisheye of the picture, seen from where it hangs. Silvered balls mirror it almost clean, tinted ones colour it, frosted ones barely reflect, and near the rim each one shows the wall behind it. A window glint and a warm fire glint sit on every ball, and the dimmed picture behind takes their soft shadows and coloured bounce light. Baubles sets how many hang, Mirror goes from tinted glass to silvered mirrors, Swing sets how far they swing, and Glitter adds bands, dots and stripes that turn with the swing and sparkle. Hover to nudge the baubles, hold to push them away, and click to send a knock through the wall. Bass bounces them, mids add a second swing, treble sparkles the glitter. With no picture bound, they reflect a lamp-lit living room with a tree, a window and a fireplace in front of a velvet backdrop. Second pass: about one ball in four wears an iridescent aurora coat whose thin-film colour slides as it swings, each rim picks up the tints of the balls beside it, fairy lights show as small coloured glints with soft bokeh that slide as the balls swing, and on music a shimmer runs along each row, the mids ringing the fundamental and the treble the octave.",
+    "description": "Christmas hybrid. A staggered wall of glass baubles hangs on short threads in front of the picture, and every bauble is a convex mirror holding its own small fisheye of the picture, seen from where it hangs. Silvered balls mirror it almost clean, tinted ones colour it, frosted ones barely reflect, and near the rim each one shows the wall behind it. A window glint and a warm fire glint sit on every ball, and the dimmed picture behind takes their soft shadows and coloured bounce light. Baubles sets how many hang, Mirror goes from tinted glass to silvered mirrors, Swing sets how far they swing, and Glitter adds bands, dots and stripes that turn with the swing and sparkle. Hover to nudge the baubles, hold to push them away, and click to send a knock through the wall. Bass bounces them, mids add a second swing, treble sparkles the glitter. With no picture bound, they reflect a lamp-lit living room with a tree, a window and a fireplace in front of a velvet backdrop.",
     "category": "generative",
     "tags": [
       "christmas",
@@ -5682,81 +5609,6 @@
         "default": 0.65,
         "min": 0,
         "max": 1.5,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
-    "id": "gen-candlelit-hearth-embers",
-    "name": "Candlelit Hearth Embers",
-    "url": "shaders/gen-candlelit-hearth-embers.wgsl",
-    "description": "A Christmas fireplace at night: a brick arch under a mantel hung with a pine garland, berries and two stockings, with two logs glowing along their cracks. The fire is a small fluid simulation kept from frame to frame: heat rises off the logs by buoyancy, swirls on curl-noise turbulence and cools as it climbs, through white-yellow, orange and dull red into smoke that pools under the arch and pours up the chimney throat. Sparks and burning pine needles ride the draft up out of the flames, each cooling to a dim red before it winks out, and the light on the room is measured from the fire's own heat, so the bricks, garland and stockings flicker with the flames. Hold the pointer for an updraft gust that drags the fire with it; click to throw a fresh shower of sparks. Bass stokes the draft, mids breathe the firelight, treble crackles the needles.",
-    "category": "generative",
-    "tags": [
-      "generative",
-      "christmas",
-      "holiday",
-      "winter",
-      "fireplace",
-      "hearth",
-      "fire",
-      "embers",
-      "sparks",
-      "smoke",
-      "fluid",
-      "audio"
-    ],
-    "features": [
-      "procedural",
-      "temporal",
-      "mouse-driven",
-      "held-drag",
-      "click-reactive",
-      "audio-reactive",
-      "semantic-alpha",
-      "generated-depth"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "fire",
-        "name": "Fire",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "draft",
-        "name": "Draft",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "sparks",
-        "name": "Sparks",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "smoke",
-        "name": "Smoke",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
         "step": 0.01,
         "mapping": "zoom_params.w"
       }
@@ -7790,77 +7642,6 @@
     ]
   },
   {
-    "id": "gen-clockwork-nutcracker-orrery",
-    "name": "Clockwork Nutcracker Orrery",
-    "url": "shaders/gen-clockwork-nutcracker-orrery.wgsl",
-    "description": "A raymarched Christmas clockwork over a dark walnut workshop: a crimson-enamel drive gear meshes with a brass pinion that drives a glowing starlight escapement wheel, while red, green and gold glass-ornament planets orbit on tilted brass orrery rings. The escapement ticks with the gear train and bass transients kick impulses through it; warm golden specular highlights and tiny brass-dust glints drift in the lamp beam. Hold the pointer to apply torque to the drive gear's flywheel (left or right of centre spins it either way); click to chime a starlight pulse across the rings.",
-    "category": "generative",
-    "tags": [
-      "christmas",
-      "clockwork",
-      "gears",
-      "orrery",
-      "raymarch",
-      "brass",
-      "ornament",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "gearSpeed",
-        "name": "Gear Speed",
-        "default": 0.4,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "tickSnap",
-        "name": "Tick Snap",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "brassGlow",
-        "name": "Brass Glow",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "ornamentOrbit",
-        "name": "Ornament Orbit",
-        "default": 0.45,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "name": "Conway Game of Life",
     "category": "generative",
     "tags": [
@@ -8315,81 +8096,6 @@
     ]
   },
   {
-    "id": "gen-cryo-forge-quenching",
-    "name": "Cryo-Forge Quenching",
-    "url": "shaders/gen-cryo-forge-quenching.wgsl",
-    "description": "A Christmas ornament forged in the glow of a furnace, then plunged on its chain into a glass bath of glacial cyan cryo-liquid. The metal's temperature is a field kept from frame to frame that travels with the ornament, so under the waterline a quench front sweeps inward: molten amber-gold gives way to temper colours (straw, bronze, purple, blue) and then to cold, frosted steel-blue. Where the shock was hardest, frost cracks seed and spread along a crack network; steam boils off where hot metal meets the bath and curls up past the chain. Lifted back into the furnace light, the ornament reheats and the cracks melt shut. Click for a thermal shock: a cyan ring that chills and cracks the metal it crosses and sends a ring wave across the bath. Hold the pointer for a cryo jet that frosts the metal under it. Bass boils the bath, mids breathe the furnace, treble glitters the frost.",
-    "category": "generative",
-    "tags": [
-      "generative",
-      "christmas",
-      "holiday",
-      "winter",
-      "ornament",
-      "forge",
-      "quench",
-      "frost",
-      "cracks",
-      "steam",
-      "simulation",
-      "audio"
-    ],
-    "features": [
-      "procedural",
-      "temporal",
-      "mouse-driven",
-      "held-drag",
-      "click-reactive",
-      "audio-reactive",
-      "semantic-alpha",
-      "generated-depth"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "heat",
-        "name": "Heat",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "frost",
-        "name": "Frost",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "steam",
-        "name": "Steam",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "cycle",
-        "name": "Cycle",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "name": "Cryogenic Frost-Plasma Matrix",
     "category": "generative",
     "tags": [
@@ -8400,7 +8106,7 @@
       "raymarching",
       "audio-reactive"
     ],
-    "description": "A Sierpinski-fold ice fractal around a magenta plasma core. Facets glow in crossed-polariser grain colours, the core shows through the ice with a dispersive fringe, and hoarfrost dendrites, rime terraces and plasma tongues mark the fractures. A freezing front sweeps out through the shell, thermal-shock filaments crack the ice near the core when it is struck, and a 22-degree ice halo rings the core through the fog.",
+    "description": "A Sierpinski-fold ice fractal around a magenta plasma core. Facets glow in crossed-polariser grain colours, the core shows through the ice with a dispersive fringe, and hoarfrost dendrites, rime terraces and plasma tongues mark the fractures.",
     "workgroup_size": [
       16,
       16,
@@ -10431,7 +10137,7 @@
     "id": "gen-drop-hit-kit",
     "name": "Drop Hit Kit",
     "url": "shaders/gen-drop-hit-kit.wgsl",
-    "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail. The shock ring refracts the picture behind it (a blast-wave profile with a red and blue split), a thin chromatic anamorphic streak sweeps out of the impact with bass and treble transients, and an iris of darkness closes in as the countdown ring tightens and snaps off on the downbeat.",
+    "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail.",
     "tags": [
       "drop",
       "impact",
@@ -14828,7 +14534,7 @@
     "name": "Frost Fern DLA",
     "category": "generative",
     "url": "shaders/gen-frost-fern-dla.wgsl",
-    "description": "Fern frost creeps across a window pane and stays. Growth is diffusion-limited: vapour diffuses toward the ice and the ice drinks it, so exposed tips outgrow sheltered pockets. Each crystal keeps the hexagonal axis it inherited, which gives long stems with fronds branching off at 60 degrees. Fresh fronts glow cyan before they cool to white, the ice catches sparkle, and what lies behind the glass is frosted and refracted through it. Click to seed a new crystal, or hold the mouse down to breathe a clear hole that refreezes from its rim. Bass speeds the growth. With no image or video bound, you look out at a night street with festive lights. Mature ice shows faint birefringent colour, each crystal domain its own pale tint. While you breathe, the ice just outside the hole glows amber; let go and the cleared glass stays wet for a few seconds while the rim refreezes into it. A click now nucleates a six-armed star that grows on from its tips, and treble sends a glint running along the freshest fronds.",
+    "description": "Fern frost creeps across a window pane and stays. Growth is diffusion-limited: vapour diffuses toward the ice and the ice drinks it, so exposed tips outgrow sheltered pockets. Each crystal keeps the hexagonal axis it inherited, which gives long stems with fronds branching off at 60 degrees. Fresh fronts glow cyan before they cool to white, the ice catches sparkle, and what lies behind the glass is frosted and refracted through it. Click to seed a new crystal, or hold the mouse down to breathe a clear hole that refreezes from its rim. Bass speeds the growth. With no image or video bound, you look out at a night street with festive lights.",
     "tags": [
       "christmas",
       "frost",
@@ -14877,79 +14583,6 @@
         "id": "frostOpacity",
         "name": "Frost Opacity",
         "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
-    "id": "gen-frost-pinecone-bloom",
-    "name": "Frost Pinecone Bloom",
-    "url": "shaders/gen-frost-pinecone-bloom.wgsl",
-    "description": "Christmas generative. A pinecone seen from above, its scales packed on the golden-angle spiral, opens in a slow wave from the rim inward, the gaps between the scales widening into resin-dark shadow. Rime frost grows over it: a white crust on the plate tops and feathery needles reaching out from every scale edge, with a pearlescent winter sheen on the ice and crystals that sparkle as they catch the light. Hover to warm a halo that melts the frost back to wet, glossy cedar; the thaw lingers, then the frost creeps back. Hold for more heat. A click sends a crystallization wave out across the spiral. Bloom sets how far the scales open, Frost how fast and how far the rime grows, Sheen the pearlescent colour and sparkle, Warmth the size and heat of the halo. Bass opens the scales wider, mids lift the sheen, treble sparkles the ice.",
-    "category": "generative",
-    "tags": [
-      "christmas",
-      "holiday",
-      "winter",
-      "pinecone",
-      "frost",
-      "golden-angle",
-      "phyllotaxis",
-      "ice",
-      "generative",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "bloom",
-        "name": "Bloom",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "frost",
-        "name": "Frost",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "sheen",
-        "name": "Sheen",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "warmth",
-        "name": "Warmth",
-        "default": 0.5,
         "min": 0,
         "max": 1,
         "step": 0.01,
@@ -15105,7 +14738,7 @@
     "id": "gen-gingerbread-sdf-village",
     "name": "Gingerbread SDF Village",
     "url": "shaders/gen-gingerbread-sdf-village.wgsl",
-    "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. Chimney smoke curls up from every cottage, the windows are frosted at the edges with a candle flickering low in each pane, and the snow falls in six planes that parallax with the camera. The camera slowly orbits; drag sideways to swing around. The bass warms the windows in a pulse that rolls outward from the square, and treble sets the icing glinting.",
+    "description": "A small raymarched gingerbread village at night: iced cottages with gumdrop trim and glowing windows ring a candy-cane square with a lit Christmas tree, under a moonlit sky and drifting snow. The camera slowly orbits; drag sideways to swing around and the bass warms the windows.",
     "category": "generative",
     "tags": [
       "generative",
@@ -15383,79 +15016,6 @@
       "audio-reactive"
     ],
     "feedbackPacking": "dataTextureA/C = tone-mapped display RGBA history"
-  },
-  {
-    "id": "gen-glass-origami-flock",
-    "name": "Glass Origami Flock",
-    "url": "shaders/gen-glass-origami-flock.wgsl",
-    "description": "A flock of origami cranes folded from thin iridescent glass wheels through a deep midnight void. The cranes circle a drifting centre in 3D, pushed off their orbit by a swirling curl flow, near ones large and far ones fading into the dark. Each wing is two folded facets of thin film, so the colour shifts as it tilts through the beat, and every edge and fold throws a split red, green and blue prism glint with a spectrum running along it. The wings leave faint iridescent wakes that fade behind them. Hover to draw the flock toward the pointer; hold to scatter it, or click for a burst. Flock sets the number of cranes, Iridescence the film colour, Wake how long the trails linger, Attraction how hard hovering pulls. Bass shifts the wing-beat to a faster cadence, treble lights the edge shimmer, mids lift the film.",
-    "category": "generative",
-    "tags": [
-      "origami",
-      "cranes",
-      "glass",
-      "iridescent",
-      "thin-film",
-      "flock",
-      "curl-noise",
-      "prism",
-      "generative",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "flock",
-        "name": "Flock",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "iridescence",
-        "name": "Iridescence",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "wake",
-        "name": "Wake",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "attraction",
-        "name": "Attraction",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
   },
   {
     "id": "gen-gravitational-ferrofluid-singularity-engine",
@@ -16228,7 +15788,7 @@
     "id": "gen-growing-wreath-lights",
     "name": "Growing Wreath Lights",
     "url": "shaders/gen-growing-wreath-lights.wgsl",
-    "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost. The bulbs are real filaments: each flares as the switch-on front passes and droops amber as the audio chase (bass, mids, treble as three harmonics) passes. Needles catch the bulb light along their own axis, frosted tips glint white. Hover brushes the boughs and ribbon tails aside and throws a warm star off the bulb under the pointer.",
+    "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost.",
     "category": "generative",
     "tags": [
       "generative",
@@ -16354,7 +15914,7 @@
     "id": "gen-hoarfrost-dla",
     "name": "Hoarfrost DLA",
     "url": "shaders/gen-hoarfrost-dla.wgsl",
-    "description": "Hoarfrost furs the edges of the picture. Short silver ice needles nucleate on its outlines and grow outward a pixel at a time, leaning into the wind, with the odd side spur, so edges grow a bristling band of rime while the picture itself stays sharp. Unlike Frost Fern DLA, there is no window pane and no long fronds. Needle Length sets how far each needle reaches, Wind turns the direction they lean, and Edge Threshold sets how strong an edge must be to rime. Hold the mouse down to breathe the frost away; click to throw a gust of new needles. Bass speeds growth and treble makes the tips glint. With no picture bound, a twig, a fence wire and a seed head frost over against a blue winter night. Hover the pointer to blow a local gust: new needles near it lean away from it, so you can comb the rime. Needles in front of bright areas split the light into prism colours by their angle to it. A click also sends a sublimation ring that clears older rime into glittering mist before the new needles regrow it.",
+    "description": "Hoarfrost furs the edges of the picture. Short silver ice needles nucleate on its outlines and grow outward a pixel at a time, leaning into the wind, with the odd side spur, so edges grow a bristling band of rime while the picture itself stays sharp. Unlike Frost Fern DLA, there is no window pane and no long fronds. Needle Length sets how far each needle reaches, Wind turns the direction they lean, and Edge Threshold sets how strong an edge must be to rime. Hold the mouse down to breathe the frost away; click to throw a gust of new needles. Bass speeds growth and treble makes the tips glint. With no picture bound, a twig, a fence wire and a seed head frost over against a blue winter night.",
     "tags": [
       "christmas",
       "frost",
@@ -18038,80 +17598,6 @@
     ]
   },
   {
-    "id": "gen-ice-cathedral-caustics",
-    "name": "Ice Cathedral Caustics",
-    "url": "shaders/gen-ice-cathedral-caustics.wgsl",
-    "description": "A raymarched gothic nave carved from glacial ice: fluted clustered piers, pointed transverse ribs, a ridge rib and a pointed barrel vault hung with icicles, over a polished ice floor that mirrors the vault. Warm candlelight from a lantern is set against the cyan of the ice. The lantern throws caustics across the floor and piers with each colour channel at a slightly different scale, so their edges split into rainbows, and every icicle turns it into a small spectral glint, reflected and transmitted. A resonance pulse rings down the ribs on a slow bell cadence, breathes with the bass, and tolls outward from the clicked side of the nave on every click; mids shimmer the icicles. Hold the pointer to carry the lantern across the nave and up or down; it stays where released. Christmas.",
-    "category": "generative",
-    "tags": [
-      "christmas",
-      "winter",
-      "ice",
-      "cathedral",
-      "gothic",
-      "caustics",
-      "dispersion",
-      "raymarching",
-      "candlelight",
-      "audio"
-    ],
-    "features": [
-      "raymarched",
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "lantern",
-        "name": "Lantern",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "dispersion",
-        "name": "Dispersion",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "frost",
-        "name": "Frost",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "resonance",
-        "name": "Resonance",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "id": "gen-ice-crystal-lattice",
     "url": "shaders/gen-ice-crystal-lattice.wgsl",
     "name": "Ice Crystal Lattice",
@@ -19689,7 +19175,7 @@
     "name": "Laser Harp Haze",
     "category": "generative",
     "url": "shaders/gen-laser-harp-haze.wgsl",
-    "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string. Strings now vibrate as standing waves: a click or the segment hit strums the harp left to right, a pointer cutting a beam plucks that string where it crosses, and neighbouring strings resonate. Dense haze pockets drift through and light bright beads on the beams; bass lifts the haze in billows.",
+    "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string.",
     "tags": [
       "laser",
       "harp",
@@ -19747,7 +19233,7 @@
     "id": "gen-laser-snake-edge-crawl",
     "name": "Laser Snake Edge Crawl",
     "url": "shaders/gen-laser-snake-edge-crawl.wgsl",
-    "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky, and a bass drop splits each snake into a braided double helix. Edges a snake has crossed keep a fading phosphor burn. Hold the pointer (or click) and every snake in reach fires a beam that converges on it. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
+    "description": "Neon snakes crawl along the edges of whatever is underneath: the fence, the porch, the outline of a black cat. Each snake is a streak of energy carried along the picture's own contours, so it follows the shapes in the frame and dies where the edge does, spilling cyan light onto the surfaces beside it. Tension builds across a 12 second segment; on the drop (a click, a bass onset, or the segment's own hit) the snakes rear up off the edge and fire fanned beams at the sky. A hand-placed Face Guard ellipse, off by default, leaves a locked frame's faces exactly as shot. With no image or video bound, the snakes crawl a procedural night backyard.",
     "tags": [
       "weeks-on-fire",
       "laser",
@@ -22382,77 +21868,6 @@
     ]
   },
   {
-    "id": "gen-melting-tallow-candle-wax",
-    "name": "Melting Tallow Candle Wax",
-    "url": "shaders/gen-melting-tallow-candle-wax.wgsl",
-    "description": "A fluted Christmas pillar candle melting in real time: a persistent viscous heightfield carries warm beeswax drips down between the flutes, with heat advecting from the melt pool and cooling drips freezing into translucent ridges. Amber light scatters through the wax beneath the flickering wick flame, brightest through thin drips, and soot wisps rise from the tip. The pointer is a breeze that bends the flame and tips the melt pool so it spills downwind (hold to blow harder); a click sends a warm wax surge over the rim. Audio drives the flame dance and the candle glow's breathing.",
-    "category": "generative",
-    "tags": [
-      "christmas",
-      "candle",
-      "wax",
-      "simulation",
-      "flame",
-      "subsurface",
-      "drip",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "meltRate",
-        "name": "Melt Rate",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "viscosity",
-        "name": "Viscosity",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "flameHeight",
-        "name": "Flame Height",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "ridgeMemory",
-        "name": "Ridge Memory",
-        "default": 0.7,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "name": "Metaball Soft Body",
     "category": "generative",
     "tags": [
@@ -22953,77 +22368,6 @@
       "mandala",
       "bioluminescent",
       "organic"
-    ]
-  },
-  {
-    "id": "gen-music-box-cylinder",
-    "name": "Music Box Cylinder",
-    "url": "shaders/gen-music-box-cylinder.wgsl",
-    "description": "A Christmas music box with its lid open: a brushed brass cylinder studded with pins turns on its axle over a tuned steel comb of eighteen tines, long bass tines on the left and short treble tines on the right, laid on dark crimson velvet. As each pin passes the comb it plucks its tine, which rings with a decaying cantilever vibration at its own pitch while a warm gold glint flashes at the contact. The cylinder angle is integrated from frame to frame, so Tempo changes the speed without a jump and every pluck lands exactly when its pin arrives. Audio peaks pluck tines too, bass on the low tines, mids in the middle and treble on the high ones, and a click plucks the tine under it and sends a ripple of gold glitter across the velvet. Snow-dust motes drift down through the key light; hold the pointer to move the light and swirl the motes around it. Ring sets how long the tines sing, Glint the gold specular on brass and pins.",
-    "category": "generative",
-    "tags": [
-      "christmas",
-      "music-box",
-      "brass",
-      "mechanical",
-      "velvet",
-      "snow",
-      "cozy",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "tempo",
-        "name": "Tempo",
-        "default": 0.45,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "ring",
-        "name": "Ring",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "glint",
-        "name": "Glint",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "snow",
-        "name": "Snow",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
     ]
   },
   {
@@ -24849,7 +24193,7 @@
     "id": "gen-oil-slick-lake-dancers",
     "name": "Oil-Slick Lake Dancers",
     "url": "shaders/gen-oil-slick-lake-dancers.wgsl",
-    "description": "A dusk lake covered in drifting patches of oil, each showing the banded rainbow of a thin film. On the far bank, black against the afterglow, a line of women dance: hips swaying, skirts flaring, arms waving overhead, and their reflections stretch down into the slick and break up on the swell. Slick sets how much of the lake is oil and how strong its rainbow is; Dancers goes from two to seven; Dance goes from a gentle sway to arms overhead and twirling skirts; Waves sets the swell. Hold the pointer on the water to swirl the oil, and click to drop a stone that sends rings through the slick. Bass rolls the film colours and lifts the swell, mids push the dancers' steps, treble twinkles the stars and glints the water. Drag the held pointer across the water and it leaves a V-shaped wake that tilts the reflections and pulls the film colours along. Each click also sends a faster sheen front through the oil, leaving fresh colour bands behind it. Mids turn the film's colours toward their complements, and treble raises fine capillary bands on the film.",
+    "description": "A dusk lake covered in drifting patches of oil, each showing the banded rainbow of a thin film. On the far bank, black against the afterglow, a line of women dance: hips swaying, skirts flaring, arms waving overhead, and their reflections stretch down into the slick and break up on the swell. Slick sets how much of the lake is oil and how strong its rainbow is; Dancers goes from two to seven; Dance goes from a gentle sway to arms overhead and twirling skirts; Waves sets the swell. Hold the pointer on the water to swirl the oil, and click to drop a stone that sends rings through the slick. Bass rolls the film colours and lifts the swell, mids push the dancers' steps, treble twinkles the stars and glints the water.",
     "category": "generative",
     "tags": [
       "oil-slick",
@@ -29312,7 +28656,7 @@
     "id": "gen-reaction-diffusion",
     "name": "FitzHugh-Nagumo Excitable Media",
     "url": "shaders/gen_reaction_diffusion.wgsl",
-    "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection, bass-triggered pulses, click-ripple ring waves, mids-driven feed/kill drift and treble-driven anisotropic front diffusion.",
+    "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection and bass-triggered pulses.",
     "features": [
       "upgraded-rgba",
       "aces-tone-map",
@@ -30974,7 +30318,7 @@
     "name": "Silhouette Laser Rim",
     "category": "generative",
     "url": "shaders/gen-silhouette-laser-rim.wgsl",
-    "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp. Mids and treble run two chase pulses along the rim in opposite directions, cyan against magenta, white where they meet. Hold the pointer and it becomes a key light that flares the edges near it and facing it. A click sends a thin ring out from where it landed, striking warm sparks wherever it crosses an edge.",
+    "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp.",
     "tags": [
       "laser",
       "neon",
@@ -30986,7 +30330,6 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "click-reactive",
       "temporal",
       "upgraded-rgba"
     ],
@@ -31181,7 +30524,7 @@
     "id": "gen-snowglobe-refraction",
     "name": "Snowglobe Refraction",
     "url": "shaders/gen-snowglobe-refraction.wgsl",
-    "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again, turning the way you drag around the globe. Toward the rim the glass splits the picture into rainbow fringes, and the water ball focuses the room lamp into a warm caustic on the table that blurs and wobbles while the globe is shaken. Treble and mids blow a fine spindrift off the top of the drift. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
+    "description": "The picture sits inside a glass snow globe on a wooden plinth. The water sphere refracts it like a lens, with a little colour dispersion and a Fresnel rim that reflects a warm room and its window. Snowflakes drift in seven depth layers on a curl field, softened by depth of field, and settle into a drift that builds up and slumps along the floor. Drag the mouse (or click, or hit a bass note) to shake the globe: the drift lifts back into the water and swirls in a vortex before it settles again. With no image or video bound, the globe holds a small moonlit village with fairy-lit pines.",
     "tags": [
       "christmas",
       "snow",
@@ -31243,7 +30586,7 @@
     "name": "Solar Prominence Loops",
     "category": "generative",
     "url": "shaders/gen-solar-prominence-loops.wgsl",
-    "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves. Each collapse, and the bass level, lights a pair of flare ribbons on the limb at the feet of every arch, and they drift apart as it fades. Hold the pointer and it becomes a magnetic pole: the arches lean toward it and a fan of field lines shows around it. A click leaves an X-shaped current sheet where it landed and throws a plasmoid ring outward.",
+    "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves.",
     "tags": [
       "solar",
       "plasma",
@@ -31255,7 +30598,6 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
-      "click-reactive",
       "temporal",
       "upgraded-rgba"
     ],
@@ -33141,7 +32483,7 @@
     "id": "gen-tinsel-caustics",
     "name": "Tinsel Caustics",
     "url": "shaders/gen-tinsel-caustics.wgsl",
-    "description": "Christmas hybrid. Scalloped swags of foil tinsel garland hang across the picture with icicle tinsel dangling underneath. Every strip twists on its own and flashes when it faces the light, and the light it bounces lands on the picture as a dancing caustic net and a scatter of bright flecks, strongest just under the garland. Tinsel adds rows, strips and icicles; Caustics sets how much light is thrown; Sway swings the garland; Foil goes from silver through gold to mixed party colours. Hover to stir the strips, hold to blow them aside like a draft, and click to tug the garland. Bass swings it, mids brighten the caustics, treble sparkles the foil. With no picture bound, the tinsel hangs over a papered living-room wall with a fireplace. Second pass: the foil edges and icicle strands throw a prismatic grating rainbow as they twist, a breeze front runs along the garland and flutters the strands (the held pointer adds turbulence), on music a focal band sweeps across the wall and swells the caustics, and every flash leaves a short afterglow.",
+    "description": "Christmas hybrid. Scalloped swags of foil tinsel garland hang across the picture with icicle tinsel dangling underneath. Every strip twists on its own and flashes when it faces the light, and the light it bounces lands on the picture as a dancing caustic net and a scatter of bright flecks, strongest just under the garland. Tinsel adds rows, strips and icicles; Caustics sets how much light is thrown; Sway swings the garland; Foil goes from silver through gold to mixed party colours. Hover to stir the strips, hold to blow them aside like a draft, and click to tug the garland. Bass swings it, mids brighten the caustics, treble sparkles the foil. With no picture bound, the tinsel hangs over a papered living-room wall with a fireplace.",
     "category": "generative",
     "tags": [
       "christmas",
@@ -34560,7 +33902,7 @@
     "id": "gen-wave-equation",
     "name": "Fluid Ripples",
     "url": "shaders/gen_wave_equation.wgsl",
-    "description": "Audio-reactive water ripple simulation with wave interference. Bass amplifies wave energy and mouse-driven pulses. Click to drop a dispersive wave packet that chirps as it spreads; hold the pointer to vibrate it like a dipper and radiate continuous ripple trains. Loud bass builds slowly shifting standing-wave modes across the pool. Parameters control intensity, speed, scale, and damping detail.",
+    "description": "Audio-reactive water ripple simulation with wave interference. Bass amplifies wave energy and mouse-driven pulses. Parameters control intensity, speed, scale, and damping detail.",
     "features": [
       "mouse-driven",
       "audio-reactive",
@@ -34618,227 +33960,10 @@
     "category": "generative"
   },
   {
-    "id": "gen-wof-amp-feedback-halos",
-    "name": "WoF Amp Feedback Halos",
-    "url": "shaders/gen-wof-amp-feedback-halos.wgsl",
-    "description": "Weeks on Fire cutaway for cast stills or video: the guitar amp and the stage monitors start to feed back, and the howl hangs around everyone in frame as standing-wave halos. A Sobel pass finds the silhouettes, and rings stand in place around every outline, amber for the bass, magenta for the mids and cyan for the treble, each mode swelling with its band. Every pixel's halo is a spring that rings and leaves an echo when the level jumps. Over each ten-second segment the feedback builds, then surges: the halos push outward and howl, and a click or a heavy bass fires the surge at once. The pointer is the microphone: halos near it get louder, it radiates its own howl rings, holding it locks the howl, and a click fires a ring burst from where you clicked. Edge Gate keeps only strong outlines. Face Radius, off by default, keeps a hand-placed ellipse untouched so a face stays still; while it is on, hold the pointer to park it. With no picture bound, a guitarist plays in warm backlit haze beside an amp stack and a monitor wedge.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "feedback",
-      "halo",
-      "standing-wave",
-      "sobel",
-      "silhouette",
-      "stage",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "requiresRgba32Float": true,
-    "params": [
-      {
-        "id": "feedback",
-        "name": "Feedback",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "hum",
-        "name": "Hum",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "edgeGate",
-        "name": "Edge Gate",
-        "default": 0.35,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
-    "id": "gen-wof-backyard-fog-beams",
-    "name": "WoF Backyard Fog Beams",
-    "url": "shaders/gen-wof-backyard-fog-beams.wgsl",
-    "description": "Weeks on Fire Episode 3 hybrid for cast stills or video: suburban backyard fog rolls across the lawn while three moving-head lasers cut cyan and magenta cones through it. Each beam is raymarched in 2D from its head, and Sobel silhouette edges along the way block it, so the cast throws real shadow wedges into the fog. Curl-advected fog wisps remember the laser scatter and the warm porchlight spill. The pointer aims the key head (hold for a tight pin beam); a click fires a fog-cutting flare and, like the ten-second drop or a bass slam, locks every head onto one point with a synchronized strobe. Bass sweeps the beams and pumps the fog. Face Radius, off by default, keeps a face untouched. With no picture bound, a procedural backyard with a picket fence, a porch light and two figures stands in.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "fog",
-      "laser",
-      "volumetric",
-      "shadow",
-      "sobel",
-      "backyard",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "fogDensity",
-        "name": "Fog Density",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "beamPower",
-        "name": "Beam Power",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "shadowDepth",
-        "name": "Shadow Depth",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
-    "id": "gen-wof-black-cat-laser-chase",
-    "name": "Black Cat Laser Chase",
-    "url": "shaders/gen-wof-black-cat-laser-chase.wgsl",
-    "description": "Weeks on Fire hybrid for the Episode 3 backyard footage with the black cat. A laser-pointer dot darts across the yard in hops and leaves red streaks that persist and fade, kept from frame to frame in the shader's own trail field. Where its light grazes a silhouette edge of the footage the light breaks into a neon caustic scatter, magenta on one edge orientation and cyan on the other, and small bright points inside dark areas flare amber like eyeshine as the dot passes. Each ten-second segment a green laser sweeps down from the porch on the drop and burns a streak into the lawn; a click fires a burst that scatters the dot into falling red and green sparks. Hold the pointer to steer the dot. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard whose black cat follows the dot with its head and widens its pupils as it comes close.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "laser",
-      "cat",
-      "backyard",
-      "neon",
-      "caustics",
-      "trails",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "laser",
-        "name": "Laser",
-        "default": 0.7,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "scatter",
-        "name": "Scatter",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "chase",
-        "name": "Chase",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "id": "gen-wof-black-lace-veil",
     "name": "Black Lace Veil",
     "url": "shaders/gen-wof-black-lace-veil.wgsl",
-    "description": "Weeks on Fire hybrid for cast footage. A sheer black lace veil hangs over the picture from the top of the frame: fine hexagonal tulle, rows of rosettes with eyelet centres and jet beads, scroll vines between them, and a scalloped hem with a corded border and picot loops. It sways and pleats, casts a faint lace shadow on the footage behind it, and its threads catch porch amber on the left and laser cyan on the right; the beads glint with the treble. Each ten-second segment a gust runs down the veil and lifts the hem, and a click sends one at once. Length sets where the hem falls, and holding the pointer brushes the lace aside. Face Radius, default off, cuts the veil away over a hand-placed ellipse with a lace trim around the opening, so a face stays exactly as filmed: while it is on, hold the pointer to park the ellipse. With no picture bound, the veil hangs over a stand-in portrait. Second pass: a cyan laser sheet sweeps behind the veil and rims the filaments it grazes, flaring down the veil on the drop; a click sends a ripple through the silk and a held pointer pulls radial tension creases; on bass hits the sheen and a wash of crimson and cyan stage gel bleed through the lace onto the footage. All of it stays out of the face guard.",
+    "description": "Weeks on Fire hybrid for cast footage. A sheer black lace veil hangs over the picture from the top of the frame: fine hexagonal tulle, rows of rosettes with eyelet centres and jet beads, scroll vines between them, and a scalloped hem with a corded border and picot loops. It sways and pleats, casts a faint lace shadow on the footage behind it, and its threads catch porch amber on the left and laser cyan on the right; the beads glint with the treble. Each ten-second segment a gust runs down the veil and lifts the hem, and a click sends one at once. Length sets where the hem falls, and holding the pointer brushes the lace aside. Face Radius, default off, cuts the veil away over a hand-placed ellipse with a lace trim around the opening, so a face stays exactly as filmed: while it is on, hold the pointer to park the ellipse. With no picture bound, the veil hangs over a stand-in portrait.",
     "category": "generative",
     "tags": [
       "weeks-on-fire",
@@ -34911,7 +34036,7 @@
     "name": "Deadpan Pizza Freeze",
     "category": "generative",
     "url": "shaders/gen-wof-deadpan-pizza-freeze.wgsl",
-    "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it. Second pass: once per segment a neon laser scans down the frame and a thin slit lets the live picture through the freeze; on the hit (segment drop or click) cracks run out from the subject, the shards slide a few texels and a cold snap flash pops with speed lines and a shock ring; with music, neon streaks race across the background and stay off the subject.",
+    "description": "A freeze-frame hold. The picture, or a deadpan delivery guy with a pizza box when nothing is bound, is snapped at the start of each ten-second segment and stays put. A porch light swings, corner ticks orbit, and a hit throws a flash around the held plate. Hold near zero recaptures every frame and lets the plate drift. Face Radius defaults off; hold the pointer to park the ellipse, and the moving light fades inside it.",
     "tags": [
       "freeze",
       "portrait",
@@ -34922,7 +34047,6 @@
     ],
     "features": [
       "mouse-driven",
-      "click-reactive",
       "audio-reactive",
       "temporal",
       "upgraded-rgba"
@@ -34967,156 +34091,10 @@
     ]
   },
   {
-    "id": "gen-wof-laser-chladni-stage",
-    "name": "Laser Chladni Stage",
-    "url": "shaders/gen-wof-laser-chladni-stage.wgsl",
-    "description": "Weeks on Fire hybrid for the musical cutaway stage. Haze hangs over the cast still or video and three laser fans, red from the floor left, green from the floor right and blue from the truss, cut through it. Between them sits an invisible Chladni plate: every beam glows where it crosses the plate's nodal lines, so the figure appears as bright beads strung along the beams and as a faint sheet in the haze, and beams of two fans flare white where they intersect. The figure blends a low, a mid and a high mode weighted by smoothed bass, mids and treble, so it flows with the music instead of flickering. Each ten-second segment the drop jumps the figure up a harmonic, throws the fans wide and flashes the haze; a click does the same at once and aims the truss fan at the click. Hold the pointer to drag the plate. Mode sets the harmonic order and Haze how much of the light the air carries. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in stage with a singer's silhouette.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "laser",
-      "chladni",
-      "stage",
-      "haze",
-      "musical",
-      "cymatics",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "beams",
-        "name": "Beams",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "haze",
-        "name": "Haze",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "mode",
-        "name": "Mode",
-        "default": 0.3,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
-    "id": "gen-wof-neon-rain-porch-puddle",
-    "name": "Neon Rain Porch Puddle",
-    "url": "shaders/gen-wof-neon-rain-porch-puddle.wgsl",
-    "description": "Weeks on Fire hybrid for the Episode 3 wet backyard patio at night. Rain falls on the patio and every drop starts a ring in a real wave equation kept from frame to frame in the shader's own state, so rings spread, cross and reflect off each other. The rings refract the cast footage, and the lower part of the frame becomes a standing puddle that mirrors the upper frame through the same rings. The warm sodium porch lamp and two sweeping lasers, cyan and magenta, reflect in the puddle as long vertical streaks the way lights do on wet pavement, every ripple crest catches them as a glint, and the paving darkens where drops land and slowly dries. Each ten-second segment the neon glare surges on the drop; a click drops a heavy splash and surges it too. Hold the pointer and drag to pull a wake through the puddle. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard with the back of the house, a lit window, the porch lamp, a fence and wet pavers.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "rain",
-      "puddle",
-      "reflection",
-      "neon",
-      "laser",
-      "porchlight",
-      "ripples",
-      "wave-equation",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "rain",
-        "name": "Rain",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "neon",
-        "name": "Neon",
-        "default": 0.7,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "puddle",
-        "name": "Puddle",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
     "id": "gen-wof-porchlight-laser-duel",
     "name": "Porchlight Laser Duel",
     "url": "shaders/gen-wof-porchlight-laser-duel.wgsl",
-    "description": "Weeks on Fire hybrid for cast footage. A warm porch lamp in the upper left and a cyan laser rig on the right fight over the frame. A ragged front splits it: the porch side is relit in tungsten amber with god rays raking through the picture, the yard side turns cyan under a fan of hazy beams that splash against the front, and the seam where they meet crackles white and magenta: where the two lights overlap they interfere in coloured hyperbolic fringes, and sparks spit out of the seam. Dust hangs in the lamp's god rays and moths circle the bulb. Each ten-second segment the porch swells, then the lasers fire a volley that shoves the front back and makes the lamp stutter; a click or a heavy bass fires it at once, and a click aims the volley at the click point, with a parry flare where it lands. Balance sets who holds the frame, and holding the pointer drags the front and turns the fan toward it. Face Radius, default off, keeps a hand-placed ellipse untouched so a face stays still: while it is on, hold the pointer to park the ellipse. With no picture bound, the duel plays over a night backyard with a porch, a fence and a black cat.",
+    "description": "Weeks on Fire hybrid for cast footage. A warm porch lamp in the upper left and a cyan laser rig on the right fight over the frame. A ragged front splits it: the porch side is relit in tungsten amber with god rays raking through the picture, the yard side turns cyan under a fan of hazy beams that splash against the front, and the seam where they meet crackles white and magenta. Each ten-second segment the porch swells, then the lasers fire a volley that shoves the front back and makes the lamp stutter; a click or a heavy bass fires it at once. Balance sets who holds the frame, and holding the pointer drags the front. Face Radius, default off, keeps a hand-placed ellipse untouched so a face stays still: while it is on, hold the pointer to park the ellipse. With no picture bound, the duel plays over a night backyard with a porch, a fence and a black cat.",
     "category": "generative",
     "tags": [
       "weeks-on-fire",
@@ -35188,7 +34166,7 @@
     "id": "gen-wof-serpent-aura-halo",
     "name": "WoF Serpent Aura Halo",
     "url": "shaders/gen-wof-serpent-aura-halo.wgsl",
-    "description": "A halo around the whole figure, not a trace of its edges. The shader finds the cast member as one shape (near depth, or the dark shapes when there is no depth map), grows a distance field outward from it, and lights the space around the body with a soft gold, rose and violet aura whose flame tongues rise off the shoulders. Two scaled serpents, one emerald and one magenta, coil around the entire silhouette on that halo, braiding over and under each other, and a thin backlight rim traces the outline from outside. Over each ten-second segment the coil tightens and the aura swells; on the drop (the segment's own hit, a click, or a bass onset) the heads strike outward and a shell of light bursts off the body. Face Guard, off by default, keeps a hand-placed ellipse untouched; hold the pointer on the face to move it. With no image or video bound, a dancer in a black-lace dress sways on a night porch. Two thin neon threads wrap the halo against the strands' direction, each strand leaves a fading ionized wake, and on the drop corona streamers shoot out of the halo. A click, or a held pointer while Face Guard is off, sends a serpent striking from the body to that point.",
+    "description": "A halo around the whole figure, not a trace of its edges. The shader finds the cast member as one shape (near depth, or the dark shapes when there is no depth map), grows a distance field outward from it, and lights the space around the body with a soft gold, rose and violet aura whose flame tongues rise off the shoulders. Two scaled serpents, one emerald and one magenta, coil around the entire silhouette on that halo, braiding over and under each other, and a thin backlight rim traces the outline from outside. Over each ten-second segment the coil tightens and the aura swells; on the drop (the segment's own hit, a click, or a bass onset) the heads strike outward and a shell of light bursts off the body. Face Guard, off by default, keeps a hand-placed ellipse untouched; hold the pointer on the face to move it. With no image or video bound, a dancer in a black-lace dress sways on a night porch.",
     "tags": [
       "weeks-on-fire",
       "halo",
@@ -35249,7 +34227,7 @@
     "id": "gen-wof-silhouette-laser-cage",
     "name": "WoF Silhouette Laser Cage",
     "url": "shaders/gen-wof-silhouette-laser-cage-seed.wgsl",
-    "description": "A red laser cage stands around the cast. A jump flood finds the distance from every pixel to the edge of each silhouette (near depth, or dark shapes when there is no depth map), and laser rings and spokes follow that outline at a distance. Over each ten-second segment the cage builds, then snaps shut on the drop and flashes white-hot along the outline; a click or a heavy bass hit snaps it at once, and Decay sets how fast it springs open again. Face Radius, default off, keeps the lasers off a face; hold the pointer to move it. With no picture bound, two dancers sway on a warm stage. The three rings pulse with bass, mids and treble. At tight points of the outline (fingertips, feet) the rings split into rainbow diffraction fringes. Holding the pointer pinches the bars near it toward the cast, and the drop throws anamorphic flare streaks off the rings.",
+    "description": "A red laser cage stands around the cast. A jump flood finds the distance from every pixel to the edge of each silhouette (near depth, or dark shapes when there is no depth map), and laser rings and spokes follow that outline at a distance. Over each ten-second segment the cage builds, then snaps shut on the drop and flashes white-hot along the outline; a click or a heavy bass hit snaps it at once, and Decay sets how fast it springs open again. Face Radius, default off, keeps the lasers off a face; hold the pointer to move it. With no picture bound, two dancers sway on a warm stage.",
     "multipass": {
       "graph": {
         "maxPassesPerFrame": 11,
@@ -35348,7 +34326,7 @@
     "id": "gen-wof-stage-haze-fluid",
     "name": "WoF Stage Haze Fluid",
     "url": "shaders/gen-wof-stage-haze-fluid-advect.wgsl",
-    "description": "Stage haze as a real fluid: two floor hazers puff smoke that rolls, rises and swirls (stable fluids: advection, a pressure solve and projection every frame), and a fan of green, cyan and magenta lasers from the truss shows only where it cuts through the haze. Over each ten-second segment the beams build, then on the drop they fan wide and flare while a blast throws the haze outward; a click blasts from where you click, and a heavy bass hit from the centre. Decay sets how long the blast lasts. Face Radius, default off, keeps haze and beams off a face; hold the pointer to move it. With no picture bound, the haze fills a dark stage under a lighting truss. Vorticity confinement keeps the haze curling, and the curling wisps scatter the beams harder. A click also fires a jet that rolls up into a smoke ring. With footage bound, the haze slides around near or very dark shapes and lights a rim where it piles against them. On the drop the hazers surge and their nozzles flare.",
+    "description": "Stage haze as a real fluid: two floor hazers puff smoke that rolls, rises and swirls (stable fluids: advection, a pressure solve and projection every frame), and a fan of green, cyan and magenta lasers from the truss shows only where it cuts through the haze. Over each ten-second segment the beams build, then on the drop they fan wide and flare while a blast throws the haze outward; a click blasts from where you click, and a heavy bass hit from the centre. Decay sets how long the blast lasts. Face Radius, default off, keeps haze and beams off a face; hold the pointer to move it. With no picture bound, the haze fills a dark stage under a lighting truss.",
     "multipass": {
       "graph": {
         "maxPassesPerFrame": 14,
@@ -35445,151 +34423,6 @@
       }
     ],
     "category": "generative"
-  },
-  {
-    "id": "gen-wof-suburban-fence-laser-web",
-    "name": "Suburban Fence Laser Web",
-    "url": "shaders/gen-wof-suburban-fence-laser-web.wgsl",
-    "description": "Weeks on Fire hybrid for the Episode 3 backyard at night, with the fence as the silhouette. Three emitters fire fans of thin lasers through the haze: cyan from the left, magenta from the right, and a node over the yard that fires both and that the pointer steers. The beams waver like a cheap party laser on a cold night. Where a beam crosses an edge in the footage (fence pickets, roofline, people) it burns in, and the burn persists in the shader's own state and fades slowly through a green phosphor afterglow, so the outline of the yard is gradually drawn in laser light. Each ten-second segment the web snaps taut on the drop: every beam straightens, thickens and goes white-hot, and every crossing overloads into a flare. A click fires a cross-web pulse: new strands string from the click to every emitter and light runs out along them. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in suburb with a roofline, chimney, picket fence and lawn.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "laser",
-      "fence",
-      "backyard",
-      "neon",
-      "phosphor",
-      "burn-in",
-      "edges",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "web",
-        "name": "Web",
-        "default": 0.7,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "burn",
-        "name": "Burn",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "emitter",
-        "name": "Emitter",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
-  },
-  {
-    "id": "gen-wof-vhs-laser-burnin",
-    "name": "WoF VHS Laser Burn-In",
-    "url": "shaders/gen-wof-vhs-laser-burnin.wgsl",
-    "description": "Weeks on Fire musical cutaway on a worn CRT and VHS tape: cyan and magenta stage lasers and porchlight highlights scorch persistent phosphor afterimages that cool from white-hot through their gun colour to a dim green ghost. Chroma bleeds and lags behind sharp luma, and a tracking-head flutter band rolls through on snare and treble peaks while the subject stays legible. The drop sends an overload burn sweep down the tube. Hold the pointer to drag a live laser-burn wand across the phosphor; click for a horizontal sync snap. Face Radius, off by default, keeps a face untouched. With no picture bound, a singer silhouette under a porch bulb stands in.",
-    "category": "generative",
-    "tags": [
-      "weeks-on-fire",
-      "hybrid",
-      "vhs",
-      "crt",
-      "phosphor",
-      "burn-in",
-      "laser",
-      "chroma",
-      "audio"
-    ],
-    "features": [
-      "audio-reactive",
-      "mouse-driven",
-      "click-reactive",
-      "held-drag",
-      "temporal",
-      "semantic-alpha",
-      "generated-depth",
-      "upgraded-rgba"
-    ],
-    "workgroup_size": [
-      16,
-      16,
-      1
-    ],
-    "supportsDepth": true,
-    "params": [
-      {
-        "id": "burnPersistence",
-        "name": "Burn Persistence",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x"
-      },
-      {
-        "id": "laserPower",
-        "name": "Laser Power",
-        "default": 0.55,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y"
-      },
-      {
-        "id": "tapeWear",
-        "name": "Tape Wear",
-        "default": 0.45,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z"
-      },
-      {
-        "id": "faceRadius",
-        "name": "Face Radius",
-        "default": 0,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w"
-      }
-    ]
   },
   {
     "name": "Worley Cellular Noise",

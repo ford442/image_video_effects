@@ -3,6 +3,10 @@
 //
 //  Category: generative
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-21
+//  Ideas: gold-leaf facet glints on the treble; chak-pur rasp of loose
+//         grains from the held stylus (bass rasps harder); a click taps
+//         the board and a ring leaves every folded image of the tap
 //
 //  A sand mandala is poured grain by grain into dataTextureA, held, then a
 //  brush sweeps the circle and the store goes empty for the next pouring.
@@ -13,6 +17,7 @@
 //  A packing (pre-ACES): rgb sand colour, a coverage. The sweep reads that
 //  store. Display is tone-mapped only on writeTexture.
 //  The pour clock is time / 14s plus a bounded slider offset.
+//  The rasp grains go into the same store. Glints and tap rings are display only.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -56,6 +61,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let palette = u.zoom_params.w;
 
   let bass = plasmaBuffer[0].x;
+  let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
 
   var srcSum = 0.0;
   for (var i = 0; i < 5; i++) {
@@ -118,16 +124,75 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     hue = mix(hue, vec3<f32>(0.92, 0.58, 0.2), palette);
   }
 
+  // Chak-pur rasp: while the stylus is held, fine loose grains leave it and land
+  // between the lattice grains of every folded sector, thinner further out.
+  // The gate re-rolls, but a grain that lands stays in the store until the sweep.
+  let fpix = vec2<f32>(cos(fang), sin(fang)) * r;
+  let dustCell = floor(fpix * 110.0);
+  let dh = hash21(dustCell + vec2<f32>(3.7, 9.1));
+  let dustPos = (dustCell + 0.5 + (vec2<f32>(hash21(dustCell + 1.3), hash21(dustCell + 7.9)) - 0.5) * 0.5) / 110.0;
+  let dustDot = smoothstep(0.004, 0.0015, length(fpix - dustPos));
+  let raspRate = (0.05 + 0.14 * clamp(bass, 0.0, 1.0)) * exp(-r * 4.0);
+  let raspGate = step(hash21(dustCell + floor(t * 20.0) * vec2<f32>(1.7, 2.3)), raspRate);
+  let rasp = select(0.0, dustDot * raspGate * step(0.4, dh), down && !sweeping);
+  var dustHue = sandHue(floor(r * 16.0), dh);
+  if (hasSource) {
+    let dsrc = textureSampleLevel(readTexture, u_sampler, clamp(suv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+    dustHue = mix(dustHue, dsrc, palette);
+  } else {
+    dustHue = mix(dustHue, vec3<f32>(0.92, 0.58, 0.2), palette);
+  }
+
   if (cleared || r > 0.62) {
     dep = vec4<f32>(0.0);
   } else if (hit > 0.2 && buildAmt > 0.0) {
     let add = 0.18 * hit;
     dep = vec4<f32>(mix(prev.rgb, hue, clamp(add + (1.0 - prev.a) * 0.5, 0.0, 1.0)), min(prev.a + add, 1.0));
+  } else if (rasp > 0.2) {
+    let add = 0.3 * rasp;
+    dep = vec4<f32>(mix(prev.rgb, dustHue, clamp(add + (1.0 - prev.a) * 0.5, 0.0, 1.0)), min(prev.a + add, 1.0));
+  }
+
+  // Tap ripple: a click taps the board. The tap is folded like the grains, so a
+  // ring leaves every mirrored image of it. Last three clicks only.
+  var tap = 0.0;
+  let nRip = min(u32(u.config.y), 50u);
+  for (var k = 0u; k < min(nRip, 3u); k++) {
+    let rp = u.ripples[nRip - 1u - k];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 2.5) { continue; }
+    let cp = (vec2<f32>(rp.x, 1.0 - rp.y) - center) * vec2<f32>(aspect, 1.0);
+    let cr = length(cp);
+    var cf = 0.0;
+    if (cr > 1e-4) { cf = abs(fract(atan2(cp.y, cp.x) / sector + 0.5) - 0.5) * sector; }
+    let cd = length(fpix - vec2<f32>(cos(cf), sin(cf)) * cr);
+    let reach = age * 0.28;
+    let x1 = (cd - reach) / 0.018;
+    let x2 = (cd - reach * 0.6) / 0.014;
+    tap = max(tap, (exp(-x1 * x1) + 0.5 * exp(-x2 * x2)) * exp(-age * 1.3) * smoothstep(0.0, 0.06, age));
+  }
+  // Under a ring the grains hop outward: the display reads the store a little inward.
+  var shown = dep;
+  if (tap > 0.002 && r > 1e-4) {
+    let hop = vec2<i32>(round(p / r * tap * 3.0 * dimsF.y / 360.0));
+    let hc = clamp(coord - hop, vec2<i32>(0), dimsI - vec2<i32>(1));
+    shown = mix(dep, textureLoad(dataTextureC, hc, 0), clamp(tap * 1.5, 0.0, 1.0));
   }
 
   var cloth = mix(vec3<f32>(0.05, 0.035, 0.06), vec3<f32>(0.09, 0.05, 0.045), smoothstep(0.0, 0.7, r));
   cloth *= 0.92 + 0.08 * sin(p.x * 140.0) * sin(p.y * 130.0);
-  var col = mix(cloth, dep.rgb, clamp(dep.a, 0.0, 1.0));
+  var col = mix(cloth, shown.rgb, clamp(shown.a, 0.0, 1.0));
+  col += vec3<f32>(1.0, 0.85, 0.6) * tap * (0.18 + 0.9 * shown.a);
+
+  // Gold-leaf glints: each grain has small facets, and a facet flashes when the
+  // slowly turning candle direction lines up with it. Treble sets how many do.
+  let facetCell = floor(p * 220.0);
+  let fh = hash21(facetCell + vec2<f32>(11.3, 5.9));
+  let align = pow(max(cos(fh * 6.2831853 - t * 0.35 + r * 9.0), 0.0), 24.0);
+  let gilt = clamp((shown.r - shown.b) * 1.6, 0.0, 1.0);
+  let leafCol = mix(vec3<f32>(0.95, 0.97, 1.0), vec3<f32>(1.6, 1.15, 0.4), gilt);
+  let facetOn = step(1.0 - 0.6 * treble, hash21(facetCell + vec2<f32>(2.2, 8.4)));
+  col += leafCol * align * facetOn * clamp(shown.a, 0.0, 1.0) * treble * 2.2;
 
   let front = abs(rel - sweepT);
   let brush = select(0.0, exp(-front * front * 900.0), sweeping);

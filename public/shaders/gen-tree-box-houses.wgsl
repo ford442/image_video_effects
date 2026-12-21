@@ -4,11 +4,15 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-21
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day, bridge idea)
 //  Ideas: a wall of wooden shadow boxes seen in true perspective; a tree
 //         and a little lit house in every box, some up in the branches;
 //         one slider walks the seasons from blossom to snow; string
 //         lights on the frames; a click lights a house up
+//         second pass: hearth flare (mids, click) rims the foliage that
+//         faces the window; the held pointer winds the drifting motes
+//         into an eddy; a click passes a lantern pulse to nearby boxes
 //  A packing: display RGBA (not read back)
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -32,6 +36,9 @@
 //  on a box lights its house up, puffs the chimney and shakes the tree.
 //  Audio: bass sways the trees, mids flicker the hearths, treble
 //  twinkles the fairy lights. Every audio term is a bounded offset.
+//  Holding the pointer stirs the snow, petals, leaves or fireflies of the
+//  box under it. A click also warms the neighbouring boxes, each a moment
+//  later and dimmer, without shaking them.
 //
 //  Screen space below is `scr` (y = 0 at the top). This is a pure
 //  generator, so storage row 0 is shown at the bottom and `scr` flips
@@ -258,6 +265,21 @@ fn diorama(q: vec2<f32>, ox: f32, oy: f32, hb: f32, season: f32, lights: f32,
   let hearth = 0.85 + 0.15 * sin(t * 6.0 + hb * 20.0) * (0.4 + 0.6 * mids);
   let lit = lights * hearth + flash * 1.5;
   let hl = house(q, hbse, hs, tbHash(vec2<f32>(hb, 9.9)), lit, snow, night, t, flash, px);
+  // Hearth spill: when the hearth flares, the canopy and trunk take a warm rim
+  // on the side that faces the lower window, fading with distance from it.
+  let flare = lights * mids * (0.6 + 0.4 * sin(t * 6.0 + hb * 20.0)) + flash * 0.8;
+  let winP = hbse + vec2<f32>(-0.18, 0.3) * hs;
+  let toWin = winP - qs;
+  let wdist = length(toWin);
+  // Rim: the outer few leaves of the canopy, on the side turned to the window.
+  // A house up in the branches lights the leaves around it from inside instead.
+  let rim = clamp(1.0 + canopy / (0.045 * H), 0.0, 1.0) * cv;
+  let outward = normalize(qs - cc + vec2<f32>(1e-4, 0.0));
+  let turned = select(clamp(0.2 + 0.8 * dot(outward, toWin / max(wdist, 1e-4)), 0.0, 1.0), 0.7, inTree);
+  let reach = exp(-wdist * wdist / (0.12 * H * H));
+  let trunkLit = cover(trunk, px) * (1.0 - cv) * clamp(0.5 + 0.5 * sign(toWin.x) * (qs.x - tx) / tw, 0.0, 1.0);
+  let foliage = (0.12 * cv + rim * turned) * leafTex + 0.35 * trunkLit;
+  L.glow += vec3<f32>(1.0, 0.6, 0.25) * flare * reach * foliage * 0.8 * (1.0 - hl.cov);
   L = over(L, hl.col, hl.cov);
   L.glow += hl.glow;
   return L;
@@ -360,6 +382,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Clicks: a click on this box lights the house and shakes the tree.
   var flash = 0.0;
+  var lantern = 0.0;
   let nRip = min(u32(u.config.y), 50u);
   for (var i = 0u; i < nRip; i++) {
     let r = u.ripples[i];
@@ -371,10 +394,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       continue;
     }
     let rp = vec2<f32>(r.x * aspect, 1.0 - r.y);
+    let hops = abs(floor(rp / cell) - ci);
     if (all(floor(rp / cell) == ci)) {
       flash = max(flash, exp(-age * 1.2) * smoothstep(0.0, 0.05, age));
     }
+    // Lantern pulse: the boxes around the clicked one answer in turn,
+    // each a quarter second later and dimmer, out to three boxes away.
+    let far = hops.x + hops.y;
+    if (far >= 1.0 && far <= 3.0) {
+      let late = age - 0.25 * far;
+      lantern = max(lantern, exp(-max(late, 0.0) * 1.5) * smoothstep(0.0, 0.12, late) * pow(0.6, far));
+    }
   }
+  let lightsIn = lights + lantern * 1.6;
 
   var col: vec3<f32>;
   var glow = vec3<f32>(0.0);
@@ -401,6 +433,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col = mix(wood, vec3<f32>(0.04), wire * 0.8);
     col = mix(col, bulbC * 0.2, bulb);
     glow += bulbC * (bulb * 2.2 + exp(-dot(bo, bo) * 900.0) * 0.12) * blink * lights;
+    // Lantern pulse on the frame: the string bulbs lift and the wood warms.
+    glow += bulbC * (bulb * 2.5 + exp(-dot(bo, bo) * 500.0) * 0.35) * lantern;
+    glow += vec3<f32>(1.0, 0.6, 0.25) * lantern * 0.35 * (0.5 + grain) * smoothstep(0.06, 0.0, inner);
     depth = 0.9;
   } else {
     // ── Look into the box from the pointer: a ray from an eye in front of
@@ -444,19 +479,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let zd = D * 0.6;
     let q = L0 + d * zd;
     if (zd < zHit + 1e-4 && abs(q.x) < ox && abs(q.y) < oy) {
-      let dio = diorama(q, ox, oy, hb, season, lights, t, bass, mids, treble, flash, px * 1.2);
+      let dio = diorama(q, ox, oy, hb, season, lightsIn, t, bass, mids, treble, flash, px * 1.2);
       col = mix(col, dio.col, dio.cov);
       glow += dio.glow;
       // Window light spills onto the walls and floor nearby.
       col += vec3<f32>(1.0, 0.6, 0.25) * lights * 0.05 * fall;
+      col += vec3<f32>(1.0, 0.6, 0.25) * lantern * 0.14 * fall;
     }
     // Petals, fireflies, leaves or snow drifting near the front.
     let zp = D * 0.25;
     let qp = L0 + d * zp;
-    let dr = drifters(qp, hb, season, t);
+    // Stirred motes: the held pointer winds the motes of this box round itself.
+    // `eye` is the pointer in this box's units; the twist dies off away from it.
+    let held = step(0.5, u.zoom_config.w) * step(abs(eye.x), hx) * step(abs(eye.y), hy);
+    let sv = qp - eye;
+    let stir = held * exp(-dot(sv, sv) / 0.09);
+    let sa = stir * (2.4 + 0.9 * sin(t * 1.7 + hb * TAU));
+    let qStir = select(qp, eye + vec2<f32>(sv.x * cos(sa) - sv.y * sin(sa), sv.x * sin(sa) + sv.y * cos(sa)), held > 0.5);
+    let dr = drifters(qStir, hb, season, t);
     let firefly = smoothstep(0.15, 0.3, season) * (1.0 - smoothstep(0.45, 0.6, season));
     col = mix(col, dr.rgb * (0.5 + 0.2 * snow), clamp(dr.a, 0.0, 1.0) * 0.9);
     glow += dr.rgb * firefly * 1.2;
+    glow += dr.rgb * vec3<f32>(1.0, 0.75, 0.45) * stir * 1.6 * (0.4 + lights);
     depth = clamp(0.8 - 0.5 * (zHit / 1.1), 0.0, 1.0);
   }
 
