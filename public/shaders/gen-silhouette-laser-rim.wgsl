@@ -3,6 +3,10 @@
 //
 //  Category: generative
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-21
+//  Ideas: counter-sweeping cyan / magenta rim chase on mids and treble;
+//         held-pointer key-light rim flare; click spark ring off the edges
+//  A packing: state in texel (0,0) only, zero elsewhere
 //
 //  Hybrid. Cyan rims the Sobel edges of a portrait or, with no picture bound,
 //  a porch, a fence, and a cat. Three neon beams crawl across the frame and
@@ -17,6 +21,13 @@
 //  Inside the ellipse the lasers fade out and the picture stays still.
 //  Clicks use dropFromClicks. The 10 s charge uses segmentPhase, so a click
 //  does not also restart the segment. Drawing space has y = 1 at the top.
+//
+//  Second pass. Mids and treble run two chase pulses along the rim in
+//  opposite diagonals, cyan against magenta, white where they meet; bass
+//  nudges their phase. The held pointer is a key light: edges near it and
+//  facing it flare, with a short streak. A click sends a thin ring out from
+//  where it landed, striking warm sparks wherever it crosses an edge. All
+//  three go through the face guard and are zero in silence with no pointer.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -24,6 +35,16 @@
 
 fn luma(c: vec3<f32>) -> f32 {
   return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+fn hash21(p: vec2<f32>) -> f32 {
+  let q = fract(p * vec2<f32>(0.1031, 0.11369));
+  return fract(q.x * (q.y + 33.33) + q.y * (q.x + 33.33));
+}
+
+fn chasePulse(f: f32) -> f32 {
+  let x = (f - 0.5) / 0.09;
+  return exp(-x * x);
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -73,6 +94,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let faceRadius = u.zoom_params.w;
 
   let bass = plasmaBuffer[0].x;
+  let mids = plasmaBuffer[0].y;
+  let treble = plasmaBuffer[0].z;
+  let aspect = dimsF.x / max(dimsF.y, 1.0);
   let mouse = u.zoom_config.yz;
   let down = u.zoom_config.w > 0.5;
 
@@ -150,7 +174,51 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     beams += vec3<f32>(0.55, 1.5, 1.9) * ray * burst * beamAmt * 1.4;
   }
 
-  var col = base + (rim + spill + beams) * guard;
+  let edgeM = smoothstep(0.04, 0.28, edge);
+
+  // Rim chase: two pulses run the edges in opposite diagonals on a fixed
+  // clock. Mids / treble set the level, bass nudges the phase.
+  var chase = vec3<f32>(0.0);
+  let chaseAmt = rimAmt * smoothstep(0.05, 0.45, max(mids, treble));
+  if (chaseAmt > 0.0) {
+    let kick = 0.18 * bass;
+    let pa = chasePulse(fract((up.x + up.y) * 2.5 - t * 0.22 - kick));
+    let pb = chasePulse(fract((up.x - up.y) * 2.5 + t * 0.22 + kick + 0.5));
+    chase = (vec3<f32>(0.5, 1.5, 1.7) * pa + vec3<f32>(1.6, 0.22, 1.25) * pb
+      + vec3<f32>(1.6) * pa * pb) * edgeM * chaseAmt;
+  }
+
+  // Key light: the held pointer flares the edges near it and facing it.
+  var flare = vec3<f32>(0.0);
+  if (down) {
+    let toM = (mouse - guardUv) * vec2<f32>(aspect, 1.0);
+    let dm = length(toM);
+    let grad = vec2<f32>(lR - lL, select(lD - lU, lU - lD, hasSource));
+    let gl = length(grad);
+    var facing = 0.5;
+    if (gl > 1e-4 && dm > 1e-4) { facing = 0.5 + 0.5 * dot(grad / gl, toM / dm); }
+    let hot = exp(-dm * dm / 0.035);
+    let streak = exp(-toM.y * toM.y / 0.00005) * exp(-abs(toM.x) * 7.0);
+    flare = (vec3<f32>(1.5, 1.6, 1.7) * edgeM * hot * (0.25 + 0.75 * facing) * 1.6
+      + vec3<f32>(0.35, 1.1, 1.3) * streak * 0.4) * rimAmt;
+  }
+
+  // Spark ring: each of the last four clicks sends a ring out from where it
+  // landed. Sparks sit in fixed cells, so they fade with age and never re-roll.
+  var sparks = vec3<f32>(0.0);
+  let nRip = min(u32(u.config.y), 50u);
+  for (var k = 0u; k < min(nRip, 4u); k++) {
+    let rp = u.ripples[nRip - 1u - k];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 1.6) { continue; }
+    let rc = length((guardUv - rp.xy) * vec2<f32>(aspect, 1.0));
+    let rq = (rc - age * 0.55) / 0.02;
+    let cell = floor(guardUv * vec2<f32>(aspect, 1.0) * 140.0) + vec2<f32>(f32(k) * 17.0, 0.0);
+    let grit = step(0.72, hash21(cell));
+    sparks += vec3<f32>(1.7, 1.25, 0.6) * exp(-rq * rq) * exp(-age * 2.2) * (edgeM * (0.5 + 2.0 * grit) + 0.06);
+  }
+
+  var col = base + (rim + spill + beams + chase + flare + sparks) * guard;
   if (faceR > 0.004) {
     let ed = length((guardUv - faceC) / vec2<f32>(faceR, faceR * 1.3));
     let ring = smoothstep(0.08, 0.0, abs(ed - 1.0));

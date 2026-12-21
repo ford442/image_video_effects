@@ -29436,6 +29436,42 @@
           "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
         }
       ]
+    },
+    "gen-solar-prominence-loops": {
+      "hash": "51d810eab96a1a3f",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:38:09.775Z",
+          "hash": "51d810eab96a1a3f",
+          "commit": "f287a09",
+          "note": "2026-12-21 re-upgrade batch 3 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-3"
+        }
+      ]
+    },
+    "gen-silhouette-laser-rim": {
+      "hash": "3ac69d605d9d7069",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:38:09.775Z",
+          "hash": "3ac69d605d9d7069",
+          "commit": "f287a09",
+          "note": "2026-12-21 re-upgrade batch 3 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-3"
+        }
+      ]
+    },
+    "gen-oil-slick-lake-dancers": {
+      "hash": "f80dcd4f89f08a69",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:38:09.775Z",
+          "hash": "f80dcd4f89f08a69",
+          "commit": "f287a09",
+          "note": "2026-12-21 re-upgrade batch 3 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-3"
+        }
+      ]
     }
   }
 }

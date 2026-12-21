@@ -3,12 +3,23 @@
 //
 //  Category: generative
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-21
+//  Ideas: two-ribbon flare surge at the arch feet; held-pointer magnetic pole
+//         (apex lean + field fan); click X-point sheet with plasmoid ring
+//  A packing: state in texel (0,0) only, zero elsewhere
 //
 //  A limb in H-alpha. Magnetic loops lift off the upper limb and fall back.
 //  The Snap slider sharpens that fall. A bass onset, or a click via
 //  dropFromClicks, is a reconnection: the arches collapse and a white knot
 //  flares at each apex.
 //  Spicules prickle the limb. Dragging the pointer lifts the nearest arch.
+//
+//  Second pass. Each collapse, and the bass level, lights a pair of flare
+//  ribbons on the limb at the feet of every arch; they drift apart as the
+//  envelope decays. The held pointer is a magnetic pole: apexes lean toward
+//  it and a fan of field lines shows around it. A click leaves an X-shaped
+//  current sheet where it landed and throws a plasmoid ring outward.
+//  All three are zero in silence with the button up and no click.
 //
 //  State in dataTextureA (0,0), read back from dataTextureC:
 //    x previous bass, y hit time, z 1 once initialised, w unused.
@@ -108,6 +119,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let thick = mix(0.0035, 0.009, heat) * (1.0 + mids * 0.35);
   let wigAmp = 0.01 + treble * 0.012;
 
+  // Angle of this pixel around the sun, measured from straight up (the same
+  // convention as the foot angles). Only read next to the limb, so the cut at
+  // the bottom of the disk and the centre are never used.
+  let sunV = p - sunC;
+  let limbAng = atan2(sunV.x, max(sunV.y, -sunR * 0.2));
+  let ribbonDrive = max(env, 0.6 * smoothstep(0.12, 0.6, bass));
+
   for (var i = 0; i < 8; i++) {
     if (i < nLoops) {
       let fi = f32(i);
@@ -128,8 +146,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let pull = select(0.0, exp(-abs(mid.x - mp.x) * 5.0) * 0.22, down);
       let hTall = hEnv * maxH + pull;
       let h = hTall * (1.0 - env * 0.92 * hEnv);
-      let apexHot = mid + nrm * hTall;
-      let apex = mid + nrm * h;
+      // Magnetic pole: a held pointer drags each apex sideways toward itself.
+      let tng = vec2<f32>(nrm.y, -nrm.x);
+      var lean = 0.0;
+      if (down) {
+        let toPole = mp - mid;
+        lean = clamp(dot(toPole, tng), -0.2, 0.2) * exp(-length(toPole) * 3.0) * 0.6 * hEnv;
+      }
+      let apexHot = mid + nrm * hTall + tng * lean;
+      let apex = mid + nrm * h + tng * lean;
       let wob = t * 0.6 + fi * 2.0;
       var md = 1e3;
       var prevPt = footL;
@@ -138,8 +163,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let omt = 1.0 - su;
         var bp = footL * (omt * omt) + apex * (2.0 * omt * su) + footR * (su * su);
         let wig = sin(su * 8.0 + wob) * wigAmp * hEnv;
-        let tangent = vec2<f32>(nrm.y, -nrm.x);
-        bp = bp + tangent * wig;
+        bp = bp + tng * wig;
         md = min(md, distSeg(p, prevPt, bp));
         prevPt = bp;
       }
@@ -152,6 +176,53 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let knot = length(p - apexHot);
       let flash = env * hEnv * exp(-knot * knot / 0.0009);
       col += vec3<f32>(1.8, 1.55, 1.2) * flash;
+
+      // Two-ribbon flare: the feet of a reconnecting arch light up on the
+      // surface, and the pair separates along the limb as the envelope decays.
+      if (ribbonDrive > 0.001 && abs(dSun - sunR) < 0.06) {
+        let sep = 0.02 + 0.1 * (1.0 - env);
+        let qr = (dSun - (sunR - 0.005)) / 0.011;
+        let aL = (limbAng - (ang - span - sep)) / 0.05;
+        let aR = (limbAng - (ang + span + sep)) / 0.05;
+        let grainR = 0.7 + 0.3 * sin(limbAng * 90.0 + fi * 2.3);
+        let ribbon = (exp(-aL * aL) + exp(-aR * aR)) * exp(-qr * qr) * grainR;
+        col += vec3<f32>(1.9, 1.15, 0.85) * ribbon * ribbonDrive * hEnv;
+      }
+    }
+  }
+
+  // Field fan around the held pole: sheared radial lines and a small core.
+  if (down) {
+    let dp = p - mp;
+    let rp = length(dp);
+    if (rp > 1e-4) {
+      let ap = atan2(dp.y, dp.x);
+      let lines = smoothstep(0.9, 1.0, abs(sin(ap * 7.0 + rp * 16.0)));
+      let fan = lines * exp(-rp * 9.0) * smoothstep(0.012, 0.05, rp);
+      col += vec3<f32>(0.9, 0.16, 0.07) * fan * (0.45 + 0.1 * sin(t * 2.0));
+    }
+    col += vec3<f32>(1.5, 0.85, 0.5) * exp(-rp * rp / 0.0004) * 0.6;
+  }
+
+  // Click X-point: where the field broke. A short current sheet in an X and
+  // a plasmoid ring thrown outward. Last three clicks only.
+  let nRip = min(u32(u.config.y), 50u);
+  for (var k = 0u; k < min(nRip, 3u); k++) {
+    let rp4 = u.ripples[nRip - 1u - k];
+    let age = t - rp4.z;
+    if (rp4.z <= 0.0 || age < 0.0 || age > 1.4) { continue; }
+    let cp = (vec2<f32>(rp4.x, 1.0 - rp4.y) - vec2<f32>(0.5)) * vec2<f32>(aspect, 1.0);
+    let dc = p - cp;
+    let rc = length(dc);
+    let dA = (dc.x - dc.y) * 0.7071;
+    let dB = (dc.x + dc.y) * 0.7071;
+    let reach = 0.05 + 0.1 * age;
+    let sheet = (exp(-dA * dA / 0.00003) + exp(-dB * dB / 0.00003)) * exp(-rc * rc / (reach * reach)) * exp(-age * 4.5);
+    col += vec3<f32>(1.9, 1.7, 1.4) * sheet;
+    if (rc > 1e-4) {
+      let rq = (rc - age * 0.32) / 0.007;
+      let blobs = 0.55 + 0.45 * sin(atan2(dc.y, dc.x) * 5.0 + f32(k) * 1.3);
+      col += vec3<f32>(1.4, 0.35, 0.15) * exp(-rq * rq) * blobs * exp(-age * 2.6);
     }
   }
 
