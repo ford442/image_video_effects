@@ -4,11 +4,17 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-21
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day, bridge idea)
 //  Ideas: thin-film rainbow oil slick on a dusk lake; a line of dancing
 //         lady silhouettes on the far bank; their broken reflections in
 //         the slick; bass rolls the film colours, mids drive the dance
-//  A packing: display RGBA (not read back)
+//  Ideas (2026-12-21): mids rotate the film's interference phase and treble
+//         adds capillary micro-bands; a Kelvin wake behind the dragged
+//         pointer; a concentric oil sheen front from each click
+//  A packing: display RGBA, except texel (0,0) = pointer state for the
+//         wake: x pointer x + 2 (the + 2 marks it initialised), y pointer y,
+//         zw smoothed pointer velocity on the lake plane
 // ═══════════════════════════════════════════════════════════════════
 //
 //  A dusk lake. The water is covered in drifting patches of oil, and
@@ -25,10 +31,15 @@
 //                 overhead and twirling skirts at 1
 //    p4 Waves     swell on the lake, which breaks up the reflections
 //
-//  Pointer: holding swirls the oil around the pointer. A click drops a
-//  stone: rings spread through the slick and shake the reflections.
+//  Pointer: holding swirls the oil around the pointer, and dragging it
+//  across the water leaves a V-shaped wake that tilts the reflections and
+//  pulls the film colours along. A click drops a stone: rings spread
+//  through the slick and shake the reflections, and the oil answers with
+//  a faster sheen front that leaves fresh colour orders behind it.
 //  Audio: bass rolls the film colours and lifts the swell, mids push
-//  the dancers' steps, treble twinkles the stars and glints the water.
+//  the dancers' steps and turn the film's colours toward their
+//  complements, treble twinkles the stars, glints the water and raises
+//  fine capillary bands on the film.
 //  Every audio term is a bounded offset on a fixed clock.
 //
 //  Screen space below is `scr` (y = 0 at the top). This is a pure
@@ -82,10 +93,11 @@ fn osAces(x: vec3<f32>) -> vec3<f32> {
 
 // Thin-film interference: a film of `thick` nanometres seen at cos(angle) `ct`.
 // Two-beam approximation, one cosine per wavelength (R, G, B).
-fn thinFilm(thick: f32, ct: f32) -> vec3<f32> {
+// `phase` turns the half-wave term: 0 is the plain film.
+fn thinFilm(thick: f32, ct: f32, phase: f32) -> vec3<f32> {
   let opd = 2.0 * 1.45 * thick * ct;
   let lambda = vec3<f32>(650.0, 532.0, 450.0);
-  return 0.5 + 0.5 * cos(TAU * opd / lambda + vec3<f32>(3.14159));
+  return 0.5 + 0.5 * cos(TAU * opd / lambda + vec3<f32>(3.14159 + phase));
 }
 
 fn sdCapsule(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
@@ -265,6 +277,50 @@ fn stoneRings(w: vec2<f32>, t: f32, aspect: f32, camH: f32) -> f32 {
   return rings;
 }
 
+// Lake-plane point under a screen-space point below the horizon.
+fn lakePoint(sp: vec2<f32>, aspect: f32, camH: f32) -> vec2<f32> {
+  let z = camH / max(sp.y - HORIZON, 1e-3);
+  return vec2<f32>((sp.x * aspect - aspect * 0.5) * z, z);
+}
+
+// Kelvin wake behind a pointer at `mw` moving with `vel` on the lake plane:
+// two crest arms at the classic narrow angle, and transverse waves between.
+fn pointerWake(w: vec2<f32>, mw: vec2<f32>, vel: vec2<f32>, amt: f32, t: f32) -> f32 {
+  if (amt <= 0.0) {
+    return 0.0;
+  }
+  let dir = vel / max(length(vel), 1e-5);
+  let rel = w - mw;
+  let along = -dot(rel, dir);
+  let across = abs(dot(rel, vec2<f32>(-dir.y, dir.x)));
+  let behind = smoothstep(0.0, 0.05, along);
+  let la = max(along, 0.0);
+  let armX = (across - 0.35 * la) / (0.02 + 0.06 * la);
+  let arms = exp(-armX * armX) * sin(la * 38.0 - t * 5.0);
+  let inner = smoothstep(0.35 * la, 0.1 * la, across) * 0.35 * cos(la * 24.0 - t * 4.0);
+  return 0.025 * amt * (arms + inner) * exp(-la * 1.6) * behind;
+}
+
+// Oil sheen from each click: a front that outruns the water rings.
+// x = film pushed up behind the front, y = the bright line at the front.
+fn sheenWave(w: vec2<f32>, t: f32, aspect: f32, camH: f32) -> vec2<f32> {
+  var s = vec2<f32>(0.0);
+  let nRip = min(u32(u.config.y), 50u);
+  for (var i = 0u; i < nRip; i++) {
+    let r = u.ripples[i];
+    let age = t - r.z;
+    if (r.z <= 0.0 || age < 0.0 || age > 4.0 || r.y - HORIZON <= 0.002) {
+      continue;
+    }
+    let x = age * 0.75 - length(w - lakePoint(r.xy, aspect, camH));
+    let lineX = x / 0.025;
+    s += vec2<f32>(
+      smoothstep(-0.02, 0.02, x) * exp(-max(x, 0.0) * 3.5) * exp(-age * 0.7),
+      exp(-lineX * lineX) * exp(-age));
+  }
+  return s;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -288,6 +344,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mouse = u.zoom_config.yz;
   let down = u.zoom_config.w > 0.5;
 
+  // Pointer state for the wake, kept in texel (0,0). Velocity is measured
+  // on the lake plane while the button is down, and decays after release.
+  let camH = 0.12;
+  let stw = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let seeded = stw.x > 1.5 && stw.x < 3.5;
+  let prevM = vec2<f32>(stw.x - 2.0, stw.y);
+  let mw = lakePoint(mouse, aspect, camH);
+  var vel = vec2<f32>(0.0);
+  if (seeded) {
+    vel = stw.zw * 0.92;
+    if (down && mouse.y > HORIZON + 0.01 && prevM.y > HORIZON + 0.01) {
+      var dW = mw - lakePoint(prevM, aspect, camH);
+      let dl = length(dW);
+      if (dl > 0.25) {
+        dW = dW * (0.25 / dl);
+      }
+      vel = mix(stw.zw, dW, 0.3);
+    }
+  }
+  let wakeAmt = smoothstep(0.003, 0.04, length(vel));
+
   // Pure generator: storage row 0 is presented at the bottom.
   let scr = vec2<f32>(suv.x, 1.0 - suv.y);
   let p = scr * vec2<f32>(aspect, 1.0);
@@ -309,7 +386,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   } else {
     // ── Project the pixel onto the lake plane.
     let below = max(p.y - HORIZON, 1e-3);
-    let camH = 0.12;
     let wz = camH / below;
     let wx = (p.x - aspect * 0.5) * wz;
     var w = vec2<f32>(wx, wz);
@@ -317,10 +393,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Swell plus bass; normal from the height field by finite differences.
     let swell = waves + 0.35 * bass;
     let e = 0.02 * max(wz, 0.3);
-    let rings = stoneRings(w, t, aspect, camH);
+    let wX = w + vec2<f32>(e, 0.0);
+    let wZ = w + vec2<f32>(0.0, e);
+    let rings = stoneRings(w, t, aspect, camH) + pointerWake(w, mw, vel, wakeAmt, t);
     let h0 = lakeHeight(w, t, swell, rings);
-    let hx = lakeHeight(w + vec2<f32>(e, 0.0), t, swell, stoneRings(w + vec2<f32>(e, 0.0), t, aspect, camH));
-    let hz = lakeHeight(w + vec2<f32>(0.0, e), t, swell, stoneRings(w + vec2<f32>(0.0, e), t, aspect, camH));
+    let hx = lakeHeight(wX, t, swell, stoneRings(wX, t, aspect, camH) + pointerWake(wX, mw, vel, wakeAmt, t));
+    let hz = lakeHeight(wZ, t, swell, stoneRings(wZ, t, aspect, camH) + pointerWake(wZ, mw, vel, wakeAmt, t));
     let slope = vec2<f32>(hx - h0, hz - h0) / e;
     // Far water flattens, as it does when you look across a lake.
     let flat0 = 1.0 / (1.0 + wz * 0.35);
@@ -329,30 +407,36 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // ── Oil film. The patches drift on a fixed clock; holding the
     // pointer swirls them around it.
     var fw = w * vec2<f32>(0.9, 0.45);
-    let mp = mouse * vec2<f32>(aspect, 1.0);
     if (down && mouse.y > HORIZON) {
-      let mz = camH / max(mouse.y - HORIZON, 1e-3);
-      let mw = vec2<f32>((mp.x - aspect * 0.5) * mz, mz) * vec2<f32>(0.9, 0.45);
-      let dv = fw - mw;
+      let mf = mw * vec2<f32>(0.9, 0.45);
+      let dv = fw - mf;
       let ang = 1.6 * exp(-dot(dv, dv) * 1.5);
       let cs = cos(ang);
       let sn = sin(ang);
-      fw = mw + vec2<f32>(cs * dv.x - sn * dv.y, sn * dv.x + cs * dv.y);
+      fw = mf + vec2<f32>(cs * dv.x - sn * dv.y, sn * dv.x + cs * dv.y);
     }
     let drift = vec2<f32>(t * 0.05, t * 0.02);
     let warp = vec2<f32>(osFbm(fw * 0.8 + drift), osFbm(fw * 0.8 - drift + 5.2));
     let field = osFbm(fw * 1.1 + warp * 1.8 + vec2<f32>(0.0, t * 0.03));
     // Coverage: oil sits in patches; the slider grows them.
-    let cover = smoothstep(0.62 - 0.4 * slick, 0.7 - 0.4 * slick, field) * step(0.001, slick);
+    // A click's sheen front spreads the film outward past the patch edges.
+    let sheen = sheenWave(w, t, aspect, camH);
+    let cover = clamp(smoothstep(0.62 - 0.4 * slick, 0.7 - 0.4 * slick, field) + 0.8 * sheen.x, 0.0, 1.0)
+      * step(0.001, slick);
     // Film thickness in nanometres: thick in the patch middles, thin at
     // the edges, where the brightest bands sit. Bass rolls the bands.
     let thick = 180.0 + 900.0 * smoothstep(0.5 - 0.4 * slick, 1.0, field) + 140.0 * warp.x
-      + 90.0 * bass + rings * 4000.0;
+      + 90.0 * bass + rings * 4000.0
+      // Behind a sheen front the film is thicker: fresh colour orders.
+      + 650.0 * sheen.x
+      // Treble raises capillary micro-bands on the film (fixed clock).
+      + 45.0 * treble * sin(field * 46.0 + warp.y * 20.0 + t * 1.7);
     let ct = clamp(0.25 + below * 2.2, 0.1, 1.0);
     // Far off the bands get finer than a pixel; let them settle to their
     // average there instead of aliasing into stripes along the horizon.
     let farFade = 1.0 - exp(-wz * 0.12);
-    let film = mix(thinFilm(thick, ct), vec3<f32>(0.5), farFade);
+    // Mids turn the half-wave phase: bands lean toward their complements.
+    let film = mix(thinFilm(thick, ct, 1.3 * mids), vec3<f32>(0.5), farFade);
 
     // ── Reflection of the scene above, mirrored about the horizon and
     // broken up by the surface normal.
@@ -382,6 +466,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let glint = pow(clamp(0.5 + nrm.y * 2.5 + 0.5 * osNoise(w * 9.0 + t * 0.6), 0.0, 1.0), 10.0);
     glow = vec3<f32>(1.0, 0.65, 0.35) * path * glint * (0.8 + 1.5 * treble);
     glow += film * cover * glint * 0.35 * slick;
+    glow += film * sheen.y * 0.45 * slick;
     depth = clamp(0.35 + 0.6 * smoothstep(0.0, 0.45, below), 0.0, 1.0);
     alpha = 1.0;
   }
@@ -393,5 +478,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let outColor = vec4<f32>(lit, alpha);
   textureStore(writeTexture, coord, outColor);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, outColor);
+  var store = outColor;
+  if (coord.x == 0 && coord.y == 0) {
+    store = vec4<f32>(mouse.x + 2.0, mouse.y, vel);
+  }
+  textureStore(dataTextureA, coord, store);
 }

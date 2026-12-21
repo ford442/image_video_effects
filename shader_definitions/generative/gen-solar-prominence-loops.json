@@ -3,7 +3,7 @@
   "name": "Solar Prominence Loops",
   "category": "generative",
   "url": "shaders/gen-solar-prominence-loops.wgsl",
-  "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves.",
+  "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves. Each collapse, and the bass level, lights a pair of flare ribbons on the limb at the feet of every arch, and they drift apart as it fades. Hold the pointer and it becomes a magnetic pole: the arches lean toward it and a fan of field lines shows around it. A click leaves an X-shaped current sheet where it landed and throws a plasmoid ring outward.",
   "tags": [
     "solar",
     "plasma",
@@ -15,6 +15,7 @@
   "features": [
     "mouse-driven",
     "audio-reactive",
+    "click-reactive",
     "temporal",
     "upgraded-rgba"
   ],
