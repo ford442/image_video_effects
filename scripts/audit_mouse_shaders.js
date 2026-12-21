@@ -24,7 +24,7 @@ const wgslFiles = fs.readdirSync(shadersDir).filter(function (f) { return f.ends
 const mismatches = [];
 wgslFiles.forEach(function (f) {
     const code = fs.readFileSync(path.join(shadersDir, f), 'utf8');
-    if (code.includes('u.zoom_config')) {
+    if (code.includes('u.zoom_config') || /\bgen(?:Pointer|Ripple)Uv\s*\(/.test(code)) {
         const id = f.replace('.wgsl', '');
         // Normalize ID: try both hyphen and underscore versions
         const jsonDef = jsonShaders.get(id) || jsonShaders.get(id.replace(/_/g, '-'));

@@ -146,10 +146,9 @@ Total size **848 bytes** (212 floats) — matches `UNIFORM_BUFFER_LAYOUT.TOTAL_S
    uv, to compare with `uv = (vec2<f32>(pixel) + 0.5) / resolution`. Comparing the raw `u.zoom_config.yz` or
    `u.ripples[i].xy` with storage uv reacts at the vertically mirrored spot. That is the bug fixed by hand in
    2df6f0da, 314b6399, 3a45ac00 and #1904.
-   *Until `_gen_pointer.wgsl` is bundled into the app* (`scripts/generate_shader_libs.py` `BUNDLED_HAND_WRITTEN`;
-   the deploy does not serve `_` libraries as siblings), a shipped shader writes the same thing inline:
-   with `let m = u.zoom_config.yz;` the pointer is `vec2<f32>(m.x, 1.0 - m.y)`, and a ripple `r` is
-   `vec2<f32>(r.x, 1.0 - r.y)`.
+   The library is bundled into the app (`scripts/generate_shader_libs.py` `BUNDLED_HAND_WRITTEN`), so the include
+   resolves on every host. A file that already writes the flip by hand (`vec2<f32>(m.x, 1.0 - m.y)` for
+   `m = u.zoom_config.yz`) is right too; move it to the helpers when the file is next touched.
 2. A shader that builds its own screen-space or y-up coordinates (for example `scr = vec2(uv.x, 1.0 - uv.y)`)
    converts the pointer into the same space once. Flip either the pixel or the pointer, never both.
 3. **Image-input effects** use `u.zoom_config.yz` and `u.ripples[i].xy` as they are. Do not add a flip.
