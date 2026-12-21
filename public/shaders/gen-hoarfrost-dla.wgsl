@@ -11,8 +11,16 @@
 //         rare 35° side spurs; edge-shielded nucleation that leaves a
 //         bristle band, not a sheet; warm breath melts, click drops a gust
 //         of spurs
+//  Upgraded: 2026-12-21
+//  Ideas (2nd pass): pointer gust steering — the hovering pointer is a fan
+//         that bends the wind radially, so new needles lean away from it;
+//         prismatic backlight scatter — needles in front of bright areas
+//         split light by their angle to it (hexagonal-prism dispersion);
+//         click sublimation burst — an expanding ring sublimates older rime
+//         into glittering vapour mist, and the click's gust nuclei regrow it
 //  A packing: raw (ice 0|1, needle angle rad, needle length left in px,
-//             freeze time s); all-zero C reads as clear air
+//             freeze time s); all-zero C reads as clear air. On clear
+//             pixels .w may hold a sublimation time (mist), .xyz stay 0.
 // ═══════════════════════════════════════════════════════════════════
 //  Unlike gen-frost-fern-dla (vapour DLA on a window pane, long hexagonal
 //  ferns, refraction) this keeps the picture sharp and furs its edges with
@@ -122,6 +130,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Wind in storage space (screen-left by default at z = 0.5).
   let wind = vec2<f32>(cos(windAng), sin(windAng) * ySign);
 
+  // Idea 1: pointer gust steering. A hovering pointer (not held: held is the
+  // breath) is a fan: near it the wind turns to blow radially away from it.
+  // Off-canvas the app sends (-1, -1), so this is off at rest.
+  let mUv = vec2<f32>(u.zoom_config.y, select(1.0 - u.zoom_config.z, u.zoom_config.z, hasSource));
+  let onCanvas = all(u.zoom_config.yz >= vec2<f32>(0.0)) && all(u.zoom_config.yz <= vec2<f32>(1.0));
+  var windL = wind;
+  if (onCanvas && u.zoom_config.w <= 0.5) {
+    let relP = (suv - mUv) * res;
+    let dr = length(relP) / res.y;
+    let fan = exp(-dr * dr / (0.22 * 0.22)) * smoothstep(0.004, 0.02, dr);
+    let radial = relP / max(length(relP), 1e-3);
+    let mixed = mix(wind, radial * 2.5, fan);
+    windL = mixed / max(length(mixed), 1e-3);
+  }
+
   // ── Simulation ─────────────────────────────────────────────────────
   let own = textureLoad(dataTextureC, coord, 0);
   var state = own;
@@ -180,8 +203,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (nearIce < 0.5 && rnd < 0.02 * rate * smoothstep(edgeThr, edgeThr * 3.0, edge)) {
         // Grow off the edge on the windward side, leaning into the wind.
         var nrm = gradV / max(edge, 1e-4);
-        if (dot(nrm, wind) < 0.0) { nrm = -nrm; }
-        let dir = normalize(nrm + wind * 0.8 + vec2<f32>(hash12(pix + 7.1) - 0.5, hash12(pix + 2.9) - 0.5) * 0.5);
+        if (dot(nrm, windL) < 0.0) { nrm = -nrm; }
+        let dir = normalize(nrm + windL * 0.8 + vec2<f32>(hash12(pix + 7.1) - 0.5, hash12(pix + 2.9) - 0.5) * 0.5);
         let len = needleLen * mix(0.55, 1.0, hash12(pix + 11.0));
         state = vec4<f32>(1.0, atan2(dir.y, dir.x), len, t);
       }
@@ -189,7 +212,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   // Warm breath melts while held; a click scatters a gust of fresh nuclei.
-  let mUv = vec2<f32>(u.zoom_config.y, select(1.0 - u.zoom_config.z, u.zoom_config.z, hasSource));
   if (u.zoom_config.w > 0.5 && all(u.zoom_config.yz >= vec2<f32>(0.0))) {
     let d = length((suv - mUv) * vec2<f32>(aspect, 1.0));
     if (d < 0.09 && rnd < smoothstep(0.09, 0.03, d) * 0.5) {
@@ -197,12 +219,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
   let nr = min(u32(u.config.y), 50u);
+  var subFront = 0.0;
   for (var i = 0u; i < nr; i++) {
     let rp = u.ripples[i];
     let age = t - rp.z;
+    let cuv = vec2<f32>(rp.x, select(1.0 - rp.y, rp.y, hasSource));
+    let d = length((suv - cuv) * vec2<f32>(aspect, 1.0));
+    // Idea 3: sublimation ring. Rime frozen before the click turns straight
+    // to vapour as the front passes (A.w keeps the time for the mist); the
+    // click's own gust nuclei are stamped after rp.z, so they survive and
+    // regrow the cleared patch.
+    if (rp.z > 0.0 && age >= 0.0 && age < 0.45) {
+      let ringR = 0.16 * sqrt(age / 0.45);
+      let band = smoothstep(ringR - 0.03, ringR - 0.005, d) * smoothstep(ringR + 0.012, ringR, d);
+      subFront = max(subFront, band * (1.0 - age / 0.45));
+      if (state.x > 0.5 && state.w < rp.z && d < ringR && d > ringR - 0.03) {
+        state = vec4<f32>(0.0, 0.0, 0.0, t);
+      }
+    }
     if (rp.z > 0.0 && age >= 0.0 && age < 0.15 && state.x < 0.5) {
-      let cuv = vec2<f32>(rp.x, select(1.0 - rp.y, rp.y, hasSource));
-      let d = length((suv - cuv) * vec2<f32>(aspect, 1.0));
       if (d < 0.12 && hash12(pix * 0.73 + rp.z) < 0.012) {
         let dir = normalize((suv - cuv) * res + wind * 2.0);
         state = vec4<f32>(1.0, atan2(dir.y, dir.x), needleLen * 0.8, t);
@@ -231,6 +266,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col += vec3<f32>(0.55, 0.62, 0.78) * smoothstep(0.0, 4.0, iceN) * (1.0 - ice) * 0.18;
   col = mix(col, silver * (0.9 + 0.35 * fresh), ice * 0.92);
   col += vec3<f32>(1.2, 1.25, 1.4) * tipGlint * (0.6 + treble * 0.6);
+
+  // Idea 2: prismatic backlight scatter. Each needle is a little hexagonal
+  // prism; in front of a bright area it disperses that light by its angle to
+  // the light (min deviation ≈ 22°), so the spectrum rides the needle angle.
+  // Backlight is the local picture luma (or the fallback moon), so needles
+  // over dark areas stay silver.
+  let moonP = vec2<f32>(0.78 * aspect, 0.82);
+  let pDraw = vec2<f32>(suv.x * aspect, select(suv.y, 1.0 - suv.y, hasSource));
+  var toLightD = moonP - pDraw;
+  var backlit = exp(-length(toLightD) * 5.0) * 1.3;
+  if (hasSource) {
+    toLightD = vec2<f32>(0.0, 1.0);
+    backlit = smoothstep(0.3, 0.75, lsum / 9.0);
+  }
+  let toLight = vec2<f32>(toLightD.x, toLightD.y * ySign) / max(length(toLightD), 1e-4);
+  let devi = abs(dot(nd, vec2<f32>(-toLight.y, toLight.x)));       // sin of the needle's tilt to the light
+  let spec = clamp(abs(vec3<f32>(devi * 3.0 - 1.4, devi * 3.0 - 2.0, devi * 3.0 - 2.6)), vec3<f32>(0.0), vec3<f32>(1.0));
+  let prism = (vec3<f32>(1.0) - spec) * smoothstep(0.2, 0.6, devi);
+  let prismW = ice * clamp(backlit, 0.0, 1.0) * smoothstep(0.2, 0.6, devi) * (0.6 + 0.3 * fresh);
+  col = mix(col, prism * 1.5 + vec3<f32>(0.08), prismW);
+
+  // Idea 3 (shading): glittering sublimation mist on cleared pixels and a
+  // bright vapour front on the expanding ring.
+  let subAge = select(9.0, t - state.w, state.x < 0.5 && state.w > 0.0);
+  let mist = exp(-max(subAge, 0.0) / 0.5) * step(subAge, 1.5);
+  let glit = step(0.93, hash12(pix * 0.61 + vec2<f32>(floor(t * 12.0)))) * mist;
+  col += vec3<f32>(0.7, 0.8, 1.0) * (mist * 0.22 + glit * 1.2);
+  col += vec3<f32>(0.75, 0.85, 1.0) * subFront * 0.5;
   col = clamp(col, vec3<f32>(0.0), vec3<f32>(6.0));
 
   let outRgb = acesToneMap(col * 1.05);

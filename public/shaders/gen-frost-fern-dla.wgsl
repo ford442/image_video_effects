@@ -20,11 +20,18 @@
 //      sparkle.
 //    - Interaction: click seeds a new crystal. Holding the mouse down is warm
 //      breath: it melts a hole that refreezes from its rim. Bass speeds growth.
+//  Upgraded: 2026-12-21
+//  Ideas: birefringent facet colour on mature ice (thickness × 2θ interference
+//         tint); warm breath-melt halo and a meltwater glaze that the rim
+//         refreezes into; click-seeded six-armed nucleation stars with a
+//         birth flash; treble shimmer travelling along fresh frond tips
 //  Hybrid: with an image or video bound you look at it through the frosting
 //  pane; with no source (Generative input mode) you look out at a night street.
 //
 //  State (dataTextureA, read back as dataTextureC next frame):
 //    A = (ice 0|1, vapour + 1, crystal axis θ (rad), freeze time (s))
+//    On clear (non-ice) pixels A.a holds the breath-melt time instead (0 = never
+//    melted); it drives the meltwater glaze and is overwritten when they refreeze.
 //    vapour is stored +1, so all-zero C reads as "uninitialised" per pixel,
 //    which also re-seeds after a resize.
 //
@@ -84,6 +91,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let aspect = dimsF.x / dimsF.y;
   let t = u.config.x;
   let bass = plasmaBuffer[0].x;
+  let treble = plasmaBuffer[0].z;
 
   let pSpeed = u.zoom_params.x;
   let pFern = u.zoom_params.y;
@@ -161,16 +169,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       tFreeze = t;
     }
   }
+  // Idea 3: a click nucleates a six-armed star (arms along the seed axis'
+  // 0/60/120° directions, all carrying that axis) with a brief birth flash.
   let nRip = min(u32(u.config.y), 50u);
+  var nucFlash = 0.0;
   for (var i = 0u; i < nRip; i++) {
     let rp = u.ripples[i];
     let age = t - rp.z;
     let rS = vec2<f32>(rp.x, select(1.0 - rp.y, rp.y, hasSource));
-    let dpx = length((suv - rS) * dimsF);
-    if (age >= 0.0 && age < 0.25 && dpx < 2.5 && ice < 0.5) {
-      ice = 1.0;
-      theta = fract(rp.z * 0.618) * PI / 3.0;
-      tFreeze = t;
+    let offPx = (suv - rS) * dimsF;
+    let dpx = length(offPx);
+    let seedTh = fract(rp.z * 0.618) * PI / 3.0;
+    if (rp.z > 0.0 && age >= 0.0 && age < 0.6) {
+      nucFlash = max(nucFlash, exp(-age * 7.0) * exp(-dpx * dpx / 70.0));
+    }
+    if (age >= 0.0 && age < 0.25 && ice < 0.5) {
+      let a = atan2(offPx.y, offPx.x) - seedTh;
+      let dA = abs(fract(a / (PI / 3.0) + 0.5) - 0.5) * (PI / 3.0);
+      let onArm = dpx < 7.5 && dpx * sin(dA) < 0.85;
+      if (dpx < 2.5 || onArm) {
+        ice = 1.0;
+        theta = seedTh;
+        tFreeze = t;
+      }
     }
   }
 
@@ -191,7 +212,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let breathR = mix(0.02, 0.14, pBreath);
   let md = length((suv - mouseS) * vec2<f32>(aspect, 1.0));
   let breath = select(0.0, smoothstep(breathR, breathR * 0.5, md), down);
-  if (breath > 0.5) { ice = 0.0; vap = 1.0; }
+  if (breath > 0.5) { ice = 0.0; vap = 1.0; tFreeze = t; }   // A.a = melt time on clear glass
 
   // ── Render ──
   let q = vec2<f32>(suv.x, select(suv.y, 1.0 - suv.y, hasSource));   // y = 1 at screen top
@@ -228,9 +249,45 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let iceA = clamp(smoothstep(0.0, 0.9, cover) * 0.8 + ice * 0.2 + haze, 0.0, 1.0) * (0.3 + 0.7 * pOpacity);
   col = mix(col, iceCol, iceA);
 
-  // Freshly frozen fronts glow cyan, then cool.
   let age = max(t - tFreeze, 0.0);
+  // Idea 1: birefringent facet colour. Mature ice between the pane's two
+  // polarising layers: interference order from the local thickness `cover`,
+  // extinction from the inherited axis (sin² 2(θ − polariser)), so each
+  // crystal domain keeps its own pale tint. Fresh fronts stay cyan.
+  let mature = ice * smoothstep(1.0, 3.0, age);
+  // Retardation also grows with how far the c-axis tilts off the view, which
+  // the inherited axis stands in for, so neighbouring domains differ in hue.
+  let sx = sin(2.0 * (theta - 0.35));
+  let ext = sx * sx;
+  let retard = (0.45 + 1.1 * cover) * (0.55 + 0.9 * ext);
+  let lambdaInv = vec3<f32>(1.0 / 0.65, 1.0 / 0.53, 1.0 / 0.46);
+  let interf = 0.5 - 0.5 * cos(2.0 * PI * retard * lambdaInv);
+  col = mix(col, col * (0.3 + 1.5 * interf), mature * (0.35 + 0.65 * ext) * 0.65 * (0.3 + 0.7 * pOpacity));
+
+  // Idea 2: warm breath-melt halo while held, and a meltwater glaze after.
+  // The amber rim sits on the ice just outside the breath; cleared glass keeps
+  // its melt time in A.a and stays wet (dark, clear, glassy) for a few
+  // seconds, with a bright bead line where the regrowing rim meets the water.
+  let haloRing = smoothstep(breathR * 0.8, breathR * 1.05, md) * smoothstep(breathR * 2.2, breathR * 1.15, md);
+  col += vec3<f32>(1.2, 0.55, 0.15) * select(0.0, haloRing * (0.12 + cover) * 0.9, down);
+  let wet = (1.0 - ice) * step(0.001, tFreeze) * exp(-age / 2.5) * (1.0 - breath);
+  let bead = wet * clamp(iceSum / 3.0, 0.0, 1.0);
+  col = mix(col, bg * 0.78 + vec3<f32>(0.01, 0.015, 0.025), wet * 0.55);
+  // Bead line on the refreezing rim, and a cool room-light sheen on the water
+  // film that brightens toward the top of the pane.
+  col += vec3<f32>(0.9, 0.95, 1.0) * bead * 1.1;
+  col += vec3<f32>(0.3, 0.36, 0.45) * wet * (0.25 + 0.75 * smoothstep(0.2, 0.9, q.y)) * 0.45;
+
+  // Freshly frozen fronts glow cyan, then cool.
   col += vec3<f32>(0.35, 0.85, 1.2) * ice * exp(-age * 1.8) * 0.9;
+  // Idea 4: treble shimmer travelling along fresh frond tips, in the tip's
+  // own axis direction (a tip has at most two touching ice neighbours).
+  let axisDir = vec2<f32>(cos(theta), sin(theta));
+  let tipW = ice * step(crowd, 2.5) * exp(-age / 1.5);
+  let shimmer = pow(0.5 + 0.5 * sin(dot(vec2<f32>(coord), axisDir) * 0.45 - t * 9.0), 4.0);
+  col += vec3<f32>(0.8, 1.0, 1.35) * shimmer * tipW * smoothstep(0.05, 0.6, treble) * 2.4;
+  // Idea 3: the nucleation star's birth flash.
+  col += vec3<f32>(1.2, 1.3, 1.5) * nucFlash * 1.2;
   // Sparkle
   let sp = hash32(vec2<f32>(coord) * 0.913);
   col += vec3<f32>(1.4, 1.5, 1.6) * ice * step(0.992, sp.x) * pow(0.5 + 0.5 * sin(t * 3.0 + sp.y * 40.0), 6.0);

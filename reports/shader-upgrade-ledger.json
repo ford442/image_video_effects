@@ -29340,6 +29340,54 @@
           "note": "2026-12-20 second-pass re-upgrade: bauble reflection wall, tinsel caustics, black lace veil, pizza freeze (Claude) - agents/swarm-outputs/claude-2026-12-20-reupgrade-batch"
         }
       ]
+    },
+    "gen-frost-fern-dla": {
+      "hash": "e64a299ad7d9e614",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "e64a299ad7d9e614",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-hoarfrost-dla": {
+      "hash": "9a30c6b81db5d26e",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "9a30c6b81db5d26e",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-silhouette-laser-cage": {
+      "hash": "8290339872da322b",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "8290339872da322b",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
+    },
+    "gen-wof-stage-haze-fluid": {
+      "hash": "45c78b3ec1c905d9",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T10:31:15.135Z",
+          "hash": "45c78b3ec1c905d9",
+          "commit": "b13d33e",
+          "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
+        }
+      ]
     }
   }
 }
