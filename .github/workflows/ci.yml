@@ -181,6 +181,11 @@ jobs:
     - name: naga-wasm gate unit tests
       run: node --test scripts/verify-naga-wasm.test.mjs scripts/verify-shaders.test.mjs
 
+    # GPU-less: the pointer-orientation probe's verdict logic and calibration list
+    # (docs/BINDING_CONTRACT.md#pointer-and-ripple-orientation). Rendering is not run here.
+    - name: Pointer-orientation probe unit tests
+      run: node --test scripts/pointer-orientation-probe.test.mjs
+
     - name: Full-tree workgroup convention scan
       run: python3 scripts/wgsl_precommit_gate.py --full-tree
 

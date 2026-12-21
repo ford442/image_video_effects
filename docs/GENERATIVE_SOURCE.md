@@ -20,6 +20,10 @@ video ingest → input copy (sourceTex → readTex) → GENERATOR → slot chain
 
 With every slot empty the generator alone fills the frame. Compositor layers, the history ring, direct present, stage outputs and cue crossfades all see an ordinary source.
 
+## Orientation
+
+The present pass shows storage row 0 at the **bottom** of the screen in Generative input, so a generator's pointer and clicks need the flip to storage space. The rule, the helpers and the probe are in [BINDING_CONTRACT.md, Pointer and ripple orientation](./BINDING_CONTRACT.md#pointer-and-ripple-orientation).
+
 ## Private feedback state
 
 462 of the 465 `gen-*` shaders write `dataTextureA/B` and 390 read `dataTextureC`. Those textures are shared by the effect slots, so a generator on them would corrupt (and be corrupted by) a feedback effect. The stage owns its own A/B/C triple and its own bind group (`createBindGroupForRoles`). Only `readTex`, `writeTex`, history, depth and the uniform / audio buffers are shared with the slot chain.
