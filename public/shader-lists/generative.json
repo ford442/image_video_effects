@@ -24849,7 +24849,7 @@
     "id": "gen-oil-slick-lake-dancers",
     "name": "Oil-Slick Lake Dancers",
     "url": "shaders/gen-oil-slick-lake-dancers.wgsl",
-    "description": "A dusk lake covered in drifting patches of oil, each showing the banded rainbow of a thin film. On the far bank, black against the afterglow, a line of women dance: hips swaying, skirts flaring, arms waving overhead, and their reflections stretch down into the slick and break up on the swell. Slick sets how much of the lake is oil and how strong its rainbow is; Dancers goes from two to seven; Dance goes from a gentle sway to arms overhead and twirling skirts; Waves sets the swell. Hold the pointer on the water to swirl the oil, and click to drop a stone that sends rings through the slick. Bass rolls the film colours and lifts the swell, mids push the dancers' steps, treble twinkles the stars and glints the water.",
+    "description": "A dusk lake covered in drifting patches of oil, each showing the banded rainbow of a thin film. On the far bank, black against the afterglow, a line of women dance: hips swaying, skirts flaring, arms waving overhead, and their reflections stretch down into the slick and break up on the swell. Slick sets how much of the lake is oil and how strong its rainbow is; Dancers goes from two to seven; Dance goes from a gentle sway to arms overhead and twirling skirts; Waves sets the swell. Hold the pointer on the water to swirl the oil, and click to drop a stone that sends rings through the slick. Bass rolls the film colours and lifts the swell, mids push the dancers' steps, treble twinkles the stars and glints the water. Drag the held pointer across the water and it leaves a V-shaped wake that tilts the reflections and pulls the film colours along. Each click also sends a faster sheen front through the oil, leaving fresh colour bands behind it. Mids turn the film's colours toward their complements, and treble raises fine capillary bands on the film.",
     "category": "generative",
     "tags": [
       "oil-slick",
@@ -30974,7 +30974,7 @@
     "name": "Silhouette Laser Rim",
     "category": "generative",
     "url": "shaders/gen-silhouette-laser-rim.wgsl",
-    "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp.",
+    "description": "Cyan light traces the edges of a portrait, and three neon beams crawl across the frame, flaring where they cross an edge. Over each ten-second segment the beams charge and fire; a bass onset or a click fires them at once. Decay sets the tail and the beam width. Face Radius, default off, fades the lasers inside a hand-placed ellipse so a face stays still — hold the pointer to park that ellipse. With no picture bound, the beams rim a porch, a fence, and a black cat under a warm lamp. Mids and treble run two chase pulses along the rim in opposite directions, cyan against magenta, white where they meet. Hold the pointer and it becomes a key light that flares the edges near it and facing it. A click sends a thin ring out from where it landed, striking warm sparks wherever it crosses an edge.",
     "tags": [
       "laser",
       "neon",
@@ -30986,6 +30986,7 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
+      "click-reactive",
       "temporal",
       "upgraded-rgba"
     ],
@@ -31242,7 +31243,7 @@
     "name": "Solar Prominence Loops",
     "category": "generative",
     "url": "shaders/gen-solar-prominence-loops.wgsl",
-    "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves.",
+    "description": "Magnetic plasma arches lift off a crimson solar limb and fall back. Snap sharpens that fall. A bass note or a click reconnects the field: the arches collapse and a white knot flares where each apex was. Short spicules prickle the upper limb, and dragging the pointer lifts the nearest arch. The rise and fall keep a fixed clock, so a long session does not jump when a slider moves. Each collapse, and the bass level, lights a pair of flare ribbons on the limb at the feet of every arch, and they drift apart as it fades. Hold the pointer and it becomes a magnetic pole: the arches lean toward it and a fan of field lines shows around it. A click leaves an X-shaped current sheet where it landed and throws a plasmoid ring outward.",
     "tags": [
       "solar",
       "plasma",
@@ -31254,6 +31255,7 @@
     "features": [
       "mouse-driven",
       "audio-reactive",
+      "click-reactive",
       "temporal",
       "upgraded-rgba"
     ],
