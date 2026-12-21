@@ -4,6 +4,13 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-21
+//  Ideas (2026-12-21): pounce rake (whip the steered dot fast and three
+//         amber claw lines are raked into the trail field behind it, and
+//         the eyeshine flares); a prism halo round each click burst that
+//         splits into a cyan and a magenta ring with diffraction spokes;
+//         bass bounce light thrown back up from the green lawn hit on the
+//         drop, relighting the footage and rimming nearby silhouettes
 //  Ideas: a darting laser-pointer dot that leaves persistent red streaks
 //         (A → C trail field); neon caustic scatter along the silhouette
 //         edges where the laser light grazes them; amber eyeshine that
@@ -347,9 +354,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dotPower = (0.45 + 0.55 * laserAmt) * (0.9 + 0.5 * bass);
   var deposit = CAT_RED * 1.6 * dotPower * exp(-segD * segD / 0.00004);
 
+  // Pounce rake: when the steered dot is whipped fast, three claw lines are
+  // raked into the trail just behind it. Zero unless the pointer steers.
+  let dotVel = (dotP - prevDot) * asp;
+  let dotSpeed = length(dotVel);
+  let pounce = steer * smoothstep(0.012, 0.045, dotSpeed);
+  if (pounce > 0.0) {
+    let vdir = dotVel / max(dotSpeed, 1e-5);
+    let side = vec2<f32>(-vdir.y, vdir.x);
+    let tailA = prevDot * asp - vdir * (0.02 + 1.4 * dotSpeed);
+    let tailB = prevDot * asp - vdir * 0.012;
+    for (var c = -1; c <= 1; c++) {
+      let off = side * (0.013 * f32(c)) - vdir * (0.006 * f32(c * c));
+      let cd = catSdSeg(scr * asp, tailA + off, tailB + off);
+      deposit += CAT_AMBER * 1.5 * pounce * exp(-cd * cd / 0.000006);
+    }
+  }
+
   // Click bursts: the dot scatters into falling red and green sparks.
   let n = min(u32(u.config.y), 50u);
   var burstGlow = vec3<f32>(0.0);
+  var prism = vec3<f32>(0.0);
   for (var k = 0u; k < 6u; k++) {
     if (k >= n) {
       break;
@@ -360,6 +385,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       continue;
     }
     let fade = exp(-age * 2.2);
+    // Prism split: the burst's halo breaks into a cyan and a magenta ring
+    // at slightly different radii, with diffraction spokes.
+    let hv = scr * asp - r.xy * asp;
+    let hr = length(hv);
+    let ringR = 0.035 + 0.2 * (1.0 - exp(-age * 2.8));
+    let spokes = 0.55 + 0.45 * cos(12.0 * atan2(hv.y, hv.x) + 3.0 * catHash(r.xy * 31.0));
+    let ringW = 0.00004 + 0.0005 * ringR;
+    let cyanD = hr - ringR * 1.07;
+    let magD = hr - ringR * 0.93;
+    prism += (CAT_NEON_B * exp(-cyanD * cyanD / ringW) + CAT_NEON_A * exp(-magD * magD / ringW))
+           * spokes * exp(-age * 2.6) * smoothstep(0.0, 0.06, age) * 1.5;
     for (var j = 0u; j < CAT_BURST_N; j++) {
       let hj = catHash(r.xy * 97.0 + vec2<f32>(f32(j), f32(k) * 3.0));
       let ang = (f32(j) + 0.5 * hj) / f32(CAT_BURST_N) * CAT_TAU;
@@ -392,6 +428,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hitPt = emitter + dir * max((groundY - emitter.y) / max(dir.y, 0.05), 0.0);
   let hd = length(scr * asp - hitPt);
   deposit += CAT_GREEN * 1.4 * segHit * exp(-hd * hd / 0.00006);
+  // Drop bounce (bass): the lawn hit throws green light back up at the yard.
+  let bounce = bass * sqrt(segHit) * exp(-hd * hd / 0.06);
 
   // ── Trail field: last frame's energy, lightly diffused, decayed.
   var prevTrail = vec3<f32>(0.0);
@@ -417,7 +455,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let scatter = neon * edge * lightHere * scatterAmt * (2.6 + 1.6 * treble);
 
   // ── Amber eyeshine: brightest when the dot passes close.
-  let eyeLight = dotLight * 2.2 + 0.25 * trailLum + 0.08 + 0.4 * beam;
+  let eyeLight = dotLight * 2.2 + 0.25 * trailLum + 0.08 + 0.4 * beam + 1.2 * pounce;
   let glint = CAT_AMBER * glintMask * eyeLight * (0.9 + 0.7 * treble);
   let flareCol = CAT_AMBER * flare * clamp(eyeLight, 0.0, 2.0) * 0.45;
 
@@ -425,12 +463,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let core = vec3<f32>(1.0, 0.85, 0.85) * 3.5 * exp(-dDot * dDot / 0.000012)
            + CAT_RED * 1.4 * dotPower * exp(-dDot * dDot / 0.0002);
 
-  var emissive = trail * 0.85 + core + CAT_GREEN * beam * 1.3 + burstGlow * 0.5 + scatter + glint + flareCol;
+  var emissive = trail * 0.85 + core + CAT_GREEN * beam * 1.3 + burstGlow * 0.5 + scatter + glint + flareCol
+               + prism + CAT_GREEN * bounce * (0.9 * edge + 0.05);
   emissive = min(emissive, vec3<f32>(8.0));
   let light = catAces(emissive);
   // The laser spills a faint red onto what it passes; the footage itself is
   // never tone-mapped.
-  let spill = vec3<f32>(1.0) + CAT_RED * dotLight * 0.5 * laserAmt;
+  let spill = vec3<f32>(1.0) + CAT_RED * dotLight * 0.5 * laserAmt
+            + vec3<f32>(0.2, 0.9, 0.3) * bounce;
   let base = clamp(src.rgb * spill, vec3<f32>(0.0), vec3<f32>(1.0));
   let lit = base + light * (vec3<f32>(1.0) - base);
 
