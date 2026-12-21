@@ -3,8 +3,13 @@
 //  Category: generative
 //  Features: hybrid, mouse-driven, audio-reactive, temporal, upgraded-rgba
 //  Created: 2026-12-13
-//  Upgraded: 2026-12-13
-//  Ideas: impact flash; shock ring; laser shard burst; bass slam; amber afterglow — one drop envelope
+//  Upgraded: 2026-12-13, 2026-12-21
+//  Ideas: impact flash; shock ring; laser shard burst; bass slam; amber afterglow — one drop envelope;
+//         shock refraction (the plate bends through the ring on a Friedlander blast profile, positive phase
+//         then rarefaction, with a +/-18 % per-channel split); chromatic anamorphic streak sweep (a thin
+//         horizontal streak whose head sweeps out of the epicentre, R/G/B split in y, gain rides bass
+//         onset and treble); pre-drop tension vignette (an iris closes with the countdown and snaps clean
+//         on the hit)
 //  A packing: state, not colour. A(0,0) = (bass, hitTime or -1, segment phase, tag -81.5);
 //             A(1,0) = (hit canvas uv, mouse-down, tag -81.5). Other texels store the tag only.
 //             writeTexture = ACES display RGBA. The envelope is not in extraBuffer.
@@ -153,15 +158,53 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let slamEnv = dropEnvelope(age, 0.01, 0.54) * impact * wSlam;
     let glowEnv = dropEnvelope(age, 0.05, decay * 7.8) * impact * wGlow;
 
-    // Plate. The slam pinches vertically toward the hit, then we sample.
+    // The shock front: used by the ring below and by the refraction of the plate.
+    let ringRadius = 0.02 + max(age, 0.0) * 0.95;
+
+    // ── Idea 1: shock refraction (Friedlander blast profile) ────────────────
+    // A blast front compresses the air behind it (positive phase) and then
+    // rarefies it (negative phase), and the density gradient bends the light:
+    // the picture behind the ring is pushed outward at the front and pulled
+    // back in behind it. xw > 0 is behind the front, in units of the positive
+    // phase length, which grows as the front expands and weakens with age.
+    let qLen = length(q);
+    let qDir = q / max(qLen, 1e-4);
+    let phaseLen = 0.05 + 0.12 * max(age, 0.0);
+    let xw = max((ringRadius - qLen) / phaseLen, 0.0);
+    let blast = (1.0 - xw) * exp(-xw) * smoothstep(0.0, 0.3, xw);
+    let refr = qDir * blast * ringEnv * 0.11 / (1.0 + 3.0 * max(age, 0.0));
+    let refrUp = refr / vec2<f32>(aspect, 1.0);
+
+    // Plate. The slam pinches vertically toward the hit, then we sample. The
+    // refraction displaces each channel a little differently (R 1.18, B 0.82).
     let pinched = hitUp + (up - hitUp) * vec2<f32>(1.0 - slamEnv * 0.05, 1.0 - slamEnv * 0.26);
+    let sampleR = clamp(
+        vec2<f32>(pinched.x - refrUp.x * 1.18, select(pinched.y - refrUp.y * 1.18, 1.0 - (pinched.y - refrUp.y * 1.18), hasSource)),
+        vec2<f32>(0.0),
+        vec2<f32>(1.0)
+    );
     let sampleSuv = clamp(
-        vec2<f32>(pinched.x, select(pinched.y, 1.0 - pinched.y, hasSource)),
+        vec2<f32>(pinched.x - refrUp.x, select(pinched.y - refrUp.y, 1.0 - (pinched.y - refrUp.y), hasSource)),
+        vec2<f32>(0.0),
+        vec2<f32>(1.0)
+    );
+    let sampleB = clamp(
+        vec2<f32>(pinched.x - refrUp.x * 0.82, select(pinched.y - refrUp.y * 0.82, 1.0 - (pinched.y - refrUp.y * 0.82), hasSource)),
         vec2<f32>(0.0),
         vec2<f32>(1.0)
     );
     let src = textureSampleLevel(readTexture, u_sampler, sampleSuv, 0.0);
-    var col = select(porchPlate(p, time), src.rgb, hasSource);
+    let srcRB = vec2<f32>(
+        textureSampleLevel(readTexture, u_sampler, sampleR, 0.0).r,
+        textureSampleLevel(readTexture, u_sampler, sampleB, 0.0).b
+    );
+    let plateSrc = vec3<f32>(srcRB.x, src.g, srcRB.y);
+    let plateHome = vec3<f32>(
+        porchPlate(p - refr * 1.18, time).r,
+        porchPlate(p - refr, time).g,
+        porchPlate(p - refr * 0.82, time).b
+    );
+    var col = select(plateHome, plateSrc, hasSource);
     let tension = smoothstep(0.66, 0.08, phase);
     col = mix(col, col * vec3<f32>(0.72, 0.84, 1.08), tension * 0.4 * (1.0 - clamp(flash + ringEnv, 0.0, 1.0)));
 
@@ -180,11 +223,43 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let countRing = exp(-abs(rad - ringR) * resolution.y * 0.12) * build;
     col += vec3<f32>(0.65, 0.8, 1.0) * (ticks * 0.55 + countRing * 0.4);
 
+    // ── Idea 3: pre-drop tension vignette ───────────────────────────────────
+    // An iris of darkness closes from the corners as the countdown ring tightens
+    // and is gone the instant a hit lands: the segment downbeat ends the build
+    // (phase >= the hit phase), and any other hit holds it off for a beat and
+    // then lets it ease back in.
+    let buildT = smoothstep(0.18, 0.6, phase);
+    let beforeHit = 1.0 - step(DROP_HIT_PHASE, phase);
+    let afterHit = select(1.0, smoothstep(0.35, 0.9, age), age >= 0.0);
+    let tense = buildT * beforeHit * afterHit;
+    let irisIn = mix(0.9, 0.3, tense);
+    let vig = tense * smoothstep(irisIn, irisIn + 0.55, length(p));
+    col = col * (1.0 - 0.62 * vig) + vec3<f32>(0.04, 0.09, 0.2) * vig * 0.3;
+
     // 1. Impact flash. Tight, so the ring is still readable on the same frame.
     col += vec3<f32>(1.2, 1.12, 1.0) * flash * exp(-dot(q, q) * 36.0);
 
+    // ── Idea 2: chromatic anamorphic streak sweep ───────────────────────────
+    // An anamorphic lens stretches a hot point into a long, thin horizontal
+    // streak whose colour fringes split across it. The bright head sweeps out
+    // of the epicentre with the envelope; bass onset and treble (plasmaBuffer
+    // transients) lengthen and brighten it. Thin and coloured, so it is not
+    // the wide white bass-slam shock line below.
+    let streakEnv = dropEnvelope(age, 0.012, 0.42) * impact * wFlash;
+    let transient = 1.0 + 2.5 * clamp(onset, 0.0, 0.6) + 0.8 * clamp(treble, 0.0, 1.0);
+    let streakReach = (0.12 + max(age, 0.0) * 2.6) * (1.0 + 0.5 * clamp(treble, 0.0, 1.0));
+    let sx = abs(q.x);
+    let headOff = sx - streakReach;
+    let streakAlong = exp(-headOff * headOff / 0.004) + 0.55 * (1.0 - smoothstep(streakReach * 0.15, streakReach, sx));
+    let ypx = q.y * resolution.y;
+    let streakY = vec3<f32>(
+        exp(-abs(ypx - 1.6) * 0.9),
+        exp(-abs(ypx) * 0.9),
+        exp(-abs(ypx + 1.6) * 0.9)
+    );
+    col += vec3<f32>(0.5, 0.75, 1.3) * streakY * streakAlong * streakEnv * transient * 0.85;
+
     // 2. Shock ring. Width is in pixels so it survives a small proof render.
-    let ringRadius = 0.02 + max(age, 0.0) * 0.95;
     let ringWidth = (2.6 + bass * 1.4) / resolution.y;
     let ring = exp(-abs(length(q) - ringRadius) / max(ringWidth, 1e-4)) * ringEnv;
     col += vec3<f32>(0.45, 0.95, 1.2) * ring * 1.35;

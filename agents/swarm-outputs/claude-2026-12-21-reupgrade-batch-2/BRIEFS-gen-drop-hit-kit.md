@@ -1,0 +1,21 @@
+# Idea Card: gen-drop-hit-kit (2026-12-21, written before the WGSL edit)
+
+HEAD render (SwiftShader, 384 px, 70 frames to t = 7, defaults, light audio, so the segment hit at 6.2 s is 0.8 s old): meanL 0.169, nan 0, no validation error. The window glows warm on the night porch, shards and the cyan rail visible, a horizontal cyan streak, amber pool underneath. Healthy. §3b check: bass onset uses the previous bass held in A (exact); hit time and epicentre are state in A(0,0) / A(1,0) with a tag; the envelope is closed form. One legacy oddity: `smoothstep(0.66, 0.08, phase)` has edge0 > edge1, which the catalog uses everywhere and every adapter handles, and the shipped cool tint reads backwards (strong at the start of the clip, gone by the hit); it is part of the shipped look, so it stays and new code uses `1 - smoothstep(a, b, x)`. RESCUES: none.
+Not in this file at HEAD: there is no face guard (the four saved params are Hit Decay, Clip Length, Kit Focus, Impact) and the epicentre already follows the pointer on a press (`hitUv = zoom_config.yz`). Nothing to keep or break on either; neither is added or re-done.
+
+```
+SHADER: gen-drop-hit-kit
+IDENTITY (one sentence): a kit of one-shot drop hits on a single envelope (impact flash, shock ring, eight laser shards, bass slam with letterbox, amber afterglow) fired by the segment downbeat, a bass onset or a press, played over the bound picture or a night porch.
+KEEP VERBATIM: 4 saved params and roles (Hit Decay, Clip Length 6..15 s, Kit Focus solo windows, Impact); the five hits and their `kitWeight` slots; the countdown ticks / tightening ring and the cool tint; hit sources (segment crossing, bass onset with refractory, press, ripple), hit time and epicentre state in A(0,0) / A(1,0) with tag -81.5; slam pinch of the plate; porch plate fallback; ACES; alpha; depth.
+MECHANISM INTERROGATION:
+  tactic 2 (physics one step further): a blast front is not just a bright circle: air behind it is compressed (positive phase) then rarefied (a negative phase), and the density gradient bends light, so the picture behind a real shock ring is displaced outward then pulled back in (a Friedlander profile). HEAD draws the ring over an undistorted plate. A real anamorphic lens turns a hot point into a long, thin horizontal streak whose colour fringes split vertically.
+  tactic 3 (promote an intermediate): `ringRadius`, `ringEnv` and `q` already define the front; `onset` (bass minus previous bass) is already computed for the audio trigger.
+  tactic 4 (second-order the existing "build"): the countdown ring tightens toward the hit; the frame itself can tighten with it and release on the downbeat, using `phase` and the hit flags already in scope.
+ADD (3 native ideas):
+  1. Shock refraction: the plate is sampled through a displacement `dir * amp * f(x)` where `f` is a Friedlander blast profile (positive phase just behind the front, a rarefaction trough behind it), amplitude falling off as the front expands, per-channel split of +/-18 % so the ring fringes red / blue. Applies to the bound picture and to the procedural porch. Belongs to the shock-ring slot of Kit Focus.
+  2. Chromatic anamorphic streak sweep: a one-to-two pixel horizontal streak through the epicentre whose bright head sweeps outward with the envelope, R / G / B offset by +/-1.6 px in y, gain `1 + 2.5 * onset + 0.8 * treble` (plasmaBuffer transients), length with treble. Belongs to the impact-flash slot.
+  3. Pre-drop tension vignette: an iris of darkness closes from the corners as the countdown ring tightens (`phase` 0.18 -> 0.6, the build) and snaps to nothing the instant the hit lands (`phase` >= 0.62, or any flash / ring envelope), with a faint cool edge. Always on across the build, so it follows the clip, not Kit Focus.
+FORBID on this file: face guard (none at HEAD), new params, extraBuffer state, changing the five hits, their colours or the epicentre rule, Cauchy / ghost chains (saturated), a second ring, particles.
+A PACKING: unchanged. State texels A(0,0) = (bass, hit time, phase, tag), A(1,0) = (hit uv, down, tag), tag -81.5 elsewhere. writeTexture = ACES display RGBA.
+PARAMS: no new params (zoom_params.xyzw all saved). 1 and 2 only exist inside a hit, 3 only inside the build before a hit, so the idle look between hits is unchanged except for the vignette during the build.
+```

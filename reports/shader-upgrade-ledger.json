@@ -29388,6 +29388,54 @@
           "note": "2026-12-21 second-pass re-upgrade: frost fern, hoarfrost, WoF laser cage, WoF stage haze — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch"
         }
       ]
+    },
+    "gen-growing-wreath-lights": {
+      "hash": "aa4c82cec38a65e3",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "aa4c82cec38a65e3",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
+    },
+    "gen-wof-serpent-aura-halo": {
+      "hash": "3ed60df480f6a901",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "3ed60df480f6a901",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
+    },
+    "gen-laser-harp-haze": {
+      "hash": "08e165b19e6d5b2b",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "08e165b19e6d5b2b",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
+    },
+    "gen-drop-hit-kit": {
+      "hash": "ca5abb29186b5b94",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T12:23:27.737Z",
+          "hash": "ca5abb29186b5b94",
+          "commit": "b274858",
+          "note": "2026-12-21 second-pass re-upgrade batch 2 (Sonnet 5.5) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-2"
+        }
+      ]
     }
   }
 }
