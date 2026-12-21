@@ -3,7 +3,7 @@
   "name": "Ritual Sand Mandala",
   "category": "generative",
   "url": "shaders/gen-ritual-sand-mandala.wgsl",
-  "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre.",
+  "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre: while held, the stylus also rasps fine loose grains out between the rings, harder on the bass. A click taps the board and a ring leaves every folded image of the tap, making the grains hop. Treble flashes gold-leaf glints off the grains.",
   "tags": [
     "mandala",
     "sand",
@@ -14,6 +14,7 @@
   ],
   "features": [
     "mouse-driven",
+    "click-reactive",
     "audio-reactive",
     "temporal",
     "upgraded-rgba"

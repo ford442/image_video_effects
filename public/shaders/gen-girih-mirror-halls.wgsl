@@ -3,6 +3,12 @@
 //
 //  Category: generative
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-21
+//  Ideas: bevelled strap seams split light into a stained-glass fringe;
+//         the held pointer is a hand lantern that rakes the seams and a
+//         click throws a flash down the hall; a brass inlay line in each
+//         strap shimmers on the mids and glances off the mirror shards
+//  A packing: pre-ACES display RGBA (not read back)
 //
 //  A receding mirror hall, not a flat star-rose. Five line directions (π/5)
 //  lay girih straps on the walls. The cells between them are small mirror
@@ -45,6 +51,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mirror = u.zoom_params.w;
   let bass = plasmaBuffer[0].x;
   let treble = plasmaBuffer[0].z;
+  let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
   let mouse = u.zoom_config.yz;
   let down = u.zoom_config.w > 0.5;
 
@@ -71,15 +78,55 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let r = length(screen - vp);
 
   let strapW = mix(0.012, 0.07, strapAmt);
+  // Lights for the seams. `screen` and the pointer share one space here.
+  let asp2 = vec2<f32>(aspect, 1.0);
+  let toDoor = normalize((vp - screen) * asp2 + vec2<f32>(1e-4, 0.0));
+  let toHand = (mouse - screen) * asp2;
+  let handDir = normalize(toHand + vec2<f32>(1e-4, 0.0));
+  let handLight = select(0.0, exp(-dot(toHand, toHand) / 0.07), down);
+  // Flash: a click throws a front down the hall. Last four clicks only.
+  var flashLight = 0.0;
+  let nRip = min(u32(u.config.y), 50u);
+  for (var c = 0u; c < min(nRip, 4u); c = c + 1u) {
+    let rp = u.ripples[nRip - 1u - c];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 3.0) { continue; }
+    let cd = length((rp.xy - screen) * asp2);
+    let fx = (cd - age * 0.5) / 0.07;
+    flashLight = max(flashLight, exp(-fx * fx) * exp(-age * 1.2) * smoothstep(0.0, 0.05, age));
+  }
+  // Far tiles are smaller than a pixel: the seam detail fades out there.
+  let nearFade = smoothstep(30.0, 6.0, persp);
+
   var strap = 0.0;
   var lane = 0.0;
+  var seamDoor = vec3<f32>(0.0);
+  var seamHand = vec3<f32>(0.0);
+  var seamAll = vec3<f32>(0.0);
+  var inlay = 0.0;
   for (var k = 0; k < 5; k = k + 1) {
     let ang = f32(k) * 0.62831853;
     let dir = vec2<f32>(cos(ang), sin(ang));
     let s = dot(plane, dir);
-    let line = abs(fract(s) - 0.5);
+    let sd = fract(s) - 0.5;
+    let line = abs(sd);
     strap = max(strap, smoothstep(strapW, strapW * 0.25, line));
     lane = lane + floor(s);
+    // Seam dispersion: the bevel where strap meets glass. Red, green and blue
+    // leave it at slightly different distances, so a lit seam shows a fringe.
+    let sw = (vec3<f32>(line) - strapW * vec3<f32>(0.72, 1.0, 1.32)) / (strapW * 0.15 + 0.003);
+    let band = exp(-sw * sw);
+    let bevel = dir * sign(sd);
+    let fd = max(dot(bevel, toDoor), 0.0);
+    let fh = max(dot(bevel, handDir), 0.0);
+    seamDoor += band * fd * fd;
+    seamHand += band * fh * fh;
+    seamAll += band;
+    // Brass inlay: a thin metal line down the middle of the strap, with a
+    // shimmer that runs along it. Each family is out of step with the next.
+    let along = dot(plane, vec2<f32>(-dir.y, dir.x));
+    let core = smoothstep(strapW * 0.3, strapW * 0.1, line);
+    inlay += core * (0.5 + 0.5 * sin(along * 7.0 - t * 1.6 + f32(k) * 1.3));
   }
 
   let shard = min(abs(fract(plane.x * 2.5) - 0.5), abs(fract(plane.y * 2.5) - 0.5));
@@ -107,6 +154,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spark = step(0.985, hash21(cell + floor(vec2<f32>(t * 0.35, lane))));
   let crossing = strap * smoothstep(0.2, 0.85, strap);
   col = col + vec3<f32>(1.35, 1.05, 0.7) * (spark * 0.7 + crossing * 0.35) * glintAmt * (0.45 + treble * 0.8);
+
+  // Seam light: treble lets the doorway rake the seams that face it, the held
+  // lantern lights the ones turned to the pointer, a flash lights all it crosses.
+  let prism = vec3<f32>(1.7, 1.0, 1.6);
+  let seamLight = seamDoor * clamp(treble, 0.0, 1.0) * exp(-r * 2.2) * 1.1
+    + seamHand * handLight * 1.6
+    + seamAll * flashLight * 0.7;
+  col = col + prism * min(seamLight, vec3<f32>(3.0)) * nearFade;
+  col = col + vec3<f32>(1.2, 0.85, 0.5) * (handLight * 0.12 + flashLight * 0.1);
+
+  // Brass shimmer on the inlay, and its glance in the shards between the straps.
+  let brass = vec3<f32>(1.25, 0.86, 0.34);
+  let glance = pow(0.5 + 0.5 * sin(j.x * 6.2831853 + t * 1.1 + lane), 6.0);
+  col = col + brass * mids * nearFade * (min(inlay, 1.5) * 1.1
+    + glance * (1.0 - strap) * (1.0 - crack) * (0.12 + 0.5 * mirror));
 
   let doorway = exp(-r * r / 0.004);
   col = col + vec3<f32>(1.4, 0.85, 0.4) * doorway * (0.35 + bass * 0.4);
