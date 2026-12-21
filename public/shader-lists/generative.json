@@ -10431,7 +10431,7 @@
     "id": "gen-drop-hit-kit",
     "name": "Drop Hit Kit",
     "url": "shaders/gen-drop-hit-kit.wgsl",
-    "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail.",
+    "description": "A set of one-shot drop hits on a single envelope: a white impact flash, an expanding shock ring, eight laser shards, a vertical bass slam with a horizontal shock line, and an amber afterglow. The drop fires when a 6–15 s segment clock crosses the downbeat, when the bass rises, or when you press or click. Kit Focus at zero plays the whole set; raising it solos one hit at a time. On a picture, the hits punch the image. With nothing bound, they punch a night porch — warm window, fence, one cyan rail. The shock ring refracts the picture behind it (a blast-wave profile with a red and blue split), a thin chromatic anamorphic streak sweeps out of the impact with bass and treble transients, and an iris of darkness closes in as the countdown ring tightens and snaps off on the downbeat.",
     "tags": [
       "drop",
       "impact",
@@ -16228,7 +16228,7 @@
     "id": "gen-growing-wreath-lights",
     "name": "Growing Wreath Lights",
     "url": "shaders/gen-growing-wreath-lights.wgsl",
-    "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost.",
+    "description": "A Christmas wreath grows itself: fir sprigs climb both sides from a red ribbon bow and berries ripen behind them, then a wire of C9 bulbs switches on one by one and twinkles, lighting the needles and the wall behind. Click to grow it again; hover a bulb to brighten it. Bass lifts the bulbs, mids chase around the wire, treble sparkles the frost. The bulbs are real filaments: each flares as the switch-on front passes and droops amber as the audio chase (bass, mids, treble as three harmonics) passes. Needles catch the bulb light along their own axis, frosted tips glint white. Hover brushes the boughs and ribbon tails aside and throws a warm star off the bulb under the pointer.",
     "category": "generative",
     "tags": [
       "generative",
@@ -19689,7 +19689,7 @@
     "name": "Laser Harp Haze",
     "category": "generative",
     "url": "shaders/gen-laser-harp-haze.wgsl",
-    "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string.",
+    "description": "A laser harp standing in haze. Strings fan from a narrow neck to a wide bridge, and a pluck travels each one. Bass, mids, and treble brighten every third string. A click or the hit inside each ten-second segment strums them all, and the fog keeps a decaying smear of the last glow. With a picture bound the harp sits in front of it. With none, it stands on a dark stage. Face Radius defaults off and only the beams obey it. Drag to pull a string. Strings now vibrate as standing waves: a click or the segment hit strums the harp left to right, a pointer cutting a beam plucks that string where it crosses, and neighbouring strings resonate. Dense haze pockets drift through and light bright beads on the beams; bass lifts the haze in billows.",
     "tags": [
       "laser",
       "harp",
@@ -35186,7 +35186,7 @@
     "id": "gen-wof-serpent-aura-halo",
     "name": "WoF Serpent Aura Halo",
     "url": "shaders/gen-wof-serpent-aura-halo.wgsl",
-    "description": "A halo around the whole figure, not a trace of its edges. The shader finds the cast member as one shape (near depth, or the dark shapes when there is no depth map), grows a distance field outward from it, and lights the space around the body with a soft gold, rose and violet aura whose flame tongues rise off the shoulders. Two scaled serpents, one emerald and one magenta, coil around the entire silhouette on that halo, braiding over and under each other, and a thin backlight rim traces the outline from outside. Over each ten-second segment the coil tightens and the aura swells; on the drop (the segment's own hit, a click, or a bass onset) the heads strike outward and a shell of light bursts off the body. Face Guard, off by default, keeps a hand-placed ellipse untouched; hold the pointer on the face to move it. With no image or video bound, a dancer in a black-lace dress sways on a night porch.",
+    "description": "A halo around the whole figure, not a trace of its edges. The shader finds the cast member as one shape (near depth, or the dark shapes when there is no depth map), grows a distance field outward from it, and lights the space around the body with a soft gold, rose and violet aura whose flame tongues rise off the shoulders. Two scaled serpents, one emerald and one magenta, coil around the entire silhouette on that halo, braiding over and under each other, and a thin backlight rim traces the outline from outside. Over each ten-second segment the coil tightens and the aura swells; on the drop (the segment's own hit, a click, or a bass onset) the heads strike outward and a shell of light bursts off the body. Face Guard, off by default, keeps a hand-placed ellipse untouched; hold the pointer on the face to move it. With no image or video bound, a dancer in a black-lace dress sways on a night porch. Two thin neon threads wrap the halo against the strands' direction, each strand leaves a fading ionized wake, and on the drop corona streamers shoot out of the halo. A click, or a held pointer while Face Guard is off, sends a serpent striking from the body to that point.",
     "tags": [
       "weeks-on-fire",
       "halo",
