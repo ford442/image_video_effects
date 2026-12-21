@@ -4,6 +4,14 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-21
+//  Ideas (2026-12-21): nodal dust (on treble, grains gather on the nodal
+//         lines as sand does on a real plate and glitter where a beam or
+//         a beam crossing passes through them); plate lean (a dragged
+//         plate leans into the drag, the figure and the emitter rig tilt
+//         with it, then settle); overtone ring (a click sends a ring out
+//         across the plate, and inside it the next harmonic's nodal
+//         lines show as a pale second figure the beams bead on)
 //  Ideas: a multi-mode Chladni figure whose low / mid / high modes are
 //         weighted by smoothed bass / mids / treble; three laser fans
 //         (floor left, floor right, truss) whose beams light up where
@@ -13,7 +21,7 @@
 //         the fans wide; laser rim light on the cast's edges
 //  A packing: display RGBA (ACES light over untouched footage);
 //             texel (0,0) = (smoothed bass, mids, treble, 1),
-//             texel (1,0) = (plate centre x, plate centre y, 0, 1)
+//             texel (1,0) = (plate centre x, plate centre y, lean, 1)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Hybrid for the musical cutaway stage in Episode 3. Haze hangs over the
@@ -184,8 +192,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let prevBands = select(bands, clamp(s0.xyz, vec3<f32>(0.0), vec3<f32>(1.0)), inited);
   let smBands = mix(prevBands, bands, 0.08);
   var plateC = select(vec2<f32>(0.5, 0.48), clamp(s1.xy, vec2<f32>(0.1), vec2<f32>(0.9)), inited);
+  // Plate lean (state in s1.z): how far the held pointer is ahead of the
+  // plate, eased. Zero until the plate is dragged, and settles back to zero.
+  var leanAim = 0.0;
   if (down) {
+    leanAim = clamp((mouse.x - plateC.x) * 3.0, -1.0, 1.0);
     plateC = mix(plateC, clamp(mouse, vec2<f32>(0.1), vec2<f32>(0.9)), 0.25);
+  }
+  var lean = mix(select(0.0, clamp(s1.z, -1.0, 1.0), inited), leanAim, 0.12);
+  if (abs(lean) < 0.0005) {
+    lean = 0.0;
   }
 
   // ── Drop: the segment hit at 0.7, or a click.
@@ -198,7 +214,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Chladni figure at this pixel: distance to the nearest nodal line.
   let w = vec3<f32>(0.25) + smBands * vec3<f32>(1.6, 1.3, 1.1);
   let order = modeAmt * 3.0 + 1.5 * drop;
-  let pp = (scr - plateC) * asp / CL_PLATE_SCALE;
+  let pp0 = (scr - plateC) * asp / CL_PLATE_SCALE;
+  let leanA = lean * 0.7;
+  let pp = vec2<f32>(pp0.x * cos(leanA) - pp0.y * sin(leanA), pp0.x * sin(leanA) + pp0.y * cos(leanA));
   let f0 = clField(pp, w, order, t);
   let e = 0.004;
   let fx = clField(pp + vec2<f32>(e, 0.0), w, order, t);
@@ -206,8 +224,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let grad = length(vec2<f32>(fx - f0, fy - f0)) / e;
   let nodeD = abs(f0) / max(grad, 0.4) * CL_PLATE_SCALE;      // in screen-height units
   let lineW = 0.006 + 0.003 * smBands.x;
-  let node = exp(-(nodeD * nodeD) / (lineW * lineW));
+  let nodeBase = exp(-(nodeD * nodeD) / (lineW * lineW));
   let plateFade = 1.0 - smoothstep(1.0, 1.35, max(abs(pp.x), abs(pp.y)));
+
+  // Overtone ring: a click sends a ring out across the plate; inside it the
+  // next harmonic's nodal lines show as a second figure.
+  var over = 0.0;
+  let ringAge = t - lastHit.z;
+  if (lastHit.z > 0.0 && ringAge >= 0.0 && ringAge < 3.0) {
+    let rd = length((scr - lastHit.xy) * asp) - ringAge * 0.42;
+    let ringM = exp(-rd * rd / 0.012) * exp(-ringAge * 1.1);
+    if (ringM > 0.003) {
+      let o2 = order + 1.0;
+      let g0 = clField(pp, w, o2, t);
+      let gx2 = clField(pp + vec2<f32>(e, 0.0), w, o2, t);
+      let gy2 = clField(pp + vec2<f32>(0.0, e), w, o2, t);
+      let grad2 = length(vec2<f32>(gx2 - g0, gy2 - g0)) / e;
+      let d2 = abs(g0) / max(grad2, 0.4) * CL_PLATE_SCALE;
+      over = exp(-(d2 * d2) / (lineW * lineW)) * ringM;
+    }
+  }
+  let node = max(nodeBase, over);
 
   // ── Haze: two drifting layers, denser near the floor.
   let hz1 = clFbm(scr * asp * vec2<f32>(2.2, 3.0) + vec2<f32>(t * 0.05, -t * 0.02));
@@ -227,7 +264,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (k == 2 && lastHit.z > 0.0) {
       aimPt = mix(plateC, lastHit.xy, clickHit);
     }
-    let swing = 0.22 * sin(t * 0.37 + f32(k) * 2.1) + 0.08 * smBands.y * sin(t * 0.9 + f32(k));
+    let swing = 0.22 * sin(t * 0.37 + f32(k) * 2.1) + 0.08 * smBands.y * sin(t * 0.9 + f32(k))
+              + lean * select(0.32, -0.45, k == 2);
     let c0 = normalize(aimPt * asp - E + vec2<f32>(1e-4, 0.0));
     let cs = cos(swing);
     let sn = sin(swing);
@@ -260,6 +298,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Haze lifted by the lasers as a whole, plus the drop flash.
   let hazeGlow = vec3<f32>(0.35, 0.3, 0.5) * density * (0.03 + 0.05 * beamAmt + 0.35 * drop);
 
+  // Nodal dust (treble): grains sit on the nodal lines and glitter where a
+  // beam, or a crossing of two beams, passes through them.
+  var dust = vec3<f32>(0.0);
+  if (smBands.z > 0.001) {
+    let dq = pp * 52.0;
+    let dc = floor(dq);
+    let dh = clHash(dc + vec2<f32>(3.0, 17.0));
+    let dj = vec2<f32>(clHash(dc + vec2<f32>(9.1, 2.3)), clHash(dc + vec2<f32>(5.7, 8.9))) - 0.5;
+    let dd = length(fract(dq) - 0.5 - dj * 0.5);
+    let grain = (1.0 - smoothstep(0.12, 0.36, dd)) * step(0.35, dh);
+    let twinkle = 0.55 + 0.45 * sin(t * (2.0 + 4.0 * dh) + dh * 40.0);
+    let lit = 0.3 + 1.8 * beamSum + 4.0 * crossI;
+    let dustTint = mix(vec3<f32>(1.0, 0.96, 0.9), beamLight / max(max(beamLight.r, max(beamLight.g, beamLight.b)), 1e-3), 0.6 * clamp(beamSum, 0.0, 1.0));
+    dust = dustTint * grain * twinkle * node * plateFade * lit * smBands.z * 2.2;
+  }
+  // The overtone figure also hangs in the haze as a pale sheet.
+  let overSheet = vec3<f32>(0.75, 0.88, 1.0) * over * plateFade * density * 0.45;
+
   // ── Source.
   var src = vec4<f32>(0.0, 0.0, 0.0, 1.0);
   var edge = 0.0;
@@ -280,7 +336,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Laser rim light where the fans graze the cast's edges.
   let rim = (beamLight * 0.5 + vec3<f32>(beamSum) * 0.15 + sheet) * edge * 2.0;
 
-  var emissive = beamLight * (0.6 + 0.8 * beamAmt) + flare + sheet + hazeGlow + rim;
+  var emissive = beamLight * (0.6 + 0.8 * beamAmt) + flare + sheet + hazeGlow + rim + dust + overSheet;
   emissive = min(emissive, vec3<f32>(8.0));
   let light = clAces(emissive);
   let base = clamp(src.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
@@ -298,7 +354,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (coord.x == 0 && coord.y == 0) {
     stored = vec4<f32>(smBands, 1.0);
   } else if (coord.x == 1 && coord.y == 0) {
-    stored = vec4<f32>(plateC, 0.0, 1.0);
+    stored = vec4<f32>(plateC, lean, 1.0);
   }
   textureStore(dataTextureA, coord, stored);
 }
