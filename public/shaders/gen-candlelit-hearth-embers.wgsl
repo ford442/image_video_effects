@@ -4,7 +4,14 @@
 //  Features: procedural, temporal, audio-reactive, mouse-driven, click-reactive, generated-depth
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-24
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day)
+//  Ideas (2026-12-24): a charred coal bed under the logs whose low red
+//         light rakes up the brick faces (bass, bellows, poke); resin pops
+//         on audio onsets (a flash, a spit of curling sparks and a puff of
+//         heat, each onset kept in A so it runs its course); a bellows
+//         vortex pair shed by the held gust; a log poke (click near the
+//         logs: they jolt, the coals flare and slow ember flakes lift off)
 //  Ideas: a persistent 2D buoyant fluid (A → C): velocity, heat and smoke
 //         advected semi-Lagrangian inside the firebox, so flames lick and
 //         smoke curls and pools under the arch before it pours up the
@@ -15,7 +22,9 @@
 //         bricks, the mantel garland and the stockings
 //  A packing: rg = velocity in screen aspect units per second (y down),
 //             b = heat 0..3, a = smoke 0..3;
-//             texel (0,0) = (last time, last pointer x, last pointer y, -7)
+//             texel (0,0) = (last time, last pointer x, last pointer y,
+//             -7 + 0.4 x bellows);
+//             texels (1..3,0) = (resin pop time, strength, last level, -7)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  A Christmas fireplace at night: a brick arch under a mantel hung with
@@ -30,10 +39,12 @@
 //  so the bricks and the garland flicker with the flames.
 //
 //  Hold the pointer: an updraft gust that also drags the fire with the
-//  pointer's motion. Click: a fresh shower of sparks thrown from the
+//  pointer's motion, puffing like a bellows and brightening the coals.
+//  Click near the logs to poke them. Click: a fresh shower of sparks thrown from the
 //  click, and a puff of heat if it lands in the firebox.
 //  Audio: bass stokes the draft and the heat, mids breathe the firelight,
-//  treble crackles the needle sparks. All audio terms are bounded.
+//  treble crackles the needle sparks; a sudden bass or treble hit pops a
+//  pocket of resin. All audio terms are bounded.
 //
 //  Sliders:
 //    p1 Fire    how hot the logs burn
@@ -50,6 +61,10 @@
 const HE_SENTINEL = -7.0;
 const HE_SPARKS = 40u;
 const HE_SHOWER = 14u;
+const HE_POPS = 3;
+const HE_POP_LIFE = 1.3;
+const HE_POKE_N = 16u;
+const HE_COAL = vec3<f32>(1.0, 0.3, 0.08);
 const HE_GOLD = vec3<f32>(1.0, 0.62, 0.22);
 const HE_PINE = vec3<f32>(0.05, 0.16, 0.07);
 const HE_BERRY = vec3<f32>(0.75, 0.04, 0.06);
@@ -110,6 +125,11 @@ fn heFirebox(a: vec2<f32>, aspect: f32) -> f32 {
   return clamp(max(side * crown, throat) * floorY, 0.0, 1.0);
 }
 
+// Row 0 texels 0..3 hold state, not fluid; the next one stands in.
+fn heField(q: vec2<i32>) -> vec4<f32> {
+  return textureLoad(dataTextureC, select(q, vec2<i32>(HE_POPS + 1, 0), q.y == 0 && q.x <= HE_POPS), 0);
+}
+
 // Last frame's field at an aspect-space point, bilinear over exact loads.
 fn hePrev(a: vec2<f32>, c: HeCtx) -> vec4<f32> {
   let scr = a / c.asp;
@@ -117,18 +137,11 @@ fn hePrev(a: vec2<f32>, c: HeCtx) -> vec4<f32> {
   let i = floor(px);
   let f = px - i;
   let hi = vec2<i32>(c.dims) - vec2<i32>(1);
-  var q00 = clamp(vec2<i32>(i), vec2<i32>(0), hi);
+  let q00 = clamp(vec2<i32>(i), vec2<i32>(0), hi);
   let q11 = clamp(vec2<i32>(i) + vec2<i32>(1, 1), vec2<i32>(0), hi);
-  var q10 = vec2<i32>(q11.x, q00.y);
+  let q10 = vec2<i32>(q11.x, q00.y);
   let q01 = vec2<i32>(q00.x, q11.y);
-  if (q00.x == 0 && q00.y == 0) {
-    q00 = vec2<i32>(1, 0);
-  }
-  if (q10.x == 0 && q10.y == 0) {
-    q10 = vec2<i32>(1, 0);
-  }
-  let v = mix(mix(textureLoad(dataTextureC, q00, 0), textureLoad(dataTextureC, q10, 0), f.x),
-              mix(textureLoad(dataTextureC, q01, 0), textureLoad(dataTextureC, q11, 0), f.x), f.y);
+  let v = mix(mix(heField(q00), heField(q10), f.x), mix(heField(q01), heField(q11), f.x), f.y);
   return clamp(v, vec4<f32>(-2.0, -2.0, 0.0, 0.0), vec4<f32>(2.0, 2.0, 3.0, 3.0));
 }
 
@@ -137,6 +150,33 @@ fn heBlackbody(h: f32) -> vec3<f32> {
   let x = clamp((h - 0.2) / 2.3, 0.0, 1.0);
   let c = vec3<f32>(smoothstep(0.0, 0.3, x), smoothstep(0.15, 0.75, x) * 0.8, smoothstep(0.55, 1.0, x) * 0.55);
   return c * (x * x * 2.6 + x * 0.6);
+}
+
+// Where resin pop number s (its start time) bursts: a point on the upper log.
+fn hePopSite(born: f32, k: f32, cx: f32, logY: f32) -> vec2<f32> {
+  let h = heHash(vec2<f32>(fract(born * 0.731) * 91.0, k + 2.5));
+  return mix(vec2<f32>(cx - 0.15, logY + 0.018), vec2<f32>(cx + 0.1, logY - 0.004), h) - vec2<f32>(0.0, 0.026);
+}
+
+// Lumps of charred coal: x = brightness of the lump face, y = its id hash.
+fn heLumps(p: vec2<f32>) -> vec2<f32> {
+  let i = floor(p);
+  let f = fract(p);
+  var best = 8.0;
+  var id = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let g = vec2<f32>(f32(x), f32(y));
+      let h = heHash(i + g);
+      let r = g + vec2<f32>(0.2 + 0.6 * h, 0.2 + 0.6 * heHash(i + g + 17.0)) - f;
+      let d = dot(r, r);
+      if (d < best) {
+        best = d;
+        id = h;
+      }
+    }
+  }
+  return vec2<f32>(1.0 - smoothstep(0.12, 0.5, best), id);
 }
 
 // One spark at age `age` (0..life): position in aspect space.
@@ -183,6 +223,60 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dt = select(1.0 / 60.0, clamp(t - st.x, 0.0, 0.05), inited);
   let prevMouseA = select(mouseA, clamp(st.yz, vec2<f32>(0.0), vec2<f32>(1.0)) * asp, inited);
 
+  let n = min(u32(u.config.y), 50u);
+  let cx = 0.5 * aspect;
+  let logY = 0.8;
+
+  // Bellows: how long the pointer has been working the fire, eased in A.
+  let blowOld = select(0.0, clamp((st.w - HE_SENTINEL) * 2.5, 0.0, 1.0), inited);
+  var blow = mix(blowOld, select(0.0, 1.0, down), 1.0 - exp(-dt * select(2.5, 5.0, down)));
+  blow = select(blow, 0.0, blow < 0.004);
+  let wheeze = 0.5 + 0.5 * sin(t * 6.5);
+  let puff = blow * wheeze * wheeze;
+
+  // Resin pops: a jump in bass or treble bursts the first pocket that is
+  // not still popping. Each keeps its own start time.
+  let popLevel = clamp(max(treble, 0.8 * bass), 0.0, 1.5);
+  var pops = array<vec4<f32>, 3>(vec4<f32>(-100.0, 0.0, 0.0, 0.0), vec4<f32>(-100.0, 0.0, 0.0, 0.0), vec4<f32>(-100.0, 0.0, 0.0, 0.0));
+  var ready = inited;
+  for (var k = 0; k < HE_POPS; k++) {
+    let ps = textureLoad(dataTextureC, vec2<i32>(k + 1, 0), 0);
+    let known = inited && abs(ps.w - HE_SENTINEL) < 0.1;
+    if (known) {
+      pops[k] = ps;
+    }
+    let hit = popLevel - ps.z;
+    let busy = t - pops[k].x < HE_POP_LIFE;
+    if (known && ready && !busy && hit > 0.14) {
+      pops[k] = vec4<f32>(t, clamp(0.45 + hit, 0.0, 1.2), 0.0, 0.0);
+      ready = false;
+    }
+    if (known && t - pops[k].x < 0.09) {
+      ready = false;
+    }
+  }
+
+  // Log poke: a click near the logs jolts them and stirs the coals.
+  var jolt = vec2<f32>(0.0);
+  var stir = 0.0;
+  for (var k = 0u; k < 3u; k++) {
+    if (k >= n) {
+      break;
+    }
+    let rp = u.ripples[n - 1u - k];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 3.6) {
+      continue;
+    }
+    let o = rp.xy * asp;
+    let far = heSdSeg(o, vec2<f32>(cx - 0.17, logY + 0.03), vec2<f32>(cx + 0.18, logY + 0.02));
+    let touch = 1.0 - smoothstep(0.09, 0.15, far);
+    let side = clamp((cx - o.x) / 0.15, -1.0, 1.0);
+    jolt += touch * vec2<f32>(0.35 * side, -0.8) * 0.017 * exp(-age * 6.5) * sin(age * 34.0);
+    stir += touch * exp(-age * 1.3) * smoothstep(0.0, 0.08, age);
+  }
+  let coal = clamp(0.95 * bass + 0.45 * blow + 0.55 * puff + stir, 0.0, 1.5);
+
   let box = heFirebox(a, aspect);
   let draft = (0.6 + 0.8 * draftAmt) * (1.0 + 0.7 * bass);
 
@@ -213,8 +307,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   vel *= exp(-dt * 1.4);
 
   // Heat source: tongues of flame along the tops of the logs.
-  let cx = 0.5 * aspect;
-  let logY = 0.8;
   let fx = (a.x - cx) / 0.2;
   let tongue = heNoise(vec2<f32>(a.x * 22.0, t * 2.4)) * heNoise(vec2<f32>(a.x * 9.0 - t * 0.7, 1.3));
   let srcBand = exp(-pow((a.y - (logY - 0.03)) / 0.025, 2.0)) * (1.0 - smoothstep(0.75, 1.0, abs(fx)));
@@ -229,10 +321,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mv = (mouseA - prevMouseA) / max(dt, 1e-3);
     vel += g * (clamp(mv, vec2<f32>(-3.0), vec2<f32>(3.0)) * 0.25 + vec2<f32>(0.0, -0.9)) * min(dt * 12.0, 1.0);
     heat += g * dt * 1.5 * box;
+    // ── Idea 3: bellows swirl. Each puff sheds a vortex pair: up the middle,
+    // curling out and back down both sides (a divergence-free dipole).
+    let bv = (a - mouseA) / 0.075;
+    let be = exp(-dot(bv, bv));
+    let dipole = vec2<f32>(-2.0 * bv.x * bv.y, 2.0 * bv.x * bv.x - 1.0) * be;
+    vel += dipole * puff * 0.95 * min(dt * 14.0, 1.0);
+    heat += srcBand * dt * 4.5 * puff * exp(-abs(a.x - mouseA.x) / 0.12);
+  }
+
+  // ── Idea 2: resin pops. The burst puffs heat and a jet into the fluid.
+  for (var k = 0; k < HE_POPS; k++) {
+    let age = t - pops[k].x;
+    if (age < 0.0 || age > 0.4) {
+      continue;
+    }
+    let o = hePopSite(pops[k].x, f32(k), cx, logY);
+    let d = a - o;
+    let g = exp(-dot(d, d) / 0.0009) * exp(-age * 9.0) * pops[k].y;
+    heat += dt * 26.0 * g * box;
+    vel.y -= dt * 9.0 * g;
   }
 
   // Clicks inside the firebox: a puff of heat.
-  let n = min(u32(u.config.y), 50u);
   for (var k = 0u; k < 4u; k++) {
     if (k >= n) {
       break;
@@ -269,13 +380,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let firelight = clamp(fireMeasure / 3.0, 0.0, 2.0) * (0.85 + 0.15 * mids) + 0.15;
   let fireC = vec2<f32>(cx, logY - 0.08);
   let fd = length(a - fireC);
-  let lightFall = firelight * HE_GOLD * (0.6 / (fd * fd * 5.0 + 0.25)) + vec3<f32>(0.03, 0.035, 0.06);
+  // ── Idea 1: coal bed. Low red light from the charred bed under the logs.
+  let bedD = heSdSeg(a, vec2<f32>(cx - 0.18, 0.86), vec2<f32>(cx + 0.18, 0.86));
+  let coalFall = HE_COAL * coal * (0.33 / (bedD * bedD * 11.0 + 0.3));
+  var lightFall = firelight * HE_GOLD * (0.6 / (fd * fd * 5.0 + 0.25)) + vec3<f32>(0.03, 0.035, 0.06);
+  if (coal > 0.0) {
+    lightFall += coalFall;
+  }
 
   // Wall and bricks around the arch.
   let br = vec2<f32>(a.x * 14.0 + 0.5 * floor(a.y * 28.0), a.y * 28.0);
   let mortar = min(abs(fract(br.x) - 0.5) * 1.0, abs(fract(br.y) - 0.5));
   let brickTone = vec3<f32>(0.32, 0.12, 0.08) * (0.65 + 0.5 * heHash(floor(br)));
   var col = mix(vec3<f32>(0.05, 0.045, 0.045), brickTone, smoothstep(0.03, 0.07, mortar)) * lightFall;
+  // The bounce comes from below, so it catches each brick's lower edge and
+  // the edge that faces the opening.
+  if (coal > 0.0) {
+    let bf = fract(br) - 0.5;
+    let lowEdge = smoothstep(0.12, 0.42, bf.y) * step(a.y, 0.86) + smoothstep(0.12, 0.42, -bf.y) * step(0.86, a.y);
+    let inEdge = smoothstep(0.2, 0.44, bf.x * sign(cx - a.x));
+    col += brickTone * coalFall * smoothstep(0.03, 0.07, mortar) * (1.9 * lowEdge + 1.1 * inEdge);
+  }
   // Inside the firebox: soot-black back wall.
   // The throat above the mantel carries the fluid but is behind the wall.
   let shown = smoothstep(0.235, 0.245, a.y);
@@ -315,17 +440,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Logs with glowing cracks.
   var emissive = vec3<f32>(0.0);
-  let logA = heSdSeg(a, vec2<f32>(cx - 0.17, logY + 0.02), vec2<f32>(cx + 0.12, logY - 0.005)) - 0.028;
-  let logB = heSdSeg(a, vec2<f32>(cx - 0.1, logY + 0.045), vec2<f32>(cx + 0.19, logY + 0.03)) - 0.024;
+  let la = a - jolt;
+  let logA = heSdSeg(la, vec2<f32>(cx - 0.17, logY + 0.02), vec2<f32>(cx + 0.12, logY - 0.005)) - 0.028;
+  let logB = heSdSeg(la, vec2<f32>(cx - 0.1, logY + 0.045), vec2<f32>(cx + 0.19, logY + 0.03)) - 0.024;
   let logD = min(logA, logB);
   let logM = 1.0 - smoothstep(0.0, pxH * 1.5, logD);
-  let bark = heNoise(vec2<f32>(a.x * 90.0, a.y * 30.0));
+  let bark = heNoise(vec2<f32>(la.x * 90.0, la.y * 30.0));
   col = mix(col, vec3<f32>(0.06, 0.035, 0.02) * (0.6 + 0.6 * bark) * (0.4 + lightFall), logM);
-  let ridge = 1.0 - abs(heNoise(vec2<f32>(a.x * 45.0, a.y * 45.0) + vec2<f32>(t * 0.15, 0.0)) * 2.0 - 1.0);
+  let ridge = 1.0 - abs(heNoise(vec2<f32>(la.x * 45.0, la.y * 45.0) + vec2<f32>(t * 0.15, 0.0)) * 2.0 - 1.0);
   let crackGlow = smoothstep(0.86, 0.97, ridge)
                 * (0.6 + 0.4 * sin(t * 2.0 + a.x * 40.0)) * logM * smoothstep(-0.02, 0.0, -logD);
   emissive += heBlackbody(1.0 + 1.2 * fireAmt + 0.5 * bass) * crackGlow * 1.2;
   depth = mix(depth, 0.55, logM);
+  if (coal > 0.0) {
+    let sag = 0.848 + 0.006 * heNoise(vec2<f32>(a.x * 30.0, 4.0));
+    let bedM = smoothstep(sag - 0.02, sag - 0.006, a.y) * (1.0 - smoothstep(0.864, 0.869, a.y)) * (1.0 - smoothstep(0.17, 0.215, abs(a.x - cx)));
+    let lump = heLumps(vec2<f32>(a.x * 62.0, a.y * 78.0));
+    let breath = 0.55 + 0.45 * heNoise(vec2<f32>(lump.y * 37.0, t * 1.1));
+    let ember = heBlackbody(0.55 + coal * breath * (0.6 + 0.8 * lump.y));
+    col = mix(col, vec3<f32>(0.035, 0.028, 0.026), bedM * (1.0 - logM) * min(coal * 2.0, 1.0) * 0.8);
+    emissive += ember * bedM * (0.25 + 1.5 * lump.x) * min(coal, 1.0) * (1.0 - 0.8 * logM);
+    // Charred undersides of the logs catch it too.
+    let under = logM * exp(-max(0.866 - a.y, 0.0) / 0.02);
+    emissive += HE_COAL * under * coal * (0.12 + 0.3 * bark);
+  }
 
   // Fire and smoke from the field.
   let flame = heBlackbody(heat) * 1.4;
@@ -365,6 +503,79 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     emissive += c * 1.6;
   }
 
+  // Resin pops: a flash at the pocket and a spit of sparks that curl as the
+  // resin on them burns off unevenly.
+  for (var k = 0; k < HE_POPS; k++) {
+    let age = t - pops[k].x;
+    if (age < 0.0 || age > HE_POP_LIFE) {
+      continue;
+    }
+    let born = fract(pops[k].x * 0.377) * 53.0;
+    let o = hePopSite(pops[k].x, f32(k), cx, logY);
+    let rel = a - o;
+    let r2 = dot(rel, rel);
+    if (r2 > 0.4) {
+      continue;
+    }
+    let star = exp(-r2 / 0.00035) + 0.5 * exp(-abs(rel.x) / 0.0022) * exp(-abs(rel.y) / 0.03) + 0.4 * exp(-abs(rel.y) / 0.0018) * exp(-abs(rel.x) / 0.035);
+    emissive += vec3<f32>(1.0, 0.82, 0.5) * star * exp(-age * 13.0) * 4.0 * pops[k].y;
+    for (var j = 0; j < 9; j++) {
+      let h = heHash(vec2<f32>(f32(j) * 2.3, born));
+      let h2 = heHash(vec2<f32>(born, f32(j) * 1.9 + 4.0));
+      let ang = -1.5708 + (h - 0.5) * 2.7;
+      let v0 = vec2<f32>(cos(ang), sin(ang)) * (0.4 + 0.9 * h2) * (0.6 + 0.5 * pops[k].y);
+      let life = 0.55 + 0.7 * h2;
+      if (age > life) {
+        continue;
+      }
+      let spin = 11.0 + 9.0 * h;
+      let ab = max(age - 0.035, 0.0);
+      let side = vec2<f32>(-v0.y, v0.x);
+      let pA = o + v0 * (1.0 - exp(-2.6 * age)) / 2.6 + side * 0.045 * age * sin(age * spin) + vec2<f32>(0.0, 0.2 * age * age);
+      let pB = o + v0 * (1.0 - exp(-2.6 * ab)) / 2.6 + side * 0.045 * ab * sin(ab * spin) + vec2<f32>(0.0, 0.2 * ab * ab);
+      let d = heSdSeg(a, pB, pA);
+      emissive += heBlackbody(2.9 - 2.3 * age / life) * exp(-d * d / 0.0000055) * 2.2 * (1.0 - smoothstep(0.8 * life, life, age));
+    }
+  }
+
+  // ── Idea 4: log poke. Ember flakes lift off the bed where the poker went
+  // in, tumble, ride the draft and dim; slower than the thrown sparks.
+  for (var k = 0u; k < 2u; k++) {
+    if (k >= n) {
+      break;
+    }
+    let rp = u.ripples[n - 1u - k];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 3.6) {
+      continue;
+    }
+    let o = rp.xy * asp;
+    let far = heSdSeg(o, vec2<f32>(cx - 0.17, logY + 0.03), vec2<f32>(cx + 0.18, logY + 0.02));
+    let touch = 1.0 - smoothstep(0.09, 0.15, far);
+    if (touch <= 0.0 || a.y > logY + 0.08) {
+      continue;
+    }
+    for (var j = 0u; j < HE_POKE_N; j++) {
+      let fj = f32(j);
+      let h = heHash(vec2<f32>(fj * 1.31, fract(rp.z * 0.53) * 41.0));
+      let h2 = heHash(vec2<f32>(fj * 3.7 + 1.0, fract(rp.z * 0.29) * 67.0));
+      let e = age - 0.28 * h;
+      let life = 1.6 + 1.6 * h2;
+      if (e < 0.0 || e > life) {
+        continue;
+      }
+      let bx = clamp(o.x, cx - 0.16, cx + 0.16) + (h2 - 0.5) * 0.17;
+      let up = (0.09 + 0.13 * h) * (0.7 + 0.6 * draftAmt) * e * (1.0 + 0.35 * e);
+      let sway = 0.022 * sin(e * (2.0 + 2.5 * h2) + h * 6.3) * min(e, 1.5);
+      let c = a - vec2<f32>(bx + sway + (cx - bx) * 0.12 * e, logY - 0.01 - up);
+      let ca = cos(e * (3.0 + 4.0 * h) + h2 * 6.3);
+      let sa = sin(e * (3.0 + 4.0 * h) + h2 * 6.3);
+      let q = vec2<f32>(c.x * ca + c.y * sa, c.y * ca - c.x * sa) / vec2<f32>(0.0036, 0.0036 * (0.3 + 0.7 * abs(ca)));
+      let flick = 0.7 + 0.5 * sin(e * 13.0 + fj * 2.0);
+      emissive += heBlackbody(2.3 - 1.9 * e / life) * exp(-dot(q, q)) * touch * flick * 2.0 * (1.0 - smoothstep(0.75 * life, life, e));
+    }
+  }
+
   // Click spark showers: thrown up and out, falling, cooling.
   for (var k = 0u; k < 3u; k++) {
     if (k >= n) {
@@ -402,7 +613,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   var stored = vec4<f32>(vel, heat, smoke);
   if (coord.x == 0 && coord.y == 0) {
-    stored = vec4<f32>(t, mouse, HE_SENTINEL);
+    stored = vec4<f32>(t, mouse, HE_SENTINEL + 0.4 * blow);
+  } else if (coord.y == 0 && coord.x <= HE_POPS) {
+    stored = vec4<f32>(pops[coord.x - 1].xy, popLevel, HE_SENTINEL);
   }
   textureStore(dataTextureA, coord, stored);
 }

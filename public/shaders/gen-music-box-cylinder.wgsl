@@ -4,6 +4,15 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-24
+//  Ideas (2026-12-24): a hand crank that folds out of the axle while the
+//         pointer is held (drag down or up to turn the cylinder; it coasts,
+//         plucks as it goes and bends the pitch); harmonic blur on driven
+//         tines (the fan of the first cantilever mode, the still node of
+//         the second, a warm glint running tip to root); snow dust that
+//         flares gold in the light bounced off the cylinder's specular
+//         line (treble, crank); a click arpeggio that sweeps outward
+//         along the comb
 //  Ideas: a rotating brass cylinder whose pins really pluck the tuned
 //         steel comb (crossings found from the integrated cylinder angle
 //         kept in A → C); each tine rings as a cantilever with its own
@@ -15,7 +24,10 @@
 //  A packing: display RGBA (ACES), except storage row 0:
 //             texel (0,0) = (cylinder angle, last time, 0, 1);
 //             texel (1 + i, 0) = (tine i pluck time, pluck strength,
-//             last band level, 1) for the 18 tines
+//             last band level, 1 + 0.4 x drive) for the 18 tines (drive
+//             is 0 for a pin turned by the motor alone);
+//             texel (19,0) = (crank speed, last pointer x, last pointer y,
+//             -(1 + fold) button up, -(3 + fold) held)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  A Christmas music box with its lid open, seen from the front: a brass
@@ -37,7 +49,8 @@
 //    p2 Ring    how long and how far the tines ring
 //    p3 Glint   warm gold specular on brass, pins and plucks
 //    p4 Snow    density of the drifting snow-dust motes
-//  Holding the pointer moves the key light and swirls the motes around it.
+//  Holding the pointer moves the key light and swirls the motes around it;
+//  dragging it down or up while held turns the hand crank.
 //
 //  Screen space is `scr` (y = 0 at the top); the generator stage shows
 //  storage row 0 at the bottom, so scr.y = 1 − suv.y.
@@ -55,6 +68,7 @@ const MB_CONTACT = 1.3;     // surface angle where pins meet the tines
 const MB_TIP_Y = 0.012;     // tine tips
 const MB_PLATE_Y = 0.34;    // bottom of the comb plate
 const MB_BRASS = vec3<f32>(0.75, 0.48, 0.16);
+const MB_CRANK_MAX = 7.0;   // fastest hand crank, radians per second
 const MB_GOLD = vec3<f32>(1.0, 0.74, 0.32);
 const MB_STEEL = vec3<f32>(0.6, 0.63, 0.68);
 const MB_VELVET = vec3<f32>(0.2, 0.012, 0.03);
@@ -120,6 +134,16 @@ fn mbTineState(i: i32) -> vec4<f32> {
   return s;
 }
 
+// Second mode of a cantilever (root s = 0, tip s = 1), 1 at the tip. Its
+// frequency is 6.27 times the first and it stands still at s = 0.783.
+fn mbMode2(s: f32) -> f32 {
+  let b = 4.6941 * clamp(s, 0.0, 1.0);
+  let e = exp(b);
+  let ch = 0.5 * (e + 1.0 / e);
+  let sh = 0.5 * (e - 1.0 / e);
+  return -0.5 * (ch - cos(b) - 1.01847 * (sh - sin(b)));
+}
+
 // Rough distance to the mechanism's outline, for soft shadows.
 fn mbOccluder(p: vec2<f32>, halfL: f32, halfW: f32) -> f32 {
   let cyl = max(abs(p.x) - halfL, abs(p.y - MB_CY) - MB_R);
@@ -164,7 +188,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let rotOld = select(0.0, s0.x, inited);
   let dt = select(0.0, clamp(t - s0.y, 0.0, 0.1), inited);
   let omega = mix(0.22, 1.1, tempo);
-  let rotNew = rotOld + omega * dt;
+
+  // ── Idea 1: hand crank. The held pointer pushes the brass: its vertical
+  // travel over the cylinder radius is the turn. Released, it coasts.
+  let k0 = textureLoad(dataTextureC, vec2<i32>(MB_TINES + 1, 0), 0);
+  let crankInit = k0.w < -0.5 && k0.w > -4.5;
+  let wasHeld = k0.w < -2.5 && crankInit;
+  let foldOld = select(0.0, clamp(-k0.w - select(1.0, 3.0, wasHeld), 0.0, 1.0), crankInit);
+  var crank = select(0.0, clamp(k0.x, -MB_CRANK_MAX, MB_CRANK_MAX), crankInit);
+  if (down && wasHeld && dt > 0.0) {
+    let push = clamp((mouseScr.y - k0.z) / (MB_R * dt), -MB_CRANK_MAX, MB_CRANK_MAX);
+    crank = mix(crank, push, 1.0 - exp(-dt * 14.0));
+  } else {
+    crank *= exp(-dt * 1.3);
+  }
+  crank = select(crank, 0.0, abs(crank) < 0.02);
+  let crankAmt = clamp(abs(crank) / 4.0, 0.0, 1.0);
+  let foldTo = select(0.0, 1.0, down || crankAmt > 0.05);
+  var crankFold = mix(foldOld, foldTo, 1.0 - exp(-dt * select(4.0, 10.0, down)));
+  crankFold = select(crankFold, 0.0, crankFold < 0.004);
+  let bend = 1.0 + 0.25 * crank / MB_CRANK_MAX;
+
+  let rotNew = rotOld + (omega + crank) * dt;
 
   // ── Tine state texels: pins, audio peaks.
   let isState = coord.y == 0 && coord.x >= 1 && coord.x <= MB_TINES;
@@ -178,8 +223,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (pin.x > 0.5) {
         let before = floor((pin.y + rotOld - MB_CONTACT) / MB_TAU);
         let after = floor((pin.y + rotNew - MB_CONTACT) / MB_TAU);
-        if (after > before && dt > 0.0) {
-          st = vec4<f32>(t, 0.75 + 0.25 * mbHash(vec2<f32>(f32(i), f32(k))), st.z, 1.0);
+        // Cranked backwards, the pins pluck from the other side.
+        if (after != before && dt > 0.0) {
+          st = vec4<f32>(t, 0.75 + 0.25 * mbHash(vec2<f32>(f32(i), f32(k))), st.z, 1.0 + 0.4 * crankAmt);
         }
       }
     }
@@ -187,9 +233,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let band = mbTineBand(i, bands);
     let thr = 0.42 + 0.3 * mbHash(vec2<f32>(f32(i) * 5.3, 2.2));
     if (band > thr && st.z <= thr && inited) {
-      st = vec4<f32>(t, 0.6 + 0.6 * band, st.z, 1.0);
+      st = vec4<f32>(t, 0.6 + 0.6 * band, st.z, 1.0 + 0.4 * band);
     }
-    stateOut = vec4<f32>(st.x, st.y, band, 1.0);
+    stateOut = vec4<f32>(st.x, st.y, band, clamp(st.w, 1.0, 1.4));
   }
 
   // ── Key light: upper left, or the held pointer.
@@ -277,11 +323,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ts = mbTineState(j);
     var age = select(1e3, t - ts.x, ts.w > 0.5 && ts.x > 0.0);
     var amp = ts.y;
+    var drive = clamp((ts.w - 1.0) * 2.5, 0.0, 1.0);
     if (i32(clickAge.y) == j && clickAge.x < age) {
       age = clickAge.x;
       amp = 1.0;
+      drive = 1.0;
     }
-    let pitch = MB_TAU * (4.5 + 8.0 * f32(j) / f32(MB_TINES - 1));
+    // ── Idea 4: arpeggio. The click's pluck runs outward along the comb,
+    // one tine every 55 ms, a little softer each time.
+    for (var k = 0u; k < 6u; k++) {
+      if (k >= n) {
+        break;
+      }
+      let r = u.ripples[n - 1u - k];
+      let cx0 = (r.x - 0.5) * aspect;
+      let ti = clamp(i32(floor((cx0 + halfW) / spacing)), 0, MB_TINES - 1);
+      let away = f32(abs(ti - j));
+      let runAge = t - r.z - 0.055 * away;
+      if (r.z > 0.0 && away > 0.5 && runAge >= 0.0 && runAge < min(age, 4.0) && abs(cx0) < halfW + spacing) {
+        age = runAge;
+        amp = 1.0 - 0.028 * away;
+        drive = 1.0;
+      }
+    }
+    let pitch = MB_TAU * (4.5 + 8.0 * f32(j) / f32(MB_TINES - 1)) * bend;
     let env = amp * exp(-max(age, 0.0) * decay);
     let wave = sin(age * pitch);
     let disp = ampScale * env * wave * sAlong * sAlong;
@@ -302,6 +367,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       col = mix(col, tineCol, m);
       cover = max(cover, m);
       depth = max(depth, 0.6 * m);
+    }
+    // ── Idea 2: harmonic blur. A driven tine shows the fan the eye sees:
+    // bright edges where it turns round, plus the faster second mode, which
+    // stands still at its node. A warm glint runs from the tip to the root.
+    let hum = drive * env;
+    if (hum > 0.004) {
+      let lat = abs(p.x - mbTineX(j, halfW));
+      let swing1 = ampScale * hum * sAlong * sAlong;
+      let mode2 = abs(mbMode2(sAlong));
+      let swing2 = 0.45 * ampScale * hum * exp(-age * decay) * mode2;
+      let reach = swing1 + swing2;
+      let edgeW = max(tineW * 0.22, 0.8 * pxH);
+      let ed = (lat - reach - tineW * 0.85) / edgeW;
+      let edge = exp(-ed * ed) * smoothstep(0.0, 0.5 * tineW, reach);
+      let fan = (1.0 - smoothstep(reach, reach + tineW, lat)) * smoothstep(0.0, tineW, reach);
+      let node = exp(-pow((sAlong - 0.783) / 0.022, 2.0)) * (1.0 - smoothstep(tineW * 0.7, tineW, lat));
+      let run = (sAlong - (1.0 - age * 2.4)) / 0.06;
+      // Sharp ahead, a fading streak behind it, along the tine's ridge.
+      let streak = select(exp(-3.0 * run * run), exp(-0.45 * run), run > 0.0);
+      let gx = (p.x - cx) / (tineW * 0.38);
+      let glide = streak * exp(-gx * gx) * exp(-age * 1.5);
+      let warm = mix(vec3<f32>(0.9, 0.93, 1.0), MB_GOLD, 0.35 + 0.5 * glintAmt);
+      let along = smoothstep(0.0, 0.004, p.y - MB_TIP_Y);
+      glow += along * hum * (warm * (0.75 * edge + 0.16 * fan) + MB_GOLD * node * 0.8 * exp(-age * decay));
+      glow += along * drive * amp * MB_GOLD * glide * (0.35 + 1.1 * glintAmt);
     }
     // Gold glint where the pin left the tine.
     let tipP = vec2<f32>(mbTineX(j, halfW) + disp, MB_TIP_Y - 0.004);
@@ -324,6 +414,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let toL = normalize(toL3 - vec3<f32>(p, 0.0));
     col = MB_STEEL * (0.2 + 0.7 * max(dot(nrm, toL), 0.0)) + vec3<f32>(pow(max(dot(nrm, normalize(toL + vec3<f32>(0.0, 0.0, 1.0))), 0.0), 40.0));
     cover = 1.0;
+  }
+  // The crank arm turns with the shaft in the plane across the axle, so it
+  // is seen edge on: its height is the sine of the turn.
+  if (crankFold > 0.0) {
+    let ca = rotNew + 0.6;
+    let armY = 0.115 * crankFold * sin(ca);
+    let front = cos(ca);
+    let armX = halfL + 0.1;
+    let q = p - vec2<f32>(armX, MB_CY);
+    let shaft = max(abs(q.x + 0.006) - 0.012, abs(q.y) - 0.013);
+    let arm = max(abs(q.x) - 0.007, abs(q.y - 0.5 * armY) - 0.5 * abs(armY) - 0.008);
+    let knobQ = abs(q - vec2<f32>(0.036, armY)) - vec2<f32>(0.022, 0.006);
+    let knob = length(max(knobQ, vec2<f32>(0.0))) + min(max(knobQ.x, knobQ.y), 0.0) - 0.007 * crankFold;
+    let toL = normalize(toL3 - vec3<f32>(p, 0.115 * front));
+    let near = 0.65 + 0.35 * smoothstep(-1.0, 1.0, front);
+    let metalD = min(shaft, arm);
+    let mm = (1.0 - smoothstep(0.0, pxH * 1.2, metalD)) * smoothstep(0.0, 0.25, crankFold);
+    let round = clamp(q.x / 0.007, -1.0, 1.0);
+    let brass = MB_BRASS * near * (0.2 + 0.7 * toL.z * (1.0 - 0.4 * round * round)) + MB_GOLD * pow(max(1.0 - abs(round + 0.3), 0.0), 6.0) * (0.2 + 0.8 * glintAmt) * toL.z;
+    col = mix(col, brass, mm);
+    let km = (1.0 - smoothstep(0.0, pxH * 1.2, knob)) * smoothstep(0.0, 0.25, crankFold);
+    let ky = clamp((q.y - armY) / 0.013, -1.0, 1.0);
+    let kn = vec3<f32>(0.0, ky, sqrt(max(1.0 - ky * ky, 0.0)));
+    let kspec = pow(max(dot(kn, normalize(toL + vec3<f32>(0.0, 0.0, 1.0))), 0.0), 40.0);
+    let wood = vec3<f32>(0.34, 0.13, 0.05) * near * (0.2 + 0.9 * max(dot(kn, toL), 0.0)) * (0.8 + 0.3 * mbNoise(vec2<f32>(p.x * 90.0, (q.y - armY) * 500.0)));
+    col = mix(col, wood + vec3<f32>(kspec * 0.5), km);
+    cover = max(cover, max(mm, km));
+    depth = mix(depth, 0.7 + 0.15 * front, max(mm, km));
   }
   let bearX = halfL + 0.07;
   if (abs(abs(p.x) - bearX) < 0.02 && p.y > MB_CY - 0.04 && p.y < MB_PLATE_Y) {
@@ -385,6 +503,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Snow-dust motes, three depths, lit by the key light.
   var motes = vec3<f32>(0.0);
+  // ── Idea 3: the cylinder's specular line throws a sheet of light back into
+  // the room. Where it stands on this column, and how bright it is there:
+  let catchAmt = clamp(1.2 * bands.z + 0.8 * crankAmt, 0.0, 1.2);
+  let hvC = normalize(normalize(toL3 - vec3<f32>(p.x, MB_CY, MB_R)) + vec3<f32>(0.0, 0.0, 1.0));
+  let radial = max(length(hvC.yz), 1e-3);
+  let specY = MB_CY + MB_R * hvC.y / radial;
+  let sheetD = (p.y - specY) / 0.085;
+  let sheet = exp(-sheetD * sheetD) * pow(radial, 14.0) * (1.0 - smoothstep(halfL * 0.95, halfL * 1.1, abs(p.x)));
   for (var layer = 0; layer < 3; layer++) {
     let lf = f32(layer);
     let cellSize = 0.05 + 0.045 * lf;
@@ -411,6 +537,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let beam = 1.0 / (1.0 + 6.0 * dot(p - lightXY, p - lightXY));
       let twinkle = 0.7 + 0.3 * sin(t * 1.3 + h * 40.0);
       motes += vec3<f32>(1.0, 0.92, 0.82) * exp(-d * d / (size * size)) * (0.25 + 1.4 * beam) * twinkle * (0.5 + 0.25 * lf);
+      if (catchAmt > 0.0) {
+        let md = abs(f - c) * cellSize;
+        let flare = exp(-d / (size * 1.6)) + 0.6 * exp(-md.y / (size * 0.35)) * exp(-md.x / (size * 4.0));
+        let turn = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(t * 3.1 + h * 90.0), 3.0);
+        motes += MB_GOLD * flare * sheet * catchAmt * turn * (1.0 + 2.4 * glintAmt);
+      }
     }
   }
 
@@ -429,6 +561,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     stored = vec4<f32>(rw, t, 0.0, 1.0);
   } else if (isState) {
     stored = stateOut;
+  } else if (coord.y == 0 && coord.x == MB_TINES + 1) {
+    stored = vec4<f32>(crank, mouseScr, -(select(1.0, 3.0, down) + crankFold));
   }
   textureStore(dataTextureA, coord, stored);
 }
