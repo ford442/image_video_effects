@@ -5,6 +5,7 @@ import { BUNDLED_WGSL_LIBRARIES, withBundledLibraries } from './wgslLibraries';
 
 const PRELUDE = fs.readFileSync(path.join(__dirname, '../../../public/shaders/_prelude.wgsl'), 'utf8');
 const WOF = fs.readFileSync(path.join(__dirname, '../../../public/shaders/_wof.wgsl'), 'utf8');
+const GEN_POINTER = fs.readFileSync(path.join(__dirname, '../../../public/shaders/_gen_pointer.wgsl'), 'utf8');
 
 describe('bundled WGSL libraries', () => {
   it('carries the committed _prelude.wgsl byte for byte', () => {
@@ -15,8 +16,12 @@ describe('bundled WGSL libraries', () => {
     expect(BUNDLED_WGSL_LIBRARIES['_wof.wgsl']).toBe(WOF);
   });
 
-  it('bundles the prelude and the Weeks on Fire helpers, nothing else', () => {
-    expect(Object.keys(BUNDLED_WGSL_LIBRARIES)).toEqual(['_prelude.wgsl', '_wof.wgsl']);
+  it('carries the committed _gen_pointer.wgsl byte for byte', () => {
+    expect(BUNDLED_WGSL_LIBRARIES['_gen_pointer.wgsl']).toBe(GEN_POINTER);
+  });
+
+  it('bundles the prelude, the Weeks on Fire helpers and the generative pointer helpers, nothing else', () => {
+    expect(Object.keys(BUNDLED_WGSL_LIBRARIES)).toEqual(['_prelude.wgsl', '_wof.wgsl', '_gen_pointer.wgsl']);
   });
 
   it('serves the prelude without calling the fallback', async () => {

@@ -2,10 +2,9 @@
 //  _gen_pointer.wgsl — pointer and click positions in storage uv for
 //  generative (gen-*) shaders
 //
-//  Hand-written, not generated. Not bundled into the app yet
-//  (scripts/generate_shader_libs.py BUNDLED_HAND_WRITTEN): bundle it in the
-//  first PR that makes a shipped shader include it, because the deploy and
-//  the storage API do not serve `_` libraries as siblings.
+//  Hand-written, not generated. scripts/generate_shader_libs.py copies it
+//  into the app bundle (src/wasm/bridge/wgslLibraries.ts), so the include
+//  resolves on every host, the storage API included.
 //
 //  @requires prelude
 //

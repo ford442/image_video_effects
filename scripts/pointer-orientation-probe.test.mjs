@@ -78,6 +78,8 @@ test('expandIncludes inlines nested includes and refuses a repeat', () => {
   const read = (_dir, name) => files[name] ?? null;
   assert.equal(expandIncludes(files['a.wgsl'], ['.'], read), 'C\nB\nA');
   assert.throws(() => expandIncludes('#include "_c.wgsl"\n#include "_c.wgsl"', ['.'], read), /twice/);
+  assert.throws(() => expandIncludes('#include "../../etc/passwd"', ['.'], read), /only a _\*\.wgsl library/);
+  assert.throws(() => expandIncludes('#include "other.wgsl"', ['.'], read), /only a _\*\.wgsl library/);
 });
 
 test('calibration cases are complete', () => {

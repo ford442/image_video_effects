@@ -605,6 +605,7 @@ Minimal fully-featured generative shader with all modern upgrades. Expand from h
 //  Complexity: Medium
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
@@ -643,8 +644,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv    = (vec2<f32>(pixel) - res * 0.5) / min(res.x, res.y);
     let time  = u.config.x;
     // Pointer in storage uv: storage row 0 is the bottom of the screen in Generative input.
-    // docs/BINDING_CONTRACT.md#pointer-and-ripple-orientation (genPointerUv() once bundled).
-    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    // docs/BINDING_CONTRACT.md#pointer-and-ripple-orientation
+    let mouse = genPointerUv();
     let p1    = u.zoom_params.x;
     let p2    = u.zoom_params.y;
     let p3    = u.zoom_params.z;

@@ -25,7 +25,8 @@ from their sources:
                  It also carries the hand-written libraries in
                  BUNDLED_HAND_WRITTEN (byte for byte, read from disk) for the
                  same reason: _wof.wgsl, the Weeks on Fire face guard and drop
-                 envelope, which most hybrid shaders include.
+                 envelope, which most hybrid shaders include, and _gen_pointer.wgsl,
+                 the generative pointer / ripple positions in storage uv.
 
 Usage:
     python3 scripts/generate_shader_libs.py           # write every output
@@ -55,7 +56,7 @@ LIBRARIES_TS_PATH = PROJECT_ROOT / "src" / "wasm" / "bridge" / "wgslLibraries.ts
 # Hand-written libraries that are bundled as well, in this order. They are not
 # generated: their committed text is copied into wgslLibraries.ts verbatim.
 # Keep src/contracts/wgsl_include.json bundledLibraries.names in step.
-BUNDLED_HAND_WRITTEN = ["_wof.wgsl"]
+BUNDLED_HAND_WRITTEN = ["_wof.wgsl", "_gen_pointer.wgsl"]
 
 HASH_HEADER = """\
 // ═══════════════════════════════════════════════════════════════════
@@ -187,7 +188,7 @@ import type {{ WgslIncludeResolver }} from './wgslInclude.js';
  * `_prelude.wgsl` describes the bind-group layout of the renderer in this
  * same bundle, so the bundled copy is the authoritative one: a shader served
  * from the CDN, the storage API or a blob: URL resolves its prelude without a
- * network request. The hand-written libraries after it (`_wof.wgsl`) are
+ * network request. The hand-written libraries after it (`_wof.wgsl`, `_gen_pointer.wgsl`) are
  * bundled for the same reach. Every other library is still fetched as a
  * sibling of the shader that includes it.
  */

@@ -167,6 +167,8 @@ export async function renderComputeFrames({ src, size, frames, tEnd, params, mou
 /** Expand `#include "_x.wgsl"` lines (whole-line directives, nested) from the given directories. */
 export function expandIncludes(src, dirs, readFile, seen = new Set()) {
   return src.replace(/^[ \t]*#include[ \t]+"([^"]+)"[ \t]*$/gm, (_, name) => {
+    // The include contract (src/contracts/wgsl_include.json): a `_` library in one flat directory.
+    if (!/^_[A-Za-z0-9_.-]*\.wgsl$/.test(name) || name.includes('..')) throw new Error(`#include "${name}": only a _*.wgsl library name may be included`);
     if (seen.has(name)) throw new Error(`#include "${name}" twice`);
     seen.add(name);
     for (const d of dirs) {

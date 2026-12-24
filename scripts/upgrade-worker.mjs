@@ -468,7 +468,7 @@ function contractChecks(out, before, after, json, batchState, id) {
   const claims = [
     ['upgraded-rgba', /aces/i, 'ACES on display RGB'],
     ['audio-reactive', /plasmaBuffer\s*\[\s*0\s*\]/, 'plasmaBuffer[0] to modulate something'],
-    ['mouse-driven', /zoom_config\s*\.\s*(y|z|w|yz)/, 'the pointer (u.zoom_config.yz) to change the picture'],
+    ['mouse-driven', /zoom_config\s*\.\s*(y|z|w|yz)|\bgen(?:Pointer|Ripple)Uv\s*\(/, 'the pointer (u.zoom_config.yz, or genPointerUv() / genRippleUv() from _gen_pointer.wgsl) to change the picture'],
   ];
   for (const [tag, re, need] of claims) {
     const adding = (out.features_add || []).includes(tag);
