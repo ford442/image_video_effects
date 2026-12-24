@@ -6,7 +6,17 @@
 //  stable grid (bright source pixels, or parchment fibers when no picture
 //  is bound). The pointer and clicks drop more.
 //
-//  A packing: (seed uv, dist², id). Empty seeds are xy < 0.
+//  Drawn fuse: while the pointer is held, the thin core of its ignition disc
+//  is stamped with its birth time (id = 2 + seconds). Those pixels find
+//  themselves in last frame's field (C: dist² == 0, id >= 2) and stay lit
+//  until the 10 s segment ends, so a drag leaves a burning line.
+//
+//  With no picture bound the generator stage shows storage row 0 at the
+//  bottom, so the pointer and clicks are flipped to storage uv in that mode.
+//
+//  Upgraded: 2026-12-21
+//  A packing: (seed uv, dist², id). Empty seeds are xy < 0. Ids below 2 are
+//  plain seeds; id >= 2 is a fuse born at (id - 2) seconds.
 //  (0,0) restarts the flood jump counter in extraBuffer[133], same handoff
 //  as jfa-aurora-seed. The counter only has to survive the passes of this
 //  frame; the engine clears extraBuffer at the next frame.
@@ -38,7 +48,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let uv = (vec2<f32>(pixel) + 0.5) / res;
   let time = u.config.x;
   let kindling = u.zoom_params.y;
-  let mouse = u.zoom_config.yz;
+  let mouseRaw = u.zoom_config.yz;
   let down = u.zoom_config.w > 0.5;
 
   var srcSum = 0.0;
@@ -47,6 +57,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     srcSum += dot(textureSampleLevel(readTexture, u_sampler, o, 0.0).rgb, vec3<f32>(1.0));
   }
   let blank = srcSum < 0.02;
+  // Pointer in storage uv: flipped when the generator stage presents row 0 at the bottom.
+  let mouse = vec2<f32>(mouseRaw.x, select(mouseRaw.y, 1.0 - mouseRaw.y, blank));
   let src = textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb;
   let luma = dot(src, vec3<f32>(0.2126, 0.7152, 0.0722));
 
@@ -75,19 +87,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     sid = h;
   }
 
+  // Drawn fuse: a fuse pixel from last frame's field re-seeds itself while
+  // its birth time is inside the current segment.
+  let was = textureLoad(dataTextureC, pixel, 0);
+  let born = was.w - 2.0;
+  if (was.x >= 0.0 && was.z == 0.0 && was.w >= 2.0 && born <= time && floor(born / 10.0) == floor(time / 10.0)) {
+    lit = true;
+    seed = was.xy;
+    sid = was.w;
+  }
+
   if (down && length(uv - mouse) < 0.03) {
     lit = true;
     seed = mouse;
-    sid = 0.5;
+    // The core of the disc is the fuse; the rest is HEAD's transient seed.
+    sid = select(0.5, 2.0 + time, length(uv - mouse) < 0.008);
   }
 
   let nRip = min(u32(u.config.y), 50u);
   for (var k = 0u; k < nRip; k = k + 1u) {
     let rp = u.ripples[k];
     let age = time - rp.z;
-    if (rp.z > 0.0 && age >= 0.0 && age < 1.2 && length(uv - rp.xy) < 0.028) {
+    let rpos = vec2<f32>(rp.x, select(rp.y, 1.0 - rp.y, blank));
+    if (rp.z > 0.0 && age >= 0.0 && age < 1.2 && length(uv - rpos) < 0.028) {
       lit = true;
-      seed = rp.xy;
+      seed = rpos;
       sid = f32(k) / 50.0;
     }
   }

@@ -15177,7 +15177,7 @@
     "name": "Girih Mirror Halls",
     "category": "generative",
     "url": "shaders/gen-girih-mirror-halls.wgsl",
-    "description": "A receding hall of girih straps and mirror shards, not a flat star rose. Five line directions tile the walls, the straps are dark wood, and the cells between them are small mirrors that shrink toward a warm doorway. With a picture bound, each shard holds a shifted piece of it. With none, the glass is candlelight and silver. Strap, depth, glint, and mirror change the geometry and the glass. Drag moves the doorway.",
+    "description": "A receding hall of girih straps and mirror shards, not a flat star rose. Five line directions tile the walls, the straps are dark wood, and the cells between them are small mirrors that shrink toward a warm doorway. With a picture bound, each shard holds a shifted piece of it. With none, the glass is candlelight and silver. Strap, depth, glint, and mirror change the geometry and the glass. Drag moves the doorway and carries a lantern that lights the bevelled strap seams, which split the light into a thin stained-glass fringe. A click throws a flash down the hall. Treble lets the doorway rake the seams, and mids run a shimmer along a brass inlay in the straps.",
     "tags": [
       "girih",
       "mirror",
@@ -15188,6 +15188,7 @@
     ],
     "features": [
       "mouse-driven",
+      "click-reactive",
       "audio-reactive",
       "upgraded-rgba"
     ],
@@ -18041,7 +18042,7 @@
     "id": "gen-ice-cathedral-caustics",
     "name": "Ice Cathedral Caustics",
     "url": "shaders/gen-ice-cathedral-caustics.wgsl",
-    "description": "A raymarched gothic nave carved from glacial ice: fluted clustered piers, pointed transverse ribs, a ridge rib and a pointed barrel vault hung with icicles, over a polished ice floor that mirrors the vault. Warm candlelight from a lantern is set against the cyan of the ice. The lantern throws caustics across the floor and piers with each colour channel at a slightly different scale, so their edges split into rainbows, and every icicle turns it into a small spectral glint, reflected and transmitted. A resonance pulse rings down the ribs on a slow bell cadence, breathes with the bass, and tolls outward from the clicked side of the nave on every click; mids shimmer the icicles. Hold the pointer to carry the lantern across the nave and up or down; it stays where released. Christmas.",
+    "description": "A raymarched gothic nave carved from glacial ice: fluted clustered piers, pointed transverse ribs, a ridge rib and a pointed barrel vault hung with icicles, over a polished ice floor that mirrors the vault. Warm candlelight from a lantern is set against the cyan of the ice. The lantern throws caustics across the floor and piers with each colour channel at a slightly different scale, so their edges split into rainbows, and every icicle turns it into a small spectral glint, reflected and transmitted. A resonance pulse rings down the ribs on a slow bell cadence, breathes with the bass, and tolls outward from the clicked side of the nave on every click; mids shimmer the icicles. Hold the pointer to carry the lantern across the nave and up or down; it stays where released. Christmas. Treble, or a toll, shakes loose slow frost motes that light up in the caustic shafts; carrying the lantern (and mids) warms the ribs from inside; a click's toll also crosses the ice floor as a ripple that bends the mirror; bass swells widen the dispersion as they travel down the nave.",
     "category": "generative",
     "tags": [
       "christmas",
@@ -18833,7 +18834,7 @@
     "name": "JFA Burn Front",
     "category": "generative",
     "url": "shaders/gen-jfa-burn-seed.wgsl",
-    "description": "A jump-flood burn. Ignition sits on the border and on kindling in the picture, then eight flood passes carry the nearest spark to every pixel. Over each ten-second segment the fire eats outward: char behind the front, an ember rim on it, and the source still intact ahead. With no picture bound it eats a sheet of parchment. Face Radius defaults off and spares an ellipse. Reach changes how far the front travels; it does not speed up the clock.",
+    "description": "A jump-flood burn. Ignition sits on the border and on kindling in the picture, then eight flood passes carry the nearest spark to every pixel. Over each ten-second segment the fire eats outward: char behind the front, an ember rim on it, and the source still intact ahead. With no picture bound it eats a sheet of parchment. Face Radius defaults off and spares an ellipse. Reach changes how far the front travels; it does not speed up the clock. Hold and drag to draw a fuse: the line stays lit and keeps igniting until the segment ends. Treble lifts embers off the rim, mids make the picture shimmer, shrink back and brown just ahead of the fire, and bass makes veins in the coal bed breathe.",
     "multipass": {
       "graph": {
         "maxPassesPerFrame": 10,
@@ -29871,7 +29872,7 @@
     "name": "Ritual Sand Mandala",
     "category": "generative",
     "url": "shaders/gen-ritual-sand-mandala.wgsl",
-    "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre.",
+    "description": "Sand is poured grain by grain into a radially symmetric mandala, held, then a brush sweeps the circle clean and the next pouring begins. The grains stay in a deposition texture, so the picture builds instead of being redrawn from scratch each frame. Symmetry sets the fold count. Palette tints the grains from a bound picture, or fades the white, gold, cinnabar, green, and indigo sands toward candle gold when nothing is bound. Drag to move the centre: while held, the stylus also rasps fine loose grains out between the rings, harder on the bass. A click taps the board and a ring leaves every folded image of the tap, making the grains hop. Treble flashes gold-leaf glints off the grains.",
     "tags": [
       "mandala",
       "sand",
@@ -29882,6 +29883,7 @@
     ],
     "features": [
       "mouse-driven",
+      "click-reactive",
       "audio-reactive",
       "temporal",
       "upgraded-rgba"
@@ -33636,7 +33638,7 @@
     "id": "gen-tree-box-houses",
     "name": "Tree Box Houses",
     "url": "shaders/gen-tree-box-houses.wgsl",
-    "description": "A wall of wooden shadow boxes at night, each one a tiny diorama: a painted night sky on the back, a floor of grass or snow, a tree, and a little house with warm windows, either at the foot of the tree or built up in its branches with a ladder. You look into the boxes from where the pointer is, so the inner walls and floor shift as you move and the tree and house stand out from the back. Boxes goes from two across to six; Lights brings up the windows, fairy lights in the trees and string lights on the frames; Season walks from blossom through summer fireflies and autumn leaves to snow; Depth goes from shallow trays to deep cubbies. Click a box to light its house up, puff the chimney and shake the tree. Bass sways the trees, mids flicker the hearths, treble twinkles the fairy lights.",
+    "description": "A wall of wooden shadow boxes at night, each one a tiny diorama: a painted night sky on the back, a floor of grass or snow, a tree, and a little house with warm windows, either at the foot of the tree or built up in its branches with a ladder. You look into the boxes from where the pointer is, so the inner walls and floor shift as you move and the tree and house stand out from the back. Boxes goes from two across to six; Lights brings up the windows, fairy lights in the trees and string lights on the frames; Season walks from blossom through summer fireflies and autumn leaves to snow; Depth goes from shallow trays to deep cubbies. Click a box to light its house up, puff the chimney and shake the tree; the neighbouring boxes answer with a warm pulse a moment later. Hold the pointer to stir the drifting snow, petals, leaves or fireflies in the box under it. Bass sways the trees, mids flicker the hearths and rim the foliage beside the windows, treble twinkles the fairy lights.",
     "category": "generative",
     "tags": [
       "diorama",
@@ -34766,7 +34768,7 @@
     "id": "gen-wof-black-cat-laser-chase",
     "name": "Black Cat Laser Chase",
     "url": "shaders/gen-wof-black-cat-laser-chase.wgsl",
-    "description": "Weeks on Fire hybrid for the Episode 3 backyard footage with the black cat. A laser-pointer dot darts across the yard in hops and leaves red streaks that persist and fade, kept from frame to frame in the shader's own trail field. Where its light grazes a silhouette edge of the footage the light breaks into a neon caustic scatter, magenta on one edge orientation and cyan on the other, and small bright points inside dark areas flare amber like eyeshine as the dot passes. Each ten-second segment a green laser sweeps down from the porch on the drop and burns a streak into the lawn; a click fires a burst that scatters the dot into falling red and green sparks. Hold the pointer to steer the dot. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard whose black cat follows the dot with its head and widens its pupils as it comes close.",
+    "description": "Weeks on Fire hybrid for the Episode 3 backyard footage with the black cat. A laser-pointer dot darts across the yard in hops and leaves red streaks that persist and fade, kept from frame to frame in the shader's own trail field. Where its light grazes a silhouette edge of the footage the light breaks into a neon caustic scatter, magenta on one edge orientation and cyan on the other, and small bright points inside dark areas flare amber like eyeshine as the dot passes. Each ten-second segment a green laser sweeps down from the porch on the drop and burns a streak into the lawn; a click fires a burst that scatters the dot into falling red and green sparks. Hold the pointer to steer the dot. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard whose black cat follows the dot with its head and widens its pupils as it comes close. Whip the steered dot fast and the cat rakes three amber claw lines into the trail behind it; each click burst is ringed by a halo that splits into cyan and magenta; on a bass-heavy drop the lawn hit throws green bounce light back up onto the yard.",
     "category": "generative",
     "tags": [
       "weeks-on-fire",
@@ -34970,7 +34972,7 @@
     "id": "gen-wof-laser-chladni-stage",
     "name": "Laser Chladni Stage",
     "url": "shaders/gen-wof-laser-chladni-stage.wgsl",
-    "description": "Weeks on Fire hybrid for the musical cutaway stage. Haze hangs over the cast still or video and three laser fans, red from the floor left, green from the floor right and blue from the truss, cut through it. Between them sits an invisible Chladni plate: every beam glows where it crosses the plate's nodal lines, so the figure appears as bright beads strung along the beams and as a faint sheet in the haze, and beams of two fans flare white where they intersect. The figure blends a low, a mid and a high mode weighted by smoothed bass, mids and treble, so it flows with the music instead of flickering. Each ten-second segment the drop jumps the figure up a harmonic, throws the fans wide and flashes the haze; a click does the same at once and aims the truss fan at the click. Hold the pointer to drag the plate. Mode sets the harmonic order and Haze how much of the light the air carries. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in stage with a singer's silhouette.",
+    "description": "Weeks on Fire hybrid for the musical cutaway stage. Haze hangs over the cast still or video and three laser fans, red from the floor left, green from the floor right and blue from the truss, cut through it. Between them sits an invisible Chladni plate: every beam glows where it crosses the plate's nodal lines, so the figure appears as bright beads strung along the beams and as a faint sheet in the haze, and beams of two fans flare white where they intersect. The figure blends a low, a mid and a high mode weighted by smoothed bass, mids and treble, so it flows with the music instead of flickering. Each ten-second segment the drop jumps the figure up a harmonic, throws the fans wide and flashes the haze; a click does the same at once and aims the truss fan at the click. Hold the pointer to drag the plate. Mode sets the harmonic order and Haze how much of the light the air carries. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in stage with a singer's silhouette. On treble, dust gathers on the nodal lines and glitters where beams pass through it; a dragged plate leans into the drag and the rig tilts with it; a click also sends a ring across the plate that shows the next harmonic as a pale second figure.",
     "category": "generative",
     "tags": [
       "weeks-on-fire",

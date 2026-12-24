@@ -29472,6 +29472,90 @@
           "note": "2026-12-21 re-upgrade batch 3 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-3"
         }
       ]
+    },
+    "gen-ritual-sand-mandala": {
+      "hash": "476f251c6eda0a58",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T13:31:37.012Z",
+          "hash": "476f251c6eda0a58",
+          "commit": "0d3df82",
+          "note": "2026-12-21 re-upgrade batch 4 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-4/NOTES.md"
+        }
+      ]
+    },
+    "gen-tree-box-houses": {
+      "hash": "183fe02e9d5a1d08",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T13:31:37.012Z",
+          "hash": "183fe02e9d5a1d08",
+          "commit": "0d3df82",
+          "note": "2026-12-21 re-upgrade batch 4 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-4/NOTES.md"
+        }
+      ]
+    },
+    "gen-girih-mirror-halls": {
+      "hash": "1302d4682372753b",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T13:31:37.012Z",
+          "hash": "1302d4682372753b",
+          "commit": "0d3df82",
+          "note": "2026-12-21 re-upgrade batch 4 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-4/NOTES.md"
+        }
+      ]
+    },
+    "gen-jfa-burn-front": {
+      "hash": "fcef6843ec68bac3",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T14:02:30.527Z",
+          "hash": "fcef6843ec68bac3",
+          "commit": "99eb0e2",
+          "note": "2026-12-21 re-upgrade batch 5 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-5/NOTES.md"
+        }
+      ]
+    },
+    "gen-wof-black-cat-laser-chase": {
+      "hash": "c18b59705ec8cc27",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T14:02:30.527Z",
+          "hash": "c18b59705ec8cc27",
+          "commit": "99eb0e2",
+          "note": "2026-12-21 re-upgrade batch 5 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-5/NOTES.md"
+        }
+      ]
+    },
+    "gen-wof-laser-chladni-stage": {
+      "hash": "40332306c3e696e5",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T14:02:30.527Z",
+          "hash": "40332306c3e696e5",
+          "commit": "99eb0e2",
+          "note": "2026-12-21 re-upgrade batch 5 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-5/NOTES.md"
+        }
+      ]
+    },
+    "gen-ice-cathedral-caustics": {
+      "hash": "ab0b112942efc55a",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-21T14:02:30.527Z",
+          "hash": "ab0b112942efc55a",
+          "commit": "99eb0e2",
+          "note": "2026-12-21 re-upgrade batch 5 (Claude) — agents/swarm-outputs/claude-2026-12-21-reupgrade-batch-5/NOTES.md"
+        }
+      ]
     }
   }
 }

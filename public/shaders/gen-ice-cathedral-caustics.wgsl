@@ -4,6 +4,15 @@
 //  Features: raymarched, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: Very High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-21
+//  Ideas (2026-12-21): frost motes (on treble, and shaken loose by a
+//         toll: slow falling motes on depth planes, lit by the lantern and
+//         brighter inside a caustic shaft); rib sub-bounce (while the
+//         lantern is carried, and on mids, candle warmth scatters inside
+//         the arched ribs); a bell ripple that crosses the ice floor after
+//         a click, bending the mirror and glinting on its crests; an
+//         organ-chord refraction pulse (bass swells travel down the nave
+//         and widen the dispersion of caustics and icicle spectra)
 //  Ideas: a raymarched gothic nave carved from ice (clustered piers,
 //         pointed transverse ribs, a ridge rib, a pointed barrel vault);
 //         chromatic dispersion caustics thrown across the floor and walls
@@ -11,7 +20,7 @@
 //         the lantern into spectral glints; a mirror-ice floor; a
 //         resonance pulse that rings down the ribs on bass, on a slow
 //         bell cadence and on every click
-//  A packing: display RGBA (ACES); texel (0,0) = (lantern x, lantern y, 0, 1)
+//  A packing: display RGBA (ACES); texel (0,0) = (lantern x, lantern y, carry, 1)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  A gothic nave built entirely of glacial ice, seen from the aisle. Warm
@@ -231,6 +240,7 @@ struct IcCtx {
   camZ: f32,
   t: f32,
   mids: f32,
+  warm: f32,
 };
 
 fn icShade(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: f32, c: IcCtx, withShadow: bool) -> vec3<f32> {
@@ -276,6 +286,14 @@ fn icShade(p: vec3<f32>, n: vec3<f32>, rd: vec3<f32>, mat: f32, c: IcCtx, withSh
     col += glint * atten * (1.2 + 2.5 * c.disp) * (1.0 + 0.6 * c.mids * (0.5 + 0.5 * sin(c.t * 2.3 + p.x * 9.0)));
     col += IC_GLACIER * 0.25;
   }
+  // Rib sub-bounce: candle warmth scattered inside the arched ribs. Wrap
+  // lit, so it reaches round the rib, and it gutters with the flame.
+  if (c.warm > 0.0 && mat > 1.5 && mat < 2.5) {
+    let wrap = 0.35 + 0.65 * clamp(0.5 + 0.5 * dot(n, ldir), 0.0, 1.0);
+    let gutter = 0.7 + 0.3 * icNoise1(c.t * 4.0 + p.z * 0.7);
+    let deep = 1.0 - 0.6 * pow(clamp(-dot(rd, n), 0.0, 1.0), 2.0);
+    col += IC_CANDLE * vec3<f32>(1.0, 0.8, 0.6) * c.lampPow / (1.0 + 0.05 * dl * dl) * wrap * gutter * deep * c.warm * 0.19;
+  }
   // Resonance pulse on the ribs and icicles.
   let ribW = select(0.25, 1.0, mat > 1.5);
   col += IC_PULSE * c.pulse * ribW;
@@ -310,6 +328,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let st = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
   let inited = st.w > 0.5 && st.w < 1.5;
   var ctrl = select(vec2<f32>(0.62, 0.55), clamp(st.xy, vec2<f32>(0.0), vec2<f32>(1.0)), inited);
+  // Carry (state in st.z): eases up while the lantern is held, down after.
+  var carry = select(0.0, clamp(st.z, 0.0, 1.0), inited);
+  carry = mix(carry, select(0.0, 1.0, down), 0.08);
+  if (carry < 0.002) {
+    carry = 0.0;
+  }
   if (down) {
     ctrl = mix(ctrl, mouse, 0.2);
   }
@@ -335,6 +359,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bellAge = fract(t / 9.0) * 9.0;
   // Evaluated per hit point below (depends on z); keep ages here.
   let n = min(u32(u.config.y), 50u);
+  // How lately a bell was tolled by a click (shakes frost loose).
+  var toll = 0.0;
+  for (var k = 0u; k < 4u; k++) {
+    if (k >= n) {
+      break;
+    }
+    let r = u.ripples[n - 1u - k];
+    let age = t - r.z;
+    if (r.z > 0.0 && age >= 0.0 && age < 8.0) {
+      toll = max(toll, smoothstep(0.0, 0.5, age) * exp(-age * 0.45));
+    }
+  }
+  let warm = carry * 0.9 + mids * 0.6;
 
   let hit = icMarch(ro, rd, frost, 110, IC_FAR);
   var col = vec3<f32>(0.0);
@@ -343,7 +380,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (hit.x > 0.0) {
     dist = hit.x;
     let p = ro + rd * hit.x;
-    let nrm = icNormal(p, frost);
+    var nrm = icNormal(p, frost);
     // Pulses ring down the nave from the camera.
     let dz = p.z - camZ;
     let bellD = (dz - bellAge * 4.5) / 0.7;
@@ -364,8 +401,39 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     pulse += bass * 0.35 * (0.5 + 0.5 * sin(p.y * 2.0 - t * 1.5));
     pulse *= resonance * 1.6;
-    let ctx = IcCtx(lamp, lampPow, dispAmt, frost, pulse, camZ, t, mids);
+    // Organ-chord refraction (bass): three swells travel down the nave and
+    // widen the dispersion as they pass.
+    let chord = 0.4 + 0.25 * sin(dz * 0.9 - t * 1.1) + 0.2 * sin(dz * 1.35 - t * 1.65 + 1.0) + 0.15 * sin(dz * 1.8 - t * 2.2 + 2.3);
+    let disp = dispAmt + bass * chord * 0.9;
+    // Bell ripple on the ice floor: a click's toll crosses the floor as a
+    // slow ripple that bends the mirror.
+    var crest = 0.0;
+    if (hit.y < 0.5) {
+      var tilt = vec2<f32>(0.0);
+      for (var k = 0u; k < 4u; k++) {
+        if (k >= n) {
+          break;
+        }
+        let r = u.ripples[n - 1u - k];
+        let age = t - r.z;
+        if (r.z <= 0.0 || age < 0.0 || age > 8.0) {
+          continue;
+        }
+        let fromC = vec2<f32>(p.x - (r.x - 0.5) * 3.0, dz - 2.5);
+        let fd = length(fromC);
+        let band = fd - age * 1.7;
+        let env = exp(-band * band / 1.6) * exp(-age * 0.5) * smoothstep(0.0, 0.3, age);
+        let wv = sin(band * 7.0);
+        tilt += fromC / max(fd, 1e-3) * cos(band * 7.0) * env;
+        crest += wv * wv * wv * wv * env;
+      }
+      if (dot(tilt, tilt) > 0.0) {
+        nrm = normalize(nrm + vec3<f32>(tilt.x, 0.0, tilt.y) * 0.3 * (0.4 + resonance));
+      }
+    }
+    let ctx = IcCtx(lamp, lampPow, disp, frost, pulse, camZ, t, mids, warm);
     col = icShade(p, nrm, rd, hit.y, ctx, true);
+    col += IC_PULSE * crest * 0.4 * (0.4 + resonance);
     cover = 1.0;
     // Mirror-ice floor: one reflection bounce.
     if (hit.y < 0.5) {
@@ -375,7 +443,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (rh.x > 0.0) {
         let rp = p + nrm * 0.02 + rrd * rh.x;
         let rn = icNormal(rp, frost);
-        let rctx = IcCtx(lamp, lampPow, dispAmt, frost, pulse * 0.5, camZ, t, mids);
+        let rctx = IcCtx(lamp, lampPow, disp, frost, pulse * 0.5, camZ, t, mids, warm);
         rcol = icShade(rp, rn, rrd, rh.y, rctx, false);
         rcol = mix(IC_GLACIER * 0.15, rcol, exp(-rh.x * 0.07));
       }
@@ -395,9 +463,42 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let halo = IC_CANDLE * lampPow * (0.004 / (ld * ld + 0.004) + 0.12 * exp(-ld * 1.6));
   col += halo;
 
+  // Frost motes (treble, or a toll): slow falling motes on depth planes
+  // down the nave, lit by the lantern, brighter inside a caustic shaft.
+  var motes = vec3<f32>(0.0);
+  let moteAmt = clamp(treble * 0.9 + toll * 0.8, 0.0, 1.0);
+  if (moteAmt > 0.001 && rd.z > 0.05) {
+    for (var i = 0; i < 6; i++) {
+      let fi = f32(i);
+      let zp = 1.3 + 1.5 * fi + 0.4 * icHash(vec2<f32>(fi, 4.2));
+      let tm = (zp - ro.z) / rd.z;
+      if (tm < 0.3 || tm > dist) {
+        continue;
+      }
+      let pm = ro + rd * tm;
+      let q = vec2<f32>(pm.x + 0.15 * sin(t * 0.21 + fi * 1.9 + pm.y), pm.y + t * (0.05 + 0.012 * fi)) * 5.0 + vec2<f32>(fi * 7.3, fi * 3.1);
+      let cell = floor(q);
+      let h = icHash(cell + vec2<f32>(fi, 0.5));
+      if (h < 0.76) {
+        continue;
+      }
+      let jit = vec2<f32>(icHash(cell + vec2<f32>(2.7, fi)), icHash(cell + vec2<f32>(fi, 6.1))) - 0.5;
+      let md = length(fract(q) - 0.5 - jit * 0.6);
+      let rad = 0.035 + 0.012 * tm;
+      let mote = exp(-md * md / (rad * rad));
+      let ml = length(lamp - pm);
+      let shaft = icVoro(vec2<f32>(pm.x, pm.z + 0.6 * pm.y) * 1.4, t);
+      let twinkle = 0.6 + 0.4 * sin(t * (1.0 + 2.0 * h) + h * 50.0);
+      motes += (IC_CANDLE * lampPow / (1.0 + 0.22 * ml * ml) * (0.35 + 2.2 * shaft) + IC_GLACIER * 0.25)
+             * mote * twinkle * exp(-tm * 0.045);
+    }
+    motes = motes * moteAmt * 0.95;
+    col += motes;
+  }
+
   let hdr = min(col, vec3<f32>(8.0));
   let display = icAces(hdr);
-  let glowA = clamp(dot(halo, vec3<f32>(0.33)), 0.0, 1.0);
+  let glowA = clamp(dot(halo + motes, vec3<f32>(0.33)), 0.0, 1.0);
   let alpha = clamp(mix(0.9, 1.0, cover) + glowA, 0.0, 1.0);
   let outColor = vec4<f32>(display, alpha);
   textureStore(writeTexture, coord, outColor);
@@ -405,7 +506,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   var stored = outColor;
   if (coord.x == 0 && coord.y == 0) {
-    stored = vec4<f32>(ctrl, 0.0, 1.0);
+    stored = vec4<f32>(ctrl, carry, 1.0);
   }
   textureStore(dataTextureA, coord, stored);
 }
