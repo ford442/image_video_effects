@@ -1,0 +1,38 @@
+{
+  "id": "gen-yule-log-ember-crackle",
+  "name": "Yule Log Ember Crackle",
+  "url": "shaders/gen-yule-log-ember-crackle.wgsl",
+  "description": "Christmas generative. A split, bark-covered Yule log burns over a bed of coals in a brick hearth. The fire is a persistent cell simulation of heat, fuel and ash: heat spreads from cell to cell and runs along the char fissures, wood above its flash point burns its own fuel, and burnt cells cool under grey ash until fresh wood is bared, so glowing orange-white fronts creep along the cracks and die behind themselves. Flames stand only where the log beneath them is hot, and pitch sparks drift up the chimney. The pointer is a bellows that stokes the fissures near it; hold to blow them white-hot. A click pops a shower of crackling sparks and scars the wood with heat. Ember Heat sets how fiercely it burns, Fissures how wide the cracks open, Pitch Sparks the drift of sparks and the odd pop, Flames the height of the fire. Bass swells the ember bed, and sharp hits set off resin pops that throw sparks of their own.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "yule",
+    "fire",
+    "embers",
+    "log",
+    "hearth",
+    "sparks",
+    "simulation",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "emberHeat", "name": "Ember Heat", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "fissures", "name": "Fissures", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "pitchSparks", "name": "Pitch Sparks", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "flames", "name": "Flames", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

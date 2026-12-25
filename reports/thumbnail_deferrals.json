@@ -183,6 +183,19 @@
       "reason": "other"
     },
     {
+      "id": "gen-holly-berry-lacquer-wreath",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:26:02.867Z"
+      }
+    },
+    {
       "id": "gen-ice-cathedral-caustics",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -268,6 +281,19 @@
         "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T18:23:08.149Z"
+      }
+    },
+    {
+      "id": "gen-mistletoe-dew-prism",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:26:04.506Z"
       }
     },
     {
@@ -564,6 +590,19 @@
       "failure_note": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external."
     },
     {
+      "id": "gen-tinsel-mirrorball-caustics",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:26:02.195Z"
+      }
+    },
+    {
       "id": "gen-tree-box-houses",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -677,6 +716,19 @@
         "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T18:23:07.168Z"
+      }
+    },
+    {
+      "id": "gen-yule-log-ember-crackle",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:26:03.833Z"
       }
     }
   ]
