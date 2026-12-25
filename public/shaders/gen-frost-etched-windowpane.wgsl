@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): crazing (click: the warm halo shocks the ice round it, and
+//         branching hairline cracks run out through whatever ice is left, then heal);
+//         breath fog (held: a fog bank condenses round the melted portal, puts a
+//         corona round the lights behind it and clears from the edge inward); crystal
+//         colours (mids: ice against the polarised dusk sky shows interference
+//         colours, by thickness and grain direction); struck leads (treble hits tap
+//         the cames, and a line of glitter runs from the lead up the ferns)
 //  Ideas: frost as a growing front, not a mask: a pixel freezes only once a
 //         neighbour has, and the front runs fast along fern stems and slowly between
 //         them, so ferns creep in from the leads and close up again the same way; the
@@ -13,7 +21,8 @@
 //  A packing: raw (ice thickness 0..1, melt water 0..1, ice relief height, warmth
 //         0..1) from row 1 up. Row 0 = state: 0 = (fract time, magic, pointer x,
 //         pointer y in screen heights, y up), 1 = (eased bass, mids, treble, picture
-//         seen 0..1), 2 = (held, 0, 0, 0).
+//         seen 0..1), 2 = (held, 0, 0, 0), 3 = breath fog (x, y, amount 0..1, radius),
+//         4 = (slow treble level a hit must beat, front travel, front strength, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the pane covers that picture. With none (or a black
 //  one), it looks out on a snowy village at dusk with two candles on the sill.
@@ -205,6 +214,46 @@ fn fwVillage(p: vec2<f32>, aspect: f32, t: f32, soft: f32, glint: f32) -> vec3<f
   return c;
 }
 
+// Straight runs with sharp turns, as ice breaks. -0.5..0.5.
+fn fwKink(x: f32, key: f32) -> f32 {
+  let i = floor(x);
+  return mix(fwHash(vec2<f32>(i, key)), fwHash(vec2<f32>(i + 1.0, key)), x - i) - 0.5;
+}
+
+// Hairline cracks in shocked ice round a click: spokes that wander and fork, tied by short
+// arcs. d = offset from the click, reach = how far they have run. 0..1.
+fn fwCraze(d: vec2<f32>, reach: f32, seed: f32, wide: f32) -> f32 {
+  let r = length(d);
+  if (r < 0.10 || r > reach) { return 0.0; }
+  let a = atan2(d.y, d.x) / FW_TAU;
+  var c = 0.0;
+  for (var k = 0; k < 2; k++) {
+    let cnt = 11.0 + 13.0 * f32(k);
+    let v = a * cnt + 0.10 * sin(r * 9.0 + seed * 40.0 + f32(k) * 2.0);
+    let id = round(v);
+    let key = vec2<f32>(id - cnt * floor(id / cnt) + 50.0 * f32(k), seed);
+    let h = fwHash(key);
+    let kink = fwKink(r * 13.0, h * 90.0) * 0.62 + fwKink(r * 47.0, h * 50.0) * 0.13;
+    let off = abs(v - id - kink * 0.8) / cnt * FW_TAU * r;
+    // The forks start further out, and every crack has its own length.
+    let run = smoothstep(0.0, 0.05, reach * (0.50 + 0.50 * h) - r) * smoothstep(0.0, 0.03, r - f32(k) * (0.27 + 0.12 * h));
+    c = max(c, smoothstep(wide, 0.0, off) * run * (1.0 - 0.35 * f32(k)));
+    if (k == 0) {
+      let g = r / 0.085 + 0.5 * h + (a * cnt - id) * (h - 0.5) * 1.6;
+      let tie = step(0.52, fwHash(vec2<f32>(key.x + 7.0, floor(g + 0.5))));
+      c = max(c, smoothstep(wide, 0.0, abs(g - round(g)) * 0.085) * tie * run * 0.55);
+    }
+  }
+  return c;
+}
+
+// Corona that fog puts round the lights behind it: white heart, blue-green, then a red ring.
+fn fwCorona(d: f32, r: f32) -> vec3<f32> {
+  let k = vec3<f32>(d) / (r * vec3<f32>(1.30, 1.08, 0.90));
+  let ring = (k - 1.0) * 4.5;
+  return exp(-k * k * 3.0) * 0.55 + exp(-ring * ring) * 0.45;
+}
+
 struct Eye {
   aspect: f32,
   t: f32,
@@ -281,6 +330,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let env = s1.xyz + (bands - s1.xyz) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(3.0, 3.0, 5.0), vec3<f32>(11.0, 11.0, 26.0), bands > s1.xyz)));
   let held = s2.x + (select(0.0, 1.0, down) - s2.x) * (1.0 - exp(-dt * 7.0));
 
+  // Idea 4: a treble hit that beats the running level taps the leads.
+  let s4 = select(vec4<f32>(0.0), clamp(fwLoad(vec2<i32>(4, 0)), vec4<f32>(0.0), vec4<f32>(2.0)), live);
+  let slow = max(s4.x + (bands.z - s4.x) * (1.0 - exp(-dt * 1.6)) - 0.002 * dt, 0.0);
+  var tapAt = s4.y + dt * 0.42;
+  var tap = max(s4.z * exp(-dt * 2.0) - 0.04 * dt, 0.0);
+  if (live && bands.z > slow * 1.25 + 0.12 && (tap < 0.02 || s4.y > 0.15)) {
+    tapAt = 0.0;
+    tap = min(0.45 + 0.7 * bands.z, 1.2);
+  }
+  tapAt = select(0.0, min(tapAt, 1.0), tap > 0.0);
+
   // Is a picture bound? The generator stage clears the source to black. A dark
   // moment in a video must not drop to the village, so the answer lingers.
   var probe = 0.0;
@@ -297,6 +357,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(-1.0), vec2<f32>(8.0)), live);
   let pane = fwPane(p, aspect, px);
   let onLead = pane.d < 0.0;
+
+  // Idea 2: breath hangs where it was breathed, and shrinks once it stops.
+  let s3 = select(vec4<f32>(0.0), clamp(fwLoad(vec2<i32>(3, 0)), vec4<f32>(-1.0), vec4<f32>(8.0)), live);
+  var fog = vec4<f32>(s3.xy, max(s3.z * exp(-dt * 0.30) - 0.05 * dt, 0.0), max(s3.w * exp(-dt * 0.22) - 0.01 * dt, 0.0));
+  if (down && live) {
+    let at = select(mix(s3.xy, ptr, 1.0 - exp(-dt * 2.6)), ptr, s3.z < 0.02);
+    fog = vec4<f32>(at, s3.z + (1.0 - s3.z) * (1.0 - exp(-dt * 1.5)), s3.w + (0.36 - s3.w) * (1.0 - exp(-dt * 1.7)));
+  }
+  if (fog.z <= 0.0) { fog = vec4<f32>(0.0); }
 
   // ── Frost, water and warmth.
   let lo = vec2<i32>(0, 1);
@@ -403,7 +472,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bend = slope * mix(0.02, 0.30, bendAmt) + (vec2<f32>(fwNoise(p * 5.0), fwNoise(p * 5.0 + 40.0)) - 0.5) * 0.007 * bendAmt
            - beadN * bead * 0.075;
   let milk = smoothstep(0.08, 0.75, ice);
-  let soft = milk * mix(0.006, 0.040, bendAmt) + wet * 0.004 * (1.0 - bead);
+  var mist = 0.0;
+  if (fog.z > 0.0 && !onLead) {
+    let fd = length(p - fog.xy) + (fwNoise(p * 9.0) - 0.5) * 0.09 + (fwNoise(p * 31.0) - 0.5) * 0.025;
+    // Warm glass stays clear, beads have drunk their fog, and ice hides it.
+    mist = fog.z * smoothstep(fog.w, fog.w * 0.45, fd) * (1.0 - smoothstep(0.30, 0.75, warm)) * (1.0 - 0.75 * milk) * (1.0 - 0.8 * bead);
+  }
+  let soft = milk * mix(0.006, 0.040, bendAmt) + wet * 0.004 * (1.0 - bead) + 0.016 * mist;
   let view = fwBehind(p + bend, eye, soft);
   var col = view.rgb;
   // Thick relief splits the view a little: red and blue leave at other angles.
@@ -430,6 +505,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let opaque1 = clamp(milk * (0.34 + 0.62 * relief), 0.0, 0.94);
   col = mix(col, frost, opaque1);
 
+  // Idea 3: crystal colours. Retardation grows with the ice; a barb goes dark when its grain
+  // lies along the sky's polarisation.
+  let polar = smoothstep(0.03, 0.55, env.y);
+  if (polar > 0.0 && ice > 0.02 && !onLead) {
+    let late = 0.35 + 1.5 * ice + 0.9 * pane.fern + 0.5 * fwNoise(p * 8.0);
+    let grain = FW_TAU * fwNoise(p * 5.0 + 60.0) + slope.x * 9.0 - slope.y * 7.0 + 0.5 * sin(t * 0.23);
+    let through = 0.25 + 0.75 * sin(grain) * sin(grain);
+    let fringe = 0.5 - 0.5 * cos(FW_TAU * late * vec3<f32>(0.80, 1.0, 1.26));
+    let hue = fringe * through * polar * milk * (0.35 + 0.65 * pane.fern);
+    col = col * (1.0 - 0.45 * polar * milk * (1.0 - fringe)) + hue * (0.10 + 1.05 * around + 0.14 * near) * (0.6 + 0.6 * min(env.y, 1.2));
+  }
+
   // Refreezing rim: a wet bright line where ice stops.
   let edgeIce = abs(nR.x - nL.x) + abs(nU.x - nD.x);
   let rim = select(0.0, smoothstep(0.10, 0.55, edgeIce) * smoothstep(0.02, 0.35, water + 0.6 * warm), live && !onLead);
@@ -440,6 +527,59 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col += (vec3<f32>(0.75, 0.86, 1.0) * (0.25 + 0.9 * around) + vec3<f32>(1.0, 0.5, 0.15) * near * 0.4) * exp(-dot(spot, spot) * 26.0) * bead;
   col += (vec3<f32>(0.014, 0.020, 0.030)) * wet;
   col += vec3<f32>(1.0, 0.62, 0.32) * haloRim * (0.10 + 0.45 * ice);
+
+  // Idea 2: the fog itself, and the coronas it gives the lights.
+  if (mist > 0.0) {
+    var bank = view.rgb * 0.55 + vec3<f32>(0.075, 0.100, 0.145) + vec3<f32>(0.10, 0.05, 0.02) * near;
+    if (hasSource) {
+      for (var i = 0; i < 8; i++) {
+        let a = f32(i) * FW_TAU / 8.0;
+        let s = fwBehind(p + 0.045 * vec2<f32>(cos(a), sin(a)), eye, 0.0).rgb;
+        bank += max(s - vec3<f32>(0.9), vec3<f32>(0.0)) * 0.05;
+      }
+    } else {
+      bank += vec3<f32>(0.62, 0.72, 0.90) * fwCorona(length(p - vec2<f32>(0.23 * aspect, 0.80)), 0.105) * 0.55;
+      for (var i = 0; i < 3; i++) {
+        let fi = f32(i);
+        let b = vec2<f32>((0.40 + 0.215 * fi) * aspect, 0.275 - 0.018 * sin(fi * 2.0));
+        bank += vec3<f32>(1.0, 0.62, 0.30) * fwCorona(length(p - b), 0.115) * 0.50;
+      }
+      for (var i = 0; i < 11; i++) {
+        // The string of lamps, where fwVillage hangs it.
+        let fi = f32(i);
+        let a = vec2<f32>((fi + 0.5) / 11.0 * aspect, 0.48 + 0.16 * fwHash(vec2<f32>(fi, 12.0)) - 0.10 * sin(fi / 10.0 * 3.14159));
+        bank += vec3<f32>(0.80, 0.62, 0.48) * fwCorona(length(p - a), 0.062) * 0.26;
+      }
+    }
+    col = mix(col, bank, 0.86 * mist);
+  }
+
+  // Idea 1: crazing. The shock starts at the halo's rim; the cracks heal from their tips.
+  var craze = 0.0;
+  if (ice > 0.03 && !onLead) {
+    for (var i = 0u; i < min(n, FW_CLICKS); i++) {
+      let ri = n - 1u - i;
+      let start = u.ripples[ri].z;
+      let age = t - start;
+      if (start <= 0.0 || age < 0.12 || age > 4.6) { continue; }
+      let c = genRippleUv(ri) * vec2<f32>(aspect, 1.0);
+      let reach = (0.16 + 0.56 * (1.0 - exp(-(age - 0.12) * 5.5))) * (1.0 - 0.55 * smoothstep(2.0, 4.6, age));
+      craze = max(craze, fwCraze(p - c, reach, fract(start * 0.37) + 0.1, max(0.0021, 1.3 * px)) * (1.0 - smoothstep(2.6, 4.6, age)));
+    }
+    craze *= smoothstep(0.03, 0.30, ice);
+  }
+  if (craze > 0.0) {
+    col = col * (1.0 - 0.35 * craze) + (vec3<f32>(0.62, 0.80, 1.0) * (0.30 + 1.1 * around) + vec3<f32>(1.0, 0.55, 0.20) * near * 0.9) * craze;
+  }
+
+  // Idea 4: the tapped leads. Rime shaken loose glitters in a line that climbs the ferns.
+  if (tap > 0.0 && ice > 0.03 && !onLead) {
+    let back = tapAt - pane.d;
+    let line = exp(-back * back * 5200.0) + 0.30 * exp(-max(back, 0.0) * 26.0) * step(0.0, back);
+    let crumb = fwHash(floor(p * 210.0) + 77.0);
+    col += mix(vec3<f32>(0.70, 0.88, 1.0), vec3<f32>(1.0, 0.72, 0.40), clamp(near * 1.2, 0.0, 1.0))
+         * line * tap * pane.fern * smoothstep(0.05, 0.4, ice) * (0.34 + 3.0 * crumb * crumb * crumb) * (0.35 + 0.65 * glintAmt);
+  }
 
   // ── Glints: single ice facets that catch the snow light and pulse with the music.
   let gg = p * 88.0;
@@ -490,7 +630,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hdr = clamp(col, vec3<f32>(0.0), vec3<f32>(6.0));
   let rgb = fwAces(hdr);
   // Ice, lead and room are solid; clear glass passes the source's own alpha, thinned a little.
-  let solid = max(max(opaque1, leadMask), max(front, clamp(glint + rim * 0.6 + bead * 0.5, 0.0, 1.0)));
+  let solid = max(max(opaque1, leadMask), max(front, clamp(glint + rim * 0.6 + bead * 0.5 + craze * 0.6 + mist * 0.55, 0.0, 1.0)));
   let alpha = clamp(mix(view.a * 0.90, 1.0, solid), 0.0, 1.0);
   let far = textureSampleLevel(readDepthTexture, non_filtering_sampler, suv, 0.0).r;
   let depth = mix(select(0.08, clamp(far, 0.0, 1.0) * 0.8, hasSource), 0.9, solid);
@@ -506,6 +646,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = vec4<f32>(env, seen);
     } else if (coord.x == 2) {
       stored = vec4<f32>(held, 0.0, 0.0, 0.0);
+    } else if (coord.x == 3) {
+      stored = fog;
+    } else if (coord.x == 4) {
+      stored = vec4<f32>(slow, tapAt, tap, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);
