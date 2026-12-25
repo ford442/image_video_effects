@@ -5815,6 +5815,83 @@
     "category": "generative"
   },
   {
+    "id": "gen-carol-belfry-chimes",
+    "name": "Carol Belfry Chimes",
+    "url": "shaders/gen-carol-belfry-chimes.wgsl",
+    "description": "Christmas generative. Five bronze cathedral bells swing in silhouette under three snowy stone arches, with a full moon, a sleeping village and a lit lantern behind them. Each bell is a pendulum with a clapper of its own, so it sounds exactly when the two meet. Every strike sends concentric bronze rings through the air that cross, beat and slowly fade, and the moonlight is marched past the bells, so each swing sweeps dark lanes through the shafts of lit snow. Move the pointer to swing the nearest clapper; hold to take hold of it and the bell. A click sends out a midnight peal: every bell rings as the wave reaches it, then all five answer with two rounds, high to low. Swing sets how far the bells travel, Resonance how long the bells and their rings last, Moon Shafts the light through the arches, Snowfall the snow and frost dust. Bass pulls the ropes, mids lengthen the ring, treble makes the frost dust shimmer.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "bells",
+      "belfry",
+      "cathedral",
+      "bronze",
+      "moonlight",
+      "god-rays",
+      "snow",
+      "pendulum",
+      "ripples",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "swing",
+        "name": "Swing",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "resonance",
+        "name": "Resonance",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "moonShafts",
+        "name": "Moon Shafts",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "snowfall",
+        "name": "Snowfall",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Celestial Aether-Seraphim Wings",
     "category": "generative",
     "tags": [
@@ -15102,6 +15179,83 @@
       {
         "id": "warmth",
         "name": "Warmth",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-frosted-cranberry-glass",
+    "name": "Frosted Cranberry Glass",
+    "url": "shaders/gen-frosted-cranberry-glass.wgsl",
+    "description": "Christmas hybrid. The picture is seen through hand-blown Victorian cranberry glass, engraved with frosted fern fronds, holly sprigs and stars round a clear polished medallion. The colour comes from absorption, so thick glass is ruby and thin or heated glass turns amber; the ribs of the mould, the blower's waves and a few seed bubbles bend the picture, and the frosted cuts blur it. Candlelight soaks into the glass, spreads and trails behind the flame, with warm Fresnel glints along the ribs. With no picture bound, a glowing filament lantern stands behind the glass in drifting snow bokeh. The pointer leads a candle flame round behind the glass and sweeps the caustics inside it; hold to make it flare. A click rings the glass, and the etched crystals flash as the chime passes. Ruby Depth sets the colour, Etching the engraving and its frost, Candle Glow the light, Refraction how far the glass bends the view. Bass pulses the filament and the warmth in the glass, mids lift the caustics, treble twinkles the frost.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "victorian",
+      "cranberry-glass",
+      "glass",
+      "frost",
+      "etched",
+      "holly",
+      "candle",
+      "caustics",
+      "refraction",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "rubyDepth",
+        "name": "Ruby Depth",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "etching",
+        "name": "Etching",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "candleGlow",
+        "name": "Candle Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "refraction",
+        "name": "Refraction",
         "default": 0.5,
         "min": 0,
         "max": 1,
@@ -26288,6 +26442,83 @@
     ]
   },
   {
+    "id": "gen-polar-lantern-snowtrain",
+    "name": "Polar Lantern Snowtrain",
+    "url": "shaders/gen-polar-lantern-snowtrain.wgsl",
+    "description": "Christmas generative. A brass-trimmed holiday steam train crosses a timber trestle at night, with golden carriage windows, garlands of small lights, moonlit alpine peaks, and layers of falling snow. Its steam is a density field carried by curl noise, its own heat and the wind of the train, fed one puff per turn of the wheels. The headlamp shines through that steam, so plumes catch the beam and throw shadows down it. The pointer aims the headlamp; hold for a brighter, tighter beam. A click blows the whistle and sends a billowing white plume from the dome to the place you clicked. Speed sets the pace of the wheels, chuffs, trestle and valley together, Headlamp the beam, Steam the plume, Snowfall the snow. Bass dims the lamp in time with the rail joints and drives the snow gusts, mids lift the faint aurora, treble glitters on the flakes in the beam.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "train",
+      "locomotive",
+      "steam",
+      "headlamp",
+      "trestle",
+      "alps",
+      "snow",
+      "volumetric",
+      "curl-noise",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "speed",
+        "name": "Speed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "headlamp",
+        "name": "Headlamp",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "steam",
+        "name": "Steam",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "snowfall",
+        "name": "Snowfall",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Polar Rainbow Explosion",
     "category": "generative",
     "tags": [
@@ -34974,6 +35205,83 @@
         "id": "decay_rate",
         "name": "Decay Rate",
         "default": 0.85,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-velvet-ribbon-gift-loom",
+    "name": "Velvet Ribbon Gift Loom",
+    "url": "shaders/gen-velvet-ribbon-gift-loom.wgsl",
+    "description": "Christmas generative. Crimson velvet, deep emerald silk and gold lame gift ribbons braid across layered planes above a woven bed, with soft shadows between them. The plaits are real three-strand braids, so over and under come out of the geometry. Velvet glows where its pile leans away, the silk and the lame carry one bright band across their threads that slides as the ribbon rises and falls, gold thread is stitched down both edges, and snowflakes are embroidered on the crimson. The pointer lifts the nearest ribbon and sends ripples along it, and it brushes tracks into the velvet that slowly fade; hold to lift higher and press the pile. A click pulls the loom taut with a glossy tension wave. Braid Sway sets the movement, Silk Sheen the gloss, Gold Thread the needlework and its sparkle, Loom Depth the distance between the planes. Bass sways the braids, mids warm the light, treble sets the gold thread sparkling.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "ribbon",
+      "velvet",
+      "satin",
+      "silk",
+      "gold",
+      "gift",
+      "braid",
+      "weave",
+      "embroidery",
+      "parallax",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "braidSway",
+        "name": "Braid Sway",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "silkSheen",
+        "name": "Silk Sheen",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "goldThread",
+        "name": "Gold Thread",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "loomDepth",
+        "name": "Loom Depth",
+        "default": 0.5,
         "min": 0,
         "max": 1,
         "step": 0.01,
