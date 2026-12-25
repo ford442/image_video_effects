@@ -8599,6 +8599,83 @@
     "feedbackPacking": "A/C = raw HDR display RGBA history"
   },
   {
+    "id": "gen-crystal-snowflake-kaleidoscope",
+    "name": "Crystal Snowflake Kaleidoscope",
+    "url": "shaders/gen-crystal-snowflake-kaleidoscope.wgsl",
+    "description": "Christmas hybrid. Your image or video seen down a hexagonal mirror tube full of ice. Two dendritic snowflakes keep recrystallising in front of it, their ridges bending the picture, while flat prism facets below them shift it piece by piece and split white light at their edges. Rime stands in needles on the mirror seams, and each further reflection is dimmer and bluer, as in real mirrors. Stroke round the middle to turn the chamber like a hand on the tube; the point of symmetry leans toward the pointer, further while you hold. Click to open a faceted refraction bloom that the mirrors repeat in every cell. Bass, mids and treble run up the crystal arms as the first, second and third harmonic of one pulse, and treble sets off the ice glints. Crystal Scale sets the size of the mirror cell, Refraction how strongly ice and facets bend the view, Dispersion how far the colours part, Frost Rim how deep the rime grows. With no picture bound, the tube looks at the lights of a tree, warm and out of focus, over midnight blue.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "kaleidoscope",
+      "snowflake",
+      "ice",
+      "crystal",
+      "refraction",
+      "dispersion",
+      "mirror",
+      "bokeh",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "crystalScale",
+        "name": "Crystal Scale",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "refraction",
+        "name": "Refraction",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "dispersion",
+        "name": "Dispersion",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "frostRim",
+        "name": "Frost Rim",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-crystalline-chrono-dyson",
     "url": "shaders/gen-crystalline-chrono-dyson.wgsl",
     "name": "Crystalline Chrono Dyson",
@@ -16490,6 +16567,80 @@
     "category": "generative"
   },
   {
+    "id": "gen-holly-berry-lacquer-wreath",
+    "name": "Holly Berry Lacquer Wreath",
+    "url": "shaders/gen-holly-berry-lacquer-wreath.wgsl",
+    "description": "Christmas generative. A wreath of spined holly leaves under deep enamel gloss, hung with translucent ruby berries, in front of a snowy blue dusk. The leaves have a real blistered surface, with a midrib valley, veins and edges that curl from spine to spine, so the lamp breaks into sliding highlights. The berries let the light in and glow from the far side, and carry freezing dew that focuses a ruby spot behind each bead. Frost furs the rims, and snow falls in several depths that shift with the pointer. The pointer tilts the warm key light over the leaves; hold to bring the lamp close and melt the frost to wet gloss. A click sends out a wave of frost and dew sparkle that lights the berries as it passes and then slowly thaws. Leaf Gloss sets the lacquer, Berry Glow the light inside the berries, Frost Rim the rime, Snowfall the snow. Bass pulses the ruby warmth, treble fires the glints, mids lift the far lamps.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "holly",
+      "wreath",
+      "berries",
+      "frost",
+      "snow",
+      "lacquer",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "leafGloss",
+        "name": "Leaf Gloss",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "berryGlow",
+        "name": "Berry Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "frostRim",
+        "name": "Frost Rim",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "snowfall",
+        "name": "Snowfall",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Holographic Bismuth-Core Reactor",
     "category": "generative",
     "tags": [
@@ -17087,6 +17238,83 @@
       "depth-aware"
     ],
     "feedbackPacking": "A/C = exact ACES display RGBA; alpha is fiber and crossing-bloom coverage"
+  },
+  {
+    "id": "gen-hot-cocoa-marshmallow-swirl",
+    "name": "Hot Cocoa Marshmallow Swirl",
+    "url": "shaders/gen-hot-cocoa-marshmallow-swirl.wgsl",
+    "description": "Christmas generative. A mug of hot chocolate from above, simulated as a thick fluid that keeps its state. Ivory cream and dark cocoa part into clean foam ribbons while the stir winds them up. Toasted marshmallows ride the current, bump into each other and melt, each leaving a trail of foam. Cinnamon powder drifts in the eddies, a lit window and tree lights bend in the glossy surface, and steam curls up over the red glazed mug. The pointer is a spoon: move it to drag the cocoa along, hold to wind a vortex. Click to drop in cream that spreads and rings the surface. Bass gently wells up warm convection cells, treble catches the cinnamon, mids brighten the lights. Stir sets the speed of the swirl, Cream how much foam there is, Cinnamon the powder, Steam the wisps.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "cocoa",
+      "hot-chocolate",
+      "marshmallow",
+      "fluid",
+      "swirl",
+      "foam",
+      "cinnamon",
+      "steam",
+      "simulation",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "stir",
+        "name": "Stir",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "cream",
+        "name": "Cream",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "cinnamon",
+        "name": "Cinnamon",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "steam",
+        "name": "Steam",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
   },
   {
     "name": "Hyper-Bismuth Clockwork",
@@ -22837,6 +23065,80 @@
     ]
   },
   {
+    "id": "gen-mistletoe-dew-prism",
+    "name": "Mistletoe Dew Prism",
+    "url": "shaders/gen-mistletoe-dew-prism.wgsl",
+    "description": "Christmas generative. A forked mistletoe bough hangs between warm candlelight and a cold starry night, with pearly translucent berries, frosted sage leaves and a dewdrop at every tip. Each drop is a small lens that shows the candles and the stars upside down, every colour bent by its own amount, and throws two prism fans, a warm one away from the candles and a cold one away from the stars, which paint the leaves and berries they cross and fade with a short afterglow. The pointer swings the bough, which rocks like a pendulum with its tips lagging, and stirs the glints of the dew nearby; hold to lean on it harder. A click shakes loose a cascade of glittering droplets that trail rainbow threads, and the bare tips slowly bead up again. Dewdrops sets the size and number of drops, Prism how far they split the light, Frost the rime on the leaves and in the air, Candle Warmth the balance of candle and starlight. Treble shimmers across the prism fans, bass stirs the bough and the candles, mids warm the pearls.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "mistletoe",
+      "dew",
+      "prism",
+      "caustics",
+      "dispersion",
+      "candlelight",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "dewdrops",
+        "name": "Dewdrops",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "prism",
+        "name": "Prism",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "frost",
+        "name": "Frost",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "candleWarmth",
+        "name": "Candle Warmth",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Molten Planetary Core",
     "category": "generative",
     "tags": [
@@ -22902,6 +23204,83 @@
         "min": 0,
         "max": 1,
         "step": 0.01
+      }
+    ]
+  },
+  {
+    "id": "gen-moravian-foil-star",
+    "name": "Moravian Foil Star",
+    "url": "shaders/gen-moravian-foil-star.wgsl",
+    "description": "Christmas generative. A 26-point Moravian star folded from metallic foil turns in dark winter air: six gold points, twelve crimson and eight emerald. Every face has a pressed centre crease and is brushed along its point, so the highlight is a thin line that slides over the foil as the star turns, and the points mirror one another. A lantern inside glows through the open seams, through small pierced stars and into the mist around it, and gilt dust drifts past. Stroke the star to spin it, harder while you hold; it is a rigid body and coasts back to a slow turn. The pointer also tilts the key light across the facets. Click to send light running out along the points, and starlight bursts from the tips, nearest first. Beats nudge the rotation, treble shimmers the foil, bass swells the lantern. Spin sets the resting speed, Foil Shine how tight and bright the brushed highlights are, Lantern Glow the light inside, Gilt Dust the drifting flecks.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "star",
+      "moravian-star",
+      "foil",
+      "gold",
+      "metallic",
+      "lantern",
+      "raymarching",
+      "3d",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "raymarched",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "spin",
+        "name": "Spin",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "foilShine",
+        "name": "Foil Shine",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "lanternGlow",
+        "name": "Lantern Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "giltDust",
+        "name": "Gilt Dust",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
       }
     ]
   },
@@ -32284,6 +32663,83 @@
     ]
   },
   {
+    "id": "gen-starlit-pine-bough-snowfall",
+    "name": "Starlit Pine Bough Snowfall",
+    "url": "shaders/gen-starlit-pine-bough-snowfall.wgsl",
+    "description": "Christmas generative. Snow-laden pine boughs, drawn needle by needle, frame a crisp indigo sky with a crescent moon, twinkling stars and the Milky Way. Snow falls in six planes between and in front of them, frost rims the moonlit side of the needles, and the windows of a far cabin glow as warm bokeh over the snowfield. Brush a bough and it swings on its spring and throws off glittering powder that falls, billows and rides the wind; hold to shake it hard. The bough stays bare for a while and slowly fills again. Click to send a gust across the frame, carrying snow crystals and rocking every bough it passes. Bass leans on the wind and sways the boughs, treble twinkles the stars and the frost, mids warm the cabin. Snowfall sets how much is falling, Wind Sway the breeze, Rim Frost the moonlit frost, Cabin Glow the light from the windows.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "pine",
+      "evergreen",
+      "snow",
+      "snowfall",
+      "night",
+      "stars",
+      "moon",
+      "cabin",
+      "bokeh",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "snowfall",
+        "name": "Snowfall",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "windSway",
+        "name": "Wind Sway",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "rimFrost",
+        "name": "Rim Frost",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "cabinGlow",
+        "name": "Cabin Glow",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-stellar-acoustic-resonance-manifold",
     "name": "Stellar-Acoustic Resonance-Manifold",
     "category": "generative",
@@ -33805,6 +34261,78 @@
         "id": "foil",
         "name": "Foil",
         "default": 0.35,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-tinsel-mirrorball-caustics",
+    "name": "Tinsel Mirrorball Caustics",
+    "url": "shaders/gen-tinsel-mirrorball-caustics.wgsl",
+    "description": "Christmas hybrid. A faceted silver and gold mirrorball with a tinsel fringe turns overhead and sweeps crisp tiles of light across the picture. Every tile is traced back to the one mirror that throws it, so the tiles, the beams in the dusty air and the facets turn together; tile edges split from red to blue, tinsel wound between the mirrors throws hair-thin rainbow streaks, and each tile leaves a short specular trail. The facets mirror the picture itself. With no picture bound, the ball lights a midnight-velvet holiday parlour with warm fairy-light bokeh, a softly lit tree and a polished floor. The pointer leans the spin axis and tilts the sweep; hold to add a rosy torch beam from the pointer; click for a disco-star flash with a ring of flying mirrors. Spin sets the turning speed, Mirror Tiles how finely the ball is cut, Tinsel the rainbow streaks and the fringe, Light Trails how long the light lingers. Bass kicks the motor into bursts of rotation, treble makes the tiles shimmer, mids lift the fairy lights.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "tinsel",
+      "mirrorball",
+      "disco",
+      "caustics",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "spin",
+        "name": "Spin",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "mirrorTiles",
+        "name": "Mirror Tiles",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "tinsel",
+        "name": "Tinsel",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "lightTrails",
+        "name": "Light Trails",
+        "default": 0.5,
         "min": 0,
         "max": 1,
         "step": 0.01,
@@ -36384,6 +36912,80 @@
       {
         "id": "mouse_influence",
         "name": "Mouse Influence",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-yule-log-ember-crackle",
+    "name": "Yule Log Ember Crackle",
+    "url": "shaders/gen-yule-log-ember-crackle.wgsl",
+    "description": "Christmas generative. A split, bark-covered Yule log burns over a bed of coals in a brick hearth. The fire is a persistent cell simulation of heat, fuel and ash: heat spreads from cell to cell and runs along the char fissures, wood above its flash point burns its own fuel, and burnt cells cool under grey ash until fresh wood is bared, so glowing orange-white fronts creep along the cracks and die behind themselves. Flames stand only where the log beneath them is hot, and pitch sparks drift up the chimney. The pointer is a bellows that stokes the fissures near it; hold to blow them white-hot. A click pops a shower of crackling sparks and scars the wood with heat. Ember Heat sets how fiercely it burns, Fissures how wide the cracks open, Pitch Sparks the drift of sparks and the odd pop, Flames the height of the fire. Bass swells the ember bed, and sharp hits set off resin pops that throw sparks of their own.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "yule",
+      "fire",
+      "embers",
+      "log",
+      "hearth",
+      "sparks",
+      "simulation",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "emberHeat",
+        "name": "Ember Heat",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "fissures",
+        "name": "Fissures",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "pitchSparks",
+        "name": "Pitch Sparks",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "flames",
+        "name": "Flames",
         "default": 0.5,
         "min": 0,
         "max": 1,
