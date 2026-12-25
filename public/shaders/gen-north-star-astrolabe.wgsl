@@ -4,6 +4,15 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): sapphire bearings (treble, held: a frost-rimmed jewel sits where
+//         neighbouring rings cross and splits the star into diffraction halos, blue
+//         innermost); solstice stardust (bass, held, flash: dust shed by the bearings,
+//         the beam's tip and the flash drifts round the pole in A.b, as star trails do);
+//         gimbal parallax glint (moving or held pointer: each ring returns one lamp from
+//         the points where its rim lies square to the half vector, so the glints slide
+//         at different rates); degree-tick harmonics (2, 5 and 12 crests, one per band,
+//         run round the engraved scales and light the ticks).
 //  Ideas: a real astrolabe (the frost-glass plate carries the altitude and azimuth
 //         circles of a 47 degree north sky in stereographic projection, the brass
 //         rete the matching ecliptic ring and star pointers, so Polaris is the
@@ -13,12 +22,13 @@
 //         into one plane, and the flash fires as they meet); chromatic flare arcs
 //         on the lens axis.
 //  A packing: raw state, never tone-mapped. Rows 1 and up: r = shaft light 0..1,
-//             g = beam afterglow 0..1, b = 0, a = brass and glass coverage 0..1.
+//             g = beam afterglow 0..1, b = stardust 0..1, a = brass and glass coverage 0..1.
 //             Row 0 holds state texels (all values survive rgba16float):
 //             (0) = (time fraction, magic, tilt x, tilt y);
 //             (1) = (tilt velocity x, y, held ease, treble envelope);
 //             (2) = (ring A turn, coarse and fine, ring B turn, coarse and fine);
-//             (3) = (dial turn, coarse and fine, sky turn, coarse and fine).
+//             (3) = (dial turn, coarse and fine, sky turn, coarse and fine);
+//             (4) = (bass, mids, treble envelopes, 0).
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -29,7 +39,8 @@
 //  Pointer: tips the gimbal and aims the beam and the rule; hold for a tighter,
 //  brighter beam. Click: solstice alignment flash.
 //  Audio: bass and mids drive the ring cadence (integrated in A, so it never
-//  jumps), treble shimmers the rays.
+//  jumps), treble shimmers the rays and wakes the bearings; every band runs its own
+//  harmonic round the degree scales, and bass sheds stardust.
 //
 //  Space: p = centred storage uv in frame heights. Storage row 0 is the bottom of
 //  the screen, so p.y points up. Pointer and clicks come from _gen_pointer.wgsl.
@@ -60,6 +71,7 @@ const NS_POINTERS: array<vec4<f32>, 9> = array<vec4<f32>, 9>(
   vec4<f32>(0.0055, -0.2619, 0.0046, -0.2206),
   vec4<f32>(0.1573, 0.1765, 0.1520, 0.1731),
 );
+const NS_DRIFT: f32 = 0.09;   // stardust, radians per second about the pole
 const NS_BRASS: vec3<f32> = vec3<f32>(0.86, 0.47, 0.13);
 const NS_ICE: vec3<f32> = vec3<f32>(0.55, 0.78, 1.0);
 const NS_STAR: vec3<f32> = vec3<f32>(0.86, 0.93, 1.0);
@@ -93,6 +105,8 @@ struct NsRig {
   star: f32,
   frost: f32,
   px: f32,
+  pulse: vec3<f32>,   // bass, mids, treble envelopes
+  time: f32,
 };
 
 fn nsAces(x: vec3<f32>) -> vec3<f32> {
@@ -146,6 +160,34 @@ fn nsUnpack(v: vec2<f32>) -> f32 {
 
 fn nsState(i: i32) -> vec4<f32> {
   return textureLoad(dataTextureC, vec2<i32>(i, 0), 0);
+}
+
+// Last frame's stardust at a point in texels, bilinear by hand. Row 0 is state.
+fn nsDust(at: vec2<f32>, dims: vec2<i32>) -> f32 {
+  let g = at - 0.5;
+  let b = floor(g);
+  let f = g - b;
+  let i = vec2<i32>(b);
+  let lo = vec2<i32>(0, 1);
+  let hi = dims - 1;
+  let d00 = textureLoad(dataTextureC, clamp(i, lo, hi), 0).b;
+  let d10 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 0), lo, hi), 0).b;
+  let d01 = textureLoad(dataTextureC, clamp(i + vec2<i32>(0, 1), lo, hi), 0).b;
+  let d11 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 1), lo, hi), 0).b;
+  return clamp(mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y), 0.0, 1.0);
+}
+
+// Where a point of the instrument lands on the picture plane.
+fn nsProject(q: vec3<f32>) -> vec2<f32> {
+  return q.xy * NS_CAM / (NS_CAM - q.z);
+}
+
+// Degree-tick harmonics: whole crests per turn, so the wave closes on itself.
+fn nsHarmonics(turn: f32, pulse: vec3<f32>, t: f32) -> f32 {
+  let phase = turn * vec3<f32>(2.0, 5.0, 12.0) - t * vec3<f32>(0.6, -0.8, 1.1);
+  let crest = 0.5 + 0.5 * cos(phase * NS_TAU);
+  let c2 = crest * crest;
+  return dot(c2 * c2 * c2, pulse * vec3<f32>(1.0, 0.8, 0.8));
 }
 
 fn nsSeg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
@@ -377,7 +419,15 @@ fn nsShadeRing(hit: NsHit, f: NsFrame, q: vec3<f32>, rd: vec3<f32>, dim: vec4<f3
   let edge = smoothstep(0.12, 0.0, min(across, 1.0 - across));
   let lathe = (nsHash(vec2<f32>(floor(across * 60.0), hit.flat)) - 0.5) * 0.06;
   let rime = nsRime(hit.loc.xy * 1.7 + vec2<f32>(hit.loc.z * 3.0, 0.0), edge, rig.frost);
-  return nsBrass(q, hit.nrm + radial * lathe, rd, tangent, e, (e2 - e) * 0.9, rime, rig.star);
+  var c = nsBrass(q, hit.nrm + radial * lathe, rd, tangent, e, (e2 - e) * 0.9, rime, rig.star);
+  // ── Idea 4: the bands run round the scale as harmonics and light the ticks they pass.
+  if (rig.pulse.x + rig.pulse.y + rig.pulse.z > 0.0) {
+    let zone = step(0.62, across) * step(across, 0.95);
+    let ticks = max(nsTicks(turn, r, 72.0, 0.0011, foot), nsTicks(turn, r, 24.0, 0.0017, foot)) * zone;
+    let crest = min(nsHarmonics(turn, rig.pulse, rig.time), 2.0);
+    c += crest * (vec3<f32>(1.0, 0.72, 0.32) * ticks * 1.5 + vec3<f32>(0.9, 0.42, 0.1) * zone * 0.16) * (1.0 - 0.5 * rime);
+  }
+  return c;
 }
 
 // The instrument along one ray.
@@ -577,6 +627,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     tiltVel += ((pointer - tilt) * 42.0 - tiltVel * 7.5) * h;
     tilt += tiltVel * h;
   }
+  // Smoothed bands for the ticks and the stardust; exactly 0 again after silence.
+  let bands = vec3<f32>(bass, mids, treble);
+  let s4 = select(vec3<f32>(0.0), clamp(nsState(4).xyz, vec3<f32>(0.0), vec3<f32>(2.0)), live);
+  let pulse = max(s4 + (bands - s4) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(4.0), vec3<f32>(18.0), bands > s4))) - 0.01 * dt, vec3<f32>(0.0));
   held += (select(0.0, 1.0, down) - held) * (1.0 - exp(-dt * 7.0));
   shimmer += (treble - shimmer) * (1.0 - exp(-dt * select(4.0, 18.0, treble > shimmer)));
 
@@ -610,7 +664,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Capped, so loud music and quick clicks brighten the star without whiting out the sky.
   let gleam = min(1.0 + 0.2 * shimmer + 0.12 * bass + 1.7 * flash, 2.7);
   let starPow = mix(0.45, 1.35, lightAmt) * gleam;
-  let rig = NsRig(disc, fA, fB, dial, rule, starPow, frost, px);
+  let rig = NsRig(disc, fA, fB, dial, rule, starPow, frost, px, pulse, t);
 
   // ── Picture: sky, then the instrument with two sub-samples.
   let sky = nsSky(p, skyTurn, t, px);
@@ -677,6 +731,116 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += NS_STAR * exp(-d * d / (s * s)) * step(0.55, h) * tw * (0.05 + 3.0 * dot(light, vec3<f32>(0.33)) + 0.5 * flash);
   }
 
+  // What stands in front here, as a distance along the ray (far when nothing does).
+  let wall = select(1e3, max(sa.depth, sb.depth), cover > 0.4);
+
+  // ── Idea 1: sapphire bearings where neighbouring rings cross. The seat lies on the line
+  // shared by the two ring planes, between the rims; it fades as the planes close up.
+  let hingeA = cross(fA.n, fB.n);
+  let hingeB = cross(fB.n, disc.n);
+  let hinge = vec2<f32>(length(hingeA), length(hingeB));
+  let seatA = hingeA / max(hinge.x, 1e-3) * 0.393;
+  let seatB = hingeB / max(hinge.y, 1e-3) * 0.3365;
+  let seated = smoothstep(vec2<f32>(0.1), vec2<f32>(0.35), hinge);
+  let lens = clamp(shimmer * 1.1 + 0.75 * held, 0.0, 1.5);
+  if (lens > 0.0) {
+    for (var k = 0; k < 4; k++) {
+      let seat = select(seatB, seatA, k < 2) * select(-1.0, 1.0, (k & 1) == 0);
+      let on = select(seated.y, seated.x, k < 2) * lens;
+      let c = nsProject(seat);
+      let q = p - c;
+      let d = length(q);
+      if (d > 0.12 || on <= 0.0) {
+        continue;
+      }
+      let rad = 0.0125 * NS_CAM / (NS_CAM - seat.z);
+      let seen = select(1.0, 0.22, wall < distance(seat, vec3<f32>(0.0, 0.0, NS_CAM)) - 0.02);
+      let m = (1.0 - smoothstep(rad - 0.7 * px, rad + 0.7 * px, d)) * min(on * 1.6, 1.0) * seen;
+      let q1 = q / rad;
+      // The lens gathers the star into a spot on its far side.
+      let spot = q1 - c / max(length(c), 1e-4) * 0.42;
+      var gem = vec3<f32>(0.012, 0.05, 0.3) + vec3<f32>(0.05, 0.2, 0.75) * dot(q1, q1) * 0.6;
+      gem += vec3<f32>(0.55, 0.78, 1.0) * exp(-dot(spot, spot) / 0.07) * starPow * 1.8;
+      col = mix(col, gem, m);
+      // Rime on the setting.
+      let rim = (d / rad - 1.02) / 0.2;
+      col += vec3<f32>(0.6, 0.76, 1.0) * exp(-rim * rim) * (0.25 + 0.75 * nsNoise(q * 900.0 + f32(k) * 7.0)) * mix(0.3, 1.0, frost) * min(on, 1.0) * seen * 0.7;
+      // Halos: ring spacing goes with wavelength, so red falls outside blue.
+      let x = vec3<f32>(max(d - rad, 0.0)) / (0.0135 * vec3<f32>(1.22, 1.0, 0.8));
+      let bright = (0.5 - 0.5 * cos(x * NS_TAU)) / (1.0 + 0.55 * x * x) * smoothstep(0.12, 0.05, d);
+      col += bright * on * mix(0.4, 1.0, lightAmt) * mix(0.35, 1.0, seen) * 0.62;
+    }
+  }
+
+  // ── Idea 2: solstice stardust. Shed by the bearings (bass), the held beam's tip and the
+  // flash, carried round the pole with the sky, and gone within a few seconds.
+  let source = nsRot(p, NS_DRIFT * dt);
+  var dust = select(0.0, nsDust((source / vec2<f32>(aspect, 1.0) + 0.5) * dimsF, dimsI), live);
+  dust = max(dust * exp(-dt * 0.42) - 0.03 * dt, 0.0);
+  if (live && (held > 0.0 || pulse.x > 0.0 || wave > 0.0)) {
+    let tip = nsSeg(p, clamp(s0.zw, vec2<f32>(-2.0), vec2<f32>(2.0)), tilt).x;
+    var shed = held * exp(-tip * tip / 0.00016) * 9.0;
+    for (var k = 0; k < 4; k++) {
+      let q = p - nsProject(select(seatB, seatA, k < 2) * select(-1.0, 1.0, (k & 1) == 0));
+      shed += pulse.x * select(seated.y, seated.x, k < 2) * exp(-dot(q, q) / 0.0001) * 9.0;
+    }
+    shed += min(wave, 1.0) * flash * smoothstep(0.45, 0.8, nsNoise(p * 38.0)) * 5.0;
+    dust = min(dust + shed * dt, 1.0);
+  }
+  if (dust > 0.0) {
+    // Grains ride in the frame that turns with the drift, so they travel with the cloud.
+    let ride = nsRot(p, NS_DRIFT * t);
+    var grains = 0.0;
+    for (var k = 0; k < 2; k++) {
+      let fk = f32(k);
+      let sc = 120.0 + 75.0 * fk;
+      let g = ride * sc + fk * 17.0;
+      let id = floor(g);
+      let h = nsHash(id + vec2<f32>(fk * 5.0, 41.0));
+      let o = 0.3 + 0.4 * vec2<f32>(nsHash(id + vec2<f32>(9.0, 0.5)), h);
+      let d = length(fract(g) - o) / sc;
+      let size = max(0.0011, 0.8 * px);
+      let tw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (2.0 + 3.0 * h) + h * 70.0), 2.0);
+      grains += exp(-d * d / (size * size)) * smoothstep(1.0 - 0.8 * dust, 1.05 - 0.8 * dust, h + 0.05) * tw;
+    }
+    let tone = mix(vec3<f32>(1.0, 0.78, 0.42), vec3<f32>(0.6, 0.8, 1.0), smoothstep(0.5, 0.05, dust));
+    col += tone * (grains * 1.7 + dust * dust * 0.16 + dust * 0.05) * (1.0 - 0.45 * cover) * mix(0.6, 1.1, lightAmt);
+  }
+
+  // ── Idea 3: gimbal parallax glint. One lamp, steered by the pointer; a turned rim returns
+  // it from the two points where its tangent is square to the half vector.
+  let glint = clamp(held * 0.8 + 0.7 * length(tiltVel), 0.0, 1.0);
+  if (glint > 0.0) {
+    let hv = normalize(normalize(vec3<f32>(tilt * 1.7, 0.7)) + vec3<f32>(0.0, 0.0, 1.0));
+    for (var k = 0; k < 6; k++) {
+      var f = disc;
+      var rr = 0.2975;
+      if (k < 2) {
+        f = fA;
+        rr = 0.421;
+      } else if (k < 4) {
+        f = fB;
+        rr = 0.366;
+      }
+      let e = vec2<f32>(dot(f.u, hv), dot(f.v, hv));
+      let le = length(e);
+      let c = e / max(le, 1e-4) * select(-1.0, 1.0, (k & 1) == 0);
+      let at = (f.u * c.x + f.v * c.y) * rr;
+      let q = p - nsProject(at);
+      if (dot(q, q) > 0.012 || le < 0.02) {
+        continue;
+      }
+      let seen = select(1.0, 0.1, wall < distance(at, vec3<f32>(0.0, 0.0, NS_CAM)) - 0.02);
+      let tn = f.v * c.x - f.u * c.y;
+      let ax = tn.xy / max(length(tn.xy), 1e-3);
+      let along = abs(dot(q, ax));
+      let side = abs(q.x * ax.y - q.y * ax.x);
+      let w = 0.0009 + 0.6 * px;
+      let ray = exp(-side / w) * exp(-along / 0.024) + 0.6 * exp(-along / w) * exp(-side / 0.011) + 0.8 * exp(-dot(q, q) / 0.000022);
+      col += mix(vec3<f32>(1.0, 0.8, 0.46), NS_STAR, 0.35) * ray * smoothstep(0.02, 0.15, le) * glint * seen * 1.9;
+    }
+  }
+
   // ── The star at the pivot: core, long cross, short diagonal cross.
   let glowR = r / (0.8 + 0.2 * gleam);
   var starC = NS_STAR * exp(-glowR * glowR / 0.00016) * 5.0;
@@ -721,7 +885,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(writeTexture, coord, vec4<f32>(rgb, alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 
-  var stored = vec4<f32>(shaft, beamGlow, 0.0, cover);
+  var stored = vec4<f32>(shaft, beamGlow, dust, cover);
   if (coord.y == 0) {
     stored = vec4<f32>(0.0);
     if (coord.x == 0) {
@@ -732,6 +896,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = vec4<f32>(nsPack(turnA), nsPack(turnB));
     } else if (coord.x == 3) {
       stored = vec4<f32>(nsPack(dial), nsPack(skyTurn));
+    } else if (coord.x == 4) {
+      stored = vec4<f32>(pulse, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

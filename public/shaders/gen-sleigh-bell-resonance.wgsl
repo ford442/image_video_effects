@@ -4,6 +4,15 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): breath vapour (held, bass: warm breath from the pointer and puffs
+//         from the slots drift in A.a, and each swinging bell drags them and curls them
+//         round itself, as flow past a cylinder does); steel pea flash (snare and treble
+//         transients: the polished pea catches the light, seen only through the slot,
+//         and lights its lips); chime sweep (a held stroke lets go a gust that runs on
+//         along the strap, combs the snow into streaks and rings each bell it passes);
+//         harmonic chorus (click: strings of light between neighbours stand in 1 to 4
+//         loops, and two fainter echoes ring the bells again).
 //  Ideas: nine brass jingle bells on a red harness strap, each a real pendulum
 //         (angle, speed, ring energy and strike time kept in A), with the crossed
 //         slot, the pea inside, the raised girdle and engraved petals turning with
@@ -12,12 +21,14 @@
 //         caustics where those waves focus the lantern light; hoarfrost that sits on
 //         the crowns and jumps off a bell as it rings; six-point specular bursts.
 //  A packing: raw state, never tone-mapped. Rows 1 and up: r = wave height,
-//             g = wave velocity, b = caustic light 0..1, a = 0.
+//             g = wave velocity, b = caustic light 0..1, a = breath vapour 0..1.
 //             Row 0 holds state texels (all values survive rgba16float):
 //             (0) = (time fraction, magic, last pointer x, last pointer y);
 //             (1 + i) = (angle, angular speed, ring energy 0..2, seconds since the
 //             strike 0..4) for bell i;
-//             (10) = (slow treble level, 0, 0, 0), the floor a transient must beat.
+//             (10) = (slow treble level, the floor a transient must beat; pea flash
+//             0..1.5; 0; 0);
+//             (11) = (gust x, gust speed, gust strength 0..1, gust height).
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -26,10 +37,11 @@
 //    p3 Caustics   golden light focused by the waves
 //    p4 Frost      hoarfrost on the brass, frost in the air
 //  Pointer: move through the bells to push and strike them; hold to gather the
-//  nearest ones and keep them jingling. Click: a jingle wave that rings every bell as
+//  nearest ones, keep them jingling and breathe on them; hold and sweep to send a gust
+//  along the strap. Click: a jingle wave that rings every bell as
 //  it passes.
-//  Audio: snare and treble transients strike bells, treble feeds the bursts, bass
-//  rocks the strap.
+//  Audio: snare and treble transients strike bells, treble feeds the bursts
+//  and flashes the peas, bass rocks the strap and puffs vapour from the slots.
 //
 //  Space: p = centred storage uv in frame heights, y up on screen (storage row 0 is
 //  the bottom). Pointer and clicks come from _gen_pointer.wgsl.
@@ -83,6 +95,17 @@ fn sbState(i: i32) -> vec4<f32> {
 
 fn sbField(q: vec2<i32>, dims: vec2<i32>) -> vec4<f32> {
   return textureLoad(dataTextureC, clamp(q, vec2<i32>(0, 1), dims - 1), 0);
+}
+
+// Last frame's vapour at a point in texels, bilinear by hand. Row 0 is state.
+fn sbVapour(at: vec2<f32>, dims: vec2<i32>) -> f32 {
+  let g = at - 0.5;
+  let b = floor(g);
+  let f = g - b;
+  let i = vec2<i32>(b);
+  let low = mix(sbField(i, dims).a, sbField(i + vec2<i32>(1, 0), dims).a, f.x);
+  let high = mix(sbField(i + vec2<i32>(0, 1), dims).a, sbField(i + vec2<i32>(1, 1), dims).a, f.x);
+  return clamp(mix(low, high, f.y), 0.0, 1.0);
 }
 
 // ── Harness geometry.
@@ -200,8 +223,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (coord.x == 0) {
       st = vec4<f32>(fract(t), SB_MAGIC, pointer);
     } else if (coord.x == SB_BELLS + 1) {
-      st = vec4<f32>(slow + (snap - slow) * (1.0 - exp(-dt * 5.0)), 0.0, 0.0, 0.0);
-    } else if (i < SB_BELLS) {
+      // Idea 2: a transient throws the peas; the flash is over in a third of a second.
+      let old = select(0.0, clamp(sbState(coord.x).y, 0.0, 1.5), live);
+      let flash = max(max(old * exp(-dt * 7.0) - 0.05 * dt, clamp((snap - slow * 1.2 - 0.07) * 1.6, 0.0, 1.5)), 0.0);
+      st = vec4<f32>(slow + (snap - slow) * (1.0 - exp(-dt * 5.0)), flash, 0.0, 0.0);
+    } else if (coord.x == SB_BELLS + 2 && live) {
+      // Idea 3: the gust rides with a held stroke and runs on when the pointer stops.
+      let old = clamp(sbState(coord.x), vec4<f32>(-4.0, -3.0, 0.0, -1.0), vec4<f32>(4.0, 3.0, 1.0, 1.0));
+      var gx = old.x + old.y * dt;
+      var gv = old.y * exp(-dt * 0.25);
+      var gs = max(old.z * exp(-dt * 0.45) - 0.05 * dt, 0.0);
+      var gy = old.w;
+      let sweep = clamp((pointer.x - s0.z) / max(dtRaw, 1e-3), -6.0, 6.0);
+      if (down && dt > 0.0 && abs(sweep) > 0.45) {
+        gx = pointer.x;
+        gv = sign(sweep) * clamp(abs(sweep) * 0.8, 0.65, 1.7);
+        gs = min(gs + dt * 6.0 * min(abs(sweep), 1.5), 1.0);
+        gy = pointer.y;
+      }
+      if (abs(gx) > 0.5 * aspect + 0.3 || gs <= 0.0) {
+        gx = 0.0;
+        gv = 0.0;
+        gs = 0.0;
+        gy = 0.0;
+      }
+      st = vec4<f32>(gx, gv, gs, gy);    } else if (i < SB_BELLS) {
       let old = select(vec4<f32>(0.0, 0.0, 0.0, 4.0), sbState(coord.x), live);
       var ang = clamp(old.x, -1.3, 1.3);
       var vel = clamp(old.y, -9.0, 9.0);
@@ -253,6 +299,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             since = 0.0;
           }
         }
+        // The gust rings each bell as it passes, one after another.
+        let gust1 = sbState(SB_BELLS + 2);
+        if (gust1.z > 0.0) {
+          let hang = sbAnchor(i, span).x;
+          let next = gust1.x + gust1.y * dt;
+          let g = clamp(gust1.z, 0.0, 1.0);
+          vel += sign(gust1.y) * exp(-(hang - next) * (hang - next) / 0.008) * g * 9.0 * kick * dt;
+          if ((hang - gust1.x) * (hang - next) <= 0.0 && since > 0.1) {
+            energy = max(energy, 0.45 + 0.8 * g);
+            vel += sign(gust1.y) * (0.5 + 1.1 * g) * kick;
+            since = 0.0;
+          }
+        }
         // Click: the jingle wave rings each bell once, as its front goes by.
         for (var k = 0u; k < min(nClicks, SB_CLICKS); k++) {
           let ri = nClicks - 1u - k;
@@ -263,6 +322,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             energy = max(energy, 1.7);
             vel += select(-1.0, 1.0, c.x >= cp.x) * 2.6 * kick;
             since = 0.0;
+          }
+          // Idea 4: the chorus answers twice more, fainter each time.
+          for (var e = 1; e <= 2; e++) {
+            let fe = f32(e);
+            let back = age - 0.7 * fe;
+            if (start > 0.0 && back >= 0.0 && back < dtRaw + 5e-4) {
+              energy = max(energy, 1.3 - 0.4 * fe);
+              vel += select(-1.0, 1.0, (i & 1) == (e & 1)) * (1.1 - 0.3 * fe) * kick;
+              since = 0.0;
+            }
           }
         }
       }
@@ -285,6 +354,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var halo = vec3<f32>(0.0);
   var burst = vec3<f32>(0.0);
   var force = 0.0;
+  let peaFlash = select(0.0, clamp(sbState(SB_BELLS + 1).y, 0.0, 1.5), live);
   for (var i = 0; i < SB_BELLS; i++) {
     let st = select(vec4<f32>(0.0, 0.0, 0.0, 4.0), sbState(i + 1), live);
     let ang = clamp(st.x, -1.3, 1.3);
@@ -310,6 +380,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Strike: a short, hard ring at the rim. The wave equation carries it out.
     let kickT = exp(-st.w * 7.0) * sin(st.w * mix(46.0, 34.0, rad * 12.0)) * step(st.w, 0.9);
     force += energy * kickT * exp(-(d - rad) * (d - rad) / 0.00011);
+    // The pea's glint escapes through the slot as a small cold star.
+    if (peaFlash > 0.0) {
+      let pw = peaFlash * min(energy, 1.2) * exp(-st.w * 8.0);
+      // Which arm of the crossed slot faces us, from the same slow turn the shell uses.
+      let yaw = 0.35 * sin(t * 0.37 + fi * 1.9) + 0.6 * ang + fi * 0.8;
+      let arm = select(-sign(sin(yaw)) * cos(yaw), sign(cos(yaw)) * sin(yaw), abs(cos(yaw)) > abs(sin(yaw))) * 0.84;
+      let low = -0.5 + 0.12 * sin(st.w * 23.0);
+      let pq = q - rad * vec2<f32>(arm * cos(ang) - low * sin(ang), low * cos(ang) + arm * sin(ang));
+      let ps = 0.0007 + 0.55 * px;
+      burst += vec3<f32>(0.8, 0.92, 1.0) * pw * (exp(-dot(pq, pq) / (rad * rad * 0.006)) * 1.6
+             + exp(-abs(pq.x) / ps) * exp(-abs(pq.y) / (rad * 0.3)) + exp(-abs(pq.y) / ps) * exp(-abs(pq.x) / (rad * 0.45)));
+    }
     // Specular burst: six thin rays from the hottest point of the brass.
     let hot = q - rad * vec2<f32>(-0.36, 0.44);
     let flare = energy * exp(-st.w * 2.2) * (0.75 + 0.8 * min(treble, 1.5)) + 0.06;
@@ -362,6 +444,41 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let causticMean = select(0.0, 0.25 * (e1.b + w1.b + n1.b + s1.b), live);
   let caustic = clamp(mix(mix(here.b, causticMean, 0.25), clamp(focus * 0.4, 0.0, 1.0), 0.28), 0.0, 1.0);
 
+  // ── Idea 1: breath vapour, carried by the air the bells push about.
+  let gust = select(vec4<f32>(0.0), clamp(sbState(SB_BELLS + 2), vec4<f32>(-4.0, -3.0, 0.0, -1.0), vec4<f32>(4.0, 3.0, 1.0, 1.0)), live);
+  let nearby = select(0.0, here.a + e1.a + w1.a + n1.a + s1.a, live);
+  let puff = smoothstep(0.12, 1.0, bass);
+  var vapour = 0.0;
+  if (live && (down || puff > 0.0 || nearby > 0.0)) {
+    // Warm air climbs and wanders.
+    let sw = p * 6.0 + vec2<f32>(0.0, -t * 0.22);
+    let n0 = sbNoise(sw);
+    var air = vec2<f32>(0.0, 0.05) + vec2<f32>(sbNoise(sw + vec2<f32>(0.0, 0.25)) - n0, n0 - sbNoise(sw + vec2<f32>(0.25, 0.0))) * 0.32;
+    var slots = 0.0;
+    for (var i = 0; i < SB_BELLS; i++) {
+      let st = sbState(i + 1);
+      let ang = clamp(st.x, -1.3, 1.3);
+      let rad = sbRadius(i, span);
+      let q = p - sbCentre(i, ang, span);
+      let d2 = max(dot(q, q), rad * rad);
+      let run = SB_CORD[i] * clamp(st.y, -5.0, 5.0) * vec2<f32>(cos(ang), sin(ang));
+      // Flow past a cylinder, seen from the still air: pushed ahead, curling back at the sides.
+      let flow = rad * rad / d2 * (2.0 * dot(run, q) * q / d2 - run);
+      air += select(flow, run, dot(q, q) < rad * rad) * exp(-d2 / 0.03);
+      let mouth = q + vec2<f32>(-sin(ang), cos(ang)) * rad * 1.15;
+      slots += exp(-dot(mouth, mouth) / (rad * rad * 0.16));
+    }
+    let gx = (p.x - gust.x) / 0.13;
+    let gy = (p.y - gust.w) / 0.2;
+    air.x += gust.y * gust.z * 0.35 * exp(-gx * gx - gy * gy);
+    air *= min(1.0, 0.45 / max(length(air), 1e-4));
+    let was = p - air * dt;
+    vapour = max(sbVapour((was / vec2<f32>(aspect, 1.0) + 0.5) * dimsF, dimsI) * exp(-dt * 0.42) - 0.035 * dt, 0.0);
+    let to = p - pointer;
+    let breath = select(0.0, exp(-dot(to, to) / 0.0011) * (1.4 + 1.8 * pow(0.5 + 0.5 * sin(t * 2.2), 2.0)), down);
+    vapour = min(vapour + (breath + slots * puff * 2.2) * dt, 1.0);
+  }
+
   // ── Picture.
   let refr = clamp(grad * 0.10, vec2<f32>(-0.05), vec2<f32>(0.05));
   var col = sbAir(p + refr, t, frostAmt);
@@ -370,6 +487,61 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col += vec3<f32>(0.9, 0.82, 0.7) * clamp(dot(grad, vec2<f32>(-0.5, 0.85)) * 1.7, 0.0, 1.0) * 0.26;
   col += vec3<f32>(0.10, 0.17, 0.32) * clamp(dot(grad, vec2<f32>(0.5, -0.85)) * 1.7, 0.0, 1.0) * 0.5;
   col += halo;
+
+  if (vapour > 0.0) {
+    // Lit by the lantern below and by whatever is ringing, with its folds shaded.
+    let wisp = clamp(vapour * (0.55 + 0.9 * sbNoise(p * 21.0 + vec2<f32>(0.0, -t * 0.5))), 0.0, 1.0);
+    let lee = clamp((e1.a - w1.a) * 0.6 - (n1.a - s1.a) * 0.8, -0.5, 0.5);
+    let vc = vec3<f32>(0.25, 0.32, 0.47) * (1.0 + 0.7 * lee) + vec3<f32>(0.34, 0.17, 0.06) * lampFall * 0.45 + halo * 0.5 + SB_GOLD * caustic * caustAmt * 0.35;
+    col = mix(col, vc, 0.8 * wisp / (0.35 + wisp));
+  }
+
+  // Idea 3, seen: the gust combs the snow into long streaks behind its front.
+  if (gust.z > 0.0) {
+    let behind = (gust.x - p.x) * sign(gust.y);
+    let trail = smoothstep(-0.05, 0.02, behind) * exp(-max(behind, 0.0) / 0.3);
+    let y = p.y - gust.w + 0.022 * sin(p.x * 8.0 + gust.x * 3.0);
+    let comb = sbNoise(vec2<f32>((p.x - gust.x) * 7.0, y * 95.0)) * sbNoise(vec2<f32>((p.x - gust.x) * 17.0 + 5.0, y * 210.0));
+    let streak = smoothstep(0.34, 0.72, comb) + 0.12 * smoothstep(0.15, 0.6, comb);
+    col += vec3<f32>(0.55, 0.72, 1.0) * streak * trail * exp(-y * y / 0.02) * gust.z * 0.75;
+  }
+
+  // Idea 4, seen: strings of light between neighbouring bells, standing in whole loops.
+  for (var k = 0u; k < min(nClicks, 2u); k++) {
+    let ri = nClicks - 1u - k;
+    let start = u.ripples[ri].z;
+    let age = t - start;
+    if (!live || start <= 0.0 || age < 0.0 || age > 4.6) {
+      continue;
+    }
+    let cp = (genRippleUv(ri) - 0.5) * vec2<f32>(aspect, 1.0);
+    for (var i = 0; i < SB_BELLS - 1; i++) {
+      let a = sbCentre(i, clamp(sbState(i + 1).x, -1.3, 1.3), span);
+      let b = sbCentre(i + 1, clamp(sbState(i + 2).x, -1.3, 1.3), span);
+      let ab = b - a;
+      let len = max(length(ab), 1e-3);
+      let along = dot(p - a, ab) / (len * len);
+      let off = ((p.y - a.y) * ab.x - (p.x - a.x) * ab.y) / len;
+      if (along < 0.0 || along > 1.0 || abs(off) > 0.07) {
+        continue;
+      }
+      let tau = age - distance(cp, 0.5 * (a + b)) / SB_FRONT;
+      let amp = smoothstep(0.0, 0.3, tau) * exp(-max(tau, 0.0) * 0.8) * (1.0 - smoothstep(2.4, 3.6, tau));
+      if (amp <= 0.0) {
+        continue;
+      }
+      let loops = 1.0 + f32((i * 3) % 4);
+      let shape = sin(along * loops * 0.5 * SB_TAU);
+      let hang = 0.036 / sqrt(loops);
+      let y = off - amp * hang * shape * sin(tau * (7.0 + 2.0 * loops));
+      let w = 0.0009 + 0.6 * px;
+      let tone = mix(SB_GOLD, vec3<f32>(0.62, 0.8, 1.0), (loops - 1.0) * 0.22);
+      // The moving string, the blur of its loops, and a bead at every node.
+      let env = amp * hang * abs(shape);
+      col += tone * amp * (exp(-y * y / (w * w)) * 1.1 + 0.2 * exp(-abs(y) / 0.006)
+           + 0.16 * smoothstep(env + 0.002, env - 0.002, abs(off)) + exp(-(off * off + shape * shape * 0.0004) / 0.000012) * 0.9);
+    }
+  }
 
   // Frost dust, stirred by the waves; near flakes are larger and softer.
   for (var k = 0; k < 3; k++) {
@@ -477,10 +649,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pea = l.xz * vec2<f32>(1.0, 1.0) - 0.32 * energy * vec2<f32>(sin(st.w * 23.0), cos(st.w * 19.0));
     let peaD = length(vec2<f32>(pea.x, l.y + 0.62));
     let dark = vec3<f32>(0.010, 0.006, 0.004) + vec3<f32>(0.5, 0.36, 0.2) * exp(-peaD * peaD / 0.03) * 0.35 + SB_GOLD * energy * 0.22;
-    let shell = mix(brass, dark, open);
+    var inner = dark;
+    if (peaFlash > 0.0) {
+      // Polished steel: a cold ball with one hard glint, and light on the lips of the slot.
+      let throwIt = peaFlash * min(energy, 1.3);
+      let bq = vec2<f32>(pea.x, l.y + 0.58 - 0.1 * energy * sin(st.w * 31.0)) / 0.24;
+      let b2 = dot(bq, bq);
+      let ball = smoothstep(1.05, 0.9, b2);
+      let hot = bq - vec2<f32>(-0.3, 0.35);
+      inner += vec3<f32>(0.55, 0.66, 0.82) * ball * sqrt(max(1.0 - b2, 0.0)) * throwIt * 0.9;
+      inner += vec3<f32>(0.9, 0.96, 1.0) * (exp(-dot(hot, hot) / 0.05) * 3.5 + 0.25) * throwIt;
+      brass += vec3<f32>(0.75, 0.86, 1.0) * exp(-max(slot, 0.0) / 0.05) * throwIt * exp(-st.w * 8.0) * 0.8;
+    }
+    let shell = mix(brass, inner, open);
     col = mix(col, shell, m);
     cover = max(cover, m);
     z = mix(z, 0.62 + 0.3 * nz, m);
+    // A little of the vapour passes in front.
+    col = mix(col, vec3<f32>(0.30, 0.34, 0.44), m * 0.3 * vapour);
   }
 
   // Crown loops, drawn over the shells they belong to.
@@ -536,6 +722,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(writeTexture, coord, vec4<f32>(rgb, alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(z, 0.0, 1.0), 0.0, 0.0, 0.0));
   if (coord.y > 0) {
-    textureStore(dataTextureA, coord, vec4<f32>(airH, airV, caustic, 0.0));
+    textureStore(dataTextureA, coord, vec4<f32>(airH, airV, caustic, vapour));
   }
 }
