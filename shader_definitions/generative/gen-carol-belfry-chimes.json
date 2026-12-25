@@ -1,0 +1,41 @@
+{
+  "id": "gen-carol-belfry-chimes",
+  "name": "Carol Belfry Chimes",
+  "url": "shaders/gen-carol-belfry-chimes.wgsl",
+  "description": "Christmas generative. Five bronze cathedral bells swing in silhouette under three snowy stone arches, with a full moon, a sleeping village and a lit lantern behind them. Each bell is a pendulum with a clapper of its own, so it sounds exactly when the two meet. Every strike sends concentric bronze rings through the air that cross, beat and slowly fade, and the moonlight is marched past the bells, so each swing sweeps dark lanes through the shafts of lit snow. Move the pointer to swing the nearest clapper; hold to take hold of it and the bell. A click sends out a midnight peal: every bell rings as the wave reaches it, then all five answer with two rounds, high to low. Swing sets how far the bells travel, Resonance how long the bells and their rings last, Moon Shafts the light through the arches, Snowfall the snow and frost dust. Bass pulls the ropes, mids lengthen the ring, treble makes the frost dust shimmer.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "bells",
+    "belfry",
+    "cathedral",
+    "bronze",
+    "moonlight",
+    "god-rays",
+    "snow",
+    "pendulum",
+    "ripples",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "swing", "name": "Swing", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "resonance", "name": "Resonance", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "moonShafts", "name": "Moon Shafts", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "snowfall", "name": "Snowfall", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

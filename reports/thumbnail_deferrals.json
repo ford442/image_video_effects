@@ -74,6 +74,19 @@
       "failure_note": "New shader requires GPU capture for thumbnail"
     },
     {
+      "id": "gen-carol-belfry-chimes",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T15:57:12.274Z"
+      }
+    },
+    {
       "id": "gen-clockwork-nutcracker-orrery",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -144,6 +157,19 @@
         "message": "Cloud VM has no GPU and no Playwright browser; real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T18:02:22.000Z"
+      }
+    },
+    {
+      "id": "gen-frosted-cranberry-glass",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T15:57:12.967Z"
       }
     },
     {
@@ -405,6 +431,19 @@
       }
     },
     {
+      "id": "gen-polar-lantern-snowtrain",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T15:57:13.351Z"
+      }
+    },
+    {
       "id": "gen-prismatic-aether-loom",
       "added_by": "thumbnail-campaign",
       "deferred_at": "2026-09-26",
@@ -660,6 +699,19 @@
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
       "reason": "other"
+    },
+    {
+      "id": "gen-velvet-ribbon-gift-loom",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T15:57:12.626Z"
+      }
     },
     {
       "id": "gen-wof-amp-feedback-halos",
