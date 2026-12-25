@@ -1,0 +1,41 @@
+{
+  "id": "gen-polar-lantern-snowtrain",
+  "name": "Polar Lantern Snowtrain",
+  "url": "shaders/gen-polar-lantern-snowtrain.wgsl",
+  "description": "Christmas generative. A brass-trimmed holiday steam train crosses a timber trestle at night, with golden carriage windows, garlands of small lights, moonlit alpine peaks, and layers of falling snow. Its steam is a density field carried by curl noise, its own heat and the wind of the train, fed one puff per turn of the wheels. The headlamp shines through that steam, so plumes catch the beam and throw shadows down it. The pointer aims the headlamp; hold for a brighter, tighter beam. A click blows the whistle and sends a billowing white plume from the dome to the place you clicked. Speed sets the pace of the wheels, chuffs, trestle and valley together, Headlamp the beam, Steam the plume, Snowfall the snow. Bass dims the lamp in time with the rail joints and drives the snow gusts, mids lift the faint aurora, treble glitters on the flakes in the beam.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "train",
+    "locomotive",
+    "steam",
+    "headlamp",
+    "trestle",
+    "alps",
+    "snow",
+    "volumetric",
+    "curl-noise",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "speed", "name": "Speed", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "headlamp", "name": "Headlamp", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "steam", "name": "Steam", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "snowfall", "name": "Snowfall", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
