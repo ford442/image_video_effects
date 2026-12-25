@@ -341,20 +341,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Fold-order shimmer: a click rings the mirrors, and behind its front the chamber folds again,
   // to twelve on the first beat, to eighteen on the next, fainter each time.
-  var order = 2.0;
-  var chord = 0.0;
+  var part = CK_TAU / 12.0;
   for (var i = 0u; i < min(min(u32(u.config.y), 50u), CK_CLICKS); i++) {
     let start = u.ripples[min(u32(u.config.y), 50u) - 1u - i].z;
     let age = t - start;
     if (start <= 0.0 || age < 0.0 || age > 3.2) { continue; }
     let beat = sin(age * 4.2);
     let m = beat * beat * exp(-age * 0.62) * smoothstep(3.2, 2.4, age) * smoothstep(0.0, -0.30, length(q) - age * 1.5);
-    if (m > chord) {
-      chord = m;
-      order = select(2.0, 3.0, i32(floor(age * 4.2 / 3.14159265)) % 2 == 1);
-    }
+    let order = select(2.0, 3.0, i32(floor(age * 4.2 / 3.14159265)) % 2 == 1);
+    part = min(part, CK_TAU / 12.0 * mix(1.0, 1.0 / order, m));
   }
-  let part = CK_TAU / 12.0 * mix(1.0, 1.0 / order, chord);
+  let chord = 1.0 - part / (CK_TAU / 12.0);                   // 0 at rest, 1/2 at twelve, 2/3 at eighteen
   var qf = q;
   if (chord > 0.0) { qf = ckRefold(q, part); }
 
@@ -488,7 +485,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (chord > 0.0) {
     let kf = atan2(q.y, max(q.x, 1e-5)) / part;
     let fromLine = abs(kf - round(kf)) * part * length(q);
-    col += mix(cold, warm, order - 2.0) * chord * exp(-fromLine * fromLine * 9000.0) * (0.10 + 0.5 * around) * smoothstep(0.05, 0.30, length(q));
+    col += mix(cold, warm, smoothstep(0.50, 0.66, chord)) * min(chord * 1.7, 1.0) * exp(-fromLine * fromLine * 9000.0) * (0.10 + 0.5 * around) * smoothstep(0.05, 0.30, length(q));
   }
 
   // ── Harmonics running up the arms: bass once, mids twice, treble three times per arm.
