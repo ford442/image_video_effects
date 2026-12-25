@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, raymarched, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): gilt filigree (mids: scrollwork embossed along every pyramid,
+//         mirrored at the crease, its ridges gold on the crimson and emerald); seam rays
+//         (bass: the lantern leaks through the folds as thin sheets of light in the mist,
+//         solved from the star's own seams, so they turn with it); precession glint (drag,
+//         held: a star pushed past its resting spin nods, and a gleam runs round the
+//         points at the rate of the nod); solstice flare (click: the tip nearest the click
+//         opens into a long four-rayed star that follows bass and treble)
 //  Ideas: the true 26-point star (a pyramid on every face of a rhombicuboctahedron: 6
 //         gold, 12 crimson, 8 emerald), folded down to four planes by symmetry; every
 //         face has a pressed centre crease and is brushed along its point, so the
@@ -14,7 +22,8 @@
 //  A packing: raw (gilt haze r, g, b 0..4, star cover 0..1) from row 1 up. Row 0 = state:
 //         0 = (fract time, magic, pointer x, pointer y), 1 = (eased bass, mids, treble,
 //         slow bass), 2 = attitude quaternion, coarse, 3 = its remainder, 4 = (spin
-//         x, y, z in rad / s, held), 5 = (light x, light y, orbit hi, orbit lo).
+//         x, y, z in rad / s, held), 5 = (light x, light y, orbit hi, orbit lo), 6 =
+//         (nod in radians, its phase hi, phase lo, 0).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -122,6 +131,7 @@ fn mfMap(p: vec3<f32>) -> f32 {
 struct Foil {
   n: vec3<f32>,      // face normal, star space
   tang: vec3<f32>,   // brushing direction, along the point
+  side: vec3<f32>,   // across the face, away from the crease
   kind: f32,         // 0 gold, 1 crimson, 2 emerald
   k: f32,            // 0 at the foot of the point, 1 at the tip
   u: f32,            // across the face, 0 centre crease, 1 edge
@@ -150,7 +160,7 @@ fn mfFoil(p: vec3<f32>, crease: f32) -> Foil {
   var n = vec3<f32>(MF_S1, 1.0, 0.0);
   var tang = vec3<f32>(1.0, -MF_S1, 0.0);
   var side = vec3<f32>(0.0, 0.0, 1.0);
-  var f = Foil(n, tang, 0.0, 0.0, 0.0, min(red, d.w) - d.x);
+  var f = Foil(n, tang, side, 0.0, 0.0, 0.0, min(red, d.w) - d.x);
   var foot = 2.41421 * MF_CORE;
   if (red < d.x && red < d.w) {
     let h = (a.x + a.y) * inv2;
@@ -184,6 +194,7 @@ fn mfFoil(p: vec3<f32>, crease: f32) -> Foil {
   // The centre crease is pressed in: each half of the face leans toward the middle.
   f.n = mfUnfold(normalize(normalize(n) - side * crease), p);
   f.tang = mfUnfold(normalize(tang), p);
+  f.side = mfUnfold(side, p);
   return f;
 }
 
@@ -210,6 +221,33 @@ fn mfPierce(q: vec2<f32>, r: f32, aa: f32) -> f32 {
   let d = max(a.x + a.y * 0.38, a.y + a.x * 0.38) - r;
   let e = min(a.x + a.y * 2.4, a.y + a.x * 2.4) - r;
   return max(smoothstep(aa, -aa, e), smoothstep(aa, -aa, d + r * 0.45));
+}
+
+// Height of the embossed filigree on a face, 0..1: a chain of scrolls up each half, turning
+// alternately, with a beaded border along the folded edge. k along the point, u across it.
+fn mfFiligree(k: f32, u1: f32) -> f32 {
+  let row = k * 6.5 + 0.5;
+  let odd = select(-1.0, 1.0, i32(floor(row)) % 2 == 0);
+  let e = vec2<f32>((fract(row) - 0.5) * 2.0, (u1 - 0.50) / 0.36);
+  let r = length(e);
+  let turnAt = atan2(e.y, e.x + 1e-5) / MF_TAU * odd;
+  let scroll = pow(0.5 + 0.5 * cos((r * 1.75 - turnAt) * MF_TAU), 1.6) * smoothstep(1.02, 0.90, r) * smoothstep(0.02, 0.16, r);
+  let bead = (0.55 + 0.45 * cos(k * 46.0 * MF_TAU)) * smoothstep(0.065, 0.02, abs(u1 - 0.925));
+  return max(scroll, bead) * smoothstep(0.0, 0.05, k) * smoothstep(0.90, 0.72, k);
+}
+
+// How much of the lantern leaks out along direction d (star space): 1 in a fold, 0 on a face.
+// The folds are where the two nearest faces are equally far from the middle.
+fn mfLeak(d: vec3<f32>) -> f32 {
+  let a = mfWedge(d);
+  let h2 = (a.x + a.y) * 0.70710678;
+  let h3 = (a.x + a.y + a.z) * 0.57735027;
+  let gold = MF_S1 * MF_LGOLD / (a.y + MF_S1 * a.x);
+  let red = min(MF_S2 * MF_LRED / (a.z + MF_S2 * h2), MF_S2 * MF_LRED / ((a.x - a.y) * 0.70710678 + MF_S2 * h2));
+  let green = MF_S3 * MF_LGREEN / ((a.x + a.y - 2.0 * a.z) * 0.40824829 + MF_S3 * h3);
+  let top = max(gold, max(red, green));
+  let next = max(min(gold, red), min(max(gold, red), green));
+  return exp(-(top - next) / top * 32.0) * smoothstep(0.95, 0.42, top);
 }
 
 fn mfLoad(c: vec2<i32>, dims: vec2<i32>) -> vec4<f32> {
@@ -273,7 +311,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     att += 0.5 * dt * mfQMul(vec4<f32>(spin, 0.0), att);
     att = att / max(length(att), 1e-3);
   }
-  let turn = mfQMat(att);
+  // Precession: pushed well past its resting spin, the star nods round its spin axis. Drawn only;
+  // the attitude in the state stays free of it.
+  let s6 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(6, 0), 0), vec4<f32>(0.0), vec4<f32>(1.0)), live);
+  let wantNod = 0.36 * smoothstep(0.40, 3.2, length(spin - rest));
+  let nod = max(s6.x + (wantNod - s6.x) * (1.0 - exp(-dt * select(0.9, 4.0, wantNod > s6.x))) - dt * 0.006, 0.0);
+  let nodAt = select(0.0, fract(s6.y + s6.z + dt * 0.62), nod > 0.0);
+  var drawn = att;
+  var gleam = vec3<f32>(0.0, 0.0, -1.0);
+  if (nod > 0.0) {
+    let up = normalize(spin + axis * 0.01);
+    let e1 = normalize(cross(up, vec3<f32>(0.0, 0.0, 1.0)) + vec3<f32>(1e-3, 0.0, 0.0));
+    let lean = e1 * cos(nodAt * MF_TAU) + cross(up, e1) * sin(nodAt * MF_TAU);
+    drawn = mfQMul(vec4<f32>(lean * sin(nod * 0.5), cos(nod * 0.5)), att);
+    gleam = normalize(lean + vec3<f32>(0.0, 0.0, -0.75));
+  }
+  let turn = mfQMat(drawn);
   let orbit = fract(s5.z + s5.w - spin.y * dt / MF_TAU * 0.45 + 2.0);
 
   // ── Click flare: light runs out along the points and bursts at the tips, nearest first.
@@ -325,6 +378,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var cover = 0.0;
   var depthSum = 0.0;
   var halo = 0.0;
+  var front = 0.0;                     // distance to the foil, summed over the rays that hit it
   let touch = r0 < bound / sqrt(MF_CAM * MF_CAM - bound * bound) * MF_FOC + 0.01;
   if (touch) {
     for (var a = 0; a < 4; a++) {
@@ -350,6 +404,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       halo += g * 0.25;
       if (!hit) { continue; }
+      front += tt;
       let q = ro + rd * tt;
       let f0 = mfFoil(q, 0.115);
       // Crumpled foil: small shallow dents, fixed to the paper, plus pressed fold lines.
@@ -357,11 +412,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let lines = f0.k * 15.0 + f0.u * 2.2;
       let fine = smoothstep(0.012, 0.004, px / fit);
       let emboss = cos(lines * MF_TAU) * smoothstep(0.02, 0.12, f0.k) * smoothstep(1.0, 0.75, f0.k) * fine;
-      let n = turn * normalize(f0.n + dent * 0.028 + f0.tang * emboss * 0.085);
+      var pressed = f0.n + dent * 0.028 + f0.tang * emboss * 0.085;
+      // Gilt filigree: the slopes of the embossing turn the foil, and the ridges carry gold leaf.
+      var gilt = 0.0;
+      if (env.y > 0.002) {
+        let raised = min(env.y * 1.5, 1.0) * smoothstep(0.0060, 0.0026, px / fit);
+        let h0 = mfFiligree(f0.k, f0.u);
+        let hk = mfFiligree(f0.k + 0.006, f0.u) - h0;
+        let hu = mfFiligree(f0.k, f0.u + 0.03) - h0;
+        let across = max((1.0 - f0.k) * MF_CORE, 0.02);
+        pressed -= (f0.tang * hk / (0.006 * 1.05) + f0.side * hu / (0.03 * across)) * 0.0105 * raised;
+        gilt = smoothstep(0.35, 0.75, h0) * raised;
+      }
+      let n = turn * normalize(pressed);
       let tang = turn * f0.tang;
       let v = -rdW;
       let nv = max(dot(n, v), 0.03);
-      let metal = mfMetal(f0.kind);
+      var metal = mfMetal(f0.kind);
+      if (gilt > 0.0) { metal = mix(metal, vec3<f32>(1.0, 0.78, 0.34), gilt * 0.88); }
       let fres = metal + (vec3<f32>(1.0) - metal) * pow(1.0 - nv, 5.0);
       // Brushed foil: the highlight lies across the brushing (Ward).
       var lit = vec3<f32>(0.0);
@@ -377,6 +445,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let hy = dot(H, tang) / ay;
         let ward = exp(-(hx * hx + hy * hy) / (nh * nh)) / (ax * ay * 12.566 * sqrt(max(nl * nv, 0.01))) * nl;
         lit += select(vec3<f32>(0.20, 0.32, 0.62), vec3<f32>(1.0, 0.86, 0.66), k == 0) * (min(ward, 9.0) * mix(0.70, 1.45, shineP) + nl * 0.24);
+      }
+      // The gleam of a nodding star comes from the side it leans to, so it runs round the points.
+      if (nod > 0.0) {
+        let nl = max(dot(n, gleam), 0.0);
+        let H = normalize(gleam + v);
+        let nh = max(dot(n, H), 1e-3);
+        let hx = dot(H, bit) / 0.30;
+        let hy = dot(H, tang) / 0.16;
+        lit += vec3<f32>(1.0, 0.94, 0.80) * min(exp(-(hx * hx + hy * hy) / (nh * nh)) * 5.5 * nl + 0.25 * nl * nl, 6.0) * min(nod * 4.5, 1.3);
       }
       // One mirror bounce, onto a neighbouring point or out into the night.
       let refW = reflect(rdW, n);
@@ -435,6 +512,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   air += fireAir * (halo * 2.1 * lampLit * (0.65 + 0.7 * mist) + 0.080 * lampLit / (0.35 + r0 * r0 * 9.0) * (0.6 + 0.8 * mist));
   var col = air * (1.0 - cover) + sumCol;
 
+  // Seam rays: sheets of lantern light in the mist. Steps are equal angles round the lantern, which
+  // is what the inverse square law asks for. Foil in front of a step hides it.
+  if (env.x > 0.002 && lampP > 0.0) {
+    let rd = inv * normalize(vec3<f32>(s / fit / MF_FOC, 1.0));
+    let b = -dot(ro, rd);
+    let foot = ro + rd * b;
+    let off = max(length(foot), 0.05);
+    let wall = select(1e3, front * 0.25 / max(cover, 0.25), cover > 0.0);
+    let grain = fract(52.9829189 * fract(dot(vec2<f32>(coord), vec2<f32>(0.06711056, 0.00583715))));
+    var sheet = 0.0;
+    for (var i = 0; i < 44; i++) {
+      let a = ((f32(i) + grain) / 44.0 - 0.5) * 2.7;
+      let along = off * tan(a);
+      let open = select(1.0, 1.0 - cover, b + along > wall);
+      sheet += mfLeak(foot / off * cos(a) + rd * sin(a)) * open * exp(-off / max(cos(a), 0.1) * 0.62);
+    }
+    let rays = sheet / 44.0 / (0.20 + off);
+    col += vec3<f32>(1.0, 0.55, 0.20) * rays * min(env.x * 1.3, 1.7) * lampP * (0.45 + 1.1 * mist) * 8.0;
+  }
+
   // ── Tip starlight: 26 small stars that burst when a click's light reaches them.
   var flare = vec3<f32>(0.0);
   for (var i = 0; i < 27; i++) {
@@ -466,6 +563,46 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let rays2 = exp(-dg.x * 9.0 / size) * exp(-dg.y * 1.3 / size) + exp(-dg.y * 9.0 / size) * exp(-dg.x * 1.3 / size);
     let glow1 = exp(-l / (size * 2.6)) * 0.12;
     flare += mix(vec3<f32>(1.0, 0.92, 0.78), mfMetal(kind), 0.22) * (core * 1.5 + rays * 0.8 + rays2 * 0.3 + glow1) * amp;
+  }
+  // Solstice flare: the tip nearest a click opens into one long four-rayed star. If the star turns
+  // another tip nearer, the flare passes over to it smoothly.
+  var solstice = vec3<f32>(0.0);
+  for (var k = 0; k < 4; k++) {
+    if (clickAt[k].w < 0.5) { continue; }
+    var tips = array<vec4<f32>, 27>();
+    var nearest = 1e3;
+    for (var i = 0; i < 27; i++) {
+      if (i == 13) { continue; }
+      let v = vec3<f32>(f32(i % 3) - 1.0, f32((i / 3) % 3) - 1.0, f32(i / 9) - 1.0);
+      let kind = dot(v, v) - 1.0;
+      let w = turn * (v / sqrt(kind + 1.0) * select(select(MF_LGREEN, MF_LRED, kind < 1.5), MF_LGOLD, kind < 0.5));
+      let at = w.xy * MF_FOC / (w.z + MF_CAM) * fit;
+      let gap = at - clickAt[k].xy;
+      let d2 = dot(gap, gap) + 0.5 * smoothstep(0.10, 0.60, w.z);
+      tips[i] = vec4<f32>(at, d2, kind);
+      nearest = min(nearest, d2);
+    }
+    let e = clickAt[k].z - 0.42 - 0.55 * sqrt(min(nearest, 1.0));
+    if (e <= 0.0) { continue; }
+    let power = smoothstep(0.0, 0.22, e) * exp(-e * 1.15) * smoothstep(3.4, 2.7, clickAt[k].z) * (1.05 + 0.95 * env.x);
+    let reach = (0.20 + 0.16 * smoothstep(0.0, 0.5, e) + 0.20 * min(env.x, 1.0)) * fit;
+    for (var i = 0; i < 27; i++) {
+      if (i == 13) { continue; }
+      let share = exp(-(tips[i].z - nearest) / 0.0045);
+      if (share < 0.01) { continue; }
+      let d = s - tips[i].xy;
+      let a = abs(d);
+      let g = abs(mfRot(d, 0.785398)) * 2.3;
+      let l = length(d);
+      let thin = 0.0022 * fit + px * 0.5;
+      let flutter = 1.0 + 0.75 * min(env.z, 1.3) * sin(l * 95.0 - t * 11.0);
+      let along = max(1.0 - a / reach, vec2<f32>(0.0));
+      let slant = max(1.0 - g / reach, vec2<f32>(0.0));
+      let long = along.x * along.x * exp(-a.y / (thin * (0.4 + 1.6 * along.x))) + along.y * along.y * exp(-a.x / (thin * (0.4 + 1.6 * along.y)));
+      let short = slant.x * slant.x * exp(-g.y / (thin * 2.2)) + slant.y * slant.y * exp(-g.x / (thin * 2.2));
+      let foil = mix(vec3<f32>(1.0, 0.90, 0.70), mfMetal(tips[i].w) + 0.10, smoothstep(0.02, 0.75, l / reach) * 0.80);
+      solstice += foil * ((long * 1.5 + short * 0.6) * flutter + exp(-l / (0.030 * fit)) * 0.55 + exp(-l / (0.13 * fit)) * 0.085) * power * share;
+    }
   }
   let ringLit = vec3<f32>(1.0, 0.80, 0.50) * ring * 0.16;
 
@@ -507,6 +644,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   haze = max(haze * exp(-dt * 2.1), min(dust * 0.42 + flare * 0.34, vec3<f32>(4.0)));
 
+  col += solstice;
   col += dust + flare + ringLit + haze * 0.34 * (1.0 - 0.55 * cover);
   col *= 1.0 - 0.42 * smoothstep(0.35, 1.05, length(s / vec2<f32>(max(aspect, 0.5), 1.0)) * 1.5);
 
@@ -537,6 +675,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else if (coord.x == 5) {
       let hi = floor(orbit * 64.0) / 64.0;
       stored = vec4<f32>(light, hi, orbit - hi);
+    } else if (coord.x == 6) {
+      let hi = floor(nodAt * 64.0) / 64.0;
+      stored = vec4<f32>(nod, hi, nodAt - hi, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

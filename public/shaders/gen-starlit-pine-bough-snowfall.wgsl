@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): northern glow (mids: a low green arc with faint rays behind the far
+//         pines, which rims the crowns of the snow on the boughs); diamond dust (treble:
+//         ice plates in the near air flash as they rock, and draw a pillar of light over
+//         the cabin windows and through the moon); bough recoil (held, then let go: the
+//         hand weighs a bough down, and it springs back past its rest and throws its
+//         powder up in a plume); shooting star (click: a meteor runs away from the click,
+//         glints with the treble and passes its light over the snow)
 //  Ideas: seven boughs drawn needle by needle, each a spring with its own load of snow:
 //         a brushed bough swings, drops its load and slowly fills again; the snow it
 //         drops is a real powder field that falls, spreads and rides the wind; one wind
@@ -15,7 +23,8 @@
 //         0..2) from row 1 up. Row 0 = state: 0 = (fract time, magic, pointer x,
 //         pointer y), 1 = (eased bass, mids, treble, held), 2 = (wind run hi, lo, wind,
 //         0), 3 + i = bough i (bend, bend speed, snow load 0..1, shake 0..1), 10 + i =
-//         (what half precision rounds off that load, 0, 0, 0).
+//         (what half precision rounds off that load, 0, 0, 0), 17 + i = (how far the hand
+//         has pulled that bough down 0..1, 0, 0, 0).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -266,6 +275,28 @@ fn pbFlakes(at: vec2<f32>, sc: f32, r: f32, soft: f32, amount: f32, seed: f32, t
   return smoothstep(rad + soft, max(rad - soft, 0.0), d) * (0.55 + 0.45 * h2 + shine * tw);
 }
 
+// A meteor slows as it burns: way covered, 0..1, for time 0..1.
+fn pbBurn(x: f32) -> f32 {
+  let k = 1.0 - clamp(x, 0.0, 1.0);
+  return 1.0 - k * k;
+}
+
+// One layer of ice plates hanging in the near air. Each is level most of the time and flashes
+// when it rocks through the light. Returns brightness and a hue 0..1.
+fn pbPlates(at: vec2<f32>, sc: f32, seed: f32, t: f32, px: f32) -> vec2<f32> {
+  let g = at * sc;
+  let id = floor(g);
+  let h = pbHash(id + vec2<f32>(seed, 61.0));
+  let h2 = pbHash(id + vec2<f32>(67.0, seed));
+  let rock = pow(0.5 + 0.5 * sin(t * (1.3 + 2.1 * h2) + h * 80.0), 26.0);
+  let d = (fract(g) - 0.5 - 0.6 * (vec2<f32>(h2, fract(h * 23.0)) - 0.5)) / sc;
+  let a = abs(d);
+  let r = max(0.0016, px * 0.9);
+  let point = exp(-dot(d, d) / (r * r));
+  let wink = exp(-a.x / (r * 3.6) - a.y / (r * 0.50)) + exp(-a.y / (r * 3.6) - a.x / (r * 0.50));
+  return vec2<f32>((point * (0.10 + 1.5 * rock) + wink * rock * 1.1) * step(0.58, h), fract(h * 7.0));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -317,6 +348,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let way = pbRot(p - vec2<f32>(0.60 * aspect, 0.72), -0.62);
   let dustW = pbFbm(way * vec2<f32>(3.2, 7.0) + 3.0);
   sky += vec3<f32>(0.026, 0.028, 0.062) * exp(-way.y * way.y * 38.0) * smoothstep(0.30, 0.72, dustW) * hy;
+  // Northern glow: a low arc of aurora far behind the pines, sharp below and fading upward, with
+  // faint rays that drift along it.
+  let north = min(env.y * 1.35, 1.4);
+  let glowC = vec3<f32>(0.085, 0.520, 0.255);
+  if (north > 0.002) {
+    let ax = p.x / aspect - 0.40;
+    let over = p.y - (horizon + 0.165 - 0.42 * ax * ax + 0.012 * sin(p.x * 5.0 + t * 0.21));
+    let ray = pbNoise(vec2<f32>(p.x * 30.0 + 2.0 * sin(t * 0.13), t * 0.30)) * 0.65 + 0.35 * pbNoise(vec2<f32>(p.x * 11.0 - t * 0.17, 7.0));
+    let tall = mix(0.050, 0.200, ray * ray);
+    let arc = smoothstep(-0.022, 0.016, over) * exp(-max(over, 0.0) / tall);
+    let second = smoothstep(-0.05, 0.02, over - 0.115) * exp(-max(over - 0.115, 0.0) / (tall * 0.8)) * 0.35;
+    sky += (mix(glowC, vec3<f32>(0.230, 0.130, 0.460), smoothstep(0.03, 0.26, over)) * (arc + second) * (0.35 + 0.85 * ray) + glowC * 0.16 * exp(-abs(over) * 7.0)) * north * 0.33;
+  }
   // Stars: three sizes, each twinkling at its own pace, harder with the treble.
   for (var l = 0; l < 3; l++) {
     let fl = f32(l);
@@ -337,6 +381,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let cross1 = (exp(-ad.x / (r * 0.7) - ad.y / (r * 6.0)) + exp(-ad.y / (r * 0.7) - ad.x / (r * 6.0))) * select(0.0, 0.6, l == 2);
     let lum0 = exp(-dot(d, d) / (r * r)) * (big * big) / (r * r) * (1.0 + 0.8 * fl) + cross1 * (0.25 + 1.1 * env.z * beat);
     sky += mix(vec3<f32>(0.66, 0.78, 1.0), vec3<f32>(1.0, 0.86, 0.68), step(0.82, h2)) * lum0 * tw * smoothstep(0.02, 0.25, hy) * 0.95;
+  }
+  // Shooting stars: each click sends one down the sky, away from the click toward the farther side.
+  var meteorLight = 0.0;
+  for (var i = 0u; i < min(min(u32(u.config.y), 50u), PB_CLICKS); i++) {
+    let ri = min(u32(u.config.y), 50u) - 1u - i;
+    let start = u.ripples[ri].z;
+    let age = t - start - 0.10;
+    if (start <= 0.0 || age < 0.0 || age > 2.6) { continue; }
+    let c = genRippleUv(ri) * vec2<f32>(aspect, 1.0);
+    let way1 = normalize(vec2<f32>(select(-1.0, 1.0, c.x < 0.5 * aspect), -0.30 - 0.12 * pbHash(vec2<f32>(start, 3.0))));
+    let from1 = vec2<f32>(c.x, clamp(c.y + 0.06, 0.80, 0.955));
+    let gone = 0.95 * pbBurn(age / 0.85);
+    let head = from1 + way1 * gone;
+    let burn = smoothstep(0.0, 0.10, age) * smoothstep(0.92, 0.62, age);
+    let d = p - from1;
+    let s1a = dot(d, way1);
+    let off = abs(way1.x * d.y - way1.y * d.x);
+    // The train glows where the head has been, longest where it passed last.
+    let since = max(age - 0.85 * (1.0 - sqrt(max(1.0 - clamp(s1a / 0.95, 0.0, 1.0), 0.0))), 0.0);
+    let train = step(0.0, s1a) * smoothstep(gone + 0.002, gone - 0.004, s1a) * (exp(-since * 6.5) + 0.16 * exp(-since * 1.5)) * smoothstep(0.0, 0.12, s1a);
+    let w = px * 0.7 + 0.0011 + 0.0016 * smoothstep(0.0, 1.8, since);
+    let hd = p - head;
+    let ah = abs(pbRot(hd, 0.35));
+    let hl = length(hd);
+    let glint = 0.75 + 1.5 * min(env.z, 1.3) * (0.6 + 0.4 * sin(age * 21.0)) + 0.5 * min(env.x, 1.0);
+    let star = exp(-hl * hl / (0.0045 * 0.0045)) * 2.2 + (exp(-ah.x / 0.0016 - ah.y / 0.022) + exp(-ah.y / 0.0016 - ah.x / 0.022)) * glint + exp(-hl / 0.030) * 0.16 * glint;
+    sky += (vec3<f32>(0.62, 0.90, 0.86) * train * exp(-off * off / (w * w)) * 1.15 + vec3<f32>(0.92, 0.97, 1.0) * star * burn) * smoothstep(horizon, horizon + 0.05, p.y);
+    meteorLight += burn * glint * exp(-hl * 3.6);
   }
   // Crescent with a trace of earthshine.
   let disc = smoothstep(0.0400 + px, 0.0400 - px, md);
@@ -408,6 +480,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += hue * smoothstep(r + 0.0022 + px, r - 0.0022 - px, d) * (0.62 + 0.38 * smoothstep(r * 0.4, r, d)) * power * hearth;
   }
 
+  // Diamond dust, far part: the hanging plates mirror every lamp as a pillar of light above it.
+  let dustAmt = min(env.z * 1.4, 1.5);
+  if (dustAmt > 0.002) {
+    let fine = 0.45 + 1.1 * pow(pbNoise(vec2<f32>(p.x * 170.0, p.y * 42.0 + t * 1.1)), 2.0);
+    let up = max(cq.y - 0.03, 0.0);
+    let lamps = exp(-pow(cq.x / (0.056 * cs), 4.0)) * (0.55 + 0.45 * cos(cq.x / (0.036 * cs) * PB_TAU + 3.14159));
+    col += ember * lamps * smoothstep(0.02, 0.07, cq.y) * exp(-up * 4.6) * fine * hearth * dustAmt * 0.30;
+    let mv = p - moonAt;
+    let beam = exp(-pow(mv.x / 0.017, 2.0)) * exp(-abs(mv.y) * 6.0) * smoothstep(0.036, 0.060, md);
+    col += vec3<f32>(0.62, 0.72, 0.95) * beam * fine * dustAmt * 0.42;
+  }
+
   // ── Gusts from clicks.
   var gust = Gust(vec2<f32>(0.0), 0.0, 1.0, 0.0);
   var gustSum = vec2<f32>(0.0);
@@ -446,6 +530,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let amount = mix(0.05, 0.92, fall);
   let shine = 0.35 + 1.4 * env.z;
   var release = 0.0;
+  var fling = vec2<f32>(0.0);            // powder thrown by a bough that springs back
+  var whip = 0.0;
+  var sprung = 0.0;
   let cold = vec3<f32>(0.46, 0.60, 0.95);
   for (var i = 0; i < PB_BOUGHS; i++) {
     let b = pbBough(i);
@@ -461,6 +548,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let raw = textureLoad(dataTextureC, vec2<i32>(3 + i, 0), 0);
     let st = select(vec4<f32>(0.0, 0.0, 0.80, 0.0), clamp(raw, vec4<f32>(-0.4, -4.0, 0.0, 0.0), vec4<f32>(0.4, 4.0, 1.0, 1.0)), live);
     let q = pbInto(p, b, st.x, aspect);
+    if (live && !down) {
+      let pull = clamp(textureLoad(dataTextureC, vec2<i32>(17 + i, 0), 0).x, 0.0, 1.0);
+      if (pull > 0.0) {
+        sprung = max(sprung, pull);
+        let l = b.len * pbFit(aspect);
+        // The air above it is swept up too, less and less with height.
+        let part = smoothstep(0.05 * l, 0.75 * l, q.x) * smoothstep(l + 0.17, l - 0.08, q.x) * pull;
+        fling += vec2<f32>(b.dir * 0.28, 1.0) * part * exp(-pow(q.y / select(0.070, 0.190, q.y > 0.0), 2.0));
+        whip = max(whip, part * exp(-pow((q.y - 0.02) / 0.075, 2.0)));
+      }
+    }
     let c = pbDraw(q, b, 17.0 + 31.0 * f32(i), st.z, frostP, aspect, px);
     if (c.needle + c.snow < 0.002) { continue; }
     let warmth = exp(-length((p - cabin) * vec2<f32>(0.8, 1.1)) * 3.0) * hearth;
@@ -472,6 +570,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     needleC += ember * c.needle * warmth * 0.045;
     var snowC = mix(vec3<f32>(0.040, 0.060, 0.140), vec3<f32>(0.390, 0.490, 0.740), pow(c.lit, 0.85) * (0.58 + 0.42 * b.near)) * (0.62 + 0.48 * moonNear);
     snowC += ember * (1.0 - 0.75 * c.lit) * warmth * 0.34;
+    if (north > 0.002) { snowC += glowC * smoothstep(0.55, 1.0, c.lit) * north * (0.22 + 0.34 * smoothstep(0.35, 0.95, p.y)); }
+    if (meteorLight > 0.001) { snowC += vec3<f32>(0.55, 0.72, 0.80) * smoothstep(0.15, 0.9, c.lit) * meteorLight * 0.42; }
     // Sparkles in the settled snow.
     let sg = floor(q * 210.0);
     let sh = pbHash(sg + f32(i));
@@ -491,10 +591,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     f = here;
     // Spreading counts frames, so the same moment drawn again must skip it.
     if (dt > 0.0) {
-      let from1 = vec2<f32>(coord) + 0.5 - clamp(here.yz, vec2<f32>(-3.0), vec2<f32>(3.0)) * dt * dimsF.y;
+      var carry = clamp(here.yz, vec2<f32>(-3.0), vec2<f32>(3.0));
+      if (sprung > 0.0) {
+        // A rising plume pushes the air ahead of it, so its crest thins out instead of piling up.
+        for (var k = 1; k < 5; k++) {
+          let far = f32(k) * 0.022;
+          let below = pbLoad(coord - vec2<i32>(0, i32(far * dimsF.y)), dimsI);
+          carry.y = max(carry.y, min(below.z, 3.0) * (1.0 - f32(k) * 0.2) * min(sprung * 8.0, 1.0));
+        }
+      }
+      let from1 = vec2<f32>(coord) + 0.5 - carry * dt * dimsF.y;
       f = clamp(pbSample(from1, dimsI), vec4<f32>(0.0, -3.0, -3.0, 0.0), vec4<f32>(4.0, 3.0, 3.0, 2.0));
       let around = 0.25 * (pbLoad(coord + vec2<i32>(1, 0), dimsI) + pbLoad(coord - vec2<i32>(1, 0), dimsI) + pbLoad(coord + vec2<i32>(0, 1), dimsI) + pbLoad(coord - vec2<i32>(0, 1), dimsI));
       f = mix(f, around, vec4<f32>(0.06, 0.12, 0.12, 0.03));
+      if (sprung > 0.0) {
+        // Thrown powder billows: it spreads much faster than snow that only falls.
+        let w = i32(max(0.016 * dimsF.y, 2.0));
+        let wide = 0.25 * (pbLoad(coord + vec2<i32>(w, 0), dimsI) + pbLoad(coord - vec2<i32>(w, 0), dimsI) + pbLoad(coord + vec2<i32>(0, w), dimsI) + pbLoad(coord - vec2<i32>(0, w), dimsI));
+        f = mix(f, wide, (1.0 - exp(-dt * 22.0)) * min(sprung * 4.0, 1.0));
+      }
     }
   }
   let a1 = p * 15.0 + vec2<f32>(-t * 0.6, t * 0.35);
@@ -506,11 +621,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dp = p - ptr;
   let hand = exp(-dot(dp, dp) / 0.0075);
   f = vec4<f32>(f.x, f.yz + ptrV * hand * min(dt * 6.0, 0.5), f.w);
+  if (fling.y > 0.0) {
+    // It goes up in puffs, some much higher than others, and thins as it climbs.
+    let puff = 0.15 + 1.9 * pow(pbFbm(vec2<f32>(p.x * 12.0, p.y * 5.0 - t * 1.6)), 1.6);
+    f = vec4<f32>(f.x, f.yz + fling * puff * dt * 9.0, f.w);
+  }
+  f.x *= exp(-dt * 2.4 * max(f.z - 0.12, 0.0));
   // Snow leaves only where the hand is, or everywhere on the bough when a gust hits it.
   let clump = 0.35 + 1.3 * pbNoise(p * 42.0 + t * 0.7);
   let shed = release * (exp(-dot(dp, dp) / 0.045) + 0.10 + 2.2 * gust.band) * clump;
   f.x = f.x * exp(-dt * 0.62) + shed * dt * 13.0;
   f.w = f.w * exp(-dt * 0.95) + shed * dt * 11.0;
+  if (whip > 0.0) {
+    let thrown = (release + 0.35 * whip) * whip * clump;
+    f.x += thrown * dt * 3.6;
+    f.w += thrown * dt * 9.0;
+  }
   f.x += gust.band * dt * 1.25 * smoothstep(0.42, 0.78, pbFbm(p * vec2<f32>(6.0, 13.0) + vec2<f32>(-gust.dirX * gust.age * 5.0, 3.0)));
   f = clamp(f, vec4<f32>(0.0, -3.0, -3.0, 0.0), vec4<f32>(4.0, 3.0, 3.0, 2.0));
 
@@ -552,6 +678,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let f1 = pbFlakes(at, sc, 0.115 + 0.02 * fl, 0.070 + 0.03 * fl, amount * (0.62 - 0.18 * fl), 71.0 + fl * 9.0, t, shine * 0.25);
     col += (cold * 0.85 + 0.12) * f1 * (0.150 - 0.040 * fl);
   }
+  // Diamond dust, near part: three depths of plates, most of them white, some split to a pure hue.
+  if (dustAmt > 0.002) {
+    for (var l = 0; l < 3; l++) {
+      let fl = f32(l);
+      let sway = 0.012 * vec2<f32>(sin(t * 0.31 + p.y * 5.0 + fl), sin(t * 0.27 + p.x * 4.0 + 2.0 * fl));
+      let plate = pbPlates(vec2<f32>(p.x - run * (0.9 + 0.5 * fl) + fl * 5.3, p.y + t * (0.011 + 0.007 * fl)) + sway, 27.0 - 6.0 * fl, 19.0 + fl * 23.0, t, px);
+      let hue = 0.5 + 0.5 * cos(PB_TAU * (plate.y + vec3<f32>(0.0, 0.33, 0.67)));
+      col += mix(vec3<f32>(0.86, 0.94, 1.0), hue * 1.25, 0.32) * plate.x * dustAmt * (0.62 + 0.20 * fl);
+    }
+  }
   col += crystal + vec3<f32>(0.060, 0.085, 0.150) * gust.band * 0.9;
   col *= 1.0 - 0.30 * smoothstep(0.45, 1.10, length((p - vec2<f32>(0.5 * aspect, 0.52)) / vec2<f32>(max(aspect, 0.8), 1.0)) * 1.5);
 
@@ -575,8 +711,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else if (coord.x == 2) {
       let hi = floor(run * 4.0) / 4.0;
       stored = vec4<f32>(hi, run - hi, wind, 0.0);
-    } else if (coord.x < 3 + 2 * PB_BOUGHS) {
-      // One bough: a damped spring pushed by wind, hand and gusts. Its second texel does the
+    } else if (coord.x < 3 + 3 * PB_BOUGHS) {
+      // One bough: a damped spring pushed by wind, hand and gusts. Its third texel keeps how
+      // far the hand has pulled it down. Its second texel does the
       // same sum and keeps the rest of the load: snow settles by less than half precision
       // can hold in one frame, and without the rest a bared bough never fills up again.
       let i = (coord.x - 3) % PB_BOUGHS;
@@ -594,6 +731,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       // Pressed: the hand grips the bough and shakes it.
       force += held * touch * 5.2 * sin(t * 21.0 + fi);
       force += wind * 1.7 * sin(t * (1.15 + 0.17 * fi) + fi * 1.9) + env.x * 0.30 * sin(t * 2.6 + fi * 2.3) * mix(0.3, 1.0, windP);
+      // Held, the bough is weighed down by the hand; it stays in the grip as it sinks. Let go, the
+      // weight is gone at once and the spring does the rest.
+      let was = select(0.0, clamp(textureLoad(dataTextureC, vec2<i32>(17 + i, 0), 0).x, 0.0, 1.0), live);
+      let grip = max(touch, step(0.12, was) * exp(-pow(q.y / 0.26, 2.0)) * smoothstep(-0.02, 0.05, q.x) * smoothstep(l + 0.10, l, q.x));
+      let pull = select(max(was * exp(-dt * 4.2) - dt * 0.03, 0.0), was + (grip * lever - was) * (1.0 - exp(-dt * 2.6)), down);
+      if (down) { force += pull * mix(34.0, 20.0, b.near) * 0.17; }
       var hit = 0.0;
       for (var k = 0u; k < min(n, PB_CLICKS); k++) {
         let rk = n - 1u - k;
@@ -608,10 +751,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let vel = clamp((st.y + (force - stiff * st.x) * dt) * exp(-dt * 1.9), -3.0, 3.0);
       let bend = clamp(st.x + vel * dt, -0.30, 0.30);
       let jolt = clamp(touch * (min(speed * 1.1, 1.0) + held * 0.85) + hit * 0.55, 0.0, 1.0);
-      let shake = clamp(max(st.w * exp(-dt * 2.6), jolt), 0.0, 1.0);
+      let shake = clamp(max(max(st.w * exp(-dt * 2.6), jolt), select(was * 1.2, 0.0, down)), 0.0, 1.0);
       let load1 = clamp(st.z + rest + (1.0 - st.z) * dt * 0.050 * mix(0.35, 1.5, fall) - st.z * shake * dt * 0.75, 0.0, 1.0);
       let kept = pbKept(vec2<f32>(load1, 0.0)).x;
       stored = select(vec4<f32>(load1 - kept, 0.0, 0.0, 0.0), vec4<f32>(bend, vel, kept, shake), coord.x < 3 + PB_BOUGHS);
+      if (coord.x >= 3 + 2 * PB_BOUGHS) { stored = vec4<f32>(pull, 0.0, 0.0, 0.0); }
     }
   }
   textureStore(dataTextureA, coord, stored);
