@@ -4,15 +4,22 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
 //  Ideas: a forked mistletoe bough that hangs from one nail and swings as a damped
 //         pendulum, tips lagging the stem; dewdrops as real little lenses that show the
 //         candles and the stars upside down, each colour bent by its own amount; every
 //         drop throws two prism fans, a warm one away from the candles and a cold one
 //         away from the stars, that light the leaves and pearls they cross; a shaken
-//         bough drops its dew and slowly beads up again
+//         bough drops its dew and slowly beads up again; each hanging drop also holds the
+//         leaf or pearl it hangs from, upside down as a crescent in its base, and a bowed
+//         four-pane window on its shoulder; past its focus a drop's light closes into a
+//         thin rainbow ring that shows only on the leaves and pearls it lands on; a
+//         sweeping pointer sets nearby drops wobbling and the fine dew on the leaves
+//         running together; a click also throws a sinking cloud of twinkling mist
 //  A packing: raw (caustic afterglow r, g, b in 0..4, cover 0..1) from row 1 up.
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y in 0..1, y up),
-//         1 = (eased bass, mids, treble, held), 2 = (bough angle, angular speed, 0, 0).
+//         1 = (eased bass, mids, treble, held), 2 = (bough angle, angular speed, brush
+//         energy 0..1, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  Drawing space is storage space: y up on screen, x in screen heights.
 
@@ -238,7 +245,8 @@ struct Lens {
 }
 
 // A dewdrop: the room upside down, split by colour, with a dark rim and two hot spots.
-fn mdLens(d: vec2<f32>, at: vec2<f32>, r: f32, hang: f32, s: Scene, li: Lit, split: f32, px: f32) -> Lens {
+// host = the lit colour of what the drop hangs from; host.a = 0 for a drop in the air.
+fn mdLens(d: vec2<f32>, at: vec2<f32>, r: f32, hang: f32, s: Scene, li: Lit, split: f32, px: f32, host: vec4<f32>) -> Lens {
   // Tapered toward the top where it clings.
   var e = d / r;
   if (e.y > 0.0) {
@@ -257,6 +265,16 @@ fn mdLens(d: vec2<f32>, at: vec2<f32>, r: f32, hang: f32, s: Scene, li: Lit, spl
   let cg = mdRoom(clamp(mid - e * span * bend, vec2<f32>(0.0), vec2<f32>(s.aspect, 1.0)), s);
   let cb = mdRoom(clamp(mid - e * span * bend * (1.0 + spread1), vec2<f32>(0.0), vec2<f32>(s.aspect, 1.0)), s);
   var c = vec3<f32>(cr.r, cg.g, cb.b) * 1.9 + vec3<f32>(0.010, 0.014, 0.020);
+  // What the drop touches is too near to focus: it shows upside down, a soft crescent
+  // of the host's colour lying in the base of the drop.
+  let brim = -0.40 + 0.55 * e.x * e.x;
+  let cres = smoothstep(brim + 0.12, brim - 0.10, e.y) * host.a;
+  c = mix(c, host.rgb * (0.60 + 0.55 * clamp(-e.y, 0.0, 1.0)) * (0.85 + 0.3 * mdNoise(e * 5.0 + at * 40.0)), cres * 0.78);
+  // The lit room behind the viewer: a four-pane window, bowed by the drop's shoulder.
+  let wq0 = e - vec2<f32>(-0.34, 0.40);
+  let wq = vec2<f32>(wq0.x + 0.55 * wq0.y * wq0.y, wq0.y - 0.45 * wq0.x * wq0.x);
+  let pane = smoothstep(0.19, 0.15, abs(wq.x)) * smoothstep(0.22, 0.18, abs(wq.y)) * smoothstep(0.012, 0.040, abs(wq.x)) * smoothstep(0.012, 0.040, abs(wq.y));
+  c += vec3<f32>(1.0, 0.80, 0.52) * pane * (0.30 + 0.35 * s.candle) * smoothstep(0.004, 0.010, r);
   c *= mix(1.0, 0.16, smoothstep(0.62, 1.0, k));
   // Light gathers on the side away from each lamp.
   let n = vec3<f32>(e, z);
@@ -316,6 +334,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     push += select(-1.0, 1.0, genRippleUv(ri).x < 0.5) * 15.0;
   }
   let speed = clamp(s2.y + push * dt, -3.0, 3.0);
+  // How hard the pointer has just been swept: rises at once, dies away in about a second.
+  let sweep = length((ptrE - clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(1.0))) * vec2<f32>(aspect, 1.0)) / max(dt, 0.004) * select(0.0, 1.0, live && dt > 0.0);
+  let brush = clamp(max(clamp(s2.z, 0.0, 1.0) * exp(-dt * 1.6), min(sweep * 1.1, 1.0)), 0.0, 1.0);
   let angle = clamp(s2.x + speed * dt, -0.60, 0.60);
 
   let sc = Scene(aspect, t, mix(0.45, 1.35, warmP) * (1.0 + 0.12 * env.x), mix(1.45, 0.60, warmP), env.x);
@@ -354,6 +375,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var dropD = vec2<f32>(9.0);
   var dropR = 0.0;
   var glint = vec3<f32>(0.0);
+  var rings = vec3<f32>(0.0);
+  var dropI = 0;
   let dewSize = mix(0.55, 1.45, dewP);
   let wide = mix(0.16, 0.42, prismP);
   let ptrG = mdRot(ptr - nail, -twist) / size;
@@ -376,17 +399,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       let r = b.r * keep * (1.0 + 0.05 * sin(t * 2.1 + fi * 1.7));
       if (r < 0.0018) { continue; }
-      let d = g - (b.at + vec2<f32>(0.0, b.r * (1.0 - keep)));
       let dp = b.at - ptrG;
+      // A brushed drop shivers on its stalk and rings in its two-lobe mode.
+      let shake = exp(-dot(dp, dp) * 22.0) * brush;
+      let lobe = 0.24 * shake * sin(t * 21.0 + fi * 3.0);
+      let d1 = g - (b.at + vec2<f32>(r * 0.40 * shake * sin(t * 15.0 + fi * 5.0), b.r * (1.0 - keep)));
+      let d = d1 * vec2<f32>(1.0 + lobe, 1.0 - lobe);
       let mine = exp(-dot(dp, dp) * 26.0) * (0.45 + 0.9 * held);
       let tw = 0.62 + 0.38 * sin(t * (0.9 + 1.7 * h) + fi * 2.9);
-      let gain = tw * (0.75 + 1.5 * env.z + 0.9 * mine + 0.5 * stir) * keep;
+      let gain = tw * (0.75 + 1.5 * env.z + 0.9 * mine + 0.5 * stir + 0.9 * shake) * keep;
+      // Past the focus the warm light closes into a ring: red outside, violet inside.
+      let rc = length(d - awayW * r * 3.4) / r;
+      let rx = (rc - (2.1 + 0.22 * sin(t * 1.3 + fi * 2.2) + 0.45 * env.z)) / 0.40;
+      if (abs(rx) < 1.2) {
+        rings += mdRainbow(0.52 - 0.46 * rx) * smoothstep(1.2, 0.8, abs(rx)) * sc.candle * lg.near * gain * (0.75 + 0.5 * mdNoise(vec2<f32>(rc * 3.0, fi * 9.0 + t * 0.4)));
+      }
       fans += mdFan(d, awayW, r, h, t, wide) * vec3<f32>(1.25, 0.92, 0.62) * sc.candle * lg.near * gain * 1.25;
       fans += mdFan(d, awayC, r, h + 0.37, t, wide * 0.72) * vec3<f32>(0.62, 0.90, 1.35) * sc.star * gain * 0.50;
       if (abs(d.x) < r * 1.05 + pxg && d.y > -r - pxg && d.y < r * 1.5 + pxg) {
         dropAt = b.at;
         dropD = d;
         dropR = r;
+        dropI = i;
       }
       // A starry glint on the hot spot.
       let q = d - lg.cold.xy * r * 0.5;
@@ -396,12 +430,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
   fans *= mix(0.12, 1.25, prismP);
+  rings *= mix(0.10, 1.10, prismP);
 
   // ── Dew shaken loose: small lenses that fall, flash and leave rainbow threads.
   var fall = vec3<f32>(0.0);
   var fallAt = vec2<f32>(0.0);
   var fallD = vec2<f32>(9.0);
   var fallR = 0.0;
+  var mistB = vec3<f32>(0.0);
   for (var i = 0u; i < min(n, MD_CLICKS); i++) {
     let ri = n - 1u - i;
     let start = u.ripples[ri].z;
@@ -410,6 +446,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let c = genRippleUv(ri) * vec2<f32>(aspect, 1.0);
     let dc = p - c;
     if (abs(dc.x) > 0.42) { continue; }
+    // Mist: the finest of the shaken dew hangs as a cloud that spreads, sinks and twinkles.
+    let mr = 0.09 + 0.23 * (1.0 - exp(-age * 2.2));
+    let mc = dc + vec2<f32>(0.0, 0.045 * age * age);
+    let dens = exp(-dot(mc, mc) / (mr * mr) * 1.5) * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(1.3, 2.6, age));
+    if (dens > 0.004) {
+      let mseed = fract(start * 0.731) * 50.0;
+      mistB += (warmC * 0.9 + coldC * 0.55) * dens * 0.060 * (0.6 + 0.8 * mdNoise(mc / mr * 3.0 + vec2<f32>(mseed, age * 0.3)));
+      for (var l = 0; l < 2; l++) {
+        let fl = f32(l);
+        let mg = mc / mr * (8.0 + 7.0 * fl) + vec2<f32>(mseed, fl * 13.0);
+        let id = floor(mg);
+        let h = mdHash(id + vec2<f32>(3.0, fl * 5.0));
+        let h2 = mdHash(id + vec2<f32>(11.0, 7.0));
+        let dd = fract(mg) - 0.25 - 0.5 * vec2<f32>(h2, mdHash(id + 19.0));
+        let tw = pow(0.5 + 0.5 * sin(age * (7.0 + 9.0 * h) + h * 50.0), 6.0);
+        let ray = exp(-dot(dd, dd) * 140.0) + 0.5 * (exp(-abs(dd.x) * 60.0 - abs(dd.y) * 9.0) + exp(-abs(dd.y) * 60.0 - abs(dd.x) * 9.0));
+        mistB += mix(vec3<f32>(1.0), mdRainbow(h2), 0.75) * ray * tw * step(0.42, h) * dens * (1.0 + 1.5 * env.z) * mix(0.9, 1.5, prismP);
+      }
+    }
     let ring = exp(-pow((length(dc) - age * 0.42) * 26.0, 2.0)) * exp(-age * 3.2);
     fall += mdRainbow(fract(length(dc) * 6.0 - age * 2.0)) * ring * 0.16;
     let seed = fract(start * 0.377) * 64.0;
@@ -453,6 +508,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Mist picks the fans out of the air.
   let mist = 0.55 + 0.9 * mdNoise(p * 4.0 + vec2<f32>(t * 0.05, -t * 0.03)) * mdNoise(p * 9.0 - t * 0.04);
   col += prism * 0.26 * mist;
+  col += rings * 0.035 * mist;
 
   // ── Stems, leaves, pearls.
   var cover = 0.0;
@@ -554,6 +610,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       c += vec3<f32>(0.85, 0.93, 1.0) * wink * ice * (0.7 + 2.4 * env.z);
       // Prism light lands on the blade in full colour.
       c += prism * (sage * 1.6 + 0.14 + 0.22 * ice);
+      c += rings * (sage * 2.6 + 0.10 + 0.25 * ice);
+      // Brushed dew: fine beads swell, run together into fat ones and a wet line down
+      // the midrib, shimmering while the leaf still shakes.
+      let wetD = g - ptrG;
+      let wet = exp(-dot(wetD, wetD) * 20.0) * brush;
+      if (wet > 0.01) {
+        let lq = vec2<f32>(x, y);
+        let run = smoothstep(0.30, 0.90, wet);
+        var beads = 0.0;
+        for (var l = 0; l < 2; l++) {
+          let fl = f32(l);
+          let bg = lq * mix(36.0, 15.0, fl) + h * 40.0;
+          let id = floor(bg);
+          let bh = mdHash(id + vec2<f32>(fl * 9.0, 41.0));
+          let bd = fract(bg) - 0.5 - 0.3 * (vec2<f32>(bh, mdHash(id + 27.0)) - 0.5) - vec2<f32>(dot(lg.cold.xy, dir), dot(lg.cold.xy, side)) * 0.12;
+          let shim = 0.55 + 0.45 * sin(t * (7.0 + 8.0 * bh) + bh * 40.0);
+          beads += exp(-dot(bd, bd) * mix(70.0, 34.0, fl)) * step(0.35, bh) * shim * mix(1.0 - run, run * 1.7, fl);
+        }
+        c += (coldC * 0.9 + warmC * 0.8 + 0.03) * beads * smoothstep(0.0, 0.25, wet) * 1.3;
+        c += (coldC * hc + warmC * hw + 0.02) * exp(-abs(v) * 7.0) * run * 0.9;
+      }
       let layer = 0.72 + 0.28 * f32(i) / f32(MD_LEAVES);
       col = mix(col, c * layer * under, m);
       cover = max(cover, m);
@@ -613,6 +690,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let rime = smoothstep(0.55, 1.0, k + 0.45 * nn.y - 0.20 + 0.35 * (mdNoise(e * 9.0 + fi) - 0.5)) * frostP;
       c = mix(c, vec3<f32>(0.72, 0.84, 1.0) * (coldC * 0.50 + warmC * 0.25) * (0.6 + 0.7 * mdNoise(e * 24.0 + fi)), rime * 0.55);
       c += prism * (0.42 + 0.35 * fres);
+      c += rings * (0.55 + 0.30 * fres);
       col = mix(col, c * mix(1.0, shade, 0.6), m);
       cover = max(cover, m);
       high = max(high, (0.62 + 0.20 * z) * m);
@@ -625,12 +703,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let falling = fallR > 0.0 && dot(fallD, fallD) < fallR * fallR * 1.5;
   if (falling || dropR > 0.0) {
     let ls = mdLens(select(dropD, fallD, falling), select(dropAt * size + nail, fallAt, falling), select(dropR, fallR, falling),
-                    select(1.0, 0.35, falling), sc, li, mix(0.10, 1.0, prismP), px);
+                    select(1.0, 0.35, falling), sc, li, mix(0.10, 1.0, prismP), px,
+                    vec4<f32>(select(vec3<f32>(0.80, 0.80, 0.70) * (warmC * 0.75 + coldC * 0.50 + 0.035), vec3<f32>(0.21, 0.285, 0.135) * (warmC * 1.5 + coldC * 0.8 + 0.05), dropI < MD_LEAVES), select(1.0, 0.0, falling)));
     col = mix(col, ls.col * select(1.0, 1.25, falling) + prism * 0.15, ls.a);
     dewA = ls.a;
   }
   col += min(glint, vec3<f32>(3.0));
   col += fall * 0.42;
+  col += min(mistB, vec3<f32>(3.0));
   cover = max(cover, dewA);
   high = max(high, 0.92 * dewA);
 
@@ -664,7 +744,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, held);
     } else if (coord.x == 2) {
-      stored = vec4<f32>(angle, speed, 0.0, 0.0);
+      stored = vec4<f32>(angle, speed, brush, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

@@ -4,16 +4,21 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
 //  Ideas: every light tile on the wall is solved backwards through the ball: the half
 //         vector between lamp and wall point names the one facet that can light it, so
 //         tiles, beams and the facets themselves turn together; gold and silver
 //         mirrors throw gold and silver tiles, split red to blue at the edges; tinsel
 //         wound between the facets throws hair-thin rainbow streaks; every tile
-//         leaves a short specular trail; each facet mirrors the footage
+//         leaves a short specular trail; each facet mirrors the footage; a facet that
+//         meets its lamp at a shallow angle smears its tile into a rainbow foil band;
+//         where a warm tile and a cool tile cross, the overlap burns white with a
+//         fringe; a flicked pointer knocks the ball, which swings on its wire and
+//         nutates as a damped spring while the fringe lags
 //  A packing: raw (trail light r, g, b in 0..4, trail cover 0..1) from row 1 up.
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y in 0..1, y up),
 //         1 = (eased bass, mids, treble, picture seen 0..1), 2 = (ball turn hi,
-//         turn lo, held, rotation burst).
+//         turn lo, held, rotation burst), 3 = (wobble x, y, wobble speed x, y).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the ball hangs in front of that picture. With none (or a
 //  black one) it lights a midnight-velvet parlour with fairy lights and a tree.
@@ -223,7 +228,8 @@ fn tmThrow(d: vec3<f32>, lamp: vec3<f32>, b: Ball, foot: f32, t: f32, treble: f3
   let hl = length(h);
   if (hl < 0.05) { return Throw(vec3<f32>(0.0), vec3<f32>(0.0)); }
   // A facet edge-on to the lamp catches nothing.
-  let face = smoothstep(0.10, 0.62, dot(h / hl, lamp));
+  let fd = dot(h / hl, lamp);
+  let face = smoothstep(0.10, 0.62, fd);
   let k = tmTile(h / hl, b);
   let h1 = tmHash(k.id + vec2<f32>(13.0, 1.0));
   let h2 = tmHash(k.id + vec2<f32>(2.0, 47.0));
@@ -244,7 +250,15 @@ fn tmThrow(d: vec3<f32>, lamp: vec3<f32>, b: Ball, foot: f32, t: f32, treble: f3
   let hair = smoothstep(0.085 + foot * 2.0, 0.0, abs(tx)) * smoothstep(0.50, 0.22, abs(k.at.y));
   let on = step(1.0 - 0.46 * tinsel, th) * (0.55 + 0.45 * sin(t * (0.8 + 1.4 * th) + th * 50.0));
   let rainbow = tmSpectrum(k.at.y * 0.9 + th * 3.0) * hair * on * face * (0.55 + 0.9 * treble);
-  return Throw(metal * (box3 + halo) * bright, rainbow);
+  // Rainbow foil: at a shallow angle the mirror's backing spreads the lamp into a full
+  // band along the same axis the tile edges split on.
+  let graze = smoothstep(0.08, 0.26, fd) * smoothstep(0.58, 0.30, fd);
+  let sd = normalize(split);
+  let along = dot(q, sd) / (w * 3.0);
+  let across = dot(q, vec2<f32>(-sd.y, sd.x));
+  let band = smoothstep(w * 0.8 + soft, w * 0.8 - soft, abs(across)) * smoothstep(1.0, 0.55, abs(along));
+  let foil = tmSpectrum(0.80 - 0.42 * along) * band * graze * (0.20 + 0.80 * h1) * step(0.10, h2) * (0.34 + 0.5 * treble);
+  return Throw(metal * (box3 + halo) * bright + foil, rainbow);
 }
 
 // Four long points and four short ones, split into colour toward the tips.
@@ -293,7 +307,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // genPointerUv() has y up, which is this shader's drawing space in both modes.
   let ptrNow = clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0));
   let ptr = select(ptrNow, mix(clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(1.0)), ptrNow, 1.0 - exp(-dt * 5.0)), live);
-  let rate = mix(0.003, 0.042, spinP) + 0.030 * env.x + 0.20 * burst;
+  // A flick knocks the ball: the pointer's speed drives a damped spring that rings near 1 Hz.
+  let s3 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(3, 0), 0), vec4<f32>(-4.0), vec4<f32>(4.0)), live);
+  let flick = clamp((ptr - clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(1.0))) / max(dt, 0.004), vec2<f32>(-3.0), vec2<f32>(3.0)) * select(0.0, 1.0, live && dt > 0.0);
+  let wobV = clamp(s3.zw + (9.0 * flick - 40.0 * s3.xy - 2.2 * s3.zw) * dt, vec2<f32>(-4.0), vec2<f32>(4.0));
+  let wob = clamp(s3.xy + wobV * dt, vec2<f32>(-0.6), vec2<f32>(0.6));
+  let rate = mix(0.003, 0.042, spinP) + 0.030 * env.x + 0.20 * burst + 0.045 * min(length(wobV), 2.0);
   let turn = fract(s2.x + s2.y + rate * dt);
 
   // Is a picture bound? The generator stage clears the source to black. A dark
@@ -309,8 +328,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── The ball, its axis leaning toward the pointer, and the lamps.
   let lean = (ptr - 0.5) * 2.0;
-  let hub = vec2<f32>(0.5 * aspect, 0.765) + vec2<f32>(0.010 * lean.x, 0.0);
-  let axis = normalize(vec3<f32>(0.75 * lean.x + 0.10, 1.0, -0.55 * lean.y + 0.10));
+  let swing = 0.075 * wob.x;
+  let hub = vec2<f32>(0.5 * aspect, 0.765) + vec2<f32>(0.010 * lean.x + swing, -0.5 * swing * swing);
+  let leanW = lean + wob * 1.7;
+  let axis = normalize(vec3<f32>(0.75 * leanW.x + 0.10, 1.0, -0.55 * leanW.y + 0.10));
   let ex = normalize(cross(axis, vec3<f32>(0.0, 0.0, 1.0)));
   let ball = Ball(ex, axis, cross(ex, axis), turn, round(mix(16.0, 40.0, tilesP)));
   let lampA = normalize(vec3<f32>(-0.62, 0.10 + 0.12 * lean.y, 0.74));
@@ -364,6 +385,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let fall = pow(TM_OUT / dist, 1.35);
   let gain = 2.7 * fall * (1.0 + 0.35 * env.x + 1.3 * flash);
   var light = (ta.tile * vec3<f32>(1.0, 0.90, 0.76) + tb.tile * vec3<f32>(0.78, 0.88, 1.0) * 0.85) * gain;
+  // Where a warm tile and a cool tile cross, the two lamps add to white, with a fringe
+  // of the colour each lamp lacks along the overlap's edge.
+  let kiss = min(max(ta.tile.r, max(ta.tile.g, ta.tile.b)), max(tb.tile.r, max(tb.tile.g, tb.tile.b)));
+  let kissK = smoothstep(0.12, 0.60, kiss);
+  light += (vec3<f32>(1.0, 0.97, 0.92) * kissK * kissK * 1.2 + vec3<f32>(1.0, 0.34, 0.80) * kissK * (1.0 - kissK) * 0.9) * gain * (0.55 + 0.9 * env.x);
   light += (ta.tinsel + tb.tinsel) * tinselP * gain * 0.95;
   if (held > 0.01) {
     let tc = tmThrow(dir, lampC, ball, foot, t, shine, tinselP);
@@ -402,7 +428,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sh = length(p - hub - vec2<f32>(0.0, -0.045));
   col *= 1.0 - 0.35 * smoothstep(TM_R * 1.35, TM_R * 0.85, sh);
   var solid = 0.0;
-  let wire = smoothstep(0.0022 + px, 0.0022 - px, abs(off.x)) * step(TM_R, off.y);
+  let wire = smoothstep(0.0022 + px, 0.0022 - px, abs(off.x + swing * off.y / (1.03 - hub.y))) * step(TM_R, off.y);
   let twist = 0.5 + 0.5 * sin(off.y * 420.0 + off.x * 900.0);
   col = mix(col, vec3<f32>(0.42, 0.36, 0.26) * (0.25 + twist), wire);
   let capY = off.y - TM_R - 0.004;
@@ -421,7 +447,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let topY = -TM_R * 0.94;
       let k = (topY - off.y) / ((0.10 + 0.10 * h) * (0.45 + 0.75 * tinselP));
       if (k < 0.0 || k > 1.0) { continue; }
-      let x = cos(a) * ring * (1.0 + 0.8 * k) + 0.007 * k * sin(t * 1.7 + fi * 1.9 + k * 4.0) * (1.0 + 2.0 * env.x + 3.0 * burst);
+      let x = cos(a) * ring * (1.0 + 0.8 * k) - 0.05 * wobV.x * k * k + 0.007 * k * sin(t * 1.7 + fi * 1.9 + k * 4.0) * (1.0 + 2.0 * env.x + 3.0 * burst);
       let tw = sin(k * (7.0 + 6.0 * h) + a * 2.0 + t * 0.9);
       let w = 0.0014 + 0.0016 * abs(tw);
       let m = smoothstep(w + px, w - px * 0.5, abs(off.x - x)) * (0.55 + 0.45 * sin(a));
@@ -497,7 +523,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var stored = trail;
   if (coord.y == 0) {
     stored = vec4<f32>(0.0);
-    if (coord.x == 0) {
+    if (coord.x == 3) {
+      stored = vec4<f32>(wob, wobV);
+    } else if (coord.x == 0) {
       stored = vec4<f32>(fract(t), TM_MAGIC, ptr);
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, seen);
