@@ -1,0 +1,40 @@
+{
+  "id": "gen-mulled-spice-amber-swirl",
+  "name": "Mulled Spice Amber Swirl",
+  "url": "shaders/gen-mulled-spice-amber-swirl.wgsl",
+  "description": "Christmas generative. A pot of mulled wine turns slowly over a low fire, simulated as a warm viscous fluid. Ground cinnamon winds into golden eddies and darkens the wine to garnet, flakes of it flash as they drift, star anise and orange wheels ride the current and nudge each other, and a film of orange oil shifts colour over the surface while steam curls off it. The pointer stirs: move to drag the wine along, hold to wind up a vortex. A click drops in a pinch of spice that rings the surface and sends up a puff of steam. Swirl sets how strongly the wine moves, Cinnamon Glitter the golden spice, Oil Sheen the orange-oil film, Steam the wisps. Bass swells the hearth glow and roughens the flow, mids lift the sheen, treble flashes the glitter.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "mulled-wine",
+    "cider",
+    "amber",
+    "spice",
+    "star-anise",
+    "fluid",
+    "swirl",
+    "steam",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "swirl", "name": "Swirl", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "cinnamonGlitter", "name": "Cinnamon Glitter", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "oilSheen", "name": "Oil Sheen", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "steam", "name": "Steam", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

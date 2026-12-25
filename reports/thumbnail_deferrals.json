@@ -108,6 +108,19 @@
       "reason": "other"
     },
     {
+      "id": "gen-frost-etched-windowpane",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T08:00:54.078Z"
+      }
+    },
+    {
       "id": "gen-frost-pinecone-bloom",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -255,6 +268,19 @@
         "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T18:23:08.149Z"
+      }
+    },
+    {
+      "id": "gen-mulled-spice-amber-swirl",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T08:00:54.427Z"
       }
     },
     {
@@ -455,6 +481,19 @@
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
+      "id": "gen-stained-glass-winter-rose",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T08:00:53.760Z"
+      }
+    },
+    {
       "id": "gen-stellar-cyber-lotus-forge",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-11-02",
@@ -468,6 +507,19 @@
       "expires": "2026-11-22",
       "reason": "gpu-capture-pending",
       "failure_note": "New shader requires GPU capture for thumbnail"
+    },
+    {
+      "id": "gen-sugarplum-prism-carousel",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T08:00:53.455Z"
+      }
     },
     {
       "id": "gen-symbiotic-cyber-fungal-core-reactor",

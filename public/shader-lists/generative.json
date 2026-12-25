@@ -14824,6 +14824,82 @@
     "feedbackPacking": "dataTextureA/C = tone-mapped display RGBA history"
   },
   {
+    "id": "gen-frost-etched-windowpane",
+    "name": "Frost Etched Windowpane",
+    "url": "shaders/gen-frost-etched-windowpane.wgsl",
+    "description": "Christmas hybrid. Your image or video seen through a cold leaded window. Fern frost creeps in from the leads, racing along the stems and filling slowly between them, and the ice bends and softens what lies behind it. The pointer is a warm fingertip that melts a clear path; hold to breathe a wider portal. Meltwater beads into small lenses and trickles down, and the glass freezes over again from the rim inward. A click clears a warm round halo. Frost Creep sets how far the ferns reach, Refreeze how fast the glass closes again, Refraction how strongly the ice bends and blurs the view, Snow Glints the sparkle on ice and falling snow. Bass and treble pulse the glints and bass flickers the candles. With no picture bound, the window looks out on a snowy village at blue dusk, with coloured lamps out of focus and two candles burning on the sill.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "frost",
+      "ice",
+      "window",
+      "leaded-glass",
+      "refraction",
+      "snow",
+      "candlelight",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "frostCreep",
+        "name": "Frost Creep",
+        "default": 0.34,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "refreeze",
+        "name": "Refreeze",
+        "default": 0.4,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "refraction",
+        "name": "Refraction",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "snowGlints",
+        "name": "Snow Glints",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-frost-fern-dla",
     "name": "Frost Fern DLA",
     "category": "generative",
@@ -22826,6 +22902,82 @@
         "min": 0,
         "max": 1,
         "step": 0.01
+      }
+    ]
+  },
+  {
+    "id": "gen-mulled-spice-amber-swirl",
+    "name": "Mulled Spice Amber Swirl",
+    "url": "shaders/gen-mulled-spice-amber-swirl.wgsl",
+    "description": "Christmas generative. A pot of mulled wine turns slowly over a low fire, simulated as a warm viscous fluid. Ground cinnamon winds into golden eddies and darkens the wine to garnet, flakes of it flash as they drift, star anise and orange wheels ride the current and nudge each other, and a film of orange oil shifts colour over the surface while steam curls off it. The pointer stirs: move to drag the wine along, hold to wind up a vortex. A click drops in a pinch of spice that rings the surface and sends up a puff of steam. Swirl sets how strongly the wine moves, Cinnamon Glitter the golden spice, Oil Sheen the orange-oil film, Steam the wisps. Bass swells the hearth glow and roughens the flow, mids lift the sheen, treble flashes the glitter.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "mulled-wine",
+      "cider",
+      "amber",
+      "spice",
+      "star-anise",
+      "fluid",
+      "swirl",
+      "steam",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "swirl",
+        "name": "Swirl",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "cinnamonGlitter",
+        "name": "Cinnamon Glitter",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "oilSheen",
+        "name": "Oil Sheen",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "steam",
+        "name": "Steam",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
       }
     ]
   },
@@ -31988,6 +32140,81 @@
     ]
   },
   {
+    "id": "gen-stained-glass-winter-rose",
+    "name": "Stained Glass Winter Rose",
+    "url": "shaders/gen-stained-glass-winter-rose.wgsl",
+    "description": "Christmas generative. A leaded rose window glows in a dark cathedral: an opal and ruby Christmas rose in a ring of cobalt lancets and a border of snowflake roundels in ruby, emerald and antique gold. Winter moonlight pours through it. Each pane throws its own colour, so the shafts hang in the air as separate rods of light and the whole window lands on the stone floor, broken into chromatic caustics by the seeds and reams of old glass. The pointer swings the moon, and the shafts sweep across the floor and the columns; hold to brighten them. A click rings the glass, and the shimmer runs outward through the leads and down the shafts. Shaft Intensity sets the light in the air and on the stone, Jewel Glow the glass itself, Seeded Caustics how much the old glass bends the light, Cathedral Haze the incense that shows it. Bass drives the shafts, mids the jewel tones, treble the twinkling panes and motes.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "stained-glass",
+      "rose-window",
+      "cathedral",
+      "god-rays",
+      "volumetric",
+      "caustics",
+      "moonlight",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "shaftIntensity",
+        "name": "Shaft Intensity",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "jewelGlow",
+        "name": "Jewel Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "seededCaustics",
+        "name": "Seeded Caustics",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "cathedralHaze",
+        "name": "Cathedral Haze",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Stardust Nebula",
     "category": "generative",
     "tags": [
@@ -32524,6 +32751,82 @@
         "step": 0.01,
         "mapping": "zoom_params.w",
         "description": "Excitation of the strings by bass and by the pointer"
+      }
+    ]
+  },
+  {
+    "id": "gen-sugarplum-prism-carousel",
+    "name": "Sugarplum Prism Carousel",
+    "url": "shaders/gen-sugarplum-prism-carousel.wgsl",
+    "description": "Christmas generative. A raymarched carousel of crystal sugar turns over dark midnight velvet. Eight brilliant-cut sugarplums in warm magenta, antique gold and glacial blue rise and fall on gold poles around a pulled-candy column, and light is traced through their facets and split into colour. Above them a twelve-sided cut-glass canopy turns the other way and tints whatever is seen through it, while hexagonal sugar crystals drift past and catch the light. The pointer steers the ride: left or right of centre sets the direction and speed, and the canopy leans toward it; hold for a faster turn and a deeper tilt. A click throws a prismatic ring and a burst of sparkling shards that light the facets they pass. Carousel Spin sets the pace, Dispersion how far the crystal splits the light, Crystal Cut how finely the canopy is faceted, Sugar Dust the number of drifting crystals. Bass drives the turning and the lamps, mids light the sugar from inside, treble fires the facet glints.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "sugarplum",
+      "carousel",
+      "crystal",
+      "glass",
+      "prism",
+      "dispersion",
+      "raymarched",
+      "facets",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "carouselSpin",
+        "name": "Carousel Spin",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "dispersion",
+        "name": "Dispersion",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "crystalCut",
+        "name": "Crystal Cut",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "sugarDust",
+        "name": "Sugar Dust",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
       }
     ]
   },
