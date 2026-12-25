@@ -87,6 +87,19 @@
       }
     },
     {
+      "id": "gen-crystal-snowflake-kaleidoscope",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:29:49.138Z"
+      }
+    },
+    {
       "id": "gen-cymatic-void-glass-geode",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-11-09",
@@ -183,6 +196,19 @@
       "reason": "other"
     },
     {
+      "id": "gen-hot-cocoa-marshmallow-swirl",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:29:49.692Z"
+      }
+    },
+    {
       "id": "gen-ice-cathedral-caustics",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -268,6 +294,19 @@
         "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T18:23:08.149Z"
+      }
+    },
+    {
+      "id": "gen-moravian-foil-star",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:29:49.412Z"
       }
     },
     {
@@ -491,6 +530,19 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-25T08:00:53.760Z"
+      }
+    },
+    {
+      "id": "gen-starlit-pine-bough-snowfall",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "other",
+        "message": "Cloud VM has no hardware GPU; real-GPU thumbnail capture is still external.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T10:29:49.980Z"
       }
     },
     {

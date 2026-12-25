@@ -1,0 +1,41 @@
+{
+  "id": "gen-hot-cocoa-marshmallow-swirl",
+  "name": "Hot Cocoa Marshmallow Swirl",
+  "url": "shaders/gen-hot-cocoa-marshmallow-swirl.wgsl",
+  "description": "Christmas generative. A mug of hot chocolate from above, simulated as a thick fluid that keeps its state. Ivory cream and dark cocoa part into clean foam ribbons while the stir winds them up. Toasted marshmallows ride the current, bump into each other and melt, each leaving a trail of foam. Cinnamon powder drifts in the eddies, a lit window and tree lights bend in the glossy surface, and steam curls up over the red glazed mug. The pointer is a spoon: move it to drag the cocoa along, hold to wind a vortex. Click to drop in cream that spreads and rings the surface. Bass gently wells up warm convection cells, treble catches the cinnamon, mids brighten the lights. Stir sets the speed of the swirl, Cream how much foam there is, Cinnamon the powder, Steam the wisps.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "cocoa",
+    "hot-chocolate",
+    "marshmallow",
+    "fluid",
+    "swirl",
+    "foam",
+    "cinnamon",
+    "steam",
+    "simulation",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "stir", "name": "Stir", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "cream", "name": "Cream", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "cinnamon", "name": "Cinnamon", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "steam", "name": "Steam", "default": 0.45, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
