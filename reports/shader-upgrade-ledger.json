@@ -29652,6 +29652,54 @@
           "note": "2026-12-25 re-upgrade batch (Claude) — agents/swarm-outputs/claude-2026-12-25-reupgrade-batch/NOTES.md"
         }
       ]
+    },
+    "gen-north-star-astrolabe": {
+      "hash": "df05f4d238c2a696",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-25T08:29:20.348Z",
+          "hash": "df05f4d238c2a696",
+          "commit": "0e47965",
+          "note": "2026-12-25 re-upgrade batch 2 (Claude) — agents/swarm-outputs/claude-2026-12-25-reupgrade-batch-2/NOTES.md"
+        }
+      ]
+    },
+    "gen-icicle-organ-chimes": {
+      "hash": "eea7b509cd719dc6",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-25T08:29:20.348Z",
+          "hash": "eea7b509cd719dc6",
+          "commit": "0e47965",
+          "note": "2026-12-25 re-upgrade batch 2 (Claude) — agents/swarm-outputs/claude-2026-12-25-reupgrade-batch-2/NOTES.md"
+        }
+      ]
+    },
+    "gen-peppermint-glass-ribbon": {
+      "hash": "cd51a21722ecd97a",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-25T08:29:20.348Z",
+          "hash": "cd51a21722ecd97a",
+          "commit": "0e47965",
+          "note": "2026-12-25 re-upgrade batch 2 (Claude) — agents/swarm-outputs/claude-2026-12-25-reupgrade-batch-2/NOTES.md"
+        }
+      ]
+    },
+    "gen-sleigh-bell-resonance": {
+      "hash": "314e2c4ca7352d6a",
+      "history": [
+        {
+          "event": "added",
+          "date": "2026-12-25T08:29:20.348Z",
+          "hash": "314e2c4ca7352d6a",
+          "commit": "0e47965",
+          "note": "2026-12-25 re-upgrade batch 2 (Claude) — agents/swarm-outputs/claude-2026-12-25-reupgrade-batch-2/NOTES.md"
+        }
+      ]
     }
   }
 }

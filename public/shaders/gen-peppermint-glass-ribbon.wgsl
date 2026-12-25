@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): seeds in the glass (mids: bubbles trapped in the core, longer
+//         along the pull, each with a dark total-reflection rim and a warm crescent);
+//         sugar on the bends (bass, click: frosted sugar settles on the rims where the
+//         centre line turns hardest, spreads as it builds, dissolves slowly); molten
+//         stretch (held: the held spot of the nearest ribbon glows, necks down and sags,
+//         its stripes draw out, and it cools where it was left); stripe sparkle (treble:
+//         a travelling sweep of sparkles along the edges of the enamel stripes).
 //  Ideas: three pulled-glass candy ribbons, raymarched as twisted slabs in a space
 //         warped by an ABC flow (its own curl, so the warp never pinches); colour
 //         that lives inside the glass (the refracted ray is stepped through the
@@ -17,7 +25,9 @@
 //             Row 0 holds state texels (all values survive rgba16float):
 //             (0) = (time fraction, magic, eased pointer x, y in world units);
 //             (1 + k) = (pull, pull velocity, wind, wind velocity) for ribbon k;
-//             (4) = (bass, mids, treble envelopes, held ease).
+//             (4) = (bass, mids, treble envelopes, held ease);
+//             (5) = (heat of ribbons 0..2, sugar), all 0..1;
+//             (6) = (heated x in world units, 0, 0, 0).
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -25,10 +35,11 @@
 //    p2 Undulation   size of the waves and of the space warp
 //    p3 Gloss        soft-box reflections, glints and their halo
 //    p4 Enamel       milk-white opacity against clear coloured glass
-//  Pointer: draws the nearest ribbon toward it and twists it; hold to pull harder
-//  and wind it up. Click: a glossy spiral pulse down the ribbons.
+//  Pointer: draws the nearest ribbon toward it and twists it; hold to pull harder,
+//  wind it up and melt it. Click: a glossy spiral pulse down the ribbons.
 //  Audio: bass deepens the undulation (a bounded offset, never a clock speed), mids
-//  light the glass from inside, treble fires the glints.
+//  light the glass from inside and show its bubbles, treble fires the glints and the
+//  stripe sparkle, bass shakes sugar onto the bends.
 //
 //  Space: p = centred storage uv in frame heights, y up on screen (storage row 0 is
 //  the bottom); world units are PM_SCALE times that on the plane z = 0.
@@ -55,6 +66,9 @@ var<private> pmWave: f32;
 var<private> pmWarp: f32;
 var<private> pmPointer: vec2<f32>;
 var<private> pmPull: array<vec2<f32>, 3>;      // (pull, wind)
+var<private> pmHeat: vec3<f32>;                // how molten each ribbon is, 0..1
+var<private> pmHot: f32;                       // where along x it was heated
+var<private> pmMolten: bool;
 var<private> pmPulse: array<vec3<f32>, 3>;     // (origin x, front distance, strength)
 var<private> pmPulses: i32;
 
@@ -113,6 +127,12 @@ fn pmPulseAt(x: f32) -> f32 {
   return min(s, 1.5);
 }
 
+// How soft ribbon k is at x.
+fn pmSoft(k: i32, x: f32) -> f32 {
+  let d = (x - pmHot) / 0.42;
+  return pmHeat[k] * exp(-d * d);
+}
+
 // ABC flow: a field equal to its own curl, used as a displacement.
 fn pmCurl(p: vec3<f32>) -> vec3<f32> {
   let q = p * 1.35 + vec3<f32>(0.0, pmTime * 0.17, pmTime * 0.11);
@@ -127,7 +147,10 @@ fn pmWind(k: i32, x: f32, near: f32) -> f32 {
 
 // Point in the frame of ribbon k: (along, across, through), for a warped point q.
 fn pmFrame(k: i32, q: vec3<f32>, near: f32) -> vec3<f32> {
-  let c = pmLine(k, q.x, pmTime, pmWave);
+  var c = pmLine(k, q.x, pmTime, pmWave);
+  if (pmMolten) {
+    c.x -= 0.13 * pmSoft(k, q.x);   // soft glass sags
+  }
   let r = q.yz - c - vec2<f32>(pmPull[k].x * near, abs(pmPull[k].x) * near * 0.25);
   let w = pmWind(k, q.x, near);
   let cw = cos(w);
@@ -145,7 +168,14 @@ fn pmMap(p: vec3<f32>) -> vec2<f32> {
     let f = pmFrame(k, q, near);
     // Lens-shaped section: thicker down the middle, with fire-polished edges.
     let thick = PM_THICK * (1.0 - 0.35 * min(f.y * f.y / (PM_WIDTH * PM_WIDTH), 1.0)) + swell;
-    let e = abs(f.yz) - vec2<f32>(PM_WIDTH - 0.05 + swell, max(thick - 0.045, 0.004));
+    var e = abs(f.yz) - vec2<f32>(PM_WIDTH - 0.05 + swell, max(thick - 0.045, 0.004));
+    if (pmMolten) {
+      // Pulled glass necks down: narrower, and a little thinner.
+      let soft = pmSoft(k, q.x);
+      let wide = PM_WIDTH * (1.0 - 0.5 * soft);
+      let lean = PM_THICK * (1.0 - 0.2 * soft) * (1.0 - 0.35 * min(f.y * f.y / (wide * wide), 1.0)) + swell;
+      e = abs(f.yz) - vec2<f32>(wide - 0.05 + swell, max(lean - 0.045, 0.004));
+    }
     let d = length(max(e, vec2<f32>(0.0))) + min(max(e.x, e.y), 0.0) - 0.045;
     if (d < best.x) {
       best = vec2<f32>(d, f32(k));
@@ -173,13 +203,68 @@ fn pmStudio(r: vec3<f32>, glint: f32) -> vec3<f32> {
   return c;
 }
 
-// Cane colour inside the glass: rgb and how opaque it is. f = ribbon frame.
-fn pmCane(f: vec3<f32>, k: i32, enamel: f32) -> vec4<f32> {
+// Where a point sits in the candy pattern, 0..1 across one repeat of the stripes.
+fn pmStripe(f: vec3<f32>, k: i32) -> f32 {
   let u1 = f.y / PM_WIDTH;
   let v = f.z / PM_THICK;
   // Diagonal candy stripes, swirled a little through the depth and by the pull of the glass.
   let swirl = 0.06 * sin(f.x * 2.3 + u1 * 2.2) + 0.018 * sin(f.x * 6.1 - u1 * 4.0 + v * 1.5);
-  let s = fract(f.x * (0.62 + 0.22 * pmTwist) + u1 * 0.42 + v * 0.05 + swirl + f32(k) * 0.37);
+  return fract(f.x * (0.62 + 0.22 * pmTwist) + u1 * 0.42 + v * 0.05 + swirl + f32(k) * 0.37);
+}
+
+// The pattern rides on the glass: undo the necking, and draw the stripes out along the pull.
+fn pmUnpull(f: vec3<f32>, k: i32) -> vec3<f32> {
+  let soft = pmSoft(k, f.x);
+  return vec3<f32>(f.x - 0.55 * soft * (f.x - pmHot), f.y / (1.0 - 0.5 * soft), f.z / (1.0 - 0.2 * soft));
+}
+
+// ── Idea 1: bubbles in the core, met by the ray f0 + d * s in the ribbon's frame.
+// x = warm crescent, y = dark rim, z = hot spot.
+fn pmSeeds(f0: vec3<f32>, d: vec3<f32>, key: vec2<f32>, k: i32) -> vec3<f32> {
+  let cell = vec2<f32>(0.105, 0.066);
+  let toMid = clamp(-f0.z / select(d.z, -1e-3, abs(d.z) < 1e-3), 0.0, 0.12);
+  let g = (f0.xy + d.xy * toMid) / cell;
+  let lo = floor(g - 0.5);
+  var out = vec3<f32>(0.0);
+  for (var j = 0; j < 4; j++) {
+    let id = lo + vec2<f32>(f32(j & 1), f32(j >> 1));
+    let h = pmHash(id + vec2<f32>(f32(k) * 57.0, 11.0));
+    if (h < 0.58) {
+      continue;
+    }
+    let h2 = pmHash(id + vec2<f32>(3.0, f32(k) * 23.0 + 90.0));
+    let b = vec3<f32>((id + 0.18 + 0.64 * vec2<f32>(h2, fract(h * 17.0))) * cell, (fract(h2 * 13.0) - 0.5) * PM_THICK * 0.8);
+    if (abs(b.y) > PM_WIDTH * 0.8) {
+      continue;
+    }
+    let rad = 0.0075 + 0.013 * (h - 0.5) * (0.6 + h2);
+    // Pulled glass draws its bubbles out along the ribbon.
+    let m = vec3<f32>(0.42, 1.0, 1.0);
+    let rel = (f0 - b) * m;
+    let dm = d * m;
+    let s = -dot(rel, dm) / max(dot(dm, dm), 1e-5);
+    if (s <= 0.0) {
+      continue;
+    }
+    let v = (rel + dm * s) / rad;
+    let l = length(v);
+    if (l < 1.25) {
+      let inB = 1.0 - smoothstep(0.85, 1.25, l);
+      let lit = dot(v.yz, key);
+      out.x += inB * smoothstep(0.45, 0.95, l) * smoothstep(0.1, 0.8, -lit);
+      out.y += inB * smoothstep(0.35, 0.95, l) * smoothstep(-0.2, 0.7, lit);
+      let hot = v.yz - key * 0.5;
+      out.z += inB * exp(-(dot(hot, hot) + v.x * v.x) / 0.09);
+    }
+  }
+  return min(out, vec3<f32>(1.0));
+}
+
+// Cane colour inside the glass: rgb and how opaque it is. f = ribbon frame.
+fn pmCane(f: vec3<f32>, k: i32, enamel: f32) -> vec4<f32> {
+  let u1 = f.y / PM_WIDTH;
+  let v = f.z / PM_THICK;
+  let s = pmStripe(f, k);
   let soft = 0.022;
   let ruby = smoothstep(0.0, soft, s) * smoothstep(0.36, 0.36 - soft, s);
   let thin = smoothstep(0.80, 0.80 + soft, s) * smoothstep(0.835 + soft, 0.835, s);
@@ -291,6 +376,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     pmPull[k] = springs[k].xz;
   }
 
+  // Idea 3: the held spot of the pulled ribbon heats up, and cools slowly where it was left.
+  let s5 = select(vec4<f32>(0.0), clamp(pmState(5), vec4<f32>(0.0), vec4<f32>(1.0)), live);
+  var hotX = select(0.0, clamp(pmState(6).x, -8.0, 8.0), live);
+  let anyHeat = max(s5.x, max(s5.y, s5.z));
+  if (down && live) {
+    hotX = select(mix(hotX, eased.x, 1.0 - exp(-dt * 3.5)), eased.x, anyHeat < 0.02);
+  }
+  pmHeat = max(s5.xyz * exp(-dt * 0.5) - 0.02 * dt, vec3<f32>(0.0));
+  if (down && live) {
+    pmHeat[owner] = min(s5[owner] + (1.0 - s5[owner]) * (1.0 - exp(-dt * 1.1)), 1.0);
+  }
+  pmHot = hotX;
+  pmMolten = anyHeat > 0.0 || pmHeat[owner] > 0.0;
+  // Idea 2: bass shakes sugar on, and so does a click; it dissolves over some ten seconds.
+  var sugar = s5.w + (1.0 - s5.w) * (1.0 - exp(-dt * 0.7 * smoothstep(0.2, 1.0, env.x)));
+
   // Click pulses.
   pmPulses = 0;
   let n = min(u32(u.config.y), 50u);
@@ -302,8 +403,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let cx = (genRippleUv(ri).x - 0.5) * aspect * PM_SCALE;
       pmPulse[pmPulses] = vec3<f32>(cx, age * 1.9, smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(1.8, 3.2, age)));
       pmPulses += 1;
+      sugar += (1.0 - sugar) * (1.0 - exp(-dt * 2.2 * (1.0 - smoothstep(0.2, 0.6, age))));
     }
   }
+
+  sugar = max(sugar * exp(-dt * 0.08) - 0.012 * dt, 0.0);
 
   // ── March to the glass. `edge` keeps the closest pass in pixels, for a soft outline.
   let ro = vec3<f32>(0.0, 0.0, PM_CAM);
@@ -362,7 +466,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (var i = 0; i < 7; i++) {
       let ip = pos + inside * (stepLen * (f32(i) + jitter));
       let iq = pmCurl(ip);
-      let f = pmFrame(k, iq, pmNear(iq.x)) * vec3<f32>(1.0, 1.0, squeeze);
+      var f = pmFrame(k, iq, pmNear(iq.x)) * vec3<f32>(1.0, 1.0, squeeze);
+      var ember = 0.0;
+      if (pmMolten) {
+        ember = pmSoft(k, f.x);
+        f = pmUnpull(f, k);
+      }
       let into = PM_THICK * 1.15 - abs(f.z);
       if (into < 0.0) {
         break;
@@ -374,8 +483,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let light = vec3<f32>(1.0, 0.96, 0.9) * diff * (1.0 - 0.4 * deep) * 1.15 + vec3<f32>(1.0, 0.8, 0.62) * behind * 0.9
                 + vec3<f32>(0.14, 0.18, 0.25) * occ + vec3<f32>(1.0, 0.75, 0.55) * 0.35 * env.y;
       body += through * tint * light * c.a;
+      if (ember > 0.0) {
+        // Hot glass shines from its whole depth: dull red first, orange where it is hottest.
+        body += through * mix(vec3<f32>(0.5, 0.05, 0.01), vec3<f32>(1.5, 0.5, 0.09), ember) * ember * ember * 0.5;
+      }
       through *= 1.0 - c.a;
       through *= mix(vec3<f32>(1.0), clamp(c.rgb * 1.5 + 0.12, vec3<f32>(0.0), vec3<f32>(1.0)), 0.3);
+    }
+    // Bubbles in the core. Milk hides them, clear cane shows them best.
+    var seedHot = vec3<f32>(0.0);
+    let seedAmt = smoothstep(0.03, 0.5, env.y);
+    if (seedAmt > 0.0) {
+      let q1 = pmCurl(pos + inside * 0.08);
+      let f0 = pmFrame(k, q, near) * vec3<f32>(1.0, 1.0, squeeze);
+      let f1 = pmFrame(k, q1, pmNear(q1.x)) * vec3<f32>(1.0, 1.0, squeeze);
+      let w = pmWind(k, q.x, near);
+      let key = normalize(vec2<f32>(PM_KEY.y * cos(w) + PM_KEY.z * sin(w), PM_KEY.z * cos(w) - PM_KEY.y * sin(w)));
+      let seed = pmSeeds(f0, (f1 - f0) / 0.08, key, k) * seedAmt * mix(0.45, 1.0, clamp(dot(through, vec3<f32>(0.33)) * 1.6, 0.0, 1.0));
+      body *= 1.0 - 0.6 * seed.y;
+      seedHot = vec3<f32>(1.0, 0.68, 0.32) * (seed.x * 0.9 + seed.z * 2.4) * (0.6 + 0.5 * min(env.y, 1.2));
+      body += seedHot;
     }
     // What is left of the ray shows the evening, bent by the glass.
     let bent = pmBackdrop(p + inside.xy * 0.22 - rd.xy * 0.22, t, env.y);
@@ -392,6 +519,52 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hot = pow(max(dot(refl, PM_KEY), 0.0), mix(60.0, 420.0, gloss)) * mix(0.3, 3.2, gloss) * mix(0.3, 1.0, open);
     var glass = body * (1.0 - fres) + coat + deepRefl + vec3<f32>(1.0, 0.98, 0.95) * hot * (1.0 + 1.4 * env.z);
     glint = vec3<f32>(1.0, 0.97, 0.92) * hot * (0.7 + 1.6 * env.z) + max(coat - vec3<f32>(0.55), vec3<f32>(0.0)) * 0.5;
+
+    glint += seedHot * 0.25;
+
+    // Idea 4: sparkles run along the edges of the enamel stripes.
+    if (env.z > 0.0) {
+      let f = pmUnpull(pmFrame(k, q, near), k);
+      let st = pmStripe(f, k);
+      let off = min(min(min(abs(st - 0.36), abs(st - 0.55)), min(abs(st - 0.69), abs(st - 0.8175))), min(st, 1.0 - st));
+      let line = exp(-off * off / 0.00032);
+      let sweep = pow(0.5 + 0.5 * cos((f.x * 0.42 - t * 0.62) * PM_TAU + f32(k) * 2.1), 5.0);
+      let g = f.xy * 46.0;
+      let id = floor(g);
+      let h = pmHash(id + vec2<f32>(f32(k) * 31.0, 7.0));
+      let o = fract(g) - 0.3 - 0.4 * vec2<f32>(h, fract(h * 23.0));
+      // Never thinner than about a pixel, so they do not crawl.
+      let size = max(0.0045, pix * at * 1.0) * 46.0;
+      let tw = pow(0.5 + 0.5 * sin(t * (3.0 + 4.0 * h) + h * 80.0), 3.0);
+      let ray = exp(-dot(o, o) / (size * size)) + 0.5 * (exp(-abs(o.x) / (size * 0.5)) * exp(-abs(o.y) / (size * 2.2)) + exp(-abs(o.y) / (size * 0.5)) * exp(-abs(o.x) / (size * 2.2)));
+      let fire = line * (0.1 + sweep) * min(env.z, 1.5) * mix(0.5, 1.0, gloss);
+      let sparkle = vec3<f32>(1.0, 0.95, 0.88) * fire * (ray * step(0.35, h) * tw * 3.0 + 0.22 * sweep);
+      glass += sparkle;
+      glint += sparkle * 0.8;
+    }
+
+    // Idea 2: sugar on the rims, first where the centre line bends hardest.
+    if (sugar > 0.0) {
+      let f = pmUnpull(pmFrame(k, q, near), k);
+      let e = 0.25;
+      let turn = length(pmLine(k, q.x + e, t, pmWave) + pmLine(k, q.x - e, t, pmWave) - 2.0 * pmLine(k, q.x, t, pmWave)) / (e * e);
+      let rate = 0.95 + 0.17 * f32(k);
+      let bend = turn / (pmWave * rate * rate);
+      let rim = abs(f.y) / PM_WIDTH;
+      let skin = vec2<f32>(f.x, f.y + f.z * 1.7);
+      let clump = 0.6 * pmNoise(skin * 13.0) + 0.4 * pmNoise(skin * 41.0);
+      let lay = smoothstep(0.0, 0.28, (bend - 1.0) * 0.6 + (rim - 1.0) * 1.0 + (clump - 0.5) * 0.7 + 0.5 * sugar - 0.05);
+      let g = skin * 85.0;
+      let h = pmHash(floor(g) + vec2<f32>(5.0, f32(k) * 13.0));
+      let o = length(fract(g) - 0.36 - 0.28 * vec2<f32>(fract(h * 19.0), fract(h * 43.0)));
+      // Loose grains at the border, a frosted crust where it is thick.
+      let grain = clamp(lay * 1.7 - h * 0.9, 0.0, 1.0) * mix(smoothstep(0.55, 0.2, o), 1.0, lay * 0.35);
+      let facet = pow(0.5 + 0.5 * sin(h * 90.0 + dot(refl, vec3<f32>(31.0, 23.0, 17.0))), 24.0);
+      let sugarC = vec3<f32>(0.80, 0.86, 0.94) * (diff * (0.55 + 0.45 * h) + 0.22 * occ) + vec3<f32>(1.0, 0.98, 0.94) * facet * 1.5 * (0.3 + open);
+      let crust = grain * min(sugar * 3.0, 1.0) * 0.85 * (1.0 - pmSoft(k, q.x));
+      glass = mix(glass, sugarC, crust);
+      glint = mix(glint, vec3<f32>(1.0, 0.98, 0.94) * facet * 0.4, crust);
+    }
 
     // The click pulse: a bright turn of the candy spiral that slides along the ribbon.
     if (pulse > 0.002) {
@@ -444,6 +617,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = springs[coord.x - 1];
     } else if (coord.x == 4) {
       stored = vec4<f32>(env, held);
+    } else if (coord.x == 5) {
+      stored = vec4<f32>(pmHeat, sugar);
+    } else if (coord.x == 6) {
+      stored = vec4<f32>(hotX, 0.0, 0.0, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);
