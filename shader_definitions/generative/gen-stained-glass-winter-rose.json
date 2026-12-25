@@ -1,0 +1,39 @@
+{
+  "id": "gen-stained-glass-winter-rose",
+  "name": "Stained Glass Winter Rose",
+  "url": "shaders/gen-stained-glass-winter-rose.wgsl",
+  "description": "Christmas generative. A leaded rose window glows in a dark cathedral: an opal and ruby Christmas rose in a ring of cobalt lancets and a border of snowflake roundels in ruby, emerald and antique gold. Winter moonlight pours through it. Each pane throws its own colour, so the shafts hang in the air as separate rods of light and the whole window lands on the stone floor, broken into chromatic caustics by the seeds and reams of old glass. The pointer swings the moon, and the shafts sweep across the floor and the columns; hold to brighten them. A click rings the glass, and the shimmer runs outward through the leads and down the shafts. Shaft Intensity sets the light in the air and on the stone, Jewel Glow the glass itself, Seeded Caustics how much the old glass bends the light, Cathedral Haze the incense that shows it. Bass drives the shafts, mids the jewel tones, treble the twinkling panes and motes.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "stained-glass",
+    "rose-window",
+    "cathedral",
+    "god-rays",
+    "volumetric",
+    "caustics",
+    "moonlight",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "shaftIntensity", "name": "Shaft Intensity", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "jewelGlow", "name": "Jewel Glow", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "seededCaustics", "name": "Seeded Caustics", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "cathedralHaze", "name": "Cathedral Haze", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

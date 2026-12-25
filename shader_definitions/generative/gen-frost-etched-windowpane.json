@@ -1,0 +1,40 @@
+{
+  "id": "gen-frost-etched-windowpane",
+  "name": "Frost Etched Windowpane",
+  "url": "shaders/gen-frost-etched-windowpane.wgsl",
+  "description": "Christmas hybrid. Your image or video seen through a cold leaded window. Fern frost creeps in from the leads, racing along the stems and filling slowly between them, and the ice bends and softens what lies behind it. The pointer is a warm fingertip that melts a clear path; hold to breathe a wider portal. Meltwater beads into small lenses and trickles down, and the glass freezes over again from the rim inward. A click clears a warm round halo. Frost Creep sets how far the ferns reach, Refreeze how fast the glass closes again, Refraction how strongly the ice bends and blurs the view, Snow Glints the sparkle on ice and falling snow. Bass and treble pulse the glints and bass flickers the candles. With no picture bound, the window looks out on a snowy village at blue dusk, with coloured lamps out of focus and two candles burning on the sill.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "frost",
+    "ice",
+    "window",
+    "leaded-glass",
+    "refraction",
+    "snow",
+    "candlelight",
+    "hybrid",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "frostCreep", "name": "Frost Creep", "default": 0.34, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "refreeze", "name": "Refreeze", "default": 0.4, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "refraction", "name": "Refraction", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "snowGlints", "name": "Snow Glints", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
