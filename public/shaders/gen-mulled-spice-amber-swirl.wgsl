@@ -4,6 +4,13 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): simmer (bass: clear bubbles swell over the fire and pop into a
+//         ring); whirl well (held: the spoon winds the surface into a funnel, thin and
+//         bright at the throat, with foam wound round it; it fills up where it was
+//         left); flambe (click: a low blue flame runs out over the wine, licks up
+//         amber, burns best on the oil film and dies in patches); zest pearls (treble:
+//         the orange wheels spit beads of oil that ride out on the current)
 //  Ideas: a pot of warm spiced wine as a real viscous fluid (self-advection, one
 //         pressure sweep a frame, slow convection rolls) that carries ground cinnamon;
 //         the spice darkens the wine and its flakes flash gold along the streamlines;
@@ -14,7 +21,8 @@
 //  A packing: raw (velocity x, velocity y in screen heights / s, pressure, cinnamon
 //         0..1.5) from row 1 up. Row 0 = state: 0 = (fract time, magic, pointer x,
 //         pointer y), 1 = (eased bass, mids, treble, held), 2 + 2i = body i position
-//         (x hi, x lo, y hi, y lo), 3 + 2i = (turn hi, turn lo, spin, 0).
+//         (x hi, x lo, y hi, y lo), 3 + 2i = (turn hi, turn lo, spin, 0), 16 = whirl well
+//         (x, y, depth 0..1, 0).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -214,6 +222,50 @@ fn msOrange(q: vec2<f32>, seed: f32, aa: f32) -> Skin {
   return Skin(c, mix(0.35, 0.95, seg) * (1.0 - 0.6 * rind), smoothstep(1.0 + aa, 1.0 - aa, r), 0.3 + 0.35 * seg * cells);
 }
 
+// Simmering bubbles over the wine: xyz = light added, w = how much wine the film veils.
+fn msSimmer(p: vec2<f32>, aspect: f32, t: f32, boil: f32, pix: f32) -> vec4<f32> {
+  var o = vec4<f32>(0.0);
+  for (var l = 0; l < 3; l++) {
+    let fl = f32(l);
+    let sc = 7.5 + 6.5 * fl;
+    let g = msRot(p, 0.5 + fl * 0.9) * sc;
+    let id = floor(g);
+    let h = msHash(id + vec2<f32>(fl * 37.0, 5.0));
+    let cyc = t * (0.55 + 0.45 * h) + h * 19.0;
+    let ph = fract(cyc);
+    let deal = floor(cyc) - 4096.0 * floor(cyc / 4096.0);
+    let key = id + vec2<f32>(deal * 1.3, fl * 71.0);
+    let h2 = msHash(key);
+    let h3 = msHash(key + vec2<f32>(4.7, 9.1));
+    let at = 0.36 + 0.28 * vec2<f32>(h3, msHash(key + 33.0));
+    // Hotter over the middle of the fire; a cell only bubbles once the bass is strong enough.
+    let c = msRot((id + at) / sc, -0.5 - fl * 0.9) - vec2<f32>(0.5 * aspect, 0.46);
+    let heat = 0.35 + 0.65 * exp(-dot(c, c) * 3.0);
+    let grow = smoothstep(h2 * 0.85, h2 * 0.85 + 0.30, boil * heat);
+    if (grow <= 0.0) { continue; }
+    let d = fract(g) - at;
+    let r = length(d);
+    let full = (0.17 + 0.12 * h3) * grow;
+    let soft = pix * sc;
+    if (ph < 0.80) {
+      let size = full * sqrt(ph / 0.80);
+      let k = r / max(size, 1e-3);
+      let film = smoothstep(size + soft, size - soft, r) * smoothstep(0.0, 0.08, ph);
+      let rim = exp(-(k - 0.90) * (k - 0.90) * 95.0) * smoothstep(0.0, 0.08, ph);
+      let spot = d / max(size, 1e-3) - vec2<f32>(-0.34, 0.42);
+      let low = d / max(size, 1e-3) - vec2<f32>(0.24, -0.46);
+      o += vec4<f32>(vec3<f32>(1.0, 0.66, 0.32) * (rim * 0.42 + 0.30 * film * exp(-dot(low, low) * 7.0))
+                     + vec3<f32>(1.0, 0.90, 0.72) * film * exp(-dot(spot, spot) * 42.0) * 0.95, film * 0.30);
+    } else {
+      // The film bursts: a thin ring runs out and is gone.
+      let q = (ph - 0.80) / 0.20;
+      let x = (r - full * (1.0 + 0.35 * q)) / (0.022 + soft);
+      o += vec4<f32>(vec3<f32>(1.0, 0.70, 0.36) * exp(-x * x) * (1.0 - q) * 0.50, 0.0);
+    }
+  }
+  return o;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -246,6 +298,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(aspect, 1.0)), live);
   var ptrV = (ptr - ptrWas) / max(dt, 0.004);
   ptrV *= min(1.0, 2.2 / max(length(ptrV), 1e-4));
+
+  // Idea 2: the well the spoon winds. It stays where the spoon let go, and fills up.
+  let s16 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(16, 0), 0), vec4<f32>(0.0), vec4<f32>(8.0)), live);
+  var well = vec3<f32>(s16.xy, max(s16.z * exp(-dt * 0.55) - 0.04 * dt, 0.0));
+  if (down && live) {
+    let at = select(mix(s16.xy, ptr, 1.0 - exp(-dt * 5.0)), ptr, s16.z < 0.02);
+    well = vec3<f32>(at, min(s16.z, 1.0) + (1.0 - min(s16.z, 1.0)) * (1.0 - exp(-dt * 1.0)));
+  }
+  if (well.z <= 0.0) { well = vec3<f32>(0.0); }
 
   // ── The wine. Ground cinnamon starts as streaks and is fed in wandering ribbons.
   let rolls = msRolls(p, aspect, t) * mix(0.35, 1.75, swirl);
@@ -332,7 +393,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     grad = vec2<f32>(a.w - b.w + 1.4 * (length(a.xy) - length(b.xy)), c.w - e.w + 1.4 * (length(c.xy) - length(e.xy))) * dimsF.y / (300.0 * f32(wide));
   }
   let chop = vec2<f32>(msNoise(p * 6.0 + t * 0.21) - 0.5, msNoise(p * 6.0 + vec2<f32>(31.0, -t * 0.18)) - 0.5);
-  let nrm = normalize(vec3<f32>(-grad * 0.9 - ringN * 0.75 - chop * 0.26, 1.0));
+  let toWell = p - well.xy;
+  let wellR = length(toWell);
+  var dip = 0.0;
+  var wellN = vec2<f32>(0.0);
+  if (well.z > 0.0) {
+    dip = well.z * exp(-wellR * wellR / 0.0125);
+    wellN = toWell / 0.075 * dip * 0.85;
+  }
+  let nrm = normalize(vec3<f32>(-grad * 0.9 - ringN * 0.75 - chop * 0.26 - wellN, 1.0));
 
   // Golden streaks: noise smeared along the real streamline through this point, under a
   // window that slides downstream, so the silk is seen to flow.
@@ -359,7 +428,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let mid2 = (p - vec2<f32>(0.5 * aspect, 0.46)) / vec2<f32>(aspect * 0.62, 0.62);
   let heart = exp(-dot(mid2, mid2) * 1.5);
   let hearth = (0.30 + 0.95 * heart) * (0.50 + 0.95 * bed) * (1.0 + 0.85 * env.x * smoothstep(0.30, 0.75, bed) + 0.25 * env.x);
-  let thick = 0.72 + 1.75 * cin + 0.70 * (1.0 - heart) - 0.25 * ringH;
+  let thick = 0.72 + 1.75 * cin + 0.70 * (1.0 - heart) - 0.25 * ringH - 0.80 * dip;
   let through = exp(-vec3<f32>(0.42, 1.75, 4.6) * max(thick, 0.05));
   var wine = vec3<f32>(1.0, 0.66, 0.30) * hearth * through * 1.5;
   // Ground cinnamon hangs in the wine and catches the light itself.
@@ -409,6 +478,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   wine += glitter * mix(0.0, 0.95, spice) * (0.45 + 0.7 * hearth);
 
+  // Idea 2: foam wound round the funnel, a dark wall on the near side, light in the throat.
+  if (well.z > 0.0 && wellR < 0.30) {
+    let wa = select(0.0, atan2(toWell.y, toWell.x), wellR > 1e-4);
+    let wind = 3.0 * log(max(wellR, 0.004) / 0.10);
+    let arm = 0.5 + 0.5 * cos(2.0 * wa + 2.0 * wind - t * 5.0);
+    let lace = msNoise(msRot(toWell, -t * 2.5 + wind) * 95.0);
+    let band = smoothstep(0.018, 0.050, wellR) * smoothstep(0.205, 0.085, wellR);
+    let foam = smoothstep(0.62, 0.95, arm * (0.72 + 0.42 * lace)) * band * well.z;
+    wine *= 1.0 - 0.34 * well.z * smoothstep(0.09, 0.045, abs(wellR - 0.075)) * (0.55 - 0.45 * toWell.y / max(wellR, 1e-3));
+    wine += vec3<f32>(1.0, 0.70, 0.40) * foam * (0.16 + 0.36 * hearth);
+    wine += vec3<f32>(1.0, 0.52, 0.14) * exp(-wellR * wellR / 0.0011) * well.z * 0.50;
+  }
+
+  // Idea 1: the pot simmers with the bass.
+  let boilUp = smoothstep(0.06, 0.80, env.x);
+  if (boilUp > 0.0) {
+    let bub = msSimmer(p, aspect, t, boilUp, pix);
+    wine = wine * (1.0 - bub.w) + bub.rgb * (0.35 + 0.55 * hearth);
+  }
+
   // ── Floating spices: shadow, lit skin, a thin bright meniscus.
   var solid = 0.0;
   var col = wine;
@@ -436,6 +525,65 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col += vec3<f32>(1.0, 0.55, 0.2) * meniscus * hearth;
     col = mix(col, skin, s.cover);
     solid = max(solid, s.cover);
+  }
+
+  // Idea 4: zest pearls. Each bead leaves the rind, swells, drifts out with the wheel's own
+  // turn and is gone before it is dealt again.
+  let zest = smoothstep(0.03, 0.50, env.z);
+  if (zest > 0.0) {
+    for (var i = 5; i < MS_BODIES; i++) {
+      let b = msBodyRead(i, aspect, live);
+      let r = msBodySize(i);
+      if (length(p - b.pos) > r * 2.3) { continue; }
+      for (var k = 0; k < 14; k++) {
+        let fk = f32(k);
+        let h = msHash(vec2<f32>(fk, f32(i) * 13.0));
+        let cyc = t * (0.42 + 0.25 * h) + h * 23.0;
+        let ph = fract(cyc);
+        let deal = floor(cyc) - 4096.0 * floor(cyc / 4096.0);
+        let h2 = msHash(vec2<f32>(fk + deal * 1.9, f32(i) * 13.0 + 6.0));
+        let a = ((fk + h2) / 14.0 + b.turn + 0.10 * ph * sign(b.spin)) * MS_TAU;
+        let c = b.pos + vec2<f32>(cos(a), sin(a)) * r * (1.02 + (0.45 + 0.65 * h2) * sqrt(ph));
+        let size = 0.0125 * (0.55 + 0.75 * h) * sqrt(sin(3.14159 * ph)) * smoothstep(h * 0.55, h * 0.55 + 0.35, zest);
+        if (size < 0.0015) { continue; }
+        let q = (p - c) / size;
+        let l = length(q);
+        let m = smoothstep(1.0 + pix / size, 1.0 - pix / size, l);
+        if (m <= 0.0) { continue; }
+        let rain = 0.5 + 0.5 * cos(MS_TAU * (l * l * 1.5 + h2 + vec3<f32>(0.0, 0.33, 0.67)));
+        let lamp = q - vec2<f32>(-0.32, 0.40);
+        let bead = vec3<f32>(1.0, 0.56, 0.12) * (0.26 + 0.55 * smoothstep(0.7, -0.9, q.y)) * (0.4 + 0.7 * hearth)
+                 + rain * vec3<f32>(1.0, 0.80, 0.62) * smoothstep(0.35, 0.95, l) * (0.10 + 0.55 * oil)
+                 + vec3<f32>(1.0, 0.92, 0.76) * exp(-dot(lamp, lamp) * 16.0) * 1.3;
+        col = mix(col, bead, m * 0.86);
+        solid = max(solid, m * 0.8);
+      }
+    }
+  }
+
+  // Idea 3: flambe. The front runs out from the click, and behind it the flame thins to patches.
+  for (var i = 0u; i < min(n, MS_CLICKS); i++) {
+    let ri = n - 1u - i;
+    let start = u.ripples[ri].z;
+    let age = t - start;
+    if (start <= 0.0 || age < 0.06 || age > 3.6) { continue; }
+    let d = p - genRippleUv(ri) * vec2<f32>(aspect, 1.0);
+    let r = length(d);
+    let front = 0.46 * (1.0 - exp(-(age - 0.06) * 1.35));
+    if (r > front + 0.12) { continue; }
+    // Tongues lean and climb the picture as they would over the rim of a pan.
+    let lift = vec2<f32>(d.x * 9.0 + 1.1 * msNoise(vec2<f32>(d.y * 8.0 - t * 1.5, 3.0)), d.y * 5.0 - t * 1.75);
+    let tongue = msFbm(lift + 60.0);
+    let sharp = pow(clamp(1.0 - abs(tongue - 0.5) * 3.6, 0.0, 1.0), 1.6);
+    let edge = (r - front + (tongue - 0.5) * 0.10) / 0.030;
+    let lip = exp(-edge * edge);
+    let burnt = 0.18 + 0.62 * smoothstep(0.4, 3.4, age) - 0.24 * sheet;
+    let patches = smoothstep(burnt, burnt + 0.22, msNoise(d * 9.0 + 14.0) * 0.6 + msNoise(d * 21.0 - t * 0.3) * 0.4) * smoothstep(front, front - 0.06, r);
+    let live1 = smoothstep(0.06, 0.20, age) * (1.0 - smoothstep(2.4, 3.6, age));
+    let burn = clamp(lip * 0.85 + patches * (0.28 + 0.72 * sharp), 0.0, 1.0) * live1;
+    let tip = smoothstep(0.55, 0.95, sharp) * smoothstep(0.50, 0.62, tongue + 0.10 * lip);
+    let flame = mix(vec3<f32>(0.045, 0.15, 0.95), vec3<f32>(0.07, 0.36, 1.0), sharp) * (0.34 + 0.62 * sharp + 0.10 * lip);
+    col = mix(col, flame, min(burn * 1.05, 0.90)) + vec3<f32>(1.0, 0.58, 0.20) * tip * burn * 0.55;
   }
 
   // ── Steam: slow wisps that rise, curl and thin out.
@@ -477,6 +625,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let hi = floor(b.turn * 64.0) / 64.0;
         stored = vec4<f32>(hi, b.turn - hi, b.spin, 0.0);
       }
+    } else if (coord.x == 16) {
+      stored = vec4<f32>(well, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

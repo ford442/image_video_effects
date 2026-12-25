@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): plum caustics (mids: each plum throws an eight-rayed,
+//         colour-split caustic on the deck, tight when it rides low, wide when high);
+//         spun sugar (held: fine threads wind out from the hem as a gauzy skirt that
+//         trails behind the turn and melts away after release); finial beacon (click:
+//         the crowning gem throws spectral rays that sweep with the ride over the
+//         velvet and light the dust); climbing light (bass: bands of lamp light climb
+//         the poles and the candy column)
 //  Ideas: eight brilliant-cut sugarplums riding gold poles, each traced through its
 //         own facets (entry plane, inner flight, exit plane) with a separate exit ray
 //         for red, green and blue; a twelve-sided pagoda canopy of cut glass that
@@ -12,7 +20,7 @@
 //         prismatic shard burst whose ring lights every facet it passes
 //  A packing: rows 1.. = glint halo rgb (raw), .a = coverage. Row 0 = state:
 //         0 = (fract time, magic, turn hi, turn lo), 1 = (turns/s, tilt x, tilt z,
-//         held), 2 = (eased bass, mids, treble, 0). The turn is split in two so it
+//         held), 2 = (eased bass, mids, treble, 0), 3 = (spun sugar 0..1, 0, 0, 0). The turn is split in two so it
 //         survives rgba16float.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -34,6 +42,7 @@ const M_BULB: f32 = 6.0;
 
 var<private> scSpin: f32;            // radians, 0..TAU
 var<private> scTilt: mat3x3<f32>;    // world -> canopy (tilt only)
+var<private> scTime: f32;
 
 fn scAces(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
@@ -249,6 +258,63 @@ fn scMarch(ro: vec3<f32>, rd: vec3<f32>, start: f32, stop: f32, steps: i32, pix:
   return h;
 }
 
+// Climbing light: bands that rise from the deck lamps, one pole a little behind the next.
+fn scClimb(y: f32, lag: f32, bass: f32) -> f32 {
+  let s = 0.5 + 0.5 * cos(SC_TAU * (y * 0.95 - scTime * 0.60 + lag));
+  return smoothstep(0.04, 0.70, bass) * s * s * s * s * s * s;
+}
+
+// Plum caustic on the deck: q = deck point in the platform's frame.
+fn scCaustic(q: vec2<f32>, split: f32) -> vec3<f32> {
+  let f = scFold(q, 8.0);
+  let v = vec2<f32>(f.x - 1.08, f.y);
+  let high = clamp((scGemHeight(f.z) + 0.27) / 0.34, 0.0, 1.0);
+  let r = length(v);
+  let a = select(0.0, atan2(v.y, v.x), r > 1e-5);
+  let size = mix(0.13, 0.27, high) * vec3<f32>(0.90, 1.0, 1.12) / vec3<f32>(1.0 + 0.25 * split, 1.0, 1.0 - 0.20 * split);
+  let k = vec3<f32>(r) / size;
+  let rays = 0.5 + 0.5 * cos(8.0 * a);
+  let ring = (k - 0.78 - 0.16 * rays) * 7.5;
+  let c = exp(-ring * ring) * (0.55 + 0.9 * rays) + exp(-k * k * 14.0) * 1.1 + rays * rays * rays * rays * exp(-k * 2.4) * smoothstep(vec3<f32>(1.5), vec3<f32>(0.9), k) * 0.7;
+  return c * mix(vec3<f32>(1.0), scSugar(f.z), 0.70) * mix(1.25, 0.62, high);
+}
+
+// Spun sugar on one turning shell below the hem. Returns colour and cover.
+fn scFloss(ro: vec3<f32>, rd: vec3<f32>, wound: f32, vel: f32, stop: f32, pix: f32) -> vec4<f32> {
+  var sum = vec4<f32>(0.0);
+  for (var s = 0; s < 3; s++) {
+    let fs = f32(s);
+    let rad = 1.70 + (0.10 + 0.17 * fs) * wound;
+    let a = dot(rd.xz, rd.xz);
+    let b = dot(ro.xz, rd.xz);
+    let disc = b * b - a * (dot(ro.xz, ro.xz) - rad * rad);
+    if (disc <= 0.0) { continue; }
+    for (var side = -1.0; side < 1.5; side += 2.0) {
+      let tt = (-b + side * sqrt(disc)) / a;
+      if (tt <= 0.0 || tt > stop) { continue; }
+      let pos = ro + rd * tt;
+      let drop = (0.70 - 0.05 * fs - pos.y) / (0.12 + 0.66 * wound);
+      if (drop < 0.0 || drop > 1.35) { continue; }
+      // Threads turn with the canopy and lag behind it the further they hang.
+      let ang = atan2(pos.z, pos.x) + scSpin + clamp(vel * 5.0, -0.9, 0.9) * drop * drop + 0.05 * sin(scTime * 0.9 + drop * 3.0);
+      let end = 0.80 + 0.16 * sin(ang * 5.0 + fs * 2.0) + 0.10 * sin(ang * 13.0 + fs);
+      let cnt = 44.0 + 18.0 * fs;
+      let lace = ang * cnt / SC_TAU + 0.8 * sin(drop * 3.0 + ang * 3.0 + fs * 2.0) + 0.25 * sin(drop * 9.0 + ang * 7.0 + fs * 3.0);
+      let face = max(abs(dot(rd.xz, pos.xz)) / rad, 0.12);
+      let dv = pix * tt * cnt / (SC_TAU * rad) / face;
+      let thin = 0.07 + dv;
+      let thread = smoothstep(thin, 0.0, abs(fract(lace) - 0.5)) * min(0.13 / thin, 1.0);
+      let id = floor(lace);
+      let have = smoothstep(end, end - 0.30, drop) * smoothstep(0.0, 0.06, drop);
+      let k = have * (thread * 0.75 + 0.05) * smoothstep(0.0, 0.25, wound);
+      let tint = mix(vec3<f32>(1.0, 0.86, 0.80), scSugar(floor((ang + 20.0 * SC_TAU) / SC_TAU * 12.0)), 0.48);
+      let spark = step(0.86, fract(id * 0.618 + floor(drop * 9.0) * 0.37)) * (0.5 + 0.5 * sin(scTime * 2.0 + id));
+      sum += vec4<f32>(tint * (0.34 + 0.30 * drop + 0.9 * spark) * k, k);
+    }
+  }
+  return sum;
+}
+
 struct Lit {
   col: vec3<f32>,
   glint: vec3<f32>,
@@ -311,6 +377,13 @@ fn scShade(pos: vec3<f32>, rd: vec3<f32>, mat: f32, pix: f32, split: f32, flash:
   if (mat == M_GOLD) {
     let gold = vec3<f32>(1.0, 0.64, 0.24);
     o.col = gold * (0.045 + 0.24 * dif + mirror * (0.62 + 0.5 * pow(1.0 - ndv, 4.0))) * occ + vec3<f32>(0.10, 0.18, 0.30) * rim * 0.25;
+    if (env.x > 0.04) {
+      let f = scFold(scRot(pos.xz, -scSpin), 8.0);
+      let on = step(length(vec2<f32>(f.x - 1.08, f.y)), 0.032) * step(pos.y, 0.80);
+      let lit = scClimb(pos.y, f.z * 0.25, env.x) * on;
+      o.col += vec3<f32>(1.0, 0.70, 0.34) * lit * 2.4;
+      o.glint += vec3<f32>(1.0, 0.62, 0.28) * lit * 0.55;
+    }
   } else if (mat == M_BULB) {
     let warm = select(vec3<f32>(1.0, 0.62, 0.26), vec3<f32>(0.75, 0.90, 1.0), pos.y > 1.0);
     let id = scFold(scRot(pos.xz, -scSpin), 16.0).z;
@@ -325,6 +398,11 @@ fn scShade(pos: vec3<f32>, rd: vec3<f32>, mat: f32, pix: f32, split: f32, flash:
     c = mix(c, vec3<f32>(0.82, 0.05, 0.30), smoothstep(0.0, 0.03, s) * smoothstep(0.42, 0.39, s));
     c = mix(c, vec3<f32>(0.10, 0.42, 0.78), smoothstep(0.62, 0.64, s) * smoothstep(0.73, 0.71, s));
     o.col = c * (0.05 + 0.5 * dif + 0.16 * rim + 0.10 * env.y) * occ + mirror * (0.06 + 0.7 * pow(1.0 - ndv, 5.0));
+    if (env.x > 0.04) {
+      let lit = scClimb(pos.y, 0.5, env.x);
+      o.col += (c * 1.1 + vec3<f32>(0.40, 0.24, 0.10)) * lit * (0.4 + 0.6 * ndv);
+      o.glint += c * lit * 0.22;
+    }
   } else {
     // Sugar-glass deck: wedge tiles, sanded with crystals, mirroring the ride.
     let q = scRot(pos.xz, -scSpin);
@@ -351,6 +429,12 @@ fn scShade(pos: vec3<f32>, rd: vec3<f32>, mat: f32, pix: f32, split: f32, flash:
     o.col = c * (0.10 + 0.75 * dif * occ + 0.25 * rim) + seen * (0.14 + 0.86 * pow(1.0 - ndv, 4.0)) * mix(0.5, 1.0, occ);
     o.col += tile * sparkle * (0.7 + 1.5 * env.z) + tile * flash * 0.25;
     o.glint = tile * sparkle * 0.25;
+    let thrown = smoothstep(0.03, 0.55, env.y);
+    if (thrown > 0.0 && n.y > 0.6) {
+      let ca = scCaustic(q, split) * thrown * (0.7 + 0.5 * min(env.y, 1.2));
+      o.col += ca * (0.55 + 0.45 * c);
+      o.glint += ca * 0.10;
+    }
   }
   return o;
 }
@@ -395,6 +479,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tilt = s1.yz + (tiltGoal - s1.yz) * (1.0 - exp(-dt * 4.0));
   let turn = fract(select(0.06, s0.z + s0.w, live) + vel * dt + 1.0);
   scSpin = turn * SC_TAU;
+  scTime = t;
+  // Spun sugar is wound while the pointer is held, and melts once it is let go.
+  let was = select(0.0, clamp(scState(3).x, 0.0, 1.0), live);
+  var floss = max(was * exp(-dt * 0.45) - 0.05 * dt, 0.0);
+  if (down && live) { floss = was + (1.0 - was) * (1.0 - exp(-dt * 0.9)); }
   let cx = cos(tilt.x);
   let sx = sin(tilt.x);
   let cz = cos(tilt.y);
@@ -448,6 +537,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var glint = vec3<f32>(0.0);
   var cover = 0.0;
   var depth = 0.03;
+  var solidAt = 1e3;
   let oc = ro - vec3<f32>(0.0, 0.42, 0.0);
   let bq = dot(oc, rd);
   let disc = bq * bq - (dot(oc, oc) - 2.45 * 2.45);
@@ -458,6 +548,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (h.mat > 0.5) {
       let pos = ro + rd * h.t;
       cover = 1.0;
+      solidAt = h.t;
       depth = clamp(1.0 - (h.t - 3.8) / 5.2, 0.08, 1.0);
       if (h.mat == M_CANOPY) {
         // Canopy glass: a flat pane, its cut facets, and the ride seen through both.
@@ -506,6 +597,36 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
+  if (floss > 0.0) {
+    let spun = scFloss(ro, rd, floss, vel, solidAt, pix);
+    let veil = 1.0 - exp(-spun.w * 0.75);
+    col = col * (1.0 - 0.60 * veil) + spun.rgb * (1.0 + 0.35 * env.z);
+    glint += max(spun.rgb - vec3<f32>(0.45), vec3<f32>(0.0)) * 0.4;
+    cover = max(cover, veil * 0.7);
+  }
+
+  // Finial beacon: the crowning gem catches the burst and throws seven spectral rays.
+  var beacon = vec3<f32>(0.0);
+  for (var i = 0u; i < min(n, SC_CLICKS); i++) {
+    let start = u.ripples[n - 1u - i].z;
+    let age = t - start;
+    if (start <= 0.0 || age < 0.10 || age > 3.6) { continue; }
+    let crown = vec3<f32>(0.0, SC_PIVOT, 0.0) + vec3<f32>(0.0, 1.37, 0.0) * scTilt - ro;
+    let away = max(dot(crown, fwd), 0.1) * SC_FOV;
+    let d = p - vec2<f32>(crown.x, dot(crown, up)) / away;
+    // The fan turns with the ride, plus a sweep of its own so it moves when the ride rests.
+    let f = scFold(scRot(d, scSpin - (age - 0.10) * 0.22), 7.0);
+    let wide1 = 0.008 + 0.075 * max(f.x, 0.0);
+    let y = f.y / wide1;
+    let front = smoothstep(0.0, 0.10, (age - 0.10) * 1.9 - f.x);
+    let fade = smoothstep(0.10, 0.25, age) * (1.0 - smoothstep(1.4, 3.6, age));
+    let body = exp(-y * y * 1.1) * exp(-f.x * 1.5) * front * fade * step(0.0, f.x);
+    let gap = mix(0.25, 0.62, split);
+    let hue = vec3<f32>(exp(-(y + gap) * (y + gap) * 2.6), exp(-y * y * 2.6), exp(-(y - gap) * (y - gap) * 2.6));
+    beacon += hue * body + vec3<f32>(1.0, 0.95, 0.9) * exp(-dot(d, d) * 900.0) * fade * 0.8;
+  }
+  beacon = min(beacon, vec3<f32>(1.6));
+
   // ── Sugar-crystal dust: hexagonal grains tumbling around the ride.
   var motes = vec3<f32>(0.0);
   for (var l = 0; l < 4; l++) {
@@ -529,6 +650,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let near = 0.35 + 1.0 * exp(-dot(p, p) * 3.0);
     motes += mix(vec3<f32>(0.8, 0.85, 1.0), hue, 0.7) * near
            * (grain * (0.10 + 0.16 * smoothstep(size * 0.3, size, hex)) + (grain * 0.9 + star * 0.4) * turnFace * (0.7 + 1.6 * env.z)) * (0.35 + 0.85 * dust);
+  }
+  let lamp = max(beacon.r, max(beacon.g, beacon.b));
+  if (lamp > 0.0) {
+    // Behind the ride the beam lies on the velvet; its folds and the dust show it.
+    col += beacon * mix(0.13 + 3.0 * back.b, 0.05, cover);
+    motes *= 1.0 + 2.6 * beacon;
   }
   col += motes * mix(1.0, 0.55, cover) + burst;
   glint += motes * 0.10 + burst * 0.22;
@@ -567,6 +694,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = vec4<f32>(vel, tilt, held);
     } else if (coord.x == 2) {
       stored = vec4<f32>(env, 0.0);
+    } else if (coord.x == 3) {
+      stored = vec4<f32>(floss, 0.0, 0.0, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

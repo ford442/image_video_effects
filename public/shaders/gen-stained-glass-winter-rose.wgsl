@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): snow shadows (mids: snow falling outside dims the panes it
+//         passes, darkens the shafts and crosses the pool); bevel spectra (held,
+//         treble: the twelve cut bosses throw a crown of small spectra round the pool,
+//         blue outermost); peal of lancets (click: after the chime the twelve lancets
+//         light one after another round the clock, in the glass, the shafts and the
+//         pool); incense bank (bass: smoke rolls along the floor and takes the colour
+//         of the shaft that crosses it)
 //  Ideas: one leaded rose-window function used three times: seen in the wall, thrown
 //         on the floor and columns, and marched through the air, so every shaft has
 //         the colour of the pane it came from; seeded-glass caustics that bend red,
@@ -38,6 +46,8 @@ const WR_OPAL = vec3<f32>(0.80, 0.86, 0.95);
 
 var<private> wrRing: array<vec4<f32>, 3>;   // click centre on the window, age, strength
 var<private> wrRings: i32;
+var<private> wrSnow: f32;                   // snow falling outside, 0..1
+var<private> wrTime: f32;
 
 fn wrAces(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
@@ -88,6 +98,65 @@ fn wrChime(w: vec2<f32>) -> f32 {
     s += c.w * 0.30 * exp(-max(-x, 0.0) * 2.0) * step(x, 0.0) * (0.5 + 0.5 * cos(c.z * 17.0));
   }
   return min(s, 1.6);
+}
+
+// What happens to the moonlight before the glass colours it: 1 = nothing. It is asked wherever
+// the window is used, so the wall, the air and the floor agree.
+fn wrOutside(p: vec2<f32>) -> f32 {
+  var m = 1.0;
+  if (wrSnow > 0.0) {
+    // Ideas: snow shadows. Two depths of flakes, larger and faster near the glass.
+    for (var l = 0; l < 2; l++) {
+      let fl = f32(l);
+      let sc = 6.5 - 2.4 * fl;
+      let g = vec2<f32>(p.x + 0.06 * sin(wrTime * 0.6 + p.y * 3.0 + fl * 2.0), p.y + wrTime * (0.16 + 0.10 * fl)) * sc;
+      let id = floor(g);
+      let h = wrHash(id + vec2<f32>(fl * 31.0, 47.0));
+      let h2 = wrHash(id + vec2<f32>(12.0, fl * 17.0 + 3.0));
+      let d = length(fract(g) - 0.36 - 0.28 * vec2<f32>(h, h2));
+      let big = 0.20 + 0.14 * h2;
+      m *= 1.0 - 0.82 * wrSnow * smoothstep(big, big * 0.45, d) * step(0.38, h);
+    }
+  }
+  if (wrRings > 0) {
+    // Peal of lancets: twelve strokes, clockwise from the top.
+    let r = length(p);
+    let band = smoothstep(0.335, 0.350, r) * smoothstep(0.745, 0.730, r);
+    if (band > 0.0) {
+      let id = wrFold(r, atan2(p.y, p.x), 12.0).z;
+      let turn = 3.0 - id;
+      let stroke = 0.45 + 0.155 * (turn - 12.0 * floor(turn / 12.0));
+      for (var i = 0; i < wrRings; i++) {
+        let since = wrRing[i].z - stroke;
+        if (since > 0.0) {
+          m += 3.6 * band * smoothstep(0.0, 0.05, since) * exp(-since * 2.6) * (1.0 - smoothstep(2.9, 3.4, wrRing[i].z));
+        }
+      }
+    }
+  }
+  return m;
+}
+
+// Spectra thrown by the twelve bevelled bosses, at window-space point w outside the image.
+fn wrBevels(w: vec2<f32>, soft: f32, lively: f32) -> vec3<f32> {
+  let r = length(w);
+  if (r < 1.02 || r > 1.95) { return vec3<f32>(0.0); }
+  let a = atan2(w.y, w.x);
+  var c = vec3<f32>(0.0);
+  for (var k = 0; k < 2; k++) {
+    let fk = f32(k);
+    let f = wrFold(r, a + fk * WR_TAU / 24.0, 12.0);
+    let h = wrHash(vec2<f32>(f.z, 80.0 + fk));
+    let from1 = 1.10 + 0.34 * fk + 0.10 * h;
+    let x = (f.x - from1) / (0.30 + 0.12 * h);
+    let y = f.y / (0.024 + 0.026 * clamp(x, 0.0, 1.0) + soft);
+    if (x < -0.2 || x > 1.2) { continue; }
+    // The prism bends blue the most, so red lies nearest the pool.
+    let hue = clamp(vec3<f32>(1.0 - abs(x - 0.12) * 3.4, 1.0 - abs(x - 0.47) * 3.6, 1.0 - abs(x - 0.82) * 3.2), vec3<f32>(0.0), vec3<f32>(1.0));
+    let wink = 0.55 + 0.45 * sin(wrTime * (0.7 + h) + h * 30.0) + 0.7 * lively * h;
+    c += hue * exp(-y * y) * wink * (1.0 - 0.45 * fk);
+  }
+  return c;
 }
 
 struct Pane {
@@ -192,7 +261,9 @@ fn wrThrough(p: vec2<f32>, soft: f32) -> vec3<f32> {
   if (r2 > 1.0) { return vec3<f32>(0.0); }
   let q = wrRose(p);
   let lead = smoothstep(0.004 - soft, 0.010 + soft, q.lead);
-  return q.col * mix(lead, 0.72, clamp(soft * 14.0, 0.0, 0.8)) * smoothstep(1.0, 0.97 - soft, sqrt(r2));
+  let c = q.col * mix(lead, 0.72, clamp(soft * 14.0, 0.0, 0.8)) * smoothstep(1.0, 0.97 - soft, sqrt(r2));
+  if (wrSnow > 0.0 || wrRings > 0) { return c * wrOutside(p); }
+  return c;
 }
 
 // Seeds and reams in the glass: how far a ray through p is pushed aside.
@@ -278,6 +349,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // A cloud's worth of drift keeps the still picture alive.
   let light = vec3<f32>(swing + 0.035 * vec2<f32>(sin(t * 0.17), cos(t * 0.13)), 1.0);
   let lightDir = normalize(light);
+
+  wrTime = t;
+  wrSnow = smoothstep(0.03, 0.60, env.y);
+  let bevel = clamp(0.95 * smoothstep(0.02, 1.0, held) + 0.75 * smoothstep(0.04, 0.70, env.z), 0.0, 1.3);
+  let bank = smoothstep(0.05, 0.80, env.x);
 
   // ── Camera, standing in the nave.
   let ro = vec3<f32>(0.0, 0.35, 4.9);
@@ -373,6 +449,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       var pane = q.col * moon * reams * shimmer * (0.42 + 0.95 * jewel) * moonGlow * (0.62 + 0.38 * q.dome);
       pane += (q.col * 0.6 + 0.10) * seed * moon * 0.9;
       pane *= 1.0 + 1.5 * chime;
+      if (wrSnow > 0.0 || wrRings > 0) { pane *= wrOutside(w); }
       pane += vec3<f32>(0.9, 0.95, 1.0) * 0.14 * chime * q.dome;
       // Lead cames: dark, with a cold edge toward the moon and solder at the joints.
       let lead = vec3<f32>(0.010, 0.011, 0.015) + vec3<f32>(0.05, 0.05, 0.06) * smoothstep(0.004, 0.0, q.lead) * (0.6 + 1.5 * chime);
@@ -397,6 +474,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let fres = 0.03 + 0.55 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 5.0);
     let mirror = wrThrough(img, 0.045) * fres * (0.5 + 0.8 * jewel) * moonGlow * joint;
     col = albedo * (ambient * 1.1 + lit) + mirror;
+    if (bevel > 0.0) {
+      let bw = pos.xy - light.xy * pos.z - WR_CENTRE;
+      col += albedo * wrBevels(bw, 0.004 * pos.z, env.z) * bevel * power * 0.55;
+    }
     depth = clamp(0.2 + pos.z / 4.9, 0.0, 1.0);
   } else {
     let nrm = vec3<f32>((pos.x - side * WR_COLX) / WR_COLR, 0.0, (pos.z - WR_COLZ) / WR_COLR);
@@ -413,6 +494,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let edge = clamp(-side * nrm.x * 0.8 - nrm.z * 0.6, 0.0, 1.0);
     let spill = mix(WR_COBALT, WR_RUBY, 0.35 + 0.25 * sin(pos.y * 3.0)) * 0.035 * edge * jewel * moonGlow;
     col = albedo * (ambient * (0.5 + 0.8 * edge) + lit + spill);
+    if (bevel > 0.0) {
+      let bw = pos.xy - light.xy * pos.z - WR_CENTRE;
+      col += albedo * wrBevels(bw, 0.006 * pos.z, env.z) * bevel * power * 0.70 * facing;
+    }
     depth = 0.55;
   }
 
@@ -439,7 +524,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (dot(w, w) < 1.0) {
         // Incense drifting through the beam.
         let smoke = wrNoise(q.xy * 2.6 + vec2<f32>(q.z * 1.3 + t * 0.07, -t * 0.05)) * 0.65 + wrNoise(q.zy * 5.3 + vec2<f32>(-t * 0.06, t * 0.04)) * 0.35;
-        let dens = mix(1.0, 2.3 * smoothstep(0.22, 0.80, smoke), 0.25 + 0.7 * haze);
+        var dens = mix(1.0, 2.3 * smoothstep(0.22, 0.80, smoke), 0.25 + 0.7 * haze);
+        if (bank > 0.0) {
+          // Incense bank: billows that roll toward the nave, lit by whatever pane is above them.
+          let roll = wrNoise(vec2<f32>(q.x * 2.2 + t * 0.05, q.z * 2.0 - t * 0.22)) * 0.65 + wrNoise(vec2<f32>(q.x * 5.1, q.z * 4.6 - t * 0.35) + q.y * 3.0) * 0.35;
+          dens += bank * 6.5 * smoothstep(0.30, 0.72, roll) * smoothstep(0.62 * roll + 0.12, 0.0, q.y - WR_FLOOR);
+        }
         // Per-pane streaks: the shafts are separate rods of colour, brightest at the glass.
         air += wrThrough(w, 0.012) * dens * exp(-run * 0.30) * (1.0 + 1.4 * wrChime(w));
       }
@@ -454,6 +544,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let prev = textureLoad(dataTextureC, vec2<i32>(coord.x, max(coord.y, 1)), 0);
   let smoothAir = select(air, mix(clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(4.0)), air, 1.0 - exp(-dt * 8.0)), live);
   col = col * exp(-0.10 * haze * hitT * 0.5) + smoothAir;
+  if (bank > 0.0) {
+    // Outside the beam the same bank is only a pale layer over the flags, lit by the pool.
+    let low = 1.0 - smoothstep(0.0, 0.42, pos.y - WR_FLOOR);
+    let sw = pos.xz * vec2<f32>(1.3, 1.0);
+    let veil = wrNoise(sw * 1.5 + vec2<f32>(t * 0.05, -t * 0.22)) * 0.6 + wrNoise(sw * 3.9 + vec2<f32>(3.0, -t * 0.33)) * 0.4;
+    let mist = bank * low * select(0.35, 1.0, kind == 1) * smoothstep(0.30, 0.75, veil);
+    col = mix(col, ambient * 1.35 + col * 0.45, 0.60 * mist);
+  }
 
   // ── Motes that light up only inside a shaft.
   for (var l = 0; l < 2; l++) {
