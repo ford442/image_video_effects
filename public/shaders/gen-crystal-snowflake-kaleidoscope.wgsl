@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): etched bevels (mids: a ground edge along each mirror shows the view
+//         again, shifted, under a frosted tooth, and splits a glint that runs along the
+//         seam); chamber depth (drag, held: flakes, facets and lights lie at their own
+//         depths and slide over one another while the tube is tipped); fold-order
+//         shimmer (click: the front folds the hexagon again to twelve, then eighteen);
+//         sparkle sweep (treble: a line of light turns round the tube and fine crystal
+//         faces fire along it in spectral order)
 //  Ideas: three real mirrors (a 30-60-90 chamber), so the view tiles the plane and each
 //         further reflection is dimmer and bluer; two dendritic snowflakes that keep
 //         recrystallising, used as a height field that bends the picture; a lattice of
@@ -15,7 +23,8 @@
 //         0 = (fract time, magic, pointer x, pointer y in screen heights, y up),
 //         1 = (eased bass, mids, treble, picture seen 0..1), 2 = (chamber turn hi,
 //         turn lo, spin in turns / s, held), 3 = (focus x, focus y, a picture was ever
-//         seen, 0), 4 = (whole seconds mod 1024, search step 0..63, 0, 0).
+//         seen, 0), 4 = (whole seconds mod 1024, search step 0..63, 0, 0), 5 = (tip of
+//         the tube x, y, 0, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the chamber looks at that picture. With none (or a black
 //  one) it looks at the lights of a tree, out of focus, over midnight blue.
@@ -147,8 +156,8 @@ struct Ice {
   b: f32,           // back flake height
 }
 
-// Both flakes at a chamber point (in apothems). One grows along each of the two inner mirrors.
-fn ckIce(q: vec2<f32>, t: f32, swell: f32) -> Ice {
+// Both flakes, each at its own chamber point (in apothems). One grows along each of the two inner mirrors.
+fn ckIce(q: vec2<f32>, qBack: vec2<f32>, t: f32, swell: f32) -> Ice {
   let ca = t / 19.0;
   let cb = t / 23.0 + 0.5;
   let ga = smoothstep(0.55, 1.0, fract(ca));
@@ -156,7 +165,7 @@ fn ckIce(q: vec2<f32>, t: f32, swell: f32) -> Ice {
   let ia = floor(ca) - 512.0 * floor(ca / 512.0);
   let ib = floor(cb) - 512.0 * floor(cb / 512.0);
   let front = ckArm(q.x, q.y, 3.0 + ia, ga, 0.90 + 0.08 * swell);
-  let r = vec2<f32>(dot(q, vec2<f32>(0.8660254, 0.5)), dot(q, CK_N30));
+  let r = vec2<f32>(dot(qBack, vec2<f32>(0.8660254, 0.5)), dot(qBack, CK_N30));
   let back = ckArm(r.x * 0.86, r.y * 0.86, 900.0 + ib, gb, 0.84 + 0.10 * swell);
   return Ice(front, back);
 }
@@ -238,6 +247,13 @@ fn ckSpectral(x: f32) -> vec3<f32> {
   return exp(-a * a);
 }
 
+// Fold-order shimmer: the mirror at 30 degrees swings in to part (radians) and folds the chamber again.
+fn ckRefold(q: vec2<f32>, part: f32) -> vec2<f32> {
+  let k = atan2(q.y, max(q.x, 1e-5)) / part;
+  let b = abs(k - 2.0 * round(k * 0.5)) * part;
+  return length(q) * vec2<f32>(cos(b), sin(b));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -306,6 +322,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let wantFocus = arm * mix(0.24, 0.62, held);
   let focus = s3.xy + (wantFocus - s3.xy) * (1.0 - exp(-dt * 2.6));
 
+  // Chamber depth: a drag tips the tube, a held pointer keeps it tipped, and then it settles level.
+  let s5 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(5, 0), 0), vec4<f32>(-1.0), vec4<f32>(1.0)), live);
+  let wantTip = clamp(ptrV * mix(0.10, 0.22, held) + arm * 1.1 * held, vec2<f32>(-0.6), vec2<f32>(0.6));
+  var tip = s5.xy + (wantTip - s5.xy) * (1.0 - exp(-dt * 3.5));
+  tip -= sign(tip) * min(abs(tip), vec2<f32>(dt * 0.014));
+
   // ── The chamber.
   let harmonic = env.x * sin(t * 2.4) + 0.5 * env.y * sin(t * 4.8) + 0.33 * env.z * sin(t * 7.2);
   let apothem = mix(0.17, 0.50, scaleP) * (1.0 + 0.035 * sin(t * 0.23) + 0.030 * harmonic);
@@ -317,16 +339,38 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dRim = 1.0 - q.x;                                        // the outer mirror
   let swell = clamp(harmonic, -1.0, 1.0);
 
+  // Fold-order shimmer: a click rings the mirrors, and behind its front the chamber folds again,
+  // to twelve on the first beat, to eighteen on the next, fainter each time.
+  var part = CK_TAU / 12.0;
+  for (var i = 0u; i < min(min(u32(u.config.y), 50u), CK_CLICKS); i++) {
+    let start = u.ripples[min(u32(u.config.y), 50u) - 1u - i].z;
+    let age = t - start;
+    if (start <= 0.0 || age < 0.0 || age > 3.2) { continue; }
+    let beat = sin(age * 4.2);
+    let m = beat * beat * exp(-age * 0.62) * smoothstep(3.2, 2.4, age) * smoothstep(0.0, -0.30, length(q) - age * 1.5);
+    let order = select(2.0, 3.0, i32(floor(age * 4.2 / 3.14159265)) % 2 == 1);
+    part = min(part, CK_TAU / 12.0 * mix(1.0, 1.0 / order, m));
+  }
+  let chord = 1.0 - part / (CK_TAU / 12.0);                   // 0 at rest, 1/2 at twelve, 2/3 at eighteen
+  var qf = q;
+  if (chord > 0.0) { qf = ckRefold(q, part); }
+
+  // Where each layer of the chamber is seen when the tube is tipped.
+  let slide = ckRot(tip, -turn * CK_TAU * 0.5);
+  let qA = qf + slide * 0.30;
+  let qB = qf + slide * 0.08;
+  let qC = qf - slide * 0.10;
+
   // ── Ice height and slope.
   let e1 = max(pxq * 1.6, 0.0050);
-  let ice0 = ckIce(q, t, swell);
-  let iceX = ckIce(q + vec2<f32>(e1, 0.0), t, swell);
-  let iceY = ckIce(q + vec2<f32>(0.0, e1), t, swell);
+  let ice0 = ckIce(qA, qB, t, swell);
+  let iceX = ckIce(qA + vec2<f32>(e1, 0.0), qB + vec2<f32>(e1, 0.0), t, swell);
+  let iceY = ckIce(qA + vec2<f32>(0.0, e1), qB + vec2<f32>(0.0, e1), t, swell);
   let gradA = clamp(vec2<f32>(iceX.a - ice0.a, iceY.a - ice0.a) / e1 * 0.030, vec2<f32>(-1.0), vec2<f32>(1.0));
   let gradB = clamp(vec2<f32>(iceX.b - ice0.b, iceY.b - ice0.b) / e1 * 0.030, vec2<f32>(-1.0), vec2<f32>(1.0));
   let lean = turn + 0.05 * sin(t * 0.31);
-  let big = ckFacet(q, 3.0, lean);
-  let small = ckFacet(q + vec2<f32>(0.11, 0.0), 7.0, -lean * 2.0);
+  let big = ckFacet(qC, 3.0, lean);
+  let small = ckFacet(qC + vec2<f32>(0.11, 0.0), 7.0, -lean * 2.0);
   let edgeBig = smoothstep(0.045, 0.012, big.edge);
   let edgeSmall = smoothstep(0.075, 0.020, small.edge);
 
@@ -363,7 +407,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spread = dispP * (0.16 + 0.55 * rimSplit + 0.5 * min(bloom, 1.0));
   let along = push + normalize(bend + vec2<f32>(1e-4, 0.0)) * 0.010 * rimSplit;
   let eye = Eye(aspect, t, hasSource, env.x);
-  let base = q * apothem * mix(1.9, 1.35, scaleP);
+  let base = (qf - slide * 0.34) * apothem * mix(1.9, 1.35, scaleP);
   let view = turn * CK_TAU;
   var sum = vec3<f32>(0.0);
   var wsum = vec3<f32>(0.0);
@@ -378,6 +422,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   var col = sum / wsum;
 
+  // Etched bevels: the ground edge of each mirror is a thin prism, so the view is seen there a
+  // second time, moved toward the mirror, through a fine frosted tooth.
+  var bevelGlint = vec3<f32>(0.0);
+  if (env.y > 0.002) {
+    let bevel = min(env.y * 1.5, 1.0);
+    let inward = min(0.062, 0.16 * q.x);
+    let rimW = 0.125;
+    let onRim = dRim / rimW < dSeam / max(inward, 1e-4);
+    let k = select(dSeam / max(inward, 1e-4), dRim / rimW, onRim);
+    if (k < 1.25) {
+      let run = select(q.x, q.y * 1.7, onRim);
+      let toMirror = select(select(vec2<f32>(0.0, -1.0), CK_N30, -dot(q, CK_N30) < q.y), vec2<f32>(1.0, 0.0), onRim);
+      let tooth = ckNoise(q * vec2<f32>(150.0, 210.0)) - 0.5;
+      let ghost = ckLook(ckRot(base + toMirror * (0.075 + 0.030 * tooth) + along, view) + focus * 0.6, eye).rgb;
+      let strip = smoothstep(1.0 + pxq * 14.0, 1.0 - pxq * 14.0, k) * bevel;
+      col = mix(col, ghost * (0.92 + 0.35 * tooth) + vec3<f32>(0.020, 0.032, 0.052) * (0.6 + tooth), strip * 0.66);
+      // The arris, where bevel meets mirror: a glint that runs along it, each colour a little behind the last.
+      let arris = exp(-pow((k - 1.0) / 0.10, 2.0)) * bevel;
+      let at = vec3<f32>(run) + vec3<f32>(0.00, 0.045, 0.090) - t * 0.16;
+      bevelGlint = (0.07 + 1.35 * pow(0.5 + 0.5 * cos(CK_TAU * at * 1.6), vec3<f32>(14.0))) * vec3<f32>(1.0, 0.86, 1.05) * arris * (0.45 + 0.9 * dispP);
+    }
+  }
+
   // ── Light on the ice. The lamp hangs at the pointer and is seen in every mirror.
   let lamp = ckFold(ckRot(ptr - mid - focus, -turn * CK_TAU * 0.5), apothem).q / apothem;
   let toLamp = lamp - q;
@@ -391,6 +458,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let halfV = normalize(key + vec3<f32>(0.0, 0.0, 1.0));
   let specA = pow(clamp(dot(nA, halfV), 0.0, 1.0), 46.0);
   let specB = pow(clamp(dot(nB, halfV), 0.0, 1.0), 30.0);
+  // The front flake stands clear of the rest, so a tipped tube shows its shadow beside it.
+  let tipped = min(length(slide) * 4.0, 1.0);
+  if (tipped > 0.0) {
+    let above = ckIce(qA - slide * 0.16 - vec2<f32>(0.010, 0.006) * tipped, qB, t, swell).a;
+    col *= 1.0 - 0.52 * tipped * smoothstep(0.03, 0.35, above) * (1.0 - bodyA);
+  }
   // Ice is mostly clear: it lifts and cools what is behind it, and its slopes catch the lamp.
   let cold = vec3<f32>(0.46, 0.68, 1.0);
   let warm = vec3<f32>(1.0, 0.76, 0.46);
@@ -407,6 +480,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hueAt = fract(big.id * 3.0 + q.x * 1.3 + q.y * 2.0 + lean * 4.0);
   col += ckSpectral(hueAt) * (edgeBig * 0.105 + edgeSmall * 0.026) * (0.25 + 1.3 * dispP) * (0.5 + 1.1 * around + 0.5 * lampNear);
   col += bloomLight * (0.22 + 0.60 * bendP);
+  col += bevelGlint;
+  // The new fold lines of a struck chamber are bright for as long as they stand.
+  if (chord > 0.0) {
+    let kf = atan2(q.y, max(q.x, 1e-5)) / part;
+    let fromLine = abs(kf - round(kf)) * part * length(q);
+    col += mix(cold, warm, smoothstep(0.50, 0.66, chord)) * min(chord * 1.7, 1.0) * exp(-fromLine * fromLine * 9000.0) * (0.10 + 0.5 * around) * smoothstep(0.05, 0.30, length(q));
+  }
 
   // ── Harmonics running up the arms: bass once, mids twice, treble three times per arm.
   let run1 = 0.5 + 0.5 * cos(CK_TAU * (q.x * 1.0 - t * 0.55));
@@ -438,10 +518,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let glint = star * face * step(0.48, gh) * (0.25 + 0.75 * max(max(bodyA, crust), 0.6 * bodyB)) * (0.35 + 0.35 * env.x + 2.4 * env.z) * mix(0.6, 1.2, frostP);
   let glintCol = mix(mix(cold, vec3<f32>(1.0), 0.6), warm, step(0.86, gh)) * min(glint * 1.3, 3.0);
 
+  // Sparkle sweep: a line of light turns round the tube. Fine crystal faces fire as it reaches
+  // them, violet first and red last, and are dark again until it comes back.
+  var swept = vec3<f32>(0.0);
+  if (env.z > 0.002) {
+    let around2 = atan2(p.y - mid.y - focus.y, p.x - mid.x - focus.x) / CK_TAU;
+    let behind = fract(t * 0.21 - around2 * 2.0 + 0.16 * length(p - mid - focus));
+    let lead = smoothstep(0.0, 0.015, behind) * exp(-behind * 7.5);
+    let sg = q * 40.0;
+    let si = floor(sg);
+    let h1 = ckHash(si + 71.0);
+    let so = fract(sg) - 0.5 - 0.5 * (vec2<f32>(ckHash(si + 83.0), ckHash(si + 97.0)) - 0.5);
+    let sw = max(1.0, pxq * 40.0 * 5.0);
+    let pin = exp(-dot(so, so) * 90.0 / (sw * sw)) + 0.45 * (exp(-abs(so.x) * 44.0 / sw - abs(so.y) * 8.0) + exp(-abs(so.y) * 44.0 / sw - abs(so.x) * 8.0));
+    let fire = pow(0.5 + 0.5 * cos((behind * 9.0 - h1 * 3.0) * CK_TAU * 0.5), 6.0);
+    swept = mix(ckSpectral(clamp(behind * 3.2, 0.0, 1.0)), vec3<f32>(1.0), 0.35) * pin * fire * lead * step(0.42, h1) * min(env.z * 1.4, 1.6) * 6.5;
+    // The lamp itself is a soft bar of light on the ice it crosses.
+    swept += cold * exp(-behind * 26.0) * smoothstep(0.0, 0.015, behind) * min(env.z, 1.0) * (0.09 + 0.55 * max(bodyA, bodyB));
+  }
+
   // Each trip to the outer mirror loses light, red first.
   let loss = pow(vec3<f32>(0.74, 0.80, 0.88), vec3<f32>(min(fold.bounces, 6.0)));
   col *= loss;
-  let spark = glintCol * loss;
+  let spark = (glintCol + swept) * loss;
 
   // ── Afterglow: glints and blooms linger and are carried off by the turning tube.
   var glow = vec3<f32>(0.0);
@@ -479,6 +578,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = vec4<f32>(focus, select(0.0, 1.0, upright), 0.0);
     } else if (coord.x == 4) {
       stored = vec4<f32>(secs, (s4.y + 1.0) % 64.0, 0.0, 0.0);
+    } else if (coord.x == 5) {
+      stored = vec4<f32>(tip, 0.0, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

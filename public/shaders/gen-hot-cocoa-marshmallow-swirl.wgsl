@@ -4,6 +4,14 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
+//  Ideas (second pass): meniscus gloss (mids: the cocoa climbs the wall and the foot of each
+//         marshmallow, and that lip catches a flickering line of hearth light); bobbing
+//         wakes (bass hits, click: each marshmallow floats on its own spring, and rings
+//         run out from its foot and push the fluid); caramel thread (held: the spoon lets
+//         out a thread whose points ride the simulated current, so it winds into the
+//         vortex, thins and dissolves); table hum (bass: the round surface stands in rings
+//         and lobes, and the window shivers in it)
 //  Ideas: a mug of cocoa seen from above as a real viscous fluid (self-advection, one
 //         pressure sweep a frame, a wall that holds it still); the cream is a second
 //         phase that pulls itself into clean ribbons (Allen-Cahn) while the stir winds
@@ -14,7 +22,10 @@
 //  A packing: raw (velocity x, velocity y in screen heights / s, pressure, cream 0..1)
 //         from row 1 up. Row 0 = state: 0 = (fract time, magic, pointer x, pointer y),
 //         1 = (eased bass, mids, treble, held), 2 = (mean cream, 0, 0, 0), 3 + 2i =
-//         marshmallow i (x hi, x lo, y hi, y lo), 4 + 2i = (turn hi, turn lo, spin, 0).
+//         marshmallow i (x hi, x lo, y hi, y lo), 4 + 2i = (turn hi, turn lo, spin, 0),
+//         15 + i = marshmallow i (bob, bob speed, 0, 0), 21 = (next thread slot, wait, slow
+//         bass, thread life), 22 + 2j = thread point j (x hi, x lo, y hi, y lo), 23 + 2j =
+//         (strength 0..1, starts a thread, 0, 0).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -24,6 +35,8 @@ const HC_TAU: f32 = 6.28318530718;
 const HC_MAGIC: f32 = 0.6640625;
 const HC_BODIES: i32 = 6;
 const HC_CLICKS: u32 = 4u;
+const HC_THREAD: i32 = 20;
+const HC_FLOAT: f32 = 8.2;             // how fast a marshmallow bobs, rad / s
 
 // v with the ten mantissa bits that rgba16float feedback keeps. The clock and the pointer are rounded before they are used as
 // well as stored, so a repeated frame time is no time at all and a still pointer is still.
@@ -168,6 +181,31 @@ fn hcBodyStep(i: i32, mid: vec2<f32>, mugR: f32, dt: f32, dims: vec2<i32>, ptr: 
   return b;
 }
 
+// How a marshmallow floats: (height, speed), 0 at rest.
+fn hcBob(i: i32, live: bool) -> vec2<f32> {
+  return select(vec2<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(15 + i, 0), 0).xy, vec2<f32>(-1.0, -9.0), vec2<f32>(1.0, 9.0)), live);
+}
+
+struct Bead {
+  pos: vec2<f32>,    // from the middle of the mug
+  left: f32,         // 1 fresh .. 0 dissolved
+  first: bool,       // a new thread starts here
+}
+
+fn hcBead(j: i32) -> Bead {
+  let k = (j + HC_THREAD) % HC_THREAD;
+  let a = textureLoad(dataTextureC, vec2<i32>(22 + 2 * k, 0), 0);
+  let b = textureLoad(dataTextureC, vec2<i32>(23 + 2 * k, 0), 0);
+  return Bead(clamp(vec2<f32>(a.x + a.y, a.z + a.w), vec2<f32>(-1.0), vec2<f32>(1.0)), clamp(b.x, 0.0, 1.0), b.y > 0.5);
+}
+
+// Distance to a segment, and how far along it.
+fn hcSeg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
+  let ab = b - a;
+  let k = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0);
+  return vec2<f32>(length(p - a - ab * k), k);
+}
+
 // Rounded box; the marshmallows are soft barrels, some on end, some on their side.
 fn hcPuff(q: vec2<f32>, i: i32) -> f32 {
   let side = (i % 3) == 1;
@@ -280,6 +318,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       c += smoothstep(1.13, 0.98, l) * dt * mix(1.6, 5.0, cream) * step(mean, want + 0.10);
     }
     f.w = c;
+    // A bobbing marshmallow pumps the cocoa round its foot.
+    for (var i = 0; i < HC_BODIES; i++) {
+      let bob = hcBob(i, true);
+      if (bob.y == 0.0) { continue; }
+      let e = d0 - hcBodyRead(i, mugR, true).pos;
+      let l = max(length(e), 1e-4);
+      let x = (l - hcBodySize(i, mugR)) / 0.030;
+      f = vec4<f32>(f.xy - e / l * bob.y * exp(-x * x) * dt * 0.55, f.zw);
+    }
   }
 
   // ── Clicks: a drop of cream falls in, spreads into a flower and rings the surface.
@@ -305,6 +352,33 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let petal = 0.050 + 0.016 * cos(a * 5.0 + r * 60.0);
       f.w += smoothstep(petal, petal * 0.55, r) * dt * 11.0;
       f = vec4<f32>(f.xy + (dir * exp(-r * r * 150.0) * smoothstep(0.0, 0.03, r) * 2.4 + hcEddy(d, 0.055) * 3.0) * dt, f.zw);
+    }
+  }
+  // Bobbing wakes: rings run out from the foot of each marshmallow while it bobs.
+  if (r0 < mugR * 1.02) {
+    for (var i = 0; i < HC_BODIES; i++) {
+      let bob = hcBob(i, live);
+      let swing = length(vec2<f32>(bob.x, bob.y / HC_FLOAT));
+      if (swing < 0.002) { continue; }
+      let e = d0 - hcBodyRead(i, mugR, live).pos;
+      let l = max(length(e), 1e-4);
+      let x = l - hcBodySize(i, mugR) * 0.96;
+      let pack = swing * exp(-max(x, 0.0) * 12.0) * smoothstep(-0.012, 0.010, x);
+      let wave = x * 118.0 - t * HC_FLOAT;
+      ringH += pack * cos(wave) * 1.5;
+      ringN += e / l * pack * sin(wave) * 1.7;
+    }
+    // Table hum: standing rings and six lobes, as in a cup beside a loudspeaker.
+    if (env.x > 0.002) {
+      let k = r0 / mugR;
+      let out = d0 / max(r0, 1e-4);
+      let a = select(0.0, atan2(d0.y, d0.x), r0 > 1e-4);
+      let hum = min(env.x, 1.3) * smoothstep(1.0, 0.90, k);
+      let rings = sin(k * 34.0 - 0.785) / sqrt(1.0 + k * 9.0) * sin(t * 7.3);
+      let lobes = smoothstep(0.12, 0.42, k) * sin(t * 5.9 + 1.0);
+      ringN += out * hum * (rings * 1.25 + sin(k * 27.0) * cos(a * 6.0) * lobes * 0.50);
+      ringN += vec2<f32>(-out.y, out.x) * hum * cos(k * 27.0) * sin(a * 6.0) * lobes * 0.42;
+      ringH += hum * cos(k * 34.0 - 0.785) / sqrt(1.0 + k * 9.0) * sin(t * 7.3) * 0.85;
     }
   }
   let sp0 = length(f.xy);
@@ -408,21 +482,88 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sheen = pow(clamp(dot(nrm, normalize(key + vec3<f32>(0.0, 0.0, 1.0))), 0.0, 1.0), 70.0);
   col += vec3<f32>(1.0, 0.86, 0.66) * sheen * (0.10 + 0.22 * gloss);
 
+  // Meniscus gloss: the cocoa climbs the wall, so its lip curves up to face the hearth on one side
+  // and the window on the other. Foam is too stiff to climb.
+  let fireside = normalize(vec3<f32>(0.66, -0.52, 0.55));
+  let lipLit = min(env.y * 1.4, 1.4) * (0.86 + 0.14 * sin(t * 5.1) * sin(t * 3.3 + 1.0)) * (1.0 - 0.60 * foam);
+  if (lipLit > 0.002 && r0 < mugR) {
+    let climb = exp(-(mugR - r0) / 0.0170);
+    let ln = normalize(vec3<f32>(-dirOut * climb * 2.6 + chop * 0.35 + nrm.xy * 0.25, 1.0));
+    col *= 1.0 - 0.45 * climb * min(lipLit, 1.0);
+    let hot = pow(clamp(dot(ln, normalize(fireside + vec3<f32>(0.0, 0.0, 1.0))), 0.0, 1.0), 54.0);
+    let pale = pow(clamp(dot(ln, normalize(key + vec3<f32>(0.0, 0.0, 1.0))), 0.0, 1.0), 80.0);
+    col += (vec3<f32>(1.0, 0.44, 0.12) * hot * 3.4 + vec3<f32>(1.0, 0.84, 0.62) * pale * 1.0) * smoothstep(0.08, 0.40, climb) * lipLit;
+  }
+
+  // Caramel thread: a chain of points let out by the held spoon and carried by the current. Each
+  // point bends a short curve between its neighbours.
+  let reel = select(vec4<f32>(0.0), textureLoad(dataTextureC, vec2<i32>(21, 0), 0), live);
+  if (reel.w > 0.0 && r0 < mugR) {
+    let newest = i32(clamp(reel.x, 0.0, f32(HC_THREAD - 1))) - 1;
+    var near1 = 1.0;                   // distance to the thread, in thread widths
+    var fresh = 0.0;
+    var warmth = 0.0;
+    for (var n1 = 0; n1 < HC_THREAD - 1; n1++) {
+      let b = hcBead(newest - n1);
+      if (b.left <= 0.0) { continue; }
+      // Older neighbour (none where a thread starts), newer neighbour (the spoon for the newest).
+      let older = hcBead(newest - n1 - 1);
+      let newer = hcBead(newest - n1 + 1);
+      let joinA = !b.first && older.left > 0.0 && n1 < HC_THREAD - 2;
+      let joinB = n1 > 0 && !newer.first;
+      let a0 = select(b.pos, 0.5 * (older.pos + b.pos), joinA);
+      let c0 = select(b.pos, 0.5 * (newer.pos + b.pos), joinB);
+      let span = length(a0 - b.pos) + length(c0 - b.pos);
+      if (length(d0 - b.pos) > span + 0.06) { continue; }
+      let whole = b.left * smoothstep(0.30, 0.16, span);
+      if (whole <= 0.0) { continue; }
+      var dd = 1.0;
+      var from1 = a0;
+      for (var k = 1; k <= 4; k++) {
+        let x = f32(k) / 4.0;
+        let to1 = mix(mix(a0, b.pos, x), mix(b.pos, c0, x), x);
+        dd = min(dd, hcSeg(d0, from1, to1).x);
+        from1 = to1;
+      }
+      let wide = 0.0135 * mix(0.45, 1.0, smoothstep(0.0, 0.6, b.left)) * mix(1.0, 0.60, smoothstep(0.03, 0.14, span));
+      if (dd / wide < near1) {
+        near1 = dd / wide;
+        fresh = whole;
+      }
+      warmth = max(warmth, exp(-dd / 0.022) * whole);
+    }
+    // Sugar darkens the cocoa it touches to amber, and the thread itself is a glossy round bead.
+    col += vec3<f32>(0.300, 0.094, 0.012) * warmth * 0.42;
+    let shape = smoothstep(1.0, 1.0 - max(pix / 0.0135, 0.14), near1) * smoothstep(0.0, 0.35, fresh);
+    let dome = sqrt(max(1.0 - near1 * near1, 0.0));
+    let amber = mix(vec3<f32>(0.130, 0.030, 0.004), vec3<f32>(0.600, 0.190, 0.018), dome * dome);
+    col = mix(col, amber * (0.45 + 0.75 * nl) + vec3<f32>(1.0, 0.86, 0.60) * smoothstep(0.90, 1.0, dome) * 0.30, shape * 0.92);
+  }
+
   // ── Marshmallows: soft barrels, toasted on top, lit through at the rim.
   var solid = 0.0;
   for (var i = 0; i < HC_BODIES; i++) {
     let b = hcBodyRead(i, mugR, live);
-    let r = hcBodySize(i, mugR);
+    let lift = hcBob(i, live).x;                              // seen from above, a raised one is nearer
+    let r = hcBodySize(i, mugR) * (1.0 + 0.085 * lift);
     let d = d0 - b.pos + nrm.xy * 0.003;
     let l = length(d);
     if (l > r * 1.9) { continue; }
     // Shadow away from the window, then a thin wet line round the foot.
-    let sq = hcRot(d + vec2<f32>(-0.012, 0.015), -b.turn * HC_TAU) / r;
+    let sq = hcRot(d + vec2<f32>(-0.012, 0.015) * (1.0 + 0.9 * lift), -b.turn * HC_TAU) / r;
     col *= 1.0 - 0.50 * smoothstep(0.30, -0.28, hcPuff(sq, i));
     let q = hcRot(d, -b.turn * HC_TAU) / r;
     let sd = hcPuff(q, i) + 0.030 * (hcNoise(q * 2.7 + f32(i) * 9.0) - 0.5);
     let cov = smoothstep(pix / r, -pix / r, sd);
     col += vec3<f32>(0.62, 0.42, 0.24) * smoothstep(0.075, 0.0, abs(sd - 0.02)) * 0.16;
+    if (lipLit > 0.002 && sd > -0.05) {
+      // The same lip at the foot of the marshmallow, leaning the other way.
+      let climb = exp(-max(sd, 0.0) * r / 0.0100);
+      let ln = normalize(vec3<f32>(d / max(l, 1e-4) * climb * 2.4 + nrm.xy * 0.25, 1.0));
+      let hot = pow(clamp(dot(ln, normalize(fireside + vec3<f32>(0.0, 0.0, 1.0))), 0.0, 1.0), 40.0);
+      col *= 1.0 - 0.35 * climb * min(lipLit, 1.0);
+      col += vec3<f32>(1.0, 0.44, 0.12) * hot * smoothstep(0.12, 0.45, climb) * lipLit * 3.2;
+    }
     if (cov <= 0.0) { continue; }
     // Domed height and its slope.
     let e = 0.03;
@@ -548,6 +689,56 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       } else {
         let hi = floor(b.turn * 64.0) / 64.0;
         stored = vec4<f32>(hi, b.turn - hi, b.spin, 0.0);
+      }
+    } else if (coord.x < 22 + 2 * HC_THREAD) {
+      let s21 = select(vec4<f32>(0.0, -1.0, bands.x, 0.0), clamp(textureLoad(dataTextureC, vec2<i32>(21, 0), 0), vec4<f32>(0.0, -1.0, 0.0, 0.0), vec4<f32>(f32(HC_THREAD), 1.0, 2.0, 1.0)), live);
+      let slot = i32(s21.x) % HC_THREAD;
+      let letOut = down && live && dt > 0.0 && length(ptr - mid) < mugR * 0.93;
+      let due = letOut && s21.y - dt <= 0.0;
+      if (coord.x < 21) {
+        // A float on a spring: a bass hit dunks it, a click's ring rocks it as it passes.
+        let i = coord.x - 15;
+        var bob = hcBob(i, live);
+        let b = hcBodyRead(i, mugR, live);
+        let hit = clamp(bands.x - s21.z * 1.15 - 0.08, 0.0, 1.0);
+        var push = -hit * 62.0 * (0.65 + 0.35 * fract(f32(i) * 0.618));
+        for (var k = 0u; k < min(n, HC_CLICKS); k++) {
+          let rk = n - 1u - k;
+          let age = t - u.ripples[rk].z;
+          if (u.ripples[rk].z <= 0.0 || age < 0.0 || age > 2.4) { continue; }
+          let x = length(b.pos + mid - genRippleUv(rk) * vec2<f32>(aspect, 1.0)) - age * 0.26;
+          push += exp(-x * x * 420.0) * exp(-age * 0.9) * 46.0;
+        }
+        bob.y += (push - HC_FLOAT * HC_FLOAT * bob.x) * dt;
+        bob.y *= exp(-dt * 1.9);
+        bob.x += bob.y * dt;
+        if (abs(bob.x) < 0.004 && abs(bob.y) < 0.04 && push == 0.0) { bob = vec2<f32>(0.0); }
+        stored = vec4<f32>(clamp(bob, vec2<f32>(-1.0, -9.0), vec2<f32>(1.0, 9.0)), 0.0, 0.0);
+      } else if (coord.x == 21) {
+        let slow = s21.z + (bands.x - s21.z) * (1.0 - exp(-dt * 1.6));
+        let wait = select(select(-1.0, s21.y - dt, letOut), 0.150, due);
+        stored = vec4<f32>(select(f32(slot), f32((slot + 1) % HC_THREAD), due), wait, slow, select(max(s21.w - dt / 6.5, 0.0), 1.0, due));
+      } else {
+        let j = (coord.x - 22) / 2;
+        var b = hcBead(j);
+        if (!live) { b = Bead(vec2<f32>(0.0), 0.0, false); }
+        if (due && j == slot) {
+          // The spoon goes round as it lets the thread out.
+          let a = f32(j) * HC_TAU * 3.0 / f32(HC_THREAD);
+          b = Bead(ptr - mid + 0.030 * vec2<f32>(cos(a), sin(a)), 1.0, s21.y < -0.5);
+        } else if (b.left > 0.0) {
+          b.pos += clamp(hcSample((b.pos + mid) * dimsF.y, dimsI).xy, vec2<f32>(-2.4), vec2<f32>(2.4)) * dt * 0.55;   // it is heavier than the cocoa, and lags
+          b.pos *= min(1.0, mugR * 0.96 / max(length(b.pos), 1e-4));
+          b.left = max(b.left - dt / 6.5, 0.0);
+        }
+        if (b.left <= 0.0) {
+          stored = vec4<f32>(0.0);
+        } else if ((coord.x & 1) == 0) {
+          let hi = floor(b.pos * 64.0) / 64.0;
+          stored = vec4<f32>(hi.x, b.pos.x - hi.x, hi.y, b.pos.y - hi.y);
+        } else {
+          stored = vec4<f32>(b.left, select(0.0, 1.0, b.first), 0.0, 0.0);
+        }
       }
     }
   }
