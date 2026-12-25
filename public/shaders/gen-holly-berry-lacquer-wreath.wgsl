@@ -4,11 +4,17 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
 //  Ideas: spined holly leaves with a real blistered surface (midrib valley, veins, edges
 //         that curl up at one spine and down at the next) under two coats of lacquer, so
 //         one warm lamp slides over the whole wreath in broken highlights; berries that
 //         let the lamp in, glow from the far side and carry their own freezing dew;
-//         hoarfrost that a click lays down as a wave and that then thaws to wet gloss
+//         hoarfrost that a click lays down as a wave and that then thaws to wet gloss;
+//         hairline crazing in the top coat that follows the veins, seen only where it
+//         breaks a highlight, and spreading where frost has shocked the lacquer; each
+//         berry a ball lens that throws a ruby cusp of lamplight on its far side; frost
+//         that sweats into star glints in the warmth round the pointer; the three
+//         berries of a sprig answering bass, mids and treble in a chase round the ring
 //  A packing: raw (laid frost 0..1, sparkle afterglow 0..1, berry warmth 0..1, melt
 //         water 0..1) from row 1 up. Row 0 = state: 0 = (fract time, magic, eased pointer
 //         x, y in 0..1, y up), 1 = (eased bass, mids, treble, held).
@@ -52,6 +58,11 @@ fn hwNoise(p: vec2<f32>) -> f32 {
   let c = hwHash(i + vec2<f32>(0.0, 1.0));
   let d = hwHash(i + vec2<f32>(1.0, 1.0));
   return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+fn hwSpectrum(h: f32) -> vec3<f32> {
+  let c = 0.5 + 0.5 * cos(HW_TAU * (h + vec3<f32>(0.0, 0.67, 0.34)));
+  return c * c * 1.5;
 }
 
 fn hwWrap(i: f32, n: f32) -> f32 {
@@ -282,6 +293,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var berryA = 0.0;
   var shade = 1.0;
   var spill = 0.0;
+  var caus = 0.0;
   if (r > 0.19 && r < 0.45) {
     var front = -1.0;
     var berryI = 0;
@@ -294,6 +306,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let sd = length(d - vec2<f32>(-l.x, -l.y) * 0.012) / b.r;
       shade *= 1.0 - 0.72 * smoothstep(1.45, 0.75, sd);
       spill = max(spill, exp(-max(k - 1.0, 0.0) * 1.9));
+      // The berry is a ball lens: lamplight that went in comes to a cusp on its far side,
+      // nearer the berry the higher the lamp stands.
+      let ll = length(l.xy);
+      let cq = d / b.r + l.xy * 1.9;
+      let cl = length(cq);
+      let arc = exp(-pow((cl - 0.62) * 5.5, 2.0)) * smoothstep(0.15, -0.45, dot(cq, l.xy) / max(ll * max(cl, 1e-3), 1e-3));
+      caus += (exp(-cl * cl * 3.4) * 0.75 + arc * 0.55) * smoothstep(0.10, 0.45, ll);
       if (k > 1.0 + 2.0 * pxq / b.r) { continue; }
       let e = d / b.r;
       let z = sqrt(max(1.0 - dot(e, e), 0.0));
@@ -318,7 +337,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let wrap = clamp((dot(nb, l) + 0.55) / 1.55, 0.0, 1.0);
       // Light that entered on the lit side gathers inside and leaves opposite.
       let back = pow(clamp(dot(nb, normalize(vec3<f32>(-l.xy, 0.55))), 0.0, 1.0), 2.2);
-      let pulse = 0.55 + 1.25 * env.x + 1.2 * ember;
+      // A sprig is a chord: its three berries take bass, mids and treble, and the
+      // swell runs round the ring.
+      let voiceI = berryI % 3;
+      let voice = select(select(env.z, env.y, voiceI == 1), env.x, voiceI == 0);
+      let chase = 0.5 + 0.5 * sin(t * 1.7 - f32(berryI / 3) / f32(HW_SPRIGS) * HW_TAU * 2.0 + f32(voiceI) * 2.1);
+      let pulse = 0.55 + 1.25 * env.x + 1.2 * ember + 1.7 * voice * chase;
       let inner = (0.05 + 0.80 * back + 0.10 * z * z) * (0.35 + 1.3 * berryP) * pulse;
       var c = vec3<f32>(0.50, 0.006, 0.014) * (0.05 + 0.95 * wrap * wrap) * near * 0.85;
       c += mix(vec3<f32>(0.62, 0.004, 0.018), vec3<f32>(1.0, 0.085, 0.022), back * back) * inner * 0.62;
@@ -345,6 +369,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         c += mix(warm, vec3<f32>(0.80, 0.92, 1.0), 0.55) * exp(-dot(hs, hs) * 16.0) * dew.z * (0.75 + 1.6 * env.z * tw + 2.6 * spark * tw);
       }
       c += vec3<f32>(0.62, 0.80, 1.0) * spark * pow(1.0 - z, 1.5) * 0.45;
+      // A neighbour's caustic lands on this berry too.
+      c += vec3<f32>(1.0, 0.20, 0.06) * min(caus, 1.5) * near * (0.25 + 0.75 * berryP) * 0.55;
       berryCol = c;
     }
   }
@@ -415,8 +441,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let hard = hwGloss(nw, l, mix(60.0, 340.0, clamp(wetK, 0.0, 1.0)));
         let soft = hwGloss(nw, l, 20.0);
         let fres = 0.05 + 0.95 * pow(clamp(1.0 - nw.z, 0.0, 1.0), 3.0);
-        c += warm * (hard * mix(0.4, 3.4, clamp(wetK, 0.0, 1.0)) + soft * 0.16) * near * (1.0 + 0.6 * env.z);
-        c += hwMirror(nw) * (0.22 + 1.5 * fres) * mix(0.15, 1.10, clamp(wetK, 0.0, 1.0));
+        // Crazing: hairlines in the top coat that run with the veins and across them. They
+        // do nothing to the leaf itself; they break whatever the lacquer is mirroring.
+        let vp2 = (bestQ.x - abs(bestQ.y) * 0.95) * 8.0;
+        let cz1 = hwNoise(vec2<f32>(vp2 * 2.6 + bestH * 31.0, bestQ.y * 46.0 + fl * 5.0));
+        let cz2 = hwNoise(vec2<f32>(bestQ.x * 54.0 + fl * 7.0, vp2 * 3.4 + bestH * 17.0));
+        let czw = 0.030 + 1.5 * pxq / bestLen;
+        let hair = max(smoothstep(czw, 0.0, abs(cz1 - 0.5)), 0.8 * smoothstep(czw, 0.0, abs(cz2 - 0.5)));
+        let craze = hair * clamp(0.32 + 0.9 * laid + 0.5 * spark, 0.0, 1.0) * mix(0.25, 1.0, glossP);
+        c += warm * (hard * (1.0 - 0.85 * craze) * mix(0.4, 3.4, clamp(wetK, 0.0, 1.0)) + soft * 0.16) * near * (1.0 + 0.6 * env.z);
+        c += hwMirror(nw) * (0.22 + 1.5 * fres) * mix(0.15, 1.10, clamp(wetK, 0.0, 1.0)) * (1.0 - 0.6 * craze);
+        c += hwSpectrum(cz1 * 2.0 + cz2 + bestH) * craze * (hard * 1.3 + soft * 0.30) * near;
         // Hoarfrost: crystals crowd the rim and the spines, then creep along the veins.
         let world = q * 1.0;
         let grain = hwNoise(world * 190.0) * 0.6 + hwNoise(world * 420.0) * 0.4;
@@ -430,6 +465,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let wink = pow(0.5 + 0.5 * sin(t * (0.9 + 2.0 * gh) + gh * 90.0 + dot(l.xy, vec2<f32>(9.0, 7.0))), 16.0);
         let gd = fract(world * 230.0) - 0.5;
         c += vec3<f32>(0.80, 0.91, 1.0) * wink * step(0.80, gh) * exp(-dot(gd, gd) * 14.0) * (ice * 1.8 + 0.5 * spark) * (0.55 + 2.2 * env.z + 1.6 * spark);
+        // In the lamp's warmth round the pointer the frost sweats: beads that throw small
+        // four-point stars, warm on the lamp's side and cold on the other.
+        let sweat = smoothstep(0.24, 0.05, length(q0 - hand)) * clamp(frostAmt * 1.4, 0.0, 1.0);
+        if (sweat > 0.0) {
+          let sg = world * 95.0;
+          let si = floor(sg);
+          let sh = hwHash(si + 11.0);
+          let sv = fract(sg) - 0.5 - 0.30 * (vec2<f32>(hwHash(si + 5.0), hwHash(si + 23.0)) - 0.5);
+          let star = exp(-abs(sv.x) * 26.0 - abs(sv.y) * 4.5) + exp(-abs(sv.y) * 26.0 - abs(sv.x) * 4.5) + 0.8 * exp(-dot(sv, sv) * 60.0);
+          let stw = pow(0.5 + 0.5 * sin(t * (1.2 + 2.5 * sh) + sh * 70.0 + dot(hand, vec2<f32>(40.0, 31.0))), 3.0);
+          let toward = 0.5 + 0.5 * dot(nw.xy, l.xy);
+          c += mix(vec3<f32>(0.70, 0.86, 1.0), warm * 1.25, toward) * star * stw * step(0.62, sh) * sweat * (0.35 + 0.65 * ice) * (0.9 + 1.5 * env.z);
+        }
         // Dew beads that stand proud of the lacquer.
         let dew = hwDew(vec2<f32>(bestQ.x + bestH * 9.0, bestQ.y + fl * 3.0), 13.0, 0.30 + 0.40 * melt + 0.15 * laid, bestH * 50.0);
         if (dew.z > 0.0) {
@@ -440,6 +488,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           c += mix(warm, vec3<f32>(0.85, 0.94, 1.0), 0.5) * exp(-dot(hs, hs) * 18.0) * dew.z * (0.70 + 0.5 * near + 1.4 * env.z + 2.2 * spark);
         }
         c *= deep * ao * mix(1.0, shade, 0.9);
+        // The berries' caustics fall inside their own shadows, so they go on after it.
+        c += (tone * 2.2 + 0.05) * vec3<f32>(1.0, 0.15, 0.045) * min(caus, 1.5) * near * (0.35 + 1.2 * berryP) * (0.92 + 0.08 * sin(t * 7.3) * sin(t * 4.1) + 0.5 * env.y) * 2.4;
         base = mix(base, c, a);
         cover = max(cover, a);
         got = a > 0.98;

@@ -4,12 +4,17 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-25
 //  Ideas: the fire is a cell simulation, not a noise: heat spreads to its neighbours, wood
 //         above its flash point burns its own fuel, burnt cells cool under ash until
 //         fresh wood is bared, so glowing fronts creep along the cracks and die behind
 //         themselves; heat runs along char fissures and air feeds it there; the flames
 //         stand where the log below them is hot; resin pockets pop, scar the wood with
-//         heat and throw sparks on ballistic paths
+//         heat and throw sparks on ballistic paths; pale ash flakes lift off glowing wood
+//         and flutter up the convection column; a resin pop or a treble hit sends short
+//         blue-violet gas flames out of the cracks; the held bellows raise a column of
+//         hot air that bends the bricks and flames behind it; a click on the log tears
+//         a white-hot split along the grain that spills embers down onto the bed
 //  A packing: raw (heat 0..1.6, fuel 0..1, ash 0..1, smoothed glow 0..1.6) from row 1 up.
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y in 0..1, y up),
 //         1 = (eased bass, mids, treble, held), 2 = (next pop slot, wait, 0, 0),
@@ -219,6 +224,19 @@ fn ylThrow(at: vec2<f32>, i: f32, seed: f32, age: f32) -> vec2<f32> {
   return at + v * run + vec2<f32>(0.012 * sin(age * 9.0 + h * 40.0), -0.19 * age * age + 0.05 * age);
 }
 
+// A click's split in the bark: x = how much of the tear covers p, y = whether the click
+// was on the log at all. The tear runs out both ways along the grain and tapers.
+fn ylSplit(p: vec2<f32>, c: vec2<f32>, age: f32, aspect: f32) -> vec2<f32> {
+  let onLog = step(abs(c.y - ylAxis(c.x)), YL_R * 0.92) * step(0.10 * aspect, c.x) * step(c.x, 0.83 * aspect);
+  let len = 0.20 * (1.0 - exp(-age * 7.0)) + 0.004;
+  let dx = p.x - c.x;
+  let taper = clamp(1.0 - abs(dx) / len, 0.0, 1.0);
+  let jag = (0.022 * (ylNoise(vec2<f32>(p.x * 16.0, c.x * 37.0)) - 0.5) + 0.010 * (ylNoise(vec2<f32>(p.x * 60.0, c.y * 90.0)) - 0.5)) * smoothstep(0.0, 0.03, abs(dx));
+  let dy = p.y - c.y - (ylAxis(p.x) - ylAxis(c.x)) - jag;
+  let w = 0.0012 + 0.0042 * sqrt(taper);
+  return vec2<f32>(exp(-dy * dy / (w * w)) * smoothstep(0.0, 0.12, taper), onLog);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -315,8 +333,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let start = u.ripples[ri].z;
     let age = t - start;
     if (start <= 0.0 || age < 0.0 || age > 0.30) { continue; }
-    let d = p - genRippleUv(ri) * vec2<f32>(aspect, 1.0);
+    let cc = genRippleUv(ri) * vec2<f32>(aspect, 1.0);
+    let d = p - cc;
     scar += 1.4 * exp(-dot(d, d) * 420.0);
+    // The split feeds heat in along its whole length.
+    let sp = ylSplit(p, cc, age, aspect);
+    scar += 1.1 * sp.x * sp.y;
   }
   src += scar * solidK * (0.4 + wood.air) * 7.0;
   let cool = mix(2.1, 1.25, wood.air) * mix(1.18, 0.86, heatP) + 0.55 * ash;
@@ -329,17 +351,45 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Fireback: soot-dark bricks that take their light from the log.
   let flick = 1.0 + 0.10 * sin(t * 5.3) * sin(t * 3.1 + 1.0) + 0.06 * sin(t * 8.7 + 2.0);
   let fire = (0.42 + 0.75 * heatP + 0.75 * env.x + 0.35 * held) * flick;
-  let bq = vec2<f32>(p.x * 6.2, p.y * 13.5);
+  // Held bellows: a column of hot air stands over the pointer and bends what is behind it.
+  let hx = (p.x - ptr.x) / 0.11;
+  let column = exp(-hx * hx) * smoothstep(ptr.y - 0.03, ptr.y + 0.10, p.y) * exp(-max(p.y - ptr.y, 0.0) * 1.5) * held;
+  let shiver = (vec2<f32>(ylNoise(vec2<f32>(p.x * 38.0, p.y * 22.0 - t * 3.2)), ylNoise(vec2<f32>(p.x * 30.0 + 9.0, p.y * 26.0 - t * 2.7))) - 0.5) * 0.016 * column;
+  let pb = p + shiver;
+  let bq = vec2<f32>(pb.x * 6.2, pb.y * 13.5);
   let row = floor(bq.y);
   let bx = bq.x + 0.5 * (row - 2.0 * floor(row * 0.5));
   let bi = vec2<f32>(floor(bx), row);
   let be = min(min(fract(bx), 1.0 - fract(bx)) * 2.2, min(fract(bq.y), 1.0 - fract(bq.y)));
-  let face = smoothstep(0.03, 0.12, be + 0.05 * (ylNoise(p * 70.0) - 0.5));
-  let brick = mix(vec3<f32>(0.020, 0.015, 0.013), mix(vec3<f32>(0.070, 0.028, 0.018), vec3<f32>(0.105, 0.045, 0.026), ylHash(bi)), face) * (0.55 + 0.7 * ylNoise(p * 38.0));
+  let face = smoothstep(0.03, 0.12, be + 0.05 * (ylNoise(pb * 70.0) - 0.5));
+  let brick = mix(vec3<f32>(0.020, 0.015, 0.013), mix(vec3<f32>(0.070, 0.028, 0.018), vec3<f32>(0.105, 0.045, 0.026), ylHash(bi)), face) * (0.55 + 0.7 * ylNoise(pb * 38.0));
   let lq = (p - vec2<f32>(0.47 * aspect, 0.42)) / vec2<f32>(aspect * 0.46, 0.44);
   let reach = exp(-dot(lq, lq) * 1.15);
   let soot = 0.35 + 0.65 * smoothstep(0.35, 0.75, ylFbm(p * vec2<f32>(3.0, 1.6) + 5.0) + 0.25 * abs(lq.x));
   var col = brick * vec3<f32>(1.0, 0.52, 0.24) * reach * soot * fire * 1.35 + brick * vec3<f32>(0.10, 0.12, 0.18) * 0.35;
+  col += vec3<f32>(0.50, 0.22, 0.07) * column * (0.010 + 60.0 * dot(shiver, shiver) / max(column * column, 1e-4) * 0.02);
+
+  // Resin gas: how near this pixel is to a pocket that has just burst, and how sharp the
+  // treble's last rise was.
+  var gas = 0.0;
+  var jets = vec3<f32>(0.0);
+  for (var i = 0; i < YL_POPS; i++) {
+    let s = textureLoad(dataTextureC, vec2<i32>(3 + i, 0), 0);
+    if (!live || s.w <= 0.0 || s.x >= 0.9) { continue; }
+    let d = p - s.yz;
+    let k1 = 1.0 - s.x / 0.9;
+    gas += exp(-dot(d, d) * 150.0) * k1;
+    // The jet itself: a thin wavering tongue, pale blue in the core, violet at the edge.
+    let tall = 0.035 + 0.10 * sin(3.14159 * sqrt(min(s.x / 0.9, 1.0))) * (0.6 + 0.4 * s.w);
+    let k = d.y / tall;
+    if (k < 0.0 || k > 1.0 || abs(d.x) > 0.05) { continue; }
+    let w = 0.0030 + 0.0085 * (1.0 - k) * (0.6 + 0.4 * k1);
+    let x = d.x - 0.016 * k * sin(k * 9.0 - t * 15.0 + s.w * 30.0) - (s.w - 0.5) * 0.05 * k;
+    let m = smoothstep(w, w * 0.25, abs(x)) * smoothstep(0.0, 0.10, k) * smoothstep(1.0, 0.55, k) * k1;
+    let core = smoothstep(w * 0.55, 0.0, abs(x));
+    jets += mix(vec3<f32>(0.42, 0.16, 1.25), vec3<f32>(0.50, 0.85, 1.45), core) * m * (0.7 + 0.5 * ylNoise(vec2<f32>(k * 14.0 - t * 9.0, s.w * 50.0)));
+  }
+  let snap = clamp((bands.z - s1.z) * 2.2 + 0.30 * env.z, 0.0, 1.0);
 
   // ── Flames: thin tongues that stand on whatever part of the log is hot.
   if (flameP > 0.0 && p.y > 0.30 && p.y < 0.98) {
@@ -348,7 +398,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lift = max(k, 0.0);
     // Each tongue leans and wavers more the higher it gets.
     let sway = (ylFbm(vec2<f32>(p.x * 5.0, p.y * 4.0 - t * 1.25)) - 0.5) * (0.05 + 0.26 * lift);
-    let xs = p.x + sway;
+    let xs = p.x + sway + 3.0 * shiver.x;
     var feed = 0.0;
     var fw = 0.0;
     for (var i = -3; i <= 3; i++) {
@@ -407,6 +457,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let gh = ylHash(gi + 5.0);
     let wink = pow(0.5 + 0.5 * sin(t * (1.5 + 3.0 * gh) + gh * 80.0), 8.0) * step(0.86, gh) * smoothstep(0.18, 0.6, glow1);
     c += vec3<f32>(1.0, 0.42, 0.10) * wink * (0.6 + 1.6 * env.z) * solidK;
+    // Resin gas burns blue along the open cracks: round a fresh pop, and wherever the
+    // wood is hot when the treble snaps.
+    let lickN = ylNoise(vec2<f32>(p.x * 70.0, p.y * 55.0 - t * 7.0));
+    let lick = (wood.crack * 0.9 + 0.25 * smoothstep(0.0, 0.5, wood.crack) * (1.0 - wood.crack)) * smoothstep(0.25, 0.80, lickN);
+    c += mix(vec3<f32>(0.10, 0.24, 1.15), vec3<f32>(0.55, 0.18, 1.10), lickN) * lick * (1.7 * min(gas, 1.0) + 0.9 * snap * smoothstep(0.20, 0.60, glow1)) * solidK;
     col = mix(col, c, solidK);
   }
   // Warm haze over the bed and around the log.
@@ -482,7 +537,80 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
     }
   }
+  // The bark split: a dark tear with a white-hot seam that cools through orange, and
+  // embers that spill out of it, tumble down the log and die on the bed.
+  for (var i = 0u; i < min(n, YL_CLICKS); i++) {
+    let ri = n - 1u - i;
+    let start = u.ripples[ri].z;
+    let age = t - start;
+    if (start <= 0.0 || age < 0.0 || age > 3.2) { continue; }
+    let c = genRippleUv(ri) * vec2<f32>(aspect, 1.0);
+    let sp = ylSplit(p, c, age, aspect);
+    if (sp.y < 0.5 || abs(p.x - c.x) > 0.32) { continue; }
+    let gone = 1.0 - smoothstep(2.4, 3.2, age);
+    let onWood = max(wood.log1, 0.6 * wood.cut);
+    col *= 1.0 - 0.55 * pow(sp.x, 0.35) * onWood * gone;
+    sparks += ylGlow(1.45 * exp(-age * 1.15) + 0.20) * sp.x * onWood * gone * 1.6;
+    let seed = fract(start * 0.377) + 0.05;
+    for (var j = 0; j < 10; j++) {
+      let fj = f32(j) + 80.0;
+      let h = ylHash(vec2<f32>(fj, seed * 64.0));
+      let h2 = ylHash(vec2<f32>(fj + 0.5, seed * 64.0 + 5.0));
+      let h3 = ylHash(vec2<f32>(fj + 0.25, seed * 64.0 + 11.0));
+      let a = age - 0.05 - 0.55 * h2;
+      if (a < 0.0) { continue; }
+      let x0 = c.x + (h - 0.5) * 0.34;
+      let y0 = c.y + ylAxis(x0) - ylAxis(c.x);
+      let rest = YL_BED * (0.50 + 0.42 * h3);
+      // Falls, lands, takes one small hop and lies still.
+      let fallT = sqrt(max(y0 - rest, 0.0) / 0.55);
+      var at = vec2<f32>(x0 + (h3 - 0.5) * 0.10 * min(a, fallT + 0.3), y0 + 0.04 * a - 0.55 * a * a);
+      if (a > fallT) {
+        let b1 = a - fallT;
+        at.y = rest + max(0.10 * b1 - 0.55 * b1 * b1, 0.0);
+      }
+      let d = p - at;
+      let dd = dot(d, d);
+      if (dd > 0.004) { continue; }
+      let hot = exp(-a * 0.95) * gone;
+      let r = 0.0030 + 0.0030 * h + px;
+      sparks += ylGlow(0.40 + 0.85 * hot) * (smoothstep(r, r * 0.35, sqrt(dd)) + 0.22 * exp(-dd * 9000.0)) * smoothstep(0.0, 0.10, hot);
+    }
+  }
   col += min(sparks, vec3<f32>(5.0));
+  col += min(jets, vec3<f32>(3.0));
+
+  // ── Ash flakes: pale, unlit by themselves, lifted wherever the wood under them glows.
+  for (var i = 0; i < 22; i++) {
+    let fi = f32(i);
+    let life = 4.5 + 3.5 * ylHash(vec2<f32>(fi, 102.0));
+    let cyc = t / life + ylHash(vec2<f32>(fi, 104.0));
+    let deal = floor(cyc) - 512.0 * floor(cyc / 512.0);
+    let s = fract(cyc);
+    let h = ylHash(vec2<f32>(fi + 0.25, deal + 100.0));
+    let h2 = ylHash(vec2<f32>(fi + 0.75, deal + 100.0));
+    let x0 = (0.16 + 0.62 * h) * aspect;
+    if (abs(p.x - x0) > 0.22) { continue; }
+    let y0 = ylAxis(x0) + YL_R * 0.60;
+    let rise = (0.30 + 0.34 * h2) * s * (1.35 - 0.35 * s);
+    let curl = 0.075 * sin(s * (3.0 + 3.0 * h) + h2 * 20.0 + fi) * s + 0.028 * sin(s * 11.0 + h * 30.0) * s;
+    var at = vec2<f32>(x0 + curl + 0.08 * (h2 - 0.5) * s, y0 + rise);
+    // The bellows scatter them.
+    let away = at - ptr;
+    at += away / max(length(away), 0.02) * 0.07 * held * exp(-dot(away, away) * 26.0);
+    let d = p - at;
+    if (dot(d, d) > 0.0004) { continue; }
+    let lifted = select(0.5, smoothstep(0.12, 0.45, ylLoad(vec2<i32>(vec2<f32>(x0, ylAxis(x0) + YL_R * 0.35) * dimsF.y), dimsI).w), live);
+    let ang = t * (0.9 + 1.4 * h) + fi * 2.4;
+    let q = vec2<f32>(cos(ang) * d.x + sin(ang) * d.y, cos(ang) * d.y - sin(ang) * d.x);
+    // A flake is flat: it shows its face, then its edge.
+    let turn = abs(sin(t * (1.6 + 1.7 * h2) + fi * 3.1));
+    let size = 0.0040 + 0.0050 * h2 + px;
+    let m = smoothstep(1.0, 0.55, abs(q.x) / size + abs(q.y) / (size * (0.16 + 0.84 * turn)));
+    let fade = smoothstep(0.0, 0.07, s) * smoothstep(1.0, 0.55, s) * lifted;
+    let lit = vec3<f32>(1.0, 0.60, 0.32) * fire * exp(-rise * 2.2) * 0.95 + vec3<f32>(0.075, 0.085, 0.11);
+    col = mix(col, vec3<f32>(0.62, 0.60, 0.58) * lit * (0.40 + 0.60 * turn), m * fade * 0.85);
+  }
 
   // ── Display.
   let v = (p - vec2<f32>(0.5 * aspect, 0.46)) / vec2<f32>(aspect * 0.5, 0.5);
