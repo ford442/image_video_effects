@@ -30,6 +30,13 @@ const MF_CAM: f32 = 5.2;
 const MF_FOC: f32 = 1.52;             // screen heights at unit depth
 const MF_CLICKS: u32 = 4u;
 
+// v with the ten mantissa bits that rgba16float feedback keeps. The clock and the pointer are rounded before they are used as
+// well as stored, so a repeated frame time is no time at all and a still pointer is still.
+fn mfKept(v: vec2<f32>) -> vec2<f32> {
+  let r = bitcast<vec2<f32>>((bitcast<vec2<u32>>(v) + vec2<u32>(0x1000u)) & vec2<u32>(0xffffe000u));
+  return select(vec2<f32>(0.0), r, abs(v) >= vec2<f32>(6.2e-5));
+}
+
 fn mfAces(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
   return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -235,12 +242,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── State.
   let s0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
   let live = abs(s0.y - MF_MAGIC) < 0.01;
-  let dt = select(0.0, min(fract(fract(t) - s0.x + 1.0), 0.1), live);
+  let clock = mfKept(vec2<f32>(fract(t), 0.0)).x;
+  let dt = select(0.0, min(fract(clock - s0.x + 1.0), 0.1), live);
   let s1 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(1, 0), 0), vec4<f32>(0.0), vec4<f32>(2.0)), live);
   let env = s1.xyz + (bands - s1.xyz) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(3.0, 3.5, 7.0), vec3<f32>(14.0, 12.0, 28.0), bands > s1.xyz)));
   let slow = s1.w + (bands.x - s1.w) * (1.0 - exp(-dt * 1.4));
   let beat = clamp(bands.x - s1.w * 1.10 - 0.06, 0.0, 1.0);
-  let ptr = (clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) - 0.5) * vec2<f32>(aspect, 1.0);
+  let ptr = mfKept((clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) - 0.5) * vec2<f32>(aspect, 1.0));
   let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(-4.0), vec2<f32>(4.0)), live);
   var ptrV = (ptr - ptrWas) / max(dt, 0.004);
   ptrV *= min(1.0, 3.0 / max(length(ptrV), 1e-4));
@@ -517,7 +525,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     stored = vec4<f32>(0.0);
     let hiQ = floor(att * 64.0) / 64.0;
     if (coord.x == 0) {
-      stored = vec4<f32>(fract(t), MF_MAGIC, ptr);
+      stored = vec4<f32>(clock, MF_MAGIC, ptr);
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, slow);
     } else if (coord.x == 2) {

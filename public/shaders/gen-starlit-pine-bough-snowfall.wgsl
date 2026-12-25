@@ -14,7 +14,8 @@
 //  A packing: raw (powder 0..4, powder velocity x, y in screen heights / s, fresh glitter
 //         0..2) from row 1 up. Row 0 = state: 0 = (fract time, magic, pointer x,
 //         pointer y), 1 = (eased bass, mids, treble, held), 2 = (wind run hi, lo, wind,
-//         0), 3 + i = bough i (bend, bend speed, snow load 0..1, shake 0..1).
+//         0), 3 + i = bough i (bend, bend speed, snow load 0..1, shake 0..1), 10 + i =
+//         (what half precision rounds off that load, 0, 0, 0).
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -24,6 +25,13 @@ const PB_TAU: f32 = 6.28318530718;
 const PB_MAGIC: f32 = 0.7265625;
 const PB_BOUGHS: i32 = 7;
 const PB_CLICKS: u32 = 4u;
+
+// v with the ten mantissa bits that rgba16float feedback keeps. The clock and the pointer are rounded before they are used as
+// well as stored, so a repeated frame time is no time at all and a still pointer is still.
+fn pbKept(v: vec2<f32>) -> vec2<f32> {
+  let r = bitcast<vec2<f32>>((bitcast<vec2<u32>>(v) + vec2<u32>(0x1000u)) & vec2<u32>(0xffffe000u));
+  return select(vec2<f32>(0.0), r, abs(v) >= vec2<f32>(6.2e-5));
+}
 
 fn pbAces(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
@@ -278,17 +286,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let cabinP = clamp(u.zoom_params.w, 0.0, 1.0);
   let bands = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(2.0));
   let down = u.zoom_config.w > 0.5;
-  let ptr = clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(aspect, 1.0);
+  let ptr = pbKept(clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(aspect, 1.0));
 
   // ── State.
   let s0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
   let live = abs(s0.y - PB_MAGIC) < 0.01;
-  let dt = select(0.0, min(fract(fract(t) - s0.x + 1.0), 0.06), live);
+  let clock = pbKept(vec2<f32>(fract(t), 0.0)).x;
+  let dt = select(0.0, min(fract(clock - s0.x + 1.0), 0.06), live);
   let s1 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(1, 0), 0), vec4<f32>(0.0), vec4<f32>(2.0)), live);
   let s2 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(2, 0), 0), vec4<f32>(-300.0), vec4<f32>(300.0)), live);
   let env = s1.xyz + (bands - s1.xyz) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(2.0, 2.5, 6.0), vec3<f32>(8.0, 10.0, 26.0), bands > s1.xyz)));
   let held = clamp(s1.w + (select(0.0, 1.0, down) - s1.w) * (1.0 - exp(-dt * 8.0)), 0.0, 1.0);
-  let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(aspect, 1.0)), live);
+  let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(aspect, 1.0) + 0.01), live);
   var ptrV = (ptr - ptrWas) / max(dt, 0.004);
   ptrV *= min(1.0, 2.5 / max(length(ptrV), 1e-4));
   // A slow breeze that comes and goes; the bass leans on it.
@@ -479,10 +488,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var f = vec4<f32>(0.0);
   if (live) {
     let here = pbLoad(coord, dimsI);
-    let from1 = vec2<f32>(coord) + 0.5 - clamp(here.yz, vec2<f32>(-3.0), vec2<f32>(3.0)) * dt * dimsF.y;
-    f = clamp(pbSample(from1, dimsI), vec4<f32>(0.0, -3.0, -3.0, 0.0), vec4<f32>(4.0, 3.0, 3.0, 2.0));
-    let around = 0.25 * (pbLoad(coord + vec2<i32>(1, 0), dimsI) + pbLoad(coord - vec2<i32>(1, 0), dimsI) + pbLoad(coord + vec2<i32>(0, 1), dimsI) + pbLoad(coord - vec2<i32>(0, 1), dimsI));
-    f = mix(f, around, vec4<f32>(0.06, 0.12, 0.12, 0.03));
+    f = here;
+    // Spreading counts frames, so the same moment drawn again must skip it.
+    if (dt > 0.0) {
+      let from1 = vec2<f32>(coord) + 0.5 - clamp(here.yz, vec2<f32>(-3.0), vec2<f32>(3.0)) * dt * dimsF.y;
+      f = clamp(pbSample(from1, dimsI), vec4<f32>(0.0, -3.0, -3.0, 0.0), vec4<f32>(4.0, 3.0, 3.0, 2.0));
+      let around = 0.25 * (pbLoad(coord + vec2<i32>(1, 0), dimsI) + pbLoad(coord - vec2<i32>(1, 0), dimsI) + pbLoad(coord + vec2<i32>(0, 1), dimsI) + pbLoad(coord - vec2<i32>(0, 1), dimsI));
+      f = mix(f, around, vec4<f32>(0.06, 0.12, 0.12, 0.03));
+    }
   }
   let a1 = p * 15.0 + vec2<f32>(-t * 0.6, t * 0.35);
   let a2 = p.yx * 31.0 + vec2<f32>(t * 0.9, -t * 0.5);
@@ -556,17 +569,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (coord.y == 0) {
     stored = vec4<f32>(0.0);
     if (coord.x == 0) {
-      stored = vec4<f32>(fract(t), PB_MAGIC, ptr);
+      stored = vec4<f32>(clock, PB_MAGIC, ptr);
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, held);
     } else if (coord.x == 2) {
       let hi = floor(run * 4.0) / 4.0;
       stored = vec4<f32>(hi, run - hi, wind, 0.0);
-    } else if (coord.x < 3 + PB_BOUGHS) {
-      // One bough: a damped spring pushed by wind, hand and gusts.
-      let i = coord.x - 3;
+    } else if (coord.x < 3 + 2 * PB_BOUGHS) {
+      // One bough: a damped spring pushed by wind, hand and gusts. Its second texel does the
+      // same sum and keeps the rest of the load: snow settles by less than half precision
+      // can hold in one frame, and without the rest a bared bough never fills up again.
+      let i = (coord.x - 3) % PB_BOUGHS;
       let b = pbBough(i);
-      let raw = textureLoad(dataTextureC, coord, 0);
+      let raw = textureLoad(dataTextureC, vec2<i32>(3 + i, 0), 0);
+      let rest = select(0.0, clamp(textureLoad(dataTextureC, vec2<i32>(3 + PB_BOUGHS + i, 0), 0).x, -0.001, 0.001), live);
       var st = select(vec4<f32>(0.0, 0.0, 0.80, 0.0), clamp(raw, vec4<f32>(-0.4, -4.0, 0.0, 0.0), vec4<f32>(0.4, 4.0, 1.0, 1.0)), live);
       let l = b.len * pbFit(aspect);
       let q = pbInto(ptr, b, st.x, aspect);
@@ -593,8 +609,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let bend = clamp(st.x + vel * dt, -0.30, 0.30);
       let jolt = clamp(touch * (min(speed * 1.1, 1.0) + held * 0.85) + hit * 0.55, 0.0, 1.0);
       let shake = clamp(max(st.w * exp(-dt * 2.6), jolt), 0.0, 1.0);
-      let load1 = clamp(st.z + (1.0 - st.z) * dt * 0.050 * mix(0.35, 1.5, fall) - st.z * shake * dt * 0.75, 0.0, 1.0);
-      stored = vec4<f32>(bend, vel, load1, shake);
+      let load1 = clamp(st.z + rest + (1.0 - st.z) * dt * 0.050 * mix(0.35, 1.5, fall) - st.z * shake * dt * 0.75, 0.0, 1.0);
+      let kept = pbKept(vec2<f32>(load1, 0.0)).x;
+      stored = select(vec4<f32>(load1 - kept, 0.0, 0.0, 0.0), vec4<f32>(bend, vel, kept, shake), coord.x < 3 + PB_BOUGHS);
     }
   }
   textureStore(dataTextureA, coord, stored);

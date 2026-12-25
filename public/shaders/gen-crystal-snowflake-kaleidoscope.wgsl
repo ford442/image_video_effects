@@ -14,12 +14,16 @@
 //  A packing: raw (afterglow r, g, b 0..4, ice cover 0..1) from row 1 up. Row 0 = state:
 //         0 = (fract time, magic, pointer x, pointer y in screen heights, y up),
 //         1 = (eased bass, mids, treble, picture seen 0..1), 2 = (chamber turn hi,
-//         turn lo, spin in turns / s, held), 3 = (focus x, focus y, 0, 0).
+//         turn lo, spin in turns / s, held), 3 = (focus x, focus y, a picture was ever
+//         seen, 0), 4 = (whole seconds mod 1024, search step 0..63, 0, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the chamber looks at that picture. With none (or a black
 //  one) it looks at the lights of a tree, out of focus, over midnight blue.
-//  All drawing is done in screen space, y up, x in screen heights. Storage row 0
-//  is the screen bottom with no source and the top with one.
+//  All drawing is done in screen space, y up, x in screen heights. Storage row 0 is
+//  the screen bottom in Generative input and the top with a picture. The uniforms do
+//  not say which it is, but only a picture is ever bright: once one has been seen the
+//  view stays that way up, also while the picture is black. A picture that has been
+//  black from the start cannot be told from Generative input.
 
 #include "_prelude.wgsl"
 #include "_gen_pointer.wgsl"
@@ -28,6 +32,13 @@ const CK_TAU: f32 = 6.28318530718;
 const CK_MAGIC: f32 = 0.4453125;
 const CK_N30: vec2<f32> = vec2<f32>(-0.5, 0.86602540378);   // normal of the mirror at 30 degrees
 const CK_CLICKS: u32 = 4u;
+
+// v with the ten mantissa bits that rgba16float feedback keeps. The clock and the pointer are rounded before they are used as
+// well as stored, so a repeated frame time is no time at all and a still pointer is still.
+fn ckKept(v: vec2<f32>) -> vec2<f32> {
+  let r = bitcast<vec2<f32>>((bitcast<vec2<u32>>(v) + vec2<u32>(0x1000u)) & vec2<u32>(0xffffe000u));
+  return select(vec2<f32>(0.0), r, abs(v) >= vec2<f32>(6.2e-5));
+}
 
 fn ckAces(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
@@ -195,6 +206,15 @@ fn ckTree(c: vec2<f32>, t: f32, flick: f32) -> vec3<f32> {
   return col;
 }
 
+// Is anything in the source bright? n x n samples, moved by shift (0..1 of a step).
+fn ckLit(n: i32, shift: vec2<f32>) -> bool {
+  for (var i = 0; i < n * n; i++) {
+    let uv = (vec2<f32>(f32(i % n), f32(i / n)) + shift) / f32(n);
+    if (dot(textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb, vec3<f32>(1.0)) > 0.02) { return true; }
+  }
+  return false;
+}
+
 struct Eye {
   aspect: f32,
   t: f32,
@@ -241,27 +261,39 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── State.
   let s0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
   let live = abs(s0.y - CK_MAGIC) < 0.01;
-  let dt = select(0.0, min(fract(fract(t) - s0.x + 1.0), 0.1), live);
+  let s4 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(4, 0), 0), vec4<f32>(0.0), vec4<f32>(1024.0)), live);
+  // Time since the last frame, right for long frames too; motion takes at most 0.1 s of it.
+  let clock = ckKept(vec2<f32>(fract(t), 0.0)).x;
+  let secs = floor(t) - 1024.0 * floor(t / 1024.0);
+  let since = clock - s0.x + secs - s4.x;
+  let gap = select(0.0, select(since, since + 1024.0, since < 0.0), live);
+  let dt = min(gap, 0.1);
   let s1 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(1, 0), 0), vec4<f32>(0.0), vec4<f32>(2.0)), live);
   let s2 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(2, 0), 0), vec4<f32>(-2.0), vec4<f32>(2.0)), live);
-  let s3 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(3, 0), 0), vec4<f32>(-1.0), vec4<f32>(1.0)), live);
+  let s3 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(3, 0), 0), vec4<f32>(-8.0), vec4<f32>(8.0)), live);
   let env = s1.xyz + (bands - s1.xyz) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(3.0, 3.5, 6.0), vec3<f32>(12.0, 12.0, 26.0), bands > s1.xyz)));
   let held = clamp(s2.w + (select(0.0, 1.0, down) - s2.w) * (1.0 - exp(-dt * 7.0)), 0.0, 1.0);
 
-  // Is a picture bound? The generator stage clears the source to black. A dark
-  // moment in a video must not drop to the tree lights, so the answer lingers.
-  var probe = 0.0;
-  for (var i = 0; i < 16; i++) {
-    let o = vec2<f32>(f32(i % 4) + 0.5, f32(i / 4) + 0.5) * 0.25;
-    probe = max(probe, dot(textureSampleLevel(readTexture, u_sampler, o, 0.0).rgb, vec3<f32>(1.0)));
+  // Is a picture bound? The generator stage clears the source to black, so look for light.
+  // The first frame has a coarse look at every pixel. After that one state texel searches for
+  // all of them, on a grid that takes 64 different places in turn, so that a small mark on
+  // black is found as well. A dark moment in a video must not drop to the tree lights, so
+  // the answer lingers for 2.5 s.
+  var seen = min(s1.w, 1.0);
+  if (!live) {
+    seen = select(0.0, 1.0, ckLit(9, vec2<f32>(0.5)));
+  } else if (coord.x == 1 && coord.y == 0) {
+    let place = (i32(s4.y) * 37) % 64;
+    let lit = ckLit(32, (vec2<f32>(f32(place % 8), f32(place / 8)) + 0.5) / 8.0);
+    seen = select(max(seen - gap * 0.4, 0.0), 1.0, lit);
   }
-  let seen = select(max(s1.w - dt * 0.4, 0.0), 1.0, probe > 0.02);
   let hasSource = seen > 0.0;
-  let p = vec2<f32>(suv.x * aspect, select(suv.y, 1.0 - suv.y, hasSource));
+  let upright = hasSource || s3.z > 0.5;
+  let p = vec2<f32>(suv.x * aspect, select(suv.y, 1.0 - suv.y, upright));
 
   // genPointerUv() is the pointer with y up, which is this shader's drawing space in both modes.
   let mid = vec2<f32>(0.5 * aspect, 0.5);
-  let ptr = clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(aspect, 1.0);
+  let ptr = ckKept(clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(aspect, 1.0));
   let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(-1.0), vec2<f32>(8.0)), live);
   var ptrV = (ptr - ptrWas) / max(dt, 0.004);
   ptrV *= min(1.0, 3.0 / max(length(ptrV), 1e-4));
@@ -437,14 +469,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (coord.y == 0) {
     stored = vec4<f32>(0.0);
     if (coord.x == 0) {
-      stored = vec4<f32>(fract(t), CK_MAGIC, ptr);
+      stored = vec4<f32>(clock, CK_MAGIC, ptr);
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, seen);
     } else if (coord.x == 2) {
       let hi = floor(turn * 64.0) / 64.0;
       stored = vec4<f32>(hi, turn - hi, spin, held);
     } else if (coord.x == 3) {
-      stored = vec4<f32>(focus, 0.0, 0.0);
+      stored = vec4<f32>(focus, select(0.0, 1.0, upright), 0.0);
+    } else if (coord.x == 4) {
+      stored = vec4<f32>(secs, (s4.y + 1.0) % 64.0, 0.0, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

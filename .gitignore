@@ -10,8 +10,6 @@ venv/
 .venv/
 emsdk
 
-public/shader-lists/
-
 # clangd index (machine-absolute paths) — `npm run wasm:compdb`
 # (`wasm:compile-commands` is the same command)
 /compile_commands.json
