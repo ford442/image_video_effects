@@ -65,3 +65,12 @@ No §12.2 formula is claimed; the ideas come from the subjects.
 ## Not done
 - Real-GPU visual QA at full size and frame rate: external.
 - Thumbnails: deferred since #1933; marked stale by `upgrades:record`.
+
+## Pointer orientation probe
+astrolabe and sleigh bells: pointer and ripple correct. peppermint: pointer correct, ripple no local
+response (HEAD's pulse runs along the ribbons). icicles: inconclusive (the whole organ reacts); there
+the bow line and the rose window were checked against the pointer and click position in the renders.
+
+## Gates
+naga-wasm 4/4, `npm run verify:shaders` 11/11, dead sliders 0, extraBuffer pass (no writes), Vitest
+248 files / 2368 tests, `npm run build`. Generated and report files restored.
