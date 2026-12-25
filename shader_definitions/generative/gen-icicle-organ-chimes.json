@@ -1,0 +1,39 @@
+{
+  "id": "gen-icicle-organ-chimes",
+  "name": "Icicle Organ Chimes",
+  "url": "shaders/gen-icicle-organ-chimes.wgsl",
+  "description": "Christmas generative. Fifteen icicles hang from a gilded, snow-covered wind-chest like the pipes of an organ, long and deep in the centre, short and high at the sides. Each one rings on its own: a strike runs from root to tip as a bright front, the spectrum inside the ice gathers at the pipe's own antinodes, sparks fly off the melting tip, and the frosted pane behind shakes and keeps the pattern as crystals. Sweep the pointer to pluck each icicle as you cross it; hold to keep one singing. A click strikes a full-organ chime that spreads from the click. Dispersion sets the spectrum in the ice, Resonance how long the pipes ring and how hard they shake the pane, Melt Sparks the number of motes, Frost the cloudy cores, rime and pane crystals. Bass, mids and treble drive the long, middle and short pipes, and each pipe follows its own FFT bin, so chords ripple across the organ.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "icicle",
+    "ice",
+    "organ",
+    "chimes",
+    "dispersion",
+    "spectrum",
+    "frost",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "dispersion", "name": "Dispersion", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "resonance", "name": "Resonance", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "meltSparks", "name": "Melt Sparks", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "frost", "name": "Frost", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "gen-north-star-astrolabe",
+  "name": "North Star Astrolabe",
+  "url": "shaders/gen-north-star-astrolabe.wgsl",
+  "description": "Christmas generative. An engraved brass and frost-glass astrolabe hangs in a midnight-blue winter sky with the North Star burning at its pivot. Two solid degree rings tumble around it on their gimbals, the pierced brass star map turns over a glass plate engraved with the altitude and azimuth circles of a 47 degree sky, and long shafts of starlight stream out between the moving brass. The pointer tips the gimbal and aims the beam and the rule; hold for a tighter, brighter beam. A click pulls every ring into one plane and fires the solstice flash as they meet. Starlight sets the length and strength of the rays, beam and flare arcs, Cadence how fast the rings turn, Frost Glass the frosting of the plate and the rime on the brass, Gimbal Tilt how far the pointer tips it. Bass and mids drive the ring cadence, treble shimmers the rays.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "astrolabe",
+    "north-star",
+    "brass",
+    "glass",
+    "starlight",
+    "god-rays",
+    "lens-flare",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "starlight", "name": "Starlight", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "cadence", "name": "Cadence", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "frostGlass", "name": "Frost Glass", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "gimbalTilt", "name": "Gimbal Tilt", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

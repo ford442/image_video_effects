@@ -1,0 +1,38 @@
+{
+  "id": "gen-peppermint-glass-ribbon",
+  "name": "Peppermint Glass Ribbon",
+  "url": "shaders/gen-peppermint-glass-ribbon.wgsl",
+  "description": "Christmas generative. Three twisted ribbons of blown candy-cane glass flow through a curl-warped winter evening. Ruby, emerald-mint and milk-white enamel swirl inside the glass under a clear skin, light that crosses the thin edges comes out saturated, and studio soft boxes lay crisp speculars on the surface. The pointer draws the nearest ribbon toward it and twists it; hold to pull harder and wind it up like taffy. A click sends a glossy pulse along the candy spiral in both directions. Twist sets how tightly the ribbons and stripes are wound, Undulation the size of the waves and the warp, Gloss the reflections and glints, Enamel the milk-white opacity against clear coloured glass. Bass deepens the undulation, mids light the glass from inside, treble fires the glints.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "peppermint",
+    "candy-cane",
+    "glass",
+    "ribbon",
+    "raymarched",
+    "subsurface",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "twist", "name": "Twist", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "undulation", "name": "Undulation", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "gloss", "name": "Gloss", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "enamel", "name": "Enamel", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
