@@ -183,6 +183,19 @@
       }
     },
     {
+      "id": "gen-icicle-organ-chimes",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T06:14:12.063Z"
+      }
+    },
+    {
       "id": "gen-jfa-burn-front",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -258,6 +271,19 @@
       }
     },
     {
+      "id": "gen-north-star-astrolabe",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T06:14:11.622Z"
+      }
+    },
+    {
       "id": "gen-oil-slick-lake-dancers",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -273,6 +299,19 @@
       "renewals": 1,
       "renewed_at": "2026-09-26",
       "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
+    },
+    {
+      "id": "gen-peppermint-glass-ribbon",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T06:14:12.420Z"
+      }
     },
     {
       "id": "gen-prismatic-aether-loom",
@@ -386,6 +425,19 @@
       "expires": "2027-01-12",
       "reason": "other",
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
+    },
+    {
+      "id": "gen-sleigh-bell-resonance",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-25",
+      "expires": "2027-01-24",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-25T06:14:12.911Z"
+      }
     },
     {
       "id": "gen-snowglobe-refraction",
