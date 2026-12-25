@@ -1,0 +1,38 @@
+{
+  "id": "gen-mistletoe-dew-prism",
+  "name": "Mistletoe Dew Prism",
+  "url": "shaders/gen-mistletoe-dew-prism.wgsl",
+  "description": "Christmas generative. A forked mistletoe bough hangs between warm candlelight and a cold starry night, with pearly translucent berries, frosted sage leaves and a dewdrop at every tip. Each drop is a small lens that shows the candles and the stars upside down, every colour bent by its own amount, and throws two prism fans, a warm one away from the candles and a cold one away from the stars, which paint the leaves and berries they cross and fade with a short afterglow. The pointer swings the bough, which rocks like a pendulum with its tips lagging, and stirs the glints of the dew nearby; hold to lean on it harder. A click shakes loose a cascade of glittering droplets that trail rainbow threads, and the bare tips slowly bead up again. Dewdrops sets the size and number of drops, Prism how far they split the light, Frost the rime on the leaves and in the air, Candle Warmth the balance of candle and starlight. Treble shimmers across the prism fans, bass stirs the bough and the candles, mids warm the pearls.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "mistletoe",
+    "dew",
+    "prism",
+    "caustics",
+    "dispersion",
+    "candlelight",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "dewdrops", "name": "Dewdrops", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "prism", "name": "Prism", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "frost", "name": "Frost", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "candleWarmth", "name": "Candle Warmth", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

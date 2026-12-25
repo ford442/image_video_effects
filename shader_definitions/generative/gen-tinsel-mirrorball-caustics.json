@@ -1,0 +1,36 @@
+{
+  "id": "gen-tinsel-mirrorball-caustics",
+  "name": "Tinsel Mirrorball Caustics",
+  "url": "shaders/gen-tinsel-mirrorball-caustics.wgsl",
+  "description": "Christmas hybrid. A faceted silver and gold mirrorball with a tinsel fringe turns overhead and sweeps crisp tiles of light across the picture. Every tile is traced back to the one mirror that throws it, so the tiles, the beams in the dusty air and the facets turn together; tile edges split from red to blue, tinsel wound between the mirrors throws hair-thin rainbow streaks, and each tile leaves a short specular trail. The facets mirror the picture itself. With no picture bound, the ball lights a midnight-velvet holiday parlour with warm fairy-light bokeh, a softly lit tree and a polished floor. The pointer leans the spin axis and tilts the sweep; hold to add a rosy torch beam from the pointer; click for a disco-star flash with a ring of flying mirrors. Spin sets the turning speed, Mirror Tiles how finely the ball is cut, Tinsel the rainbow streaks and the fringe, Light Trails how long the light lingers. Bass kicks the motor into bursts of rotation, treble makes the tiles shimmer, mids lift the fairy lights.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "tinsel",
+    "mirrorball",
+    "disco",
+    "caustics",
+    "hybrid",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "spin", "name": "Spin", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "mirrorTiles", "name": "Mirror Tiles", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "tinsel", "name": "Tinsel", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "lightTrails", "name": "Light Trails", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "gen-holly-berry-lacquer-wreath",
+  "name": "Holly Berry Lacquer Wreath",
+  "url": "shaders/gen-holly-berry-lacquer-wreath.wgsl",
+  "description": "Christmas generative. A wreath of spined holly leaves under deep enamel gloss, hung with translucent ruby berries, in front of a snowy blue dusk. The leaves have a real blistered surface, with a midrib valley, veins and edges that curl from spine to spine, so the lamp breaks into sliding highlights. The berries let the light in and glow from the far side, and carry freezing dew that focuses a ruby spot behind each bead. Frost furs the rims, and snow falls in several depths that shift with the pointer. The pointer tilts the warm key light over the leaves; hold to bring the lamp close and melt the frost to wet gloss. A click sends out a wave of frost and dew sparkle that lights the berries as it passes and then slowly thaws. Leaf Gloss sets the lacquer, Berry Glow the light inside the berries, Frost Rim the rime, Snowfall the snow. Bass pulses the ruby warmth, treble fires the glints, mids lift the far lamps.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "holly",
+    "wreath",
+    "berries",
+    "frost",
+    "snow",
+    "lacquer",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "leafGloss", "name": "Leaf Gloss", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "berryGlow", "name": "Berry Glow", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "frostRim", "name": "Frost Rim", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "snowfall", "name": "Snowfall", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
