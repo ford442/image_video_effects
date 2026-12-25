@@ -1,0 +1,41 @@
+{
+  "id": "gen-crystal-snowflake-kaleidoscope",
+  "name": "Crystal Snowflake Kaleidoscope",
+  "url": "shaders/gen-crystal-snowflake-kaleidoscope.wgsl",
+  "description": "Christmas hybrid. Your image or video seen down a hexagonal mirror tube full of ice. Two dendritic snowflakes keep recrystallising in front of it, their ridges bending the picture, while flat prism facets below them shift it piece by piece and split white light at their edges. Rime stands in needles on the mirror seams, and each further reflection is dimmer and bluer, as in real mirrors. Stroke round the middle to turn the chamber like a hand on the tube; the point of symmetry leans toward the pointer, further while you hold. Click to open a faceted refraction bloom that the mirrors repeat in every cell. Bass, mids and treble run up the crystal arms as the first, second and third harmonic of one pulse, and treble sets off the ice glints. Crystal Scale sets the size of the mirror cell, Refraction how strongly ice and facets bend the view, Dispersion how far the colours part, Frost Rim how deep the rime grows. With no picture bound, the tube looks at the lights of a tree, warm and out of focus, over midnight blue.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "kaleidoscope",
+    "snowflake",
+    "ice",
+    "crystal",
+    "refraction",
+    "dispersion",
+    "mirror",
+    "bokeh",
+    "hybrid",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "crystalScale", "name": "Crystal Scale", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "refraction", "name": "Refraction", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "dispersion", "name": "Dispersion", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "frostRim", "name": "Frost Rim", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
