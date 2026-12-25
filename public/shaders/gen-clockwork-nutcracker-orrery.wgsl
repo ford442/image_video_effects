@@ -4,6 +4,15 @@
 //  Features: raymarched, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-24
+//  Ideas (2026-12-24): ruby bearings (the hubs light as faceted jewels: the
+//         view ray refracts in, bounces off the facets and glints on its way
+//         out, over ruby's red fluorescence; mids, wind, chime); engraved
+//         vernier rings on the drive gear's rim that gild where the turning
+//         and the fixed scale coincide (treble, wind); a mainspring coiled
+//         by the held pointer that unwinds into the flywheel on release; a
+//         chime cascade (a click's chime runs round the drive gear's teeth,
+//         over the mesh to the pinion, then to the escapement wheel)
 //  Ideas: meshed gear train (a crimson-enamel drive gear with brass spokes turns a
 //         brass pinion, which drives a glowing starlight escapement wheel; every
 //         ratio follows the tooth counts so the teeth really mesh); escapement
@@ -15,7 +24,8 @@
 //         flywheel kept in A texel (0,0) and spins down by friction); starlight
 //         chime (a click sends a pulse of starlight across the rings); brass dust
 //         (tiny glints drift in the lamp beam, with a short trail kept in A).
-//  A packing: texel (0,0) = (drive angle, angular velocity, previous bass, tick phase);
+//  A packing: texel (0,0) = (drive angle, angular velocity, previous bass,
+//             signed mainspring wind -1..1);
 //             elsewhere rgb = brass-dust glint trail, a = coverage.
 // ═══════════════════════════════════════════════════════════════════
 //
@@ -152,6 +162,45 @@ fn orrWalnut(uv: vec2<f32>, t: f32) -> vec3<f32> {
   return base * (0.35 + 0.9 * pool);
 }
 
+// Ruby bearing at a hub: q = offset from the pivot in units of the jewel's
+// radius, rd = view ray, spin = the jewel's turn with its gear. Returns the
+// light it sends back. The dome refracts the ray in (n = 1.77), it bounces
+// off one of eight pavilion facets, and glints where it leaves for the lamp.
+fn orrRuby(q: vec2<f32>, rd: vec3<f32>, spin: f32, lamp: vec3<f32>) -> vec3<f32> {
+  let r2 = min(dot(q, q), 1.0);
+  let dome = normalize(vec3<f32>(q * 0.75, sqrt(max(1.0 - 0.5625 * r2, 0.05))));
+  let into = refract(rd, dome, 1.0 / 1.77);
+  // Where the refracted ray meets the pavilion, and which facet it finds.
+  let hit = q + into.xy / max(-into.z, 0.2) * (0.9 - 0.5 * r2);
+  let pav = orrRot(-spin) * hit;
+  let sector = ORR_PI / 4.0;
+  let fa = (floor(atan2(pav.y, pav.x) / sector) + 0.5) * sector;
+  let girdle = step(0.62, length(pav));
+  let tiltA = mix(0.62, 0.95, girdle);
+  let fdir = orrRot(spin) * vec2<f32>(cos(fa + girdle * sector * 0.5), sin(fa + girdle * sector * 0.5));
+  let facet = normalize(vec3<f32>(-fdir * sin(tiltA), cos(tiltA)));
+  let back = reflect(into, facet);
+  let out = normalize(back + dome * 0.35);
+  let glint = pow(max(dot(out, lamp), 0.0), 14.0);
+  let table = pow(max(dot(reflect(rd, dome), lamp), 0.0), 90.0);
+  // Ruby glows deep red (694 nm) under the lamp whatever the facets do.
+  let deep = vec3<f32>(0.5, 0.012, 0.035) * (0.35 + 0.65 * (1.0 - r2));
+  let edge = abs(fract(atan2(pav.y, pav.x) / sector) - 0.5);
+  let seam = smoothstep(0.42, 0.5, edge) * 0.25;
+  return deep + vec3<f32>(1.0, 0.1, 0.12) * (glint * 2.2 + seam) + ORR_LAMP * table * 1.6;
+}
+
+// Engraved scale line at angle a for n divisions; every m-th line is long.
+// rr = position across the band 0..1, px = pixel size in the same units as arc.
+fn orrTick(a: f32, n: f32, m: f32, rr: f32, arc: f32, px: f32) -> f32 {
+  let x = a * n / (2.0 * ORR_PI);
+  let i = floor(x + 0.5);
+  let d = abs(x - i) * arc * 2.0 * ORR_PI / n;
+  let long = step(abs(fract(i / m + 0.5 / m) * m - 0.5), 0.25);
+  let reach = mix(0.55, 1.0, long);
+  return (1.0 - smoothstep(0.0011, 0.0011 + px, d)) * step(0.0, rr) * step(rr, reach);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -180,6 +229,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   omega = mix(omega, baseOmega, 0.02);                               // friction toward base
   omega += transient * mix(0.2, 1.4, snap);                          // audio impulse
   omega += select(0.0, (mouse.x - 0.5) * 0.12, down);                // pointer torque
+  // ── Idea 3: mainspring. Holding coils it (toward the side the pointer is
+  // on); let go, it unwinds and pays its energy into the flywheel.
+  var wind = clamp(st.w, -1.0, 1.0);
+  if (down) {
+    wind = mix(wind, clamp((mouse.x - 0.5) * 6.0, -1.0, 1.0), 0.018);
+  } else {
+    let paid = wind * 0.045;
+    wind = select(wind - paid, 0.0, abs(wind) < 0.004);
+    omega += paid * 2.6;
+  }
+  let windAmt = abs(wind);
   omega = clamp(omega, -4.0, 4.0);
   let angle = st.x + omega / 60.0;
   // Escapement: the starlight wheel advances in ticks paced by the train.
@@ -268,15 +328,129 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       metal = 0.1;
       emis = alb * 0.15 * (1.0 + mids);
     }
+    // ── Idea 4: chime cascade. The newest chimes run down the train: round
+    // the drive gear's teeth from the far side to the mesh, over to the
+    // pinion, on to the escapement wheel.
+    let rel0 = p.xy - G0;
+    let rel1 = p.xy - orrG1();
+    let rel2 = p.xy - orrG2();
+    let onGear = mat < 3.5 && abs(p.z) < 0.13;
+    var ringing = vec3<f32>(0.0);
+    var hubRing = vec3<f32>(0.0);
+    if (onGear && n > 0u) {
+      for (var k = 0u; k < min(n, 3u); k++) {
+        let age = t - u.ripples[n - 1u - k].z;
+        if (u.ripples[n - 1u - k].z <= 0.0 || age < 0.0 || age > 3.0) {
+          continue;
+        }
+        let fade = exp(-age * 0.45) * (1.0 - smoothstep(2.5, 3.0, age));
+        hubRing += vec3<f32>(exp(-age * 5.0), exp(-abs(age - 1.35) * 5.0), exp(-abs(age - 1.95) * 5.0)) * 0.9;
+        // Angle left to run to the mesh (gears 0 and 1), or run from it (2).
+        if (mat > 1.5 && mat < 2.5) {
+          let left = acos(clamp(dot(normalize(rel0 + vec2<f32>(1e-5, 0.0)), vec2<f32>(cos(0.5), sin(0.5))), -1.0, 1.0));
+          let x = (left - (ORR_PI - age * 3.1)) / 0.2;
+          ringing.x += exp(-x * x) * smoothstep(0.7, 0.98, length(rel0) / R0) * fade;
+        } else if (mat < 1.5 && length(rel1) < R1 * 1.2) {
+          let went = acos(clamp(dot(normalize(rel1 + vec2<f32>(1e-5, 0.0)), -vec2<f32>(cos(0.5), sin(0.5))), -1.0, 1.0));
+          let x = (went - (age - 1.0) * 4.6) / 0.35;
+          ringing.y += exp(-x * x) * smoothstep(0.68, 0.98, length(rel1) / R1) * fade;
+        } else if (mat > 2.5 && length(rel2) < R2 * 1.2) {
+          let went = acos(clamp(dot(normalize(rel2 + vec2<f32>(1e-5, 0.0)), -vec2<f32>(cos(1.9), sin(1.9))), -1.0, 1.0));
+          let x = (went - (age - 1.65) * 4.6) / 0.35;
+          ringing.z += exp(-x * x) * smoothstep(0.68, 0.98, length(rel2) / R2) * fade;
+        }
+      }
+      emis += mix(ORR_STAR, ORR_LAMP, 0.35) * ringing.x * 2.6 + ORR_STAR * (ringing.y * 2.2 + ringing.z * 2.6);
+    }
+
+    // ── Idea 2: engraved vernier rings on the drive gear's rim: 72 lines
+    // turn with it past 73 fixed ones, and gild where the two coincide.
+    let engrave = clamp(1.2 * treble + 0.9 * windAmt, 0.0, 1.0);
+    var gild = vec3<f32>(0.0);
+    if (engrave > 0.0 && mat > 1.5 && mat < 2.5 && nrm.z > 0.7) {
+      let rr = length(rel0);
+      let ang = atan2(rel0.y, rel0.x);
+      let px = tm / (1.7 * dimsF.y);
+      let outer = orrTick(ang - s.a0, 72.0, 6.0, (rr - 0.411) / 0.034, rr, px);
+      let innerT = orrTick(ang, 73.0, 1000.0, (0.405 - rr) / 0.022, rr, px);
+      let grooves = 1.0 - smoothstep(0.0009, 0.0009 + px, min(abs(rr - 0.408), min(abs(rr - 0.449), abs(rr - 0.378))));
+      // Phase between the scales: 0 where a turning line meets a fixed one.
+      let slip = ((ang - s.a0) * 72.0 - ang * 73.0) / (2.0 * ORR_PI);
+      let meet = pow(0.5 + 0.5 * cos(2.0 * ORR_PI * slip), 24.0);
+      let cut = clamp(outer + innerT + 0.7 * grooves, 0.0, 1.0) * engrave;
+      let sweep = pow(0.5 + 0.5 * cos(ang - t * 0.7), 6.0);
+      alb = mix(alb, ORR_BRASS * 0.75, cut * 0.85);
+      metal = mix(metal, 0.8, cut);
+      gild = ORR_LAMP * cut * (0.22 + 0.5 * sweep + 2.4 * meet) * mix(0.6, 1.5, glow);
+    }
+
     let spec = pow(max(dot(nrm, hv), 0.0), shin) * mix(1.0, 3.0, glow);
     let diffuse = alb * (0.08 + dif * 0.9) * (1.0 - metal * 0.6);
     let specCol = mix(vec3<f32>(1.0), alb, metal) * ORR_LAMP;
     col = diffuse + specCol * spec + env * mix(alb, vec3<f32>(1.0), fres) * (metal * 0.6 + fres) + emis
         + ORR_STAR * pulse * 2.5;
+    if (engrave > 0.0) {
+      col += gild;
+    }
+    // ── Idea 1: ruby bearings at the three pivots.
+    if (onGear) {
+      let jewel = clamp(vec3<f32>(1.1 * mids + windAmt) + hubRing, vec3<f32>(0.0), vec3<f32>(1.0));
+      let q0 = rel0 / 0.052;
+      let q1 = rel1 / 0.032;
+      let q2 = rel2 / 0.036;
+      var q = q0;
+      var lit = jewel.x;
+      var spin = s.a0;
+      if (dot(q1, q1) < 1.7) {
+        q = q1;
+        lit = jewel.y;
+        spin = s.a1;
+      } else if (dot(q2, q2) < 1.7) {
+        q = q2;
+        lit = jewel.z;
+        spin = s.a2;
+      }
+      let rq = length(q);
+      if (lit > 0.0 && rq < 1.3) {
+        let e = 1.5 * tm / (1.7 * dimsF.y) / 0.036;
+        // A gold chaton holds the stone.
+        let setM = (1.0 - smoothstep(1.2 - e, 1.2 + e, rq)) * lit;
+        let bevel = clamp(1.0 - abs(rq - 1.09) / 0.12, 0.0, 1.0);
+        let gold = ORR_BRASS * (0.25 + 0.9 * bevel) * (0.6 + 0.6 * dot(q / max(rq, 1e-3), normalize(lampDir.xy)));
+        let stone = 1.0 - smoothstep(0.98 - e, 0.98 + e, rq);
+        col = mix(col, mix(gold, orrRuby(q, rd, spin, lampDir) * (0.8 + 0.5 * glow), stone), setM);
+      }
+    }
     // Soft fog with distance into the void.
     col = mix(col, orrWalnut(uv, t), smoothstep(2.0, 4.5, tm));
     coverage = 1.0;
     depth = clamp(1.0 - (tm - 1.2) / 2.5, 0.0, 1.0);
+  }
+
+  // The mainspring lies in the drive gear's open middle, behind the spokes:
+  // wound, its coils draw in tight round the arbor; slack, they spread.
+  if (windAmt > 0.0) {
+    let tp = (-0.045 - ro.z) / min(rd.z, -1e-3);
+    let sp = (ro + rd * tp).xy - G0;
+    let rr = length(sp);
+    if ((mat < 0.0 || tm > tp) && rr < R0 * 0.72) {
+      let hand = select(-1.0, 1.0, wind > 0.0);
+      let ang = (atan2(sp.y, sp.x) - s.a0 * 0.35) * hand / (2.0 * ORR_PI);
+      let outerR = mix(0.33, 0.24, windAmt);
+      let pitch = mix(0.052, 0.026, windAmt);
+      let x = (rr - 0.055) / pitch - ang;
+      let px = tp / (1.7 * dimsF.y);
+      let d = abs(fract(x) - 0.5) * pitch;
+      let halfW = mix(0.007, 0.0062, windAmt);
+      let coil = (1.0 - smoothstep(halfW, halfW + 1.5 * px, d)) * smoothstep(0.05, 0.06, rr) * (1.0 - smoothstep(outerR, outerR + 0.01, rr));
+      let bead = sqrt(max(1.0 - (d / halfW) * (d / halfW), 0.0));
+      let sheen = pow(abs(dot(sp / max(rr, 1e-3), normalize(vec2<f32>(-0.6, 0.7)))), 8.0);
+      let steel = vec3<f32>(0.3, 0.36, 0.46) * (0.25 + 0.5 * bead) + mix(ORR_LAMP, ORR_STAR, 0.4) * sheen * bead * mix(0.7, 1.8, glow);
+      let show = coil * smoothstep(0.0, 0.25, windAmt);
+      col = mix(col, steel, show);
+      coverage = max(coverage, show);
+      depth = mix(depth, clamp(1.0 - (tp - 1.2) / 2.5, 0.0, 1.0), show);
+    }
   }
 
   // ── Brass dust glints in the lamp beam (feedback trail in A).
@@ -297,7 +471,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
   var stored = vec4<f32>(trail, alpha);
   if (coord.x == 0 && coord.y == 0) {
-    stored = vec4<f32>(angle % (2.0 * ORR_PI * 11.0 * 13.0), omega, bass, tickFrac);
+    stored = vec4<f32>(angle % (2.0 * ORR_PI * 11.0 * 13.0), omega, bass, wind);
   }
   textureStore(dataTextureA, coord, stored);
 }

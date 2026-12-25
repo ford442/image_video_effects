@@ -2,7 +2,7 @@
   "id": "gen-clockwork-nutcracker-orrery",
   "name": "Clockwork Nutcracker Orrery",
   "url": "shaders/gen-clockwork-nutcracker-orrery.wgsl",
-  "description": "A raymarched Christmas clockwork over a dark walnut workshop: a crimson-enamel drive gear meshes with a brass pinion that drives a glowing starlight escapement wheel, while red, green and gold glass-ornament planets orbit on tilted brass orrery rings. The escapement ticks with the gear train and bass transients kick impulses through it; warm golden specular highlights and tiny brass-dust glints drift in the lamp beam. Hold the pointer to apply torque to the drive gear's flywheel (left or right of centre spins it either way); click to chime a starlight pulse across the rings.",
+  "description": "A raymarched Christmas clockwork over a dark walnut workshop: a crimson-enamel drive gear meshes with a brass pinion that drives a glowing starlight escapement wheel, while red, green and gold glass-ornament planets orbit on tilted brass orrery rings. The escapement ticks with the gear train and bass transients kick impulses through it; warm golden specular highlights and tiny brass-dust glints drift in the lamp beam. Hold the pointer to apply torque to the drive gear's flywheel (left or right of centre spins it either way); click to chime a starlight pulse across the rings. Holding also coils a mainspring inside the drive gear, which unwinds into the flywheel on release. Mids light faceted ruby bearings at the gear hubs, treble engraves vernier rings on the drive gear's rim that gild where the turning and fixed scales meet, and a click's chime then runs down the gear train from tooth to tooth.",
   "category": "generative",
   "tags": [
     "christmas",

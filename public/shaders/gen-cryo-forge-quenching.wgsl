@@ -4,7 +4,15 @@
 //  Features: procedural, temporal, audio-reactive, mouse-driven, click-reactive, generated-depth
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-24
 //  By: Claude Opus 5.5 (Christmas + Weeks on Fire shader day, Dec 12 plan)
+//  Ideas (2026-12-24): a Leidenfrost vapour jacket (bass, tongs) that
+//         stands off the submerged metal while it is hot, sheds beads and
+//         slows the quench under it; iridescent oxide bands along the
+//         isotherms (mids, shock; thin-film phase, a growing oxide film);
+//         quench tongs that grip the held cap and dip the ornament by
+//         hand; a star of radial cracks from a click on the metal, lit by
+//         the hot core and flaring with bass
 //  Ideas: a persistent heat field (A → C) that rides the ornament as it
 //         moves and quenches from the waterline inward, so a visible
 //         quench front sweeps through the molten amber-gold metal;
@@ -16,7 +24,8 @@
 //  A packing: r = temperature 0..1.3 (metal, liquid and air share it),
 //             g = frost-crack strength 0..1 (metal only),
 //             b = steam density 0..2, a = 1;
-//             texel (0,0) = (last time, 0, 0, 1)
+//             texel (0,0) = (last time, tongs offset x, tongs offset y,
+//             1 + 0.4 x grip)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  A Christmas ornament is forged in the glow of a furnace, then
@@ -35,7 +44,9 @@
 //  Click: a thermal shock. A cyan shock ring runs out from the click,
 //  chills the metal it crosses, and cracks it along the network; on the
 //  bath it raises a ring wave. Hold the pointer: a cryo jet chills the
-//  metal under it, frosts it and blows off steam.
+//  metal under it, frosts it and blows off steam. Hold the ornament by its
+//  cap or the chain just above it instead: tongs close on it and the
+//  pointer dips, lifts and swings it; let go and it returns to its cycle.
 //  Audio: bass boils the bath (bubbles and steam), mids breathe the
 //  furnace, treble glitters the frost. All audio terms are bounded.
 //
@@ -139,6 +150,47 @@ fn cryOrnSdf(q: vec2<f32>) -> f32 {
   return min(sphere, cap);
 }
 
+fn crySeg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+  let ba = b - a;
+  let h = clamp(dot(p - a, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
+  return length(p - a - ba * h);
+}
+
+// Interference colour of an oxide film d nanometres thick (index 2.4) seen
+// at cosine c: the temper colours, carried on past their first order.
+fn cryOxide(d: f32, c: f32) -> vec3<f32> {
+  let inner = sqrt(max(1.0 - (1.0 - c * c) / 5.76, 0.0));
+  let ph = 4.0 * 3.14159265 * 2.4 * d * inner / vec3<f32>(650.0, 550.0, 450.0);
+  return 0.5 - 0.5 * cos(ph);
+}
+
+// A star of jagged radial cracks grown for `age` seconds from the origin of
+// v (ornament radii). x = main cracks, y = side branches.
+fn cryStar(v: vec2<f32>, seed: f32, age: f32, reachMul: f32, px: f32) -> vec2<f32> {
+  var best = vec2<f32>(0.0);
+  for (var i = 0; i < 9; i++) {
+    let fi = f32(i);
+    let h = cryHash2(vec2<f32>(fi * 1.7 + 0.3, seed));
+    let ang = (fi + 0.8 * (h.x - 0.5)) * 0.6981317 + seed;
+    let dir = vec2<f32>(cos(ang), sin(ang));
+    let s = dot(v, dir);
+    let grown = (0.45 + 0.85 * h.y) * reachMul * (1.0 - exp(-age * 9.0));
+    if (s < 0.0 || s > grown) {
+      continue;
+    }
+    let jag = 0.11 * (cryNoise(vec2<f32>(s * 8.0, fi * 7.3 + seed)) - 0.5) * min(s * 5.0, 1.0);
+    let lat = dot(v, vec2<f32>(-dir.y, dir.x)) + jag;
+    let w = 0.02 * (1.0 - s / max(grown, 1e-3)) + px;
+    best.x = max(best.x, 1.0 - smoothstep(0.4 * w, w, abs(lat)));
+    let side = select(-1.0, 1.0, h.x > 0.5);
+    let along = s - (0.2 + 0.25 * h.x) * reachMul;
+    if (along > 0.0 && along < 0.35) {
+      best.y = max(best.y, 1.0 - smoothstep(0.3 * px + 0.004, px + 0.012, abs(lat - side * along * 0.8)));
+    }
+  }
+  return best;
+}
+
 // Bath surface (screen y) at aspect-space x: ring waves from clicks.
 fn crySurface(x: f32, t: f32, asp: vec2<f32>) -> f32 {
   var y = CRY_SURF + 0.0025 * sin(x * 30.0 + t * 2.0);
@@ -173,15 +225,22 @@ fn cryPrev(a: vec2<f32>, c: CryCtx) -> vec4<f32> {
   let f = px - i;
   let hi = vec2<i32>(c.dims) - vec2<i32>(1);
   var q00 = clamp(vec2<i32>(i), vec2<i32>(0), hi);
-  let q11 = clamp(vec2<i32>(i) + vec2<i32>(1, 1), vec2<i32>(0), hi);
+  var q11 = clamp(vec2<i32>(i) + vec2<i32>(1, 1), vec2<i32>(0), hi);
   var q10 = vec2<i32>(q11.x, q00.y);
-  let q01 = vec2<i32>(q00.x, q11.y);
+  var q01 = vec2<i32>(q00.x, q11.y);
   // Texel (0,0) is the global state; stand its neighbour in for it.
   if (q00.x == 0 && q00.y == 0) {
     q00 = vec2<i32>(1, 0);
   }
   if (q10.x == 0 && q10.y == 0) {
     q10 = vec2<i32>(1, 0);
+  }
+  // Past the corner all four taps clamp onto it.
+  if (q01.x == 0 && q01.y == 0) {
+    q01 = vec2<i32>(1, 0);
+  }
+  if (q11.x == 0 && q11.y == 0) {
+    q11 = vec2<i32>(1, 0);
   }
   let v00 = textureLoad(dataTextureC, q00, 0);
   let v10 = textureLoad(dataTextureC, q10, 0);
@@ -249,15 +308,52 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let lastT = select(t - 1.0 / 60.0, st.x, inited);
   let dt = clamp(t - lastT, 0.0, 0.1);
 
-  let orn1 = cryOrn(t, aspect, cycAmt);
-  let orn0 = cryOrn(lastT, aspect, cycAmt);
+  // ── Idea 3: quench tongs. Held on the cap or the chain above it, the
+  // pointer carries the ornament as an offset from its cycle; pulled away
+  // too fast it slips out, and released it eases back.
+  let auto1 = cryOrn(t, aspect, cycAmt);
+  let auto0 = cryOrn(lastT, aspect, cycAmt);
+  let capUp = vec2<f32>(0.0, CRY_R + 0.01);
+  let offOld = select(vec2<f32>(0.0), clamp(st.yz, vec2<f32>(-0.8), vec2<f32>(0.8)), inited);
+  let gripOld = select(0.0, clamp((st.w - 1.0) * 2.5, 0.0, 1.0), inited);
+  let capOld = auto0 + offOld - capUp;
+  let onCap = crySeg(mouseA, capOld, capOld - vec2<f32>(0.0, 0.09)) < 0.042;
+  let grabbing = down && inited && (onCap || (gripOld > 0.02 && length(mouseA - capOld) < 0.24));
+  var grip = mix(gripOld, select(0.0, 1.0, grabbing), 1.0 - exp(-dt * select(4.0, 12.0, grabbing)));
+  grip = select(grip, 0.0, grip < 0.004);
+  var off = offOld * exp(-dt * 1.8);
+  if (grabbing) {
+    let roomX = min(0.3 * aspect, 0.42) - CRY_R - 0.02;
+    let want = clamp(mouseA + capUp, vec2<f32>(0.5 * aspect - roomX, 0.2), vec2<f32>(0.5 * aspect + roomX, 0.83));
+    off = mix(offOld, want - auto1, 1.0 - exp(-dt * 10.0));
+  }
+  let shift = off - offOld;
+  off = offOld + shift * min(1.0, 1.6 * dt / max(length(shift), 1e-5));
+  off = select(off, vec2<f32>(0.0), dot(off, off) < 1e-6 && !grabbing);
+  let carried = dot(off, off) > 0.0;
+
+  let orn1 = auto1 + off;
+  let orn0 = auto0 + offOld;
   let phase = fract(t / cryCycleLen(cycAmt));
-  let dip = cryDip(phase);
+  let dip = select(cryDip(phase), clamp((orn1.y - 0.3) / 0.47, 0.0, 1.0), carried);
   let surfY = crySurface(a.x, t, asp);
   let inTank = cryInTank(a, aspect);
   let inLiquid = inTank * step(surfY, a.y);
   let sd = cryOrnSdf(a - orn1);
   let isMetal = sd < 0.0;
+
+  // ── Idea 1: Leidenfrost jacket. How hot the skin facing this pixel is,
+  // and so whether a vapour film can stand between it and the bath.
+  let jacketAmt = clamp(1.1 * bass + 0.9 * grip, 0.0, 1.0);
+  let rel = a - orn1;
+  let relN = rel / max(length(rel), 1e-4);
+  let skinD = length(rel) - CRY_R;
+  var skinT = 0.0;
+  var film = 0.0;
+  if (jacketAmt > 0.0 && inited && inLiquid > 0.5 && abs(skinD) < 0.045) {
+    skinT = cryPrev(orn0 + relN * (CRY_R - 0.02), ctx).r;
+    film = jacketAmt * smoothstep(0.4, 0.6, skinT);
+  }
 
   // ── Where this bit of material was a frame ago.
   let curl = vec2<f32>(cryNoise(a * 6.0 + vec2<f32>(0.0, t * 0.5)) - 0.5, cryNoise(a * 6.0 + vec2<f32>(t * 0.4, 3.1)) - 0.5);
@@ -304,7 +400,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     T += (heatTarget - T) * (1.0 - exp(-dt * 0.9 * exposure * (0.85 + 0.15 * mids)));
     // Contact quench at the boundary below the waterline: the front.
     let contact = exp(sd / 0.012) * inLiquid;
-    T *= exp(-dt * (3.2 * contact + 0.04));
+    // Vapour is a poor conductor: the film holds the quench off.
+    T *= exp(-dt * (3.2 * contact * (1.0 - 0.82 * film) + 0.04));
   } else if (inLiquid > 0.5) {
     T *= exp(-dt * 0.7);
   } else {
@@ -313,7 +410,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Pointer cryo jet.
   let mD = length(a - mouseA);
-  let jet = select(0.0, exp(-mD * mD / 0.0025), down);
+  let jet = select(0.0, exp(-mD * mD / 0.0025) * (1.0 - grip), down && !grabbing);
   T *= exp(-dt * 5.0 * jet);
 
   // ── Click thermal shocks: an expanding cold ring.
@@ -338,6 +435,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let local = (a - orn1) / CRY_R;
   let edgeD = min(cryVoronoiEdge(local * 3.2 + vec2<f32>(7.0, 1.0)), cryVoronoiEdge(local * 7.0 + vec2<f32>(2.0, 5.0)) + 0.04);
   let guide = 1.0 - smoothstep(0.015, 0.07, edgeD);
+
+  // ── Idea 4: crack burst. A click on the metal runs a star of cracks out
+  // from the strike; it rides the ornament. Bass drives the main cracks
+  // further, treble opens the side branches.
+  var star = vec2<f32>(0.0);
+  var strike = 0.0;
+  var shocked = 0.0;
+  for (var kk = 0u; kk < 4u; kk++) {
+    if (kk >= n) {
+      break;
+    }
+    let rp = u.ripples[n - 1u - kk];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 3.5) {
+      continue;
+    }
+    let hit = (rp.xy * asp - cryOrn(rp.z, aspect, cycAmt) - off) / CRY_R;
+    if (dot(hit, hit) > 1.0) {
+      continue;
+    }
+    shocked = max(shocked, exp(-age * 0.9));
+    if (sd < pxH * 1.5) {
+      let life = exp(-age * 1.1) * (1.0 - smoothstep(2.8, 3.5, age));
+      let sv = cryStar(local - hit, fract(rp.z * 1.37) * 6.0, age, 0.85 + 0.5 * bass, pxH / CRY_R);
+      star = max(star, vec2<f32>(sv.x, sv.y * clamp(0.35 + treble, 0.0, 1.0)) * life);
+      strike += exp(-dot(local - hit, local - hit) / 0.02) * exp(-age * 7.0);
+    }
+  }
   if (isMetal && inited) {
     crack = prev.g;
     // Spread from cracked neighbours along the network while cold.
@@ -355,6 +480,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Seeds land even while the metal is still hot: the shock is what
     // cracks it, and the cold that follows lets the crack run.
     crack = max(crack, clamp(seed, 0.0, 1.0) * guide);
+    crack = max(crack, star.x * guide);
     // Melt shut in the furnace (out of the bath only).
     crack *= exp(-dt * 6.0 * max(T - 0.5, 0.0) * (1.0 - inLiquid));
   }
@@ -412,6 +538,39 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     emissive += CRY_ICE * surfLine * (0.8 + 0.5 * treble);
   }
 
+  // Vapour jacket: a silvery gap lit by the hot metal, a bright rippling
+  // outer wall, and beads that pinch off the top and rise to the surface.
+  if (film > 0.0 && skinD > -pxH) {
+    let ripple = cryNoise(vec2<f32>(relN.x * 5.0 + 3.0, a.y * 46.0 + t * 5.0));
+    let wall = film * (0.008 + 0.011 * ripple + 0.006 * max(-relN.y, 0.0));
+    let within = 1.0 - smoothstep(wall - pxH, wall + pxH, skinD);
+    let flicker = 0.6 + 0.8 * cryNoise(relN * 9.0 + vec2<f32>(t * 6.0, -t * 4.0));
+    let hot = cryBlackbody(skinT);
+    col = mix(col, vec3<f32>(0.3, 0.36, 0.4), within * film * 0.8);
+    emissive = mix(emissive, vec3<f32>(0.18, 0.22, 0.25) * flicker + hot * 0.45 * flicker, within * film);
+    let we = (skinD - wall) / max(0.0016, 0.9 * pxH);
+    emissive += (CRY_ICE * 0.55 + hot * 0.45) * exp(-we * we) * film * (0.35 + 0.9 * flicker * ripple);
+  }
+  if (jacketAmt > 0.0 && inLiquid > 0.5 && inited && a.y < orn1.y && abs(rel.x) < CRY_R) {
+    let topHot = smoothstep(0.4, 0.6, cryPrev(orn0 - vec2<f32>(0.0, CRY_R - 0.02), ctx).r) * jacketAmt;
+    let y0 = orn1.y - CRY_R * 0.86;
+    let climb = y0 - CRY_SURF;
+    if (topHot > 0.0 && climb > 0.0) {
+      for (var i = 0; i < 7; i++) {
+        let fi = f32(i);
+        let cyc = t * (0.9 + 0.5 * cryHash(vec2<f32>(fi, 3.0))) + cryHash(vec2<f32>(fi, 8.0));
+        let up = fract(cyc);
+        let h = cryHash(vec2<f32>(fi, floor(cyc)));
+        let bp = vec2<f32>(orn1.x + (h - 0.5) * 0.13 + 0.008 * sin(t * 7.0 + fi * 2.0) * up, y0 - up * climb);
+        let br = (0.004 + 0.007 * h) * (0.5 + 0.5 * smoothstep(0.0, 0.2, up));
+        let bd = length((a - bp) * vec2<f32>(0.85, 1.15));
+        let ring = (bd - br) / max(0.0015, 0.8 * pxH);
+        let glint = length(a - bp + vec2<f32>(br * 0.35, br * 0.35)) / (br * 0.3);
+        emissive += CRY_ICE * topHot * (exp(-ring * ring) * 0.55 + exp(-glint * glint) * 1.2 + 0.08 * step(bd, br)) * (1.0 - smoothstep(0.9, 1.0, up));
+      }
+    }
+  }
+
   // Chain from the top to the cap.
   let chainX = orn1.x;
   let chainD = abs(a.x - chainX + 0.002 * sin(a.y * 600.0));
@@ -434,6 +593,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let coldMix = smoothstep(0.12, 0.45, T);
     var metal = mix(CRY_STEEL, temper, coldMix);
     metal = mix(metal, CRY_GOLD, smoothstep(0.4, 0.7, T));
+    // ── Idea 2: oxide bands. The film thickens as the metal cools, so the
+    // interference colours lie along the isotherms and follow the front in.
+    let oxAmt = clamp(1.1 * mids + shocked + shockRing, 0.0, 1.0);
+    var oxide = vec3<f32>(0.0);
+    var oxMask = 0.0;
+    if (oxAmt > 0.0) {
+      let grownNm = 30.0 + 430.0 * (1.0 - smoothstep(0.06, 0.8, T)) + 90.0 * cryNoise(q * 2.6 + 4.0);
+      oxide = cryOxide(grownNm, z);
+      oxMask = oxAmt * (1.0 - smoothstep(0.62, 0.85, T)) * (0.45 + 0.55 * smoothstep(0.04, 0.16, T));
+      metal = mix(metal, oxide, oxMask * 0.8);
+    }
     let underwater = inLiquid;
     let fur = (1.0 - smoothstep(0.03, 0.12, T)) * cryNoise(q * 40.0) * (0.6 + 0.4 * frostAmt);
     metal = mix(metal, CRY_ICE * 0.8, fur * 0.7);
@@ -442,6 +612,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
              + CRY_CYAN * rim * (0.25 + 0.5 * underwater)
              + mix(vec3<f32>(0.05, 0.04, 0.05), CRY_CYAN * 0.35, underwater) * (0.4 + 0.6 * nrm.y * 0.5 + 0.3) * (1.0 - coldMix * 0.5);
     mcol = mix(mcol, mcol * vec3<f32>(0.45, 0.85, 1.0), underwater * 0.6);
+    mcol += oxide * oxMask * (0.12 + 0.35 * diff + 0.25 * rim);
     // Glow: blackbody, the hot core shows through the quench front.
     // Molten skin: the hot surface churns slowly.
     let churn = 0.75 + 0.5 * cryNoise(q * 5.0 + vec2<f32>(t * 0.7, -t * 0.4));
@@ -451,10 +622,32 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let glit = step(0.93, cryHash(floor(q * 60.0) + floor(t * 6.0))) * fur * treble;
     let crackHalo = crack * (1.0 - smoothstep(0.0, 0.09, edgeD));
     glow += CRY_ICE * (crackLine * 2.6 + glit * 1.5) + CRY_CYAN * crackHalo * 0.7;
+    // Crack burst: ice-white in cold metal, the core's own light in hot.
+    let leak = mix(CRY_ICE * 1.7, cryBlackbody(T + 0.45) * 2.0 + CRY_ICE * 0.5, smoothstep(0.3, 0.6, T));
+    glow = mix(glow, glow * 0.45, max(star.x, star.y) * 0.6 * smoothstep(0.7, 1.1, T));
+    glow += leak * (star.x + 0.7 * star.y) * (0.8 + 1.5 * bass) + CRY_ICE * strike * 2.5;
     col = mix(col, mcol, m);
     emissive = mix(emissive, glow, m);
     cov = max(cov, m);
     depth = mix(depth, 0.6 + 0.3 * z, m);
+  }
+
+  // The tongs: two bowed jaws on the cap, a pivot, two handles.
+  if (grip > 0.0) {
+    let g = a - (orn1 - vec2<f32>(0.0, CRY_R + 0.008)) + vec2<f32>(-0.05, 0.11) * (1.0 - grip);
+    let pivot = vec2<f32>(0.045, -0.12);
+    var iron = min(crySeg(g, vec2<f32>(-0.027, 0.004), vec2<f32>(-0.03, -0.055)), crySeg(g, vec2<f32>(-0.03, -0.055), pivot));
+    iron = min(iron, min(crySeg(g, vec2<f32>(0.027, 0.004), vec2<f32>(0.058, -0.045)), crySeg(g, vec2<f32>(0.058, -0.045), pivot)));
+    iron = min(iron, min(crySeg(g, pivot, vec2<f32>(0.12, -0.36)), crySeg(g, pivot, vec2<f32>(0.18, -0.33))));
+    let bar = 1.0 - smoothstep(0.0045, 0.0045 + 1.5 * pxH, iron);
+    let bolt = 1.0 - smoothstep(0.009, 0.009 + 1.5 * pxH, length(g - pivot));
+    let tm = max(bar, bolt) * smoothstep(0.0, 0.4, grip);
+    let ridge = 1.0 - clamp(iron / 0.0045, 0.0, 1.0);
+    let lit = vec3<f32>(0.07, 0.07, 0.08) + (CRY_FURNACE * 0.5 * exp(-fd * 2.0) * flick + vec3<f32>(0.12, 0.13, 0.15)) * (ridge * ridge + 0.6 * bolt);
+    col = mix(col, mix(lit, lit * vec3<f32>(0.35, 0.8, 1.0) + CRY_CYAN * 0.05, inLiquid), tm);
+    emissive *= 1.0 - 0.9 * tm;
+    cov = max(cov, tm);
+    depth = mix(depth, 0.85, tm);
   }
 
   // Steam over everything above the bath, lit by the metal and the furnace.
@@ -480,7 +673,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   var stored = vec4<f32>(T, crack, steam, 1.0);
   if (coord.x == 0 && coord.y == 0) {
-    stored = vec4<f32>(t, 0.0, 0.0, 1.0);
+    stored = vec4<f32>(t, off, 1.0 + 0.4 * grip);
   }
   textureStore(dataTextureA, coord, stored);
 }
