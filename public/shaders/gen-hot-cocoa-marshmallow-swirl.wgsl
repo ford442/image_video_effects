@@ -25,6 +25,13 @@ const HC_MAGIC: f32 = 0.6640625;
 const HC_BODIES: i32 = 6;
 const HC_CLICKS: u32 = 4u;
 
+// v with the ten mantissa bits that rgba16float feedback keeps. The clock and the pointer are rounded before they are used as
+// well as stored, so a repeated frame time is no time at all and a still pointer is still.
+fn hcKept(v: vec2<f32>) -> vec2<f32> {
+  let r = bitcast<vec2<f32>>((bitcast<vec2<u32>>(v) + vec2<u32>(0x1000u)) & vec2<u32>(0xffffe000u));
+  return select(vec2<f32>(0.0), r, abs(v) >= vec2<f32>(6.2e-5));
+}
+
 fn hcAces(x: vec3<f32>) -> vec3<f32> {
   let c = max(x, vec3<f32>(0.0));
   return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
@@ -193,18 +200,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let steam = clamp(u.zoom_params.w, 0.0, 1.0);
   let bands = clamp(plasmaBuffer[0].xyz, vec3<f32>(0.0), vec3<f32>(2.0));
   let down = u.zoom_config.w > 0.5;
-  let ptr = clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(aspect, 1.0);
+  let ptr = hcKept(clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(aspect, 1.0));
 
   // ── State.
   let s0 = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
   let live = abs(s0.y - HC_MAGIC) < 0.01;
-  let dt = select(0.0, min(fract(fract(t) - s0.x + 1.0), 0.05), live);
+  let clock = hcKept(vec2<f32>(fract(t), 0.0)).x;
+  let dt = select(0.0, min(fract(clock - s0.x + 1.0), 0.05), live);
   let s1 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(1, 0), 0), vec4<f32>(0.0), vec4<f32>(2.0)), live);
   let env = s1.xyz + (bands - s1.xyz) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(2.2, 2.5, 6.0), vec3<f32>(8.0, 10.0, 26.0), bands > s1.xyz)));
   let held = clamp(s1.w + (select(0.0, 1.0, down) - s1.w) * (1.0 - exp(-dt * 7.0)), 0.0, 1.0);
   let want = mix(0.16, 0.58, cream);
   let mean = select(want, clamp(textureLoad(dataTextureC, vec2<i32>(2, 0), 0).x, 0.0, 1.0), live);
-  let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(aspect, 1.0)), live);
+  let ptrWas = select(ptr, clamp(s0.zw, vec2<f32>(0.0), vec2<f32>(aspect, 1.0) + 0.01), live);
   var ptrV = (ptr - ptrWas) / max(dt, 0.004);
   ptrV *= min(1.0, 2.2 / max(length(ptrV), 1e-4));
 
@@ -213,7 +221,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let flow = hcStir(d0, mugR, t) * mix(0.30, 1.9, stir) * wall;
   let first = hcPour(d0 / mugR, t, want);
   var f = vec4<f32>(flow, 0.0, first);
-  if (live) {
+  if (live && dt <= 0.0) {
+    // The same moment drawn again: the pressure, drag and wall steps count frames, so skip them.
+    f = hcLoad(coord, dimsI);
+  } else if (live) {
     // Trace back along the current (midpoint), then read what was there.
     let here = hcLoad(coord, dimsI);
     let q1 = hcSample(vec2<f32>(coord) + 0.5 - clamp(here.xy, vec2<f32>(-3.0), vec2<f32>(3.0)) * dt * dimsF.y * 0.5, dimsI);
@@ -297,7 +308,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
   let sp0 = length(f.xy);
-  f = clamp(vec4<f32>(f.xy * smoothstep(mugR * 1.005, mugR * 0.93, r0) * min(1.0, 2.4 / max(sp0, 1e-4)), f.z, f.w), vec4<f32>(-4.0, -4.0, -8.0, 0.0), vec4<f32>(4.0, 4.0, 8.0, 1.0));
+  let grip = select(smoothstep(mugR * 1.005, mugR * 0.93, r0), 1.0, live && dt <= 0.0);
+  f = clamp(vec4<f32>(f.xy * grip * min(1.0, 2.4 / max(sp0, 1e-4)), f.z, f.w), vec4<f32>(-4.0, -4.0, -8.0, 0.0), vec4<f32>(4.0, 4.0, 8.0, 1.0));
   if (r0 > mugR * 1.01) { f.w = 0.0; }
   let vel = f.xy;
   let speed = length(vel);
@@ -511,7 +523,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (coord.y == 0) {
     stored = vec4<f32>(0.0);
     if (coord.x == 0) {
-      stored = vec4<f32>(fract(t), HC_MAGIC, ptr);
+      stored = vec4<f32>(clock, HC_MAGIC, ptr);
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, held);
     } else if (coord.x == 2) {
