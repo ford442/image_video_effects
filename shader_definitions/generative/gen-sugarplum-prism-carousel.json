@@ -1,0 +1,40 @@
+{
+  "id": "gen-sugarplum-prism-carousel",
+  "name": "Sugarplum Prism Carousel",
+  "url": "shaders/gen-sugarplum-prism-carousel.wgsl",
+  "description": "Christmas generative. A raymarched carousel of crystal sugar turns over dark midnight velvet. Eight brilliant-cut sugarplums in warm magenta, antique gold and glacial blue rise and fall on gold poles around a pulled-candy column, and light is traced through their facets and split into colour. Above them a twelve-sided cut-glass canopy turns the other way and tints whatever is seen through it, while hexagonal sugar crystals drift past and catch the light. The pointer steers the ride: left or right of centre sets the direction and speed, and the canopy leans toward it; hold for a faster turn and a deeper tilt. A click throws a prismatic ring and a burst of sparkling shards that light the facets they pass. Carousel Spin sets the pace, Dispersion how far the crystal splits the light, Crystal Cut how finely the canopy is faceted, Sugar Dust the number of drifting crystals. Bass drives the turning and the lamps, mids light the sugar from inside, treble fires the facet glints.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "sugarplum",
+    "carousel",
+    "crystal",
+    "glass",
+    "prism",
+    "dispersion",
+    "raymarched",
+    "facets",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    { "id": "carouselSpin", "name": "Carousel Spin", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x" },
+    { "id": "dispersion", "name": "Dispersion", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y" },
+    { "id": "crystalCut", "name": "Crystal Cut", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z" },
+    { "id": "sugarDust", "name": "Sugar Dust", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w" }
+  ]
+}
