@@ -4,16 +4,22 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md), _gen_pointer.wgsl
 //  Ideas: an odd-eyed cat (one amber, one emerald) whose twin eyeshine
 //         beams cross on the pointer; slit pupils that dilate with the
 //         bass, and a slow blink that shutters the beams; prism flares
 //         that ignite where a beam meets a Sobel edge and travel back
 //         toward the eyes with red, green and blue bending apart (A → C);
-//         a retro-flash on click that lights every outline at once
+//         a retro-flash on click that lights every outline at once.
+//         Second pass: pupils that snap to slits on their own bright hits;
+//         a wet fence rail that throws up a faint third beam; an emerald
+//         eye that trails the amber one in a chase; other eyes that shine
+//         back out of the dark as the flash ring passes
 //  A packing: rgb = prism flare light (raw, linear, pre-ACES, capped at
 //             5), a = 1; texel (0,0) = (pointer x, pointer y, hold,
-//             1 + latch)
+//             1 + latch); texel (1,0) = (gaze lag x, gaze lag y, light
+//             reflex, eased bass)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -21,10 +27,13 @@
 //    p2 Dilation      resting pupil size, and with it beam width
 //    p3 Prism Width   length and colour spread of the flares
 //    p4 Face Radius   face guard from _wof.wgsl, default 0 = off
-//  Pointer: steers the gaze; hold fixes it and tightens the stare.
-//  Click: a feline retro-flash, the drop. A softer one comes at 0.7 of
-//  every 10 s segment.
-//  Audio: bass dilates, mids and treble feed the flares and their width.
+//  Pointer: steers the gaze; hold fixes it and tightens the stare. In a
+//  quick sweep the second eye lags and the beams part.
+//  Click: a feline retro-flash, the drop, answered by eyes in the dark. A
+//  softer one comes at 0.7 of every 10 s segment.
+//  Audio: bass dilates and wets the rail, mids and treble feed the flares
+//  and their width, and bright flares narrow the pupils. The second-pass
+//  ideas are all zero in silence with the pointer at rest.
 //  No picture bound: a stand-in alley fence with silhouettes.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -188,6 +197,16 @@ fn catEye(q: vec2<f32>, open: f32, dil: f32) -> vec2<f32> {
   return vec2<f32>(mix(iris, 0.16 + 0.5 * dil * exp(-r * r * 5.0), pupil) * inside, inside);
 }
 
+// Is the picture dark at scr? Answering eyes open only in the dark.
+fn darkAt(scr: vec2<f32>, hasSource: bool, aspect: f32, t: f32, pxH: f32) -> f32 {
+  if (hasSource) {
+    let o = vec2<f32>(0.018 / aspect, 0.0);
+    return 1.0 - smoothstep(0.1, 0.24, max(srcLuma(scr), max(srcLuma(scr - o), srcLuma(scr + o))));
+  }
+  // The alley is dark all over; keep them off the open sky.
+  return max(alleyMask(scr, aspect, t, pxH), smoothstep(0.52, 0.6, scr.y));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -230,6 +249,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let gazeAmt = clamp(u.zoom_params.x, 0.0, 1.0);
   let dilAmt = clamp(u.zoom_params.y, 0.0, 1.0);
   let prismAmt = clamp(u.zoom_params.z, 0.0, 1.0);
+  let faceR = clamp(u.zoom_params.w, 0.0, 1.0) * 0.4;
+
+  // Texel (1,0): how far the gaze trails the pointer, the light reflex and
+  // eased bass. All four settle to exactly zero in a still, silent preset.
+  let st1 = select(vec4<f32>(0.0), textureLoad(dataTextureC, vec2<i32>(1, 0), 0), inited);
+  let lag = select(vec2<f32>(0.0), ptrRaw - st.xy, inited);
+  let trailed = clamp(st1.xy * 0.93 + lag * smoothstep(0.004, 0.03, length(lag)) * 0.16, vec2<f32>(-0.6), vec2<f32>(0.6));
+  let trail = select(vec2<f32>(0.0), trailed, abs(trailed) > vec2<f32>(0.002));
+  let reflex = clamp(st1.z, 0.0, 1.0);
+  let easedB = mix(clamp(st1.w, 0.0, 1.5), bass, select(0.05, 0.3, bass > st1.w));
+  let wet = select(0.0, easedB, easedB > 0.004);
 
   // ── Drop: the retro-flash. The segment gives a softer glint.
   let hit = dropFromClicks(t, 0.025, 0.8);
@@ -241,19 +271,51 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sep = 0.043;
   let eA = faceC + vec2<f32>(-sep, 0.0);
   let eB = faceC + vec2<f32>(sep, 0.0);
-  let dil = clamp(0.1 + 0.6 * dilAmt + 0.35 * bass + 0.3 * hold - 0.45 * hit, 0.0, 1.0);
+  let dil = clamp(0.1 + 0.6 * dilAmt + 0.35 * bass + 0.3 * hold - 0.45 * hit, 0.0, 1.0) * (1.0 - 0.8 * reflex);
   let bp = fract(t / 5.3) * 5.3;
   let blink = 1.0 - exp(-pow((bp - 4.4) / 0.11, 2.0));
   let open = max(blink, max(hold, hit)) * (1.0 - 0.15 * hold);
 
   // ── Gaze: idle drift around the pointer, gone when it is held.
   let wander = vec2<f32>(0.16 * sin(t * 0.47), 0.1 * sin(t * 0.71 + 1.0)) * (1.0 - hold);
+  // Lagging gaze: amber keeps up, emerald arrives late.
   let gaze = ptr + wander;
+  let gazeA = gaze - trail * asp * 0.3;
+  let gazeB = gaze - trail * asp * 1.25;
   let width = mix(0.016, 0.075, dil) * (1.0 - 0.35 * hold);
-  let power = 1.5 * gazeAmt * (0.85 + 0.35 * bass) * (1.0 + 1.6 * drop) * open;
-  let bA = eyeBeam(p, eA, gaze, width) * power;
-  let bB = eyeBeam(p, eB, gaze, width) * power;
+  let power = 1.5 * gazeAmt * (0.85 + 0.35 * bass) * (1.0 + 1.6 * drop) * open * (1.0 + 0.6 * reflex);
+  let bA = eyeBeam(p, eA, gazeA, width) * power;
+  let bB = eyeBeam(p, eB, gazeB, width) * power;
   let beamSum = bA + bB;
+
+  // ── Wet rail: rain on the fence rail mirrors both beams into one faint
+  // third beam, rippled, with a gleam and hanging drops where they land.
+  let soak = smoothstep(0.06, 0.8, wet);
+  var railLight = vec3<f32>(0.0);
+  if (soak > 0.0) {
+    let railY = 0.685;
+    let mid = 0.5 * (gazeA + gazeB) - faceC;
+    let down01 = smoothstep(0.03, 0.12, mid.y);
+    let slope = mid.x / max(mid.y, 0.03);
+    let hitX = faceC.x + slope * (railY - faceC.y);
+    // Mirror the pixel in the rail; ripples run along the water.
+    let rip = 0.012 * (vnoise(vec2<f32>(p.x * 38.0 - t * 1.3, 2.0)) - 0.5) + 0.006 * (vnoise(vec2<f32>(p.x * 95.0 + t * 2.1, 6.0)) - 0.5);
+    let above = railY - p.y;
+    let mp = vec2<f32>(p.x + rip * (1.0 + 5.0 * max(above, 0.0)), railY + above);
+    if (above > 0.0) {
+      let m = CAT_AMBER * eyeBeam(mp, eA, gazeA, width * 0.7 + 0.004) + CAT_EMERALD * eyeBeam(mp, eB, gazeB, width * 0.7 + 0.004);
+      railLight += (m * 0.75 + vec3<f32>(0.25, 0.28, 0.3) * luma(m)) * power * exp(-2.6 * above) * 0.5;
+    }
+    let near = exp(-pow((p.x - hitX) / (0.07 + 0.9 * width), 2.0));
+    let film = exp(-pow((p.y - railY - rip * 0.4) / 0.0032, 2.0));
+    railLight += mix(CAT_AMBER, CAT_EMERALD, smoothstep(-0.05, 0.05, p.x - hitX)) * film * (near * 1.5 + 0.022) * power;
+    // Drops hang under the rail and take the light of whichever eye is near.
+    let cell = floor(p.x / 0.021);
+    let h = hash21(vec2<f32>(cell, 41.0));
+    let dq = vec2<f32>(p.x - (cell + 0.25 + 0.5 * h) * 0.021, p.y - railY - 0.006 - 0.005 * h);
+    railLight += vec3<f32>(0.85, 1.0, 0.8) * exp(-dot(dq * vec2<f32>(1.25, 0.8), dq * vec2<f32>(1.25, 0.8)) / 0.0000055) * step(0.35, h) * (near * 1.3 + 0.04) * power;
+    railLight *= soak * down01;
+  }
 
   // ── Picture and its Sobel edges.
   var src = vec4<f32>(0.0, 0.0, 0.0, 1.0);
@@ -337,6 +399,45 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── The cat: a dark head around two burning eyes.
   let q0 = p - faceC;
+
+  // ── Answering eyes: pairs in the dark shine back as the ring of the
+  // last two flashes passes them, then shut one by one.
+  var answer = vec3<f32>(0.0);
+  for (var k = 0u; k < min(clicks, 2u); k++) {
+    let idx = clicks - 1u - k;
+    let start = u.ripples[idx].z;
+    let since = t - start;
+    if (start <= 0.0 || since < 0.0 || since > 4.2) {
+      continue;
+    }
+    let click = genFlipY(genRippleUv(idx)) * asp;
+    let grid = vec2<f32>(0.24, 0.15);
+    let id = floor(p / grid);
+    let seed = id + vec2<f32>(floor(fract(start * 0.731) * 97.0), floor(fract(start * 0.377) * 89.0));
+    let h1 = hash21(seed);
+    let h2 = hash21(seed + vec2<f32>(53.0, 19.0));
+    let c = (id + vec2<f32>(0.3 + 0.4 * h2, 0.32 + 0.36 * fract(h2 * 17.0))) * grid;
+    let cs = c / asp;
+    let dc = p - c;
+    if (h1 > 0.36 && all(cs > vec2<f32>(0.03)) && all(cs < vec2<f32>(0.97)) && abs(dc.y) < 0.06) {
+      let size = 0.0105 + 0.0055 * h2;
+      // Never inside the face guard, nor across its feather, nor on our cat.
+      let room = size * 4.0;
+      let clear = faceGuardMask(cs, FaceGuard(vec2<f32>(0.5, 0.36), vec2<f32>(select(0.0, (faceR + room) / aspect, faceR > 0.0), faceR * 1.25 + room), 0.03));
+      let own = smoothstep(0.17, 0.2, length((c - faceC - vec2<f32>(0.0, 0.13)) * vec2<f32>(1.0, 0.62)));
+      let lit = since - max(length(c - click) - 0.02, 0.0) / 0.42;
+      let shut = 1.1 + 1.7 * fract(h1 * 29.0);
+      let lids = smoothstep(0.0, 0.12, lit) * smoothstep(shut + 0.16, shut, lit) * smoothstep(4.2, 3.8, since);
+      let amt = lids * step(0.999, clear) * own * darkAt(cs, hasSource, aspect, t, pxH) * gazeAmt;
+      if (amt > 0.0) {
+        let gap = size * 1.75;
+        let e = vec2<f32>(abs(dc.x) - gap, dc.y);
+        let shine = catEye(e / size, lids, 0.25);
+        let tint = mix(CAT_AMBER, CAT_EMERALD, step(0.5, fract(h2 * 7.0)));
+        answer += tint * (shine.x * 2.6 + 0.5 * exp(-length(e) / (size * 1.1))) * amt * (0.55 + 0.9 * exp(-1.6 * max(lit, 0.0)));
+      }
+    }
+  }
   var hd = (length((q0 - vec2<f32>(0.0, 0.012)) / vec2<f32>(0.098, 0.08)) - 1.0) * 0.08;
   let ear = vec2<f32>(abs(q0.x) - 0.057, q0.y + 0.075);
   hd = min(hd, max(ear.y - 0.035, dot(vec2<f32>(abs(ear.x), -ear.y), vec2<f32>(0.88, 0.475)) - 0.019));
@@ -345,11 +446,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bodyM = (1.0 - smoothstep(-pxH, 0.02, bodyD)) * select(1.0, 0.55 * smoothstep(0.31, 0.2, q0.y), hasSource);
   let fur = max(headM, bodyM);
   let furRim = exp(-abs(hd) / 0.0035) * 0.14;
-  let look = clamp((gaze - faceC) * 0.22, vec2<f32>(-0.16), vec2<f32>(0.16));
+  let look = clamp((gazeA - faceC) * 0.22, vec2<f32>(-0.16), vec2<f32>(0.16));
+  let lookB = clamp((gazeB - faceC) * 0.22, vec2<f32>(-0.16), vec2<f32>(0.16));
   let tiltA = vec2<f32>(p - eA);
   let tiltB = vec2<f32>(p - eB);
   let eyeA = catEye((vec2<f32>(tiltA.x, tiltA.y - 0.16 * tiltA.x)) / 0.029 - look * 0.6, open, dil);
-  let eyeB = catEye((vec2<f32>(tiltB.x, tiltB.y + 0.16 * tiltB.x)) / 0.029 - look * 0.6, open, dil);
+  let eyeB = catEye((vec2<f32>(tiltB.x, tiltB.y + 0.16 * tiltB.x)) / 0.029 - lookB * 0.6, open, dil);
   let burn = gazeAmt * (1.5 + 0.8 * bass + 3.0 * drop);
   let halo = open * gazeAmt * (0.16 + 0.12 * dil + 0.5 * drop);
   let eyes = CAT_AMBER * (eyeA.x * burn + halo * exp(-length(tiltA) * 22.0))
@@ -363,7 +465,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let graze = eyeCol * edge * min(beamSum, 2.5) * 0.7;
   let outline = mix(CAT_AMBER, CAT_EMERALD, smoothstep(0.25, 0.75, scr.x)) * edge * hit * gazeAmt * 0.9;
   let front = 1.0 - 0.95 * fur;
-  let emissive = clamp((beams + graze + outline + kept * mix(0.7, 1.7, prismAmt)) * front + eyes + eyeCol * furRim * gazeAmt + flash,
+  let emissive = clamp((beams + graze + outline + kept * mix(0.7, 1.7, prismAmt) + railLight + answer) * front + eyes + eyeCol * furRim * gazeAmt + flash,
                        vec3<f32>(0.0), vec3<f32>(8.0));
   let light = acesFilm(emissive);
   // Where the beam lands, the picture itself is lit.
@@ -373,7 +475,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let cover = fur;
 
   // ── Face guard, default off: inside the ellipse the source is untouched.
-  let faceR = clamp(u.zoom_params.w, 0.0, 1.0) * 0.4;
   let guard = faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.36), vec2<f32>(faceR / aspect, faceR * 1.25), 0.03));
   let shown = luma(light) * guard;
   let outCol = faceGuardApply(src, vec4<f32>(lit, clamp(max(src.a, max(luma(light), cover)), 0.0, 1.0)), guard);
@@ -384,6 +485,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   if (coord.x == 0 && coord.y == 0) {
     stored = vec4<f32>(ptrUv, hold, 1.0 + seen);
+  } else if (coord.x == 1 && coord.y == 0) {
+    // Light reflex: the brightest flares along the gaze shut the pupils
+    // fast; they open again slowly. Idle flares are too faint to count.
+    var glare = 0.0;
+    let axis = gaze - faceC;
+    let side = vec2<f32>(-axis.y, axis.x);
+    for (var i = 0; i < 160; i++) {
+      let f = 0.3 + 0.075 * f32(i / 8);
+      let at = (faceC + axis * f + side * f * (0.045 * f32(i % 8) - 0.16)) / asp;
+      if (all(at >= vec2<f32>(0.0)) && all(at <= vec2<f32>(1.0))) {
+        let sp = vec2<f32>(at.x, select(1.0 - at.y, at.y, hasSource)) * dimsF;
+        glare += min(luma(histAt(vec2<i32>(sp), dimsI)), 2.0);
+      }
+    }
+    // Only what the music, a held stare or a flash lit may shut them.
+    let wake = clamp(1.4 * max(mids, treble) + hold + hit, 0.0, 1.0);
+    let want = smoothstep(0.003, 0.06, glare / 160.0) * wake;
+    let snap = mix(reflex, want, select(0.035, 0.3, want > reflex));
+    stored = vec4<f32>(trail, select(0.0, snap, snap > 0.004), wet);
   }
   textureStore(dataTextureA, coord, stored);
 }
