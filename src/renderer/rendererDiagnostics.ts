@@ -35,6 +35,7 @@ export function buildRendererDiagnostics(
     getCompositorStats?: () => NonNullable<NonNullable<RendererDiagnostics['webgpu']>['compositor']>;
     getShaderPrecisionInfo?: () => NonNullable<NonNullable<RendererDiagnostics['webgpu']>['shaderPrecision']>;
     getDirectPresentStatus?: () => NonNullable<NonNullable<RendererDiagnostics['webgpu']>['directPresent']>;
+    getAudioOutStatus?: () => NonNullable<RendererDiagnostics['webgpu']>['audioOut'];
     renderThread?: 'main' | 'worker';
     inputChannel?: 'sab' | 'postMessage';
   } | null;
@@ -66,6 +67,7 @@ export function buildRendererDiagnostics(
         ...(active.getCompositorStats ? { compositor: active.getCompositorStats() } : {}),
         ...(active.getShaderPrecisionInfo ? { shaderPrecision: active.getShaderPrecisionInfo() } : {}),
         ...(active.getDirectPresentStatus ? { directPresent: active.getDirectPresentStatus() } : {}),
+        ...(active.getAudioOutStatus ? { audioOut: active.getAudioOutStatus() } : {}),
       },
       ...(lastFailedWasmRenderer ? { wasm: lastFailedWasmRenderer.getDiagnostics() } : {}),
     };

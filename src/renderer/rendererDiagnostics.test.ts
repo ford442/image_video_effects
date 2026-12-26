@@ -30,6 +30,18 @@ describe('buildRendererDiagnostics', () => {
     expect(diags.webgpu?.graph).toEqual(graph);
   });
 
+  it('reports the shader-audio channel, lead, underruns and dropped blocks', () => {
+    const audioOut = {
+      leadMs: 74.6,
+      transport: { channel: 'sab', sampleRate: 48_000, bufferedMs: 53.3, underruns: 1, droppedBlocks: 2, replacedSamples: 0 },
+    };
+    const renderer = {
+      loadShader: async () => true, setSlotShader: () => {}, updateSlotParams: () => {}, getAudioOutStatus: () => audioOut,
+    };
+    const diags = buildRendererDiagnostics('webgpu', { fps: 60, frameTime: 16, agentCount: 0, isWASM: false }, renderer as never, null);
+    expect(diags.webgpu?.audioOut).toEqual(audioOut);
+  });
+
   it('forwards gpu-chores breadcrumbs from the WebGPU renderer', () => {
     window.webgpuProbe = {
       ok: true,

@@ -212,6 +212,25 @@ describe('AudioOut', () => {
     }
   });
 
+  it('tells the consumer to let go when the last voice is gone and when the device is', () => {
+    const t = setup();
+    const release = vi.fn();
+    t.world.slots = [slot('a')];
+    t.audio.setConsumer({ ...t.consumer, release });
+    t.audio.onFrame(t.world.slots);
+    t.run(100);
+    expect(release).not.toHaveBeenCalled();
+    t.world.slots = [slot(null)];
+    t.run(300);
+    expect(release).toHaveBeenCalled();
+    release.mockClear();
+    t.world.slots = [slot('a')];
+    t.audio.onFrame(t.world.slots);
+    t.world.device = null;
+    t.run(20);
+    expect(release).toHaveBeenCalled();
+  });
+
   it('rebuilds on a new device, and group 0 whenever its textures change', () => {
     const t = setup();
     t.world.slots = [slot('a')];

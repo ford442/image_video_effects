@@ -1420,3 +1420,41 @@ describe('RendererManager offline render (#1401)', () => {
     expect(webgpu.setSlotShader).toHaveBeenLastCalledWith(1, 'live-again');
   });
 });
+
+describe('RendererManager shader audio sink (#1948)', () => {
+  it('connects the sink to the running backend and to every rebuilt one', async () => {
+    const ends: unknown[] = [];
+    const backends: Array<Record<string | symbol, unknown>> = [];
+    (WebGPURenderer as Mock).mockImplementation(() => {
+      const base: Record<string | symbol, unknown> = {
+        ...makeMockWebGPU(),
+        backendKind: 'webgpu',
+        openAudioOut: vi.fn((rate: number) => {
+          const end = { kind: 'port', rate, n: ends.length };
+          ends.push(end);
+          return end;
+        }),
+        closeAudioOut: vi.fn(),
+      };
+      backends.push(base);
+      return new Proxy(base, {
+        get: (t, k) => (k in t || k === 'then' || typeof k === 'symbol' ? t[k] : (t[k] = vi.fn())),
+      });
+    });
+    const manager = new RendererManager(DEFAULT_CONFIG);
+    await manager.init(document.createElement('canvas'));
+    expect(ends).toHaveLength(0);
+    const sink = { sampleRate: 44_100, connect: vi.fn() };
+    manager.setAudioOutSink(sink);
+    expect(sink.connect.mock.calls).toEqual([[{ kind: 'port', rate: 44_100, n: 0 }]]);
+    await manager.switchRenderer('webgpu');
+    expect(sink.connect).toHaveBeenCalledTimes(2);
+    expect(sink.connect).toHaveBeenLastCalledWith(ends[1]);
+
+    manager.setAudioOutSink(null);
+    expect(backends.at(-1)!.closeAudioOut).toHaveBeenCalledTimes(1);
+    await manager.switchRenderer('webgpu');
+    expect(sink.connect).toHaveBeenCalledTimes(2);
+    await manager.destroy();
+  });
+});

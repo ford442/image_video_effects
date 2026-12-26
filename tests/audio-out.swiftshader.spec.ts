@@ -6,7 +6,8 @@
  * positions are contiguous, the samples are one unbroken sine across block boundaries, the frame
  * loop still submits once per frame, and nothing is left once the slot is cleared.
  *
- * On the page only (?renderer=main): the consumer has no worker channel before #1948.
+ * On the page only (?renderer=main), where a test can hand in its own consumer; the app's channel
+ * to the audio thread, in both render threads, is tests/audio-channel.swiftshader.spec.ts.
  *
  * Needs a production build: `npm run build && npm run test:engine2`.
  */

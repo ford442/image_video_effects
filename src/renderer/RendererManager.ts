@@ -67,6 +67,7 @@ import type { HdrToneMapSettings } from '../services/hdrOutput';
 /** Ripples older than this are not replayed after a device loss (every catalog ripple has faded). */
 export const RIPPLE_REPLAY_MAX_AGE_S = 10;
 import type { DisplayP3Result } from './webgpuBootProbe';
+import type { AudioOutSink } from './audioChannel/channel';
 import { CrossfadeArm, slotIdentityChanged } from './crossfadeArm';
 
 export type { RendererType, RendererInitOptions, WebGpuProbeHandoff };
@@ -406,7 +407,7 @@ export class RendererManager {
     if (this.hdrToneMap) r.setHdrToneMap?.(this.hdrToneMap);
   }
 
-  private readonly backendReadyListeners = new Set<() => void>();
+  private readonly backendReadyListeners = new Set<() => void>([() => this.connectAudioOut()]);
 
   /**
    * Called after every successful backend switch (device-loss recovery included), once the
@@ -415,6 +416,30 @@ export class RendererManager {
   onBackendReady(listener: () => void): () => void {
     this.backendReadyListeners.add(listener);
     return () => this.backendReadyListeners.delete(listener);
+  }
+
+  private audioOutSink: AudioOutSink | null = null;
+
+  /**
+   * Stream shader audio to `sink` (null: stop). The sink gets one end of a new channel now and
+   * again from every rebuilt backend, so after a device loss or worker crash it runs dry and then
+   * carries on. Nothing is generated until a sound shader is in a slot.
+   */
+  setAudioOutSink(sink: AudioOutSink | null): void {
+    this.audioOutSink = sink;
+    if (sink) {
+      this.connectAudioOut();
+      return;
+    }
+    const r = this.shaderRenderer();
+    if (isWebGpuBackend(r)) r.closeAudioOut?.();
+  }
+
+  private connectAudioOut(): void {
+    const r = this.shaderRenderer();
+    if (!this.audioOutSink || !isWebGpuBackend(r)) return;
+    const end = r.openAudioOut?.(this.audioOutSink.sampleRate);
+    if (end) this.audioOutSink.connect(end);
   }
 
   private notifyBackendReady(): void {

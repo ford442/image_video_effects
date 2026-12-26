@@ -267,7 +267,7 @@ An agent that needs more than one `vec4` can own consecutive elements, as long a
 
 A shader can make sound by adding a second compute entry point, `audio_main`, next to its visual `main`. Source of truth: [`src/contracts/bind_group2.json`](../src/contracts/bind_group2.json); TS: `src/renderer/webgpu/audioOut.ts` (layouts, limits) and `audioOutWgsl.ts` (WGSL rules, shared with `verify:device-policy`).
 
-> **Status:** the contract (#1946) and the compute pass (#1947, below) are in place. Nothing in the app attaches a consumer yet, so no sound is generated: readback is #1948 and playback #1949. A sound shader's picture renders normally today.
+> **Status:** the contract (#1946), the compute pass (#1947) and the channel to the audio thread (#1948, both below) are in place. Nothing in the app attaches a player yet, so no sound is generated: playback is #1949. A sound shader's picture renders normally today.
 
 | Binding | Name | Type |
 |--------:|------|------|
@@ -313,8 +313,25 @@ A complete example is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtur
 - **Own submits.** Each block is its own `queue.submit`, the one exception to one submit per frame, so a late frame does not hold sound back on the CPU side. On the GPU a block still waits behind work already queued: the lead has to cover the longest normal frame. `getAudioOutStatus()` reports `maxGpuLatencyMs`, `minLeadMs` and `stalls` for measuring that. While sound plays, `submitsLastFrame` counts the blocks too.
 - **Voices.** Each slot has its own `audioState` and its own copy of `Uniforms` with that slot's (modulated) `zoom_params`; the rest of `Uniforms` is the last frame's. A new shader in a slot is a new voice: zeroed state and `reset = 1`.
 - **Mix.** Voices are summed with the slot's layer opacity as gain (1 on a `replace` layer, where opacity does nothing), ramped over each block. Swaps fade over 30 ms, or along the picture's curve while a cue crossfade runs. A colour-format change or losing the sim ring cuts the voice without a fade, because its bind groups no longer exist. NaN and infinity become 0 in the mix; clamping is left to the consumer.
-- **Hidden tabs.** Measured in Chromium: a worker timer keeps its 10 ms rate in a hidden tab, so the default render worker keeps generating (with the last frame's uniforms). On the page (`?renderer=main`) the timer drops to 1 Hz; after two late ticks in a row the scheduler stops generating, and the sound runs out once instead of stuttering. A consumer can call `pumpAudioOut()` from its own messages to keep it going.
+- **Hidden tabs.** Measured in Chromium: a worker timer keeps its 10 ms rate in a hidden tab, so the default render worker keeps generating (with the last frame's uniforms). On the page (`?renderer=main`) the timer drops to 1 Hz; after two late ticks in a row the scheduler stops generating, and the sound runs out once instead of stuttering. Over a `port` channel the player's messages also drive the scheduler (`pumpAudioOut()`); shared memory sends none.
 - **Timing panel.** Kind `audio`, one entry per slot, GPU ms **per block** rather than per frame.
+
+### From the GPU to the audio thread (#1948)
+
+`RendererManager.setAudioOutSink({ sampleRate, connect })` starts the stream; `null` stops it. The renderer creates a channel and keeps one end; `connect(end)` receives the other, to post into the AudioWorklet, where `createAudioChannelReader(end)` (`src/renderer/audioChannel/transports.ts`) reads it. `connect` is called again with a new channel for every rebuilt backend.
+
+| | `sab` | `port` |
+|---|---|---|
+| When | page and renderer thread are cross-origin isolated | otherwise (Safari, hosts without the headers) |
+| Samples | `ring.ts`: interleaved stereo `f32` ring in a `SharedArrayBuffer`, 32,768 frames | `port.ts`: one transferred `ArrayBuffer` per block over a `MessagePort`, sent back for reuse |
+| Demand signal | the ring's read cursor | the played position in each returned message |
+
+- **Readback.** `AudioReadback` (`src/renderer/webgpu/audioReadback.ts`) copies each block into one of 16 `MAP_READ` staging buffers and maps it without anyone waiting. When all are in use the block is generated on a later tick (`deferred`). Maps may resolve in any order; blocks are delivered in `startFrame` order. A failed map is played as silence (`droppedBlocks`), so stream position and `startFrame` never diverge.
+- **The page's thread carries no samples**, except with `?renderer=main`, where it is the renderer's thread.
+- **Clean samples.** NaN and infinity become 0. Values up to ±8 (more than six full-scale slots summed) are clamped to ±1; anything larger is garbage and becomes 0, because clamping it would make full-scale noise. `replacedSamples` counts all of them.
+- **Running dry.** The reader pads with silence and playback position stands still, so the stream resumes where it stopped. Each gap counts as one underrun, unless the stream had ended (last sound shader gone, stopped, device lost). Ramping in and out is the player's job (#1949).
+- **Device loss or worker crash.** The player drains what it has and falls silent. The recovered renderer's channel starts a new stream at frame 0.
+- **Diagnostics.** `getDiagnostics().webgpu.audioOut`: `leadMs` counts everything generated but not played, `transport.bufferedMs` only what has reached the player; `transport` also has `channel`, `sampleRate`, `underruns`, `droppedBlocks` and `replacedSamples`.
 
 ### Runtime format tiers (#1008)
 
