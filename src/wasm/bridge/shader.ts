@@ -50,22 +50,28 @@ async function fetchAndExpand(id: string, url: string): Promise<string> {
 }
 
 /**
- * Opt-in @group(1) sim ring (src/contracts/bind_group1.json) is TypeScript-only
- * under the WASM_BACKEND_POLICY.md feature freeze: pipeline.cpp keeps
- * bindGroupLayoutCount = 1, so a group-1 shader would fail pipeline creation
- * inside emdawn. Refuse it here, before LoadShader, as a logged skip.
+ * The opt-in groups, @group(1) sim ring (src/contracts/bind_group1.json) and
+ * @group(2) audio output (bind_group2.json), are TypeScript-only under the
+ * WASM_BACKEND_POLICY.md feature freeze: pipeline.cpp keeps
+ * bindGroupLayoutCount = 1, so a pipeline using them would fail inside
+ * emdawn. Refuse them here, before LoadShader, as a logged skip.
  * Kept inline (not imported from src/renderer) because the bridge is emitted
  * module-by-module without bundling.
  */
-function declaresBindGroup1(wgslCode: string): boolean {
+const OPT_IN_GROUPS = { 1: 'sim ring', 2: 'audio output' } as const;
+type OptInGroup = keyof typeof OPT_IN_GROUPS;
+
+function declaredOptInGroup(wgslCode: string): OptInGroup | null {
   const stripped = wgslCode.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  return /@group\(\s*1\s*\)/.test(stripped);
+  if (/@group\(\s*1\s*\)/.test(stripped)) return 1;
+  return /@group\(\s*2\s*\)/.test(stripped) ? 2 : null;
 }
 
-function refuseBindGroup1(id: string, op: 'loadShader' | 'reloadShader'): false {
+function refuseOptInGroup(id: string, op: 'loadShader' | 'reloadShader', group: OptInGroup): false {
+  const what = OPT_IN_GROUPS[group];
   const message =
-    `Shader ${id} declares @group(1) (sim ring) — WASM backend is group-0 only ` +
-    '(feature freeze); skipped. Use the WebGPU (TS) renderer for sim-ring shaders.';
+    `Shader ${id} declares @group(${group}) (${what}) — WASM backend is group-0 only ` +
+    `(feature freeze); skipped. Use the WebGPU (TS) renderer for ${what.replace(' ', '-')} shaders.`;
   console.warn(`[WASM] ${op}: ${message}`);
   state.lastLoadError = message;
   state.loadErrorCount++;
@@ -100,7 +106,8 @@ export async function loadShader(id: string, wgslCode: string): Promise<boolean>
     return false;
   }
 
-  if (declaresBindGroup1(wgslCode)) return refuseBindGroup1(id, 'loadShader');
+  const optInGroup = declaredOptInGroup(wgslCode);
+  if (optInGroup) return refuseOptInGroup(id, 'loadShader', optInGroup);
 
   const rewritten = rewriteWgslStorageFormats(wgslCode, state.colorFormat);
   const a = shaderAnalysisArgs(rewritten);
@@ -142,7 +149,8 @@ export async function reloadShader(id: string, wgslCode: string): Promise<boolea
     return false;
   }
 
-  if (declaresBindGroup1(wgslCode)) return refuseBindGroup1(id, 'reloadShader');
+  const optInGroup = declaredOptInGroup(wgslCode);
+  if (optInGroup) return refuseOptInGroup(id, 'reloadShader', optInGroup);
 
   const rewritten = rewriteWgslStorageFormats(wgslCode, state.colorFormat);
   const a = shaderAnalysisArgs(rewritten);

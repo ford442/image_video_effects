@@ -79,6 +79,10 @@ export interface ShaderDefinition {
   requiresRgba32Float?: boolean;
   capture?: ShaderDefinitionCapture;
   audioReactive?: boolean;
+  /**
+   * Shader makes sound: it declares @group(2) and an audio_main entry point (bind_group2.json). Distinct from audioReactive, which is about audio input.
+   */
+  audioOutput?: boolean;
   mouseReactive?: boolean;
   /**
    * Swarm marker: shader went through an upgrade pass.

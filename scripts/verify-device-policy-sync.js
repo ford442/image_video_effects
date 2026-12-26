@@ -11,6 +11,7 @@
  * workgroup_dispatch.json + bind_group0.json shaderUsageFlags ↔ generated _contracts.ts / wasm_contracts.h ↔ wgslAnalysis.ts;
  * emptyPlaceholder (r32float 1×1, 4 B/row) ↔ resources.ts emptyTex ↔ resources.cpp emptyTexture_;
  * bind_group1.json ↔ simRing.ts layout ↔ group-1 limits policy ↔ WASM group-1 refusal;
+ * bind_group2.json ↔ _audio_out.wgsl ↔ sound-shader WGSL ↔ `audioOutput` definition flag;
  * bind_group0.json ↔ pipeline.ts createComputeBindGroupLayout ↔ generated bind_group0.h ↔
  * pipeline.cpp ↔ _prelude.wgsl binding names.
  */
@@ -1236,10 +1237,10 @@ function verifyBindGroup1() {
   const bridge = fs.readFileSync(path.join(ROOT, bridgeFile), 'utf8');
   for (const fnName of ['loadShader', 'reloadShader']) {
     const body = bridge.match(new RegExp(`export async function ${fnName}\\([\\s\\S]*?\\n\\}`));
-    const refuse = body ? body[0].indexOf('declaresBindGroup1(') : -1;
+    const refuse = body ? body[0].indexOf('declaredOptInGroup(') : -1;
     const ccall = body ? body[0].indexOf(`cpp.${fnName}(wasmRef.module`) : -1;
     if (refuse < 0 || ccall < 0 || refuse > ccall) {
-      fail(`${bridgeFile} ${fnName} must refuse @group(1) WGSL before cpp.${fnName}(wasmRef.module, …)`);
+      fail(`${bridgeFile} ${fnName} must refuse @group(1) / @group(2) WGSL before cpp.${fnName}(wasmRef.module, …)`);
     }
   }
 
@@ -1301,6 +1302,57 @@ function verifyBindGroup1() {
       fail(`${path.relative(ROOT, file)} simRing.stateCount must be 1–${ladder[0]}`);
     }
   }
+}
+
+/**
+ * bind_group2.json (opt-in @group(2) audio output): contract arithmetic, the _audio_out.wgsl
+ * declarations, every sound shader's WGSL, and the `audioOutput` flag in both directions.
+ * The WGSL rules are the renderer's own (audioOutWgsl.ts is import-free so Node can load it),
+ * and the TS bind group layout is built from the JSON, so neither needs a second copy here.
+ */
+function verifyBindGroup2() {
+  const { declaresAudioOut } = require('../src/renderer/webgpu/audioOutWgsl.ts');
+  const { audioFlagProblems, loadAudioOutContract } = require('./lib/audioOutGate.js');
+  const c = loadAudioOutContract();
+  const g1 = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/contracts/bind_group1.json'), 'utf8'));
+
+  if (c.group !== 2) fail('bind_group2.json group must be 2');
+  c.bindings.forEach((b, i) => {
+    if (b.binding !== i) fail(`bind_group2.json bindings must be in order (entry ${i} is ${b.binding})`);
+  });
+  const params = c.bindings.find((b) => b.bufferType === 'uniform');
+  if (params.sizeBytes !== params.fields.length * 4) fail('audioParams sizeBytes must be 4 × fields');
+  if (c.block.defaultFrames > c.block.maxFrames) fail('bind_group2.json block.defaultFrames exceeds maxFrames');
+
+  // Limits follow from the bindings, fit the WebGPU base, and stay out of the catalog-wide set.
+  const count = (bindings, uniform) => bindings.filter((b) => (b.bufferType === 'uniform') === uniform).length;
+  const storage = EXPECTED_LIMITS.maxStorageBuffersPerShaderStage + count(c.bindings, false);
+  const uniforms = EXPECTED_LIMITS.maxUniformBuffersPerShaderStage + count(c.bindings, true);
+  const wantLimits = {
+    requiredLimits: [storage, uniforms, 3],
+    requiredLimitsWithSimRing: [storage + count(g1.bindings, false), uniforms + count(g1.bindings, true), 3],
+  };
+  const names = ['maxStorageBuffersPerShaderStage', 'maxUniformBuffersPerShaderStage', 'maxBindGroups'];
+  for (const [key, want] of Object.entries(wantLimits)) {
+    names.forEach((name, i) => {
+      if (c[key][name] !== want[i]) fail(`bind_group2.json ${key}.${name} must be ${want[i]}`);
+      if (want[i] > c.webgpuBaseLimits[name]) fail(`bind_group2.json ${key}.${name} exceeds the WebGPU base limit`);
+    });
+  }
+  if (/bind_group2|audioOut/.test(fs.readFileSync(TS_POLICY, 'utf8'))) {
+    fail('webgpuDevicePolicy.ts must not fold group-2 limits into requiredLimits');
+  }
+
+  // The include declares every binding; its text is validated through each shader that uses it.
+  const include = stripWgslComments(fs.readFileSync(path.join(ROOT, 'public/shaders', c.include), 'utf8'));
+  for (const b of c.bindings) {
+    if (!include.includes(`@group(2) @binding(${b.binding}) ${b.wgsl};`)) {
+      fail(`${c.include} must declare @group(2) @binding(${b.binding}) ${b.wgsl}`);
+    }
+  }
+  if (!declaresAudioOut(include)) fail(`${c.include} must opt a shader in on its own`);
+
+  for (const problem of audioFlagProblems()) fail(problem);
 }
 
 /**
@@ -1384,6 +1436,7 @@ if (!ONLY_WASM_INVARIANTS) {
   verifyFiniteWaitAny();
   verifyBindGroup0();
   verifyBindGroup1();
+  verifyBindGroup2();
   verifyCanvasConfigure();
   verifySlotLimits();
   verifyWasmExports();

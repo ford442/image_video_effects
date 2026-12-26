@@ -112,6 +112,10 @@
     "audioReactive": {
       "type": "boolean"
     },
+    "audioOutput": {
+      "description": "Shader makes sound: it declares @group(2) and an audio_main entry point (bind_group2.json). Distinct from audioReactive, which is about audio input.",
+      "type": "boolean"
+    },
     "mouseReactive": {
       "type": "boolean"
     },

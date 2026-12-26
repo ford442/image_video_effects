@@ -32,12 +32,15 @@ async function fetchAndExpand(id, url) {
     `${id}.wgsl`
   );
 }
-function declaresBindGroup1(wgslCode) {
+const OPT_IN_GROUPS = { 1: "sim ring", 2: "audio output" };
+function declaredOptInGroup(wgslCode) {
   const stripped = wgslCode.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-  return /@group\(\s*1\s*\)/.test(stripped);
+  if (/@group\(\s*1\s*\)/.test(stripped)) return 1;
+  return /@group\(\s*2\s*\)/.test(stripped) ? 2 : null;
 }
-function refuseBindGroup1(id, op) {
-  const message = `Shader ${id} declares @group(1) (sim ring) \u2014 WASM backend is group-0 only (feature freeze); skipped. Use the WebGPU (TS) renderer for sim-ring shaders.`;
+function refuseOptInGroup(id, op, group) {
+  const what = OPT_IN_GROUPS[group];
+  const message = `Shader ${id} declares @group(${group}) (${what}) \u2014 WASM backend is group-0 only (feature freeze); skipped. Use the WebGPU (TS) renderer for ${what.replace(" ", "-")} shaders.`;
   console.warn(`[WASM] ${op}: ${message}`);
   state.lastLoadError = message;
   state.loadErrorCount++;
@@ -60,7 +63,8 @@ async function loadShader(id, wgslCode) {
     state.loadErrorCount++;
     return false;
   }
-  if (declaresBindGroup1(wgslCode)) return refuseBindGroup1(id, "loadShader");
+  const optInGroup = declaredOptInGroup(wgslCode);
+  if (optInGroup) return refuseOptInGroup(id, "loadShader", optInGroup);
   const rewritten = rewriteWgslStorageFormats(wgslCode, state.colorFormat);
   const a = shaderAnalysisArgs(rewritten);
   const idBuf = writeUtf8(id);
@@ -95,7 +99,8 @@ async function reloadShader(id, wgslCode) {
     state.loadErrorCount++;
     return false;
   }
-  if (declaresBindGroup1(wgslCode)) return refuseBindGroup1(id, "reloadShader");
+  const optInGroup = declaredOptInGroup(wgslCode);
+  if (optInGroup) return refuseOptInGroup(id, "reloadShader", optInGroup);
   const rewritten = rewriteWgslStorageFormats(wgslCode, state.colorFormat);
   const a = shaderAnalysisArgs(rewritten);
   const idBuf = writeUtf8(id);
