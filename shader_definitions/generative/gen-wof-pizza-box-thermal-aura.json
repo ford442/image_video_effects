@@ -1,0 +1,17 @@
+{
+  "id": "gen-wof-pizza-box-thermal-aura",
+  "name": "WoF Pizza Box Thermal Aura",
+  "url": "shaders/gen-wof-pizza-box-thermal-aura.wgsl",
+  "description": "Weeks on Fire hybrid for a deadpan pizza-delivery cutaway. Golden-amber convection plumes lift off the horizontal edges in the footage (a box lid, shoulders, a cap brim), curl upward in the shader's own heat field and redden as they cool, and the hot air bends the picture behind it. Cool cyan lasers slice across behind the subject, separated by depth where a depth map is bound and by brightness otherwise, and leave a cold rim where they pass its outline. The pointer warms a local updraft that becomes a chimney when held, and a click releases a heat-shimmer ring that widens as it rises. Bass swells the aura and treble pulses the lasers. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound an unmoved courier stands at the door.",
+  "category": "generative",
+  "tags": ["weeks-on-fire", "hybrid", "pizza", "thermal", "convection", "heat-haze", "laser", "deadpan", "amber", "audio"],
+  "features": ["audio-reactive", "mouse-driven", "click-reactive", "held-drag", "temporal", "semantic-alpha", "generated-depth", "upgraded-rgba"],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    {"id": "thermalAura", "name": "Thermal Aura", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x"},
+    {"id": "heatShimmer", "name": "Heat Shimmer", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y"},
+    {"id": "laserSlice", "name": "Laser Slice", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z"},
+    {"id": "faceRadius", "name": "Face Radius", "default": 0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w"}
+  ]
+}
