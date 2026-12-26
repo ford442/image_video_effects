@@ -54,7 +54,8 @@ import { canShareMemory, createInputRingBuffer, InputRingWriter } from './inputR
 import { PHYSICAL_SLOT_LIMIT } from '../slotOrchestrator';
 import { defaultSlotLayer, normalizeSlotLayer, type SlotLayer } from '../layerState';
 import type { HdrToneMapSettings } from '../../services/hdrOutput';
-import type { DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
+import type { AudioOutDiagnostics, DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
+import { createAudioChannel, type AudioChannelEnd } from '../audioChannel/channel';
 
 const FFT_BINS = 128;
 
@@ -757,6 +758,27 @@ export class WorkerWebGPUBackend implements WebGPUBackendApi {
     if (!this.client || this.lost || !Number.isFinite(durationMs) || durationMs < 0) return false;
     this.client.send({ type: 'startCrossfade', durationMs });
     return true;
+  }
+
+  /**
+   * Shader audio: the worker streams samples straight to whoever holds the returned end (the
+   * AudioWorklet). A lost worker just stops writing; the player runs dry until the next backend's
+   * channel (RendererManager.setAudioOutSink).
+   */
+  openAudioOut(sampleRate: number): AudioChannelEnd | null {
+    if (!this.client || this.lost) return null;
+    const { caps } = this.client;
+    const { producer, player } = createAudioChannel(canShareMemory() && caps.crossOriginIsolated && caps.sharedArrayBuffer);
+    this.client.send({ type: 'startAudioOut', channel: producer, sampleRate });
+    return player;
+  }
+
+  closeAudioOut(): void {
+    this.client?.send({ type: 'stopAudioOut' });
+  }
+
+  getAudioOutStatus(): AudioOutDiagnostics | null {
+    return this.lost ? null : this.snap?.audioOut ?? null;
   }
 
   /** Live Display P3 toggle; the worker re-negotiates on its own device and reports what applied. */

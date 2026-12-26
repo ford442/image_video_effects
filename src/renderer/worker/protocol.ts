@@ -29,7 +29,8 @@ import type { CanvasConfigureOptIns } from '../webgpu/device';
 import type { SlotMode } from '../webgpu/webgpuConstants';
 import type { SlotLayer } from '../layerState';
 import type { HdrToneMapSettings } from '../../services/hdrOutput';
-import type { DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
+import type { AudioOutDiagnostics, DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
+import type { AudioChannelEnd } from '../audioChannel/channel';
 import type { CanvasColorState, DisplayP3Result, WebGpuProbeSerializable } from '../webgpuBootProbe';
 import type { ResolvedRoute } from '../../modulation/types';
 import type { BeatClockAnchor, BeatGrid } from '../../modulation/beatGrid';
@@ -148,7 +149,13 @@ export type RenderCommand =
    */
   | { type: 'setPacingMaster'; id: string | null }
   /** One rAF tick of the pacing master's stage window (control window relays it; no readback, no reply). */
-  | { type: 'pacingTick'; id: string };
+  | { type: 'pacingTick'; id: string }
+  /**
+   * Shader audio (#1948): stream samples into `channel` at the player's `sampleRate`. Replaces a
+   * running stream. The other end went to the AudioWorklet, so no sample message reaches the page.
+   */
+  | { type: 'startAudioOut'; channel: AudioChannelEnd; sampleRate: number }
+  | { type: 'stopAudioOut' };
 
 export interface RenderInitInfo {
   ok: boolean;
@@ -283,6 +290,8 @@ export interface RenderSnapshot {
   outputs?: OutputStatus[];
   /** Who paces the frame loop (stage master or the main canvas) and why (output/framePacer.ts). */
   pacing?: PacingStatus;
+  /** Shader audio: scheduling and the channel to the audio thread; null until it was first started. */
+  audioOut?: AudioOutDiagnostics | null;
   /** An offline render owns the renderer (#1401): the rAF loop is stopped. */
   offlineRender?: boolean;
   /** How page input reaches the worker. */
@@ -346,6 +355,8 @@ export const RENDER_COMMAND_TYPES = [
   'setOutputSize',
   'setPacingMaster',
   'pacingTick',
+  'startAudioOut',
+  'stopAudioOut',
 ] as const;
 
 export const RENDER_RPC_TYPES = [
@@ -387,6 +398,8 @@ export function transferablesOf(message: RenderToWorker | RenderEvent): Transfer
       return [message.frame as unknown as Transferable];
     case 'loadImageBitmap':
       return [message.bitmap];
+    case 'startAudioOut':
+      return message.channel.kind === 'port' ? [message.channel.port] : [];
     case 'updateDepthMap':
       return [message.data.buffer];
     case 'frameInput':

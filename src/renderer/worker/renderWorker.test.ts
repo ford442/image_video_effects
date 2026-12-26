@@ -98,6 +98,9 @@ function fakeRenderer() {
       calls.push(['setCanvasCopySrc', args]);
       return true;
     },
+    startAudioOut: vi.fn(async () => undefined),
+    closeAudioOut: vi.fn(),
+    getAudioOutStatus: () => null,
     startCrossfade: (...args: unknown[]) => {
       calls.push(['startCrossfade', args]);
       return true;
@@ -1120,3 +1123,55 @@ function deliverSnapshot(backend: WorkerWebGPUBackend, initialized: boolean, cac
     },
   });
 }
+
+describe('shader audio channel (#1948)', () => {
+  const fakePort = () => ({ close: vi.fn(), postMessage: vi.fn() }) as unknown as MessagePort;
+
+  beforeEach(() => {
+    vi.stubGlobal('MessageChannel', class {
+      port1 = fakePort();
+      port2 = fakePort();
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function boot() {
+    const t = setup();
+    const backend = new WorkerWebGPUBackend(CONFIG, () => connectRenderWorker(t.mainPort));
+    expect(await backend.init(fakeCanvas())).toBe(true);
+    return { ...t, backend };
+  }
+
+  it('hands the worker one end by transfer and the caller the other', async () => {
+    const { backend, fake, mainPort } = await boot();
+    const player = backend.openAudioOut(44_100);
+    await flushPorts();
+    expect(player?.kind).toBe('port');
+    const [producer, rate] = (fake.raw.startAudioOut as Mock).mock.calls[0]!;
+    expect(rate).toBe(44_100);
+    expect(producer.kind).toBe('port');
+    expect(producer.port).not.toBe((player as { port: MessagePort }).port);
+    const message = mainPort.sent.find((m) => (m as { type?: string }).type === 'startAudioOut') as RenderToWorker & { gen?: number };
+    expect(message.gen).toBe(backend.deviceGeneration);
+    expect(transferablesOf(message)).toEqual([producer.port]);
+    backend.closeAudioOut();
+    await flushPorts();
+    expect(fake.raw.closeAudioOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes a port that arrives from a stale generation or after the device was lost', async () => {
+    const { backend, fake, host } = await boot();
+    const stale = fakePort();
+    const channel = (port: MessagePort) => ({ type: 'startAudioOut' as const, channel: { kind: 'port' as const, port }, sampleRate: 48_000 });
+    host.handle({ ...channel(stale), gen: backend.deviceGeneration - 1 });
+    expect(stale.close).toHaveBeenCalled();
+    fake.lose();
+    const late = fakePort();
+    host.handle({ ...channel(late), gen: backend.deviceGeneration });
+    expect(late.close).toHaveBeenCalled();
+    expect(fake.raw.startAudioOut).not.toHaveBeenCalled();
+    await flushPorts();
+    expect(backend.openAudioOut(48_000)).toBeNull();
+    expect(backend.getAudioOutStatus()).toBeNull();
+  });
+});

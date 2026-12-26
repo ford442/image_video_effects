@@ -31,6 +31,7 @@ import {
   StampedRenderToWorker,
   transferablesOf,
 } from './protocol';
+import { closeAudioChannelEnd } from '../audioChannel/channel';
 import { PHYSICAL_SLOT_LIMIT } from '../slotOrchestrator';
 
 /** The slice of WebGPURenderer the host drives. */
@@ -75,6 +76,9 @@ export type HostedRenderer = Pick<
   | 'applyTestRenderState'
   | 'setCanvasCopySrc'
   | 'startCrossfade'
+  | 'startAudioOut'
+  | 'closeAudioOut'
+  | 'getAudioOutStatus'
   | 'setDisplayP3'
   | 'getCanvasColorState'
   | 'warmShaders'
@@ -229,6 +233,7 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     pacing: getFramePacer().status(),
     gpuErrors: [...gpuErrors],
     liveGpuDevices: deps.liveDeviceCount?.() ?? 0,
+    audioOut: r.getAudioOutStatus(),
     offlineRender: offlineActive,
     inputChannel: inputRing ? 'sab' : 'postMessage',
     input: r.getInputEcho(),
@@ -334,6 +339,11 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     },
     setPacingMaster: ({ id }) => getFramePacer().setMaster(id),
     pacingTick: ({ id }) => getFramePacer().tick(id),
+    startAudioOut: ({ channel, sampleRate }) => {
+      if (renderer) void renderer.startAudioOut(channel, sampleRate);
+      else closeAudioChannelEnd(channel);
+    },
+    stopAudioOut: () => withRenderer((r) => r.closeAudioOut()),
     setOutputConfig: ({ id, config }) => withRenderer((r) => r.setOutputConfig(id, config)),
     setOutputSize: ({ id, width, height }) => withRenderer((r) => r.setOutputSize(id, width, height)),
   };

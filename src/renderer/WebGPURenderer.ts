@@ -7,6 +7,7 @@
 
 import { Renderer, RendererConfig, ShaderSlotRenderer, GPUTimings, UncappedBenchResult, DeviceLossInfo, type SlotStateSnapshot } from './Renderer';
 import { Ripple, MAX_RIPPLES } from './UniformBuffer';
+import { reportError } from './ErrorHandling';
 import { PHYSICAL_SLOT_LIMIT, checkPhysicalSlotIndex } from './slotOrchestrator';
 import { GeneratorStage, type GeneratorParams, type GeneratorStatus } from './webgpu/generator';
 import { clearRendererDevice, publishRendererDevice, type RendererDeviceThread } from './deviceRegistry';
@@ -66,6 +67,9 @@ import {
 } from './webgpu/WebGPUMediaInput';
 import type { AudioOut, AudioOutConsumer, AudioOutHost, AudioOutStatus } from './webgpu/audioOutPass';
 import type { AudioPipeline } from './webgpu/audioOutPipelines';
+import type { AudioReadback, AudioTransportStatus } from './webgpu/audioReadback';
+import { closeAudioChannelEnd, createAudioChannel, type AudioChannelEnd } from './audioChannel/channel';
+import { canShareMemory } from './worker/inputRing';
 import { getModulationRuntime } from '../modulation/runtime';
 import { AUDIO_FFT_BINS, HISTORY_DEPTH, ShaderSlot, SlotMode, WG_SIZE_X, WG_SIZE_Y, WG_SIZE_1D } from './webgpu/webgpuConstants';
 import type { InternalColorFormat } from '../config/formatPolicy';
@@ -185,6 +189,12 @@ function videoFrameIngestDisabledByUrl(): boolean {
   }
 }
 
+/** Shader audio: what the pass does, and the channel that carries it to the audio thread. */
+export interface AudioOutDiagnostics extends AudioOutStatus {
+  /** Null while no player is attached. */
+  transport: AudioTransportStatus | null;
+}
+
 export interface WebGPURendererOptions {
   /** The thread the renderer runs on; defaults to 'main'. */
   thread?: RendererDeviceThread;
@@ -302,6 +312,9 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
   /** Shader audio (#1947): loaded with the first consumer, idle until a sound shader is in a slot. */
   private audioOut: AudioOut | null = null;
   private audioOutConsumer: AudioOutConsumer | null = null;
+  /** The stream to the audio thread (#1948), and a count that makes a superseded start give up. */
+  private audioReadback: AudioReadback | null = null;
+  private audioOutStarts = 0;
   private readonly audioOutHost: AudioOutHost = {
     device: () => (this.initialized ? this.device : null),
     // An offline job owns the slots; its frames are not live sound.
@@ -868,7 +881,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
 
   /**
    * Play sound shaders into `consumer` (null: stop). Nothing is generated without one, so loading
-   * a sound shader never makes noise by itself. A new renderer (device-loss recovery) needs it again.
+   * a sound shader never makes noise by itself. The app goes through openAudioOut / startAudioOut.
    */
   async setAudioOutConsumer(consumer: AudioOutConsumer | null): Promise<void> {
     this.audioOutConsumer = consumer;
@@ -886,9 +899,59 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     this.audioOut?.pump();
   }
 
-  /** Voices, lead, stalls and GPU latency of shader audio; null before it was ever used. */
-  getAudioOutStatus(): AudioOutStatus | null {
-    return this.audioOut?.getStatus() ?? null;
+  /**
+   * Start streaming shader audio at the player's sample rate and return the player's end of the
+   * channel. Replaces a running stream. A new renderer (device-loss recovery) needs it again;
+   * RendererManager does that.
+   */
+  openAudioOut(sampleRate: number): AudioChannelEnd | null {
+    if (!this.initialized) return null;
+    const { producer, player } = createAudioChannel(canShareMemory());
+    void this.startAudioOut(producer, sampleRate);
+    return player;
+  }
+
+  /** The producer's side of openAudioOut: stream into `end` (the render worker gets it by message). */
+  async startAudioOut(end: AudioChannelEnd, sampleRate: number): Promise<void> {
+    this.closeAudioOut();
+    const start = this.audioOutStarts;
+    try {
+      const [{ AudioReadback: Readback }, { createAudioChannelWriter }] = await Promise.all([
+        import('./webgpu/audioReadback'),
+        import('./audioChannel/transports'),
+      ]);
+      if (start !== this.audioOutStarts) {
+        closeAudioChannelEnd(end);
+        return;
+      }
+      // The player's messages arrive on time in a hidden tab, where the page's timers do not.
+      const writer = createAudioChannelWriter(end, () => this.pumpAudioOut());
+      this.audioReadback = new Readback(sampleRate, writer, this.audioOutHost.device);
+      await this.setAudioOutConsumer(this.audioReadback);
+    } catch (e) {
+      if (start === this.audioOutStarts) this.closeAudioOut();
+      closeAudioChannelEnd(end);
+      reportError({
+        type: 'render-frame',
+        message: `Shader audio could not start: ${e instanceof Error ? e.message : String(e)}`,
+        recoverable: true,
+      });
+    }
+  }
+
+  /** Stop generating shader audio; the player plays out what it already has. */
+  closeAudioOut(): void {
+    this.audioOutStarts++;
+    if (!this.audioReadback) return;
+    this.audioReadback.close();
+    this.audioReadback = null;
+    void this.setAudioOutConsumer(null);
+  }
+
+  /** Voices, lead, stalls, GPU latency and the channel of shader audio; null before it was ever used. */
+  getAudioOutStatus(): AudioOutDiagnostics | null {
+    if (!this.audioOut) return null;
+    return { ...this.audioOut.getStatus(), transport: this.audioReadback?.getStatus() ?? null };
   }
 
   /** The slot shader's own audio_main, or the first one in its chain / graph. */
@@ -2030,6 +2093,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     this.offline = null;
     this.initialized = false;
     this.gpuChores.destroy();
+    this.closeAudioOut();
     this.audioOut?.release();
     this.simRing.destroy();
     destroyTimestampQueries(this.timestampRuntime);

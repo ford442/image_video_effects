@@ -6,7 +6,7 @@
  * "one submit per frame", so that a late frame does not hold the sound back. Every slot with a
  * sound shader is a voice with its own state; a small mix pass sums the voices.
  *
- * It needs a consumer (AudioOutConsumer: the readback channel, #1948). Without one, or without a
+ * It needs a consumer (AudioOutConsumer: audioReadback.ts, #1948). Without one, or without a
  * sound shader in a slot, there are no buffers, no timer and no GPU work.
  */
 
@@ -86,6 +86,11 @@ export interface AudioOutConsumer {
    * overwrites. The returned callback runs right after the submit.
    */
   encodeBlock(encoder: GPUCommandEncoder, mix: GPUBuffer, block: AudioOutBlock): (() => void) | void;
+  /**
+   * No block follows for now (last sound shader gone, device lost, stopping): free what belongs
+   * to the device. Called repeatedly; a later encodeBlock starts over.
+   */
+  release?(): void;
 }
 
 /** What AudioOut needs from the renderer. */
@@ -259,6 +264,7 @@ export class AudioOut {
     this.gpu?.mix.destroy();
     if (this.gpu) destroyTimestampQueries(this.gpu.timing);
     this.gpu = null;
+    this.consumer?.release?.();
     this.frameValues = [];
     this.scheduler?.suspend();
     this.stats.minLeadMs = null;

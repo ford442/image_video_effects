@@ -96,5 +96,7 @@ export interface RendererDiagnostics {
     shaderPrecision?: import('./WebGPURenderer').ShaderPrecisionInfo;
     /** Direct-to-swapchain present (bgra8unorm-storage, #1512): available / active / why not. */
     directPresent?: import('./WebGPURenderer').DirectPresentStatus;
+    /** Shader audio (#1948): lead, channel type, underruns, dropped blocks; null until first started. */
+    audioOut?: import('./WebGPURenderer').AudioOutDiagnostics | null;
   };
 }

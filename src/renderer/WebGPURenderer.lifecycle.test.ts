@@ -516,3 +516,27 @@ describe('WebGPURenderer lifecycle', () => {
   });
 });
 
+
+describe('WebGPURenderer shader audio stream (#1948)', () => {
+  const end = () => {
+    const port = { close: vi.fn(), postMessage: vi.fn(), onmessage: null };
+    return { port, channel: { kind: 'port' as const, port: port as unknown as MessagePort } };
+  };
+
+  it('has one stream: a newer start or a stop wins over one still loading, and no port stays open', async () => {
+    const wgpu = new WebGPURenderer(DEFAULT_CONFIG);
+    expect(wgpu.openAudioOut(48_000)).toBeNull(); // not initialized
+    const [first, second, third] = [end(), end(), end()];
+    await Promise.all([wgpu.startAudioOut(first.channel, 48_000), wgpu.startAudioOut(second.channel, 44_100)]);
+    expect(first.port.close).toHaveBeenCalled();
+    expect(second.port.close).not.toHaveBeenCalled();
+    expect(wgpu.getAudioOutStatus()?.transport).toMatchObject({ channel: 'port', sampleRate: 44_100 });
+
+    const loading = wgpu.startAudioOut(third.channel, 48_000);
+    expect(second.port.close).toHaveBeenCalled();
+    await wgpu.destroy(); // teardown closes the stream too
+    await loading;
+    expect(third.port.close).toHaveBeenCalled();
+    expect(wgpu.getAudioOutStatus()?.transport).toBeNull();
+  });
+});
