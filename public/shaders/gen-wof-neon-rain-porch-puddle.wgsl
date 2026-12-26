@@ -4,12 +4,17 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-26
 //  Ideas: a persistent 2D raindrop wave PDE (A → C) whose ripples refract
 //         the footage; a wet-patio mirror puddle that reflects the upper
 //         frame through those ripples; sodium porchlight and cyan/magenta
 //         laser reflections smeared into long vertical streaks; ripple
 //         crests that flash with neon glints; wet patches that darken
-//         where drops land and dry slowly
+//         where drops land and dry slowly; an oil-slick rainbow fringe along
+//         the shoreline; slanted wind-driven rain that lights up where it
+//         crosses a beam; a boot-wake (bow wave and shoulder crests) behind
+//         a dragged pointer; a forked lightning bolt on the drop, mirrored
+//         in the puddle
 //  A packing: r = wave height now, g = wave height one step back,
 //             b = wetness 0..1, a = 1;
 //             texel (0,0) = (last time, last pointer x, last pointer y, 1)
@@ -28,7 +33,9 @@
 //  Over each 10 s segment the neon glare surges on the drop at 0.7
 //  (drop envelope from _wof.wgsl); a click drops a heavy splash at the
 //  pointer and surges the glare too. Hold the pointer and drag to pull
-//  a wake through the puddle.
+//  a wake through the puddle; the faster the drag, the higher the bow
+//  wave. The drop also calls down one lightning bolt, over the click when
+//  a click fired it.
 //
 //  Sliders:
 //    p1 Rain        drop rate and drop weight
@@ -176,6 +183,39 @@ fn pudLights(p: vec2<f32>, aspect: f32, t: f32, neon: f32, glare: f32, mids: f32
   return beams * neon * (1.2 + 2.5 * glare) + lamp * (0.6 + 0.4 * neon);
 }
 
+// Thin petrol film lit by white light: reflectance per gun for a film
+// `nm` thick (index 1.4, half-wave flip at the top face).
+fn pudFilm(nm: f32) -> vec3<f32> {
+  return 0.5 - 0.5 * cos(vec3<f32>(17.593) * nm / vec3<f32>(640.0, 540.0, 455.0));
+}
+
+// Jagged 1D offset for the bolt: straight runs between hashed kinks.
+fn pudKink(y: f32, seed: f32) -> f32 {
+  let i = floor(y);
+  return mix(pudHash(vec2<f32>(i, seed)), pudHash(vec2<f32>(i + 1.0, seed)), fract(y)) - 0.5;
+}
+
+// One forked lightning bolt from the top of the frame down to `tip`, at screen
+// point q. x = the white channel, y = its wide glow.
+fn pudBolt(q: vec2<f32>, tip: vec2<f32>, seed: f32, aspect: f32, pxH: f32) -> vec2<f32> {
+  if (q.y < 0.0 || q.y > tip.y) {
+    return vec2<f32>(0.0);
+  }
+  let k = q.y / max(tip.y, 0.05);
+  let pin = min((1.0 - k) * 5.0, 1.0);
+  let top = tip.x + 0.3 * (pudHash(vec2<f32>(seed, 2.3)) - 0.5);
+  let zig = 0.13 * pudKink(q.y * 11.0, seed) + 0.05 * pudKink(q.y * 31.0, seed + 5.0) + 0.016 * pudKink(q.y * 90.0, seed + 9.0);
+  let d = abs(q.x - mix(top, tip.x, k) - zig * pin) * aspect;
+  let w = max(0.0022, 1.2 * pxH);
+  var core = exp(-d * d / (w * w));
+  // The fork leaves the channel at 45 % and dies out before the ground.
+  let fk = clamp((k - 0.45) / 0.4, 0.0, 1.0);
+  let side = select(-1.0, 1.0, pudHash(vec2<f32>(seed, 6.1)) > 0.5);
+  let fd = abs(q.x - mix(top, tip.x, k) - zig * pin - side * fk * 0.16 - 0.06 * fk * pudKink(q.y * 40.0, seed + 13.0)) * aspect;
+  core += 0.6 * exp(-fd * fd / (w * w * 0.6)) * step(0.45, k) * (1.0 - fk);
+  return vec2<f32>(core, exp(-d * 14.0) * (0.5 + 0.5 * pin));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -237,23 +277,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let lap = select(0.0, cE.x + cW.x + cN.x + cS.x - 4.0 * c0.x, inited);
   var hNew = (2.0 * h - hPrev + 0.42 * lap) * 0.991;
 
-  // ── Raindrops: at most one per cell per slot, kept off the cell edges.
+  // ── Raindrops: at most one per cell per slot, kept off the cell edges. The
+  // clock never depends on the audio; bass opens a second set of drops instead.
   let cell = floor(scrPx / (PUD_CELL * pxScale));
-  let rate = mix(0.04, 0.55, rainAmt) * (1.0 + 0.8 * bass);
-  let off = pudHash(cell + vec2<f32>(3.3, 9.1)) * 11.0;
-  let phase = t * rate + off;
-  let slot = floor(phase);
-  let dropAge = (phase - slot) / max(rate, 1e-3);
+  let rate = mix(0.04, 0.55, rainAmt);
   var force = 0.0;
-  if (dropAge < 0.14) {
-    let jitter = vec2<f32>(pudHash(cell + vec2<f32>(slot, 1.7)), pudHash(cell + vec2<f32>(4.1, slot)));
-    let dropPx = (cell + 0.2 + 0.6 * jitter) * PUD_CELL * pxScale;
-    let r = 2.2 * pxScale * (0.8 + 0.6 * pudHash(cell + vec2<f32>(slot * 0.37, 8.8)));
-    let d = length(scrPx - dropPx);
-    let weight = mix(0.18, 0.34, rainAmt);
-    let hit = exp(-d * d / (r * r)) * exp(-dropAge * 22.0);
-    force -= weight * hit;
-    wet += hit * 0.5;
+  for (var lay = 0; lay < 2; lay++) {
+    let lk = f32(lay) * vec2<f32>(37.0, 53.0);
+    let layGain = select(clamp(bass, 0.0, 1.0), 1.0, lay == 0);
+    let off = pudHash(cell + lk + vec2<f32>(3.3, 9.1)) * 11.0;
+    let phase = t * rate + off;
+    let slot = floor(phase);
+    let dropAge = (phase - slot) / max(rate, 1e-3);
+    if (dropAge < 0.14 && layGain > 0.0) {
+      let jitter = vec2<f32>(pudHash(cell + lk + vec2<f32>(slot, 1.7)), pudHash(cell + lk + vec2<f32>(4.1, slot)));
+      let dropPx = (cell + 0.2 + 0.6 * jitter) * PUD_CELL * pxScale;
+      let r = 2.2 * pxScale * (0.8 + 0.6 * pudHash(cell + lk + vec2<f32>(slot * 0.37, 8.8)));
+      let d = length(scrPx - dropPx);
+      let weight = mix(0.18, 0.34, rainAmt);
+      let hit = exp(-d * d / (r * r)) * exp(-dropAge * 22.0) * layGain;
+      force -= weight * hit;
+      wet += hit * 0.5;
+    }
   }
 
   // ── Pointer wake: a depression dragged along the pointer's path.
@@ -261,6 +306,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let segD = pudSdSeg(scrPx, prevMouse * dimsF, mouse * dimsF);
     let rr = 5.0 * pxScale;
     force -= 0.22 * exp(-segD * segD / (rr * rr));
+    // Boot-wake: a moving boot also piles water up in front of itself and
+    // shoves a crest off each shoulder. The wave equation spreads the V.
+    let drag = (mouse - prevMouse) * dimsF;
+    let dragLen = length(drag);
+    let stride = clamp(dragLen / (5.0 * pxScale), 0.0, 1.0);
+    if (stride > 0.02) {
+      let dir = drag / dragLen;
+      let rel = scrPx - mouse * dimsF;
+      let ahead = dot(rel, dir);
+      let bow = rel - dir * 10.0 * pxScale;
+      force += 0.3 * stride * exp(-dot(bow, bow) / (rr * rr * 1.6));
+      let shoulder = (segD - 11.0 * pxScale) / (3.2 * pxScale);
+      force += 0.2 * stride * exp(-shoulder * shoulder) * (1.0 - smoothstep(0.0, 6.0 * pxScale, ahead));
+      wet += 0.25 * stride * exp(-segD * segD / (6.0 * rr * rr));
+    }
   }
 
   // ── Clicks: a heavy splash, a deep central dip and a raised crown.
@@ -297,6 +357,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let seg = segmentPhase(t, SEGMENT_10S, 0.0);
   let glare = clamp(max(segmentDrop(seg, 0.7, SEGMENT_10S, 0.05, 1.6), dropFromClicks(t, 0.03, 1.2)) + 0.25 * bass, 0.0, 1.5);
 
+  // ── Lightning: one bolt per drop. The newer of the segment hit and the last
+  // click owns it; it rises once and fades, never a train of flashes.
+  let segAge = (seg - 0.7) * SEGMENT_10S;
+  let lastHit = dropLastHit();
+  let hitAge = select(-1.0, t - lastHit.z, lastHit.z > 0.0);
+  let byClick = hitAge >= 0.0 && (segAge < 0.0 || hitAge < segAge);
+  let boltAge = select(segAge, hitAge, byClick);
+  let boltEnv = select(0.0, dropEnvelope(boltAge, 0.04, 0.8), boltAge < 1.6);
+  let boltSeed = select(floor(t / SEGMENT_10S) % 97.0, floor(fract(lastHit.z * 0.37) * 89.0) + 0.5, byClick);
+  let boltTip = select(vec2<f32>(0.58 + 0.34 * pudHash(vec2<f32>(boltSeed, 4.4)), 0.33),
+                       vec2<f32>(lastHit.x, clamp(lastHit.y, 0.12, 0.9)), byClick);
+
   // ── Base picture: footage (or stand-in) refracted by the ripples.
   let refrScr = scr + gradScr * 0.006 * (1.0 + puddleAmt);
   let refrSuv = suv + gradS * 0.006 * (1.0 + puddleAmt);
@@ -328,6 +400,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   refl = refl * 0.2 * puddleMask * (0.6 + 0.5 * wet);
 
+  // ── Oil-slick fringe: a petrol film gathered along the shoreline, thinning
+  // toward open water, stretched by the ripples. It has no light of its own;
+  // it colours whatever the puddle is reflecting there.
+  let inW = scr.y - y0;
+  let shore = smoothstep(-0.003, 0.008, inW) * exp(-max(inW, 0.0) * 15.0);
+  let swirl = pudNoise(vec2<f32>(scr.x * aspect * 9.0 + 0.35 * sin(t * 0.17), scr.y * 26.0 - t * 0.05));
+  let patchy = smoothstep(0.2, 0.62, pudNoise(vec2<f32>(scr.x * aspect * 4.0 + 11.0, 2.3 + t * 0.02)));
+  let film = pudFilm(210.0 + 520.0 * exp(-max(inW, 0.0) * 22.0) + 260.0 * swirl + 420.0 * dot(gradScr, vec2<f32>(0.6, 0.8)));
+  let filmLight = 0.07 + 0.9 * pudLuma(mirrored) + 2.0 * pudLuma(refl);
+  let slick = film * filmLight * shore * (0.25 + 0.75 * patchy) * smoothstep(0.0, 0.25, puddleAmt);
+
   // ── Glints: ripple crests catch the lamp and the lasers.
   let la = pudLaserA(t);
   let lb = pudLaserB(t);
@@ -354,7 +437,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let streakLit = streak * step(0.72 - 0.25 * rainAmt, rh) * (0.08 + pudLuma(direct) * 0.5 + 0.05 * pudLuma(base));
   let rainCol = mix(vec3<f32>(0.7, 0.75, 0.85), PUD_SODIUM, 0.3) * streakLit * rainAmt;
 
-  var emissive = direct + refl + glint + rainCol;
+  // ── Wind-driven rain: a slanted sheet, dark until it crosses a beam.
+  let gust = 0.3 + 0.12 * sin(t * 0.31) + 0.05 * sin(t * 0.83 + 1.0) + 0.05 * mids;
+  let wx = (scr.x * aspect + (scr.y - 0.5) * gust) * 62.0;
+  let wh = pudHash(vec2<f32>(floor(wx), 21.3));
+  let wFall = fract(scr.y * 1.9 - t * (2.1 + 0.9 * wh) + wh * 13.0);
+  let wStreak = exp(-pow((fract(wx) - 0.5) * 7.0, 2.0)) * smoothstep(0.0, 0.03, wFall) * (1.0 - smoothstep(0.06, 0.3, wFall));
+  let spillA = pudBeam(p, la.xy * asp, la.z, 0.011);
+  let spillB = pudBeam(p, lb.xy * asp, lb.z, 0.011);
+  let gustRain = (PUD_CYAN * spillA + PUD_MAGENTA * spillB) * wStreak * step(0.3, wh)
+               * rainAmt * neonAmt * (2.6 + 2.0 * glare + 1.2 * treble);
+
+  // The bolt in the air, and again in the puddle through the ripples.
+  var strike = vec3<f32>(0.0);
+  if (boltEnv > 0.003) {
+    let b0 = pudBolt(scr, boltTip, boltSeed, aspect, pxH) * (1.0 - puddleMask);
+    let b1 = pudBolt(vec2<f32>(scr.x + nrm.x * 0.05, 2.0 * y0 - scr.y + nrm.y * 0.08), boltTip, boltSeed, aspect, pxH) * puddleMask * 0.8;
+    let b = b0 + b1;
+    strike = (vec3<f32>(0.92, 0.95, 1.0) * b.x * 5.0 + vec3<f32>(0.45, 0.5, 1.0) * b.y * 0.55) * boltEnv;
+    base = base * (vec3<f32>(1.0) + vec3<f32>(0.35, 0.42, 0.6) * boltEnv);
+  }
+
+  var emissive = direct + refl + glint + rainCol + slick + gustRain + strike;
   emissive = clamp(emissive, vec3<f32>(0.0), vec3<f32>(8.0));
   let light = pudAces(emissive);
   // Neon spill tints the wet surface; the footage itself is never tone-mapped.
