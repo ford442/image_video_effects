@@ -773,6 +773,19 @@
       }
     },
     {
+      "id": "gen-wof-cat-eye-laser-prism",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:03:20.806Z"
+      }
+    },
+    {
       "id": "gen-wof-deadpan-pizza-freeze",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -794,6 +807,19 @@
       }
     },
     {
+      "id": "gen-wof-lawn-sprinkler-lasers",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:03:19.799Z"
+      }
+    },
+    {
       "id": "gen-wof-mirror-corridor-echo",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-26",
@@ -807,11 +833,37 @@
       }
     },
     {
+      "id": "gen-wof-pizza-box-thermal-aura",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:03:20.465Z"
+      }
+    },
+    {
       "id": "gen-wof-porchlight-laser-duel",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
       "expires": "2027-01-12",
       "reason": "other"
+    },
+    {
+      "id": "gen-wof-screen-door-moire",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:03:20.124Z"
+      }
     },
     {
       "id": "gen-wof-serpent-aura-halo",

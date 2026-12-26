@@ -36347,6 +36347,79 @@
     ]
   },
   {
+    "id": "gen-wof-cat-eye-laser-prism",
+    "name": "WoF Cat Eye Laser Prism",
+    "url": "shaders/gen-wof-cat-eye-laser-prism.wgsl",
+    "description": "Weeks on Fire hybrid with an odd-eyed cat, one eye amber and one emerald, whose twin eyeshine beams sweep the scene and cross on the pointer. Wherever a beam meets an edge in the footage it strikes a prismatic retro-reflection flare that travels back toward the eyes with red, green and blue bending apart; the pointer near an edge and the music make it fire hardest. The slit pupils dilate with the bass, a slow blink shutters the beams, and holding the pointer fixes the stare. A click is a sharp feline retro-flash: a slit of light, a dispersing ring, and every outline in the frame lit at once. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound the cat watches a stand-in alley of fences and silhouettes.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "cat",
+      "eyeshine",
+      "tapetum-lucidum",
+      "prism",
+      "laser",
+      "silhouette",
+      "nocturnal",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "gazePower",
+        "name": "Gaze Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "dilation",
+        "name": "Dilation",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "prismWidth",
+        "name": "Prism Width",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-deadpan-pizza-freeze",
     "name": "Deadpan Pizza Freeze",
     "category": "generative",
@@ -36479,6 +36552,79 @@
     ]
   },
   {
+    "id": "gen-wof-lawn-sprinkler-lasers",
+    "name": "WoF Lawn Sprinkler Lasers",
+    "url": "shaders/gen-wof-lawn-sprinkler-lasers.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 backyard. A lawn sprinkler throws ballistic water arcs across the footage, and the streams snake because every drop keeps the angle it was released at. Cyan and magenta laser fans barely show in clear air and light up wherever they cross water, and the lit spray leaves neon caustics in the shader's own state that ripple, sink and linger over the cast. The pointer aims the sprinkler, holding narrows the fan into a hose, and a click bursts a dense cloud of mist that lights the whole laser fan. Treble sparkles the droplets, mids lean the beam sweep and bass swells the beams. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in backyard at dusk.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "water",
+      "sprinkler",
+      "laser",
+      "caustics",
+      "mist",
+      "backyard",
+      "neon",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "waterPressure",
+        "name": "Water Pressure",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "laserPower",
+        "name": "Laser Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "causticMemory",
+        "name": "Caustic Memory",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-neon-rain-porch-puddle",
     "name": "Neon Rain Porch Puddle",
     "url": "shaders/gen-wof-neon-rain-porch-puddle.wgsl",
@@ -36553,6 +36699,79 @@
     ]
   },
   {
+    "id": "gen-wof-pizza-box-thermal-aura",
+    "name": "WoF Pizza Box Thermal Aura",
+    "url": "shaders/gen-wof-pizza-box-thermal-aura.wgsl",
+    "description": "Weeks on Fire hybrid for a deadpan pizza-delivery cutaway. Golden-amber convection plumes lift off the horizontal edges in the footage (a box lid, shoulders, a cap brim), curl upward in the shader's own heat field and redden as they cool, and the hot air bends the picture behind it. Cool cyan lasers slice across behind the subject, separated by depth where a depth map is bound and by brightness otherwise, and leave a cold rim where they pass its outline. The pointer warms a local updraft that becomes a chimney when held, and a click releases a heat-shimmer ring that widens as it rises. Bass swells the aura and treble pulses the lasers. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound an unmoved courier stands at the door.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "pizza",
+      "thermal",
+      "convection",
+      "heat-haze",
+      "laser",
+      "deadpan",
+      "amber",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "thermalAura",
+        "name": "Thermal Aura",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "heatShimmer",
+        "name": "Heat Shimmer",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "laserSlice",
+        "name": "Laser Slice",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-porchlight-laser-duel",
     "name": "Porchlight Laser Duel",
     "url": "shaders/gen-wof-porchlight-laser-duel.wgsl",
@@ -36608,6 +36827,79 @@
         "id": "porchlight",
         "name": "Porchlight",
         "default": 0.7,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-screen-door-moire",
+    "name": "WoF Screen Door Moiré",
+    "url": "shaders/gen-wof-screen-door-moire.wgsl",
+    "description": "Weeks on Fire hybrid seen through a suburban porch screen door. Two woven meshes, the screen and its reflection, sit a finger apart, so the moiré bands are their true phase difference and the pointer slides them by parallax. The porchlight, two backyard lasers and every highlight in the footage diffract into crisp four-point stars along the wires, beaded into orders that split by wavelength, and the beams pick up faint ghost orders beside them. Holding the pointer dents the screen and curls the bands around it. A click fires a chromatic flash: the whole two-dimensional diffraction pattern of the mesh opens from that point. Bass lengthens the spikes, mids slide the bands and treble shimmers them. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it looks out on a stand-in yard.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "moire",
+      "diffraction",
+      "screen-door",
+      "porch",
+      "laser",
+      "star-filter",
+      "interference",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "mesh",
+        "name": "Mesh",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "spikeLength",
+        "name": "Spike Length",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "moireShimmer",
+        "name": "Moiré Shimmer",
+        "default": 0.55,
         "min": 0,
         "max": 1,
         "step": 0.01,
