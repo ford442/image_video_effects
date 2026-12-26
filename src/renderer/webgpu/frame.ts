@@ -151,11 +151,17 @@ export class WebGPUFrameRenderer {
     return { ...this.statsTracker.stats };
   }
 
+  /** The Uniforms last uploaded (zoom_params are the global ones, not a slot's). */
+  getUniformData(): Float32Array {
+    return this.uniformView.data;
+  }
+
   /**
    * Encode and submit one frame. Every GPU command of a steady-state frame —
    * video ingest, input copy, chores, all slots / graph passes, feedback,
    * history, present, chore readback and timestamp resolve — goes into a
-   * single encoder and a single queue.submit (#1314 WP-3).
+   * single encoder and a single queue.submit (#1314 WP-3). The one exception runs
+   * outside this method: shader audio (audioOutPass.ts) submits its blocks on its own timer.
    */
   renderFrame(state: WebGPUFrameState): void {
     if (!state.device || !state.context || !state.initialized) return;

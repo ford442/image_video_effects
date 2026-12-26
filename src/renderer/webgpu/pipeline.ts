@@ -40,6 +40,9 @@ import {
   declaresSimHash,
   validateGroup1Declarations,
 } from './simRing';
+import { declaresAudioOut } from './audioOut';
+import { AudioOutPipelines } from './audioOutPipelines';
+import { reportError } from '../ErrorHandling';
 import { createSimHashBuildResources, type SimHashBuildResources } from './simHash';
 import {
   WebGPUBufferSet,
@@ -99,6 +102,8 @@ export class WebGPUShaderManager {
   /** Bumped on clear(): an in-flight direct compile from before is dropped. */
   private directGeneration = 0;
   private colorFormat: InternalColorFormat = 'rgba32float';
+  /** `audio_main` pipelines of sound shaders (#1947), cached and evicted along with the visual ones. */
+  readonly audio = new AudioOutPipelines();
   /** Device has shader-f16 and the half path is on: `// @requires f16` shaders compile half. */
   private shaderF16 = false;
 
@@ -199,6 +204,7 @@ export class WebGPUShaderManager {
     this.sources.delete(id);
     this.directPipelines.delete(id);
     this.simHashShaders.delete(id);
+    this.audio.evict(id);
   }
 
   clear(): void {
@@ -214,6 +220,7 @@ export class WebGPUShaderManager {
     this.directPending.clear();
     this.directGeneration++;
     this.simHashShaders.clear();
+    this.audio.clear();
   }
 
   /**
@@ -349,8 +356,22 @@ export class WebGPUShaderManager {
       else this.simHashShaders.delete(id);
       this.lru.touch(id);
       this.trim(id);
+      if (declaresAudioOut(wgsl)) await this.compileAudio(id, wgsl);
+      else this.audio.evict(id);
     }
     return ok;
+  }
+
+  /** The sound half of a sound shader. Its picture is already compiled and stays, whatever happens here. */
+  private async compileAudio(id: string, wgsl: string): Promise<void> {
+    const problem = await this.audio.compile(id, wgsl, this.colorFormat);
+    if (!problem) return;
+    console.warn(`[WebGPU] "${id}": audio_main failed — picture only:`, problem);
+    reportError({
+      type: 'shader-compile',
+      message: `Shader "${id}" has no sound: audio_main failed to compile. The picture still runs.`,
+      recoverable: true,
+    });
   }
 
   async loadShader(
@@ -718,6 +739,12 @@ export class WebGPUPipelineModule {
     this.simRingHashBindGroupLayout = null;
     this.simRingHashPipelineLayout = null;
     this.simHashBuild = null;
+    const group0Layout = this.bindGroupLayout;
+    this.shaderManager.audio.setContext({
+      device,
+      group0Layout,
+      simRingLayout: () => (this.getSimRingPipelineLayout() ? this.simRingBindGroupLayout : null),
+    });
   }
 
   /**
@@ -885,6 +912,7 @@ export class WebGPUPipelineModule {
 
   clear(): void {
     this.shaderManager.clear();
+    this.shaderManager.audio.setContext(null);
     this.directLayout = null;
     this.directLayoutDevice = null;
     this.presentParamsBuf?.destroy();

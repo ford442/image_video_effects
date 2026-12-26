@@ -6,7 +6,7 @@
  * (#1314 WP-4 / WP-5). One entry per graph node / slot step / fixed pass.
  */
 
-export type PassKind = 'compute' | 'present' | 'video' | 'input' | 'chores' | 'resample' | 'composite';
+export type PassKind = 'compute' | 'present' | 'video' | 'input' | 'chores' | 'resample' | 'composite' | 'audio';
 
 export interface PassTiming {
   /** Stable across frames: `${slot}:${nodeId ?? entry}` for compute, the label otherwise. */
@@ -21,7 +21,7 @@ export interface PassTiming {
   nodeId?: string;
   /** Resolution scale the pass ran at (1 = full working size). */
   scale: number;
-  /** Smoothed GPU milliseconds per frame, summed over the node's iterations. */
+  /** Smoothed GPU milliseconds per frame, summed over the node's iterations (kind 'audio': per block). */
   gpuMs: number;
   /** Dispatches folded into this entry last frame (graph `repeat`). */
   iterations: number;

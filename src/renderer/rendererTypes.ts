@@ -75,7 +75,7 @@ export interface RendererDiagnostics {
     adapterAttemptLabel: string | null;
     graph?: GraphRunReport | null;
     gpuChores?: GpuChoresBreadcrumbs;
-    /** Submits / bind groups per frame (#1314: steady state is one submit). */
+    /** Submits / bind groups per frame (#1314: steady state is one submit, plus shader-audio blocks while sound plays). */
     frameStats?: FrameStats;
     /** Smoothed per-pass GPU ms (#1314 WP-4); empty until timestamps resolve. */
     passTimings?: PassTiming[];

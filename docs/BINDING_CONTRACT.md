@@ -267,7 +267,7 @@ An agent that needs more than one `vec4` can own consecutive elements, as long a
 
 A shader can make sound by adding a second compute entry point, `audio_main`, next to its visual `main`. Source of truth: [`src/contracts/bind_group2.json`](../src/contracts/bind_group2.json); TS: `src/renderer/webgpu/audioOut.ts` (layouts, limits) and `audioOutWgsl.ts` (WGSL rules, shared with `verify:device-policy`).
 
-> **Status:** the contract and its gates are in place (#1946). Nothing dispatches `audio_main` yet: the compute pass is #1947, readback #1948 and playback #1949. A sound shader's picture renders normally today.
+> **Status:** the contract (#1946) and the compute pass (#1947, below) are in place. Nothing in the app attaches a consumer yet, so no sound is generated: readback is #1948 and playback #1949. A sound shader's picture renders normally today.
 
 | Binding | Name | Type |
 |--------:|------|------|
@@ -303,6 +303,18 @@ A complete example is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtur
 - **Group 1** is the base sim ring when the shader declares one, otherwise an empty layout. `simHash` is not available.
 - **Limits:** 5 storage buffers, or 7 with the sim ring, under the base limit of 8. Checked when the first audio pipeline is built; **never** added to catalog-wide `requiredLimits`.
 - **WASM:** refused before `LoadShader`, like `@group(1)`.
+
+### How blocks are scheduled (#1947)
+
+`AudioOut` (`src/renderer/webgpu/audioOutPass.ts`, its own chunk) runs `audio_main`. It is idle, with no buffers, timer or GPU work, until a consumer is attached (`WebGPURenderer.setAudioOutConsumer`) **and** a slot holds a sound shader. The compiled `audio_main` pipeline is cached with the visual one; if it fails to compile, the picture still runs and the error is reported.
+
+- **Lead, not frames.** Every 10 ms `AudioBlockScheduler` (`audioOutScheduler.ts`) compares the next block with the consumer's played position and generates 512-frame blocks until the lead is 80 ms, at most 4 per tick. These are starting values, not yet tuned on real hardware.
+- **`startFrame`** only moves forward, by whole blocks. Blocks are contiguous unless playback overtakes generation; then the scheduler skips to half a lead ahead of playback instead of working through the backlog.
+- **Own submits.** Each block is its own `queue.submit`, the one exception to one submit per frame, so a late frame does not hold sound back on the CPU side. On the GPU a block still waits behind work already queued: the lead has to cover the longest normal frame. `getAudioOutStatus()` reports `maxGpuLatencyMs`, `minLeadMs` and `stalls` for measuring that. While sound plays, `submitsLastFrame` counts the blocks too.
+- **Voices.** Each slot has its own `audioState` and its own copy of `Uniforms` with that slot's (modulated) `zoom_params`; the rest of `Uniforms` is the last frame's. A new shader in a slot is a new voice: zeroed state and `reset = 1`.
+- **Mix.** Voices are summed with the slot's layer opacity as gain (1 on a `replace` layer, where opacity does nothing), ramped over each block. Swaps fade over 30 ms, or along the picture's curve while a cue crossfade runs. A colour-format change or losing the sim ring cuts the voice without a fade, because its bind groups no longer exist. NaN and infinity become 0 in the mix; clamping is left to the consumer.
+- **Hidden tabs.** Measured in Chromium: a worker timer keeps its 10 ms rate in a hidden tab, so the default render worker keeps generating (with the last frame's uniforms). On the page (`?renderer=main`) the timer drops to 1 Hz; after two late ticks in a row the scheduler stops generating, and the sound runs out once instead of stuttering. A consumer can call `pumpAudioOut()` from its own messages to keep it going.
+- **Timing panel.** Kind `audio`, one entry per slot, GPU ms **per block** rather than per frame.
 
 ### Runtime format tiers (#1008)
 

@@ -45,7 +45,10 @@ export function readDeviceCounters(device: GPUDevice | null): DeviceCounters | n
 }
 
 export interface FrameStats {
-  /** queue.submit calls between the previous frame start and this one. */
+  /**
+   * queue.submit calls between the previous frame start and this one: 1, plus the shader-audio
+   * blocks submitted meanwhile (audioOutPass.ts; none unless a sound shader is playing).
+   */
   submitsLastFrame: number;
   /** createBindGroup calls over the same interval. */
   bindGroupsLastFrame: number;
