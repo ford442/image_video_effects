@@ -9,7 +9,8 @@
  *    src/output/homography.ts and the 'bars' pattern definition. The same comparison against
  *    the *unwarped* model must fail, so the check can see a regression.
  *  - Pacing: opt in, the stage's rAF drives the renderer; stall the stage's rAF and the main
- *    loop takes over within the budget; close the stage and it does too.
+ *    loop takes over within the budget; close the stage and it does too. SwiftShader's own
+ *    rAF is too irregular to hold the loop, see steadyStageFrames().
  *
  * Needs a production build: `npm run build && npm run test:engine2`.
  * Both render threads (worker, and `?renderer=main`).
@@ -63,6 +64,32 @@ async function openStage(page: Page, context: BrowserContext): Promise<Page> {
   await stage.waitForLoadState('load');
   await expect.poll(() => frames(page), { timeout: 60_000 }).toBeGreaterThan(3);
   return stage;
+}
+
+const pacingStatus = (page: Page) =>
+  page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend().getPacingStatus());
+
+/**
+ * Give the stage window a 12 Hz animation-frame clock that does not depend on the compositor.
+ *
+ * SwiftShader composites on the CPU, and the stage's real rAF stops for longer than the pacer
+ * allows. Measured in this VM (4 cores), gaps between ticks reaching the control window: up to
+ * 873 ms at the default size, p95 648 ms at render scale 0.25 with every slot off, so it is not
+ * the app's own load. framePacer.ts hands the loop back after 500 ms without a tick (STALL_MS)
+ * and wants 5 ticks under 100 ms apart to return it. So the worker switched to the stage, drew
+ * 0-8 frames from it, fell back and correctly stayed on 'main'.
+ * Everything after the rAF callback (tick message, relay, worker pacer) is the shipped path.
+ *
+ * 12 Hz (80 ms) on purpose. Slower than RESUME_GAP_MS (100 ms), the stage could never get the
+ * loop back after one long frame trips the stall. Much faster, and SwiftShader falls behind: a
+ * timer has no back-pressure, and at 60 Hz the queued GPU work took the main loop up to 30 s to
+ * drain after the fallback.
+ */
+async function steadyStageFrames(stage: Page): Promise<void> {
+  await stage.evaluate(() => {
+    window.requestAnimationFrame = (cb) => window.setTimeout(() => cb(performance.now()), 80);
+    window.cancelAnimationFrame = (handle) => window.clearTimeout(handle);
+  });
 }
 
 // ── The model: what the output pass should draw ──────────────────────────────
@@ -273,16 +300,29 @@ for (const mode of ['worker', 'main'] as Mode[]) {
     // Off by default: nothing is paced from the stage until it is asked.
     await expect(page.getByLabel('Pace the renderer from this output')).not.toBeChecked();
 
-    await page.getByLabel('Pace the renderer from this output').check();
+    const pace = page.getByLabel('Pace the renderer from this output');
+    // Opting in makes the stage post its real rAF ticks to this window; opting out hands the loop back.
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__stageTicks = 0;
+      window.addEventListener('message', (e) => { if (e.data?.type === 'tick') w.__stageTicks++; });
+    });
+    await pace.check();
+    await expect.poll(() => page.evaluate(() => (window as any).__stageTicks), { timeout: 30_000 }).toBeGreaterThan(2);
+    await pace.uncheck();
+    if (mode === 'worker') {
+      await expect.poll(() => pacingStatus(page), { timeout: 15_000 }).toMatchObject({ mode: 'main', master: null });
+    }
+
+    // From here on the stage ticks steadily, so who owns the loop is decidable.
+    await steadyStageFrames(stage);
+    await pace.check();
     await expect.poll(async () => (await pacingText()) ?? '', { timeout: 30_000 }).toMatch(/paces the renderer/);
     // The stage's frames drive the output: it keeps presenting, and the worker reports the stage as master.
     const f0 = await frames(page);
     await expect.poll(() => frames(page), { timeout: 30_000 }).toBeGreaterThan(f0 + 5);
     if (mode === 'worker') {
-      await expect.poll(
-        () => page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend().getPacingStatus()),
-        { timeout: 15_000 },
-      ).toMatchObject({ mode: 'stage', master: 'stage-1' });
+      await expect.poll(() => pacingStatus(page), { timeout: 15_000 }).toMatchObject({ mode: 'stage', master: 'stage-1' });
     }
 
     // The stage window stops getting animation frames (hidden / hung): after 500 ms the main
@@ -292,8 +332,7 @@ for (const mode of ['worker', 'main'] as Mode[]) {
     const f1 = await frames(page);
     await expect.poll(() => frames(page), { timeout: 30_000 }).toBeGreaterThan(f1 + 5);
     if (mode === 'worker') {
-      expect(await page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend().getPacingStatus()))
-        .toMatchObject({ mode: 'main', fallback: 'stalled' });
+      expect(await pacingStatus(page)).toMatchObject({ mode: 'main', fallback: 'stalled' });
     }
 
     // Closing the (stalled) stage detaches it; the app keeps rendering on the main loop.
@@ -307,14 +346,9 @@ test('closing the master stage hands the loop straight back (worker)', async ({ 
   test.setTimeout(180_000);
   await boot(page, 'worker');
   const stage = await openStage(page, context);
+  await steadyStageFrames(stage);
   await page.getByLabel('Pace the renderer from this output').check();
-  await expect.poll(
-    () => page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend().getPacingStatus()),
-    { timeout: 30_000 },
-  ).toMatchObject({ mode: 'stage', master: 'stage-1' });
+  await expect.poll(() => pacingStatus(page), { timeout: 30_000 }).toMatchObject({ mode: 'stage', master: 'stage-1' });
   await stage.close();
-  await expect.poll(
-    () => page.evaluate(() => (window as any).__pixelocity__.renderer.getOutputBackend().getPacingStatus()),
-    { timeout: 30_000 },
-  ).toMatchObject({ mode: 'main', master: null, fallback: 'stage-closed' });
+  await expect.poll(() => pacingStatus(page), { timeout: 30_000 }).toMatchObject({ mode: 'main', master: null, fallback: 'stage-closed' });
 });

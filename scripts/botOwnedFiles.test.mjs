@@ -27,6 +27,7 @@ describe('botOwnedFiles', () => {
     assert.ok(isBotOwned('public/shader-id-aliases.json'));
     assert.ok(isBotOwned('src/utils/shader-id-aliases.json'));
     assert.ok(isBotOwned('reports/thumbnail_coverage.md'));
+    assert.ok(isBotOwned('public/shader-search-index.json'));
     assert.ok(!isBotOwned('shader_definitions/generative/gen-x.json'));
     assert.ok(!isBotOwned('reports/thumbnail_deferrals.json'));
     assert.ok(!isBotOwned('README.md'));

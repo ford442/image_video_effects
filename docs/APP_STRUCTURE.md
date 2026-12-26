@@ -118,6 +118,9 @@ Both backends share `startGpuEncodeSession` (`gpuEncodeSupport.ts`). Frame sourc
 | `public/shader-manifest-unified.json` | `npm run build:manifest` (`scripts/build-unified-manifest.ts`) |
 | `public/shader-id-aliases.json` | `scripts/generate-shader-id-aliases.mjs` (runs after list generation) |
 | `README.md` catalog totals | `scripts/sync-readme-catalog-counts.mjs` (runs after `build:manifest`) |
+| `public/shader-search-index.json` | `npm run build:search-index` (`scripts/build-shader-search-index.mjs`; needs the CLIP model for new or edited shaders) |
+
+`npm run gen` runs all of them. Every file above except the gitignored unified manifest is **bot-owned** (`scripts/lib/botOwnedFiles.mjs`): a PR does not commit it (`npm run generated:restore`), and `regenerate-generated-files.yml` rebuilds it on `main` after each merge. CI's `verify:clean-tree` fails when a build changes any *other* committed file.
 
 **URL policy:** committed lists use relative `shaders/...` paths for local dev and CI.
 Set `SHADER_LIST_BASE_URL` (or legacy `SHADER_BASE_URL`) only when building a deploy artifact
