@@ -4,6 +4,7 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-20
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, faceGuardMask, dropFromClicks,
 //           segmentPhase, segmentBuild, segmentDrop.
 //  Ideas: standing-wave halos (three stage-monitor modes, one per plasmaBuffer band,
@@ -13,7 +14,13 @@
 //         the feedback surge (a 10 s build-hit-settle arc, a click or a bass slam
 //         pushes the halos out and makes them howl); the feedback node (the pointer is
 //         a microphone: halos near it get louder and it radiates its own howl rings;
-//         a click fires a ring burst from there); face guard (default off).
+//         a click fires a ring burst from there); face guard (default off);
+//         tube overdrive (bass peaks clip the bass mode: squared rings, a second
+//         harmonic between them, amber in the valleys); interference pearls (two
+//         monitors at the stage lip bead the rings along hyperbolas); acoustic sweet
+//         spot (hold or click: the modes lock in phase there, with a quiet null round
+//         it); cabinet thump (the drop sends one pressure ring out of the amp that
+//         bends the picture).
 //  A packing: raw state, never tone-mapped. Per texel r = the nearest Sobel edge texel
 //             it knows of, as row * width + column + 1 (0 = none yet), g = spring
 //             position, b = spring velocity, a = echo tail.
@@ -38,7 +45,8 @@
 //    p4 Face Radius  face guard from _wof.wgsl, default 0 = off. While it is on,
 //                    holding the pointer parks the ellipse (kept in A texel (0,0)).
 //  Pointer: hover moves the feedback node; hold (guard off) locks it into a howl;
-//  click fires a ring burst from the click and a feedback surge.
+//  click fires a ring burst from the click and a feedback surge, and leaves a sweet
+//  spot there for a few seconds.
 //
 //  The source is relit, never tone-mapped: only the added light goes through ACES,
 //  so inside the guard the output is the source exactly.
@@ -307,6 +315,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let nodeLock = select(0.0, 1.0, down && !guardOn);
   let nodeGain = 1.0 + (1.3 + 1.5 * nodeLock) * exp(-nodeD * 3.0);
 
+  // ── The sweet spot: under a held pointer, or where the last click landed for a few
+  // seconds. Inside it the three mode clocks lock, so the rings stand still.
+  let lastHit = dropLastHit();
+  let hitAge = select(-1.0, t - lastHit.z, lastHit.z > 0.0);
+  let placed = select(0.0, smoothstep(0.0, 0.35, hitAge) * (1.0 - smoothstep(1.5, 6.0, hitAge)), hitAge >= 0.0);
+  let sweetAt = select(lastHit.xy, mouse, nodeLock > 0.5);
+  let sweetAmt = max(placed, nodeLock);
+  let sd = length((scr - sweetAt) * vec2<f32>(aspect, 1.0));
+  let sweet = sweetAmt * (1.0 - smoothstep(0.12, 0.19, sd));
+  let nullX = (sd - 0.225) / 0.035;
+  let hush = sweetAmt * exp(-nullX * nullX);
+
+  // ── Interference pearls: two monitors at the stage lip drive the same rings. Their
+  // path difference decides where a ring swells into a bead and where it thins.
+  let monL = length((scr - vec2<f32>(0.2, 1.04)) * vec2<f32>(aspect, 1.0));
+  let monR = length((scr - vec2<f32>(0.8, 1.04)) * vec2<f32>(aspect, 1.0));
+  let pearl1 = pow(0.5 + 0.5 * cos((monL - monR) * AMP_TAU / 0.13), 3.0) * 3.2;
+  let pearl2 = pow(0.5 + 0.5 * cos((monL - monR) * AMP_TAU / 0.065), 3.0) * 3.2;
+  let beadK = clamp(0.08 + 0.5 * (0.6 * mids + 0.4 * treble) * hum + 0.25 * surge, 0.0, 0.8);
+
   // ── Standing waves in the distance field, one mode per band.
   let reach = mix(0.03, 0.2, feedbackAmt) * (1.0 + 0.9 * surge + 0.35 * build);
   let env = exp(-dn / reach);
@@ -315,13 +343,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let a2 = 0.25 + 0.7 * mids * drive;
   let a3 = 0.2 + 0.6 * treble * drive;
   // The surge shifts the bass and treble modes outward (a bounded phase offset).
-  let w1 = cos(dn * AMP_TAU / 0.07 - 2.2 * surge) * cos(t * AMP_TAU * 0.35);
-  let w2 = cos(dn * AMP_TAU / 0.032 + 0.7) * cos(t * AMP_TAU * 0.6 + 1.1);
-  let w3 = cos(dn * AMP_TAU / 0.014 + 1.9 - 3.0 * surge) * cos(t * AMP_TAU * 0.95 + 2.3);
-  let m1 = a1 * pow(0.5 + 0.5 * w1, 2.5) * env;
-  let m2 = a2 * pow(0.5 + 0.5 * w2, 2.5) * env * exp(-dn / (reach * 0.7));
+  let w1 = cos(dn * AMP_TAU / 0.07 - 2.2 * surge) * mix(cos(t * AMP_TAU * 0.35), 1.0, sweet);
+  let w2 = cos(dn * AMP_TAU / 0.032 + 0.7) * mix(cos(t * AMP_TAU * 0.6 + 1.1), 1.0, sweet);
+  let w3 = cos(dn * AMP_TAU / 0.014 + 1.9 - 3.0 * surge) * mix(cos(t * AMP_TAU * 0.95 + 2.3), 1.0, sweet);
+  // Tube overdrive: past the clip point the bass wave flattens on one side, which
+  // squares its rings and lets the second harmonic through between them.
+  let od = smoothstep(0.55, 1.2, bass) * mix(0.5, 1.0, hum);
+  let c1 = 0.5 + 0.5 * w1;
+  let second = pow(0.5 + 0.5 * cos(dn * AMP_TAU / 0.035 - 4.4 * surge), 6.0);
+  let clipped = 0.8 * smoothstep(0.35, 0.65, c1) + 0.4 * second * (1.0 - c1);
+  let m1 = a1 * mix(pow(c1, 2.5), clipped, od) * env * mix(1.0, pearl1, beadK);
+  let m2 = a2 * pow(0.5 + 0.5 * w2, 2.5) * mix(1.0, pearl2, beadK) * env * exp(-dn / (reach * 0.7));
   let m3 = a3 * pow(0.5 + 0.5 * w3, 2.5) * env * exp(-dn / (reach * 0.45));
   var tgt = (m1 + m2 + m3) * nodeGain * mix(0.35, 1.0, feedbackAmt) * (0.7 + 1.1 * surge);
+  tgt *= 1.0 + 0.35 * sweet - 0.85 * hush;
 
   // ── Ring bursts from recent clicks.
   var burst = 0.0;
@@ -362,20 +397,42 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Colour: each mode keeps its gel colour; the node howls white-cyan.
   let wsum = max(m1 + m2 + m3, 1e-4);
   let gel = (AMP_AMBER * m1 + AMP_MAGENTA * m2 + AMP_CYAN * m3) / wsum;
+  let tubeGlow = AMP_AMBER * od * env * (1.0 - 0.75 * c1) * 0.32 * mix(0.35, 1.0, feedbackAmt);
+
+  // ── Cabinet thump: one pressure ring from the amp cabinet per drop. The newer of
+  // the segment hit and the last click owns it.
+  let segAge = (seg - 0.7) * SEGMENT_10S;
+  let thumpAge = select(segAge, hitAge, hitAge >= 0.0 && (segAge < 0.0 || hitAge < segAge));
+  var thumpLit = 0.0;
+  var shown = src.rgb;
+  if (thumpAge >= 0.0 && thumpAge < 1.8) {
+    let cab = (scr - vec2<f32>(0.8, 0.7)) * vec2<f32>(aspect, 1.0);
+    let cabD = length(cab);
+    let x = (cabD - thumpAge * 1.15) / (0.035 + 0.04 * thumpAge);
+    let shock = exp(-x * x) * exp(-thumpAge * 1.5) * smoothstep(1.8, 1.4, thumpAge);
+    if (shock > 0.002) {
+      let bend = cab / max(cabD, 1e-4) * x * shock * 0.035;
+      shown = ampSource(scr - bend / vec2<f32>(aspect, 1.0), hasSource, aspect, t).rgb;
+      let lip = (x - 0.4) * 2.6;
+      thumpLit = exp(-lip * lip) * shock;
+    }
+  }
   let howlRings = (0.5 + 0.5 * cos(nodeD * 70.0 - t * AMP_TAU * 1.3)) * exp(-nodeD * 5.0);
   let howl = (exp(-nodeD * 60.0) * 1.6 + howlRings * 0.35) * (0.5 + 0.8 * nodeLock + 0.4 * surge);
   let rim = edge * (0.25 + 1.2 * surge) * mix(0.4, 1.0, feedbackAmt);
   var emissive = gel * halo * 0.9
                + vec3<f32>(1.0, 0.95, 0.9) * rim
                + mix(AMP_CYAN, vec3<f32>(1.0), 0.5) * howl
-               + vec3<f32>(1.0, 0.85, 0.95) * burst * 0.6;
+               + vec3<f32>(1.0, 0.85, 0.95) * burst * 0.6
+               + tubeGlow
+               + mix(AMP_AMBER, vec3<f32>(1.0), 0.3) * thumpLit * 1.1;
   emissive = min(emissive, vec3<f32>(8.0));
   let light = ampAces(emissive);
 
   // ── Compose. The footage is dimmed a touch toward the stage wash and tinted by
   // the halos (it stays the footage); the added light is screened on top.
   let wash = vec3<f32>(0.82) + gel * min(halo, 2.0) * 0.18;
-  let relit = clamp(src.rgb * wash, vec3<f32>(0.0), vec3<f32>(1.0));
+  let relit = clamp(shown * wash, vec3<f32>(0.0), vec3<f32>(1.0));
   let lit = relit + light * (vec3<f32>(1.0) - relit);
   let outRgb = mix(src.rgb, lit, guard);
   let lightL = ampLuma(light) * guard;
