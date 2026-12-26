@@ -20,8 +20,8 @@ describe('bundled WGSL libraries', () => {
     expect(BUNDLED_WGSL_LIBRARIES['_gen_pointer.wgsl']).toBe(GEN_POINTER);
   });
 
-  it('bundles the prelude, the Weeks on Fire helpers and the generative pointer helpers, nothing else', () => {
-    expect(Object.keys(BUNDLED_WGSL_LIBRARIES)).toEqual(['_prelude.wgsl', '_wof.wgsl', '_gen_pointer.wgsl']);
+  it('bundles the prelude, the Weeks on Fire helpers, the pointer helpers and the audio-output bindings, nothing else', () => {
+    expect(Object.keys(BUNDLED_WGSL_LIBRARIES)).toEqual(['_prelude.wgsl', '_wof.wgsl', '_gen_pointer.wgsl', '_audio_out.wgsl']);
   });
 
   it('serves the prelude without calling the fallback', async () => {

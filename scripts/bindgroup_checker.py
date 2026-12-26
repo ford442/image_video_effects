@@ -65,6 +65,8 @@ TEMPLATE_FILES = [
     "_wof.wgsl",
     # Generative pointer / ripple positions in storage uv: functions, no bindings.
     "_gen_pointer.wgsl",
+    # @group(2) audio-output bindings (src/contracts/bind_group2.json): no entry point.
+    "_audio_out.wgsl",
     "_template_canonical_compute.wgsl",
     "_template_shared_memory.wgsl",
     "_template_workgroup_atomics.wgsl",
@@ -322,6 +324,10 @@ BINDING_BEYOND_MAX_PATTERN = re.compile(
     re.MULTILINE
 )
 
+# Groups 1 (sim ring) and 2 (audio output) are the only opt-in groups; their bindings are
+# checked against bind_group1.json / bind_group2.json by verify:device-policy.
+GROUP_BEYOND_MAX_PATTERN = re.compile(r'@group\(\s*([3-9]|\d{2,})\s*\)')
+
 VERTEX_SHADER_PATTERN = re.compile(r'@vertex', re.MULTILINE)
 FRAGMENT_SHADER_PATTERN = re.compile(r'@fragment', re.MULTILINE)
 COMPUTE_SHADER_PATTERN = re.compile(r'@compute', re.MULTILINE)
@@ -502,6 +508,11 @@ def parse_shader_source(content, filepath):
         result["errors"].append(
             f"Uses binding(s) beyond max index {MAX_BINDING_INDEX}: {beyond_max}"
         )
+
+    unknown_groups = GROUP_BEYOND_MAX_PATTERN.findall(strip_wgsl_comments(content))
+    if unknown_groups:
+        result["status"] = "incompatible"
+        result["errors"].append(f"Uses bind group(s) no contract defines: {sorted(set(unknown_groups))}")
 
     # Check each required binding (0-12)
     for binding_num, expected in EXPECTED_BINDINGS.items():

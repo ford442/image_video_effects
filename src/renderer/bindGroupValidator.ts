@@ -10,6 +10,7 @@
  *   supports the feature — no separate variant files are loaded.
  */
 
+import { declaresAudioOut, validateGroup2Declarations } from './webgpu/audioOut';
 import { declaresBindGroup1, validateGroup1Declarations } from './webgpu/simRing';
 
 export interface BindGroupValidationResult {
@@ -147,6 +148,14 @@ export function validateBindGroup(
   // 6. Opt-in @group(1) sim ring — must match src/contracts/bind_group1.json.
   if (declaresBindGroup1(wgsl)) {
     for (const err of validateGroup1Declarations(wgsl)) {
+      result.errors.push(err);
+      result.valid = false;
+    }
+  }
+
+  // 7. Opt-in @group(2) audio output — must match src/contracts/bind_group2.json.
+  if (declaresAudioOut(wgsl)) {
+    for (const err of validateGroup2Declarations(wgsl)) {
       result.errors.push(err);
       result.valid = false;
     }
