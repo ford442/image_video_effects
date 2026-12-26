@@ -4,19 +4,25 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-26
 //  Ideas: one distance travelled drives everything that moves, so wheels, rods, chuffs,
 //         trestle, valley and the clack of the rail joints keep time at any speed; steam
 //         is a density field carried by curl noise, its own heat and the wind of the
 //         train, fed one puff per turn of the wheels; the headlamp is marched through
 //         that steam, so plumes catch the beam and throw shadow lanes down it; the
-//         whistle blows a jet from the dome to wherever you click
+//         whistle blows a jet from the dome to wherever you click; each bass hit knocks
+//         sparks from the wheels that fall through the trestle and light its timbers;
+//         every carriage window lays a pool of gold on the drifts below; diamond dust
+//         glints in the beam as the lamp turns, and bends a piece of ice halo across
+//         it; the whistle's pressure front shoves steam and snow aside
 //  A packing: raw state, never tone-mapped. Rows 1 and up: r = steam density 0..4,
 //         g = steam heat 0..1, b = whistle steam 0..1, a = lamp light left after the
 //         steam 0..1 (averaged over frames, which removes the march noise).
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y), 1 = (eased bass,
 //         mids, treble, held), 2 = (distance whole, distance fraction, snow drift
 //         whole, fraction), 3 = (lamp angle, gust 0..1, whistle 0..1, 0),
-//         4 = (driver turns whole, fraction, rail joint phase 0..1, 0).
+//         4 = (driver turns whole, fraction, rail joint phase 0..1, slow bass level),
+//         5..7 = the last three bursts of sparks (age 0..8, strength 0..1, seed, wind).
 // ═══════════════════════════════════════════════════════════════════
 //  Space: p = centred storage uv in frame heights, y up on screen (storage row 0 is
 //  the bottom), shrunk to fit on a narrow frame. Pointer and clicks come from
@@ -42,6 +48,10 @@ const PS_MOON: vec2<f32> = vec2<f32>(-0.56, 0.335);
 const PS_STACK: vec2<f32> = vec2<f32>(-0.066, 0.183);
 const PS_WHISTLE: vec2<f32> = vec2<f32>(-0.212, 0.170);
 const PS_HEAD: vec2<f32> = vec2<f32>(-0.012, 0.131);
+const PS_BURSTS: i32 = 3;
+const PS_SPARKS: i32 = 12;
+// Where sparks come from: the drivers, the ash pan, the tender and the first bogies.
+const PS_SPARK_AT: array<f32, 8> = array<f32, 8>(-0.137, -0.209, -0.281, -0.262, -0.262, -0.392, -0.482, -0.591);
 const PS_WHEEL: f32 = 0.034;
 
 fn psAces(x: vec3<f32>) -> vec3<f32> {
@@ -167,6 +177,34 @@ fn psFirs(p: vec2<f32>, x: f32, n: f32, cell: f32, ground: f32, tall: f32, dark:
     cover = max(cover, m);
   }
   return vec4<f32>(c, cover);
+}
+
+// One burst of sparks: rgb, and how much it lights what is near.
+fn psEmbers(p: vec2<f32>, nose: f32, b: vec4<f32>, px: f32) -> vec4<f32> {
+  var out = vec4<f32>(0.0);
+  if (b.y <= 0.0 || b.x > 1.25) { return out; }
+  for (var j = 0; j < PS_SPARKS; j++) {
+    let fj = f32(j);
+    let h1 = psHash(vec2<f32>(b.z + 0.5, fj));
+    let h2 = psHash(vec2<f32>(b.z + 0.5, fj + 40.0));
+    let h3 = psHash(vec2<f32>(b.z + 0.5, fj + 80.0));
+    let a = b.x - 0.16 * h3;
+    let life = 0.55 + 0.50 * h2;
+    if (a <= 0.0 || a > life || h1 > 0.35 + 0.65 * b.y) { continue; }
+    let x0 = nose + PS_SPARK_AT[i32(h2 * 7.99)] + 0.012 * (h3 - 0.5);
+    let v0 = vec2<f32>(-0.10 - 0.34 * h1 - 0.22 * b.w, mix(-0.30, 0.10, h3));
+    // Air drag on the throw, then gravity; the wind has the last word.
+    let ease = (1.0 - exp(-2.2 * a)) / 2.2;
+    let at = vec2<f32>(x0, psRail(x0) - 0.004) + v0 * ease + vec2<f32>(-0.05 * b.w * a * a, -0.34 * a * a);
+    let vel = v0 * exp(-2.2 * a) + vec2<f32>(-0.10 * b.w * a, -0.68 * a);
+    let d = psSeg(p, at, at - vel * 0.020);
+    let cool = a / life;
+    let bright = smoothstep(0.0, 0.03, a) * (1.0 - cool) * (0.65 + 0.35 * sin(a * 38.0 + h1 * 40.0)) * (0.5 + 0.5 * b.y);
+    let hue = mix(mix(vec3<f32>(1.0, 0.86, 0.52), vec3<f32>(1.0, 0.45, 0.10), smoothstep(0.0, 0.4, cool)), vec3<f32>(0.8, 0.12, 0.02), smoothstep(0.4, 1.0, cool));
+    let core = 0.0011 + 0.55 * px;
+    out += vec4<f32>(hue * (exp(-d * d / (core * core)) * 2.6 + 0.10 * exp(-d * 130.0)), 0.16 * exp(-dot(p - at, p - at) * 420.0)) * bright;
+  }
+  return out;
 }
 
 // ── Rolling stock ───────────────────────────────────────────────────
@@ -439,6 +477,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Two axles over each rail joint: clack-clack, and the lamp shakes with it.
   let joint = fract(s4.z + speed * dt / 0.62);
   let clack = exp(-joint * 9.0) + 0.7 * exp(-max(joint - 0.22, 0.0) * 9.0) * step(0.22, joint);
+  // A bass hit stands out from the slow level; it knocks sparks loose, but not at once
+  // again. A steady drone settles and throws none.
+  let slowBass = s4.w + (bands.x - s4.w) * (1.0 - exp(-dt * 2.4));
+  let knock = clamp((bands.x - s4.w) * 1.7 - 0.14, 0.0, 1.0);
   let beatDim = clamp(1.0 - clack * (0.05 + 0.40 * min(env.x, 1.0)), 0.35, 1.0);
 
   // ── The train stands still in the frame; the valley runs past it.
@@ -462,6 +504,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var toot = 0.0;
   var jet = vec4<f32>(0.0);             // density, heat, whistle, none
   var call = 0.0;
+  var shove = vec2<f32>(0.0);           // what the pressure front does to the air here
+  var shell = 0.0;                      // vapour condensing behind it
   for (var c = 0u; c < min(n, PS_CLICKS); c++) {
     let ri = n - 1u - c;
     let start = u.ripples[ri].z;
@@ -485,6 +529,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // The note itself, thin rings through the snow.
     let d = distance(p, whistleAt);
     let ring = d - age * 0.85;
+    // The blast itself runs ahead of the note and is spent sooner.
+    let burst = d - age * 1.15;
+    let force = exp(-age * 1.7) * smoothstep(0.0, 0.05, age) * (1.0 + 0.5 * min(env.y, 1.0));
+    shove += (p - whistleAt) / max(d, 1e-3) * exp(-burst * burst / 0.0080) * force;
+    let hollow = (burst + 0.055) / 0.036;
+    shell += exp(-hollow * hollow) * force * exp(-age * 3.2);
     call += (exp(-ring * ring / 0.00016) + 0.6 * exp(-(ring + 0.045) * (ring + 0.045) / 0.00016)) * exp(-age * 1.7) * 0.5;
     let hit = distance(p, at);
     call += exp(-(hit - age * 0.30) * (hit - age * 0.30) / 0.00012) * exp(-age * 3.2) * 0.45;
@@ -501,7 +551,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else if (coord.x == 3) {
       st = vec4<f32>(aim, gust, max(toot, s3.z * exp(-dt * 1.5)), 0.0);
     } else if (coord.x == 4) {
-      st = vec4<f32>(floor(turns), fract(turns), joint, 0.0);
+      st = vec4<f32>(floor(turns), fract(turns), joint, slowBass);
+    } else if (coord.x < 5 + PS_BURSTS && live) {
+      let mine = coord.x - 5;
+      let first = clamp(psState(5), vec4<f32>(0.0), vec4<f32>(8.0, 1.0, 64.0, 4.0));
+      let fresh = dt > 0.0 && knock > 0.0 && (first.y <= 0.0 || first.x > 0.42);
+      st = clamp(psState(select(coord.x, max(coord.x - 1, 5), fresh)), vec4<f32>(0.0), vec4<f32>(8.0, 1.0, 64.0, 4.0));
+      st.x = min(st.x + dt, 8.0);
+      if (fresh && mine == 0) {
+        st = vec4<f32>(0.0, clamp(0.25 + knock, 0.0, 1.0), floor(fract(t * 0.618) * 64.0), blow);
+      }
     }
     textureStore(dataTextureA, coord, st);
   }
@@ -523,6 +582,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     var wind = vec2<f32>(-(0.10 + speed * 0.62 + 0.28 * gust) * (1.0 - 0.72 * hot * hot), 0.034 + 0.42 * hot);
     wind += curl * (0.75 + 0.8 * gust + 0.5 * env.y);
+    wind += shove * 0.75;
     // The train's own body sheds the air over its roof.
     let above = p.y - psRail(p.x);
     wind.y += 0.10 * smoothstep(0.21, 0.13, above) * step(0.0, above) * step(p.x, nose);
@@ -621,6 +681,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var c = bank.rgb;
     // The lamp reaches the nearer banks.
     c += c * PS_LAMP * light * (1.0 + 2.2 * fk) * 2.6;
+    // Window light: each pane of the carriages lands on the drifts as a slanted pool that
+    // rides with the train. The snow runs through it, and only faces turned up to the
+    // window take the light.
+    let down1 = ground - p.y;
+    let wd = nose - 0.512 - (p.x + 0.42 * down1);
+    if (k > 0 && wd > -0.02 && down1 > -0.004) {
+      let car = wd / 0.414;
+      let along1 = (fract(car) - 0.5) * 0.414;
+      let wx = along1 - clamp(round(along1 / 0.052), -3.0, 3.0) * 0.052;
+      let soft = 0.005 + 0.10 * max(down1, 0.0);
+      let paneX = smoothstep(0.0175 + soft, 0.0175 - soft, abs(wx));
+      let paneY = smoothstep(-0.004, 0.010, down1) * exp(-max(down1, 0.0) * 15.0);
+      let r0 = psNoiseN(vec2<f32>(x * 2.0, down1 * 70.0 + 3.0), nn * 2.0) + 0.5 * psNoiseN(vec2<f32>(x * 6.0, down1 * 160.0), nn * 6.0);
+      let r1 = psNoiseN(vec2<f32>(x * 2.0 + 0.22, down1 * 70.0 + 3.0), nn * 2.0) + 0.5 * psNoiseN(vec2<f32>(x * 6.0 + 0.5, down1 * 160.0), nn * 6.0);
+      let graze = clamp(0.45 + 2.0 * (r0 - r1), 0.05, 1.5);
+      c += c * PS_GOLD * paneX * paneY * graze * smoothstep(-0.02, 0.02, wd) * (6.5 + 2.0 * env.y);
+    }
     if (k == 1) {
       // Lit cottages far below.
       let hx = x * 0.125;
@@ -653,6 +730,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var solid = 0.0;
   let winX = (p.x - nose + 0.72) / 0.052;
   let carLight = smoothstep(nose - 0.50, nose - 0.56, p.x);
+  var embers = vec4<f32>(0.0);
+  if (live && depthY > -0.03 && depthY < 0.62) {
+    for (var i = 0; i < PS_BURSTS; i++) {
+      embers += psEmbers(p, nose, clamp(psState(5 + i), vec4<f32>(0.0), vec4<f32>(8.0, 1.0, 64.0, 4.0)), px);
+    }
+  }
+  var frontM = 0.0;
   for (var k = 0; k < 2; k++) {
     let back = k == 0;
     let bx = (p.x + select(0.0, 0.034, back)) / 0.16 + way * 6.25;
@@ -680,6 +764,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       // Lamp light and window light run down the timbers.
       c += vec3<f32>(0.32, 0.21, 0.13) * PS_LAMP * light * 1.8;
       c += vec3<f32>(0.30, 0.16, 0.06) * carLight * exp(-q.y * 13.0) * (0.35 + 0.35 * cos(winX * PS_TAU)) * 0.55;
+      // Sparks on their way down show the grain of the nearest timbers.
+      c += vec3<f32>(0.95, 0.34, 0.07) * grain * min(embers.w, 1.0) * select(1.3, 0.6, back);
+      if (!back) { frontM = m; }
       col = mix(col, c, m * select(1.0, 0.85, back));
       solid = max(solid, m);
       z = mix(z, select(0.62, 0.52, back), m);
@@ -701,6 +788,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let railM = smoothstep(px, -px, abs(depthY) - 0.0017);
   col = mix(col, vec3<f32>(0.16, 0.19, 0.27) + PS_LAMP * light * 1.6 + PS_GOLD * carLight * 0.16, railM);
   solid = max(solid, railM);
+
+  col += embers.rgb * (1.0 - 0.88 * max(frontM, deck));
 
   // ── Train.
   let du = p.x - nose;
@@ -763,6 +852,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let air = psNoise(vec2<f32>(p.x * 9.0 + drift * 6.0, p.y * 16.0 + t * 0.4)) * 0.6 + psNoise(vec2<f32>(p.x * 26.0 + drift * 15.0, p.y * 40.0 + t * 0.9)) * 0.4;
   col += PS_LAMP * light * (0.20 + 0.42 * air + 0.26 * gust * air) * (1.0 - 0.35 * train.a);
   let hd = length(hv);
+  if (light > 0.003) {
+    // Diamond dust: a crystal glints when its face lines up with the lamp and with you.
+    for (var i = 0; i < 2; i++) {
+      let sc = 62.0 + 34.0 * f32(i);
+      let cx = 17.0 + 8.0 * f32(i);          // whole cells per unit of drift
+      let g = vec2<f32>(p.x * sc + drift * cx, p.y * sc + t * (1.1 + 0.5 * f32(i)));
+      let id = floor(g);
+      let key = vec2<f32>(psWrap(id.x, PS_DRIFT * cx), id.y + 391.0 * f32(i));
+      let h = psHash(key + vec2<f32>(0.5, 5.0));
+      if (h > 0.46) { continue; }
+      let h2 = psHash(key + vec2<f32>(0.5, 9.0));
+      let v = (fract(g) - 0.25 - 0.5 * vec2<f32>(h2, fract(h * 71.0))) / sc;
+      let face = pow(0.5 + 0.5 * cos(h2 * 60.0 + aim * 34.0 + t * (0.7 + 2.2 * h)), 10.0);
+      let s1c = 0.0010 + 0.55 * px;
+      let spark = exp(-dot(v, v) / (s1c * s1c)) + 0.35 * exp(-abs(v.x) / (0.4 * s1c)) * exp(-abs(v.y) / (2.6 * s1c));
+      col += mix(vec3<f32>(1.0, 0.92, 0.78), PS_MOONLIGHT, 0.4 * h2) * spark * face * light * (1.7 + 2.2 * env.z) * (1.0 - 0.8 * train.a);
+    }
+    // The same crystals bend the beam by one fixed angle: a piece of halo, red inside.
+    let hx = (hd - 0.300) / 0.0150;
+    let bow = exp(-(vec3<f32>(hx) - vec3<f32>(-1.0, 0.1, 1.2)) * (vec3<f32>(hx) - vec3<f32>(-1.0, 0.1, 1.2)) * 0.8);
+    col += bow * vec3<f32>(1.0, 0.72, 0.95) * light * (0.06 + 0.24 * air) * (1.0 - 0.8 * train.a);
+  }
   let eye = power * (0.55 + 0.45 * clamp(dot(dir, normalize(vec2<f32>(0.9, -0.1))), 0.0, 1.0));
   let lens = hv - dir * 0.0115;
   col += PS_LAMP * eye * (1.5 * exp(-dot(lens, lens) / 0.000075) + 0.22 * exp(-hd * 26.0) + 0.05 * exp(-hd * 7.0));
@@ -770,17 +881,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col += PS_LAMP * eye * (0.20 * exp(-abs(lens.y) / (0.0009 + 0.6 * px)) * exp(-abs(lens.x) * 9.0) + 0.12 * exp(-abs(lens.x) / (0.0009 + 0.6 * px)) * exp(-abs(lens.y) * 34.0));
   col += PS_LAMP * power * 0.7 * exp(-dot(lv, lv) / 0.00003);
   col += mix(PS_MOONLIGHT, PS_LAMP, 0.45) * call * 0.34;
+  // Vapour wrung out of the cold air just behind the pressure front.
+  if (shell > 0.004) {
+    let fog = psNoise(p * 24.0 + vec2<f32>(t * 0.6, 0.0)) * 0.6 + psNoise(p * 61.0) * 0.4;
+    let mist = clamp(shell * (0.30 + 0.9 * fog), 0.0, 0.75);
+    col = mix(col, vec3<f32>(0.40, 0.48, 0.64) + PS_LAMP * light * 0.6, mist);
+    solid = max(solid, mist);
+  }
 
   // ── Snow: far flakes first, near ones long and soft, all bent back by speed and gusts.
   var flakes = 0.0;
   var flakeC = vec3<f32>(0.0);
   let rush = vec2<f32>(-blow, -0.30);
+  let pb = p - shove * 0.026;           // the pressure front knocks the flakes outward
   let sdir = normalize(rush);
   for (var k = 0; k < 6; k++) {
     let fk = f32(k);
     let sc = 34.0 - 5.0 * fk;
     let cx = array<f32, 6>(12.0, 13.0, 14.0, 15.0, 14.0, 13.0)[k];  // whole cells per unit of drift
-    let g = vec2<f32>(p.x * sc + drift * cx, p.y * sc + t * (3.4 + 0.75 * fk) + 0.35 * sin(p.x * 3.0 + t * 0.4 + fk * 2.0)) + lean * fk * 9.0;
+    let g = vec2<f32>(pb.x * sc + drift * cx, pb.y * sc + t * (3.4 + 0.75 * fk) + 0.35 * sin(p.x * 3.0 + t * 0.4 + fk * 2.0)) + lean * fk * 9.0;
     let id = floor(g);
     let key = vec2<f32>(psWrap(id.x, PS_DRIFT * cx), id.y + fk * 977.0);
     let h = psHash(key);
