@@ -15,12 +15,15 @@
 //  A packing: raw state, never tone-mapped. Rows 1 and up: rgb = light held in the
 //         glass 0..4, a = chime energy in the etching 0..1.
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y), 1 = (eased bass,
-//         mids, treble, picture seen 0..1), 2 = (eased hold, 0, 0, 0).
+//         mids, treble, picture seen 0..1), 2 = (eased hold, a picture has been seen,
+//         probe phase 0..15, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the glass stands in front of that picture. With none (or a
 //  black one) it stands in front of a Victorian filament lantern in falling snow.
 //  All drawing is done in screen space, centred, y up, in screen heights. Storage row
-//  0 is the screen bottom with no source and the top with one.
+//  0 is the screen bottom until a picture has been seen and the top from then on, so a
+//  picture that fades to black leaves the lantern the right way up. A picture that is
+//  black from the start cannot be told from no source.
 
 #include "_prelude.wgsl"
 #include "_gen_pointer.wgsl"
@@ -74,6 +77,18 @@ fn cgNoise(p: vec2<f32>) -> f32 {
 fn cgSpectrum(h: f32) -> vec3<f32> {
   let c = 0.5 + 0.5 * cos(CG_TAU * (h + vec3<f32>(0.0, 0.67, 0.34)));
   return c * c * 1.5;
+}
+
+// Brightest of an n x n lattice over the source; at = the sample's place in its cell.
+fn cgProbe(n: i32, at: vec2<f32>) -> f32 {
+  var hit = 0.0;
+  for (var j = 0; j < n; j++) {
+    for (var i = 0; i < n; i++) {
+      let o = (vec2<f32>(f32(i), f32(j)) + at) / f32(n);
+      hit = max(hit, dot(textureSampleLevel(readTexture, u_sampler, o, 0.0).rgb, vec3<f32>(1.0)));
+    }
+  }
+  return hit;
 }
 
 // ── The glass ───────────────────────────────────────────────────────
@@ -340,22 +355,25 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dt = select(0.0, min(fract(fract(t) - s0.x + 1.0), 0.1), live);
   let s1 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(1, 0), 0), vec4<f32>(0.0), vec4<f32>(2.0)), live);
   let env = s1.xyz + (bands - s1.xyz) * (vec3<f32>(1.0) - exp(-dt * select(vec3<f32>(3.2, 2.0, 6.0), vec3<f32>(12.0, 7.0, 24.0), bands > s1.xyz)));
-  let held0 = select(0.0, clamp(textureLoad(dataTextureC, vec2<i32>(2, 0), 0).x, 0.0, 1.0), live);
+  let s2 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(2, 0), 0), vec4<f32>(0.0), vec4<f32>(1.0, 1.0, 15.0, 0.0)), live);
+  let held0 = s2.x;
   let held = held0 + (select(0.0, 1.0, down) - held0) * (1.0 - exp(-dt * 6.0));
   // genPointerUv() has y up, which is this shader's drawing space in both modes.
   let ptrNow = (clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0)) - 0.5) * vec2<f32>(aspect, 1.0);
   let ptr = select(ptrNow, mix(clamp(s0.zw, vec2<f32>(-4.0), vec2<f32>(4.0)), ptrNow, 1.0 - exp(-dt * 5.0)), live);
 
   // Is a picture bound? The generator stage clears the source to black. A dark
-  // moment in a video must not drop to the lantern, so the answer lingers.
-  var probe = 0.0;
-  for (var i = 0; i < 16; i++) {
-    let o = vec2<f32>(f32(i % 4) + 0.5, f32(i / 4) + 0.5) * 0.25;
-    probe = max(probe, dot(textureSampleLevel(readTexture, u_sampler, o, 0.0).rgb, vec3<f32>(1.0)));
+  // moment in a video must not drop to the lantern, so the answer lingers. One state
+  // texel searches a 32 x 32 lattice that steps through 16 places in its cells, so a
+  // small bright subject is found too; everyone else reads its answer a frame later.
+  // A cold start has no answer yet, so each pixel takes a quick look for itself.
+  var seen = s1.w;
+  if (!live) {
+    seen = select(0.0, 1.0, cgProbe(4, vec2<f32>(0.5)) > 0.02);
   }
-  let seen = select(max(s1.w - dt * 0.4, 0.0), 1.0, probe > 0.02);
   let hasSource = seen > 0.0;
-  let p = vec2<f32>((suv.x - 0.5) * aspect, select(suv.y - 0.5, 0.5 - suv.y, hasSource));
+  let pictured = hasSource || s2.y > 0.5;
+  let p = vec2<f32>((suv.x - 0.5) * aspect, select(suv.y - 0.5, 0.5 - suv.y, pictured));
 
   // ── The candle circles behind the glass on the side the pointer calls it to. Left
   //    alone in the middle, it walks a slow orbit of its own.
@@ -554,9 +572,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (coord.x == 0) {
       stored = vec4<f32>(fract(t), CG_MAGIC, ptr);
     } else if (coord.x == 1) {
-      stored = vec4<f32>(env, seen);
+      let k = i32(s2.z);
+      let found = cgProbe(32, (vec2<f32>(f32(k % 4), f32(k / 4)) + 0.5) * 0.25) > 0.02;
+      stored = vec4<f32>(env, select(max(seen - dt * 0.4, 0.0), 1.0, found));
     } else if (coord.x == 2) {
-      stored = vec4<f32>(held, 0.0, 0.0, 0.0);
+      stored = vec4<f32>(held, select(0.0, 1.0, pictured), (s2.z + 1.0) % 16.0, 0.0);
     }
   }
   textureStore(dataTextureA, coord, stored);

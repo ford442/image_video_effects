@@ -603,12 +603,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col = mix(col, vec3<f32>(0.075, 0.105, 0.185) * (0.6 + 40.0 * max(onBeam, 0.0)) + CB_SILVER * shaft * 0.18, bs);
   solid = max(solid, bs);
 
-  // ── Bells, tenor last.
+  // ── Bells, tenor last. They hang behind the wall: whatever they cover is cut back
+  //    to the opening afterwards.
+  let behind = col;
+  let behindSolid = solid;
+  let behindZ = z;
   for (var n = 0; n < CB_BELLS; n++) {
     let i = CB_BELLS - 1 - n;
     let b = bells[i];
     let to = p - b.pivot;
-    if (dot(to, to) > b.r * b.r * 5.6 || (open <= 0.0 && i > 2)) { continue; }
+    if (open <= 0.0 || dot(to, to) > b.r * b.r * 5.6) { continue; }
     let loud = clamp(b.ring.x, 0.0, 2.0) * exp(-b.ring.y * 0.35);
     let e = loud / (1.0 + 0.7 * loud);
     let q = cbLocal(p, b);
@@ -724,6 +728,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       z = mix(z, 0.70, ym);
     }
   }
+  col = mix(behind, col, open);
+  solid = mix(behindSolid, solid, open);
+  z = mix(behindZ, z, open);
 
   // ── The lantern on the sill.
   if (lampD < 0.11) {

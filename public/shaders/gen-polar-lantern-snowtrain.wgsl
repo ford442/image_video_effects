@@ -15,7 +15,8 @@
 //         steam 0..1 (averaged over frames, which removes the march noise).
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y), 1 = (eased bass,
 //         mids, treble, held), 2 = (distance whole, distance fraction, snow drift
-//         whole, fraction), 3 = (lamp angle, gust 0..1, whistle 0..1, 0).
+//         whole, fraction), 3 = (lamp angle, gust 0..1, whistle 0..1, 0),
+//         4 = (driver turns whole, fraction, rail joint phase 0..1, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  Space: p = centred storage uv in frame heights, y up on screen (storage row 0 is
 //  the bottom), shrunk to fit on a narrow frame. Pointer and clicks come from
@@ -29,6 +30,9 @@ const PS_MAGIC: f32 = 17.375;
 const PS_CLICKS: u32 = 4u;
 const PS_ROUTE: f32 = 1024.0;          // distance before the scenery repeats
 const PS_DRIFT: f32 = 256.0;
+// Driver turns before the wheel angle repeats. Every gearing (1.9, 2.0, 2.06 on eight
+// spokes, and the half-turn chuff) comes back to where it started after this many.
+const PS_TURNS: f32 = 50.0;
 const PS_BRASS: vec3<f32> = vec3<f32>(1.0, 0.62, 0.22);
 const PS_LAMP: vec3<f32> = vec3<f32>(1.0, 0.76, 0.40);
 const PS_GOLD: vec3<f32> = vec3<f32>(1.0, 0.60, 0.20);
@@ -421,16 +425,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ptr = select(raw, mix(clamp(s0.zw, vec2<f32>(-4.0), vec2<f32>(4.0)), raw, 1.0 - exp(-dt * 7.0)), live);
   let s2 = select(vec4<f32>(37.0, 0.25, 11.0, 0.5), psState(2), live);
   let s3 = select(vec4<f32>(0.0), clamp(psState(3), vec4<f32>(-1.6, 0.0, 0.0, 0.0), vec4<f32>(1.6, 1.0, 1.0, 1.0)), live);
+  let s4 = select(vec4<f32>(0.0), clamp(psState(4), vec4<f32>(0.0), vec4<f32>(PS_TURNS)), live);
   // Bass leans on the regulator and on the wind. Both are summed, so nothing jumps.
   let speed = mix(0.10, 0.80, speedP) * (1.0 + 0.22 * env.x);
   let way = psWrap(s2.x + s2.y + speed * dt, PS_ROUTE);
   let gust = clamp(s3.y + (clamp(0.12 + 0.10 * sin(t * 0.37) + 0.72 * env.x, 0.0, 1.0) - s3.y) * (1.0 - exp(-dt * 2.6)), 0.0, 1.0);
   let blow = 0.30 + speed * 0.75 + 0.95 * gust;
   let drift = psWrap(s2.z + s2.w + blow * dt, PS_DRIFT);
-  let roll = psWrap(way, PS_TAU * PS_WHEEL * 16.0) / PS_WHEEL;
+  // Wheels and rail joints count for themselves: the route's length divides neither.
+  let turns = psWrap(s4.x + s4.y + speed * dt / (PS_TAU * PS_WHEEL), PS_TURNS);
+  let roll = turns * PS_TAU;
   let chuff = pow(0.5 + 0.5 * cos(roll * 0.5), 3.0);
   // Two axles over each rail joint: clack-clack, and the lamp shakes with it.
-  let joint = fract(way / 0.62);
+  let joint = fract(s4.z + speed * dt / 0.62);
   let clack = exp(-joint * 9.0) + 0.7 * exp(-max(joint - 0.22, 0.0) * 9.0) * step(0.22, joint);
   let beatDim = clamp(1.0 - clack * (0.05 + 0.40 * min(env.x, 1.0)), 0.35, 1.0);
 
@@ -493,13 +500,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       st = vec4<f32>(floor(way), fract(way), floor(drift), fract(drift));
     } else if (coord.x == 3) {
       st = vec4<f32>(aim, gust, max(toot, s3.z * exp(-dt * 1.5)), 0.0);
+    } else if (coord.x == 4) {
+      st = vec4<f32>(floor(turns), fract(turns), joint, 0.0);
     }
     textureStore(dataTextureA, coord, st);
   }
 
   // ── Steam: carried by curl noise, lifted by its heat, swept back by the wind.
   let here = select(vec4<f32>(0.0), psField(coord, dimsI), live);
-  var steam = vec4<f32>(0.0);
+  var steam = clamp(here, vec4<f32>(0.0), vec4<f32>(4.0));    // held while time stands still
   if (live && dt > 0.0) {
     let hot = clamp(here.g, 0.0, 1.0);
     let e = 0.012;
@@ -666,7 +675,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let grain = 0.6 + 0.7 * psNoise(vec2<f32>(q.x * 420.0 + bi, q.y * 26.0));
       var c = vec3<f32>(0.040, 0.029, 0.024) * grain * select(1.0, 0.48, back);
       c += PS_MOONLIGHT * 0.045 * smoothstep(-0.0010, -0.0036, leg) * step(q.x, 0.0) * select(1.0, 0.4, back);
-      let snowy = smoothstep(px, -px, min(sill, girt)) * step(0.5, fract(storey + 0.5) + 0.46) * smoothstep(0.35, 0.6, psNoise(vec2<f32>(p.x * 50.0 + way * 50.0, bi)));
+      let snowy = smoothstep(px, -px, min(sill, girt)) * step(0.5, fract(storey + 0.5) + 0.46) * smoothstep(0.35, 0.6, psNoiseN(vec2<f32>(p.x * 50.0 + way * 50.0, bi), PS_ROUTE * 50.0));
       c = mix(c, vec3<f32>(0.13, 0.18, 0.30) * select(1.0, 0.5, back), snowy * 0.75);
       // Lamp light and window light run down the timbers.
       c += vec3<f32>(0.32, 0.21, 0.13) * PS_LAMP * light * 1.8;
@@ -681,8 +690,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (deck > 0.0) {
     let tie = abs(fract(p.x / 0.0200 + way * 50.0) - 0.5) * 2.0;
     var c = mix(vec3<f32>(0.018, 0.014, 0.014), vec3<f32>(0.070, 0.050, 0.040), smoothstep(0.35, 0.45, tie) * step(depthY, 0.0085));
-    c = mix(c, vec3<f32>(0.055, 0.040, 0.033) * (0.7 + 0.5 * psNoise(vec2<f32>(p.x * 14.0 + way * 14.0, depthY * 900.0))), step(0.0085, depthY));
-    let cake = smoothstep(0.0095, 0.0055, depthY + 0.0045 * psNoise(vec2<f32>(p.x * 62.0 + way * 62.0, 3.0)));
+    c = mix(c, vec3<f32>(0.055, 0.040, 0.033) * (0.7 + 0.5 * psNoiseN(vec2<f32>(p.x * 14.0 + way * 14.0, depthY * 900.0), PS_ROUTE * 14.0)), step(0.0085, depthY));
+    let cake = smoothstep(0.0095, 0.0055, depthY + 0.0045 * psNoiseN(vec2<f32>(p.x * 62.0 + way * 62.0, 3.0), PS_ROUTE * 62.0));
     c = mix(c, vec3<f32>(0.17, 0.23, 0.38), cake * 0.85);
     c += c * (PS_LAMP * light * 5.0 + PS_GOLD * carLight * (0.9 + 0.8 * cos(winX * PS_TAU)));
     col = mix(col, c, deck);
@@ -728,7 +737,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   col += vec3<f32>(1.0, 0.30, 0.06) * exp(-dot(fv, fv) * 900.0) * fire * 0.30;
 
   // ── Steam over the train.
-  let sd1 = select(steam.r, here.r, dt <= 0.0);
+  let sd1 = steam.r;
   if (sd1 > 0.002) {
     let st = max(i32(round(dimsF.y / 240.0)), 1);
     let gx = psField(coord + vec2<i32>(st, 0), dimsI).r - psField(coord - vec2<i32>(st, 0), dimsI).r;
