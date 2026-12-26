@@ -4,6 +4,7 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, faceGuardAmount, segmentPhase, segmentDrop.
 //           _gen_pointer.wgsl: genPointerUv, genRippleUv, genFlipY.
 //  Ideas: pleated drapes (crimson and black velvet that bunches tighter as it opens,
@@ -13,9 +14,17 @@
 //         amber and a blue beam sweep the pleats and pulse in turn); brush and part (the
 //         pointer presses the folds, holding it opens them onto the footage); dual-gel
 //         hit (a click fires a split amber and blue flash with hard pleat shadows);
-//         curtain call (the drop throws the drapes open and both heads meet on the cast).
+//         curtain call (the drop throws the drapes open and both heads meet on the cast);
+//         crushed velvet (with music, random pile patches each light at their own fold
+//         angle as the pleats sway); gold tassels (a bullion row on each leading edge,
+//         dark until music, gels, a click or the drop light it, glinting on treble); slow drape
+//         recovery (pleats crowd aside round a held parting, then swing back past rest
+//         and settle); pleat chase (a click sends one lit front across the crests, amber
+//         and blue on alternate folds, on cloth only).
 //  A packing: raw state. r = cloth height, g = cloth velocity, b = parting 0..1,
 //             a = nap turn -1..1.
+//             Texel (0,0) = (release point xy, drape swing, swing speed) and texel (1,0) =
+//             (music ease 0..1, 0, 0, clock); the cloth never reads those two.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -101,8 +110,35 @@ fn vcsStage(p: vec2<f32>, t: f32) -> vec3<f32> {
   return mix(col, fig, 1.0 - smoothstep(-0.002, 0.003, d));
 }
 
+// A's texels (0,0) and (1,0) carry state, so picture reads of them go to the next row.
+fn vcsTexel(i: vec2<i32>, dims: vec2<i32>) -> vec2<i32> {
+  let c = clamp(i, vec2<i32>(0), dims - 1);
+  return select(c, vec2<i32>(c.x, 1), c.y == 0 && c.x < 2);
+}
+
+// Seconds since last frame, from the clock kept in state (fract(t) + 1, 0 = never written).
+fn vcsStep(clock: f32, t: f32) -> f32 {
+  if (clock < 0.999 || clock > 2.001) {
+    return 0.0;
+  }
+  return min(fract(fract(t) - clock + 2.0), 0.05);
+}
+
+// Loudness eased across frames: wakes in about half a second, settles over a few.
+fn vcsPlay(was: f32, bass: f32, mids: f32, treble: f32, dt: f32) -> f32 {
+  let loud = smoothstep(0.04, 0.4, max(bass, max(mids, treble)));
+  let now = clamp(was, 0.0, 1.0);
+  let next = now + (loud - now) * (1.0 - exp(-dt * select(0.7, 4.0, loud > now)));
+  return select(next, 0.0, next < 0.002);
+}
+
+// The head's place in frame. New overlays stay off it even with Face Guard at 0.
+fn vcsHeadClear(scr: vec2<f32>, aspect: f32, faceRadius: f32) -> f32 {
+  return faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.34), vec2<f32>(max(0.14, 0.2 * faceRadius) / aspect, max(0.18, 0.24 * faceRadius)), 0.05));
+}
+
 fn vcsState(c: vec2<i32>, dims: vec2<i32>) -> vec4<f32> {
-  return textureLoad(dataTextureC, clamp(c, vec2<i32>(0), dims - 1), 0);
+  return textureLoad(dataTextureC, vcsTexel(c, dims), 0);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -141,6 +177,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let seg = segmentPhase(t, SEGMENT_10S, 0.0);
   let drop = max(segmentDrop(seg, 0.6, SEGMENT_10S, 0.25, 2.6), smoothstep(1.3, 1.9, bass));
 
+  // Eased state from last frame.
+  let wasA = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let wasB = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+  let dt = vcsStep(wasB.w, t);
+  let play = vcsPlay(wasB.x, bass, mids, treble, dt);
+  let headClear = vcsHeadClear(scr, aspect, faceRadius);
+  // Drape swing: eased open while held, then a slow heavy spring once let go.
+  var hook = clamp(wasA.xy, -half, half);
+  var swing = clamp(wasA.z, -1.5, 1.5);
+  var swingV = clamp(wasA.w, -10.0, 10.0);
+  if (held) {
+    hook = ptr;
+    swing += (1.0 - swing) * (1.0 - exp(-dt * 6.0));
+    swingV = 0.0;
+  } else {
+    swingV += (-16.0 * swing - 2.2 * swingV) * dt;
+    swing += swingV * dt;
+    if (abs(swing) + abs(swingV) * 0.25 < 0.004) {
+      swing = 0.0;
+      swingV = 0.0;
+    }
+  }
+  let stateA = vec4<f32>(hook, swing, swingV);
+  let stateB = vec4<f32>(play, 0.0, 0.0, fract(t) + 1.0);
+
   var src = vec4<f32>(vcsStage(p, t), 0.0);
   if (hasSource) {
     src = textureSampleLevel(readTexture, u_sampler, scr, 0.0);
@@ -172,6 +233,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── Dual-gel hit from each recent click: a flash and a kick to the cloth.
   var flash = vec2<f32>(0.0);
+  var chase = 0.0;
   let clicks = min(u32(u.config.y), 50u);
   for (var j = 0u; j < min(clicks, 3u); j++) {
     let id = clicks - 1u - j;
@@ -187,6 +249,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let left = 1.0 - smoothstep(0.235, 0.25, length((d + vec2<f32>(0.13, 0.0)) * vec2<f32>(0.75, 1.0)));
     let right = 1.0 - smoothstep(0.235, 0.25, length((d - vec2<f32>(0.13, 0.0)) * vec2<f32>(0.75, 1.0)));
     flash = max(flash, vec2<f32>(left, right) * env);
+    // Pleat chase: one front leaves the click and crosses the folds.
+    chase = max(chase, exp(-pow((length(d) - 0.08 - age * 0.95) * 9.0, 2.0)) * exp(-age * 1.1) * smoothstep(1.4, 1.0, age));
     force += 0.05 * exp(-pow((r - age * 0.75) * 16.0, 2.0)) * exp(-age * 3.5);
   }
 
@@ -215,7 +279,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let drape = smoothstep(-px, px, mx - hem);
 
   let pleats = 7.0;
-  let fold = along * pleats + partGrad.x * sideSign * 0.9
+  // Drape recovery: cloth pushed aside round the parting crowds the pleats next to it.
+  let toHook = p - hook;
+  let shove = -swing * 6.4 * toHook.x * sideSign * exp(-toHook.x * toHook.x * 60.0 - toHook.y * toHook.y * 6.0);
+  let fold = along * pleats + shove + partGrad.x * sideSign * 0.9
            + 0.16 * sway * (sin(p.y * 4.2 + t * 1.1 + along * 5.0) + 0.6 * sin(p.y * 8.3 - t * 0.8 + along * 9.0 + sideSign))
            + (bass * 0.09 * sway) * sin(p.y * 3.0 - t * 2.2 + along * 3.0) + height * 0.22;
   let ph = fold * VCS_TAU;
@@ -229,7 +296,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let valley = 0.12 + 0.88 * smoothstep(0.0, 0.75, crest);
   // Velvet is brightest where it turns away from the eye.
   let graze = pow(clamp(1.0 - normal.z, 0.0, 1.0), 1.4);
-  let brushed = 1.0 + 0.55 * nap * sideSign * normal.x + 0.35 * abs(nap);
+  // Crushed velvet: every patch of pile lies its own way and is lit at its own fold angle.
+  let crushAt = vec2<f32>(fold * 1.7 + sideSign * 37.0 + 90.0, p.y * 9.0 + 30.0);
+  let lay = 0.65 * vcsNoise(crushAt) + 0.35 * vcsNoise(crushAt * 2.7);
+  let crushed = 1.0 + play * 0.62 * cos(lay * 12.0 + normal.x * 3.4 * sideSign + height * 2.0) * (0.6 + 0.4 * graze);
+  let brushed = (1.0 + 0.55 * nap * sideSign * normal.x + 0.35 * abs(nap)) * crushed;
   let pile = 0.9 + 0.2 * vcsHash(vec2<f32>(coord));
 
   // ── Moving heads. Each pulses 1.2 times a second, half a beat apart; treble pushes
@@ -286,6 +357,36 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     clothLight += gel * flash[i] * select(hardA, hardB, i == 1) * (sheenDye * 2.6 + 0.9);
   }
 
+  // Alternate folds take alternate gels; the colour changes in the valley, where it is dark.
+  let foldOdd = abs(idx - 2.0 * floor(idx * 0.5));
+  clothLight += mix(VCS_AMBER, VCS_BLUE, foldOdd) * chase * crest * crest * crest * (sheenDye * 1.6 + 0.55) * 1.7 * headClear;
+
+  // ── Gold tassels down each leading edge, on the cloth side so the cast stays clear.
+  let tasselOn = clamp(play + drop + max(flash.x, flash.y) + chase, 0.0, 1.0) * headClear;
+  if (tasselOn > 0.0 && mx - hem < 0.05 && mx > hem) {
+    let pitch = 0.135;
+    let row = floor((p.y + 0.5) / pitch);
+    let ly = (p.y + 0.5) - row * pitch;
+    let lx = mx - hem - 0.02 - (0.004 * sin(t * 1.7 + row * 1.3 + sideSign) + height * 0.02) * smoothstep(0.02, 0.08, ly);
+    let knot = 1.0 - smoothstep(0.0075, 0.0075 + px, length(vec2<f32>(lx, ly - 0.022)));
+    let skirtW = mix(0.0045, 0.0135, smoothstep(0.03, 0.09, ly));
+    let skirt = (1.0 - smoothstep(skirtW, skirtW + px, abs(lx))) * smoothstep(0.026, 0.028, ly) * (1.0 - smoothstep(0.078, 0.08, ly));
+    let cord = 1.0 - smoothstep(0.0022, 0.0022 + px, abs(mx - hem - 0.003));
+    let bullion = max(max(knot, skirt), cord) * tasselOn;
+    let strand = floor(lx * 620.0);
+    let tick = floor(t * 7.0) % 512.0;
+    let spark = smoothstep(0.86, 1.0, mix(vcsHash(vec2<f32>(strand + 50.0, row * 13.0 + tick)), vcsHash(vec2<f32>(strand + 50.0, row * 13.0 + tick + 1.0)), fract(t * 7.0)));
+    let round = 0.45 + 0.55 * sqrt(max(1.0 - pow(lx / max(skirtW, 0.0075), 2.0), 0.0));
+    // Threads fan out with the skirt; they fade to a flat tone where pixels cannot hold them.
+    let threadsOn = 0.4 * (1.0 - smoothstep(0.0011, 0.0022, px));
+    let weave = (0.6 + threadsOn * sin(lx / skirtW * 17.0)) * round * mix(1.0, 0.45, smoothstep(0.007, 0.0, abs(ly - 0.031)));
+    let gels = VCS_AMBER * (spot.x * level.x + 0.8 * flash.x) + VCS_BLUE * (spot.y * level.y + 0.8 * flash.y);
+    cloth = mix(cloth, vec3<f32>(0.5, 0.31, 0.085) * weave, bullion);
+    let goldLit = vec3<f32>(1.0, 0.68, 0.24) * weave * (0.14 + 0.35 * drop + 0.5 * chase) + gels * weave * 0.6
+                + vec3<f32>(1.0, 0.85, 0.5) * spark * (0.25 + 1.6 * treble) * play;
+    clothLight = mix(clothLight, goldLit, bullion);
+  }
+
   // ── Valance: swagged cloth across the top with a gold fringe.
   let swagX = p.x / (aspect / 5.0);
   let swagU = fract(swagX + 0.5) - 0.5;
@@ -332,5 +433,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let clothDepth = mix(0.8 + 0.08 * crest, 0.95, valance);
   textureStore(writeTexture, coord, vec4<f32>(outRgb, clamp(under + (1.0 - under) * solid, 0.0, 1.0)));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(mix(ground, clothDepth, max(cover, valance) * guard), 0.0, 1.0), 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(height, vel, part, nap));
+  var keepA = vec4<f32>(height, vel, part, nap);
+  if (coord.y == 0 && coord.x < 2) {
+    keepA = select(stateB, stateA, coord.x == 0);
+  }
+  textureStore(dataTextureA, coord, keepA);
 }
