@@ -1,0 +1,17 @@
+{
+  "id": "gen-wof-screen-door-moire",
+  "name": "WoF Screen Door Moiré",
+  "url": "shaders/gen-wof-screen-door-moire.wgsl",
+  "description": "Weeks on Fire hybrid seen through a suburban porch screen door. Two woven meshes, the screen and its reflection, sit a finger apart, so the moiré bands are their true phase difference and the pointer slides them by parallax. The porchlight, two backyard lasers and every highlight in the footage diffract into crisp four-point stars along the wires, beaded into orders that split by wavelength, and the beams pick up faint ghost orders beside them. Holding the pointer dents the screen and curls the bands around it. A click fires a chromatic flash: the whole two-dimensional diffraction pattern of the mesh opens from that point. Bass lengthens the spikes, mids slide the bands and treble shimmers them. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it looks out on a stand-in yard.",
+  "category": "generative",
+  "tags": ["weeks-on-fire", "hybrid", "moire", "diffraction", "screen-door", "porch", "laser", "star-filter", "interference", "audio"],
+  "features": ["audio-reactive", "mouse-driven", "click-reactive", "held-drag", "temporal", "semantic-alpha", "generated-depth", "upgraded-rgba"],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    {"id": "mesh", "name": "Mesh", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x"},
+    {"id": "spikeLength", "name": "Spike Length", "default": 0.5, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y"},
+    {"id": "moireShimmer", "name": "Moir\u00e9 Shimmer", "default": 0.55, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z"},
+    {"id": "faceRadius", "name": "Face Radius", "default": 0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w"}
+  ]
+}
