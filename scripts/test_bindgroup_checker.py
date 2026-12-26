@@ -124,6 +124,19 @@ def test_sim_state_agent_pass_needs_no_texture_store(tmp_path):
     assert result["status"] == "compatible", result["errors"]
 
 
+def test_audio_output_fixture_is_compatible(tmp_path):
+    """audio_main (64, 1, 1) next to a (16, 16, 1) main passes; a group no contract defines does not."""
+    shaders = _SCRIPTS.parent / "public" / "shaders"
+    tone = (_SCRIPTS / "fixtures" / "audio_out" / "tone.wgsl").read_text()
+    body = tone.replace('#include "_prelude.wgsl"', "").replace(
+        '#include "_audio_out.wgsl"', (shaders / "_audio_out.wgsl").read_text())
+    result = parse_shader(str(_write_expanded(tmp_path, "tone.wgsl", body)))
+    assert result["status"] == "compatible", result["errors"]
+    result = parse_shader(str(_write_expanded(tmp_path, "tone3.wgsl", body.replace("@group(2)", "@group(3)"))))
+    assert result["status"] == "incompatible"
+    assert any("no contract defines" in e for e in result["errors"])
+
+
 def test_compute_pass_with_no_output_is_still_incompatible(tmp_path):
     reads_only = _SIM_AGENT.replace("simState[gid.x] = simState[gid.x] + vec4<f32>(1.0);", "let x = simState[gid.x];")
     result = parse_shader(str(_write_expanded(tmp_path, "silent.wgsl", reads_only)))

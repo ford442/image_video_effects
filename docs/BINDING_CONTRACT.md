@@ -263,6 +263,47 @@ An agent that needs more than one `vec4` can own consecutive elements, as long a
 - A pass that writes only aux records moves no hashed position, so its graph node may set `keepsHash` ([`MULTIPASS_GRAPH.md`](MULTIPASS_GRAPH.md#sim-roles-and-the-spatial-hash)): the planner then reuses the hash for the next reader and only refreshes the `simIndex` snapshot. Frame 0 is the exception, because the seed moves every agent: the reader after a seeding `keepsHash` pass must skip `simParams.frame == 0u` (the hash is rebuilt next frame).
 - Document the layout in the definition's `simRing.packing`.
 
+## Audio output (opt-in `@group(2)`, TS renderer only)
+
+A shader can make sound by adding a second compute entry point, `audio_main`, next to its visual `main`. Source of truth: [`src/contracts/bind_group2.json`](../src/contracts/bind_group2.json); TS: `src/renderer/webgpu/audioOut.ts` (layouts, limits) and `audioOutWgsl.ts` (WGSL rules, shared with `verify:device-policy`).
+
+> **Status:** the contract and its gates are in place (#1946). Nothing dispatches `audio_main` yet: the compute pass is #1947, readback #1948 and playback #1949. A sound shader's picture renders normally today.
+
+| Binding | Name | Type |
+|--------:|------|------|
+| 0 | `audioOut` | `var<storage, read_write> audioOut: array<vec2<f32>>`: one block of stereo samples, nominally -1..1 |
+| 1 | `audioState` | `var<storage, read_write> audioState: array<vec4<f32>>`: state for the next block (4096 elements) |
+| 2 | `audioStatePrev` | `var<storage, read> audioStatePrev: array<vec4<f32>>`: snapshot of `audioState` from before this block |
+| 3 | `audioParams` | `var<uniform> audioParams: AudioParams`: `{ sampleRate, blockFrames, startFrame, reset }`, all `u32` |
+
+```wgsl
+#include "_prelude.wgsl"
+#include "_audio_out.wgsl"
+
+@compute @workgroup_size(64, 1, 1)
+fn audio_main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= audioParams.blockFrames) { return; }
+  let step = 440.0 / f32(audioParams.sampleRate);
+  let phase = audioStatePrev[0].x;
+  audioOut[gid.x] = vec2<f32>(0.2 * sin(6.2831853 * fract(phase + step * f32(gid.x))));
+  if (gid.x == 0u) {
+    audioState[0] = vec4<f32>(fract(phase + step * f32(audioParams.blockFrames)), 0.0, 0.0, 0.0);
+  }
+}
+```
+
+A complete example is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtures/audio_out/tone.wgsl).
+
+- **Opt-in:** set `"audioOutput": true` in the definition and include `_audio_out.wgsl`. `verify:device-policy` fails when the flag and the WGSL disagree, in either direction. `audioReactive` is unrelated: it is about audio *input*.
+- **`main` is unchanged.** It compiles on the usual layout, so it must not touch the group-2 bindings, directly or through a helper.
+- **State:** samples of a block run in parallel. Read `audioStatePrev`, write `audioState`, and write each element from one invocation only. Elements nobody writes keep their value. On the first block (`reset == 1`) everything is zero.
+- **Never compute a phase from time in seconds.** `sin(TAU * freq * seconds)` in `f32` drifts out of tune and turns noisy within minutes, and `f32(startFrame)` has the same problem. Carry a wrapped 0..1 phase in state, as above.
+- **Recursive filters** need the previous sample, so use `@workgroup_size(1, 1, 1)` and loop over `blockFrames` in one invocation. No other workgroup size is allowed.
+- **Group 0** is bound as for `main`, so the pass can read the image, sliders and audio input. It must not `textureStore` or write `extraBuffer`.
+- **Group 1** is the base sim ring when the shader declares one, otherwise an empty layout. `simHash` is not available.
+- **Limits:** 5 storage buffers, or 7 with the sim ring, under the base limit of 8. Checked when the first audio pipeline is built; **never** added to catalog-wide `requiredLimits`.
+- **WASM:** refused before `LoadShader`, like `@group(1)`.
+
 ### Runtime format tiers (#1008)
 
 WGSL sources remain authored as **rgba32float** canonical. At pipeline compile the host rewrites bindings 2/7/8 for non-ultra tiers. See [`docs/FORMAT_TIERS.md`](FORMAT_TIERS.md).
