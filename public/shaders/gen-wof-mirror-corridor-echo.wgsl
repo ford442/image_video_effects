@@ -4,6 +4,7 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, faceGuardAmount, segmentPhase, segmentDrop.
 //           _gen_pointer.wgsl: genPointerUv, genRippleUv, genFlipY.
 //  Ideas: mirror corridor (each frame hangs in a dressing-room mirror inside the last
@@ -13,9 +14,16 @@
 //         carry a warm bulb rim and bleed cyan laser light sideways); vanishing point
 //         (the pointer swings the hall); locked echo (a click freezes the corridor and it
 //         rings while the cast moves on); hall lunge (the drop rolls the hall and flares
-//         every bulb).
+//         every bulb); mirror-age tarnish (with music, brown foxing eats in from the
+//         glass edge, once per bounce, so far echoes darken more); travelling flicker (a
+//         pulse of bulb light walks down the hall one mirror at a time on the treble);
+//         damped vanishing point (the hall hangs on a spring, overshoots the pointer a
+//         little and settles); hung echo (a click hangs a small framed echo of the locked
+//         hall there; it drifts inward and fades, behind the cast and off the head).
 //  A packing: rgb = the corridor picture (linear, not tone-mapped, 0..1.6),
 //             a = live Sobel rim strength 0..1.
+//             Texel (0,0) = (vanishing point xy, its speed xy) and texel (1,0) = (roll,
+//             roll speed, music ease 0..1, clock); no picture is read from those two.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -138,16 +146,41 @@ fn mceSobel(scr: vec2<f32>, texel: vec2<f32>, hasSource: bool, t: f32) -> f32 {
   return length(g);
 }
 
+// A's texels (0,0) and (1,0) carry state, so picture reads of them go to the next row.
+fn mceTexel(i: vec2<i32>, dims: vec2<i32>) -> vec2<i32> {
+  let c = clamp(i, vec2<i32>(0), dims - 1);
+  return select(c, vec2<i32>(c.x, 1), c.y == 0 && c.x < 2);
+}
+
+// Seconds since last frame, from the clock kept in state (fract(t) + 1, 0 = never written).
+fn mceStep(clock: f32, t: f32) -> f32 {
+  if (clock < 0.999 || clock > 2.001) {
+    return 0.0;
+  }
+  return min(fract(fract(t) - clock + 2.0), 0.05);
+}
+
+// Loudness eased across frames: wakes in about half a second, settles over a few.
+fn mcePlay(was: f32, bass: f32, mids: f32, treble: f32, dt: f32) -> f32 {
+  let loud = smoothstep(0.04, 0.4, max(bass, max(mids, treble)));
+  let now = clamp(was, 0.0, 1.0);
+  let next = now + (loud - now) * (1.0 - exp(-dt * select(0.7, 4.0, loud > now)));
+  return select(next, 0.0, next < 0.002);
+}
+
+// The head's place in frame. New overlays stay off it even with Face Guard at 0.
+fn mceHeadClear(scr: vec2<f32>, aspect: f32, faceRadius: f32) -> f32 {
+  return faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.34), vec2<f32>(max(0.14, 0.2 * faceRadius) / aspect, max(0.18, 0.24 * faceRadius)), 0.05));
+}
+
 fn mceHistory(pos: vec2<f32>, dims: vec2<i32>) -> vec4<f32> {
   let b = floor(pos);
   let f = pos - b;
   let i = vec2<i32>(b);
-  let hi = dims - 1;
-  let zero = vec2<i32>(0);
-  let c00 = textureLoad(dataTextureC, clamp(i, zero, hi), 0);
-  let c10 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 0), zero, hi), 0);
-  let c01 = textureLoad(dataTextureC, clamp(i + vec2<i32>(0, 1), zero, hi), 0);
-  let c11 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 1), zero, hi), 0);
+  let c00 = textureLoad(dataTextureC, mceTexel(i, dims), 0);
+  let c10 = textureLoad(dataTextureC, mceTexel(i + vec2<i32>(1, 0), dims), 0);
+  let c01 = textureLoad(dataTextureC, mceTexel(i + vec2<i32>(0, 1), dims), 0);
+  let c11 = textureLoad(dataTextureC, mceTexel(i + vec2<i32>(1, 1), dims), 0);
   return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 
@@ -160,6 +193,17 @@ fn mceBulb(cell: vec2<f32>, t: f32, treble: f32) -> f32 {
   let b = mceHash(cell * 1.7 + vec2<f32>((slot + 1.0) % 1021.0, 5.0));
   let dip = smoothstep(0.86 - 0.35 * clamp(treble, 0.0, 1.2), 1.0, mix(a, b, smoothstep(0.0, 1.0, fract(clock))));
   return 1.0 - 0.8 * dip;
+}
+
+// Signed distance to the glass edge of a mirror, in that mirror's own coordinates.
+fn mceRim(m: vec2<f32>, half: vec2<f32>) -> f32 {
+  let over = abs(m) - half * 0.5;
+  return length(max(over, vec2<f32>(0.0))) + min(max(over.x, over.y), 0.0);
+}
+
+// The flicker pulse as it passes mirror number k of the corridor.
+fn mceWalk(k: f32, t: f32) -> f32 {
+  return pow(0.5 + 0.5 * cos(6.2831853 * (t * 0.9 - k * 0.15)), 4.0);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -203,16 +247,43 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let figureKey = mceCastKey(scr, p, hasSource, t);
   let edge = smoothstep(0.35, 1.5, mceSobel(scr, vec2<f32>(max(1.0, dimsF.y / 720.0)) / dimsF, hasSource, t));
 
+  // Eased state from last frame.
+  let wasA = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let wasB = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+  let dt = mceStep(wasB.w, t);
+  let play = mcePlay(wasB.z, bass, mids, treble, dt);
+  // Damped vanishing point: spring toward the place and roll the pointer asks for.
+  let goal = ptr * select(0.3, 0.52, held);
+  let goalRoll = ptr.x * select(0.1, 0.2, held);
+  var sprung = goal;
+  var sprungV = vec2<f32>(0.0);
+  var lean = goalRoll;
+  var leanV = 0.0;
+  if (dt > 0.0) {
+    sprungV = clamp(wasA.zw, vec2<f32>(-20.0), vec2<f32>(20.0));
+    sprungV += ((goal - wasA.xy) * 60.0 - sprungV * 6.2) * dt;
+    sprung = clamp(wasA.xy + sprungV * dt, -half, half);
+    leanV = clamp(wasB.y, -10.0, 10.0);
+    leanV += ((goalRoll - wasB.x) * 48.0 - leanV * 4.6) * dt;
+    lean = clamp(wasB.x + leanV * dt, -0.6, 0.6);
+  }
+  let stateA = vec4<f32>(sprung, sprungV);
+  let stateB = vec4<f32>(lean, leanV, play, fract(t) + 1.0);
+
   // ── Locked echo: a click holds the corridor for a moment and sets it ringing.
   var lock = 0.0;
   var ringing = vec2<f32>(0.0);
   var lockRim = 0.0;
+  var hungAge = -1.0;
+  var hungAt = vec2<f32>(0.0);
   let clicks = min(u32(u.config.y), 50u);
   if (clicks > 0u && u.ripples[clicks - 1u].z > 0.0) {
     let age = t - u.ripples[clicks - 1u].z;
     if (age >= 0.0 && age < 3.0) {
       lock = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(1.6, 2.4, age));
-      let d = p - (genFlipY(genRippleUv(clicks - 1u)) - 0.5) * half;
+      hungAge = age;
+      hungAt = (genFlipY(genRippleUv(clicks - 1u)) - 0.5) * half;
+      let d = p - hungAt;
       let r = length(d);
       let env = exp(-age * 1.5) * smoothstep(3.0, 2.2, age);
       ringing = d / max(r, 1e-4) * sin(r * 42.0 - age * 13.0) * 0.011 * env * exp(-r * 1.6);
@@ -221,17 +292,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   // ── The hall. The next mirror sits at the vanishing point, smaller and rolled.
-  let swing = select(0.3, 0.52, held);
-  let vp = ptr * swing + vec2<f32>(0.012 * sin(t * 0.31), 0.008 * sin(t * 0.43));
+  let vp = sprung + vec2<f32>(0.012 * sin(t * 0.31), 0.008 * sin(t * 0.43));
   let zoom = clamp(mix(0.66, 0.82, depth) - 0.035 * bass - 0.07 * drop * (0.5 + 0.5 * cos(t * 3.0)), 0.5, 0.9);
   // The scaled mirror must stay inside the frame, or its rim leaves the screen.
   let room = half * 0.5 * (1.0 - zoom) - 0.02;
   let centre = clamp(vp, -room, room);
-  let roll = ptr.x * select(0.1, 0.2, held) + 0.02 * sin(t * 0.37) + 0.13 * drop * sin(t * 2.6);
+  let roll = lean + 0.02 * sin(t * 0.37) + 0.13 * drop * sin(t * 2.6);
   let q = p - centre;
   let m = vec2<f32>(q.x * cos(roll) + q.y * sin(roll), -q.x * sin(roll) + q.y * cos(roll)) / zoom;
-  let over = abs(m) - half * 0.5;
-  let rimD = length(max(over, vec2<f32>(0.0))) + min(max(over.x, over.y), 0.0);
+  let rimD = mceRim(m, half);
   let px = 1.0 / (dimsF.y * zoom);
   let inside = 1.0 - smoothstep(-px, px, rimD);
 
@@ -239,7 +308,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let prev = mceHistory(backPos, dimsI);
   let gain = clamp(mix(0.55, 0.93, depth) + 0.05 * mids + 0.05 * drop, 0.0, 0.97);
   // Old silvering: every bounce loses a little red and gains a little green.
-  let glass = clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.6)) * gain * vec3<f32>(0.965, 1.0, 0.985);
+  // Mirror-age tarnish: foxing creeps in from the glass edge and spots the middle. It is
+  // paid once per bounce, so the far echoes carry it many times over.
+  let fox = 0.6 * mceNoise(m * 7.0 + 50.0) + 0.4 * mceNoise(m * 21.0 + 90.0);
+  let age = play * (0.045 + 0.34 * smoothstep(0.15, 0.0, -rimD + (fox - 0.45) * 0.3) + 0.16 * smoothstep(0.62, 0.78, fox));
+  let glass = clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.6)) * gain * vec3<f32>(0.965, 1.0, 0.985) * (1.0 - age * vec3<f32>(0.7, 1.0, 1.35));
 
   // ── Mirror moulding and its bulbs, in the mirror's own coordinates.
   let width = 0.05;
@@ -273,6 +346,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   bulbs = (bulbs + vec3<f32>(1.0, 0.88, 0.68) * glassHot * 1.9) * flare;
 
+  // ── Travelling flicker: find which mirror of the corridor this pixel's moulding belongs
+  // to, then light mirror after mirror. Shown only, never fed back, or every echo would
+  // light at once.
+  let walk = smoothstep(0.08, 0.8, treble + 0.25 * mids);
+  var walking = vec3<f32>(0.0);
+  if (walk > 0.0) {
+    walking = bulbs * 0.7 * mceWalk(0.0, t);
+    var at = m;
+    var rimAt = rimD;
+    for (var k = 1; k <= 9; k++) {
+      if (rimAt > 0.0) {
+        break;
+      }
+      let rel = at - centre;
+      at = vec2<f32>(rel.x * cos(roll) + rel.y * sin(roll), -rel.x * sin(roll) + rel.y * cos(roll)) / zoom;
+      rimAt = mceRim(at, half);
+      if (rimAt > 0.0 && rimAt < width) {
+        // Only round that mirror's bulbs, so the echoed cast is not banded with light.
+        let slot = (at + frameHalf) / pitch;
+        let miss = abs(slot - round(slot)) * pitch;
+        let side = abs(abs(at) - frameHalf);
+        let near = 1.0 - smoothstep(0.02, 0.045, min(length(vec2<f32>(miss.x, side.y)), length(vec2<f32>(side.x, miss.y))));
+        let seen = clamp(prev.rgb, vec3<f32>(0.0), vec3<f32>(1.6));
+        walking = (seen * (0.4 + 3.2 * mceLuma(seen)) + 0.015) * vec3<f32>(1.0, 0.76, 0.45) * mceWalk(f32(k), t) * vanity * near;
+      }
+    }
+    walking *= walk;
+  }
+
   // ── Outline light. The warm rim follows the bulbs; the cyan is gathered sideways
   // from last frame's outlines, held in alpha.
   var bleed = 0.0;
@@ -280,8 +382,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   for (var i = 1; i <= 5; i++) {
     let o = vec2<i32>(i32(round(stride * f32(i) * (0.6 + 0.4 * f32(i)))), 0);
     let wgt = 1.0 / (1.0 + 0.7 * f32(i));
-    bleed += wgt * (textureLoad(dataTextureC, clamp(coord + o, vec2<i32>(0), dimsI - 1), 0).a
-                  + textureLoad(dataTextureC, clamp(coord - o, vec2<i32>(0), dimsI - 1), 0).a);
+    bleed += wgt * (textureLoad(dataTextureC, mceTexel(coord + o, dimsI), 0).a
+                  + textureLoad(dataTextureC, mceTexel(coord - o, dimsI), 0).a);
   }
   bleed = clamp(bleed * 0.4, 0.0, 1.0);
   let warmRim = MCE_WARM * edge * 0.55 * flare * (0.6 + 0.4 * smoothstep(0.4, -0.4, p.y));
@@ -298,11 +400,37 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // What the next mirror will show. While locked, the hall keeps its old picture.
   let toGlass = clamp(pic + emissive * 0.55, vec3<f32>(0.0), vec3<f32>(1.6));
-  let held3 = clamp(textureLoad(dataTextureC, coord, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.6));
+  let held3 = clamp(textureLoad(dataTextureC, mceTexel(coord, dimsI), 0).rgb, vec3<f32>(0.0), vec3<f32>(1.6));
   let corridor = mix(toGlass, held3, 0.985 * lock);
 
-  let glow = mceAces(emissive);
-  let base = clamp(pic, vec3<f32>(0.0), vec3<f32>(1.0));
+  // ── Hung echo: a small framed print of the locked hall, shown but not fed back. It
+  // drifts toward the vanishing point and goes when the lock lets go.
+  var shown = pic;
+  var shownLight = emissive + walking * (1.0 - front);
+  if (hungAge >= 0.0) {
+    let drift = 1.0 - exp(-hungAge * 0.55);
+    let e = p - mix(hungAt, centre, 0.5 * drift);
+    let tilt = 0.09 * sin(hungAge * 4.0 + 1.0) * exp(-hungAge * 1.1);
+    let size = mix(0.34, 0.2, drift);
+    let em = vec2<f32>(e.x * cos(tilt) + e.y * sin(tilt), -e.x * sin(tilt) + e.y * cos(tilt)) / size;
+    let eRim = mceRim(em, half);
+    let ePx = 1.0 / (dimsF.y * size);
+    let fade = smoothstep(0.0, 0.12, hungAge) * (1.0 - smoothstep(1.5, 2.5, hungAge)) * behind * mceHeadClear(scr, aspect, faceRadius);
+    let eFrame = 1.0 - smoothstep(width - ePx, width + ePx, eRim);
+    if (fade * eFrame > 0.0) {
+      let ePos = vec2<f32>(em.x, em.y * flip) * dimsF.y + dimsF * 0.5 - 0.5;
+      let inGlass = 1.0 - smoothstep(-ePx, ePx, eRim);
+      let print = clamp(mceHistory(ePos, dimsI).rgb, vec3<f32>(0.0), vec3<f32>(1.6)) * vec3<f32>(0.9, 1.0, 0.98);
+      let lip = 0.35 + 0.65 * abs(sin(clamp(eRim / width, 0.0, 1.0) * 3.1415927));
+      let gilt = vec3<f32>(0.42, 0.24, 0.1) * lip;
+      shown = mix(shown, mix(gilt, print, inGlass), fade * eFrame);
+      shownLight = mix(shownLight, MCE_WARM * 0.25 * vanity * lip * (1.0 - inGlass), fade * eFrame);
+    }
+  }
+  shownLight = clamp(shownLight, vec3<f32>(0.0), vec3<f32>(6.0));
+
+  let glow = mceAces(shownLight);
+  let base = clamp(shown, vec3<f32>(0.0), vec3<f32>(1.0));
   let outRgb = mix(live, base + glow * (1.0 - base), guard);
 
   // Alpha: cast, moulding and light are solid, deep reflections thin out with their
@@ -314,5 +442,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hall = mix(ground, ground * 0.4, inside * (1.0 - front) * guard);
   textureStore(writeTexture, coord, vec4<f32>(outRgb, clamp(under + (1.0 - under) * solid, 0.0, 1.0)));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(hall, 0.0, 1.0), 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(corridor, edge));
+  var keepA = vec4<f32>(corridor, edge);
+  if (coord.y == 0 && coord.x < 2) {
+    keepA = select(stateB, stateA, coord.x == 0);
+  }
+  textureStore(dataTextureA, coord, keepA);
 }
