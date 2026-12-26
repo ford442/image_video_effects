@@ -1,6 +1,6 @@
 /**
  * WASM feature freeze (WASM_BACKEND_POLICY.md): the C++ pipeline is group-0
- * only, so the bridge must refuse @group(1) sim-ring WGSL before LoadShader —
+ * only, so the bridge must refuse @group(1) sim-ring and @group(2) audio WGSL before LoadShader —
  * a logged skip, never an emdawn abort.
  */
 
@@ -32,7 +32,7 @@ function mockModule(): EmscriptenModule & { ccall: Mock } {
   };
 }
 
-describe('WASM bridge — group-1 refusal', () => {
+describe('WASM bridge — opt-in group refusal', () => {
   const prev = { initialized: state.initialized, module: wasmRef.module };
   let warn: MockInstance;
 
@@ -88,6 +88,18 @@ describe('WASM bridge — group-1 refusal', () => {
     expect(await loadShader('zz-ring', wgsl)).toBe(false);
     expect(module.ccall).not.toHaveBeenCalled();
     expect(state.lastLoadError).toMatch(/@group\(1\)/);
+  });
+
+  it('refuses @group(2) audio output the same way', async () => {
+    const module = wasmRef.module as ReturnType<typeof mockModule>;
+    const wgsl = await expandShaderSource(
+      '#include "_prelude.wgsl"\n#include "_audio_out.wgsl"\n@compute @workgroup_size(16, 16, 1) fn main() {}',
+      'zz-tone.wgsl',
+    );
+    expect(await loadShader('zz-tone', wgsl)).toBe(false);
+    expect(await reloadShader('zz-tone', wgsl)).toBe(false);
+    expect(module.ccall).not.toHaveBeenCalled();
+    expect(state.lastLoadError).toMatch(/@group\(2\) \(audio output\)/);
   });
 
   it('still loads group-0 shaders (a commented @group(1) does not opt in)', async () => {

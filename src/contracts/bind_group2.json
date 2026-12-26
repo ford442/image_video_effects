@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "description": "Opt-in @group(2) audio output: lets a shader synthesise sound in a second compute entry point, audio_main, next to its visual main. Group 0 is at the contract ceiling and group 1 is the sim ring. Layout and validator are built from this file (src/renderer/webgpu/audioOut.ts, audioOutWgsl.ts); public/shaders/_audio_out.wgsl declares it for shaders. Enforced by `npm run verify:device-policy`. Shaders that never declare @group(2) are unaffected.",
+  "group": 2,
+  "entryPoint": "audio_main",
+  "include": "_audio_out.wgsl",
+  "definitionFlag": "audioOutput",
+  "bindings": [
+    {
+      "binding": 0,
+      "name": "audioOut",
+      "bufferType": "storage",
+      "wgsl": "var<storage, read_write> audioOut: array<vec2<f32>>",
+      "elementBytes": 8,
+      "note": "One block of stereo samples (x = left, y = right), nominally -1..1. Indices 0..blockFrames-1; every one must be written."
+    },
+    {
+      "binding": 1,
+      "name": "audioState",
+      "bufferType": "storage",
+      "wgsl": "var<storage, read_write> audioState: array<vec4<f32>>",
+      "elementBytes": 16,
+      "note": "State for the next block. An element nobody writes keeps its value. Write an element from one invocation only."
+    },
+    {
+      "binding": 2,
+      "name": "audioStatePrev",
+      "bufferType": "read-only-storage",
+      "wgsl": "var<storage, read> audioStatePrev: array<vec4<f32>>",
+      "elementBytes": 16,
+      "note": "Snapshot of audioState taken before the block. Read state here: invocations of a block run in parallel, so reading audioState while another one writes it is a race."
+    },
+    {
+      "binding": 3,
+      "name": "audioParams",
+      "bufferType": "uniform",
+      "wgsl": "var<uniform> audioParams: AudioParams",
+      "sizeBytes": 16,
+      "fields": ["sampleRate", "blockFrames", "startFrame", "reset"],
+      "note": "All u32. sampleRate in Hz; blockFrames = samples in this block; startFrame = index of the block's first sample (wraps at 2^32, about 24.8 h at 48 kHz); reset = 1 on the first block after the shader is (re)armed, when audioStatePrev is all zero."
+    }
+  ],
+  "barrier": { "kind": "copyBufferToBuffer", "from": "audioState", "to": "audioStatePrev", "when": "before each block" },
+  "block": { "defaultFrames": 512, "maxFrames": 1024 },
+  "state": { "elements": 4096 },
+  "dispatch": {
+    "parallelWorkgroupSize": [64, 1, 1],
+    "serialWorkgroupSize": [1, 1, 1],
+    "note": "Parallel: ceil(blockFrames / 64) workgroups, one invocation per sample. Serial: one invocation that loops over the block, for recursive filters."
+  },
+  "otherGroups": {
+    "group0": "Bound as for main, so _prelude.wgsl works unchanged. Read-only by rule: audio_main must not textureStore or write extraBuffer.",
+    "group1": "The base sim ring (bindings 0-2) when the shader declares one, else an empty layout. simHash is not available to audio_main."
+  },
+  "requiredLimits": {
+    "maxStorageBuffersPerShaderStage": 5,
+    "maxUniformBuffersPerShaderStage": 2,
+    "maxBindGroups": 3
+  },
+  "requiredLimitsWithSimRing": {
+    "maxStorageBuffersPerShaderStage": 7,
+    "maxUniformBuffersPerShaderStage": 3,
+    "maxBindGroups": 3
+  },
+  "webgpuBaseLimits": {
+    "maxStorageBuffersPerShaderStage": 8,
+    "maxUniformBuffersPerShaderStage": 12,
+    "maxBindGroups": 4
+  },
+  "wasm": {
+    "policy": "refuse",
+    "note": "WASM_BACKEND_POLICY.md feature freeze: src/wasm/bridge/shader.ts refuses @group(2) WGSL before LoadShader (logged skip)."
+  }
+}

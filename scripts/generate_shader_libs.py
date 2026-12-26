@@ -56,7 +56,7 @@ LIBRARIES_TS_PATH = PROJECT_ROOT / "src" / "wasm" / "bridge" / "wgslLibraries.ts
 # Hand-written libraries that are bundled as well, in this order. They are not
 # generated: their committed text is copied into wgslLibraries.ts verbatim.
 # Keep src/contracts/wgsl_include.json bundledLibraries.names in step.
-BUNDLED_HAND_WRITTEN = ["_wof.wgsl", "_gen_pointer.wgsl"]
+BUNDLED_HAND_WRITTEN = ["_wof.wgsl", "_gen_pointer.wgsl", "_audio_out.wgsl"]
 
 HASH_HEADER = """\
 // ═══════════════════════════════════════════════════════════════════
@@ -188,8 +188,8 @@ import type {{ WgslIncludeResolver }} from './wgslInclude.js';
  * `_prelude.wgsl` describes the bind-group layout of the renderer in this
  * same bundle, so the bundled copy is the authoritative one: a shader served
  * from the CDN, the storage API or a blob: URL resolves its prelude without a
- * network request. The hand-written libraries after it (`_wof.wgsl`, `_gen_pointer.wgsl`) are
- * bundled for the same reach. Every other library is still fetched as a
+ * network request. The hand-written libraries after it (`_wof.wgsl`, `_gen_pointer.wgsl`,
+ * `_audio_out.wgsl`) are bundled for the same reach. Every other library is still fetched as a
  * sibling of the shader that includes it.
  */
 export const BUNDLED_WGSL_LIBRARIES: Readonly<Record<string, string>> = Object.freeze({{
