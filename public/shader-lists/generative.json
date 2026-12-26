@@ -36347,6 +36347,77 @@
     ]
   },
   {
+    "id": "gen-wof-cassette-tape-ribbon",
+    "name": "WoF Cassette Tape Ribbon",
+    "url": "shaders/gen-wof-cassette-tape-ribbon.wgsl",
+    "description": "Weeks on Fire cutaway for cast stills or video: a mixtape has come apart and its ribbons loop loose around the cast. Each ribbon twists between an oxide-brown face and a glossy black back, catching amber and cyan stage gels, and the light and shadow it leaves drift away in curl-flow trails. Every second ribbon passes behind the cast, and snare hits send a flutter along all of them. The pointer snags the nearest loop, and holding it whips the tape back and forth; a click snaps a fresh ribbon coil out across the frame from that spot. The drop, every ten seconds or on a heavy bass, bursts a tangled reel open on each side with amber and cyan rays. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a singer with a boombox stands in.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "cassette",
+      "tape",
+      "ribbon",
+      "curl-flow",
+      "stage",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "tapeAmount",
+        "name": "Tape Amount",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "curlFlow",
+        "name": "Curl Flow",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "gelGloss",
+        "name": "Gel Gloss",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceGuard",
+        "name": "Face Guard",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-cat-eye-laser-prism",
     "name": "WoF Cat Eye Laser Prism",
     "url": "shaders/gen-wof-cat-eye-laser-prism.wgsl",
@@ -36616,6 +36687,77 @@
       {
         "id": "faceRadius",
         "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-mirror-corridor-echo",
+    "name": "WoF Mirror Corridor Echo",
+    "url": "shaders/gen-wof-mirror-corridor-echo.wgsl",
+    "description": "Weeks on Fire cutaway in a backstage dressing room, where a bulb-lit mirror reflects itself without end. Every frame hangs inside the last one, smaller and tilted, so the cast recedes down the corridor and each reflection is a frame older. Vanity bulbs glow with soft bokeh discs and flicker one by one on the treble, while the silhouettes carry a warm rim and bleed cyan laser light sideways. The pointer swings the vanishing point of the hall, further while held. A click locks the corridor on one echo that rings while the cast moves on. Bass deepens the hall, and the drop, every ten seconds or on a heavy bass, rolls it and flares every bulb. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a performer at the mirror stands in.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "mirror",
+      "corridor",
+      "echo",
+      "sobel",
+      "bokeh",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "echoDepth",
+        "name": "Echo Depth",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "vanityGlow",
+        "name": "Vanity Glow",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "laserBleed",
+        "name": "Laser Bleed",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceGuard",
+        "name": "Face Guard",
         "default": 0,
         "min": 0,
         "max": 1,
@@ -37252,6 +37394,77 @@
     ]
   },
   {
+    "id": "gen-wof-velvet-curtain-strobe",
+    "name": "WoF Velvet Curtain Strobe",
+    "url": "shaders/gen-wof-velvet-curtain-strobe.wgsl",
+    "description": "Weeks on Fire cutaway framed by heavy pleated stage drapes in crimson and black velvet under a gold-fringed valance. The cloth carries real waves: bass leans on the folds, treble shivers them, and their sheen bends as each wave passes. An amber and a blue moving head sweep the pleats and pulse in turn, and treble lights a rim strobe along the crests. The pointer brushes the nap of the velvet; hold it to part the folds onto the footage, and they fall shut slowly when you let go. A click fires a split amber and blue flash across the pleats and kicks the cloth. The drop, every ten seconds or on a heavy bass, throws the drapes open while both beams meet on the cast. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a crooner at a stand microphone stands in.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "velvet",
+      "curtain",
+      "cloth",
+      "strobe",
+      "stage",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "curtainClose",
+        "name": "Curtain Close",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "foldSway",
+        "name": "Fold Sway",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "strobePower",
+        "name": "Strobe Power",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceGuard",
+        "name": "Face Guard",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-vhs-laser-burnin",
     "name": "WoF VHS Laser Burn-In",
     "url": "shaders/gen-wof-vhs-laser-burnin.wgsl",
@@ -37315,6 +37528,77 @@
       {
         "id": "faceRadius",
         "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-vinyl-groove-laser-read",
+    "name": "WoF Vinyl Groove Laser Read",
+    "url": "shaders/gen-wof-vinyl-groove-laser-read.wgsl",
+    "description": "Weeks on Fire cutaway that presses the cast into a picture disc. Record grooves ring the frame and bend round each silhouette like contour lines, with quiet track gaps and light wedges that turn with the record. A laser tonearm reads one groove: the spectrum stands up behind its stylus as crimson and cyan bars, sparks spit off the needle, and what it has read stays lit as it turns away. The pointer sets the radius the laser reads, holding it burns hotter, and a click drops the needle with a jagged electric crackle ring. The drop, every ten seconds or on a heavy bass, scratches the disc back and forth while alternate tracks strobe in turn. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a DJ in headphones stands in.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "vinyl",
+      "record",
+      "groove",
+      "laser",
+      "waveform",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "grooveDensity",
+        "name": "Groove Density",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "laserPower",
+        "name": "Laser Power",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "etchDepth",
+        "name": "Etch Depth",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceGuard",
+        "name": "Face Guard",
         "default": 0,
         "min": 0,
         "max": 1,
