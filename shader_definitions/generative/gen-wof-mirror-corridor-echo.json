@@ -1,0 +1,71 @@
+{
+  "id": "gen-wof-mirror-corridor-echo",
+  "name": "WoF Mirror Corridor Echo",
+  "url": "shaders/gen-wof-mirror-corridor-echo.wgsl",
+  "description": "Weeks on Fire cutaway in a backstage dressing room, where a bulb-lit mirror reflects itself without end. Every frame hangs inside the last one, smaller and tilted, so the cast recedes down the corridor and each reflection is a frame older. Vanity bulbs glow with soft bokeh discs and flicker one by one on the treble, while the silhouettes carry a warm rim and bleed cyan laser light sideways. The pointer swings the vanishing point of the hall, further while held. A click locks the corridor on one echo that rings while the cast moves on. Bass deepens the hall, and the drop, every ten seconds or on a heavy bass, rolls it and flares every bulb. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a performer at the mirror stands in.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "mirror",
+    "corridor",
+    "echo",
+    "sobel",
+    "bokeh",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "echoDepth",
+      "name": "Echo Depth",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "vanityGlow",
+      "name": "Vanity Glow",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "laserBleed",
+      "name": "Laser Bleed",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "faceGuard",
+      "name": "Face Guard",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}

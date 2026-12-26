@@ -1,0 +1,71 @@
+{
+  "id": "gen-wof-vinyl-groove-laser-read",
+  "name": "WoF Vinyl Groove Laser Read",
+  "url": "shaders/gen-wof-vinyl-groove-laser-read.wgsl",
+  "description": "Weeks on Fire cutaway that presses the cast into a picture disc. Record grooves ring the frame and bend round each silhouette like contour lines, with quiet track gaps and light wedges that turn with the record. A laser tonearm reads one groove: the spectrum stands up behind its stylus as crimson and cyan bars, sparks spit off the needle, and what it has read stays lit as it turns away. The pointer sets the radius the laser reads, holding it burns hotter, and a click drops the needle with a jagged electric crackle ring. The drop, every ten seconds or on a heavy bass, scratches the disc back and forth while alternate tracks strobe in turn. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a DJ in headphones stands in.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "vinyl",
+    "record",
+    "groove",
+    "laser",
+    "waveform",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "grooveDensity",
+      "name": "Groove Density",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "laserPower",
+      "name": "Laser Power",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "etchDepth",
+      "name": "Etch Depth",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "faceGuard",
+      "name": "Face Guard",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}
