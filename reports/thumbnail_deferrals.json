@@ -760,6 +760,19 @@
       "reason": "other"
     },
     {
+      "id": "gen-wof-cassette-tape-ribbon",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:16:44.647Z"
+      }
+    },
+    {
       "id": "gen-wof-deadpan-pizza-freeze",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
@@ -778,6 +791,19 @@
         "message": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T01:16:50.862Z"
+      }
+    },
+    {
+      "id": "gen-wof-mirror-corridor-echo",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:16:45.645Z"
       }
     },
     {
@@ -810,6 +836,19 @@
       "reason": "other"
     },
     {
+      "id": "gen-wof-velvet-curtain-strobe",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:16:45.324Z"
+      }
+    },
+    {
       "id": "gen-wof-vhs-laser-burnin",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -820,6 +859,19 @@
         "message": "Cloud VM has no hardware GPU; the SwiftShader capture harness fails to load any shader here (existing ones too), so real-GPU thumbnail capture is still external.",
         "adapter": "none",
         "timestamp": "2026-12-20T18:23:07.168Z"
+      }
+    },
+    {
+      "id": "gen-wof-vinyl-groove-laser-read",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-26",
+      "expires": "2027-01-25",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-26T18:16:44.943Z"
       }
     },
     {

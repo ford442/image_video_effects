@@ -1,0 +1,71 @@
+{
+  "id": "gen-wof-cassette-tape-ribbon",
+  "name": "WoF Cassette Tape Ribbon",
+  "url": "shaders/gen-wof-cassette-tape-ribbon.wgsl",
+  "description": "Weeks on Fire cutaway for cast stills or video: a mixtape has come apart and its ribbons loop loose around the cast. Each ribbon twists between an oxide-brown face and a glossy black back, catching amber and cyan stage gels, and the light and shadow it leaves drift away in curl-flow trails. Every second ribbon passes behind the cast, and snare hits send a flutter along all of them. The pointer snags the nearest loop, and holding it whips the tape back and forth; a click snaps a fresh ribbon coil out across the frame from that spot. The drop, every ten seconds or on a heavy bass, bursts a tangled reel open on each side with amber and cyan rays. Face Guard, off by default, keeps a hand-placed ellipse clear. With no picture bound, a singer with a boombox stands in.",
+  "category": "generative",
+  "tags": [
+    "weeks-on-fire",
+    "hybrid",
+    "cassette",
+    "tape",
+    "ribbon",
+    "curl-flow",
+    "stage",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "tapeAmount",
+      "name": "Tape Amount",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "curlFlow",
+      "name": "Curl Flow",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "gelGloss",
+      "name": "Gel Gloss",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "faceGuard",
+      "name": "Face Guard",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}
