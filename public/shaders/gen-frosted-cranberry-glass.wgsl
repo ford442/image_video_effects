@@ -4,6 +4,7 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-26
 //  Ideas: gold-ruby glass by absorption, so thin glass is amber, thick glass is ruby
 //         and the ribs of the optic mould stripe the colour by themselves; the ribs,
 //         the blower's waves and the seed bubbles are one height field that bends the
@@ -11,12 +12,17 @@
 //         cut as real engraving: frosted where cut (the picture blurs behind it),
 //         bevelled at the edge, clear along the veins; candlelight soaks into the
 //         glass and spreads through it, so the glow trails behind the flame; a click
-//         rings the glass, and the etched crystals answer as the chime passes
+//         rings the glass, and the etched crystals answer as the chime passes; strings of
+//         fine seeds hang deep in the wall, each a lens with a crescent of candle; deep
+//         cut edges split the flame into a thin spectrum on their far side; the flame
+//         leans, sinks and gutters when it is hurried, then flares; after a click the
+//         medallion sings like a goblet rim, standing in four, six and eight antinodes
 //  A packing: raw state, never tone-mapped. Rows 1 and up: rgb = light held in the
 //         glass 0..4, a = chime energy in the etching 0..1.
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y), 1 = (eased bass,
 //         mids, treble, picture seen 0..1), 2 = (eased hold, a picture has been seen,
-//         probe phase 0..15, 0).
+//         probe phase 0..15, 0), 3 = (flame lean -1.3..1.3, lean speed, draught 0..1,
+//         flare 0..1).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the glass stands in front of that picture. With none (or a
 //  black one) it stands in front of a Victorian filament lantern in falling snow.
@@ -119,6 +125,36 @@ fn cgSeeds(p: vec2<f32>) -> vec4<f32> {
     if (d > 1.3) { continue; }
     let in1 = smoothstep(1.06, 0.94, d);
     out += vec4<f32>(q * d * d * in1, exp(-(d - 0.93) * (d - 0.93) * 90.0), in1);
+  }
+  return out;
+}
+
+// Fine seeds hanging in the depth of the wall, in strings drawn out by the pull. far = unit
+// vector away from the flame, slip = parallax. x = crescents of candle, y = their dark rims.
+fn cgDeepSeeds(p: vec2<f32>, far: vec2<f32>, slip: vec2<f32>, px: f32) -> vec2<f32> {
+  var out = vec2<f32>(0.0);
+  for (var k = 0; k < 2; k++) {
+    let fk = f32(k);
+    let sc = 23.0 + 13.0 * fk;
+    let w = p + slip * (0.020 + 0.026 * fk) + fk * 5.3;
+    let string1 = cgNoise(vec2<f32>((w.x + 0.05 * sin(w.y * 2.3)) * 9.0, w.y * 1.4 + 30.0 * fk));
+    if (string1 < 0.52) { continue; }
+    let g = w * sc;
+    let id = floor(g);
+    let h = cgHash(id + 133.0 + fk * 9.0);
+    if (h < 0.58) { continue; }
+    let r = (0.10 + 0.13 * fract(h * 29.0)) * smoothstep(0.52, 0.66, string1);
+    let c = 0.28 + 0.44 * vec2<f32>(cgHash(id + 41.0), cgHash(id + 43.0));
+    let q = (fract(g) - c) / max(r, 1e-3);
+    let d = length(q);
+    if (d > 1.7) { continue; }
+    let soft = 0.16 + px * sc / max(r, 1e-3);
+    let ball = smoothstep(1.0 + soft, 1.0 - soft, d);
+    let side = clamp(dot(q, far) / max(d, 1e-3), 0.0, 1.0);
+    let crescent = exp(-(d - 0.70) * (d - 0.70) * 16.0) * side * side;
+    let point = exp(-dot(q - far * 0.35, q - far * 0.35) * 22.0);
+    let fade = smoothstep(0.02, 0.10, r) * (1.0 - 0.35 * fk);
+    out += vec2<f32>((crescent + 0.9 * point) * ball, exp(-(d - 0.95) * (d - 0.95) * 30.0)) * fade;
   }
   return out;
 }
@@ -382,11 +418,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let orbit = ptr / max(call, 1e-4) * clamp(call, 0.17, 0.95);
   let candle = mix(idle, orbit, smoothstep(0.03, 0.17, call));
   let flick = 1.0 + 0.055 * sin(t * 8.3 + 1.3 * sin(t * 3.1)) + 0.035 * sin(t * 13.7);
-  let warmth = flick * mix(0.15, 1.75, candleP) * (1.0 + 0.55 * env.x + 0.85 * held);
+  // Hurried along, the flame leans back on a spring, sinks and gutters; then it flares.
+  let s3 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(3, 0), 0), vec4<f32>(-1.3, -14.0, 0.0, 0.0), vec4<f32>(1.3, 14.0, 1.0, 1.0)), live);
+  let rush = select(vec2<f32>(0.0), (ptrNow - clamp(s0.zw, vec2<f32>(-4.0), vec2<f32>(4.0))) * 5.0, live);
+  let gale = clamp(length(rush) * 0.75 - 0.10, 0.0, 1.0);
+  let draught = s3.z + (gale - s3.z) * (1.0 - exp(-dt * select(1.9, 9.0, gale > s3.z)));
+  let flare = s3.w + (clamp((draught - gale) * 1.7, 0.0, 1.0) * (1.0 - draught) * 2.0 - s3.w) * (1.0 - exp(-dt * 6.0));
+  var lean = s3.xy;
+  for (var i = 0; i < 4; i++) {
+    lean.y += (-95.0 * lean.x - 4.6 * lean.y - 70.0 * clamp(rush.x, -1.6, 1.6)) * dt * 0.25;
+    lean.x = clamp(lean.x + lean.y * dt * 0.25, -1.3, 1.3);
+  }
+  let gutter = (1.0 - 0.46 * draught + 0.34 * flare) * (1.0 + 0.06 * draught * sin(t * 15.0 + 2.0 * sin(t * 6.1)));
+  let warmth = flick * gutter * mix(0.15, 1.75, candleP) * (1.0 + 0.55 * env.x + 0.85 * held);
 
   // ── The chime: a ring through the glass, and the bow it leaves in the surface.
   var front = 0.0;
   var ringSlope = vec2<f32>(0.0);
+  let oval = cgOval(p, halfW);
+  let rimN = p / max(length(p), 1e-3);
+  let rimBand = exp(-oval.x * oval.x / 0.0011);
+  var sing = 0.0;
   let n = min(u32(u.config.y), 50u);
   for (var i = 0u; i < min(n, CG_CLICKS); i++) {
     let ri = n - 1u - i;
@@ -400,11 +452,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     front = max(front, exp(-f * f / 0.0020) * fade);
     let wake = smoothstep(0.02, -0.02, f) * exp(f * 7.0) * fade;
     ringSlope += to / max(d, 1e-4) * sin(f * 105.0) * (wake + exp(-f * f / 0.002) * fade) * 0.55;
+    // Goblet ring: once the front has reached the rim of the medallion it stands in
+    // antinodes, turned to face the click. Even and odd modes all close round the oval.
+    let since = age - d / CG_CHIME;
+    if (since > 0.0 && rimBand > 0.004) {
+      let at = p - to;
+      let turn1 = atan2(p.y, p.x + 1e-5) - atan2(at.y, at.x + 1e-5);
+      let loud = (vec3<f32>(0.42, 0.30, 0.22) + vec3<f32>(0.75, 0.70, 0.75) * min(env, vec3<f32>(1.2))) * exp(-since * vec3<f32>(0.75, 1.05, 1.4));
+      let mode = dot(loud, cos(turn1 * vec3<f32>(2.0, 3.0, 4.0)) * cos(since * vec3<f32>(4.3, 6.1, 8.3)));
+      sing += mode * smoothstep(0.0, 0.16, since) * smoothstep(3.5, 2.5, age);
+    }
   }
+
+  sing = clamp(sing, -1.6, 1.6) * rimBand;
+  ringSlope += rimN * sing * cos(oval.x * 120.0) * 1.5;
 
   // ── Surface: slope of the glass here, seeds, and the whole pane curving away at the sides.
   let eps = 0.0024;
-  let clear = smoothstep(0.015, -0.06, cgOval(p, halfW).x);
+  let clear = smoothstep(0.015, -0.06, oval.x);
   let b0 = cgBody(p, clear);
   let slope = vec2<f32>(cgBody(p + vec2<f32>(eps, 0.0), clear) - b0, cgBody(p + vec2<f32>(0.0, eps), clear) - b0) / eps;
   let seeds = cgSeeds(p);
@@ -451,20 +516,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     back = cgUnAces(acc / f32(taps)) * 1.25;
     backA = clamp(accA / f32(taps), 0.0, 1.0);
   } else {
-    back = cgLantern(q, blurR * 0.8, t, heat, cgOval(p, halfW).z) * 1.10;
+    back = cgLantern(q, blurR * 0.8, t, heat, oval.z) * 1.10;
   }
 
   // ── The flame itself, seen through the same glass.
   let fq = q - candle;
   let fr = length(fq);
-  let tall = 0.052 * (1.0 + 0.30 * held + 0.12 * env.x);
+  let tall = 0.052 * (1.0 + 0.30 * held + 0.12 * env.x) * (1.0 - 0.42 * draught + 0.30 * flare);
   let leanX = 0.10 * sin(t * 2.3) + 0.05 * sin(t * 5.9);
   let fy = fq.y / tall;
-  let fx = (fq.x - leanX * max(fy + 0.4, 0.0) * 0.016) / (tall * 0.36);
+  let bow1 = max(fy + 0.4, 0.0);
+  let fx = (fq.x - leanX * bow1 * 0.016 - lean.x * bow1 * bow1 * 0.026) / (tall * 0.36);
   let shape = length(vec2<f32>(fx * (1.0 + 0.55 * max(fy, 0.0)), fy - 0.08));
   let fsoft = 0.18 + blurR * 26.0;
   let flame = smoothstep(1.0 + fsoft, 1.0 - fsoft - 0.35, shape);
   back += mix(vec3<f32>(1.0, 0.42, 0.10), vec3<f32>(1.0, 0.83, 0.48), smoothstep(0.95, 0.25, shape)) * flame * 2.7 * warmth * smoothstep(0.0, 0.12, candleP + 0.02);
+  // Starved of air, only the blue root still burns well.
+  back += vec3<f32>(0.10, 0.28, 1.0) * draught * flame * smoothstep(0.1, -0.8, fy) * 1.8 * smoothstep(0.0, 0.12, candleP + 0.02);
   back += CG_FLAME * warmth * (0.15 * exp(-fr * 8.0) + 0.016 / (0.05 + fr * fr * 34.0));
 
   // ── Gold-ruby absorption. Heat and thin glass strike amber, thick glass ruby.
@@ -490,6 +558,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let reach = exp(-length(toC) * 3.1);
   let caustic = (web * 0.85 + 1.5 * throw1 * throw1) * reach * warmth * (1.0 + 0.5 * env.y);
   col += mix(vec3<f32>(1.0, 0.16, 0.10), vec3<f32>(1.0, 0.66, 0.26), clamp(amber + 0.35 * web, 0.0, 1.0)) * caustic * 0.30;
+  // Fine seeds deep in the wall, behind the engraving.
+  let farSide = toC / max(length(toC), 1e-3);
+  let deep = cgDeepSeeds(p + refr * 0.5, farSide, candle, px);
+  col *= 1.0 - 0.22 * deep.y * (1.0 - 0.8 * frost);
+  col += (mix(vec3<f32>(1.0, 0.52, 0.34), vec3<f32>(1.0, 0.84, 0.52), amber) * reach * warmth * 1.5 + vec3<f32>(0.20, 0.10, 0.12)) * deep.x * (1.0 - 0.85 * frost);
 
   // ── Subsurface: the glass drinks the candle's light, passes it on, and lets it go slowly.
   let at = max(coord, vec2<i32>(0, 1));
@@ -524,6 +597,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bl = dot(bevel, -toFlame) * etchP;
   col += CG_FLAME * clamp(bl, 0.0, 1.0) * (0.35 + 1.5 * reach * warmth) + vec3<f32>(0.42, 0.50, 0.66) * clamp(dot(bevel, vec2<f32>(0.5, -0.86)), 0.0, 1.0) * 0.30 * etchP;
   col *= 1.0 - 0.45 * clamp(-bl, 0.0, 1.0);
+  // Prism fringes: past a deep edge, on the side away from the flame, its light comes
+  // out sorted: amber next to the cut, then green, then violet.
+  let prism = max(reach * warmth - 0.03, 0.0) * etchP * etchP;
+  if (prism > 0.004 && cut.x < 0.98) {
+    // One look back toward the flame at a softened cut: how far down its slope this
+    // place lies is how far the light has been turned.
+    let sw = max(0.0016, px * 0.8);
+    let v = cgEtch(p + toFlame * sw * 1.4, halfW, px + sw).x * (1.0 - cut.x);
+    let g = (v - 0.42) / 0.17;
+    let b1 = (v - 0.19) / 0.12;
+    col += (vec3<f32>(1.0, 0.46, 0.06) * smoothstep(0.42, 0.85, v) + vec3<f32>(0.10, 0.80, 0.34) * 0.45 * exp(-g * g) + vec3<f32>(0.36, 0.20, 1.0) * 0.55 * exp(-b1 * b1) * smoothstep(0.02, 0.10, v)) * min(prism, 1.2) * 1.5;
+  }
+  // The singing rim: gold along the cut lines, swelling at each antinode.
+  col += vec3<f32>(1.0, 0.76, 0.46) * sing * sing * (0.34 + 1.6 * ornament) * (0.45 + 0.55 * cos(oval.x * 120.0));
 
   // ── Chime: etched crystals flash as the ring passes and twinkle on in their own pitch.
   let ringing = clamp(max(front * (0.10 + 0.90 * frost), was.a * exp(-dt * 1.7) - 0.01 * dt), 0.0, 1.0);
@@ -577,6 +664,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = vec4<f32>(env, select(max(seen - dt * 0.4, 0.0), 1.0, found));
     } else if (coord.x == 2) {
       stored = vec4<f32>(held, select(0.0, 1.0, pictured), (s2.z + 1.0) % 16.0, 0.0);
+    } else if (coord.x == 3) {
+      stored = vec4<f32>(lean, draught, flare);
     }
   }
   textureStore(dataTextureA, coord, stored);

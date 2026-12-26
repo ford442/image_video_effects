@@ -4,6 +4,7 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-25
+//  Upgraded: 2026-12-26
 //  Ideas: three true three-strand plaits (each ribbon runs x = sin a, height = sin 2a,
 //         so over and under come out of the geometry) on two planes above a woven bed;
 //         each cloth has its own light: velvet glows where its pile turns away, emerald
@@ -11,13 +12,19 @@
 //         the ribbon rises and falls; velvet keeps the marks of the pointer, brushed
 //         one way or the other, until the pile stands up again; gold thread stitched
 //         down both edges and embroidered snowflakes that catch the light one stitch at
-//         a time; a click pulls the loom taut, so the plaits tighten as the wave passes
+//         a time; a click pulls the loom taut, so the plaits tighten as the wave passes;
+//         crushed velvet, whose pressed patches flare one by one as the light wanders;
+//         twisted gold foil threads across the silk with dashes of light sliding along
+//         them; a held ribbon gathers into a bow and plucks when let go; treble sends
+//         sparks running from stitch to stitch
 //  A packing: raw state, never tone-mapped. Rows 1 and up: rg = brushed nap direction
 //         -1..1, b = afterglow of the gold glints 0..1, a = how freshly the pile was
 //         pressed 0..1.
 //         Row 0 = state: 0 = (fract time, magic, eased pointer x, y), 1 = (eased bass,
 //         mids, treble, held), 2 = (last raw pointer x, y, 0, 0),
-//         3 + i = (lift 0..1, place along the ribbon, flutter 0..1, 0) for ribbon i.
+//         3 + i = (lift 0..1, place along the ribbon, flutter 0..1, snag) for ribbon i.
+//         snag: 0..1 = how tightly the ribbon is gathered into a bow, below 0 = minus
+//         the seconds since it was let go.
 // ═══════════════════════════════════════════════════════════════════
 //  Space: p = centred storage uv in frame heights, y up on screen (storage row 0 is
 //  the bottom). Pointer and clicks come from _gen_pointer.wgsl.
@@ -87,6 +94,7 @@ struct Hit {
   along: vec2<f32>,    // direction of the ribbon in the frame
   rise: f32,           // dz / ds
   kind: i32,           // 0 crimson velvet, 1 emerald silk, 2 gold lame
+  fold: vec2<f32>,     // how far it is gathered 0..1, distance along from the knot
 }
 
 fn vrTurn(q: vec2<f32>, a: f32) -> vec2<f32> {
@@ -132,19 +140,31 @@ fn vrRibbon(i: i32, p: vec2<f32>, l: Loom, hand: vec4<f32>) -> Hit {
   let fb = hand.z * exp(-abs(e) * 3.6) * 0.016;
   let ae = sqrt(e * e + 0.0025);
   let fa = ae * 30.0 - l.t * 11.0;
+  // Snagged: pinched to a knot, a full loop on either side. Let go: a pluck runs out.
+  let ago = max(-hand.w, 0.0);
+  let snag = select(clamp(hand.w, 0.0, 1.0), exp(-ago * 12.0), hand.w < 0.0) * smoothstep(0.7, 0.3, ago);
+  let far1 = abs(e);
+  let pinch = snag * exp(-far1 * far1 / 0.0013);
+  let loopE = far1 - 0.078;
+  let loops = snag * exp(-loopE * loopE / 0.0019);
+  let bowW = 1.0 - 0.56 * pinch + 0.27 * loops;
+  let lead = far1 - 0.60 * ago;
+  let pluck = select(0.0, exp(-lead * lead / 0.0040 - ago * 1.3) * smoothstep(0.04, 0.18, ago) * smoothstep(2.4, 1.7, ago), hand.w < 0.0);
   let relief = 0.030 * sc * (1.0 - 0.45 * l.taut);
   var h: Hit;
   let len = sqrt(1.0 + dx * dx);
   // Signed offset from the centre line, measured square to the ribbon.
   let off = vec2<f32>(q.x - s, q.y - x);
   let d = (off.y - off.x * dx) / len;
-  h.d = d / w;
+  h.d = (d - 0.009 * pluck * sin(lead * 62.0)) / (w * bowW);
   h.s = s * 1.22;
-  h.w = w;
+  h.w = w * bowW;
+  h.fold = vec2<f32>(snag * exp(-far1 * 15.0), e);
   h.z = base + relief * sin(a2) + 0.004 * sc * (1.0 - min(h.d * h.d, 1.0));
-  h.up = 0.115 * bell + fb * cos(fa) + l.lift * 0.05;
+  h.up = 0.115 * bell + fb * cos(fa) + l.lift * 0.05 + 0.030 * loops + 0.014 * pluck * cos(lead * 62.0);
   h.along = vrTurn(vec2<f32>(1.0, dx) / len, pl.z);
-  h.rise = (relief * 2.0 * k * cos(a2) - 0.115 * bell * 2.0 * e / 0.045 - fb * 30.0 * e / ae * sin(fa)) / len;
+  h.rise = (relief * 2.0 * k * cos(a2) - 0.115 * bell * 2.0 * e / 0.045 - fb * 30.0 * e / ae * sin(fa)
+    - sign(e) * (0.030 * loops * 2.0 * loopE / 0.0019 + 0.014 * 62.0 * pluck * sin(lead * 62.0))) / len;
   // Which cloth each strand is; the front plait is ordered differently.
   h.kind = (strand + g) % 3;
   return h;
@@ -215,8 +235,10 @@ fn vrShade(h: Hit, l: Loom, nap: vec2<f32>, press: f32, lamp: f32, sheen: f32, g
   let t = l.t;
   let side = vec2<f32>(-h.along.y, h.along.x);
   let foot = px / h.w;
-  let camber = -0.30 * h.d * abs(h.d) - 0.55 * smoothstep(0.86, 1.0, abs(h.d)) * sign(h.d);
-  let tz = h.rise + dot(l.slope, h.along);
+  // Pleats run into the knot; the knot itself is a turn of ribbon tied across.
+  let tied = clamp(h.fold.x * 1.6, 0.0, 1.0) * smoothstep(0.0150, 0.0115, abs(h.fold.y));
+  let camber = -0.30 * h.d * abs(h.d) - 0.55 * smoothstep(0.86, 1.0, abs(h.d)) * sign(h.d) + 0.85 * h.fold.x * (1.0 - tied) * cos(h.d * 12.5);
+  let tz = mix(h.rise + dot(l.slope, h.along), -h.fold.y * 80.0, tied);
   let cz = camber + dot(l.slope, side);
   let ta = normalize(vec3<f32>(h.along, tz));
   let ac = normalize(vec3<f32>(side, cz));
@@ -246,6 +268,32 @@ fn vrShade(h: Hit, l: Loom, nap: vec2<f32>, press: f32, lamp: f32, sheen: f32, g
     c = vec3<f32>(0.20, 0.0045, 0.014) * (0.10 + 0.55 * nl * lamp) * pile;
     c += vec3<f32>(0.98, 0.050, 0.085) * (0.05 + 1.25 * turned * turned * turned) * (0.17 + 1.05 * rim) * (0.10 + nl * lamp) * pile * mix(0.45, 1.35, sheen);
     c += vec3<f32>(0.50, 0.03, 0.10) * rim * nf * 0.28;
+    if (near > 0.5) {
+      // Crushed panne: pressed patches, each with its own fibre angle. Fibres shine
+      // when they stand square to the half vector, so the patches take turns.
+      let pg = vec2<f32>(h.s, h.d * h.w) * 21.0 + 0.7 * crush.yx;
+      let pi1 = floor(pg);
+      var lie = vec2<f32>(0.0);
+      var sumW = 1e-4;
+      for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+          let ci = pi1 + vec2<f32>(f32(i), f32(j));
+          let r1 = vrHash(ci + vec2<f32>(19.0, 4.0));
+          let r2 = vrHash(ci + vec2<f32>(2.0, 57.0));
+          let to = ci + vec2<f32>(0.15 + 0.7 * r1, 0.15 + 0.7 * r2) - pg;
+          let wgt = exp(-dot(to, to) * 5.5);
+          let ang = fract(r1 * 7.0 + r2 * 3.0) * VR_TAU;
+          lie += vec2<f32>(cos(ang), sin(ang)) * wgt;
+          sumW += wgt;
+        }
+      }
+      let fibre = normalize(n + vec3<f32>(lie / sumW * 0.85 + nap * 0.8, 0.0));
+      let fh = dot(fibre, hk);
+      let square1 = max(1.0 - fh * fh, 0.0);
+      let flare = square1 * square1;
+      c *= 1.0 - 0.14 * smoothstep(0.35, 0.0, square1);
+      c += vec3<f32>(0.95, 0.075, 0.115) * flare * (0.30 + 0.9 * rim) * (0.06 + nl * lamp) * pile * mix(0.25, 0.95, sheen);
+    }
     c *= 1.0 - 0.45 * press;
   } else {
     // Silk and lame: threads run along the ribbon, so the highlight is a band across it.
@@ -278,6 +326,22 @@ fn vrShade(h: Hit, l: Loom, nap: vec2<f32>, press: f32, lamp: f32, sheen: f32, g
       // Two gold pinstripes woven in.
       let pin = smoothstep(0.030 + foot, 0.012, abs(abs(h.d) - 0.40));
       c = mix(c, VR_GOLD * (0.10 + 0.5 * wide + 0.8 * band) * (0.75 + 0.25 * sin(h.s * 900.0) * detail), pin * 0.75 * mix(0.4, 1.0, gold));
+      if (near > 0.5) {
+        // Lurex weft: flat foil, twisted, so each thread shows a few dashes of light,
+        // and they slide along it as the key light sweeps or the ribbon tips.
+        let lg = h.s / 0.0160;
+        let li = floor(lg);
+        let lh = vrHash(vec2<f32>(li, 23.0));
+        if (lh > 0.60) {
+          let ld = abs(fract(lg) - 0.35 - 0.3 * fract(lh * 19.0)) * 0.0160;
+          let foil = smoothstep(0.0007 + px, 0.0003, ld) * smoothstep(0.80, 0.70, abs(h.d));
+          let twist = h.d * h.w * (62.0 + 50.0 * lh) + lh * 400.0 + 22.0 * dot(key.xy, h.along) + 5.0 * tz + t * 0.35;
+          let dash = pow(0.5 + 0.5 * cos(twist), 16.0);
+          c = mix(c, VR_GOLD * (0.05 + 0.30 * nl * lamp), foil * mix(0.0, 0.42, gold));
+          c += vec3<f32>(1.0, 0.80, 0.45) * foil * dash * (0.40 + 1.3 * env.z) * (0.15 + 0.85 * lamp) * gold * 1.2;
+          glint = max(glint, foil * dash * (0.06 + 0.5 * env.z) * gold);
+        }
+      }
     }
   }
 
@@ -299,8 +363,15 @@ fn vrShade(h: Hit, l: Loom, nap: vec2<f32>, press: f32, lamp: f32, sheen: f32, g
   let wink = pow(0.5 + 0.5 * sin(t * (0.7 + 1.9 * hs) + hs * 90.0 + tz * 9.0), 14.0);
   var st = thread * (0.09 + 0.62 * round1 * lamp * nl + 0.10 * nf) * mix(1.0, ply, detail);
   st += mix(thread, vec3<f32>(1.0, 0.9, 0.7), 0.5) * wink * (0.35 + 1.5 * env.z) * (0.25 + 0.75 * lamp) * gold * 1.5;
+  // Running stitches: treble chases a spark from stitch to stitch, down one edge and
+  // up the other.
+  let run = pow(0.5 + 0.5 * cos(sid * 0.45 - sign(h.d) * t * 5.5 + h.w * 90.0), 12.0) * min(env.z, 1.5);
+  st += vec3<f32>(1.0, 0.86, 0.55) * run * (0.4 + 0.6 * round1) * mix(0.2, 2.6, gold);
   c = mix(c, st, sm * mix(0.55, 1.0, gold));
+  glint = max(glint, sm * run * 0.75 * gold);
   glint = max(glint, sm * wink * (0.12 + env.z) * gold);
+  // The knot throws a line of shade on the cloth it gathers.
+  c *= 1.0 - 0.62 * clamp(h.fold.x * 1.6, 0.0, 1.0) * exp(-pow((abs(h.fold.y) - 0.0165) / 0.0036, 2.0));
   // Selvedge: a fine cord at the very edge.
   let cord = smoothstep(0.045 + foot, 0.02, abs(abs(h.d) - 0.955));
   c = mix(c, thread * (0.10 + 0.55 * nl * lamp) * (0.7 + 0.3 * sin(h.s * 820.0 + sign(h.d)) * detail), cord * 0.85);
@@ -400,7 +471,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   var hands: array<vec4<f32>, 9>;
   for (var i = 0; i < VR_RIBBONS; i++) {
-    hands[i] = select(vec4<f32>(0.0), clamp(vrState(3 + i), vec4<f32>(0.0, -4.0, 0.0, 0.0), vec4<f32>(1.5, 4.0, 1.0, 1.0)), live);
+    hands[i] = select(vec4<f32>(0.0), clamp(vrState(3 + i), vec4<f32>(0.0, -4.0, 0.0, -3.0), vec4<f32>(1.5, 4.0, 1.0, 1.0)), live);
   }
 
   if (coord.y == 0) {
@@ -432,10 +503,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let on = pick == mine;
       let goal = select(0.0, 0.62 + 0.75 * env.w, on);
       let lift = old.x + (goal - old.x) * (1.0 - exp(-dt * select(1.8, 5.0, on)));
-      let place = select(old.y, select(at, mix(old.y, at, 1.0 - exp(-dt * 9.0)), old.x > 0.05), on);
+      let place = select(old.y, select(at, mix(old.y, at, 1.0 - exp(-dt * select(9.0, 1.2, old.w < 0.0))), old.x > 0.05), on);
       let stir = select(0.0, clamp(speed * 0.55, 0.0, 1.0) + 0.35 * env.w, on);
       let flut = max(old.z * exp(-dt * 1.1) - 0.02 * dt, min(stir, 1.0));
-      st = vec4<f32>(lift, place, flut, 0.0);
+      var snag = old.w;
+      if (on && down) {
+        snag = max(snag, 0.0);
+        snag += (1.0 - snag) * (1.0 - exp(-dt * 3.2));
+      } else if (snag > 0.4) {
+        // Start the pluck's clock where its own falling tension matches, so nothing jumps.
+        snag = min(log(snag) / 12.0, -1e-3);
+      } else if (snag > 0.0) {
+        snag = max(snag - dt * 1.6, 0.0);
+      } else if (snag < 0.0) {
+        snag = select(snag - dt, 0.0, snag < -2.4);
+      }
+      st = vec4<f32>(lift, place, flut, snag);
     }
     textureStore(dataTextureA, coord, st);
   }
