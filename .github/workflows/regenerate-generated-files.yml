@@ -1,8 +1,8 @@
 name: Regenerate generated files
 
 # Pull requests do not commit the catalog's generated files (scripts/lib/botOwnedFiles.mjs:
-# public/shader-lists/*.json, both shader-id-aliases.json copies, README catalog-counts
-# sections, reports/thumbnail_coverage.md). Every new-shader PR used to rewrite the same lines
+# public/shader-lists/*.json, both shader-id-aliases.json copies, public/shader-search-index.json,
+# README catalog-counts sections, reports/thumbnail_coverage.md). Every new-shader PR used to rewrite the same lines
 # of them, so any two such PRs conflicted. This job rebuilds them on main after each merge and
 # commits the result, and marks shader_plans/queue.json items completed once their shader lands.
 #
@@ -18,12 +18,14 @@ on:
       - 'public/shader-lists/**'
       - 'public/shader-id-aliases.json'
       - 'src/utils/shader-id-aliases.json'
+      - 'public/shader-search-index.json'
       - 'public/thumbnails/**'
       - 'reports/thumbnail_*'
       - 'shader_plans/queue.json'
       - 'README.md'
       - 'scripts/generate_shader_lists.js'
       - 'scripts/generate-shader-id-aliases.mjs'
+      - 'scripts/build-shader-search-index.mjs'
       - 'scripts/build-unified-manifest.ts'
       - 'scripts/sync-readme-catalog-counts.mjs'
       - 'scripts/catalog-count-utils.mjs'
@@ -78,12 +80,20 @@ jobs:
 
             node scripts/generate_shader_lists.js > /tmp/lists.log      # lists + both alias maps
             npm run --silent build:manifest > /tmp/manifest.log         # README catalog-counts sections
+            # Search index: encodes only new or edited shaders. It needs the CLIP model from
+            # huggingface.co; if that is down, keep the committed index (complete, only behind) and
+            # let the next merge or the daily run catch up, rather than commit missing embeddings.
+            if ! npm run --silent build:search-index -- --strict > /tmp/search-index.log 2>&1; then
+              cat /tmp/search-index.log
+              echo '::warning::search index not rebuilt (see above); keeping the committed one'
+              git checkout -- public/shader-search-index.json
+            fi
             # Coverage vs the pre-regeneration tip; violations are the PR check's job, not this one's.
             node scripts/check-thumbnail-coverage.js --base-ref HEAD > /tmp/coverage.log 2>&1 || true
             node scripts/queue.mjs complete-landed --local || echo '::warning::shader_plans/queue.json not updated (see above)'
 
             git add -A -- public/shader-lists public/shader-id-aliases.json src/utils/shader-id-aliases.json \
-              reports/thumbnail_coverage.md shader_plans/queue.json
+              public/shader-search-index.json reports/thumbnail_coverage.md shader_plans/queue.json
             # README: stage only if the change is confined to catalog-counts sections.
             if ! git diff --quiet -- README.md; then
               node --input-type=module -e "
@@ -99,7 +109,7 @@ jobs:
               exit 0
             fi
             git diff --cached --stat
-            git commit --quiet -m "chore(generated): rebuild catalog lists, aliases, README counts, thumbnail coverage
+            git commit --quiet -m "chore(generated): rebuild catalog lists, aliases, search index, README counts, thumbnail coverage
 
           Regenerated on main by .github/workflows/regenerate-generated-files.yml
           from $(git rev-parse --short HEAD). Pull requests do not commit these files."

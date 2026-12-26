@@ -57,6 +57,11 @@ function hostAllowed(url: string): boolean {
   }
 }
 
+/** Never empty: Playwright sets `stack` to '' for a value thrown without one (e.g. a DOMException). */
+function describePageError(err: Error): string {
+  return err.stack || `${err.name || 'Error'}: ${err.message || '(no message)'} (thrown without a stack)`;
+}
+
 /** Collects every console error / page error / failed request on the page. */
 function watch(page: Page, key: string): Problem[] {
   const problems: Problem[] = [];
@@ -68,7 +73,7 @@ function watch(page: Page, key: string): Problem[] {
     const text = `${msg.text()}${loc ? ` @ ${loc}` : ''}`;
     problems.push({ kind: 'console', text, allowed: hostAllowed(loc) || ALLOW_HOSTS.some((h) => msg.text().includes(h)) });
   });
-  page.on('pageerror', (err) => problems.push({ kind: 'pageerror', text: String(err?.stack ?? err), allowed: false }));
+  page.on('pageerror', (err) => problems.push({ kind: 'pageerror', text: describePageError(err), allowed: false }));
   page.on('requestfailed', (req: Request) => {
     const failure = req.failure()?.errorText ?? 'failed';
     // Aborted navigations of media elements (a src swap) are not failures.

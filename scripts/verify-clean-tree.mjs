@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Fails when the working tree has changes after `npm ci && npm run build`.
- * prebuild regenerates committed files (search index, multipass registry, ...); if a
- * build changes them, the committed copies are stale — rebuild and commit them.
+ * prebuild regenerates committed files (`npm run gen`: multipass registry, ...); if a
+ * build changes them, the committed copies are stale — regenerate and commit them.
  *
  * Ignored: the bot-owned files in scripts/lib/botOwnedFiles.mjs (shader lists, alias maps,
- * thumbnail coverage report) and README catalog-counts sections. A PR that adds a shader
+ * search index, thumbnail coverage report) and README catalog-counts sections. A PR that adds a shader
  * leaves those stale on purpose; regenerate-generated-files.yml rebuilds them on main.
  */
 import fs from 'node:fs';
@@ -42,7 +42,11 @@ if (ignored.length) {
 if (dirty.length > 0) {
   console.error('verify:clean-tree: the build left the working tree dirty:');
   for (const line of dirty) console.error(`  ${line}`);
-  console.error('Run `npm run build` locally and commit the regenerated files (then `npm run generated:restore`).');
+  console.error(
+    'These committed files are generated and out of date (or a build step writes files it should not).\n' +
+      'Fix:  npm run gen && npm run generated:restore\n' +
+      'then commit the files listed above. generated:restore drops the bot-owned ones, which main rebuilds itself.',
+  );
   try {
     console.error(execFileSync('git', ['diff', '--stat'], { encoding: 'utf8' }));
   } catch {

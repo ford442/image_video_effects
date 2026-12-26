@@ -961,6 +961,31 @@ describe('WorkerWebGPUBackend (main-thread proxy)', () => {
     await backend.destroy();
   });
 
+  it('rejects a failed image load with an Error that names the URL, not the bare decode() exception', async () => {
+    const seen: RendererError[] = [];
+    setRendererErrorHandler((e) => seen.push(e));
+    const { backend } = await backendWithWorker();
+    // What Chromium rejects with for a 403 / non-image body: a DOMException without a stack.
+    const decodeError = new DOMException('The source image cannot be decoded.', 'EncodingError');
+    vi.stubGlobal('Image', class {
+      crossOrigin = '';
+      src = '';
+      decode = () => Promise.reject(decodeError);
+    });
+    try {
+      const error = await backend.loadImage('https://media.example/a.jpg').then(() => null, (e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBe(decodeError);
+      expect((error as Error).message).toMatch(/https:\/\/media\.example\/a\.jpg.*cannot be decoded/);
+      expect((error as Error).stack).toBeTruthy();
+      expect((error as Error).cause).toBe(decodeError);
+      expect(seen).toContainEqual({ type: 'media-load', message: (error as Error).message, recoverable: true });
+    } finally {
+      vi.unstubAllGlobals();
+      await backend.destroy();
+    }
+  });
+
   it('a deviceLost event stops the proxy: initialized=false, one fatal call, no more input sent', async () => {
     const { backend, fake } = await backendWithWorker();
     const fatal = vi.fn();

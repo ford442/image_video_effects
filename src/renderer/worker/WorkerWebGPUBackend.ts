@@ -621,9 +621,12 @@ export class WorkerWebGPUBackend implements WebGPUBackendApi {
       await this.sendBitmap(await createImageBitmap(img));
       return url;
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      reportError({ type: 'media-load', message: `Failed to load image "${url}": ${message}`, recoverable: true });
-      throw error;
+      const message = (error as Error | null)?.message || String(error);
+      const text = `Failed to load image "${url}": ${message}`;
+      reportError({ type: 'media-load', message: text, recoverable: true });
+      // decode() rejects with a DOMException that names no URL and has no stack: uncaught, it
+      // showed up as an empty page error. Throw a real Error, as the page renderer does.
+      throw new Error(text, { cause: error });
     }
   }
 

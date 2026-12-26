@@ -80,7 +80,8 @@ jobs:
     - name: Build project
       run: npm run build
 
-    # prebuild regenerates committed files; a build must not change them.
+    # prebuild runs `npm run gen`, which rewrites committed files; a build must not change them
+    # (bot-owned files, the shader search index included, are ignored: main rebuilds those).
     - name: Verify build leaves the tree clean
       run: npm run verify:clean-tree
 
@@ -407,7 +408,7 @@ jobs:
       run: node scripts/queue.mjs validate
 
     - name: Queue claim and generated-file tooling tests
-      run: node --test scripts/queue.test.mjs scripts/botOwnedFiles.test.mjs
+      run: node --test scripts/queue.test.mjs scripts/botOwnedFiles.test.mjs scripts/build-shader-search-index.test.mjs
     
     - name: Generate shader lists
       run: node scripts/generate_shader_lists.js

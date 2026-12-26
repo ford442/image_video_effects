@@ -8,14 +8,14 @@
  *                                               scripts/generate-shader-definition-types.mjs
  *
  * Not compared: the bot-owned files in scripts/lib/botOwnedFiles.mjs (public/shader-lists/*.json,
- * both shader-id-aliases.json copies). Pull requests leave them alone and
+ * both shader-id-aliases.json copies, public/shader-search-index.json). Pull requests leave them alone and
  * .github/workflows/regenerate-generated-files.yml rebuilds them on main after each merge;
  * pass --include-bot-owned to compare them too. They are still snapshotted and restored, since
  * generate_shader_lists.js rewrites them.
  *
  * The generators write in place, so this snapshots the files, regenerates, compares, and always
  * restores the snapshot: running it never leaves the tree modified. Deliberately not covered:
- * reports/*.json (timestamps), public/shader-search-index.json (needs the CLIP model/network),
+ * reports/*.json (timestamps), the search index (needs the CLIP model/network),
  * the unified manifest (gitignored) and README counts (rewritten by build:manifest).
  *
  * Determinism: SHADER_LIST_BASE_URL and friends would rewrite every url to absolute, so they are
