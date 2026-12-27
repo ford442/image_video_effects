@@ -4,6 +4,7 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-27
+//  Upgraded: 2026-12-27
 //  Ideas: crumpled foil as flat facets at three sizes, each a plane with its own tilt, so a
 //         facet lights up all at once; a crease holds every normal between its two
 //         facets, so it glints exactly when a light lies between them, and valleys
@@ -11,11 +12,18 @@
 //         the print (snowflakes, stars, firs, dots) is inked in metal and matte and
 //         bends with the paper; the pointer presses a dent that whole facets lean into
 //         and that relaxes when it leaves; a click pops a star of folds, and each facet
-//         lets go of it in its own time
+//         lets go of it in its own time.
+//         Second pass, all of it at rest in silence: music draws a satin ribbon across the
+//         sheet both ways, whole facets lean in to the trough it pulls and the bass pulls
+//         it tighter; mids rake a strip of clear tape that holds the crumple flat and
+//         mirrors the lamps harder; holding tears the nearest corner loose and curls it
+//         over to its pale paper backing; three fronts, one for each band, cross the
+//         sheet and light bare facets one whole plane at a time
 //  A packing: raw. Rows 1 and up: xy = tilt pressed into the paper -2..2, z = how hard it is
 //         pressed 0..1, w = 0. Row 0 = state: 0 = (fract time, magic, eased pointer x, y),
 //         1 = (eased bass, mids, treble, picture seen 0..1), 2 = (eased hold, a picture
-//         has been seen, probe phase 0..15, pointer activity 0..1).
+//         has been seen, probe phase 0..15, pointer activity 0..1), 3 = (music 0..1, how far
+//         the corner is torn 0..1, which corner 0..3, 0).
 // ═══════════════════════════════════════════════════════════════════
 //  With a picture bound, the picture is what the paper is printed with, and the motifs go
 //  over it as thin gold. With none (or a black one) the paper is crimson foil. Drawing
@@ -90,6 +98,8 @@ struct WpPaper {
   shimmer: f32,
   env: vec3<f32>,
   clicks: u32,
+  ribbon: f32,        // how far the ribbon has been drawn across, 0 = not there
+  tight: f32,         // how hard it is pulled
 };
 
 fn wpToUv(p: vec2<f32>, w: WpPaper) -> vec2<f32> {
@@ -170,6 +180,66 @@ fn wpPuckers(p: vec2<f32>, px: f32, w: WpPaper) -> vec4<f32> {
   return sum;
 }
 
+// ── The ribbon ──────────────────────────────────────────────────────
+const WP_BAND: f32 = 0.0225;           // half its width
+
+// Place on one of its two bands: x = across, y = along, z = how far the band has run past here.
+fn wpBand(p: vec2<f32>, second: bool, w: WpPaper) -> vec3<f32> {
+  let aspect = w.dims.x / max(w.dims.y, 1.0);
+  let a = select(1.655, 0.075, second);
+  let d = vec2<f32>(cos(a), sin(a));
+  let to = p - vec2<f32>(-0.25 * aspect, -0.13);
+  let along = dot(to, d);
+  let half1 = select(0.75, 0.80 * aspect + 0.1, second);
+  let head = mix(-half1, half1, smoothstep(0.0, 1.0, w.ribbon));
+  return vec3<f32>(dot(to, vec2<f32>(d.y, -d.x)), along, head - along);
+}
+
+// The way a band runs, and the way across it.
+fn wpBandDir(second: bool) -> vec4<f32> {
+  let a = select(1.655, 0.075, second);
+  return vec4<f32>(cos(a), sin(a), sin(a), -cos(a));
+}
+
+// How the paper leans in to the trough that the ribbon pulls into it.
+fn wpTrough(c: vec2<f32>, w: WpPaper) -> vec2<f32> {
+  var g = vec2<f32>(0.0);
+  for (var k = 0; k < 2; k++) {
+    let b = wpBand(c, k == 1, w);
+    if (abs(b.x) > 0.30) { continue; }
+    let dir = wpBandDir(k == 1);
+    let bite = exp(-abs(b.x) / 0.058) * smoothstep(-0.02, 0.10, b.z);
+    g += dir.zw * (b.x / (abs(b.x) + 0.012)) * bite;
+  }
+  return g * w.tight;
+}
+
+// Small puckers that run out from the ribbon's edges. Packed like wpPucker.
+fn wpGather(p: vec2<f32>, px: f32, w: WpPaper) -> vec4<f32> {
+  var sum = vec4<f32>(0.0);
+  for (var k = 0; k < 2; k++) {
+    let b = wpBand(p, k == 1, w);
+    let out1 = abs(b.x) - WP_BAND;
+    if (out1 < 0.0 || out1 > 0.11) { continue; }
+    let dir = wpBandDir(k == 1);
+    let pitch = 0.034;
+    let lane = select(3.0, 19.0, b.x > 0.0) + 40.0 * f32(k);
+    let a = b.y / pitch + 1.5 * wpNoise(vec2<f32>(b.y * 11.0, lane)) + 0.5 * wpNoise(vec2<f32>(out1 * 40.0, lane + 7.0));
+    let i = floor(a);
+    let f = a - i;
+    let h = wpHash(vec2<f32>(i, lane));
+    let side = 1.0 - 2.0 * (i - 2.0 * floor(i * 0.5));
+    let reach = (0.25 + 0.75 * h) * exp(-out1 / (0.008 + 0.034 * h * h)) * smoothstep(0.0, 0.06, b.z) * w.tight;
+    let wide = max(px * 1.4, 0.0016);
+    let low = f * pitch;
+    let high = (1.0 - f) * pitch;
+    let ridge = smoothstep(wide * 1.6, wide * 0.2, select(low, high, side > 0.0));
+    let valley = smoothstep(wide * 1.6, wide * 0.2, select(high, low, side > 0.0));
+    sum += vec4<f32>(dir.xy * side * 0.55, ridge * 0.42, valley * 0.55) * reach;
+  }
+  return sum;
+}
+
 // Tilt of one facet: its own crumple, the dent it sits in, pops, and the shimmer of the music.
 fn wpTilt(id: vec2<f32>, c: vec2<f32>, amp: f32, layer: f32, w: WpPaper) -> vec2<f32> {
   let h = wpHash2(id + layer * 91.0);
@@ -182,6 +252,7 @@ fn wpTilt(id: vec2<f32>, c: vec2<f32>, amp: f32, layer: f32, w: WpPaper) -> vec2
     g = g * (1.0 + 1.5 * clamp(dent.z, 0.0, 1.0)) + dent.xy * 0.24 * layer;
   }
   g += wpPop(c, h.y, w) * (0.30 + 0.30 * h.x) * layer;
+  if (w.ribbon > 0.0) { g += wpTrough(c, w) * (0.22 + 0.20 * h.x) * layer; }
   let ph = h * 60.0;
   let wob = vec2<f32>(sin(w.t * (0.7 + 0.9 * h.x) + ph.x), cos(w.t * (0.8 + 0.8 * h.y) + ph.y));
   let quick = vec2<f32>(sin(w.t * (4.0 + 5.0 * h.y) + ph.y), sin(w.t * (4.5 + 4.0 * h.x) + ph.x));
@@ -196,6 +267,7 @@ struct WpFacet {
   line: f32,          // cover of that crease
   ridge: f32,         // > 0 a ridge, < 0 a valley
   id: f32,
+  mid: vec2<f32>,     // where the facet's middle is
 };
 
 fn wpFacet(p: vec2<f32>, sc: f32, amp: f32, layer: f32, wide: f32, w: WpPaper) -> WpFacet {
@@ -246,6 +318,7 @@ fn wpFacet(p: vec2<f32>, sc: f32, amp: f32, layer: f32, wide: f32, w: WpPaper) -
   f.line = smoothstep(wide * 1.5, wide * 0.25, dist);
   f.ridge = dot(ga - gb, cb - ca) * sc;
   f.id = wpHash(floor(pts[best]) + layer * 131.0);
+  f.mid = ca;
   return f;
 }
 
@@ -303,6 +376,29 @@ fn wpGlint(ra: vec2<f32>, rb: vec2<f32>, t: f32, sway: f32, tint: f32) -> vec3<f
     c += l.col * smoothstep(l.wide, -l.wide * 0.3, miss);
   }
   return c;
+}
+
+// The lamps in something smooth and clear: thin, hard and nearly white.
+fn wpHard(r: vec2<f32>, t: f32, sway: f32, tint: f32) -> vec3<f32> {
+  var c = vec3<f32>(0.0);
+  for (var i = 0; i < WP_LAMPS; i++) {
+    let l = wpLamp(i, t, sway, tint);
+    let x = (dot(r, l.dir) - l.at) / l.wide;
+    let along = dot(r, vec2<f32>(-l.dir.y, l.dir.x));
+    c += mix(l.col, vec3<f32>(1.5), 0.45) * (2.4 * exp(-x * x * 22.0) + 0.30 * exp(-x * x * 1.6)) * exp(-along * along * 1.2);
+  }
+  return c;
+}
+
+// A front runs over the sheet, and each facet that it passes lights up once, as one plane.
+fn wpRun(mid: vec2<f32>, id: f32, t: f32, k: i32) -> f32 {
+  let fk = f32(k);
+  let a = 0.5 + 2.3 * fk;
+  let span = 2.9;
+  let front = (fract(t * (0.150 + 0.034 * fk) + 0.37 * fk) - 0.5) * span;
+  let x = dot(mid, vec2<f32>(cos(a), sin(a))) + 0.10 * (id - 0.5) - front;
+  // It rises at once and dies away behind the front.
+  return select(exp(-x * x * 900.0), exp(-x / 0.050), x > 0.0) * step(0.42, fract(id * 7.3));
 }
 
 // ── The print ───────────────────────────────────────────────────────
@@ -425,6 +521,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // A pointer that lies still stops pressing, unless it is held down.
   let moving = select(0.0, smoothstep(0.004, 0.03, length(ptrNow - was)), live);
   let active1 = clamp(max(s2.w * exp(-dt * 0.9), moving), 0.0, 1.0);
+  let s3 = select(vec4<f32>(0.0), clamp(textureLoad(dataTextureC, vec2<i32>(3, 0), 0), vec4<f32>(0.0), vec4<f32>(1.0, 1.0, 3.0, 0.0)), live);
+  // Music draws the ribbon in over a couple of seconds, and quiet lets it slide out again.
+  let playing = smoothstep(0.03, 0.22, max(bands.x, max(bands.y, bands.z)));
+  var music = s3.x + (playing - s3.x) * (1.0 - exp(-dt * select(0.55, 1.5, playing > s3.x)));
+  if (playing <= 0.0 && music < 0.004) { music = 0.0; }
+  // The corner that is nearest when the pulling starts is the one that tears.
+  var tear = select(max(s3.y - dt * 0.30, 0.0), min(s3.y + dt * 0.42, 1.0), down);
+  let near2 = select(0.0, 1.0, ptrNow.x > 0.0) + select(0.0, 2.0, ptrNow.y > 0.0);
+  let corner = select(s3.z, near2, s3.y <= 0.0);
 
   // ── Is a picture bound? The generator stage clears the source to black. The answer
   //    lingers, so a dark moment in a video does not drop to the crimson paper.
@@ -444,6 +549,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   paper.shimmer = shimmerP * 2.0;
   paper.env = env;
   paper.clicks = min(u32(u.config.y), 50u);
+  paper.ribbon = music;
+  paper.tight = music * (0.70 + 0.75 * env.x);
 
   // The dent as it was left by the last frame.
   var dentWas = vec3<f32>(0.0);
@@ -469,7 +576,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (live) {
     pucker += wpPucker(p - ptr, 0.55 * active1 + 0.50 * held, 0.105, 3.0, px);
   }
-  let g = f0.g + f1.g + f2.g + hair + pucker.xy;
+  if (music > 0.0) { pucker += wpGather(p, px, paper); }
+  var g = f0.g + f1.g + f2.g + hair + pucker.xy;
+
+  // ── Tape: a strip pressed over the crumple, which it holds flat. Only raking light shows it.
+  var tape = 0.0;
+  var tapeEdge = 0.0;
+  let taped = music * smoothstep(0.05, 0.45, env.y);
+  if (taped > 0.0) {
+    let ta = 0.42;
+    let to = p - vec2<f32>(0.235 * aspect, 0.165);
+    let q = vec2<f32>(dot(to, vec2<f32>(cos(ta), sin(ta))), dot(to, vec2<f32>(-sin(ta), cos(ta))));
+    // The cutter leaves a row of teeth at either end.
+    let teeth = 0.0065 * (abs(fract(q.y / 0.0125) - 0.5) * 2.0);
+    let d = max(abs(q.x) - min(0.215, 0.30 * aspect) + teeth, abs(q.y) - 0.041);
+    tape = smoothstep(px, -px, d) * taped;
+    tapeEdge = smoothstep(px * 1.6 + 0.0008, 0.0, abs(d + 0.0012)) * taped;
+    g = mix(g, g * 0.26 + vec2<f32>(0.05, 0.13) * sin(t * 0.55 + q.x * 1.6), tape);
+  }
 
   // ── The print rides on the paper, so it breaks at every fold.
   let bent = p - g * 0.014;
@@ -517,6 +641,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let up0 = clamp(f0.ridge * 1.9, 0.0, 1.0) * f0.line;
   let up1 = clamp(f1.ridge * 1.9, 0.0, 1.0) * f1.line;
   let edgeTone = mix(metal, vec3<f32>(1.0), 0.55) * bright;
+  // One front for each band runs from facet to facet, over bare foil only.
+  let runs = vec3<f32>(wpRun(f1.mid, f1.id, t, 0), wpRun(f1.mid, f1.id, t, 1), wpRun(f2.mid, f2.id, t, 2)) * env;
+  let bare = 1.0 - clamp(ink.x + ink.y + ink.z, 0.0, 1.0);
+  col += (metal * 1.15 + vec3<f32>(0.085)) * (0.25 + 0.9 * lit * lit) * bright * dot(runs, vec3<f32>(1.0, 0.95, 1.1)) * bare * (0.35 + 1.3 * shimmerP) * (1.0 - tape);
   col *= 1.0 - 0.60 * clamp(pucker.w, 0.0, 1.0);
   col += (edgeTone * 0.55 + soft * 1.2) * clamp(pucker.z, 0.0, 1.3);
   col += wpGlint(mirror, m0, t, sway, tint) * edgeTone * up0 * 0.55 * strain;
@@ -528,6 +656,96 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spark = wink * step(0.55, fract(f2.id * 13.7)) * (0.25 + 1.7 * env.z) * shimmerP;
   col += (soft * 1.6 + 0.10) * mix(metal, vec3<f32>(1.0), 0.6) * spark;
 
+  var solid = 0.0;
+  var lift = 0.0;
+  if (tape > 0.0 || tapeEdge > 0.0) {
+    // Clear film: it adds its own hard reflection, and traps air where a crease runs under it.
+    let film = wpHard(mirror, t, sway, tint) * bright;
+    let air = max(f0.line, f1.line) * smoothstep(0.42, 0.75, wpNoise(p * 95.0)) + 0.5 * smoothstep(0.80, 0.90, wpNoise(p * 60.0 + 7.0));
+    col = mix(col, col * 0.90 + vec3<f32>(0.020, 0.021, 0.024) + film * 0.62 + (soft * 0.35 + 0.030) * air, tape);
+    col += (soft * 0.9 + 0.05) * tapeEdge;
+    solid = 0.5 * tape;
+  }
+  if (music > 0.0) {
+    // Satin: threads run along the band, so its light spreads across it.
+    for (var k = 1; k >= 0; k--) {
+      let b = wpBand(p, k == 1, paper);
+      let out1 = abs(b.x) - WP_BAND;
+      if (out1 > 0.07 || b.z < -0.05) { continue; }
+      let dir = wpBandDir(k == 1);
+      // Cut to a swallow's tail at the end that is being pulled.
+      let tail = b.z - (WP_BAND - abs(b.x)) * 1.1;
+      col *= 1.0 - 0.62 * exp(-max(out1, 0.0) / 0.011) * smoothstep(0.0, 0.03, b.z);
+      let cover = smoothstep(px, -px, out1) * smoothstep(-px, px, tail);
+      if (cover <= 0.0) { continue; }
+      let c = clamp(b.x / WP_BAND, -1.0, 1.0);
+      // It is never drawn quite flat: it rolls a little along its run, less the tighter it is.
+      let roll1 = sin(b.y * 9.0 + 2.0 * f32(k)) + 0.7 * sin(b.y * 23.0 + 3.0 * c + 1.0);
+      let gr = dir.zw * (-c * abs(c) * 0.50 + 0.16 * roll1) + dir.xy * (0.34 * roll1 / (0.7 + 0.5 * paper.tight)) + g * 0.06;
+      let mr = wpMirror(gr, p);
+      let light = wpRoom(mr, 1.0, t, sway, tint) * bright;
+      let nr = normalize(vec3<f32>(-gr, 1.0));
+      let litR = clamp(dot(nr, normalize(vec3<f32>(-0.45, 0.60, 0.9))), 0.0, 1.0);
+      let weave = 1.0 + 0.10 * sin(b.y * 1100.0) * smoothstep(0.0024, 0.0008, px);
+      var satin = (vec3<f32>(0.60, 0.51, 0.36) * (0.030 + 0.26 * litR * litR * litR + 0.75 * light) + wpHard(mr, t, sway, tint) * bright * 0.10) * weave * (1.0 - 0.45 * c * c * c * c);
+      let hem = smoothstep(px, -px, abs(abs(b.x) - WP_BAND + 0.0034) - 0.0011);
+      satin = mix(satin, vec3<f32>(0.62, 0.40, 0.12) * (0.18 + 0.4 * litR + 1.6 * light), hem);
+      // The band that lies underneath is shaded where the other crosses it.
+      if (k == 1) {
+        let over = wpBand(p, false, paper);
+        satin *= 1.0 - 0.55 * exp(-max(abs(over.x) - WP_BAND, 0.0) / 0.010) * smoothstep(0.0, 0.03, over.z);
+      }
+      col = mix(col, satin, cover);
+      solid = max(solid, cover);
+      lift = max(lift, 0.10 * cover);
+    }
+  }
+
+  // ── The torn corner: the sheet folds over along a slanting line and shows its paper side.
+  var hole = 0.0;
+  if (tear > 0.0) {
+    let to = vec2<f32>(select(-1.0, 1.0, corner == 1.0 || corner == 3.0), select(-1.0, 1.0, corner >= 2.0));
+    let from1 = to * vec2<f32>(0.5 * aspect, 0.5);
+    let n1 = -normalize(to * vec2<f32>(0.80, 1.0));
+    let away = tear * tear * (3.0 - 2.0 * tear) * min(0.25, 0.30 * aspect);
+    let s = dot(p - from1, n1);
+    let past = s - away;
+    // The place on the sheet that has been turned over on to this one.
+    let m = p - 2.0 * past * n1;
+    let rag = 0.020 * (wpNoise(m * 34.0) - 0.35) + 0.007 * (wpNoise(m * 130.0) - 0.5);
+    let inside = min(0.5 * aspect - abs(m.x), 0.5 - abs(m.y)) - max(rag, 0.0) * smoothstep(0.0, 0.05, away);
+    let roll = 0.016 * smoothstep(0.0, 0.06, away);
+    if (past < 0.0) {
+      // What was wrapped: plain board, in the shadow of the fold.
+      let board = vec3<f32>(0.30, 0.185, 0.095) * (0.85 + 0.25 * wpNoise(p * vec2<f32>(18.0, 210.0)));
+      hole = smoothstep(-px, px, -past - roll * 0.5);
+      let under = board * (0.10 + 0.85 * smoothstep(0.0, 0.10, -past)) * (0.35 + 0.65 * soft);
+      // On the bend itself the foil side is still seen, end on and bright.
+      col = mix(edgeTone * (0.30 + 2.2 * soft), under, hole);
+      solid = max(solid, 1.0 - hole);
+    } else {
+      let fibre = 0.0065 + 0.006 * wpNoise(m * 60.0);
+      let cover = smoothstep(-px, px, inside);
+      col *= 1.0 - 0.62 * exp(min(inside, 0.0) / 0.020) * smoothstep(0.0, 0.02, away);
+      if (cover > 0.0) {
+        // Uncoated paper, with the print just showing through from the other side.
+        let ghost = wpPrint(m, size, px * 2.0);
+        let bend1 = clamp(past / max(roll * 2.2, 1e-4), 0.0, 1.0);
+        let curl = 0.42 + 0.75 * sin(bend1 * 2.2) - 0.18 * smoothstep(0.02, 0.12, past);
+        let grain = 0.92 + 0.10 * wpNoise(m * 160.0) + 0.05 * wpNoise(m * vec2<f32>(40.0, 300.0));
+        var back = vec3<f32>(0.66, 0.61, 0.53) * grain * (1.0 - 0.13 * max(ghost.x, max(ghost.y, ghost.z)));
+        back *= 1.0 - 0.22 * f0.line - 0.14 * f1.line;
+        back *= (0.16 + 0.34 * lit) * curl + 0.34 * soft;
+        // Torn, not cut: the core of the paper stands out white along the edge.
+        let raw = smoothstep(fibre, fibre * 0.4, inside);
+        back = mix(back, vec3<f32>(0.90, 0.88, 0.84) * (0.30 + 0.30 * lit + 0.35 * soft), raw * 0.85);
+        col = mix(col, back, cover);
+        solid = max(solid, cover);
+        lift = max(lift, 0.22 * cover);
+      }
+    }
+  }
+
   let vig = p / vec2<f32>(max(aspect, 0.6), 1.0);
   col *= 1.0 - 0.45 * smoothstep(0.10, 0.52, dot(vig, vig));
 
@@ -536,8 +754,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let rgb = wpAces(hdr);
   let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
   // Foil is close to solid; lacquer over a see-through picture stays a little see-through.
-  let alpha = clamp(pictureA * (0.86 + 0.14 * max(ink.x, max(ink.y, ink.z))) + 0.30 * lum, 0.0, 1.0);
-  let depth = clamp(0.62 + 0.16 * dot(g, vec2<f32>(0.5, 0.7)) + 0.10 * (up0 + up1) - 0.12 * deep, 0.0, 1.0);
+  // Satin and paper backing are solid; where the corner is torn away there is no paper at all.
+  let sheet = max(pictureA * (0.86 + 0.14 * max(ink.x, max(ink.y, ink.z))), solid);
+  let alpha = clamp(sheet * (1.0 - 0.62 * hole) + 0.30 * lum, 0.0, 1.0);
+  let depth = clamp(0.62 + 0.16 * dot(g, vec2<f32>(0.5, 0.7)) + 0.10 * (up0 + up1) - 0.12 * deep + lift - 0.30 * hole, 0.0, 1.0);
   textureStore(writeTexture, coord, vec4<f32>(rgb, alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 
@@ -552,6 +772,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       stored = vec4<f32>(env, select(max(seen - dt * 0.4, 0.0), 1.0, found));
     } else if (coord.x == 2) {
       stored = vec4<f32>(held, select(0.0, 1.0, pictured), (s2.z + 1.0) % 16.0, active1);
+    } else if (coord.x == 3) {
+      stored = vec4<f32>(music, tear, corner, 0.0);
     }
   } else {
     let old = dentWas * exp(-dt * 0.75);

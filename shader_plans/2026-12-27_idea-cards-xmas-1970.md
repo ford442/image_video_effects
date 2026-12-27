@@ -97,7 +97,7 @@ ADD:
      arrivals and the dark near bough keep the planes apart
 FORBID: bloom over the frame, snowfall, lifting the shadows between needles, a second click ring
 A PACKING: unchanged; row 0 texel 2 .zw (zero at HEAD) = (frost 0..1, slow bass), texels 3..5 = loose
-  needles (age 0..8, seed 0..1, place it fell from, strength 0..1)
+  needles (age 0..7 s, seed 0..1, place it fell from, strength 0..1)
 ```
 
 ```
@@ -123,3 +123,23 @@ FORBID: real flames or smoke, a fogged-over window, recolouring the bulbs, a fla
 A PACKING: rows 0 and 1 unchanged but row 0 texel 2 .zw (zero at HEAD) = (moisture 0..1, polish 0..1);
   row 2, column i (zero at HEAD) = candle i: (chill 0..1, melt drops 0..1, 0, 0)
 ```
+
+## As built
+
+All sixteen ideas are in the files; grep the "Second pass" lines of each header.
+
+| Shader | Where each idea lives |
+|---|---|
+| foil | 1 `wpBand` / `wpTrough` / `wpGather` and the satin loop; 2 the `tape` block and `wpHard`; 3 the `tear` block; 4 `wpRun` |
+| advent | 1 the `leaf` branch of `acFront`; 2 the `push1` block after the die-cut; 3 `acLedge`, the powder block and the door state; 4 `acShade` / `acThrough` |
+| pine | 1 `rime` in `pbNeedles`; 2 `pbLoose` / `pbLay` and the loose-needle state; 3 `burn`, `kR`, `kB` in `pbLights`; 4 `pbArrive` |
+| candles | 1 `ecBeads` / `ecWater` and the condensation block; 2 the `polish` block; 3 every use of `sway` and `xl`; 4 `ecChill`, the chimney ice and the row 2 state |
+
+- **Default look:** silent, pointer at rest, no click: colour, alpha and depth are byte-identical to `main`
+  for every shader and slider setting tried, at start times from 0 to 6000 s, and for the foil with a
+  picture bound too. After music, a hold and a click followed by 45 s of quiet they are identical again
+  (with `rgba16float` state the candles differ by at most 0.0004, left over from the lean spring).
+- **One thing moved from the card:** the colour error of the pine discs is held to 16 % of a disc's radius
+  either way. Without that, small discs near focus turned solid magenta or yellow.
+- **Cost:** on SwiftShader, with music, a frame takes about 1.3x (foil), 1.45x (advent), 1.4x (pine) and
+  1.5x (candles) as long as on `main`. That is a software renderer; no real GPU has been measured.
