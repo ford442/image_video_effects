@@ -14,15 +14,50 @@ export interface AudioOutContract {
   dispatch: { parallelWorkgroupSize: readonly number[]; serialWorkgroupSize: readonly number[] };
 }
 
-function stripComments(wgsl: string): string {
-  return wgsl.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+/** WGSL without comments. Block comments nest; every newline stays, so line numbers do too. */
+export function stripComments(wgsl: string): string {
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < wgsl.length; i++) {
+    const pair = wgsl.slice(i, i + 2);
+    if (pair === '/*') {
+      depth++;
+      i++;
+    } else if (depth > 0) {
+      if (pair === '*/') {
+        i++;
+        if (--depth === 0) out += ' ';
+      } else if (wgsl[i] === '\n') out += '\n';
+    } else if (pair === '//') {
+      const end = wgsl.indexOf('\n', i);
+      if (end < 0) break;
+      i = end - 1;
+    } else out += wgsl[i];
+  }
+  return out;
 }
 
 const squash = (s: string) => s.replace(/\s+/g, '').replace(/,>/g, '>');
 
 /** True when the WGSL declares any @group(2) binding. Including _audio_out.wgsl is enough. */
 export function declaresAudioOut(wgsl: string): boolean {
-  return /@group\(\s*2\s*\)/.test(stripComments(wgsl));
+  const group2 = /@group\(\s*2\s*\)/;
+  return group2.test(wgsl) && group2.test(stripComments(wgsl));
+}
+
+/** `entry`'s workgroup size as three numbers, NaN for one that is not a literal; null without any. */
+function workgroupSize(src: string, entry: string): number[] | null {
+  const args = src.match(
+    new RegExp(`@workgroup_size\\(([^)]*)\\)\\s*(?:@compute\\s*)?fn\\s+${entry}\\b`),
+  )?.[1];
+  if (args === undefined) return null;
+  const size = squash(args).split(',').filter(Boolean).map((n) => Number(n.replace(/[iu]$/, '')));
+  return [size[0] ?? NaN, size[1] ?? 1, size[2] ?? 1];
+}
+
+/** Samples per workgroup of a valid sound shader: 1 when one invocation loops over the block. */
+export function audioWorkgroupSizeX(wgsl: string, contract: AudioOutContract): number {
+  return workgroupSize(stripComments(wgsl), contract.entryPoint)?.[0] ?? NaN;
 }
 
 /** Bodies of every function in comment-free WGSL, by name. */
@@ -57,7 +92,17 @@ function reachableCode(bodies: Map<string, string>, entry: string): string {
   return code;
 }
 
-const uses = (code: string, name: string) => new RegExp(`\\b${name}\\b`).test(code);
+/** A member called `name` (`voice.audioOut`) does not count. */
+const uses = (code: string, name: string) => new RegExp(`(?<![.\\w])${name}\\b`).test(code);
+
+/** The code assigns to the buffer `name`, or takes a pointer to it other than for arrayLength. */
+function writes(code: string, name: string): boolean {
+  if (new RegExp(`(?<!&)(?<!\\barrayLength\\s*\\(\\s*)&\\s*${name}\\b`).test(code)) return true;
+  const target = new RegExp(`^\\s*${name}\\b.*(?:=|\\+\\+|--)`, 's');
+  return code.split(/[;{}]/).some((statement) =>
+    // Comparisons inside an index are not assignments.
+    target.test(statement.replace(/<<=|>>=/g, '=').replace(/[=!<>]=/g, ' ')));
+}
 
 /** Everything wrong with a sound shader's WGSL; empty when it follows the contract. */
 export function validateAudioOutWgsl(wgsl: string, contract: AudioOutContract): string[] {
@@ -91,17 +136,15 @@ export function validateAudioOutWgsl(wgsl: string, contract: AudioOutContract): 
   if (!bodies.has(entryPoint)) {
     errors.push(`declares @group(2) but has no \`fn ${entryPoint}\``);
   } else {
-    const size = src.match(
-      new RegExp(`@workgroup_size\\(([^)]*)\\)\\s*(?:@compute\\s*)?fn\\s+${entryPoint}\\b`),
-    )?.[1];
+    const size = workgroupSize(src, entryPoint)?.join(',');
     const allowed = [contract.dispatch.parallelWorkgroupSize, contract.dispatch.serialWorkgroupSize];
-    if (!allowed.some((a) => a.join(',') === squash(size ?? ''))) {
+    if (!allowed.some((a) => a.join(',') === size)) {
       errors.push(`${entryPoint} must be @compute @workgroup_size(${allowed.map((a) => a.join(', ')).join(') or (')})`);
     }
     const audio = reachableCode(bodies, entryPoint);
-    if (!/\baudioOut\s*\[/.test(audio)) errors.push(`${entryPoint} never writes audioOut`);
+    if (!writes(audio, 'audioOut')) errors.push(`${entryPoint} never writes audioOut`);
     if (/\btextureStore\s*\(/.test(audio)) errors.push(`${entryPoint} must not textureStore: main owns the picture`);
-    if (/\bextraBuffer\s*\[[^\]]*\]\s*[-+*/]?=(?!=)/.test(audio)) {
+    if (writes(audio, 'extraBuffer')) {
       errors.push(`${entryPoint} must not write extraBuffer: keep state in audioState`);
     }
     if (uses(audio, 'simHash')) errors.push(`${entryPoint} cannot use simHash (only the base sim ring is bound)`);

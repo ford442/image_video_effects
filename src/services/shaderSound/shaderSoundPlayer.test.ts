@@ -37,6 +37,7 @@ class FakeContext extends EventTarget {
     this.dispatchEvent(new Event('statechange'));
   }
   async resume() { if (!this.stuck) this.change('running'); }
+  async suspend() { this.change('suspended'); }
   async close() { this.change('closed'); }
 }
 
@@ -130,6 +131,7 @@ describe('ShaderSoundPlayer', () => {
     expect(node.outputs).toEqual([]);
     expect(tap.outputs).toEqual([]);
     expect(states.at(-1)).toBe('off');
+    expect(contexts[0]!.state).toBe('suspended'); // nothing else uses the audio device
     expect(player.readLevel()).toBe(0);
 
     // Next time: the same context, a new node.

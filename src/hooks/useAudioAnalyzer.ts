@@ -20,12 +20,14 @@ export const useAudioAnalyzer = () => {
   // Reusable Float32Array for bin data to avoid per-frame allocations
   const binsRef = useRef<Float32Array>(new Float32Array(AUDIO_FFT_BINS));
   const [isActive, setIsActive] = useState(false);
+  const requestRef = useRef(0);
 
   /**
    * Listen to `sources`, or change to them while running. Resolves with the source that could
    * not be opened (the others are connected), null when all is well.
    */
   const startAudio = useCallback(async (sources: readonly BusSource[] = MIC_ONLY): Promise<BusSource | null> => {
+    const request = ++requestRef.current;
     try {
       tapRef.current ??= openAudioTap('spectrum');
       setIsActive(true);
@@ -33,11 +35,18 @@ export const useAudioAnalyzer = () => {
       return null;
     } catch (err) {
       console.error('❌ Audio source unavailable:', err);
+      // It was all there was to listen to: do not keep the audio device open for nothing.
+      if (sources.length === 1 && request === requestRef.current) {
+        tapRef.current?.close();
+        tapRef.current = null;
+        setIsActive(false);
+      }
       return err instanceof BusSourceError ? err.source : null;
     }
   }, []);
 
   const stopAudio = useCallback(() => {
+    requestRef.current++;
     tapRef.current?.close();
     tapRef.current = null;
     setIsActive(false);

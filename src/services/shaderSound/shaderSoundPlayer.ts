@@ -12,7 +12,7 @@
  */
 
 import type { AudioChannelEnd, AudioOutSink } from '../../renderer/audioChannel/channel';
-import { acquireSharedAudioContext, discardSharedAudioContext, setShaderAudioInput } from '../audioGraph';
+import { acquireSharedAudioContext, discardSharedAudioContext, releaseIdleAudioContext, setShaderAudioInput } from '../audioGraph';
 import { SHADER_SOUND_PROCESSOR, type ToWorklet } from './workletMessages';
 import workletUrl from './shaderSound.worklet.ts?worker&url';
 
@@ -148,6 +148,7 @@ export class ShaderSoundPlayer {
   private fail(message: string): void {
     this.wanted = false;
     this.drop();
+    releaseIdleAudioContext();
     this.host.onStatus({ state: 'failed', message });
   }
 
@@ -292,6 +293,7 @@ export class ShaderSoundPlayer {
       this.host.onStatus({ state: 'off' });
     }
     if (this.wanted) await this.build(); // switched back on during the fade
+    else releaseIdleAudioContext();
   }
 
   private drop(): void {

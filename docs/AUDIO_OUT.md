@@ -102,7 +102,7 @@ A filter whose output feeds back into itself needs the previous sample. Declare 
 
 - **Same function.** Both call `level()` or `swell(k)`, computed from sliders and `u.config.x`. The simplest, and exact. [`oscilloscope-tone`](../public/shaders/oscilloscope-tone.wgsl) does this.
 - **Same simulation.** `main` keeps its state in `dataTextureA`; `audio_main` reads it back from `dataTextureC`. For events such as a collision, let the simulation keep a **hit counter** and compare it with the last one you saw, kept in `audioState`. An event flag that lasts one frame would be heard by several blocks, or by none.
-- **Through the audio bus.** While sound is on, `plasmaBuffer[0].xyz` and the FFT bins hold the spectrum of what is playing, about 100 ms late. They are zero while sound is off, so do not make the picture depend on them alone.
+- **Through the audio bus.** While sound is on, `plasmaBuffer[0].xyz` and the FFT bins hold the spectrum of what is playing, about 100 ms late. With sound off they hold only the microphone or the video, if the user chose one, and are zero otherwise, so do not make the picture depend on them alone.
 
 `audio_main` may read the bus too, and then hears itself. Values stay within 0..1, so that cannot run away, but a level that is only a multiple of its own input never starts. See [the audio bus](BINDING_CONTRACT.md#the-audio-bus-1950).
 

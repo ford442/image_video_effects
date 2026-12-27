@@ -478,8 +478,8 @@ export class AudioOut {
     timing.frame.reset();
     const encoder = device.createCommandEncoder({ label: 'audioBlock' });
     encoder.clearBuffer(mix);
-    for (const v of this.voices) {
-      this.writeVoice(device.queue, v, scheduler.sampleRate, startFrame, frames);
+    const gains = this.voices.map((v) => {
+      const gainEnd = this.writeVoice(device.queue, v, scheduler.sampleRate, startFrame, frames);
       encoder.copyBufferToBuffer(v.state, 0, v.statePrev, 0, STATE_BYTES);
       const pass = encoder.beginComputePass({
         label: `audio-${v.shaderId}`,
@@ -495,10 +495,16 @@ export class AudioOut {
       pass.setBindGroup(0, v.mixGroup);
       pass.dispatchWorkgroups(Math.ceil(frames / MIX_WORKGROUP));
       pass.end();
-    }
+      return gainEnd;
+    });
     const afterSubmit = consumer.encodeBlock(encoder, mix, { startFrame, frames });
     const ticket = encodeResolveAndCopy(encoder, timing);
     device.queue.submit([encoder.finish()]);
+    // Only now: a block that failed before its submit is generated again from the same state.
+    this.voices.forEach((v, i) => {
+      v.gain = gains[i] ?? v.gain;
+      v.fresh = false;
+    });
     scheduler.advance(frames);
     this.stats.blocks++;
     if (ticket) scheduleTimestampReadback(timing, ticket);
@@ -506,7 +512,8 @@ export class AudioOut {
     afterSubmit?.();
   }
 
-  private writeVoice(queue: GPUQueue, v: Voice, sampleRate: number, startFrame: number, frames: number): void {
+  /** Upload what the voice's pass reads. Returns the gain the block ends on. */
+  private writeVoice(queue: GPUQueue, v: Voice, sampleRate: number, startFrame: number, frames: number): number {
     // The frame patches zoom_params into the shared uniform buffer slot by slot, so a pass that
     // runs between frames would see whichever slot came last. Each voice has its own copy.
     const source = this.host.uniforms();
@@ -519,8 +526,7 @@ export class AudioOut {
     queue.writeBuffer(v.paramsBuf, 0, new Uint32Array([sampleRate, frames, startFrame % 2 ** 32, v.fresh ? 1 : 0]));
     const gainEnd = fadeValue(v.fade, startFrame + frames) * v.level;
     queue.writeBuffer(v.mixParamsBuf, 0, new Float32Array([v.gain, gainEnd, frames, 0]));
-    v.gain = gainEnd;
-    v.fresh = false;
+    return gainEnd;
   }
 
   private group0For(device: GPUDevice, v: Voice): GPUBindGroup {

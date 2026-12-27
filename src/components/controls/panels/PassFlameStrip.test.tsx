@@ -34,6 +34,21 @@ describe('PassFlameStrip', () => {
     expect(screen.getByText('slot 2 · blur @50%')).toBeTruthy();
   });
 
+  it('lists audio per block, outside the frame total', () => {
+    render(
+      <PassFlameStrip
+        passes={[
+          pass({ key: '0:step', label: 'step', gpuMs: 2 }),
+          pass({ key: 'audio', label: 'audio slot 1', kind: 'audio', gpuMs: 6 }),
+        ]}
+      />,
+    );
+    expect(screen.getByText(/Per-pass GPU · 2\.00 ms/)).toBeTruthy();
+    expect(screen.getByText(/2\.00 ms · 100%/)).toBeTruthy();
+    expect(screen.getAllByTestId('pass-flame-segment')).toHaveLength(1);
+    expect(screen.getByText('6.00 ms per block')).toBeTruthy();
+  });
+
   it('explains why there is no data', () => {
     const { rerender } = render(<PassFlameStrip passes={[]} source="wall-clock" />);
     expect(screen.getByTestId('pass-flame-strip').textContent).toContain('unavailable');

@@ -5,6 +5,7 @@ import type { PassKind, PassTiming } from '../../../renderer/passTimings';
  * Per-pass GPU time as one stacked bar (#1314 WP-4): every graph node, slot
  * step and fixed pass (video copy, input scale, chores, present) is a segment
  * sized by its smoothed GPU milliseconds, with the heaviest passes listed.
+ * Shader audio is timed per 512-sample block, not per frame, so it is listed apart.
  */
 export interface PassFlameStripProps {
   passes: PassTiming[];
@@ -39,8 +40,10 @@ function describe(pass: PassTiming): string {
 }
 
 export const PassFlameStrip: React.FC<PassFlameStripProps> = ({ passes, source, topN = 5 }) => {
-  const total = passes.reduce((sum, p) => sum + p.gpuMs, 0);
-  if (passes.length === 0 || total <= 0) {
+  const framePasses = passes.filter((p) => p.kind !== 'audio');
+  const audio = passes.filter((p) => p.kind === 'audio');
+  const total = framePasses.reduce((sum, p) => sum + p.gpuMs, 0);
+  if (total <= 0 && audio.length === 0) {
     return (
       <div data-testid="pass-flame-strip" style={{ marginTop: '6px', opacity: 0.8 }}>
         per-pass GPU: {source === 'gpu-timestamp' ? 'waiting for timestamps' : 'unavailable (no timestamp-query)'}
@@ -48,7 +51,7 @@ export const PassFlameStrip: React.FC<PassFlameStripProps> = ({ passes, source, 
     );
   }
 
-  const heaviest = [...passes].sort((a, b) => b.gpuMs - a.gpuMs).slice(0, topN);
+  const heaviest = [...framePasses].sort((a, b) => b.gpuMs - a.gpuMs).slice(0, topN);
   return (
     <div data-testid="pass-flame-strip" style={{ marginTop: '6px' }}>
       <div style={{ color: '#FFD700' }}>
@@ -59,7 +62,7 @@ export const PassFlameStrip: React.FC<PassFlameStripProps> = ({ passes, source, 
         aria-label={`GPU time per pass, ${total.toFixed(2)} ms total`}
         style={{ display: 'flex', height: '10px', width: '100%', margin: '4px 0', borderRadius: '2px', overflow: 'hidden' }}
       >
-        {passes.map((p) => (
+        {framePasses.map((p) => (
           <div
             key={p.key}
             data-testid="pass-flame-segment"
@@ -79,7 +82,14 @@ export const PassFlameStrip: React.FC<PassFlameStripProps> = ({ passes, source, 
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {describe(p)}
           </span>
-          <span>{p.gpuMs.toFixed(2)} ms · {Math.round((p.gpuMs / total) * 100)}%</span>
+          <span>{p.gpuMs.toFixed(2)} ms · {total > 0 ? Math.round((p.gpuMs / total) * 100) : 0}%</span>
+        </div>
+      ))}
+      {audio.map((p) => (
+        <div key={p.key} style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <span style={{ width: '8px', height: '8px', background: passColor(p), display: 'inline-block' }} />
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.label}</span>
+          <span>{p.gpuMs.toFixed(2)} ms per block</span>
         </div>
       ))}
     </div>

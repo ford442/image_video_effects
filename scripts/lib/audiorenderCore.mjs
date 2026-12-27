@@ -121,7 +121,7 @@ export async function renderShaderAudio({ src, group0, group2, format, sampleRat
     const total = steps.reduce((sum, s) => sum + s.seconds, 0);
     const blocks = Math.ceil((total * sampleRate) / blockFrames);
     const pcm = buffer(blocks * blockFrames * 8, B.MAP_READ | B.COPY_DST);
-    const workgroupX = Number(new RegExp(`@workgroup_size\\(\\s*(\\d+)[^)]*\\)\\s*fn\\s+${group2.entryPoint}\\b`).exec(src)?.[1] ?? 64);
+    const workgroupX = Number(new RegExp(`@workgroup_size\\(\\s*(\\d+)[^)]*\\)\\s*(?:@compute\\s*)?fn\\s+${group2.entryPoint}\\b`).exec(src)?.[1] ?? 64);
 
     const stepAt = (seconds) => {
       let end = 0;

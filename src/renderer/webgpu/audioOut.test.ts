@@ -7,13 +7,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { validateBindGroup } from '../bindGroupValidator';
 import { expandShaderSource } from '../../test-utils/shaderSource';
-import {
-  audioOutLimitFailures,
-  createAudioOutBindGroupLayout,
-  createAudioOutPipelineLayout,
-  declaresAudioOut,
-  validateGroup2Declarations,
-} from './audioOut';
+import { audioOutWorkgroupSizeX, declaresAudioOut, validateGroup2Declarations } from './audioOut';
+import { audioOutLimitFailures, createAudioOutBindGroupLayout, createAudioOutPipelineLayout } from './audioOutBuild';
 
 const require = createRequire(import.meta.url);
 const { audioFlagProblems, checkSoundShader } = require('../../../scripts/lib/audioOutGate.js') as {
@@ -51,6 +46,29 @@ describe('audio-output WGSL contract', () => {
   });
 
   it.each([
+    ['@compute @workgroup_size(64)', 64],
+    ['@compute @workgroup_size(64u, 1)', 64],
+    ['@compute @workgroup_size(1)', 1],
+    ['@workgroup_size(1, 1, 1) @compute', 1],
+  ])('accepts %s, and the renderer dispatches for it', (attributes, x) => {
+    const wgsl = edit('@compute @workgroup_size(64, 1, 1)', attributes);
+    expect(validateGroup2Declarations(wgsl)).toEqual([]);
+    expect(audioOutWorkgroupSizeX(wgsl)).toBe(x);
+  });
+
+  it('reads comments as WGSL does: block comments nest, and // hides a /*', () => {
+    expect(declaresAudioOut('/* a /* b */ @group(2) */ fn main() {}')).toBe(false);
+    const hidden = edit('let level =', '// /*\n textureStore(writeTexture, vec2<i32>(0), vec4<f32>(0.0));\n// */\n let level =');
+    expect(validateGroup2Declarations(hidden).join()).toMatch(/must not textureStore/);
+  });
+
+  it('allows reading extraBuffer, and members named like a binding', () => {
+    const reads = edit('if (gid.x == 0u) {', 'if (gid.x == 0u && extraBuffer[0] >= 0.5 && arrayLength(&extraBuffer) > 9u) { let e = extraBuffer[1];');
+    expect(validateGroup2Declarations(reads)).toEqual([]);
+    expect(validateGroup2Declarations(edit('let wave = 0.5', 'let wave = voice.audioParams'))).toEqual([]);
+  });
+
+  it.each([
     ['a wrong type', 'audioOut: array<vec2<f32>>', 'audioOut: array<vec4<f32>>', /@binding\(0\) must be/],
     ['an unknown binding', '@group(2) @binding(3)', '@group(2) @binding(4)', /@binding\(4\) is outside/],
     ['reordered params', 'sampleRate: u32,', 'reset2: u32,', /struct AudioParams must be/],
@@ -59,6 +77,9 @@ describe('audio-output WGSL contract', () => {
     ['silence', 'audioOut[gid.x] =', 'let unused =', /never writes audioOut/],
     ['main using the group', 'let wave = 0.5', 'let wave = audioStatePrev[0].x', /main must not use audioStatePrev/],
     ['a feedback write', 'if (gid.x == 0u) {', 'if (gid.x == 0u) { extraBuffer[200] = 1.0;', /must not write extraBuffer/],
+    ['a write at a nested index', 'if (gid.x == 0u) {', 'if (gid.x == 0u) { extraBuffer[u32(audioStatePrev[0].x) + 200u] += 1.0;', /must not write extraBuffer/],
+    ['a write through a pointer', 'if (gid.x == 0u) {', 'if (gid.x == 0u) { let p = &extraBuffer[200]; *p = 1.0;', /must not write extraBuffer/],
+    ['reading its output only', 'audioOut[gid.x] =', 'let unused = audioOut[gid.x] +', /never writes audioOut/],
     ['no picture', 'fn main(', 'fn picture(', /needs a visual/],
   ])('rejects %s', (_what, from, to, message) => {
     expect(validateGroup2Declarations(edit(from, to)).join('\n')).toMatch(message);
@@ -111,6 +132,12 @@ describe('audioOutput definition flag', () => {
     expect(checkSoundShader('tone.wgsl', RAW, false).join()).toMatch(/must set "audioOutput": true/);
     expect(checkSoundShader('quiet.wgsl', 'fn main() {}', true).join()).toMatch(/declares no @group\(2\)/);
     expect(checkSoundShader('quiet.wgsl', 'fn main() {}', false)).toEqual([]);
+  });
+
+  it('reads #include as the renderer does', () => {
+    const commented = RAW.replace('#include "_audio_out.wgsl"', '#include "_audio_out.wgsl" // audio bindings');
+    expect(checkSoundShader('tone.wgsl', commented, true)).toEqual([]);
+    expect(checkSoundShader('quiet.wgsl', '/*\n#include "_audio_out.wgsl"\n*/\nfn main() {}', false)).toEqual([]);
   });
 
   it('holds for the catalog', () => {

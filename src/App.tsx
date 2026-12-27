@@ -186,7 +186,7 @@ function MainApp() {
     });
     useShaderWarmup(rendererRef, availableModesRef);
     const compositing = useSlotCompositing(rendererRef, rendererReady);
-    const shaderSound = useShaderSound(rendererRef, modes, availableModes);
+    const shaderSound = useShaderSound(rendererRef, modes, availableModes, slotShaderStatus);
     const { onRendererInit: attachShaderSound } = shaderSound;
     const handleInitCanvas = useCallback(() => {
         onInitCanvas();

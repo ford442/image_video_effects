@@ -200,6 +200,21 @@ describe('audio bus', () => {
     expect(contexts).toHaveLength(1);
   });
 
+  test('lets it go when shader sound stops last, but not under a recording', () => {
+    bus.setShaderAudioInput(shaderNode(bus.acquireSharedAudioContext() as unknown as FakeContext));
+    const stopRecording = bus.listenToShaderAudio(shaderNode());
+    bus.setShaderAudioInput(null);
+    bus.releaseIdleAudioContext();
+    expect(ctx().state).toBe('running');
+    stopRecording();
+    expect(ctx().state).toBe('suspended');
+    ctx().state = 'running';
+    bus.setShaderAudioInput(shaderNode());
+    bus.setShaderAudioInput(null);
+    bus.releaseIdleAudioContext();
+    expect(ctx().state).toBe('suspended');
+  });
+
   test('a context the browser suspended resumes with the next gesture while something listens', () => {
     const tap = bus.openAudioTap('spectrum');
     ctx().state = 'suspended';

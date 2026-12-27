@@ -481,14 +481,18 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
             id: 'shader-sound', group: 'output', title: 'Shader Sound',
             keywords: 'shader sound audio volume mute speaker level',
             node: shaderSound?.visible ? (
-                <Suspense fallback={null}><ShaderSoundPanel sound={shaderSound} /></Suspense>
+                <ErrorBoundary area="Shader Sound" compact>
+                    <Suspense fallback={null}><ShaderSoundPanel sound={shaderSound} /></Suspense>
+                </ErrorBoundary>
             ) : null,
         },
         {
             id: 'audio-input', group: 'effects', title: 'Audio Input',
             keywords: 'audio input reactive source microphone mic shader sound video gain',
             node: audioSources ? (
-                <Suspense fallback={null}><AudioInputPanel sources={audioSources} /></Suspense>
+                <ErrorBoundary area="Audio Input" compact>
+                    <Suspense fallback={null}><AudioInputPanel sources={audioSources} /></Suspense>
+                </ErrorBoundary>
             ) : null,
         },
         {
