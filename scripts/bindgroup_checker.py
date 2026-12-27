@@ -68,6 +68,8 @@ TEMPLATE_FILES = [
     # @group(2) audio-output bindings (src/contracts/bind_group2.json): no entry point.
     "_audio_out.wgsl",
     "_template_canonical_compute.wgsl",
+    # Two entry points, @group(2): scripts/new_shader.py --sound.
+    "_template_sound.wgsl",
     "_template_shared_memory.wgsl",
     "_template_workgroup_atomics.wgsl",
     "gen_capabilities.wgsl",

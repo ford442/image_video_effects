@@ -107,6 +107,7 @@
     "verify:wasm-bridge-sync": "node scripts/verify-wasm-bridge-sync.mjs",
     "verify:shaders": "node scripts/verify-shaders.mjs",
     "verify:shaders:fix": "node scripts/verify-shaders.mjs --fix",
+    "verify:shader-audio": "node scripts/verify-shader-audio.mjs",
     "verify:naga-wasm": "node scripts/verify-naga-wasm.mjs",
     "verify:wgsl-include": "node scripts/verify-wgsl-include.mjs",
     "verify:prelude-migration": "python3 scripts/check_prelude_migration.py",

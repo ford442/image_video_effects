@@ -24,7 +24,7 @@ VALID_CATEGORIES = {
     'lighting-effects', 'geometric', 'liquid-effects', 'post-processing'
 }
 
-SKIP_NAMES = {'_hash_library', '_template_canonical_compute', '_template_shared_memory',
+SKIP_NAMES = {'_hash_library', '_template_canonical_compute', '_template_sound', '_template_shared_memory',
               '_template_workgroup_atomics', 'gen_capabilities', 'imageVideo', 'texture'}
 
 

@@ -15,6 +15,7 @@ A React + WebGPU app for real-time GPU shader effects — fluids, generative art
 | [`docs/agents/WGSL_BUILTINS_GENERATIVE.md`](docs/agents/WGSL_BUILTINS_GENERATIVE.md) | Agent preamble — bindings, naga-safe builtins |
 | [`docs/agents/`](docs/agents/) | Agent prompts, role templates, historical swarm plans |
 | [`docs/AUTHORING.md`](docs/AUTHORING.md) | Shader scaffold, pre-commit gates, audits |
+| [`docs/AUDIO_OUT.md`](docs/AUDIO_OUT.md) | Shaders that make sound: `audio_main`, state, levels, the audio test |
 | [`docs/NAGA_README.md`](docs/NAGA_README.md) | naga WGSL validation tooling |
 | [`docs/WASM_BUILD_CI_GUIDE.md`](docs/WASM_BUILD_CI_GUIDE.md) | WASM build + CI path |
 | [`docs/CREATIVE_VISION.md`](docs/CREATIVE_VISION.md) | Artistic direction (psychedelic / beautiful / strange) |

@@ -10,7 +10,7 @@ from pathlib import Path
 _SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPTS))
 
-from new_shader import build_definition, infer_category, sanitize_shader_id  # noqa: E402
+from new_shader import build_definition, generate_shader, infer_category, sanitize_shader_id  # noqa: E402
 
 VALIDATOR = _SCRIPTS / "validate_shader_definitions.mjs"
 
@@ -31,6 +31,19 @@ def test_scaffold_is_schema_valid_for_every_inferred_category():
         assert result.returncode == 0, f"{shader_id}: {result.stderr}"
 
 
+def test_sound_scaffold():
+    shader_id = sanitize_shader_id("My Drone")
+    folder = infer_category(shader_id, None, sound=True)
+    definition = build_definition(shader_id, folder, sound=True)
+    result = _validate(folder, shader_id, definition)
+    assert result.returncode == 0, result.stderr
+    assert definition["audioOutput"] is True
+    assert folder != "generative", "the slot menus leave out generative, and only slots make sound"
+    source = generate_shader(shader_id, folder, sound=True)
+    for needle in ('#include "_prelude.wgsl"', '#include "_audio_out.wgsl"', "fn audio_main(", "fn main("):
+        assert source.count(needle) == 1, needle
+
+
 def test_validator_rejects_a_legacy_key():
     shader_id = "legacy-key-probe"
     definition = build_definition(shader_id, "generative")
@@ -40,7 +53,7 @@ def test_validator_rejects_a_legacy_key():
 
 
 def main() -> int:
-    tests = [test_scaffold_is_schema_valid_for_every_inferred_category, test_validator_rejects_a_legacy_key]
+    tests = [test_scaffold_is_schema_valid_for_every_inferred_category, test_sound_scaffold, test_validator_rejects_a_legacy_key]
     failed = 0
     for t in tests:
         try:

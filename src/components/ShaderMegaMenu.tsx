@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 're
 import ReactDOM from 'react-dom';
 import './ShaderMegaMenu.css';
 import { ShaderStarRating } from './ShaderStarRating';
+import { MAKES_SOUND_TITLE } from '../utils/soundShader';
 
 export interface ShaderMegaMenuOption {
   id: string;
@@ -10,6 +11,8 @@ export interface ShaderMegaMenuOption {
   category: string;
   stars?: number;
   ratingCount?: number;
+  /** The shader makes sound (audioOutput). */
+  makesSound?: boolean;
 }
 
 export interface ShaderMegaMenuProps {
@@ -319,6 +322,7 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
                 onMouseEnter={() => setFocusedId(opt.id)}
               >
                 <span className="smm-item-name">{opt.name}</span>
+                {opt.makesSound && <span title={MAKES_SOUND_TITLE}>🔊</span>}
                 {opt.coordinate !== null && (
                   <span className="smm-item-coord">#{opt.coordinate}</span>
                 )}
@@ -354,6 +358,7 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
                   title={opt.coordinate !== null ? `#${opt.coordinate} — ${opt.name}` : opt.name}
                 >
                   <span className="smm-item-name">{opt.name}</span>
+                  {opt.makesSound && <span title={MAKES_SOUND_TITLE}>🔊</span>}
                   {opt.coordinate !== null && (
                     <span className="smm-item-coord">#{opt.coordinate}</span>
                   )}

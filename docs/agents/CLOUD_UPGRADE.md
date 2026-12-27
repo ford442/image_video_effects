@@ -28,6 +28,8 @@ It is generated (`npm run shaders:libs`) from the binding contract and declares 
 
 **Never** paste binding declarations or `struct Uniforms` into a shader: CI (`scripts/check_prelude_migration.py`) fails on a pasted copy. Binding 13 (`historyTexture`) is declared only by the shaders that read it. A file that still pastes the header is migrated with `python3 scripts/migrate_to_prelude.py --files public/shaders/<id>.wgsl` — header-only, so never bump `Upgraded:` for it. Never add, remove, or rename bindings.
 
+The one opt-in extension an author may use for sound is `#include "_audio_out.wgsl"` with an `audio_main` entry point; its rules are in [`docs/AUDIO_OUT.md`](../AUDIO_OUT.md). An upgrade must not add sound to a silent shader: that is a new effect.
+
 ---
 
 ## 2. What "Upgraded" Means
