@@ -4,17 +4,27 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-27
+//  Upgraded: 2026-12-27
 //  Ideas: a candle arch of plastic tapers with moulded drips, each with a flame-shaped bulb that
 //         has a filament inside it, so a bulb that goes out turns to clear glass with a
 //         dying red wire; every bulb stands in a blown chimney that glows from within,
 //         bright along the edges where one looks through the most glass; the window
 //         behind holds each light three times: as a soft spill, and as two ghosts from
 //         its two panes; frost ferns creep in from the edges of every pane, and draw
-//         back from the warmth of the bulbs, so a candle that is out lets the frost in
+//         back from the warmth of the bulbs, so a candle that is out lets the frost in.
+//         Second pass, all of it at rest in silence: mids bead the cold, clear glass away
+//         from the bulbs, each bead a lens with the lamplight on its far side, and heavy
+//         ones run down; the bass brings up a polish on the sill that stands every candle
+//         on its own image; a flame that the pointer leans takes its lit air, the wall
+//         of its chimney and its light on the sill along; a candle that a click puts
+//         out has frost climb its chimney, which clears from the bulb outward when it
+//         catches, and leaves drops behind
 //  A packing: state only, raw. Row 0: 0 = (fract time, magic, eased pointer x, y), 1 = (eased
 //         bass, mids, treble, eased hold), 2 = (frost growth 0..1, pointer activity 0..1,
-//         0, 0). Row 1, column i = candle i: (lean -1.4..1.4, its speed, seconds until it
-//         burns steadily again 0..4, warmth given to the glass 0..1). Other texels are 0.
+//         moisture on the glass 0..1, polish on the sill 0..1). Row 1, column i = candle i:
+//         (lean -1.4..1.4, its speed, seconds until it burns steadily again 0..4, warmth
+//         given to the glass 0..1). Row 2, column i = candle i: (frost on its chimney 0..1,
+//         melt drops on it 0..1, 0, 0). Other texels are 0.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -98,6 +108,12 @@ fn ecState(i: i32, live: bool) -> vec4<f32> {
   return clamp(textureLoad(dataTextureC, vec2<i32>(i, 1), 0), vec4<f32>(-1.4, -20.0, 0.0, 0.0), vec4<f32>(1.4, 20.0, 4.0, 1.0));
 }
 
+// x = frost on a candle's chimney, y = the drops it leaves when it melts.
+fn ecChill(i: i32, live: bool) -> vec2<f32> {
+  if (!live) { return vec2<f32>(0.0); }
+  return clamp(textureLoad(dataTextureC, vec2<i32>(i, 2), 0).xy, vec2<f32>(0.0), vec2<f32>(1.0));
+}
+
 // How brightly a bulb burns, 0..1.5. left = seconds until it is steady again.
 fn ecBurn(i: i32, left: f32, t: f32, wobble: f32, env: vec3<f32>) -> f32 {
   let fi = f32(i);
@@ -144,6 +160,41 @@ fn ecFerns(a: f32, v: f32, gap: f32, reach: f32, seed: f32, px: f32) -> f32 {
     cover = max(cover, max(stem, max(barb, tiny * 0.55)) * smoothstep(1.0, 0.82, u1));
   }
   return cover;
+}
+
+// Beads of water on glass, one to a cell at most. wet = 0..1, how many there are and how full.
+// xy = place in the bead, -1..1, z = its cover, w = how big it is.
+fn ecBeads(p: vec2<f32>, cell: f32, wet: f32, seed: f32, px: f32) -> vec4<f32> {
+  // The lattice is turned, each size another way, so no rows show.
+  let cs = vec2<f32>(cos(seed), sin(seed));
+  let g = vec2<f32>(dot(p, cs), dot(p, vec2<f32>(-cs.y, cs.x))) / cell;
+  let id = floor(g);
+  let h = ecHash(id + seed);
+  let grown = smoothstep(h * 0.80, h * 0.80 + 0.30, wet) * step(h, 0.74);
+  if (grown <= 0.0) { return vec4<f32>(0.0); }
+  let h2 = ecHash(id + seed + 23.0);
+  let h3 = ecHash(id + seed + 57.0);
+  let r = cell * (0.13 + 0.25 * h2 * h2) * grown;
+  let room = 0.5 - r / cell;
+  let at = 0.5 + (vec2<f32>(h3, fract(h2 * 71.0)) - 0.5) * 2.0 * room * 0.9;
+  let to = (g - id - at) * cell;
+  var o = vec2<f32>(to.x * cs.x - to.y * cs.y, to.x * cs.y + to.y * cs.x);
+  // Water hangs: a bead is fuller at the foot than at the head.
+  o = o * vec2<f32>(1.0 + 0.45 * clamp(o.y / max(r, 1e-5), 0.0, 1.0), 0.86) / max(r, 1e-5);
+  let e = px / max(r, 1e-5);
+  return vec4<f32>(o, smoothstep(1.0 + e, 1.0 - e, length(o)), r);
+}
+
+// A bead is a small thick lens: what is behind it stands on its head, so the light that comes
+// from one side shows as a crescent on the other. toLamp = unit vector.
+fn ecWater(under: vec3<f32>, b: vec4<f32>, toLamp: vec2<f32>, warm: vec3<f32>, cool: vec3<f32>) -> vec3<f32> {
+  let r = length(b.xy);
+  let away = -dot(b.xy, toLamp);
+  let crescent = smoothstep(0.15, 0.85, away) * smoothstep(1.02, 0.80, r);
+  let dark = smoothstep(-0.10, -0.85, away) * smoothstep(0.35, 0.95, r);
+  let spot = b.xy - toLamp * 0.48;
+  let lens = under * (1.0 - 0.55 * dark) + warm * (0.16 + 1.35 * crescent) + cool * (0.10 + 0.35 * smoothstep(0.6, 1.0, r) * smoothstep(-0.2, 0.7, -b.y));
+  return lens + (warm * 0.9 + cool) * exp(-dot(spot, spot) * 38.0);
 }
 
 // ── The night outside ───────────────────────────────────────────────
@@ -237,11 +288,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let active1 = clamp(max(s2.y * exp(-dt * 0.55), max(held, smoothstep(0.003, 0.02, length(ptrNow - was)))), 0.0, 1.0);
   let nearest = clamp(i32(floor(ptr.x / row.gap + 0.5 * f32(row.n - 1) + 0.5)), 0, row.n - 1);
 
+  // Mids fog the glass up over some seconds, the bass brings up the polish; both go off slowly.
+  let breath = smoothstep(0.03, 0.35, bands.y);
+  let moist = clamp(s2.z + dt * (0.30 * breath * (1.08 - s2.z) - 0.045), 0.0, 1.0);
+  let thump = smoothstep(0.03, 0.30, bands.x);
+  let shineTo = s2.w + (thump - s2.w) * (1.0 - exp(-dt * select(0.8, 1.6, thump > s2.w)));
+  let polish = select(shineTo, 0.0, thump <= 0.0 && shineTo < 0.004);
+
   // ── What every candle gives to the glass, the wood and the frost at this pixel.
   var spill = 0.0;
   var ghosts = vec3<f32>(0.0);
   var warmed = 0.0;
   var wood = 0.0;
+  var toward = vec2<f32>(0.0);
   let chim = 1.0 + 0.85 * env.y;
   for (var i = 0; i < min(row.n, EC_MAX); i++) {
     let st = ecState(i, live);
@@ -252,6 +311,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     spill += burn * (0.0085 / (0.012 + d2) + 0.13 * exp(-d2 * 9.0));
     warmed += st.w * exp(-dot(to, to) / (0.032 * row.size));
     wood += burn * 0.024 / (0.040 + d2);
+    toward -= to * burn / (0.02 + d2 * d2);
     // The two panes each hold an image of the bulb, further apart toward the sides.
     let part = vec2<f32>(at.x * 0.085 + 0.020, 0.030);
     for (var k = 1; k <= 2; k++) {
@@ -300,6 +360,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ragged = 0.6 * ecNoise(p * 34.0) + 0.4 * ecNoise(p * 90.0);
     rime = smoothstep(reach * (0.15 + 0.75 * ragged), 0.0, corner) * (0.55 + 0.45 * ecNoise(p * 210.0));
   }
+  // Behind a candle that has gone cold the same ferns run on toward it.
+  var chilled = 0.0;
+  for (var i = 0; i < min(row.n, EC_MAX); i++) {
+    let ice = ecChill(i, live).x;
+    if (ice <= 0.0) { continue; }
+    let from1 = p - ecBulbAt(i, row);
+    chilled += ice * exp(-dot(from1, from1) * (32.0 - 17.0 * row.size));
+  }
+  if (chilled > 0.0 && p.y > EC_SILL) {
+    let further = 0.2 * frostP * grown * (1.0 - 0.72 * melt) * (0.80 + 0.45 * ph) * (1.0 + 1.05 * min(chilled, 1.0));
+    fern = max(fern, ecFerns(toX, p.y, 0.062, further, seed + sideX * 3.0, px));
+    fern = max(fern, ecFerns(toY, p.x, 0.058, further * 0.95, seed + 11.0 + sideY * 5.0, px));
+  }
   let frost = clamp(max(fern * 0.85, rime), 0.0, 1.0);
   // The spill shows on the film that every winter window has.
   let film = 0.60 + 0.55 * ecNoise(p * vec2<f32>(7.0, 4.0) + paneId * 3.0);
@@ -309,6 +382,38 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sparkle = pow(ecNoise(p * 320.0), 9.0) * (1.0 + 3.0 * env.z) * (0.6 + 0.4 * sin(t * 1.7 + 60.0 * ecNoise(p * 70.0)));
   let frostLit = coldLight + EC_BULB * spill * 0.46 + (vec3<f32>(0.5, 0.65, 1.0) + EC_BULB * spill * 2.0) * sparkle * 0.9;
   col = mix(col, frostLit, frost * 0.80);
+
+  // Condensation gathers where the glass is cold and clear.
+  let clearCold = smoothstep(0.62, 0.20, warmed) * (1.0 - smoothstep(0.05, 0.35, frost)) * step(EC_SILL, p.y);
+  var bead = 0.0;
+  if (moist > 0.0 && clearCold > 0.0) {
+    let toLamp = toward / max(length(toward), 1e-4);
+    let warm = EC_BULB * (spill * 0.72 + 0.020);
+    let cool = vec3<f32>(0.10, 0.14, 0.22);
+    // Heavy ones let go: each lane has one that slides, stops and slides on, and wipes a track.
+    let lane = floor(p.x / 0.058);
+    let lh = ecHash(vec2<f32>(lane, paneId.y + 70.0));
+    let trip = fract(t * (0.060 + 0.022 * fract(lh * 13.0)) + lh * 7.0);
+    let slid = clamp(trip * 1.25 + 0.035 * sin(trip * 44.0), 0.0, 1.2);
+    let headY = paneH - bar - slid * paneH;
+    let laneX = (lane + 0.5) * 0.058 + (lh - 0.5) * 0.026 + 0.0035 * sin(inPane.y * 34.0 + lh * 20.0);
+    let runs = smoothstep(0.42, 0.75, moist) * step(0.45, fract(lh * 31.0)) * smoothstep(0.0, 0.04, trip);
+    let off = vec2<f32>(p.x - laneX, inPane.y - headY);
+    let track = runs * smoothstep(0.0058, 0.0034, abs(off.x)) * step(0.0, off.y);
+    let wet = moist * clearCold * (1.0 - track);
+    // Fine mist between the beads, no more than a breath of it.
+    col = mix(col, EC_BULB * spill * 0.13 + vec3<f32>(0.050, 0.066, 0.105), 0.20 * wet);
+    let small = ecBeads(p, 0.0115, wet, 11.0, px);
+    let large = ecBeads(p + vec2<f32>(0.013, 0.007), 0.0310, wet * 0.95, 29.0, px);
+    col = mix(col, ecWater(col, small, toLamp, warm, cool), small.z * clearCold);
+    col = mix(col, ecWater(col, large, toLamp, warm, cool), large.z * clearCold);
+    // The bright lip of the track, and the drop at the end of it.
+    col += (warm * 0.55 + cool * 0.25) * runs * clearCold * smoothstep(0.0016, 0.0, abs(abs(off.x) - 0.0046)) * step(0.0, off.y) * exp(-off.y * 6.0);
+    let drop = vec4<f32>(off / vec2<f32>(0.0062, 0.0088 + 0.0040 * step(0.0, off.y)), 0.0, 0.0);
+    let dropIn = smoothstep(1.15, 0.85, length(drop.xy)) * runs;
+    col = mix(col, ecWater(col, drop, toLamp, warm, cool), dropIn * clearCold);
+    bead = max(max(small.z, large.z) , dropIn) * clearCold;
+  }
 
   // ── Woodwork: glazing bars and frame, painted, lit from the room side by the row.
   let barD = min(toX, toY);
@@ -335,16 +440,47 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let st = ecState(i, live);
       let burn = ecBurn(i, st.z, t, wobP, env) * glowP;
       let x = (p.x - ecAt(i, row)) / row.size;
-      lit += burn * 0.0125 / (0.022 + x * x);
+      // A flame that leans carries its light along the board.
+      var xl = x;
+      if (st.x != 0.0) { xl -= st.x * 0.085; }
+      lit += burn * 0.0125 / (0.022 + xl * xl);
       // The foot of the candle shades the board right under it.
       pool += exp(-x * x * 160.0) * exp(-(k - 0.18) * (k - 0.18) * 30.0);
-      shine += burn * exp(-x * x * 900.0 / (1.0 + 5.0 * k));
+      shine += burn * exp(-xl * xl * 900.0 / (1.0 + 5.0 * k));
     }
     let grain = 0.90 + 0.13 * ecNoise(vec2<f32>(p.x * 11.0, p.y * 190.0));
     var board = vec3<f32>(0.42, 0.41, 0.40) * grain;
     let onTop = smoothstep(nose - e, nose + e, p.y);
     var s = board * (vec3<f32>(0.028, 0.036, 0.060) + vec3<f32>(1.0, 0.62, 0.32) * lit * mix(0.95, 0.56, k)) * (1.0 - 0.55 * min(pool, 1.0));
     s += EC_BULB * shine * 0.085 * (1.0 - k) * smoothstep(0.0, 0.2, k);
+    // Polish: each candle stands on its own image. The board rounds off toward the room, which
+    // squeezes the image more and more, and the grain breaks it up.
+    if (polish > 0.0) {
+      let mi = clamp(i32(floor(p.x / row.gap + 0.5 * f32(row.n - 1) + 0.5)), 0, row.n - 1);
+      let ms = ecState(mi, live);
+      let mb = ecBurn(mi, ms.z, t, wobP, env) * glowP;
+      let deep = (EC_SILL - 0.004 - p.y) / row.size;
+      if (deep > 0.0) {
+        let up = deep * (1.5 + 24.0 * deep * row.size);
+        let mt = ecTall(mi, row);
+        let shake = (ecNoise(vec2<f32>(p.x * 14.0, p.y * 230.0)) - 0.5) * 0.030 * smoothstep(0.0, 0.25, up);
+        let mx = (p.x - ecAt(mi, row)) / row.size + shake;
+        let soft = 0.0030 + 0.016 * up;
+        let foot = smoothstep(0.066 + soft, 0.060 - soft, abs(mx)) * smoothstep(0.020, 0.010, up);
+        let wax = smoothstep(0.0230 + soft, 0.0220 - soft, abs(mx)) * smoothstep(0.012, 0.020, up) * smoothstep(mt + 0.01, mt - 0.02, up);
+        let round1 = sqrt(max(1.0 - mx * mx / 0.00060, 0.0));
+        let hb = vec2<f32>(mx - ms.x * 0.034, (up - mt - 0.055) * 0.62);
+        let blob = exp(-dot(hb, hb) * 1500.0);
+        let halo = exp(-dot(hb, hb) * 190.0);
+        let wall = smoothstep(0.020, 0.0, abs(abs(mx) - ecChimney(up - mt + 0.030))) * smoothstep(mt - 0.04, mt, up) * smoothstep(mt + 0.25, mt + 0.12, up);
+        var image = vec3<f32>(0.62, 0.36, 0.115) * foot * (0.10 + 0.55 * mb);
+        image += vec3<f32>(0.82, 0.68, 0.46) * wax * (0.45 + 0.75 * round1) * (0.03 + mb * (0.10 + 0.55 * exp(-(mt - up) * 9.0)));
+        image += (vec3<f32>(1.0, 0.62, 0.24) * blob * 1.9 + EC_BULB * (halo * 0.40 + wall * 0.22)) * mb;
+        // Varnish shows least looking down on it and most where it turns away.
+        let sheen = polish * (0.42 + 0.35 * k) * (0.78 + 0.35 * ecNoise(vec2<f32>(p.x * 9.0, p.y * 160.0)));
+        s = s * (1.0 - 0.30 * polish * max(foot, wax)) + image * sheen * smoothstep(0.0, 0.006, deep);
+      }
+    }
     let under = clamp((nose - p.y) / 0.075, 0.0, 1.0);
     let face = board * (vec3<f32>(0.020, 0.026, 0.045) + EC_BULB * lit * 0.24 * exp(-under * 1.6)) * (1.0 - 0.35 * under);
     let lip = smoothstep(0.006, 0.0, abs(p.y - nose + 0.003));
@@ -399,7 +535,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let chimD = max(abs(q.x) - inside, max(-y1, y1 - 0.27));
     let chimIn = ecIn(chimD, qe);
     let b = q - vec2<f32>(0.0, tall + 0.010);
-    let bd = b - vec2<f32>(0.0, 0.050);
+    // The lit air goes with the flame when the pointer leans it.
+    let sway = st.x;
+    var bd = b - vec2<f32>(0.0, 0.050);
+    if (sway != 0.0) { bd -= vec2<f32>(sway * 0.030, -0.006 * abs(sway)); }
     let air = exp(-dot(bd, bd) * 95.0) + 0.38 * exp(-dot(bd * vec2<f32>(1.2, 0.55), bd * vec2<f32>(1.2, 0.55)) * 70.0);
     col = mix(col, col * vec3<f32>(0.90, 0.87, 0.82), chimIn * (1.0 - solid));
     col += EC_BULB * lamp * chim * air * 0.27 * chimIn;
@@ -436,15 +575,49 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let cx = clamp(q.x / max(inside, 1e-4), -1.0, 1.0);
       let graze = pow(abs(cx), 7.0);
       let fall = exp(-(y1 - 0.085) * (y1 - 0.085) * 55.0);
+      // The wall that the flame leans to flares, and the far one goes dim.
       let rimC = EC_BULB * lamp * chim * (0.95 * fall + 0.10) + vec3<f32>(0.045, 0.060, 0.095);
       col += rimC * graze * chimIn * 0.62;
+      if (sway != 0.0) {
+        col += EC_BULB * lamp * chim * 0.95 * fall * clamp(cx * sway * 1.25, -0.80, 1.5) * graze * chimIn * 0.62;
+        let hs = vec2<f32>((cx - sign(sway) * 0.80) * inside, (y1 - 0.105) * 0.55);
+        col += EC_BULB * lamp * chim * min(abs(sway), 1.2) * exp(-dot(hs, hs) * 2600.0) * 0.75 * chimIn;
+      }
       // Long window lights, bent to the shape of the glass.
       let l1 = exp(-(cx + 0.66) * (cx + 0.66) * 190.0) * smoothstep(0.012, 0.06, y1) * smoothstep(0.255, 0.17, y1);
       let l2 = exp(-(cx - 0.74) * (cx - 0.74) * 320.0) * smoothstep(0.03, 0.08, y1) * smoothstep(0.19, 0.12, y1);
       col += (vec3<f32>(0.40, 0.45, 0.55) * 0.16 + vec3<f32>(1.0, 0.72, 0.42) * lamp * chim * 0.22) * (l1 + 0.6 * l2) * chimIn;
       // The bulb, mirrored small in the far wall.
-      let mq = vec2<f32>((abs(cx) - 0.52) * 0.055, y1 - 0.088);
+      var mq = vec2<f32>((abs(cx) - 0.52) * 0.055, y1 - 0.088);
+      if (sway != 0.0) { mq.x -= 0.0088 * sway * sign(cx); }
       col += EC_BULB * lamp * chim * exp(-dot(mq * vec2<f32>(1.0, 0.45), mq * vec2<f32>(1.0, 0.45)) * 16000.0) * 0.55 * chimIn;
+      // Out in the cold: ferns climb the glass from its rim and its gallery. When the bulb is
+      // back they clear from the light outward, and run together into drops.
+      let cold = ecChill(ci, live);
+      if (cold.x > 0.0 && chimIn > 0.0) {
+        let turn = asin(cx * 0.985) * inside;
+        let want = cold.x * smoothstep(0.0, 0.25, frostP);
+        let grow = want * 0.185;
+        let sd = f32(ci) * 13.0;
+        var ice = ecFerns(0.272 - y1, turn + 0.2, 0.034, grow, 101.0 + sd, qe);
+        ice = max(ice, ecFerns(y1 + 0.002, turn + 0.2, 0.030, grow * 0.90, 131.0 + sd, qe));
+        let edge1 = min(0.272 - y1, y1 + 0.004);
+        let crust = smoothstep(grow * (0.18 + 0.75 * ecNoise(vec2<f32>(turn * 60.0, y1 * 60.0) + sd)), 0.0, edge1) * (0.55 + 0.45 * ecNoise(vec2<f32>(turn, y1) * 330.0));
+        let thaw = 0.150 * smoothstep(0.12, 0.90, st.w) * smoothstep(0.05, 0.6, burn);
+        let far = length(vec2<f32>(turn, (y1 - 0.092) * 0.80));
+        let ringed = smoothstep(thaw * 0.80, thaw * 1.10 + 0.002, far + 0.012 * (ecNoise(vec2<f32>(turn, y1) * 90.0) - 0.5));
+        let iced = clamp(max(ice * 0.95, crust), 0.0, 1.0) * ringed * chimIn;
+        let iceLit = vec3<f32>(0.175, 0.235, 0.360) + EC_BULB * (spill * 0.34 + lamp * 0.55 * exp(-far * 9.0)) + vec3<f32>(0.35, 0.45, 0.60) * graze * 0.5;
+        col = mix(col, iceLit, iced * 0.84);
+        solid = max(solid, iced * 0.9);
+      }
+      if (cold.y > 0.0 && chimIn > 0.0) {
+        let turn = asin(cx * 0.985) * inside;
+        // Drops creep down the glass as they gather.
+        let wb = ecBeads(vec2<f32>(turn + 0.5, y1 + 0.012 * (1.0 - cold.y)), 0.0135, cold.y, 211.0 + f32(ci) * 5.0, qe);
+        let toLamp = normalize(vec2<f32>(-turn, 0.092 - y1) + vec2<f32>(1e-4, 0.0));
+        col = mix(col, ecWater(col, wb, toLamp, EC_BULB * (0.10 + 0.75 * lamp * exp(-abs(y1 - 0.092) * 7.0)), vec3<f32>(0.12, 0.16, 0.24)), wb.z * chimIn);
+      }
       // Ground lip at the top, brass gallery at the foot.
       let lipD = length(vec2<f32>(q.x / inside, (y1 - 0.268) / 0.0052)) - 1.0;
       let lipIn = smoothstep(0.32, 0.0, abs(lipD)) * step(abs(q.x), inside * 1.2);
@@ -469,7 +642,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let lum = dot(rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
   // Wood, wax and brass are solid, frost nearly so; clear glass lets the next layer through.
   let sillIn = ecIn(p.y - top, e);
-  let alpha = clamp(max(max(solid, max(isBar, sillIn)), 0.46 + 0.42 * frost + 0.9 * lum), 0.0, 1.0);
+  let alpha = clamp(max(max(solid, max(isBar, sillIn)), 0.46 + 0.42 * max(frost, 0.45 * bead) + 0.9 * lum), 0.0, 1.0);
   textureStore(writeTexture, coord, vec4<f32>(rgb, alpha));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(depth, 0.0, 1.0), 0.0, 0.0, 0.0));
 
@@ -481,8 +654,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else if (coord.x == 1) {
       stored = vec4<f32>(env, held);
     } else if (coord.x == 2) {
-      stored = vec4<f32>(grown, active1, 0.0, 0.0);
+      stored = vec4<f32>(grown, active1, moist, polish);
     }
+  } else if (coord.y == 2 && coord.x < row.n) {
+    // A dark bulb lets the frost climb; a burning one melts it into drops, which dry in time.
+    let me = ecState(coord.x, live);
+    var ice = ecChill(coord.x, live);
+    if (me.z > 0.0 && ecBurn(coord.x, me.z, t, 0.0, env) < 0.45) {
+      ice.x += (1.0 - ice.x) * (1.0 - exp(-dt * 0.95));
+    } else if (ice.x > 0.0) {
+      ice.y = min(ice.y + dt * ice.x * 0.9, 1.0);
+      ice.x = max(ice.x * exp(-dt * 0.55) - dt * 0.03, 0.0);
+    }
+    ice.y = max(ice.y * exp(-dt * 0.12) - dt * 0.012, 0.0);
+    stored = vec4<f32>(ice, 0.0, 0.0);
   } else if (coord.y == 1 && coord.x < row.n) {
     let me = ecState(coord.x, live);
     let at = ecBulbAt(coord.x, row);

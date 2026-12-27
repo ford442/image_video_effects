@@ -4,18 +4,26 @@
 //  Features: audio-reactive, mouse-driven, click-reactive, held-drag, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-27
+//  Upgraded: 2026-12-27
 //  Ideas: one winter village painted across a whole card, die-cut into numbered doors that
 //         carry their piece of the painting with them as they swing; every door is a
 //         real hinged flap on a spring, solved in perspective, with a front, a printed
 //         back, a shadow and a small bounce when it shuts; behind each one a lamp-lit box
 //         with a miniature in it (fir, candle, cottage, snowman, gift, hanging star);
 //         the lamp comes on with the door and warms the card round the opening; the
-//         beat steps a light from number to number behind the doors that are shut
+//         beat steps a light from number to number behind the doors that are shut.
+//         Second pass, all of it at rest in silence: mids turn the numbers to stamped gold
+//         leaf, bright on the side that faces the nearest open door; the bass pushes shut
+//         doors from behind, so their free edges cast a thin shadow and lamplight pricks
+//         through the perforations; treble settles powder snow on door ledges and the
+//         foot of the frame, and a door that opens tips its ledge off; the pointer warms
+//         the nearest shut door until its miniature shows through the card as a shadow
 //  A packing: state only, raw. Row 0: 0 = (fract time, magic, eased pointer x, y), 1 = (eased
 //         bass, mids, treble, pointer activity 0..1), 2 = (calendar phase hi, lo, light
-//         step 0..209, seconds since the step 0..8), 3 = (slow bass, eased hold, 0, 0).
-//         Row r + 1, column c = door (c, r): (angle in radians, its speed, seconds it is
-//         still held open, 0). All other texels are 0.
+//         step 0..209, seconds since the step 0..8), 3 = (slow bass, eased hold, snow on
+//         the frame 0..1, 0). Row r + 1, column c = door (c, r): (angle in radians, its
+//         speed, seconds it is still held open, snow on its ledge 0..1). All other texels
+//         are 0.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -406,6 +414,58 @@ fn acDoor(id: vec2<i32>, g: AcGrid, live: bool) -> f32 {
   return clamp(textureLoad(dataTextureC, vec2<i32>(id.x, id.y + 1), 0).x, 0.0, AC_WIDE + 0.3);
 }
 
+// Powder that lies on the top edge of a door.
+fn acLedge(id: vec2<i32>, g: AcGrid, live: bool) -> f32 {
+  if (!live || !acInside(id, g)) { return 0.0; }
+  return clamp(textureLoad(dataTextureC, vec2<i32>(id.x, id.y + 1), 0).w, 0.0, 1.0);
+}
+
+// The shadow a miniature throws on the inside of its door, 0..1. q as in acScene, e = how soft.
+fn acShade(q: vec2<f32>, kind: i32, h: f32, t: f32, e: f32) -> f32 {
+  var d = q.y + 0.60;
+  if (kind == 0) {
+    let k = clamp((0.62 - q.y) / 1.28, 0.0, 1.0);
+    let fir = max(abs(q.x) - 0.50 * k * (0.62 + 0.38 * fract(k * 4.0)) - 0.01, q.y - 0.62);
+    d = min(d, min(fir, acStar(q - vec2<f32>(0.0, 0.68), 0.15, 0.062)));
+  } else if (kind == 1) {
+    d = min(d, acBox(q - vec2<f32>(0.0, -0.32), vec2<f32>(0.115, 0.30)));
+    d = min(d, length((q - vec2<f32>(0.0, -0.60)) * vec2<f32>(1.0, 3.0)) - 0.33);
+  } else if (kind == 2) {
+    d = min(d, acBox(q - vec2<f32>(0.0, -0.36), vec2<f32>(0.40, 0.28)));
+    d = min(d, max((q.y - 0.42 + abs(q.x) * 0.98) * 0.70, -0.14 - q.y));
+    d = max(d, -acBox(vec2<f32>(abs(q.x) - 0.225, q.y + 0.31), vec2<f32>(0.085, 0.095)));
+  } else if (kind == 3) {
+    let f = q + vec2<f32>(0.10, 0.0);
+    d = min(d, min(length(f + vec2<f32>(0.0, 0.42)) - 0.26, min(length(f + vec2<f32>(0.0, 0.07)) - 0.195, length(f - vec2<f32>(0.0, 0.22)) - 0.145)));
+    d = min(d, min(acBox(f - vec2<f32>(0.0, 0.345), vec2<f32>(0.17, 0.018)), acBox(f - vec2<f32>(0.0, 0.435), vec2<f32>(0.105, 0.09))));
+    d = min(d, acBox(q - vec2<f32>(0.33, -0.33), vec2<f32>(0.10, 0.20)));
+  } else if (kind == 4) {
+    d = min(d, min(acBox(q - vec2<f32>(0.0, -0.32), vec2<f32>(0.37, 0.30)), acBox(q - vec2<f32>(0.0, -0.07), vec2<f32>(0.41, 0.085))));
+    let lp = vec2<f32>(abs(q.x) - 0.19, q.y - 0.18);
+    d = min(d, abs(length(vec2<f32>(lp.x * 0.80 + lp.y * 0.55, (lp.y * 0.80 - lp.x * 0.55) * 1.9)) - 0.15) - 0.04);
+  } else {
+    let turn = max(abs(cos(t * 0.8 + h * 20.0)), 0.10);
+    let to = q - vec2<f32>(0.035 * sin(t * 1.1 + h * 5.0), 0.02);
+    d = min(d, min(acStar(to / vec2<f32>(turn, 1.0), 0.46, 0.19) * turn, acSeg(to, vec2<f32>(0.0, 0.42), vec2<f32>(0.0, 1.1)) - 0.010));
+  }
+  return acIn(d, e);
+}
+
+// Light that comes through the card of a door which is being warmed from behind.
+// r = place on the door in half-heights, touch = the pointer in the same units.
+fn acThrough(r: vec2<f32>, touch: vec2<f32>, kind: i32, h: f32, t: f32) -> vec3<f32> {
+  // The flame behind is never still, so the shadow sways and swells a little.
+  let sway = vec2<f32>(0.022 * sin(t * 2.3 + h * 9.0) + 0.012 * sin(t * 5.1), 0.010 * sin(t * 3.7 + h * 5.0));
+  let q = (r + sway) * (0.97 + 0.015 * sin(t * 4.3 + h * 3.0));
+  let shade = acShade(q, kind, h, t, 0.045);
+  let to = r - touch;
+  let near = exp(-dot(to, to) * 0.55);
+  let core = exp(-dot(r - vec2<f32>(0.0, 0.05), r - vec2<f32>(0.0, 0.05)) * 0.9);
+  // Card is pulp: it lets light through unevenly.
+  let pulp = 0.78 + 0.34 * acNoise(r * 26.0) + 0.12 * acNoise(r * 90.0);
+  return mix(vec3<f32>(1.0, 0.36, 0.080), vec3<f32>(1.0, 0.66, 0.27), core) * (0.20 + 0.95 * core) * (1.0 - 0.92 * shade) * pulp * (0.45 + 0.75 * near);
+}
+
 struct AcFlap {
   cover: f32,
   s: f32,        // 0 at the hinge, 1 at the free edge
@@ -449,7 +509,8 @@ fn acFlapAt(p: vec2<f32>, id: vec2<i32>, a: f32, g: AcGrid, e: f32) -> AcFlap {
 
 // A door's front: the painting under a wash of colour, a printed frame, and the number.
 // r = place on the door in half-heights, at = the same place on the card.
-fn acFront(under: vec3<f32>, r: vec2<f32>, at: vec2<f32>, g: AcGrid, n: i32, h: f32, ew: f32) -> vec3<f32> {
+// leaf: xy = toward the light, as long as it is strong, z = how far the number has turned to gold.
+fn acFront(under: vec3<f32>, r: vec2<f32>, at: vec2<f32>, g: AcGrid, n: i32, h: f32, ew: f32, leaf: vec3<f32>) -> vec3<f32> {
   var washes = array<vec3<f32>, 5>(vec3<f32>(0.36, 0.022, 0.030), vec3<f32>(0.024, 0.135, 0.075), vec3<f32>(0.47, 0.270, 0.055), vec3<f32>(0.045, 0.110, 0.235), vec3<f32>(0.56, 0.430, 0.250));
   let wash = washes[i32(floor(h * 4.999))];
   let grain = 0.80 + 0.35 * acNoise(at * vec2<f32>(20.0, 95.0));
@@ -460,7 +521,19 @@ fn acFront(under: vec3<f32>, r: vec2<f32>, at: vec2<f32>, g: AcGrid, n: i32, h: 
   c = mix(c, gold, acIn(length(abs(r) - size) - 0.050, ew));
   let pen = acNumber((r - vec2<f32>(0.0, 0.02)) / 0.33, n) * 0.33;
   c = mix(c, wash * 0.16, acIn(pen - 0.108, ew + 0.012) * 0.80);
-  return mix(c, vec3<f32>(0.90, 0.79, 0.57), acIn(pen - 0.060, ew));
+  var ink = vec3<f32>(0.90, 0.79, 0.57);
+  if (leaf.z > 0.0 && pen < 0.12) {
+    // Stamped foil: the stroke is a low ridge, so one flank faces the lamp and the other does not.
+    let power = length(leaf.xy);
+    let toLamp = leaf.xy / max(power, 1e-4);
+    let step1 = acNumber((r + toLamp * 0.012 - vec2<f32>(0.0, 0.02)) / 0.33, n) * 0.33;
+    let faces = clamp((step1 - pen) / 0.012, -1.0, 1.0) * smoothstep(0.004, 0.034, pen);
+    let crinkle = acNoise(at * 330.0) - 0.5;
+    let shine = clamp(0.42 + 0.58 * faces + 0.30 * crinkle, 0.0, 1.4);
+    let gilt = vec3<f32>(0.98, 0.60, 0.150) * (0.34 + (0.26 + 2.1 * shine * shine) * power) + vec3<f32>(1.0, 0.86, 0.55) * pow(shine, 7.0) * power * 1.1;
+    ink = mix(ink, gilt, leaf.z);
+  }
+  return mix(c, ink, acIn(pen - 0.060, ew));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -521,6 +594,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let inHole = acInside(id, g);
   let lampK = mix(0.35, 1.85, lampP) * (1.0 + 0.45 * env.y);
 
+  // The numbers turn to gold as the mids rise.
+  let gild = smoothstep(0.03, 0.35, env.y);
+  var lampDir = vec2<f32>(-0.22, 0.28);
+
   // Warm light that falls out of open boxes on to the card, and out of the seams of glowing doors.
   var spill = 0.0;
   var seam = 0.0;
@@ -531,6 +608,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let a = acDoor(k, g, live);
       let d = max(acBox(p - acMid(k, g), g.half1), 0.0) / g.pitch.y;
       spill += smoothstep(0.05, 1.1, a) * exp(-d * 6.5);
+      if (gild > 0.0 && (i != 0 || j != 0)) {
+        let way = (acMid(k, g) - mid) / g.pitch.y;
+        lampDir += way / max(dot(way, way), 0.2) * smoothstep(0.05, 1.1, a) * 0.85;
+      }
       let n = acNum(k, g);
       let turnNow = select(0.0, 1.0, (n + i32(stepNow)) % 5 == 0);
       let turnWas = select(0.0, 1.0, (n + i32(stepNow) + 4) % 5 == 0);
@@ -590,7 +671,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // A shut door wears its front on the card.
   if (boxed && open1 < 0.5) {
     let r = q / g.half1.y;
-    col = mix(col, acFront(col / key, r, q + mid, g, num, h, e / g.half1.y) * key, smoothstep(e, -e, hole));
+    col = mix(col, acFront(col / key, r, q + mid, g, num, h, e / g.half1.y, vec3<f32>(lampDir, gild)) * key, smoothstep(e, -e, hole));
   }
   // The die-cut, with small bridges of card left at intervals and a crease for the hinge.
   if (inHole) {
@@ -600,6 +681,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hinge = select(0.0, 1.0, upright && q.x < 0.0);
     let bridge = mix(smoothstep(0.10, 0.20, abs(fract(run / 0.028) - 0.5)), 0.35, hinge);
     col *= 1.0 - 0.72 * cut * bridge;
+    // The beat pushes from behind. The free edges lift by a hair, and light finds the holes.
+    if (env.x > 0.0 && open1 < 0.5) {
+      let push1 = env.x * (0.45 + 0.75 * acHash(vec2<f32>(id) + 91.0));
+      let under = acBox(q - vec2<f32>(0.011, -0.013) * push1, g.half1);
+      let past = smoothstep(-px, px + 0.0006, hole);
+      col *= 1.0 - 0.66 * min(push1, 1.0) * past * smoothstep(0.0075, -0.0015, under);
+      let hot = smoothstep(px * 1.2 + 0.0016, 0.0, abs(hole - 0.0004)) * smoothstep(0.17, 0.30, abs(fract(run / 0.028) - 0.5)) * (1.0 - hinge);
+      col += AC_LAMP * (hot * 1.10 + 0.10 * exp(-abs(hole) / 0.0065) * (1.0 - hinge)) * min(push1, 1.2) * lampK;
+    }
   }
   col *= 1.0 - 0.60 * shadow;
   col += (col + 0.010) * AC_LAMP * spill * lampK * 0.95;
@@ -610,6 +700,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     col = mix(col, boxCol * (1.0 - 0.30 * shadow), boxCover);
   }
   col += AC_LAMP * seamLit * (1.0 - boxCover);
+  // The pointer warms the shut door that it is nearest to, from behind.
+  let warm = smoothstep(0.03, 0.30, active1) * lampK;
+  let touch = (ptr - acMid(hoverId, g)) / g.half1.y;
+  let onFlap = flap.cover > 0.0 && flap.front && all(flapId == hoverId);
+  let onCard = boxed && open1 < 0.5 && all(id == hoverId);
+  var through = vec3<f32>(0.0);
+  if (warm > 0.0 && (onFlap || onCard)) {
+    let at = select(q, vec2<f32>(flap.s * 2.0 - 1.0, flap.v) * g.half1, onFlap) / g.half1.y;
+    through = acThrough(at, touch, (acNum(hoverId, g) * 5 + 1) % 6, acHash(vec2<f32>(hoverId) + 77.0), t) * warm * 2.3;
+    // Pale ink and pale card let no more through than the darker washes do.
+    if (onCard) { col += through * (0.10 + min(col, vec3<f32>(0.28))); }
+  }
   var depth = mix(0.42, 0.18, boxCover);
 
   // The flap on top.
@@ -620,7 +722,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let wideK = g.half1.x / g.half1.y;
     var face: vec3<f32>;
     if (flap.front) {
-      face = acFront(acPaint(at, halfW, px), r, at, g, acNum(flapId, g), acHash(vec2<f32>(flapId) + 77.0), ew);
+      face = acFront(acPaint(at, halfW, px), r, at, g, acNum(flapId, g), acHash(vec2<f32>(flapId) + 77.0), ew, vec3<f32>(-0.26, 0.33, gild));
     } else {
       // The back: cream board with a printed star, lit by the lamp it was hiding.
       let grain = 0.90 + 0.14 * acNoise(at * 180.0);
@@ -633,9 +735,57 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let toKey = clamp(0.88 * cos(flapA) + 0.42 * sin(flapA), 0.0, 1.2);
     let bounce = smoothstep(0.05, 1.1, flapA) * lampK * select(1.05 * (1.15 - 0.70 * flap.s), 0.12, flap.front);
     var lit = face * (0.30 + 0.72 * toKey) * key + face * AC_LAMP * bounce;
+    if (warm > 0.0 && onFlap) { lit += through * (0.10 + min(face, vec3<f32>(0.28))) * (1.0 - smoothstep(0.55, 1.2, flapA)); }
     lit = mix(lit, vec3<f32>(0.62, 0.53, 0.38), smoothstep(0.985, 1.0, flap.s) * 0.5);
     col = mix(col, lit, flap.cover);
     depth = mix(depth, 0.45 + 0.42 * clamp(flap.high, 0.0, 1.2), flap.cover);
+  }
+
+  // ── Powder snow: caps on the ledges of shut doors, a drift at the foot of the frame.
+  let powder = vec3<f32>(0.62, 0.69, 0.82) * (0.62 + 0.38 * key) + AC_LAMP * (spill * 0.55 + seamLit * 0.30) * lampK;
+  let lies = acLedge(id, g, live);
+  if (lies > 0.0 && abs(q.x) < g.half1.x + 0.004) {
+    let ends = smoothstep(0.0, 0.020, g.half1.x + 0.002 - abs(q.x));
+    let high = 0.0165 * lies * ends * (0.40 + 0.85 * acNoise(vec2<f32>(p.x * 34.0, f32(id.y) * 7.0)) + 0.25 * acNoise(vec2<f32>(p.x * 120.0, 3.0)));
+    let y = q.y - g.half1.y + 0.0022;
+    let cap = smoothstep(-e, e, y) * smoothstep(e, -e, y - high) * (1.0 - flap.cover) * smoothstep(0.12, 0.03, a0);
+    // It hangs over a little, and shades the door under it.
+    col *= 1.0 - 0.40 * lies * ends * smoothstep(-0.010, 0.0, y) * smoothstep(e, -e, y) * (1.0 - flap.cover);
+    col = mix(col, powder * (0.72 + 0.40 * smoothstep(0.0, max(high, 1e-4), y)), cap);
+  }
+  if (s3.z > 0.0) {
+    let foot = p.y + 0.5 - 0.034;
+    let heap = 0.55 + 0.80 * acNoise(vec2<f32>(p.x * 9.0, 2.0)) + 0.30 * acNoise(vec2<f32>(p.x * 45.0, 5.0)) + 1.5 * smoothstep(halfW - 0.16, halfW - 0.02, abs(p.x));
+    let high = 0.0170 * s3.z * heap;
+    let drift = smoothstep(-e, e, foot) * smoothstep(e, -e, foot - high) * smoothstep(-e, e, halfW - 0.034 - abs(p.x));
+    col = mix(col, powder * (0.66 + 0.42 * smoothstep(0.0, max(high, 1e-4), foot)), drift * (1.0 - flap.cover));
+  }
+  // A door that swings open tips its ledge off, and the powder sifts down past the one below.
+  var sift = 0.0;
+  for (var j = 0; j <= 1; j++) {
+    let k = id + vec2<i32>(0, j);
+    let had = acLedge(k, g, live);
+    if (had <= 0.0) { continue; }
+    let loose = had * smoothstep(0.03, 0.30, acDoor(k, g, live));
+    if (loose <= 0.0) { continue; }
+    let to = p - acMid(k, g) - vec2<f32>(0.0, g.half1.y);
+    let fell = -to.y / g.pitch.y;
+    let side = smoothstep(g.half1.x * 1.04, g.half1.x * 0.86, abs(to.x + 0.004 * sin(to.y * 60.0 + t * 2.0)));
+    sift += loose * side * smoothstep(-0.01, 0.03, fell) * exp(-fell * 1.5) * smoothstep(1.45, 1.0, fell);
+  }
+  if (sift > 0.0) {
+    // The clock wraps where the pattern repeats.
+    for (var k = 0; k < 2; k++) {
+      let fk = f32(k);
+      let sc = vec2<f32>(210.0 - 60.0 * fk, 84.0 - 26.0 * fk);
+      let at = vec2<f32>(p.x + 0.0025 * sin(p.y * 50.0 + t * 1.7 + fk), p.y) * sc + vec2<f32>(0.0, fract(t * (0.105 + 0.040 * fk)) * 128.0);
+      let gi = vec2<f32>(floor(at.x), floor(at.y) - 128.0 * floor(floor(at.y) / 128.0));
+      let gh1 = acHash(gi + 300.0 + fk * 40.0);
+      let off = (fract(at) - 0.3 - 0.4 * vec2<f32>(fract(gh1 * 57.0), fract(gh1 * 131.0))) / sc;
+      let grain = smoothstep(0.0011 + px * 0.6, 0.0002, length(off * vec2<f32>(1.0, 0.30))) * step(0.62, gh1);
+      col += powder * grain * min(sift, 1.0) * (0.35 + 0.75 * fract(gh1 * 211.0));
+    }
+    col += powder * 0.10 * min(sift, 1.0);
   }
 
   // ── Mica glitter on the painted snow and the stars.
@@ -663,6 +813,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // ── State for the next frame.
   var stored = vec4<f32>(0.0);
+  // Treble shakes the powder down. In quiet it wastes away.
+  let dusting = smoothstep(0.03, 0.35, env.z);
   if (coord.y == 0) {
     if (coord.x == 0) {
       stored = vec4<f32>(fract(t), AC_MAGIC, ptr);
@@ -672,14 +824,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let hi = floor(phase * 256.0) / 256.0;
       stored = vec4<f32>(hi, phase - hi, stepNow, since);
     } else if (coord.x == 3) {
-      stored = vec4<f32>(slow, held, 0.0, 0.0);
+      stored = vec4<f32>(slow, held, clamp(s3.z + dt * (0.17 * dusting - 0.030), 0.0, 1.0), 0.0);
     }
   } else {
     let me = vec2<i32>(coord.x, coord.y - 1);
     if (acInside(me, g)) {
       var d = vec4<f32>(0.0);
       if (live) {
-        d = clamp(textureLoad(dataTextureC, coord, 0), vec4<f32>(0.0, -12.0, 0.0, 0.0), vec4<f32>(AC_WIDE + 0.3, 12.0, 8.0, 0.0));
+        d = clamp(textureLoad(dataTextureC, coord, 0), vec4<f32>(0.0, -12.0, 0.0, 0.0), vec4<f32>(AC_WIDE + 0.3, 12.0, 8.0, 1.0));
       }
       let h1 = acHash(vec2<f32>(me) + 31.0);
       let h2 = acHash(vec2<f32>(me) + 53.0);
@@ -721,7 +873,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         a = 0.0;
         v = 0.0;
       }
-      stored = vec4<f32>(min(a, AC_WIDE + 0.3), v, hold, 0.0);
+      // Its ledge fills while it is shut, and empties in a couple of seconds once it swings.
+      let gain = select(0.0, 0.24 * dusting * (0.6 + 0.8 * h2) - 0.030, a < 0.03);
+      let ledge = clamp(d.w * exp(-dt * 1.25 * smoothstep(0.03, 0.30, a)) + dt * select(-0.05, gain, a < 0.03), 0.0, 1.0);
+      stored = vec4<f32>(min(a, AC_WIDE + 0.3), v, hold, ledge);
     }
   }
   textureStore(dataTextureA, coord, stored);
