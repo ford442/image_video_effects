@@ -1,0 +1,17 @@
+{
+  "id": "gen-wof-porch-swing-pendulum",
+  "name": "WoF Porch Swing Pendulum",
+  "url": "shaders/gen-wof-porch-swing-pendulum.wgsl",
+  "description": "Weeks on Fire hybrid for the Episode 3 porch. A porch swing hangs in front of the cast on two chains, a true pendulum whose bench stays level. Warm porchlight and cyan lasers are tested against every link they pass through, so shafts and beams strobe through the chains as they move, and the lit links leave damped motion trails that stay behind the cast. A sweep of the pointer pushes the swing, holding takes the bench and pulls it along, and a click gives a hard shove that rings down over a few swings and whips up the chains. Bass sets the tempo, mids sweep the lasers and treble glints the links. Face Radius, default off, keeps a centred ellipse exactly as filmed, so faces stay still while the chains move. With no picture bound it plays over a stand-in front porch at night.",
+  "category": "generative",
+  "tags": ["weeks-on-fire", "hybrid", "porch-swing", "pendulum", "chain", "laser", "porchlight", "trails", "neon", "audio"],
+  "features": ["audio-reactive", "mouse-driven", "click-reactive", "held-drag", "temporal", "semantic-alpha", "generated-depth", "upgraded-rgba"],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    {"id": "swingAmount", "name": "Swing Amount", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x"},
+    {"id": "lightPower", "name": "Light Power", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y"},
+    {"id": "trailMemory", "name": "Trail Memory", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z"},
+    {"id": "faceRadius", "name": "Face Radius", "default": 0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w"}
+  ]
+}
