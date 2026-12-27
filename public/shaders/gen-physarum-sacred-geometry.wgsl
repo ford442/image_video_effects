@@ -3,18 +3,25 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19, 2026-12-14
+//  Upgraded: 2026-10-19, 2026-12-14, 2026-12-27
 //  Ideas: Flower-of-Life compass; Tero tube reinforcement; shuttle streaming; five-fold dislocation scar;
 //         isotropic 9-point Laplacian diffusion + vein cross-section (sol core / gel wall) from −∇²₉ (§12.2D);
 //         plasmodial sheet filling the vesica petals bounded by live arcs (§12.1 t2);
 //         sporangia fruiting on well-fed compass junctions (domain-native);
-//         glossy tube relief, a wet highlight on the vein flank from the trail gradient (domain-native)
-//  A packing: ACES display RGBA in A (alpha = pheromone trail density in [0,1], fed back from C.a as the
-//             Physarum trail field; saturating deposit keeps it off the clamp); corner texel A.r =
-//             TRAIL_SENTINEL (C without it = another shader's data → trail starts empty);
-//             writeTexture alpha = 0.88 + 0.12·trail (display only)
+//         glossy tube relief, a wet highlight on the vein flank from the trail gradient (domain-native);
+//         anastomosis: where 3+ tubes cross a small ring the walls dissolve into a web of sol (music, bass);
+//         dry cracks on trails that faded below their remembered thickness (music);
+//         dyed flake: a held oat flake bleeds blue dye that travels only inside the tubes (hold);
+//         spore burst: the click circle runs on and splits the ripe heads it reaches (click)
+//  Default look: the 2026-12-27 ideas wait for sound, a hold or a click; at rest the picture is unchanged
+//  A packing: A.a = pheromone trail density in [0,1], fed back from C.a as the Physarum trail field
+//             (saturating deposit keeps it off the clamp); A.g = dye 0..1; A.b = remembered trail
+//             thickness 0..1; A.r = display red except texel (0,0) = play (slewed loudness 0..1) and the
+//             corner texel = TRAIL_SENTINEL (C without it = another shader's data → all state starts
+//             empty); writeTexture alpha = 0.88 + 0.12·trail (display only)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 // A.r of the corner texel: marks C as this shader's own trail (f16-exact, never a display value).
 const TRAIL_SENTINEL: f32 = -0.6875;
@@ -88,6 +95,25 @@ fn sacredMask(uv: vec2<f32>, t: f32) -> f32 {
     return clamp(h1 + h2 * 0.5, 0.0, 1.0);
 }
 
+// Dried slime: distance between the two nearest cell points (0 on a crack line).
+fn crackEdge(p: vec2<f32>) -> f32 {
+    let cell = floor(p);
+    let f = fract(p);
+    var f1 = 9.0;
+    var f2 = 9.0;
+    for (var j = -1; j <= 1; j = j + 1) {
+        for (var i = -1; i <= 1; i = i + 1) {
+            let g = vec2<f32>(f32(i), f32(j));
+            let id = cell + g;
+            let o = vec2<f32>(hash21(id + vec2<f32>(3.1, 17.7)), hash21(id + vec2<f32>(23.9, 5.3)));
+            let d = length(g + o - f);
+            f2 = min(f2, max(d, f1));
+            f1 = min(f1, d);
+        }
+    }
+    return f2 - f1;
+}
+
 // Mandelbrot orbit trap for fractal color accents
 fn mandelbrotTrap(c: vec2<f32>) -> f32 {
     var z = vec2<f32>(0.0);
@@ -151,8 +177,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Mouse: hover repels agents (old 120px -> 80px band, scaled by Mouse Influence);
     // held mouse becomes an oat-flake food source that draws orbits in.
-    // Generative input shows storage row 0 at the bottom: the pointer acts at 1 - mouse.y.
-    let mousePos = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) * fres;
+    let mousePos = genPointerUv() * fres;
     let repR = 240.0 * mouseInf * pxScale;
     let held = u.zoom_config.w > 0.5;
     let mousePush = S * 0.3;
@@ -177,6 +202,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // later. The corner texel of A carries a sentinel; without it, start empty.
     let owned = select(0.0, 1.0, abs(textureLoad(dataTextureC, maxCoord, 0).r - TRAIL_SENTINEL) < 1e-3);
     trailOwned = owned;
+    // Music gate: loudness slewed across frames (up in ~0.6 s, down in ~3 s, back to exactly 0).
+    let playPrev = textureLoad(dataTextureC, vec2<i32>(0), 0).r * owned;
+    let loud = clamp((bass + mids + treble) * 1.2, 0.0, 1.0);
+    let play = clamp(playPrev + clamp(loud - playPrev, -0.006, 0.03), 0.0, 1.0);
     for (var dj = -2; dj <= 2; dj = dj + 1) {
         let j = j0 + dj;
         let xOff = select(0.0, S * 0.5, (abs(j) % 2) == 1);
@@ -244,7 +273,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let age = time - rp.z;
         if (age >= 0.0 && age < 2.5) {
             let rr = S * min(age / 0.8, 1.0);
-            let dr = length(p - vec2<f32>(rp.x, 1.0 - rp.y) * fres) - rr;
+            let dr = length(p - genRippleUv(ri) * fres) - rr;
             let fade = select(1.0, exp(-(age - 0.8) * 3.0), age > 0.8);
             deposit += exp(-dr * dr / (4.5 * sigma * sigma)) * fade * 0.6;
         }
@@ -255,13 +284,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // strands bled into a saturated blob field and the compass circles never
     // read. Diffuse with the isotropic stencil (0.2 edges, 0.05 corners, −1
     // centre; clamped coords = no-flux border) at a rate that keeps strands thin.
-    let prevTrail = textureLoad(dataTextureC, coords, 0).a * owned;
+    let prevState = textureLoad(dataTextureC, coords, 0) * owned;
+    let prevTrail = prevState.a;
+    var dyeNear = 0.0;                // dye held by the eight neighbours
     var edgeSum = 0.0;
     var cornerSum = 0.0;
     var trailGrad = vec2<f32>(0.0);   // Idea 8: Sobel gradient of the same nine taps
     for (var i = -1; i <= 1; i = i + 1) {
         for (var j = -1; j <= 1; j = j + 1) {
-            let tap = textureLoad(dataTextureC, clamp(coords + vec2<i32>(i, j), vec2<i32>(0), maxCoord), 0).a * owned;
+            let tapState = textureLoad(dataTextureC, clamp(coords + vec2<i32>(i, j), vec2<i32>(0), maxCoord), 0) * owned;
+            let tap = tapState.a;
+            dyeNear = max(dyeNear, tapState.g);
             let isEdge = select(0.0, 1.0, (i == 0) != (j == 0));
             let isCorner = select(0.0, 1.0, i != 0 && j != 0);
             edgeSum += tap * isEdge;
@@ -299,6 +332,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // background to 0. (×1.5 keeps the early-growth density of the old linear add.)
     let depAmt = clamp(deposit * depositGain * 1.5, 0.0, 1.0);
     let trailDensity = clamp(diffused + depAmt * (1.0 - diffused) - 0.0006, 0.0, 1.0);
+
+    // State for the display ideas below; none of it feeds the trail.
+    // Remembered thickness: follows the trail up at once and lets go of it over ~7 s.
+    let husk = max(trailDensity, prevState.b - 0.0023);
+    // Dye: seeps 1 px/frame from neighbour to neighbour, only where a tube is open, and loses a
+    // little with every pixel, so it reaches about three lattice spacings from the flake.
+    let tubeOpen = smoothstep(0.12, 0.4, blurResult);
+    let flakeStain = select(0.0, smoothstep(S * 0.3, S * 0.12, length(p - mousePos)), held);
+    let dye = clamp(max(max(prevState.g - mix(0.03, 0.004, tubeOpen),
+                            (dyeNear - 1.0 / (S * 3.0)) * tubeOpen), flakeStain), 0.0, 1.0);
 
     // Procedural color mapping with geometry + orbit trap accents
     let trap = mandelbrotTrap((uv - 0.5) * 2.5);
@@ -371,6 +414,40 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let head = (1.0 - smoothstep(0.8, 1.0, rr2)) * ripe;
     let rim = smoothstep(0.45, 0.95, rr2) * head;
     let shine = exp(-dot(rel - vec2<f32>(-0.35, 0.4), rel - vec2<f32>(-0.35, 0.4)) * 14.0) * head;
+
+    // ── Native idea 12: spore burst ──────────────────────────────────────
+    // The click circle keeps travelling at the speed it was drawn. When it reaches a
+    // ripe head the skin splits along five lobes and a puff of spores is let go.
+    var burstOpen = 0.0;
+    var spores = 0.0;
+    if (ripe > 0.01) {
+        for (var bi = 0u; bi < rippleCount; bi = bi + 1u) {
+            let since = time - u.ripples[bi].z - length(nodeC - genRippleUv(bi) * fres) / (S * 1.25);
+            let reachFade = 1.0 - smoothstep(3.0, 4.5, length(nodeC - genRippleUv(bi) * fres) / S);
+            if (since <= 0.0 || since >= 2.6 || reachFade <= 0.0) { continue; }
+            burstOpen = max(burstOpen, smoothstep(0.0, 0.2, since) * (1.0 - smoothstep(1.8, 2.6, since)) * reachFade);
+            let away = (p - nodeC) / (S * 0.52);
+            let flung = 1.0 - exp(-since * 2.0);
+            let sector = (atan2(away.y, away.x) / 6.2831853 + 0.5) * 13.0;
+            var dust = 0.0;
+            for (var si = -1; si <= 1; si = si + 1) {
+                let k = (floor(sector) + f32(si) + 13.0) % 13.0;
+                for (var ring = 0; ring < 3; ring = ring + 1) {
+                    let h1 = hash21(nodeId + vec2<f32>(k * 1.7 + 3.0, f32(ring) * 5.3 + 1.0));
+                    let h2 = hash21(nodeId + vec2<f32>(k * 2.3 + 11.0, f32(ring) * 3.1 + 7.0));
+                    let ang = (k + h1) / 13.0 * 6.2831853 - 3.14159265 + since * (h2 - 0.5) * 0.5;
+                    let q = away - vec2<f32>(cos(ang), sin(ang)) * flung * (0.3 + 0.65 * h2);
+                    dust = max(dust, exp(-dot(q, q) / 0.0024));
+                }
+            }
+            let cloud = exp(-dot(away, away) / max(flung * flung * 0.3, 1e-3)) * 0.25;
+            spores = max(spores, (dust + cloud) * smoothstep(0.02, 0.12, since) * exp(-since * 0.75)
+                                 * smoothstep(0.05, 0.35, ripe) * reachFade * (1.0 - smoothstep(0.85, 1.05, length(away))));
+        }
+    }
+    let lobeCut = burstOpen * head * smoothstep(0.1, 0.45, rr2)
+                * smoothstep(0.35, 0.85, cos(atan2(rel.y, rel.x) * 5.0 + hash21(nodeId) * 6.28318));
+
     let halo = exp(-max(rr2 - 1.0, 0.0) * 0.9) * (1.0 - head) * ripe * step(1.0, rr2);
 
     // Composite with original video
@@ -378,9 +455,59 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let coverage = clamp(trailVis + geo * 0.4 + accent * 0.3 + sheet * 0.3 + head, 0.0, 1.0);
     var mixed = mix(vidColor.rgb, colorVec, clamp(trailVis + geo * 0.25, 0.0, 1.0));
     mixed = mix(mixed, sheetCol, sheet * 0.42 * (1.0 + bass * 0.3));
+
+    // ── Native idea 11: dyed flake ──
+    // Strong dye is blue; thinned into the yellow sol further out it reads green.
+    if (dye > 0.0) {
+        let dyeCol = mix(vec3<f32>(0.1, 0.42, 0.08), vec3<f32>(0.01, 0.13, 0.42), smoothstep(0.35, 0.95, dye));
+        let lumTube = clamp(dot(mixed, vec3<f32>(0.3, 0.5, 0.2)), 0.0, 1.0);
+        mixed = mix(mixed, dyeCol * (0.45 + 0.75 * lumTube), smoothstep(0.0, 0.35, dye) * (0.2 + 0.65 * tubeOpen));
+    }
+
+    if (play > 0.0) {
+        // ── Native idea 9: anastomosis ───────────────────────────────────
+        // Read the skeleton: the number of strands crossing a small ring round this pixel is
+        // half the on/off changes along it (2 = a tube, 3 or more = a meeting).
+        // Two rings averaged, and only well inside the arms: one ring alone gives a ragged web.
+        var changes = 0.0;
+        var ringOn = 0.0;
+        for (var ar = 0; ar < 2; ar = ar + 1) {
+            let ringR = max(S * (0.12 + 0.06 * f32(ar)), 2.5 + f32(ar) * 1.5);
+            var firstOn = 0.0;
+            var lastOn = 0.0;
+            for (var ai = 0; ai < 14; ai = ai + 1) {
+                let ra = (f32(ai) + 0.5 * f32(ar)) * 0.44879895;
+                let rc = clamp(coords + vec2<i32>(round(vec2<f32>(cos(ra), sin(ra)) * ringR)), vec2<i32>(0), maxCoord);
+                let on = smoothstep(0.08, 0.6, textureLoad(dataTextureC, rc, 0).a * owned);
+                if (ai == 0) { firstOn = on; } else { changes += abs(on - lastOn); }
+                lastOn = on;
+                ringOn += on / 28.0;
+            }
+            changes += abs(firstOn - lastOn);
+        }
+        let fuse = smoothstep(1.55, 2.35, changes * 0.25) * smoothstep(0.2, 0.36, ringOn) * play;
+        // Walls gone, crotches filled: a web of sol, thinner where the arms already are.
+        let web = fuse * (1.0 - 0.6 * smoothstep(0.5, 0.95, trailVis)) * (0.7 + 0.3 * bass);
+        mixed = mix(mixed, vec3<f32>(0.56, 0.22, 0.012) * (0.85 + 0.45 * bass), clamp(web, 0.0, 0.9));
+
+        // ── Native idea 10: dry cracks ───────────────────────────────────
+        // Only where the trail has sunk well below what this spot remembers.
+        let dry = smoothstep(0.35, 0.7, husk - trailDensity) * (1.0 - smoothstep(0.22, 0.45, trailDensity))
+                * (1.0 - fuse) * play;
+        if (dry > 0.005) {
+            let edge = crackEdge(p / max(S * 0.12, 3.5));
+            let crack = 1.0 - smoothstep(0.05, 0.05 + 0.2 * dry, edge);
+            let curl = smoothstep(0.2, 0.32, edge) * (1.0 - smoothstep(0.32, 0.55, edge));
+            mixed = mix(mixed, vec3<f32>(0.6, 0.5, 0.35) + vec3<f32>(0.16, 0.14, 0.1) * curl, dry * 0.55);
+            mixed = mix(mixed, vec3<f32>(0.09, 0.055, 0.03), crack * dry * 0.85);
+        }
+    }
     mixed *= 1.0 - halo * 0.6;
     let sporeCol = vec3<f32>(0.07, 0.06, 0.08) + vec3<f32>(0.42, 0.3, 0.62) * rim * (0.6 + mids * 0.4);
     mixed = mix(mixed, sporeCol, head) + vec3<f32>(0.95, 0.92, 1.0) * shine * 0.6;
+    mixed = mix(mixed, vec3<f32>(0.86, 0.74, 0.58), lobeCut * 0.85);
+    mixed = mix(mixed, vec3<f32>(0.07, 0.035, 0.08), clamp(spores * 1.5, 0.0, 0.85));
+    mixed = clamp(mixed, vec3<f32>(0.0), vec3<f32>(6.0));
 
     // Held mouse: warm oat-flake glow at the food source
     var food = vec3<f32>(0.0);
@@ -391,9 +518,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     let controlled = applyGenerativePrimaryControls(vec4<f32>(mixed + food, 1.0));
     let display = acesToneMap(controlled.rgb * (1.0 + bass * 0.1));
-    // A.a stays the raw trail (it is the sim state read back from C.a); the
-    // display alpha floors at 0.88 so the dark substrate is not a white-page wash.
-    var finalColor = vec4<f32>(display, trailDensity);
+    // A.a stays the raw trail (it is the sim state read back from C.a), A.g and A.b carry
+    // the dye and the remembered thickness; the display alpha floors at 0.88 so the dark
+    // substrate is not a white-page wash.
+    var finalColor = vec4<f32>(display.r, dye, husk, trailDensity);
+    if (all(coords == vec2<i32>(0))) { finalColor.r = play; }
     if (all(coords == maxCoord)) { finalColor.r = TRAIL_SENTINEL; }
     let displayOut = vec4<f32>(display, clamp(0.88 + trailDensity * 0.12, 0.0, 1.0));
 

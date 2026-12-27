@@ -13,7 +13,7 @@
     "oxidation",
     "patina"
   ],
-  "description": "Persistent diffusion-limited copper growth with exact eight-neighbor aggregation, electrolyte depletion, stored oxidation age, and conductive tip activity. Bass thickens deposition, mids tune attachment, treble drives sparks, held mouse acts as an electrode, and timestamp-bounded clicks nucleate new dendrites. The copper-sulphate bath glows cupric blue and runs clear in depleted halos around the metal, and hydrogen bubbles stream up off fresh copper.",
+  "description": "Persistent diffusion-limited copper growth with exact eight-neighbor aggregation, electrolyte depletion, stored oxidation age, and conductive tip activity. Bass thickens deposition, mids tune attachment, treble drives sparks, held mouse acts as an electrode, and timestamp-bounded clicks nucleate new dendrites. The copper-sulphate bath glows cupric blue and runs clear in depleted halos around the metal, and hydrogen bubbles stream up off fresh copper. With music, the cathode rim burns bright, bubbles tow strings of tiny beads, and older copper breaks out in cuprite spots.",
   "workgroup_size": [
     16,
     16,
@@ -70,7 +70,7 @@
     "semantic-alpha",
     "aces-tonemap"
   ],
-  "feedbackPacking": "A/C = deposit, electrolyte depletion, oxidation age, fresh-tip activity; exact eight-neighbor DLA state",
+  "feedbackPacking": "A/C = deposit, electrolyte depletion, oxidation age, fresh-tip activity; exact eight-neighbor DLA state; corner texel = (sentinel, music gate, 0, 0)",
   "x-meta": {
     "upgrade": {
       "params": [

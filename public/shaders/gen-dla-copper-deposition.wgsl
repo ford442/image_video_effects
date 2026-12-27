@@ -4,16 +4,22 @@
 //  Features: persistent-state, mouse-driven, click-seeded, audio-reactive,
 //            upgraded-rgba, semantic-alpha, aces-tone-map
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-25, 2026-12-14
+//  Upgraded: 2026-10-10, 2026-10-25, 2026-12-14, 2026-12-27
 //  Ideas: tip screening; growth-front sheen; dendrite twin; electrolyte meniscus; annealing grain; current crowding;
 //         cupric-blue electrolyte (Cu2+ colours the bath, depleted halos around the deposit run clear, domain-native);
-//         hydrogen bubbles (gas beads born on fresh copper rise and swell, more with bass current, domain-native)
+//         hydrogen bubbles (gas beads born on fresh copper rise and swell, more with bass current, domain-native);
+//         live cathode edge (current crowds at the bare rim where deposition starts: bass, held electrode, click);
+//         bubble trails (each bead tows a string of tiny beads and a clear path back to its copper: music, treble);
+//         oxide bloom (velvety cuprite spots break out on older copper only: music, mids)
+//  Default look: the 2026-12-27 ideas wait for sound, a hold or a click; at rest the picture is unchanged
 //  A packing: raw deposit, depletion, oxidation, activity; corner texel A.r = DLA_SENTINEL
-//             (C without it is another shader's data, so the cell starts empty)
+//             (C without it is another shader's data, so the cell starts empty), A.g = play
+//             (slewed loudness 0..1)
 //  Prior: 2026-08-23 persistent DLA, electrodes, oxidation age, tip activity
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 fn hash22(p: vec2<f32>) -> vec2<f32> {
   var pp = p;
@@ -73,7 +79,7 @@ var<private> dlaOwned: f32 = 0.0;
 fn loadDla(p: vec2<i32>, size: vec2<i32>) -> vec4<f32> {
   let c = clampCoord(p, size);
   var v = textureLoad(dataTextureC, c, 0);
-  if (all(c == size - vec2<i32>(1))) { v.r = 0.0; }
+  if (all(c == size - vec2<i32>(1))) { v.r = 0.0; v.g = 0.0; }
   return v * dlaOwned;
 }
 
@@ -88,6 +94,20 @@ fn hashCell(c: vec2<i32>, salt: u32) -> f32 {
   return f32(pcg(bitcast<u32>(c.x) + pcg(bitcast<u32>(c.y) + pcg(salt)))) * (1.0 / 4294967296.0);
 }
 
+// Live edge of a conductor: a thin line on its rim, with 28 short uneven hairs of current
+// reaching into the bath. d = offset from its centre, r0 = rim radius, w = line width.
+fn liveEdge(d: vec2<f32>, r0: f32, w: f32, time: f32) -> f32 {
+  let r = length(d);
+  let line = (r - r0) / w;
+  let turn = (atan2(d.y, d.x) / 6.2831853 + 0.5) * 28.0;
+  let hairId = i32(floor(turn)) % 28;
+  let reach = r0 * (0.25 + 0.9 * hashCell(vec2<i32>(hairId, 3), 53u))
+    * (0.75 + 0.25 * sin(time * (1.5 + 2.0 * hashCell(vec2<i32>(hairId, 5), 59u)) + f32(hairId)));
+  let off = (fract(turn) - 0.5) / 28.0 * 6.2831853 * r / (w * 0.7);
+  let hair = exp(-off * off) * smoothstep(r0, r0 + w, r) * (1.0 - smoothstep(r0 + reach * 0.2, r0 + reach, r));
+  return exp(-line * line) + hair * 0.55;
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let res = vec2<f32>(u.config.zw);
@@ -96,14 +116,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let size = vec2<i32>(i32(res.x), i32(res.y));
   let uv = (vec2<f32>(global_id.xy) + 0.5) / res;
   let time = u.config.x;
-  // Generative input shows storage row 0 at the bottom: the pointer acts at 1 - mouse.y.
-  let mouse = clamp(vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z), vec2<f32>(0.0), vec2<f32>(1.0));
-  dlaOwned = select(0.0, 1.0, abs(textureLoad(dataTextureC, size - vec2<i32>(1), 0).r - DLA_SENTINEL) < 1e-3);
+  let mouse = clamp(genPointerUv(), vec2<f32>(0.0), vec2<f32>(1.0));
+  let cornerState = textureLoad(dataTextureC, size - vec2<i32>(1), 0);
+  dlaOwned = select(0.0, 1.0, abs(cornerState.r - DLA_SENTINEL) < 1e-3);
   let held = select(0.0, 1.0, u.zoom_config.w > 0.5);
   let bands = plasmaBuffer[0].xyz;
   let bass = bands.x;
   let mids = bands.y;
   let treble = bands.z;
+  // Music gate: loudness slewed across frames (up in ~0.6 s, down in ~3 s, back to exactly 0).
+  let playPrev = cornerState.g * dlaOwned;
+  let loud = clamp((bass + mids + treble) * 1.2, 0.0, 1.0);
+  let play = clamp(playPrev + clamp(loud - playPrev, -0.006, 0.03), 0.0, 1.0);
 
   let growthScale = mix(0.35, 1.8, u.zoom_params.x);
   let armCount = mix(3.0, 13.0, u.zoom_params.y);
@@ -149,15 +173,21 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let mouseDist = length((uv - mouse) * vec2<f32>(aspect, 1.0));
   seed = max(seed, held * (1.0 - smoothstep(0.0, 0.055, mouseDist)));
   var clickEnergy = 0.0;
+  let edgeW = max(0.0022, 0.9 / res.y);
+  var clickEdge = 0.0;
   let rippleCount = min(u32(u.config.y), 50u);
   for (var ri = 0u; ri < rippleCount; ri = ri + 1u) {
     let ripple = u.ripples[ri];
     let age = time - ripple.z;
     if (age < 0.0 || age > 2.4) { continue; }
-    let distanceToClick = length((uv - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(aspect, 1.0));
+    let distanceToClick = length((uv - genRippleUv(ri)) * vec2<f32>(aspect, 1.0));
     let front = exp(-abs(distanceToClick - age * 0.19) * 95.0) * exp(-age * 1.25);
     let nucleus = (1.0 - smoothstep(0.0, 0.025, distanceToClick)) * exp(-age * 2.0);
     clickEnergy += front + nucleus;
+    if (distanceToClick < 0.09) {
+      clickEdge = max(clickEdge, liveEdge((uv - genRippleUv(ri)) * vec2<f32>(aspect, 1.0), 0.025, edgeW, time)
+        * smoothstep(0.0, 0.12, age) * exp(-age * 1.6));
+    }
   }
   seed = max(seed, clamp(clickEnergy, 0.0, 1.0));
 
@@ -201,6 +231,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // ── Idea: current crowding ──
   // Fresh tips that are still exposed (the screening term) run hotter than buried metal.
   metal += vec3<f32>(1.2, 0.78, 0.36) * activity * exposed * (0.35 + bass * 0.25);
+  // ── Idea: oxide bloom ──
+  // Cuprite breaks out in spots, not as an even film. Every spot has its own onset against the
+  // stored oxidation, so the old roots mottle first and fresh tips stay clean.
+  if (play > 0.0 && previous.b > 0.08 && deposit > 0.1) {
+    var bloomIn = 0.0;
+    var bloomRim = 0.0;
+    for (var bs = 0; bs < 2; bs = bs + 1) {
+      let spotPx = max(res.y / select(34.0, 74.0, bs == 1), 5.0);
+      let spotP = (vec2<f32>(coord) + 0.5) / spotPx + f32(bs) * 0.37;
+      let spotId = vec2<i32>(floor(spotP));
+      let salt = 61u + u32(bs) * 8u;
+      let at = vec2<f32>(0.5) + (vec2<f32>(hashCell(spotId, salt), hashCell(spotId, salt + 1u)) - 0.5) * 0.34;
+      let onset = 0.08 + 0.45 * hashCell(spotId, salt + 2u);
+      let spread = smoothstep(onset, onset + 0.22, previous.b);
+      let ragged = 0.75 + 0.5 * noise2d(spotP * 5.0 + 3.7);
+      let q = length(fract(spotP) - at) * ragged / max(0.33 * spread, 0.02);
+      let inside = (1.0 - smoothstep(0.82, 1.05, q)) * smoothstep(0.0, 0.2, spread);
+      bloomRim = mix(bloomRim, smoothstep(0.5, 0.95, q), inside);
+      bloomIn = max(bloomIn, inside);
+    }
+    let cuprite = mix(vec3<f32>(0.42, 0.105, 0.045), vec3<f32>(0.15, 0.06, 0.13), bloomRim);
+    metal = mix(metal, cuprite * (0.75 + 0.35 * neighborMean),
+      bloomIn * play * smoothstep(0.1, 0.5, deposit) * (1.0 - clamp(activity, 0.0, 1.0)) * clamp(0.6 + 0.35 * mids, 0.0, 0.92));
+  }
   var electrolyteColor = vec3<f32>(0.008, 0.018, 0.025) + vec3<f32>(0.02, 0.08, 0.09) * depletion;
   // Idea: electrolyte meniscus — wet line where depletion is half full, off the metal.
   let meniscus = exp(-abs(depletion - 0.42) * 14.0) * (1.0 - smoothstep(0.15, 0.65, deposit));
@@ -238,11 +292,57 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let bubbleRim = smoothstep(0.7, 0.95, bD) * (1.0 - smoothstep(0.95, 1.15, bD)) * bLive;
   let bubbleGlint = exp(-dot(pxPos - bCenter - vec2<f32>(bWobble - bR * 0.35, bR * 0.4), pxPos - bCenter - vec2<f32>(bWobble - bR * 0.35, bR * 0.4)) / max(bR * bR * 0.04, 0.2)) * bLive;
   let bubble = clamp(bubbleRim + bubbleGlint, 0.0, 1.0);
+
+  // ── Idea: bubble trails ──
+  // The beads above this pixel in the same column each tow a string of tiny beads down to the
+  // copper they were born on, and leave a faint clear path through the blue bath.
+  var trailBead = 0.0;
+  var trailPath = 0.0;
+  if (play > 0.0) {
+    for (var tk = 0; tk < 3; tk = tk + 1) {
+      let tRow = bRow + f32(tk);
+      let tId = vec2<i32>(i32(bCol), i32(tRow));
+      if (hashCell(tId, 41u) > 0.35 + bass * 0.45) { continue; }
+      let tAge = fract(time * 0.7 + hashCell(tId, 23u)) / 0.7;
+      let tJit = vec2<f32>(hashCell(tId, 31u), hashCell(tId, 37u)) - 0.5;
+      let tCenter = vec2<f32>((bCol + 0.5 + tJit.x * 0.4) * cellPx, (tRow + 0.5 + tJit.y * 0.3) * cellPx + colOff + riseV * time);
+      let tCu = loadDla(vec2<i32>(tCenter - vec2<f32>(0.0, riseV * tAge)), size);
+      let tR = cellPx * (0.1 + 0.08 * hashCell(tId, 43u)) * (0.7 + tAge * 0.35);
+      let below = tCenter.y - tR - pxPos.y;
+      let tLen = riseV * tAge - tR;
+      if (below < 0.0 || below > tLen) { continue; }
+      // Where the bead was when it passed this height: the string keeps its wobble.
+      let passed = tAge - (tCenter.y - pxPos.y) / riseV;
+      let side = pxPos.x - tCenter.x - sin(passed * 7.0 + tJit.x * 20.0) * cellPx * 0.06;
+      let tLive = smoothstep(0.35, 0.7, tCu.r) * (1.0 - tCu.b * 0.7) * (1.0 - smoothstep(1.0, 1.43, tAge));
+      let gapPx = max(cellPx * 0.13, 3.0);
+      let slot = (fract(below / gapPx) - 0.5) * gapPx;
+      let miniR = max(tR * 0.3 * (1.0 - 0.6 * below / max(tLen, 1.0)), 0.7);
+      trailBead = max(trailBead, exp(-(side * side + slot * slot) / (miniR * miniR)) * tLive * (1.0 - 0.6 * below / max(tLen, 1.0)));
+      trailPath = max(trailPath, exp(-side * side / (tR * tR * 0.8)) * tLive);
+    }
+    trailBead *= play * clamp(0.4 + 0.6 * treble, 0.0, 1.0);
+    trailPath *= play;
+    electrolyteColor = mix(electrolyteColor, vec3<f32>(0.05, 0.13, 0.17), trailPath * 0.55 * (1.0 - smoothstep(0.2, 0.7, deposit)));
+  }
+
+  // ── Idea: live cathode edge ──
+  // Current crowds at the rim of a bare conductor, which is where deposition starts: the
+  // cathode (bass), the held electrode and a fresh click nucleus.
+  var edge = clickEdge * 0.9;
+  if (play > 0.0 && radius < 0.09) {
+    edge = max(edge, liveEdge(centered, 0.0245, edgeW, time) * play * clamp(0.35 + bass * 0.8, 0.0, 1.2));
+  }
+  if (held > 0.0 && mouseDist < 0.14) {
+    edge = max(edge, liveEdge((uv - mouse) * vec2<f32>(aspect, 1.0), 0.055, edgeW, time) * clamp(0.6 + bass * 0.5, 0.0, 1.2));
+  }
   let input = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
   let effectAlpha = clamp(deposit * 0.9 + activity * 0.25 + spark * 0.2 + bubble * 0.4, 0.0, 1.0);
   var hdr = mix(input.rgb, electrolyteColor + metal, clamp(0.35 + effectAlpha * 0.65, 0.0, 1.0));
   hdr += vec3<f32>(0.7, 0.85, 0.95) * bubbleRim * 0.55 + vec3<f32>(1.0) * bubbleGlint * 0.8;
-  let alpha = max(input.a, effectAlpha);
+  hdr += vec3<f32>(0.75, 0.9, 1.0) * trailBead * 0.85 + vec3<f32>(1.35, 1.0, 0.6) * edge * 1.1;
+  hdr = clamp(hdr, vec3<f32>(0.0), vec3<f32>(12.0));
+  let alpha = max(input.a, clamp(effectAlpha + trailBead * 0.3 + edge * 0.5, 0.0, 1.0));
   // The depth texture is canvas-sized; sample it at uv, not at working-size texel coords.
   let depthIn = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let depth = mix(depthIn, clamp(deposit * 0.82 + activity * 0.18, 0.0, 1.0), effectAlpha);
@@ -251,6 +351,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   textureStore(writeTexture, coord, display);
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
   var state = vec4<f32>(deposit, depletion, oxidation, activity);
-  if (all(coord == size - vec2<i32>(1))) { state.r = DLA_SENTINEL; }
+  if (all(coord == size - vec2<i32>(1))) { state.r = DLA_SENTINEL; state.g = play; }
   textureStore(dataTextureA, coord, state);
 }

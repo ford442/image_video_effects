@@ -78,8 +78,8 @@ ADD:
      two short pale threads off their wingtips, along their own heading, only in the bright half of
      the banking band
 FORBID: recolouring the flock, streaks in the smooth core, darkening the whole sky, a second click wave
-A PACKING: unchanged (display RGBA, alpha read as density); texel (0,0), hidden under the ground, holds
-  (play, 0, 0, sentinel). New layers never enter A.a
+A PACKING: unchanged (display RGBA, alpha read as density); the alpha of texel (0,0), hidden
+  under the ground, holds play. New layers never enter A
 ```
 
 ```
@@ -121,3 +121,25 @@ FORBID: a ground plane, a new leaf colour, moving the trunk, gusts from the held
 A PACKING: A.rgb unchanged (raw HDR). A.a, which `main` never reads, holds play, wind, wind speed and
   the last pointer x in the first four texels of row 0
 ```
+
+## As built
+
+All thirteen ideas are in the files.
+
+| Shader | Where each idea lives |
+|---|---|
+| physarum | 1 the two-ring count and `fuse` / `web`; 2 `husk`, `crackEdge` and the `dry` block; 3 `dye`, `flakeStain` and `dyeCol`; 4 the `burstOpen` / `spores` loop and `lobeCut` |
+| murmuration | 1 the `column` sum, `water` and `mist`; 2 `earthShadow` and `belt`; 3 the `hardBank` / `streak` block |
+| copper | 1 `liveEdge` and `edge`; 2 the `trailBead` / `trailPath` loop; 3 the `bloomIn` / `cuprite` block |
+| tree | 1 `budPath` in the leaf loop and the bud block after it; 2 the `rootField` loop; 3 `breeze` in the bend and in `fallPos` |
+
+- **Default look:** in silence, with the pointer at rest and no click, colour, alpha and depth are
+  byte-identical to `main` for three slider settings and start times 0, 97 and 600 s. After music, a hold
+  and a click followed by quiet, each returns to exactly the same picture, with 32-bit and 16-bit state.
+- **Simulation rules:** with music, pointer and clicks running, the stored trail, all copper channels and
+  the flock's stored colour and density are byte-identical to `main`, gate texels aside. The tree has no
+  simulation; its wind bends the branches on purpose while music or a pointer sweep drives it.
+- **Moved from the cards:** a spot must fade further before it cracks than first planned, so the veins keep
+  their colour. The physarum web is averaged over two rings because one ring gave a ragged edge.
+- **Cost with music, SwiftShader:** a frame takes about 1.0x (physarum), 1.15x (murmuration), 1.6x (copper,
+  the cheapest file) and 1.2x (tree) as long as on `main`. No real GPU has been measured.
