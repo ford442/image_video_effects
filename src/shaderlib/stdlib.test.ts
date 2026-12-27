@@ -196,6 +196,9 @@ const REFERENCE: Record<string, () => number[]> = {
   'hash.hashCell33': () => pcg3d(i32(-1), 0, 5).map(unit),
   // value noise at a lattice point is exactly the cell hash
   'noise.valueNoise.lattice': () => [unit(pcg2d(i32(-3), i32(7))[0])],
+  // synth noise is the same hash, mapped to -1..1
+  'synth.noise.first': () => [unit(pcg2d(1, 2)[0]) * 2 - 1],
+  'synth.noise.seed': () => [unit(pcg2d(1, 3)[0]) * 2 - 1],
 };
 
 describe('golden cases', () => {
@@ -218,6 +221,20 @@ describe('golden cases', () => {
 
   it('every hash case has an independent reference', () => {
     for (const c of golden.cases.filter((g) => g.id.startsWith('hash.'))) expect(REFERENCE[c.id], c.id).toBeDefined();
+  });
+});
+
+describe('_std synth', () => {
+  it('has a golden case for every helper', () => {
+    const exprs = golden.cases.filter((c) => c.id.startsWith('synth.')).map((c) => c.expr);
+    for (const d of mod('synth').decls) {
+      expect(exprs.some((e) => e.startsWith(`${d.name}(`)), `${d.name} has no golden case`).toBe(true);
+    }
+  });
+
+  it('stays apart from _std audio, which reads sound', () => {
+    expect(mod('synth').requires).not.toContain('audio');
+    expect(mod('synth').requiresPrelude).toBe(false);
   });
 });
 

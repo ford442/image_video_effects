@@ -17,7 +17,7 @@
  */
 
 export const STD_DIR = 'public/shaders/_std';
-export const STD_MODULE_NAMES = ['math', 'hash', 'noise', 'color', 'tonemap', 'sdf', 'sample', 'audio'] as const;
+export const STD_MODULE_NAMES = ['math', 'hash', 'noise', 'color', 'tonemap', 'sdf', 'sample', 'audio', 'synth'] as const;
 export type StdModuleName = (typeof STD_MODULE_NAMES)[number];
 
 export const stdFileName = (name: string): string => `_std_${name}.wgsl`;

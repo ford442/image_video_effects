@@ -9,6 +9,7 @@ import {
 } from '../services/shaderApi';
 import './ShaderBrowser.css';
 import { getAudioReactiveBadgeLabel } from '../utils/audioReactiveBadge';
+import { makesSound, MAKES_SOUND_LABEL, MAKES_SOUND_TITLE } from '../utils/soundShader';
 import { isMultipass } from '../utils/multipass';
 import { hasGraph } from '../renderer/multipassRegistry';
 import { PassBadge } from './PassBadge';
@@ -89,6 +90,7 @@ export const ShaderBrowser: React.FC<{
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState('');
   const [multipassOnly, setMultipassOnly] = useState(false);
+  const [soundOnly, setSoundOnly] = useState(false);
   const [physicsLabOnly, setPhysicsLabOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [previewShader, setPreviewShader] = useState<ShaderMeta | null>(null);
@@ -101,6 +103,7 @@ export const ShaderBrowser: React.FC<{
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const deferredFilter = useDeferredValue(filter);
   const deferredMultipassOnly = useDeferredValue(multipassOnly);
+  const deferredSoundOnly = useDeferredValue(soundOnly);
   const deferredPhysicsLabOnly = useDeferredValue(physicsLabOnly);
 
   useEffect(() => {
@@ -214,7 +217,8 @@ export const ShaderBrowser: React.FC<{
     );
     const matchesMultipass = !deferredMultipassOnly || isMultipass(s.id);
     const matchesPhysicsLab = !deferredPhysicsLabOnly || hasGraph(s.id);
-    return matchesSearch && matchesMultipass && matchesPhysicsLab;
+    const matchesSound = !deferredSoundOnly || makesSound(s);
+    return matchesSearch && matchesMultipass && matchesSound && matchesPhysicsLab;
   });
 
   return (
@@ -254,6 +258,13 @@ export const ShaderBrowser: React.FC<{
         >
           Physics Lab
         </button>
+        <button
+          className={`shader-filter-chip ${soundOnly ? 'active' : ''}`}
+          onClick={() => startTransition(() => setSoundOnly(v => !v))}
+          title="Show only shaders that make sound"
+        >
+          {MAKES_SOUND_LABEL}
+        </button>
         <label className="shader-upload-btn">
           Upload .wgsl
           <input type="file" accept=".wgsl" onChange={handleUpload} hidden />
@@ -280,6 +291,9 @@ export const ShaderBrowser: React.FC<{
                 <span className="shader-audio-badge" title="Audio-reactive param mappings verified">
                   {audioBadge}
                 </span>
+              ) : null}
+              {makesSound(shader) ? (
+                <span className="shader-sound-badge" title={MAKES_SOUND_TITLE}>{MAKES_SOUND_LABEL}</span>
               ) : null}
               {thumbUrl ? (
                 <div className="shader-card-thumb-wrap">

@@ -264,6 +264,19 @@
   border: 1px solid rgba(121, 192, 255, 0.35);
 }
 
+.shader-sound-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffd479;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 212, 121, 0.4);
+}
+
 .shader-description {
   color: #b8b8b8;
   font-size: 14px;

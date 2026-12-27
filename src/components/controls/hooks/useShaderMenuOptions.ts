@@ -47,6 +47,7 @@ export function useShaderMenuOptions({
                 category: coordMap[mode.id]?.category ?? mode.category,
                 stars: rating?.stars,
                 ratingCount: rating?.ratingCount,
+                makesSound: mode.audioOutput === true,
             };
         }),
         [currentModes, coordMap, ratingMap]

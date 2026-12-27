@@ -6,6 +6,7 @@ import { ShaderThumbPlaceholder } from './ShaderThumbPlaceholder';
 import { useThumbnailManifest } from '../hooks/useThumbnailManifest';
 import { useSemanticShaderSearch } from '../hooks/useSemanticShaderSearch';
 import { substringFilter } from '../services/shaderSearch/semanticIndex';
+import { MAKES_SOUND_LABEL, MAKES_SOUND_TITLE } from '../utils/soundShader';
 import { requestShaderWarmup } from '../renderer/shaderWarmupSink';
 import './ShaderGallery.css';
 
@@ -34,6 +35,7 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [previewOnly, setPreviewOnly] = useState(false);
+  const [soundOnly, setSoundOnly] = useState(false);
   const [needsThumbOnly, setNeedsThumbOnly] = useState(false);
   const [smartSearch, setSmartSearch] = useState(false);
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
@@ -45,6 +47,7 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
     return Array.from(set);
   }, [options]);
 
+  const hasSoundShaders = useMemo(() => options.some(o => o.makesSound), [options]);
   const optionIds = useMemo(() => options.map(o => o.id), [options]);
   const semantic = useSemanticShaderSearch(search, smartSearch, optionIds);
 
@@ -52,6 +55,7 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
     const scoped = options.filter(o => {
       if (category && (o.category || 'other') !== category) return false;
       if (previewOnly && !hasThumbnail(o.id)) return false;
+      if (soundOnly && !o.makesSound) return false;
       if (needsThumbOnly && hasHealthyThumbnail(o.id)) return false;
       return true;
     });
@@ -60,12 +64,12 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
     // Boost ids with a healthy thumbnail; stable sort keeps CLIP order within each group.
     const ranked = semantic.hits.flatMap(hit => byId.get(hit.id) ?? []);
     return [...ranked.filter(o => hasHealthyThumbnail(o.id)), ...ranked.filter(o => !hasHealthyThumbnail(o.id))];
-  }, [options, search, category, previewOnly, needsThumbOnly, hasThumbnail, hasHealthyThumbnail, semantic.hits]);
+  }, [options, search, category, previewOnly, soundOnly, needsThumbOnly, hasThumbnail, hasHealthyThumbnail, semantic.hits]);
 
   // Reset pagination when filters change
   useEffect(() => {
     setVisibleCount(BATCH_SIZE);
-  }, [search, category, previewOnly, needsThumbOnly, semantic.hits]);
+  }, [search, category, previewOnly, soundOnly, needsThumbOnly, semantic.hits]);
 
   // Pre-compile what the user sees first; hovering a tile moves it to the front.
   useEffect(() => {
@@ -100,7 +104,7 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
 
   const countLabel = `${filtered.length} shader${filtered.length === 1 ? '' : 's'}${
     previewOnly ? ' (preview only)' : ''
-  }${needsThumbOnly ? ' (needs thumb)' : ''}${semantic.hits ? ' · ranked' : ''}`;
+  }${soundOnly ? ' (makes sound)' : ''}${needsThumbOnly ? ' (needs thumb)' : ''}${semantic.hits ? ' · ranked' : ''}`;
   const smartTitle = {
     off: 'Rank results by meaning (downloads a small CLIP text model on first use)',
     loading: 'Loading search model…',
@@ -143,6 +147,16 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
             />
             Has preview
           </label>
+          {hasSoundShaders && (
+            <label className="shader-gallery-preview-toggle" title={MAKES_SOUND_TITLE}>
+              <input
+                type="checkbox"
+                checked={soundOnly}
+                onChange={e => setSoundOnly(e.target.checked)}
+              />
+              Makes sound
+            </label>
+          )}
           <label className="shader-gallery-preview-toggle" title={smartTitle}>
             <input
               type="checkbox"
@@ -193,6 +207,9 @@ export const ShaderGallery: React.FC<ShaderGalleryProps> = ({ options, value, on
                         className="shader-gallery-thumb-placeholder"
                         showName={false}
                       />
+                    )}
+                    {opt.makesSound && (
+                      <span className="shader-gallery-sound-badge" title={MAKES_SOUND_TITLE}>{MAKES_SOUND_LABEL}</span>
                     )}
                     {(opt.stars !== undefined && opt.stars > 0) && (
                       <div className="shader-gallery-stars-overlay">

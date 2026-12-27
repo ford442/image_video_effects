@@ -32,6 +32,7 @@ export function renderStdlibDocs(modules: readonly StdModule[]): string {
     '- Every tonemap operator clamps input to ≥ 0 (the catalog ACES maps −0.18 to ≈ 0.68).',
     '- fbm-style sums are normalised by total amplitude, so the stated range holds for any octaves/gain.',
     '- Audio is `plasmaBuffer[0].xyz` and FFT bins `extraBuffer[5..132]` — never `u.config.yzw`.',
+    '- `audio` reads sound, `synth` makes it. Shaders that make sound: [`AUDIO_OUT.md`](AUDIO_OUT.md).',
     '',
     '## Testing',
     '',
