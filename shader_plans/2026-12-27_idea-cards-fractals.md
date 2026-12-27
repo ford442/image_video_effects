@@ -18,8 +18,8 @@ No overlap with ford442/image_video_effects#1974 or ford442/image_video_effects#
   preset. Every idea is multiplied by music, the held pointer or a click. In silence, with nothing held
   and no click, colour, alpha and depth must be byte-identical to `main` at any slider setting. With
   music playing a saved preset does look richer than on `main`; no slider turns that off.
-- **`play`, the music gate:** `loud / (loud + 0.35)` with `loud = bass + mids + treble`. No state, exactly
-  0 in silence, and it saturates, so ideas do not blink with every beat.
+- **Music gate:** saturating, `x / (x + k)`. No state, exactly 0 in silence, and ideas do not blink with
+  every beat.
 - **State:** none added. A keeps its packing in all four. No new `extraBuffer` use: the engine zeroes
   `[133..255]` every frame, so the mandelbulb's old spring stays inert and nothing new reads it.
 - **Pointer and clicks:** through `genPointerUv()` / `genRippleUv()`. The Dec 14 flips written by hand
@@ -122,3 +122,36 @@ ADD:
 FORBID: new crystals, moving the camera or the light, fog, a brighter ground overall
 A PACKING: unchanged (ACES display RGBA)
 ```
+
+## As built
+
+All sixteen ideas are in the files. Grep "Second pass" and the idea names.
+
+| Shader | At rest vs `main` | Frame time at rest / music / music + hold + 4 clicks |
+|---|---|---|
+| gen-buddhabrot-aura | byte-identical | 1.10x / 1.19x / 1.19x |
+| gen-audiovisual-mandelbulb-raymarcher | byte-identical | 1.01x / 1.11x / 0.99x |
+| gen-neural-fractal | byte-identical | 0.97x / 1.03x / 1.00x |
+| gen-prismatic-crystal-growth | byte-identical | 1.12x / 1.15x / 1.40x |
+
+- "Byte-identical" covers colour, alpha and depth in 17 silent setups per shader: six start times from 0 to
+  6000 s, each slider at its min and max, pointer moved, pointer off the canvas, and `rgba16float` state.
+  After music, a hold and a click followed by 6 s of quiet the picture is `main`'s again (the Buddhabrot's
+  feedback trail differs by at most 6e-8).
+- Frame times are from SwiftShader at 384x216, best of two medians, so differences of about 10 % are noise.
+- Audio at 3.0 with 50 clicks, sliders at min and max, t = 0 and t = 600, a tall frame and `rgba16float`
+  state: no non-finite pixels.
+- Largest frame-to-frame step in mean luma with moving audio and a click, `main` to edit: Buddhabrot 0.0025 to
+  0.0051, mandelbulb 0.0111 to 0.0094, neural 0.0216 to 0.0202, crystal 0.0932 to 0.0898. No strobing added.
+
+Changed from the cards:
+
+- The music gate is per band (`x / (x + k)`), not one shared `play`, so each idea follows its own band.
+- Minibrots: only the largest is a few pixels wide in the default view, so each is drawn at its true place and
+  turn but never under 11 pixels. The field steps back under it, or it would drown in the white filament.
+- Sheath, vesicles and halo use dark outlines. On the pale field, added light alone could not be seen.
+- The soma halo runs on its own steady beat. The file's `firing` value is near zero in most views, so it only
+  strengthens the ring.
+- Stress fringes tint the crystal's own colour. A full interference colour turned the lattice white.
+- Growth rims appear only at crystals that come through the ground, tested on the crystal's own axis.
+- The upgrade ledger was left alone on purpose. Real-GPU visual QA and thumbnails are still to do.
