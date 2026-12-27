@@ -3,8 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-18, 2026-12-14
+//  Upgraded: 2026-10-18, 2026-12-14, 2026-12-27
 //  Ideas: escape-time strata (smooth escape-count onion shells, Escape Radius = real bailout); DE soft shadow + 5-tap AO; trap-coloured silhouette halo from closest approach; cusp-caustic glints; chromatic wedge dispersion; three-band ring traps (orbit-trap tori keyed to bass/mids/treble paint audio filigree on the surface); lobe-shadowed light shafts (key-light in-scatter through the gaps between lobes); crevice embers (the occluded creases between lobes glow like cooling lava, pulsing at a constant rate and swelling with bass); pointer lantern (a warm point light floats off the bulb under the cursor and lights the lobes from where you point; held, it flares); strata wave (a band of light travels outward through the escape-time shells)
+//  Second pass (2026-12-27; zero in silence with nothing held and no click): terminator (bass: a warm line where the key light grazes a lobe, cool shade just past it); micro-pitting
+//       (mids: ember-lipped pits in the creases); counter-rim (held, faint with treble: a thin blue line on the silhouette on the side away from the lantern); sutures (click: the seams
+//       between the n - 1 lobes round the axis light up from pole to pole behind a moving front)
 //  A packing: A.rgb = linear HDR scene colour after trail blend (pre-tint, pre-ACES), A.a = semantic alpha; C read as the same HDR
 //  Rescue (2026-12-14): uv01.y is up on screen (storage row 0 is the bottom) but the pointer and the ripple y are top-down, so (1) the cursor bloom and (2) the click shock rings
 //       sat at the mirror image of the pointer / click; (3) a pointer that has left the canvas parks at (-1,-1) and spun the orbit camera over the top (it is read as the centre
@@ -15,6 +18,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: x=Iterations, y=Escape Radius, z=Glow, w=Video Blend
 
 const PI: f32 = 3.14159265359;
@@ -157,6 +161,25 @@ fn calcNormal(p: vec3<f32>) -> vec3<f32> {
     ));
 }
 
+// Idea 8 helper: the shape of a lobe without its engraving (a normal over 0.03 instead of 0.0012, four DE calls).
+fn lobeNormal(p: vec3<f32>) -> vec3<f32> {
+    let e = vec2<f32>(1.0, -1.0) * 0.03;
+    return normalize(e.xyy * mandelbulbDE(p + e.xyy) + e.yyx * mandelbulbDE(p + e.yyx)
+                   + e.yxy * mandelbulbDE(p + e.yxy) + e.xxx * mandelbulbDE(p + e.xxx) + vec3<f32>(1e-7));
+}
+
+// Idea 9 helper: round pits on a jittered 3D grid. x = how deep inside a pit, y = its lip on the side turned to `toLight`.
+fn pitting(p: vec3<f32>, toLight: vec3<f32>) -> vec2<f32> {
+    let g = p * 36.0;
+    let id = floor(g);
+    let h = fract(sin(vec3<f32>(dot(id, vec3<f32>(127.1, 311.7, 74.7)), dot(id, vec3<f32>(269.5, 183.3, 246.1)), dot(id, vec3<f32>(113.5, 271.9, 124.6)))) * 43758.5453);
+    let o = fract(g) - (0.35 + 0.3 * h);
+    let r = length(o);
+    let size = 0.2 + 0.14 * h.x;
+    let lip = exp(-pow((r - size) * 14.0, 2.0)) * smoothstep(0.1, 0.9, dot(o, toLight) / max(r, 1e-3));
+    return vec2<f32>(1.0 - smoothstep(size * 0.55, size, r), lip);
+}
+
 // Idea 2: DE soft shadow — penumbra from the closest approach of the shadow ray
 fn softShadow(ro: vec3<f32>, rd: vec3<f32>, k: f32) -> f32 {
     var res = 1.0;
@@ -259,7 +282,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = time - rp.z;
         if (age >= 0.0 && age < 1.4) {
-            let ring = abs(length((uv01 - vec2<f32>(rp.x, 1.0 - rp.y)) * aspect) - age * 0.85);   // ripple y is top-down
+            let ring = abs(length((uv01 - genRippleUv(i)) * aspect) - age * 0.85);
             shock = max(shock, exp(-ring * 26.0) * (1.0 - age / 1.4));
         }
     }
@@ -297,6 +320,10 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let tL = -bL - sqrt(max(bL * bL - (dot(ro, ro) - 2.25), 0.0));
     let lanternPos = normalize(ro + curRd * tL + vec3<f32>(1e-5)) * 1.75;
     let lanternOn = select(0.0, 1.0, pointerOn);
+    // IDEA 10 — which way the lantern sits across the view (0 when it hangs in the middle); the counter-rim takes the other side.
+    let viewAxis = normalize(-ro);
+    let lanternAcross = lanternPos - viewAxis * dot(lanternPos, viewAxis);
+    let lanternSide = lanternAcross / max(length(lanternAcross), 1e-3) * smoothstep(0.02, 0.10, length(lanternAcross));
 
     // Fast power morph — audio-mutated exponent sweeps several times per second
     g_power = 8.0 + bass * 5.0 + sin(time * 2.4) * 2.6 + mids * 2.0 + shock * 3.0;
@@ -311,6 +338,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var minD = 1e9;
     var minTrap = 0.0;
     var minR = 0.0;
+    var minT = 0.0;
+    // Second pass gates: exactly 0 in silence with nothing held.
+    let bassOn = clamp(bass, 0.0, 1.0) / (clamp(bass, 0.0, 1.0) + 0.3);
+    let midsOn = clamp(mids, 0.0, 1.0) / (clamp(mids, 0.0, 1.0) + 0.25);
+    let trebleOn = clamp(treble, 0.0, 1.0) / (clamp(treble, 0.0, 1.0) + 0.25);
+    let rimOn = (select(0.0, 1.0, held) + 0.45 * trebleOn) * lanternOn;
     for (var i: i32 = 0; i < 90; i = i + 1) {
         let p = ro + rd * t;
         let d = mandelbulbDE(p);
@@ -326,6 +359,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             minD = d;
             minTrap = min(g_trap, 4.0);
             minR = length(p);
+            minT = t;
         }
         t += d * 0.92;
         if (t > escapeRadius) { break; }
@@ -409,6 +443,44 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         col += psychePalette(orbit + 0.33, mids) * ringLine.y * bands3.y * 0.8;
         col += vec3<f32>(0.75, 0.9, 1.0) * ringLine.z * bands3.z * 0.8;
 
+        // ── Second pass (2026-12-27): form drawn with shade and thin lines, because the frame is already near the top of the tone curve ──
+        if (bassOn + midsOn + rimOn > 0.0) {
+            let nl = lobeNormal(p);
+            // IDEA 8 — terminator: a narrow warm line where the key light grazes a lobe, cool shade just past it.
+            let graze = dot(nl, lig);
+            let line = (graze - 0.05) / 0.055;
+            let night = 1.0 - smoothstep(-0.16, 0.02, graze);
+            col = mix(col, col * vec3<f32>(0.24, 0.36, 0.62), night * 0.8 * bassOn);
+            col = mix(col, vec3<f32>(1.5, 0.5, 0.12), exp(-line * line) * 0.8 * bassOn);
+            // IDEA 9 — micro-pitting: only in the creases; fades out where a pit would be under about three pixels.
+            let deep = smoothstep(0.08, 0.35, crev) * midsOn * smoothstep(2.5, 6.0, res.y * 1.25 / (36.0 * max(t, 0.1)));
+            if (deep > 0.0) {
+                let pit = pitting(p, lig);
+                col = col * (1.0 - 0.82 * pit.x * deep) + blackbody(0.45 + 0.3 * bass) * pit.y * deep * 1.1;
+            }
+            // IDEA 10 — counter-rim on the surface: the silhouette on the side away from the lantern.
+            let pAcross = p - viewAxis * dot(p, viewAxis);
+            let away = smoothstep(0.1, 0.8, -dot(pAcross, lanternSide) / max(length(pAcross), 1e-3));
+            let facing = dot(nl, viewDir);
+            let outer = smoothstep(0.75, 1.0, length(p - rd * dot(p, rd)));   // the bulb's own outline, not the outlines of lobes in front of others
+            let edgeOn = pow(1.0 - clamp(facing, 0.0, 1.0), 2.5) * smoothstep(-0.25, 0.0, facing) * outer;
+            col = mix(col, vec3<f32>(0.10, 0.45, 2.2), clamp(edgeOn * away * rimOn * 1.2, 0.0, 0.9));
+        }
+        // IDEA 11 — sutures: a power-n bulb has n - 1 lobes round its axis. After a click the seams between them open from pole to pole behind a moving front, then close.
+        for (var i = 0u; i < rippleCount; i = i + 1u) {
+            let age = time - u.ripples[i].z;
+            if (age < 0.0 || age > 3.0) { continue; }
+            let lobes = g_power - 1.0;
+            let rxz = length(p.xz);
+            let seamD = abs(fract(lobes * atan2(p.z, p.x) / TAU) - 0.5) * TAU / lobes * rxz;
+            let since = age - (0.5 + 0.5 * p.y / max(length(p), 1e-3)) * 1.3;   // seconds since the front passed this latitude
+            let open = smoothstep(0.0, 0.1, since) * exp(-max(since, 0.0) * 0.9) * (1.0 - smoothstep(2.4, 3.0, age));
+            let seam = exp(-pow(seamD / (0.009 + 0.020 * open), 2.0)) * smoothstep(0.12, 0.35, rxz);
+            let tip = exp(-pow((since - 0.05) / 0.09, 2.0));
+            col = mix(col, vec3<f32>(0.05, 0.015, 0.03), seam * open * 0.85);
+            col = mix(col, vec3<f32>(2.2, 0.35, 0.9), min(seam * 1.4 + 0.10, 1.0) * tip * 0.85);
+        }
+
         depth = clamp(t / escapeRadius, 0.0, 1.0);   // the app's depth is 0 = near, 1 = far
     } else {
         let bgUV = uv * 0.5 + vec2<f32>(0.5);
@@ -421,6 +493,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let haloOrbit = fract(minR * 0.7 + minTrap * 1.4 + time * 0.35 + treble * 0.6);
         let halo = exp(-max(minD, 0.0) * 30.0) * glowStrength * 0.9;
         col += psychePalette(haloOrbit, mids * 1.4 + shock) * halo * (1.0 + bass * 0.5);
+        // IDEA 10 — counter-rim off the surface: a hairline a few pixels outside the silhouette, on the side away from the lantern.
+        if (rimOn > 0.0 && minD < 1.0) {
+            let pMin = ro + rd * minT;
+            let mAcross = pMin - viewAxis * dot(pMin, viewAxis);
+            let away = smoothstep(0.1, 0.8, -dot(mAcross, lanternSide) / max(length(mAcross), 1e-3));
+            let wide = max(minT / (res.y * 1.25) * 0.7, 0.0022);
+            let hair = (minD - 2.5 * wide) / wide;
+            col = mix(col, col * 0.2, exp(-minD / wide) * away * min(rimOn, 1.0) * 0.8);   // a dark gap keeps the line off the lobes
+            col = mix(col, vec3<f32>(0.25, 0.95, 2.6), exp(-hair * hair) * away * min(rimOn, 1.0) * 0.9);
+        }
         depth = 1.0;
     }
 
@@ -462,7 +544,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col += vec3<f32>(1.0, 0.9, 0.7) * treble * step(0.9965 - treble * 0.002, sparkle);
 
     // Cursor bloom — the pointer lights the volume even when not pressed
-    let cursorDist = length((uv01 - vec2<f32>(smoothMouse.x, 1.0 - smoothMouse.y)) * aspect);   // pointer y is top-down
+    let cursorDist = length((uv01 - genFlipY(smoothMouse)) * aspect);
     let cursorGlow = exp(-cursorDist * 7.0) * (0.18 + select(0.0, 0.45, held)) * lanternOn;
     col += psychePalette(time * 0.5 + cursorDist, bass) * cursorGlow;
 
@@ -472,14 +554,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     col = mix(col, prev.rgb * 0.93, trailAmount);
     // A packing (fix: HEAD stored post-ACES colour here and re-ACES'd it next frame):
     // store the HDR scene colour so C decodes as the same space it is blended into.
-    let hdrScene = max(col, vec3<f32>(0.0));
+    let hdrScene = clamp(col, vec3<f32>(0.0), vec3<f32>(64.0));
 
     let caStr = 0.004 * (1.0 + bass) + shock * 0.01;
     // Idea 5: chromatic wedge dispersion tied to radial view angle.
     let wedge = (uv.x * uv.x - uv.y * uv.y);
     col = vec3<f32>(col.r + caStr * (1.0 + wedge * 0.6), col.g, col.b - caStr * 0.5 * (1.0 - wedge * 0.4));
 
-    col = acesToneMap(max(col, vec3<f32>(0.0)) * (1.3 + mids * 0.25));
+    col = acesToneMap(clamp(col, vec3<f32>(0.0), vec3<f32>(64.0)) * (1.3 + mids * 0.25));
 
     // Semantic alpha: surface presence + spectral energy, transparent in the void
     let luma = dot(col, vec3<f32>(0.299, 0.587, 0.114));
