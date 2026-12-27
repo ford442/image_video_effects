@@ -2,7 +2,7 @@
  * shaderSoundPlayer.ts — plays shader sound on the page's shared AudioContext (#1949).
  *
  *   worklet ─┬─ volume ─ limiter ─ trim ─ destination
- *            └─ tap (before the volume, for the audio bus #1950)
+ *            └─ tap (before the volume) → the 'shader' source of the audio bus (#1950)
  *
  * Off until setOn(true), which only the user's switch calls: that click is also what browsers
  * require before audio may play. Every start builds the graph anew and every stop takes it down,
@@ -12,7 +12,7 @@
  */
 
 import type { AudioChannelEnd, AudioOutSink } from '../../renderer/audioChannel/channel';
-import { acquireSharedAudioContext, discardSharedAudioContext } from '../audioGraph';
+import { acquireSharedAudioContext, discardSharedAudioContext, setShaderAudioInput } from '../audioGraph';
 import { SHADER_SOUND_PROCESSOR, type ToWorklet } from './workletMessages';
 import workletUrl from './shaderSound.worklet.ts?worker&url';
 
@@ -57,7 +57,6 @@ interface Graph {
   context: AudioContext;
   sampleRate: number;
   node: AudioWorkletNode;
-  tap: GainNode;
   volume: GainNode;
   meters: AnalyserNode[];
   all: AudioNode[];
@@ -125,11 +124,6 @@ export class ShaderSoundPlayer {
   /** The renderer was replaced (the canvas remounted): give the new one the sink. */
   reattach(): void {
     if (this.graph) this.host.setSink(this.sinkFor(this.graph));
-  }
-
-  /** Shader sound before the volume control, for the audio bus (#1950); null while off. */
-  getTap(): AudioNode | null {
-    return this.graph?.tap ?? null;
   }
 
   /** Peak of what is going to the speakers, 0..1. */
@@ -202,6 +196,7 @@ export class ShaderSoundPlayer {
 
     node.connect(tap);
     node.connect(volume);
+    setShaderAudioInput(tap);
     volume.connect(limiter);
     limiter.connect(trim);
     trim.connect(context.destination);
@@ -212,7 +207,7 @@ export class ShaderSoundPlayer {
     });
 
     const graph: Graph = {
-      context, node, tap, volume, meters,
+      context, node, volume, meters,
       sampleRate: context.sampleRate,
       all: [node, tap, volume, limiter, trim, splitter, ...meters],
       stopped: new Promise((resolve) => { node.port.onmessage = () => resolve(); }),
@@ -271,7 +266,7 @@ export class ShaderSoundPlayer {
     const running = await resumeContext(graph.context);
     if (this.graph !== graph) return;
     if (graph.context.sampleRate !== graph.sampleRate) this.rebuild(graph);
-    // Refused while Auto-DJ listens through the same context: then keep waiting for a resume.
+    // Refused while the source video plays through the same context: then keep waiting for a resume.
     else if (!running && discardSharedAudioContext()) this.rebuild(graph);
   }
 
@@ -305,6 +300,7 @@ export class ShaderSoundPlayer {
     this.graph = null;
     graph.unlisten();
     this.host.setSink(null);
+    setShaderAudioInput(null);
     const stop: ToWorklet = { type: 'stop' }; // lets the processor go, if it still runs
     graph.node.port.postMessage(stop);
     for (const node of graph.all) node.disconnect();

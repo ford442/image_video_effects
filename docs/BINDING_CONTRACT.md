@@ -335,17 +335,40 @@ A complete example is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtur
 
 ### Playing it (#1949)
 
-`src/services/shaderSound/` is the player; `useShaderSound` (hook) and `ShaderSoundPanel` are its controls. Chain: `worklet → volume → limiter → trim → destination`, on the shared context of `src/services/audioGraph.ts`, with a tap before the volume (`ShaderSoundPlayer.getTap()`) for the audio bus (#1950).
+`src/services/shaderSound/` is the player; `useShaderSound` (hook) and `ShaderSoundPanel` are its controls. Chain: `worklet → volume → limiter → trim → destination`, on the shared context of `src/services/audioGraph.ts`, with a tap before the volume that feeds the [audio bus](#the-audio-bus-1950).
 
 - **Worklet.** `shaderSound.worklet.ts` is imported as `?worker&url`, so Vite bundles it into one file of its own whose URL is relative to the importing chunk (dev, build, any base path). `StreamPlayer` (`streamPlayer.ts`) holds the logic.
 - **No clicks.** It starts reading once 60 ms are buffered and fades in over 10 ms. When it runs dry it ramps the last sample to zero over 5 ms, then waits for 60 ms again; no block is ever repeated. Switching off fades 20 ms of real samples first. What is left of a stream that ended is dropped if it is shorter than those 60 ms.
 - **Limiter.** A `DynamicsCompressorNode` at -3 dB, 20:1. Its built-in make-up gain is undone by the trim, so quiet sound is unchanged and no peak exceeds full scale.
 - **Sample rate** is always the context's own; the renderer gets it through the sink. If it changes with the output device, the stream restarts at the new rate.
-- **Suspended or lost device.** The player resumes the context itself, or on the next click if the browser insists. A context that stays dead after a device change is replaced, unless Auto-DJ is listening through it.
+- **Suspended or lost device.** The player resumes the context itself, or on the next click if the browser insists. A context that stays dead after a device change is replaced (the audio bus moves along), unless the source video plays through it.
 - **On is never remembered** and nothing but the switch sets it: no shader, share link, attract mode or Auto-DJ starts sound. The volume is stored. Once on, it stays on across shader changes. `isMuted` is the source video and unrelated.
 - **Catalog.** The storage API keeps tags but no flags, so `sync_shaders_to_storage.py` adds the tag `audio-output` and the app accepts either.
 - **No `AudioWorklet`** (old browser, or a page that is not https): the panel says so; there is no fallback.
 - **Tests.** `tests/shader-sound.swiftshader.spec.ts` measures pitch, level and steps at the destination at 44.1 and 48 kHz. Dropouts need a real GPU: watch `transport.underruns` in the diagnostics.
+
+### The audio bus (#1950)
+
+`src/services/audioGraph.ts` holds the page's only `AudioContext` and one bus on it. `plasmaBuffer[0].xyz`, `extraBuffer[0..2]` and `extraBuffer[5..132]` are the bus's analysis, so an audio-reactive shader follows shader sound, the microphone or the video without knowing which.
+
+```
+shader sound (before its volume) ─ gain ─┐
+microphone ─────────────────────── gain ─┼─ taps
+source video ─┬─────────────────── gain ─┘
+              └─ mute ─ speakers
+```
+
+- **Taps.** `openAudioTap(kind)` gives its owner an analyser of its own, and `setSources()` what it listens to. `'spectrum'` is FFT 256 with the default smoothing (0.8) and range (-100..-30 dB), for the shaders. `'beat'` is a 120 Hz low-pass, FFT 1024 and smoothing 0.6, for Auto-DJ. Stereo is mixed to mono, so opposite channels cancel.
+- **Shaders and sliders are separate.** `useAudioReactiveParams` feeds the buffers while any source is live. "Audio-Reactive" (key A) only adds the slider movement. When the last source goes, the buffers are set to 0 once.
+- **What drives the visuals** (`useAudioSources`, "Audio Input" panel). Shader sound is ticked by default and counts while it is switched on. The microphone and the video count when ticked. Nothing is stored, so loading a page never asks for the microphone.
+- **Microphone.** Open only while a tap listens to it. "Audio-Reactive" with nothing else to listen to uses it, as before; shader sound then takes over while it plays, because the microphone would hear the speakers. Ticking the microphone unticks shader sound. Tick shader sound again to use both; the panel then warns about the speakers.
+- **Source video.** `createMediaElementSource` takes an element off the speakers for good and works once per element, so the bus does it on first use, connects it back to the speakers and keeps the route. It waits for a running context, because a suspended one stops the video. A muted element is silent in the graph too, so once routed, "Mute Audio" acts on the speaker branch: a muted video still drives the visuals.
+- **Bins.** Bin *k* is centred on *k* · sampleRate / 256 (187.5 Hz apart at 48 kHz). Bass is the mean of bins 0–11, mid 12–63, treble 64–127, so a single tone moves its band only a little: 0.25 for a loud 750 Hz sine, about 0.05 at 6 or 15 kHz.
+- **A shader that hears itself.** `audio_main` may read these buffers. What it reads is its own sound about 100 ms ago: the 80 ms lead plus the delay below. Every value is within 0..1 whatever the gain, so a loop cannot run away, and the dB scale damps it: a level that follows the bass settles, either way round. A threshold ("loud → stop") makes it pulse. A shader whose level is only a multiple of its input never starts. Untick shader sound in "Audio Input" to break the loop. Tests: `audioFeedback.test.ts`, and the browser test below.
+
+**Delay**, from sound entering the bus to the values reaching the renderer (Chromium 60 fps page, headless Linux, 25 onsets, three runs): **median 10–12 ms, maximum 19–22 ms**. It is the wait for the next page frame plus the audio callback. The picture that uses the values is the renderer's next frame, 17 ms at 60 fps, plus the display. The speakers have their own output latency (40 ms on that machine), so sound and picture arrive close together. These figures are not from a real GPU: when frames take longer, the delay grows with them. After a loud sound stops, the analyser's smoothing needs up to 0.5 s to fall to 0.
+
+`tests/audio-bus.swiftshader.spec.ts` checks all of this in a browser and prints the delay.
 
 ### Runtime format tiers (#1008)
 

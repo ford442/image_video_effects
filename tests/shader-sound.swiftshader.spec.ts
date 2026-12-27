@@ -167,6 +167,9 @@ for (const { name, isolated, port, rate, query } of CASES) {
       await toggle.click();
       await expect(toggle).not.toBeChecked();
       await expect.poll(() => transport(page), { timeout: 20_000 }).toBeNull();
+      // Nothing uses the audio device any more, so it is let go (#1950). Running again, it is silent.
+      await expect.poll(() => page.evaluate(() => (window as any).__contexts[0].state), { timeout: 10_000 }).toBe('suspended');
+      await page.evaluate(() => (window as any).__contexts[0].resume());
       from = (await recorded(page)) + 1;
       await expect.poll(() => recorded(page)).toBeGreaterThan(from + 4);
       expect(await peak(page, from)).toBe(0);

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { RenderMode, SlotParams } from '../../../renderer/types';
 import type { AIStatus, AutoTransitionGridState, AutoTransitionSource, TriggerTransitionOptions } from '../../../types/aiVj';
+import type { BusSource } from '../../../services/audioGraph';
+import { BeatInputSelect } from './BeatInputSelect';
 import { modulationStore } from '../../../modulation/store';
 import { beatsAtBpmToMs, describeGridState, gridAvailability, QUANTIZE_BARS, type GridFallback, type QuantizeBars } from '../../../services/gridQuantize';
 import { loadVJHistory, clearVJHistory, VJHistoryEntry } from '../../../services/vjHistory';
@@ -98,7 +100,7 @@ export const GridTransitionControls: React.FC<GridTransitionControlsProps> = ({ 
                     onChange={(e) => setFallback(e.target.value as GridFallback)}
                 >
                     <option value="timer">Timer</option>
-                    <option value="beat">Audio beat (asks for the mic)</option>
+                    <option value="beat">Audio beat</option>
                 </select>
             </label>
             {fallback === 'timer' && (
@@ -152,6 +154,8 @@ export interface AiVjStudioPanelProps {
     setAutoTransitionEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     autoTransitionSource: AutoTransitionSource;
     setAutoTransitionSource: React.Dispatch<React.SetStateAction<AutoTransitionSource>>;
+    autoTransitionBeatInput: BusSource;
+    setAutoTransitionBeatInput: (source: BusSource) => void;
     autoTransitionGrid: AutoTransitionGridState;
     autoTransitionIntervalMs: number;
     setAutoTransitionIntervalMs: React.Dispatch<React.SetStateAction<number>>;
@@ -203,6 +207,8 @@ export const AiVjStudioPanel: React.FC<AiVjStudioPanelProps> = ({
     setAutoTransitionEnabled,
     autoTransitionSource,
     setAutoTransitionSource,
+    autoTransitionBeatInput,
+    setAutoTransitionBeatInput,
     autoTransitionGrid,
     autoTransitionIntervalMs,
     setAutoTransitionIntervalMs,
@@ -485,6 +491,9 @@ export const AiVjStudioPanel: React.FC<AiVjStudioPanelProps> = ({
                                 <option value="grid">Grid (downbeat)</option>
                             </select>
                         </label>
+                        {(autoTransitionSource === 'beat' || (autoTransitionSource === 'grid' && autoTransitionGrid.fallback === 'beat')) && (
+                            <BeatInputSelect value={autoTransitionBeatInput} onChange={setAutoTransitionBeatInput} />
+                        )}
                         {autoTransitionSource === 'timer' && (
                             <label style={{ fontSize: '12px' }}>
                                 Interval: {(autoTransitionIntervalMs / 1000).toFixed(1)}s

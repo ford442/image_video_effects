@@ -5,8 +5,7 @@
 import { Alucinate } from './AutoDJ';
 
 vi.mock('./services/audioGraph', () => ({
-  connectSource: vi.fn(),
-  disposeAudioGraph: vi.fn().mockResolvedValue(undefined),
+  openAudioTap: vi.fn(() => ({ setSources: vi.fn(async () => {}), close: vi.fn() })),
 }));
 
 type Internals = {

@@ -23,6 +23,8 @@ export interface UseShaderSoundReturn {
     visible: boolean;
     /** A shader in a slot makes sound. */
     hasSource: boolean;
+    /** It is switched on and a shader in a slot makes sound. */
+    live: boolean;
     status: ShaderSoundStatus;
     volume: number;
     setOn: (on: boolean) => void;
@@ -104,8 +106,10 @@ export function useShaderSound(
     const readLevel = useCallback(() => playerRef.current?.readLevel() ?? 0, []);
     const onRendererInit = useCallback(() => playerRef.current?.reattach(), []);
 
+    const on = status.state !== 'off' && status.state !== 'failed';
     return {
-        visible: hasSource || (status.state !== 'off' && status.state !== 'failed'),
+        visible: hasSource || on,
+        live: hasSource && on,
         hasSource, status, volume, setOn, setVolume, readLevel, onRendererInit,
     };
 }

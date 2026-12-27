@@ -5,12 +5,19 @@
 import { Alucinate } from './AutoDJ';
 
 const audio = vi.hoisted(() => ({
-  resolveConnect: [] as Array<(a: AnalyserNode) => void>,
-  dispose: vi.fn(async () => {}),
+  resolveConnect: [] as Array<() => void>,
+  taps: [] as Array<{ closed: boolean }>,
 }));
 vi.mock('./services/audioGraph', () => ({
-  connectSource: () => new Promise<AnalyserNode>((resolve) => { audio.resolveConnect.push(resolve); }),
-  disposeAudioGraph: audio.dispose,
+  openAudioTap: () => {
+    const tap = {
+      closed: false,
+      setSources: () => new Promise<void>((resolve) => { audio.resolveConnect.push(resolve); }),
+      close() { tap.closed = true; },
+    };
+    audio.taps.push(tap);
+    return tap;
+  },
 }));
 
 const beats = vi.hoisted(() => ({ started: 0 }));
@@ -60,7 +67,7 @@ describe('Alucinate auto-transition races', () => {
   beforeEach(() => {
     rafs = 0;
     audio.resolveConnect = [];
-    audio.dispose.mockClear();
+    audio.taps = [];
     beats.started = 0;
     vi.stubGlobal('requestAnimationFrame', vi.fn(() => ++rafs));
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
@@ -69,22 +76,21 @@ describe('Alucinate auto-transition races', () => {
     vi.unstubAllGlobals();
   });
 
-  it('a stop during connectSource leaves no mic, beat detector or rAF loop behind', async () => {
+  it('a stop while the source is being connected leaves no mic, beat detector or rAF loop behind', async () => {
     const { dj, internals } = build();
     const started = dj.startAutoTransition({ source: 'beat', durationMs: 1000 });
     await flushAsync();
     expect(audio.resolveConnect).toHaveLength(1);
 
     dj.stopAutoTransition();
-    const disposeCallsAfterStop = audio.dispose.mock.calls.length;
-    audio.resolveConnect[0]?.({} as AnalyserNode);
+    // Closed at once: the bus then drops a microphone that is granted later.
+    expect(audio.taps.map((t) => t.closed)).toEqual([true]);
+    audio.resolveConnect[0]?.();
 
     await expect(started).resolves.toBe(false);
     expect(beats.started).toBe(0);
     expect(rafs).toBe(0);
     expect(internals.transitionOrchestrator).toBeNull();
-    // The late-opened mic is released again.
-    expect(audio.dispose.mock.calls.length).toBeGreaterThan(disposeCallsAfterStop);
   });
 
   it('overlapping starts end with exactly one orchestrator and one rAF loop', async () => {
@@ -93,14 +99,16 @@ describe('Alucinate auto-transition races', () => {
     await flushAsync();
     const second = dj.startAutoTransition({ source: 'beat', durationMs: 1000 });
     await flushAsync();
-    audio.resolveConnect.forEach((resolve) => resolve({} as AnalyserNode));
+    audio.resolveConnect.forEach((resolve) => resolve());
 
     await expect(first).resolves.toBe(false);
     await expect(second).resolves.toBe(true);
     expect(beats.started).toBe(1);
     expect(rafs).toBe(1);
     expect(internals.transitionOrchestrator).not.toBeNull();
+    expect(audio.taps.map((t) => t.closed)).toEqual([true, false]);
     dj.stopAutoTransition();
+    expect(audio.taps.map((t) => t.closed)).toEqual([true, true]);
   });
 
   it('timer transitions still start', async () => {

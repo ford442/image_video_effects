@@ -3,6 +3,7 @@
  */
 
 import type { Dispatch, SetStateAction } from 'react';
+import type { BusSource } from '../services/audioGraph';
 import type { GridFallback, GridQuantizeSettings } from '../services/gridQuantize';
 
 export interface ImageRecord {
@@ -67,8 +68,8 @@ export interface AutoTransitionConfig {
   /** 'grid' without a usable grid (none / low confidence / not on the playing media). Default 'timer'. */
   gridFallback?: GridFallback;
   mode?: 'randomize' | 'cyclePresets';
-  beatInput?: 'mic' | 'element';
-  mediaElement?: HTMLMediaElement;
+  /** What the onset detector listens to. Default 'mic'. */
+  beatInput?: BusSource;
 }
 
 /** Options for firing the next transition by hand (controller, OSC, the Auto Transition button). */

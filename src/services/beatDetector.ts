@@ -1,3 +1,6 @@
+/** An AnalyserNode, or the audio bus's 'beat' tap. */
+type BeatInput = Pick<AnalyserNode, 'frequencyBinCount' | 'getByteFrequencyData'>;
+
 export class BeatDetector {
   // Beat event when instantaneous bass energy exceeds this multiple of rolling average.
   private static readonly THRESHOLD_MULTIPLIER = 1.45;
@@ -11,7 +14,7 @@ export class BeatDetector {
   private static readonly ENERGY_AVG_KEEP = 0.92;
   private static readonly ENERGY_AVG_INJECT = 0.08;
 
-  private analyser: AnalyserNode;
+  private analyser: BeatInput;
   private onBeat: (timestamp: number) => void;
   private buffer: Uint8Array<ArrayBuffer>;
   private rafId: number | null = null;
@@ -19,7 +22,7 @@ export class BeatDetector {
   private energyAverage = 0;
   private lastBeatAt = -Infinity;
 
-  constructor(analyser: AnalyserNode, onBeat: (timestamp: number) => void) {
+  constructor(analyser: BeatInput, onBeat: (timestamp: number) => void) {
     this.analyser = analyser;
     this.onBeat = onBeat;
     this.buffer = new Uint8Array(analyser.frequencyBinCount);
