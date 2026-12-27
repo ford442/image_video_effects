@@ -36551,6 +36551,79 @@
     ]
   },
   {
+    "id": "gen-wof-garden-hose-coil",
+    "name": "WoF Garden Hose Coil",
+    "url": "shaders/gen-wof-garden-hose-coil.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 backyard. A coiled garden hose lies on the lawn and guides light: magenta and cyan laser pulses travel its real length, round every turn and out along the loose end, lighting the rubber ribs as they pass under them. At each bend some light escapes and opens on the grass as a neon cusp caustic that lingers in the shader's own state. The pointer drags the loose end about, and holding is a thumb over the nozzle that narrows the jet of light. A click sends a swelling pressure pulse racing round the coil until it bursts from the nozzle. Bass drives the speed of the pulses, treble sparkles the ridges and mids open the leaks. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in lawn at dusk.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "garden-hose",
+      "waveguide",
+      "laser",
+      "caustics",
+      "coil",
+      "backyard",
+      "neon",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "laserPower",
+        "name": "Laser Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "ridgeSparkle",
+        "name": "Ridge Sparkle",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "causticMemory",
+        "name": "Caustic Memory",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-laser-chladni-stage",
     "name": "Laser Chladni Stage",
     "url": "shaders/gen-wof-laser-chladni-stage.wgsl",
@@ -36678,6 +36751,79 @@
       {
         "id": "causticMemory",
         "name": "Caustic Memory",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-mailbox-flag-laser",
+    "name": "WoF Mailbox Flag Laser",
+    "url": "shaders/gen-wof-mailbox-flag-laser.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 street. A suburban curbside mailbox stands in the cast footage with its red flag up, and a cyan laser from the backyard catches the flag. The flag works as a mirror: the pointer tips it, and the reflected streak swings twice as far and runs through the pointer, thin and specular, breaking into glints on the asphalt and doubling in the wet road. Porchlight wraps warm round the domed metal lid. A click snaps the flag, which rings down like a spring, and fires a short glint of laser light down the street. Holding tightens the streak. Treble makes the flag tremble, bass lengthens the streak and mids warm the porchlight. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in street at dusk.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "mailbox",
+      "flag",
+      "laser",
+      "specular",
+      "porchlight",
+      "street",
+      "neon",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "streakLength",
+        "name": "Streak Length",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "laserPower",
+        "name": "Laser Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "porchWarmth",
+        "name": "Porch Warmth",
         "default": 0.6,
         "min": 0,
         "max": 1,
@@ -36841,6 +36987,79 @@
     ]
   },
   {
+    "id": "gen-wof-patio-chair-laser-grid",
+    "name": "WoF Patio Chair Laser Grid",
+    "url": "shaders/gen-wof-patio-chair-laser-grid.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 backyard. An aluminum patio chair stands in front of a laser fan, and its slats slice the cyan and magenta lines into a moving grid of bright dashes and shadow bars across the lawn and the cast footage. The grid is a projected shadow: every point looks back at the emitter through the chair, and the slat or gap it meets decides bar or dash, while the light a bar steals shows up on the slat that stole it. The pointer turns the chair and slides the grid, and holding thins the slats to slivers. A click runs a flash down the slat edges and out along the rims of the bars. Bass breathes the dash spacing and brightness, mids drift the fan and treble glitters on the aluminum. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in patio at night.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "patio-chair",
+      "slats",
+      "laser",
+      "shadow",
+      "grid",
+      "backyard",
+      "neon",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "slatSpacing",
+        "name": "Slat Spacing",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "laserPower",
+        "name": "Laser Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "afterglow",
+        "name": "Afterglow",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-wof-pizza-box-thermal-aura",
     "name": "WoF Pizza Box Thermal Aura",
     "url": "shaders/gen-wof-pizza-box-thermal-aura.wgsl",
@@ -36896,6 +37115,79 @@
       {
         "id": "laserSlice",
         "name": "Laser Slice",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "faceRadius",
+        "name": "Face Radius",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wof-porch-swing-pendulum",
+    "name": "WoF Porch Swing Pendulum",
+    "url": "shaders/gen-wof-porch-swing-pendulum.wgsl",
+    "description": "Weeks on Fire hybrid for the Episode 3 porch. A porch swing hangs in front of the cast on two chains, a true pendulum whose bench stays level. Warm porchlight and cyan lasers are tested against every link they pass through, so shafts and beams strobe through the chains as they move, and the lit links leave damped motion trails that stay behind the cast. A sweep of the pointer pushes the swing, holding takes the bench and pulls it along, and a click gives a hard shove that rings down over a few swings and whips up the chains. Bass sets the tempo, mids sweep the lasers and treble glints the links. Face Radius, default off, keeps a centred ellipse exactly as filmed, so faces stay still while the chains move. With no picture bound it plays over a stand-in front porch at night.",
+    "category": "generative",
+    "tags": [
+      "weeks-on-fire",
+      "hybrid",
+      "porch-swing",
+      "pendulum",
+      "chain",
+      "laser",
+      "porchlight",
+      "trails",
+      "neon",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "swingAmount",
+        "name": "Swing Amount",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "lightPower",
+        "name": "Light Power",
+        "default": 0.6,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "trailMemory",
+        "name": "Trail Memory",
         "default": 0.6,
         "min": 0,
         "max": 1,
