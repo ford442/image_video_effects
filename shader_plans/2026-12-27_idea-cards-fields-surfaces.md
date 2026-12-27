@@ -116,3 +116,32 @@ ADD:
 FORBID: a floor, a second knot, new halos in the void
 A PACKING: ACES display RGBA, as main
 ```
+
+## Outcome (added after the edits)
+
+All 12 ideas are in the WGSL, each under a comment that names it. A packing is unchanged in all four files.
+
+**At rest** (silence, nothing held, no click) colour, alpha and depth match `main`: 11 configurations per
+shader (default and extreme sliders, start times 0 to 6000 s, wide, tall and square, with input depth,
+after an old click). Three shaders are bit-identical; the field lines differ by at most 4e-7 in two of
+the 11. With the pointer exactly on a pixel corner, the one black pixel of the rescue is gone.
+
+**Departures from the cards**
+
+- Field lines, idea 1: this field is not divergence-free, so most of its nulls are plain sinks or
+  sources, not X-points. A saddle is preferred when there is one; otherwise the lines leave along the
+  null's own two axes. They fade while two nulls are equally good candidates.
+- Torus knot, idea 3: strands that only run alongside each other are excluded, or half the knot glowed.
+
+**Cost** on SwiftShader, 320x180, ms per frame, `main` → edit:
+
+| Shader | At rest | Music | Music + hold + click |
+|---|---|---|---|
+| gen-magnetic-dipole-field | 20 → 22 (1.1x) | 23 → 26 (1.1x) | 22 → 28 (1.3x) |
+| gen-magnetic-field-lines | 60 → 126 (2.1x) | 60 → 133 (2.2x) | 59 → 141 (2.4x) |
+| gen-minimal-surface-soap-iridescence | 7 → 12 (1.7x) | 8 → 14 (1.8x) | 8 → 14 (1.7x) |
+| gen-torus-knot-rainbow | 88 → 107 (1.2x) | 84 → 122 (1.5x) | 95 → 135 (1.4x) |
+
+Repeat runs vary by about 20 %. The rest column is nearly as high as the others although every new block
+is behind an `if` that is false there, so the software renderer seems to pay for branches that a GPU can
+skip. **Open:** real-GPU frame time was not measured, and the field lines shader is the one to check.
