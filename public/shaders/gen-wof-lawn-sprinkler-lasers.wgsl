@@ -4,15 +4,20 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md), _gen_pointer.wgsl
 //  Ideas: ballistic water arcs whose release angle is that of the moment
 //         each drop left the head, so the streams snake as the sprinkler
 //         sways; cyan and magenta laser fans that barely show in clear
 //         air and catch fire wherever they cross water; neon caustics
 //         that the lit spray leaves in A, sinking and rippling over the
-//         footage; a mist burst on click that lights the whole fan
+//         footage; a mist burst on click that lights the whole fan.
+//         Second pass: rainbow beads round the drops that cross a beam;
+//         a slower second arc in opposite phase; wind from the pointer's
+//         sweep; a low lit bank of vapour rolling out on the drop
 //  A packing: rgb = caustic light (raw, linear, pre-ACES, capped at 5),
-//             a = 1; texel (0,0) = (pointer x, pointer y, hold, 1 + latch)
+//             a = 1; texel (0,0) = (pointer x, pointer y, hold, 1 + latch);
+//             texel (1,0) = (wind x, wind y, eased mids, 1)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -21,10 +26,13 @@
 //    p3 Caustic Memory   strength and persistence of the neon caustics
 //    p4 Face Radius      face guard from _wof.wgsl, default 0 = off
 //  Pointer: the middle jet lands on it; hold narrows and thickens the fan.
-//  Click: a dense mist burst, the drop. A softer surge comes at 0.7 of
-//  every 10 s segment.
-//  Audio: treble sparkles the drops, mids lean the beam sweep, bass swells
-//  the beams. No picture bound: a stand-in backyard at dusk.
+//  A quick sweep blows the spray downwind.
+//  Click: a dense mist burst and the lit bank, the drop. A softer surge
+//  comes at 0.7 of every 10 s segment; the bank joins it with music.
+//  Audio: treble sparkles the drops and rings them with rainbows, mids lean
+//  the beam sweep and raise the second arc, bass swells the beams. The
+//  second-pass ideas are all zero in silence with the pointer at rest.
+//  No picture bound: a stand-in backyard at dusk.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -157,21 +165,43 @@ fn headSway(rel: f32, seed: f32) -> f32 {
   return 0.24 * sin(rel * 1.15) + 0.02 * sin(rel * 7.0 + seed);
 }
 
+// What the jets share this frame. fat scales the drops, slow picks the
+// second arc's sway, wind is the drift a drop gathers per second squared.
+struct Spray {
+  head: vec2<f32>,
+  wind: vec2<f32>,
+  body: f32,
+  sparkle: f32,
+  fat: f32,
+  slow: bool,
+};
+
+// One jet at a pixel. rel is the pixel's offset from the nearest big drop,
+// ring how much of a bow that drop can carry.
+struct JetHit {
+  sheet: f32,
+  drops: f32,
+  side: f32,
+  ring: f32,
+  rel: vec2<f32>,
+};
+
 // Where a drop is, s seconds after leaving the head at time t - s.
-fn jetPoint(head: vec2<f32>, a0: f32, v: f32, s: f32, t: f32, seed: f32) -> vec2<f32> {
-  let a = a0 + headSway(t - s, seed);
-  return head + vec2<f32>(cos(a), sin(a)) * v * s + vec2<f32>(0.0, 0.5 * GRAV * s * s);
+fn jetPoint(w: Spray, a0: f32, v: f32, s: f32, t: f32, seed: f32) -> vec2<f32> {
+  // Second arc: a slower swing against the first.
+  let a = a0 + select(headSway(t - s, seed), -0.34 * sin((t - s) * 0.62), w.slow);
+  // Wind: the longer a drop has been in the air, the further it has blown.
+  return w.head + vec2<f32>(cos(a), sin(a)) * v * s + vec2<f32>(0.0, 0.5 * GRAV * s * s) + w.wind * s * s;
 }
 
-// One jet at p: x = spray sheet, y = bright drops, z = signed side offset.
-fn jet(p: vec2<f32>, head: vec2<f32>, a0: f32, v: f32, t: f32, seed: f32, body: f32, sparkle: f32) -> vec3<f32> {
+fn jet(p: vec2<f32>, w0: Spray, a0: f32, v: f32, t: f32, seed: f32) -> JetHit {
   var best = 9.0;
   var sBest = 0.0;
   var tang = vec2<f32>(0.0, -1.0);
-  var a = head;
+  var a = w0.head;
   let ds = 1.9 / f32(STEPS);
   for (var i = 1; i <= STEPS; i++) {
-    let b = jetPoint(head, a0, v, f32(i) * ds, t, seed);
+    let b = jetPoint(w0, a0, v, f32(i) * ds, t, seed);
     let ba = b - a;
     let h = clamp(dot(p - a, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
     let e = p - a - ba * h;
@@ -184,21 +214,23 @@ fn jet(p: vec2<f32>, head: vec2<f32>, a0: f32, v: f32, t: f32, seed: f32, body: 
     a = b;
   }
   if (best > 0.008) {
-    return vec3<f32>(0.0);
+    return JetHit(0.0, 0.0, 0.0, 0.0, vec2<f32>(1.0));
   }
   // Refine on the true curve.
   let speed = max(length(tang), 1e-3);
   let dir = tang / speed;
-  var e = p - jetPoint(head, a0, v, sBest, t, seed);
+  var e = p - jetPoint(w0, a0, v, sBest, t, seed);
   sBest = clamp(sBest + dot(e, dir) / speed, 0.0, 1.9);
-  e = p - jetPoint(head, a0, v, sBest, t, seed);
+  e = p - jetPoint(w0, a0, v, sBest, t, seed);
   let side = e.x * dir.y - e.y * dir.x;
   let miss = dot(e, dir);
   let w = 0.0035 + 0.02 * sBest;
   let fade = smoothstep(1.9, 1.3, sBest) * exp(-miss * miss / 0.00001);
-  let sheet = exp(-side * side / (w * w)) * body * fade * (0.55 + 0.45 * exp(-2.0 * sBest));
+  let sheet = exp(-side * side / (w * w)) * w0.body * fade * (0.55 + 0.45 * exp(-2.0 * sBest));
   // Drops keep the number they were released with, so they travel.
   var drops = 0.0;
+  var ring = 0.0;
+  var rel = vec2<f32>(1.0);
   for (var k = 0; k < 2; k++) {
     let rate = select(26.0, 61.0, k == 1);
     let ph = (t - sBest) * rate;
@@ -207,11 +239,31 @@ fn jet(p: vec2<f32>, head: vec2<f32>, a0: f32, v: f32, t: f32, seed: f32, body: 
     let r2 = hash21(vec2<f32>(id + 517.0, seed * 7.0 + f32(k) * 17.0));
     let along = (ph - id - 0.5) * speed / rate;
     let off = side - (r1 - 0.5) * 2.2 * w;
-    let rad = mix(0.0018, 0.0046, r2) * select(1.0, 0.65, k == 1);
-    let tw = 0.6 + sparkle * (0.5 + 0.5 * sin(t * (5.0 + 9.0 * r1) + r2 * TAU));
+    let rad = mix(0.0018, 0.0046, r2) * select(1.0, 0.65, k == 1) * w0.fat;
+    let tw = 0.6 + w0.sparkle * (0.5 + 0.5 * sin(t * (5.0 + 9.0 * r1) + r2 * TAU));
     drops += exp(-(along * along + off * off) / (rad * rad)) * tw;
+    if (k == 0) {
+      rel = vec2<f32>(dir.y, -dir.x) * off - dir * along;
+      ring = smoothstep(1.9, 1.3, sBest) * (0.55 + 0.45 * r2);
+    }
   }
-  return vec3<f32>(sheet, drops * fade, side);
+  return JetHit(sheet, drops * fade, side, ring, rel);
+}
+
+// Rainbow bead: the bow of one drop, red outside, violet inside.
+fn dropBow(r: f32) -> vec3<f32> {
+  let x = (vec3<f32>(r / 0.0145) - vec3<f32>(0.9, 0.72, 0.53)) / 0.13;
+  return exp(-x * x);
+}
+
+// Lit bank: how much vapour a drop `age` seconds old has rolled out at d,
+// the pixel's distance from the head in bank units.
+fn bankRoll(d: f32, age: f32) -> f32 {
+  if (age < 0.0 || age > 5.0) {
+    return 0.0;
+  }
+  let front = 0.1 + 1.15 * (1.0 - exp(-1.5 * age));
+  return smoothstep(front, front - 0.35, d) * smoothstep(0.0, 0.3, age) * exp(-0.75 * age) * smoothstep(5.0, 3.6, age);
 }
 
 // Four strands of a fan from o around angle mid.
@@ -227,6 +279,19 @@ fn laserFan(p: vec2<f32>, o: vec2<f32>, mid: f32, sweep: f32, width: f32) -> f32
     s += v * exp(-0.3 * max(along, 0.0)) * smoothstep(0.0, 0.02, along);
   }
   return s;
+}
+
+// Light a jet's nearest drop bends into a bow, taken from both fans at the
+// drop's own centre so the whole ring brightens together.
+fn beadLight(p: vec2<f32>, w: JetHit, sweep: f32, aspect: f32, amt: f32) -> vec3<f32> {
+  let r = length(w.rel);
+  if (amt <= 0.0 || w.ring <= 0.0 || r > 0.019) {
+    return vec3<f32>(0.0);
+  }
+  let c = p - w.rel;
+  let hit = laserFan(c, vec2<f32>(-0.02, 0.2), 0.26, sweep, 0.006)
+          + laserFan(c, vec2<f32>(aspect + 0.02, 0.16), TAU * 0.5 - 0.3, sweep * 0.87 + 2.0, 0.006);
+  return dropBow(r) * smoothstep(0.35, 0.9, hit) * w.ring * amt * 1.5;
 }
 
 // Moving net of light, like the floor of a pool.
@@ -276,6 +341,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ptr = ptrUv * asp;
   let hold = mix(select(0.0, clamp(st.z, 0.0, 1.0), inited), select(0.0, 1.0, down), 0.1);
   let clicks = min(u32(u.config.y), 50u);
+
+  // Texel (1,0): wind pushed by the pointer's sweep, and eased mids. Both
+  // come back to exactly zero, so a still, silent preset never moves.
+  let st1 = select(vec4<f32>(0.0), textureLoad(dataTextureC, vec2<i32>(1, 0), 0), inited);
+  let lag = select(vec2<f32>(0.0), ptrRaw - st.xy, inited);
+  let gust = lag * smoothstep(0.004, 0.03, length(lag)) * vec2<f32>(0.075, 0.03);
+  let blown = clamp(st1.xy * 0.972 + gust, vec2<f32>(-0.3, -0.12), vec2<f32>(0.3, 0.12));
+  let wind = select(vec2<f32>(0.0), blown, abs(blown) > vec2<f32>(0.002));
+  let eased = mix(clamp(st1.z, 0.0, 1.5), mids, select(0.05, 0.25, mids > st1.z));
+  let midsE = select(0.0, eased, eased > 0.004);
+  let loud = smoothstep(0.08, 0.5, max(bass, max(mids, treble)));
+
   let water = clamp(u.zoom_params.x, 0.0, 1.0);
   let power = clamp(u.zoom_params.y, 0.0, 1.0);
   let memory = clamp(u.zoom_params.z, 0.0, 1.0);
@@ -294,13 +371,44 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var sheet = 0.0;
   var drops = 0.0;
   var bend = 0.0;
+  var bows = vec3<f32>(0.0);
+  let bowAmt = smoothstep(0.03, 0.6, treble) * power;
+  let sweep = t * 0.42 + 0.6 * mids;
   if (water > 0.0) {
+    let sparkle = 0.6 + 1.6 * treble;
+    let still = all(wind == vec2<f32>(0.0));
+    let calm = Spray(head, vec2<f32>(0.0), body, sparkle, 1.0, false);
+    var spray = Spray(head, wind, body, sparkle, 1.0, false);
     for (var j = 0; j < JETS; j++) {
       let k = f32(j) - 0.5 * f32(JETS - 1);
-      let w = jet(p, head, aim + k * spread, v * (1.0 - 0.02 * k * k), t, f32(j) + 1.0, body, 0.6 + 1.6 * treble);
-      sheet += w.x;
-      drops += w.y;
-      bend += w.z * w.x;
+      // Still air keeps its own branch: with the wind a constant zero, the
+      // drops land on exactly the pixels they always did.
+      var w: JetHit;
+      if (still) {
+        w = jet(p, calm, aim + k * spread, v * (1.0 - 0.02 * k * k), t, f32(j) + 1.0);
+      } else {
+        w = jet(p, spray, aim + k * spread, v * (1.0 - 0.02 * k * k), t, f32(j) + 1.0);
+      }
+      sheet += w.sheet;
+      drops += w.drops;
+      bend += w.side * w.sheet;
+      bows += beadLight(p, w, sweep, aspect, bowAmt);
+    }
+    // Second arc: three low, slow jets of fat drops, leaning the other way.
+    let arc = smoothstep(0.05, 0.6, midsE);
+    if (arc > 0.0) {
+      spray.body = body * 0.8 * arc;
+      spray.fat = 1.55;
+      spray.slow = true;
+      let lean = -0.25 * TAU - 0.45 * (aim + 0.25 * TAU);
+      for (var j = 0; j < 3; j++) {
+        let k = f32(j) - 1.0;
+        let w = jet(p, spray, lean + k * 0.36, v * (0.8 - 0.03 * k * k), t, f32(j) + 11.0);
+        sheet += w.sheet;
+        drops += w.drops * arc;
+        bend += w.side * w.sheet;
+        bows += beadLight(p, w, sweep, aspect, bowAmt * arc);
+      }
     }
     drops *= smoothstep(0.0, 0.25, water);
   }
@@ -316,7 +424,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (u.ripples[idx].z <= 0.0 || age < 0.0 || age > 4.0) {
       continue;
     }
-    let c = genFlipY(genRippleUv(idx)) * asp + vec2<f32>(0.0, 0.035 * age);
+    let c = genFlipY(genRippleUv(idx)) * asp + vec2<f32>(0.0, 0.035 * age) + wind * age * 0.6;
     let r = 0.05 + 0.24 * (1.0 - exp(-2.2 * age));
     let d = p - c;
     let roll = vnoise(d * 11.0 / (0.5 + r) + vec2<f32>(age * 0.7, f32(idx) * 5.0)) * 0.6
@@ -324,6 +432,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     mist += exp(-dot(d, d) / (r * r)) * (0.35 + 1.1 * roll) * smoothstep(0.0, 0.08, age) * exp(-1.1 * age) * smoothstep(4.0, 3.0, age);
   }
   mist = min(mist, 1.6);
+
+  // ── Lit bank: vapour rolls out low from the head on the drop, and with
+  // the segment surge as far as the music is loud.
+  let bd = length((p - head) / vec2<f32>(1.15, 0.72));
+  var bank = 0.0;
+  for (var k = 0u; k < min(clicks, 4u); k++) {
+    let start = u.ripples[clicks - 1u - k].z;
+    if (start > 0.0) {
+      bank = max(bank, bankRoll(bd, t - start));
+    }
+  }
+  if (loud > 0.0) {
+    bank = max(bank, 0.7 * loud * bankRoll(bd, (segmentPhase(t, SEGMENT_10S, 0.0) - 0.7) * SEGMENT_10S));
+  }
+  if (bank > 0.0) {
+    let bq = (p - wind) * vec2<f32>(4.2, 6.5);
+    let curl = vec2<f32>(vnoise(bq * 0.8 + vec2<f32>(t * 0.21, 4.0)), vnoise(bq * 0.8 + vec2<f32>(9.0, -t * 0.17))) - 0.5;
+    let billow = vnoise(bq + curl * 2.4 + vec2<f32>(0.0, t * 0.35)) * 0.65 + vnoise(bq * 2.7 - curl * 3.1 + vec2<f32>(5.0, t * 0.5)) * 0.35;
+    // Thick at the grass, torn at the top.
+    let high = clamp((head.y - p.y) / 0.62, 0.0, 1.0);
+    bank *= smoothstep(0.75 * high, 0.75 * high + 0.4, billow) * (1.0 - 0.55 * high);
+  }
   // Fine grains hanging in the mist and the spray.
   let gp = p / 0.0075 + vec2<f32>(0.0, -t * 2.0);
   let g1 = hash21(gp);
@@ -331,7 +461,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let grain = step(0.72, g1) * exp(-dot(gd, gd) * 26.0) * (0.5 + 0.5 * sin(t * (4.0 + 6.0 * g1) + g1 * 90.0));
 
   // ── Lasers. The clock is free of audio; mids push by a bounded phase.
-  let sweep = t * 0.42 + 0.6 * mids;
   let width = 0.0021 * (1.0 + 0.3 * bass + 0.5 * drop);
   let gain = 1.7 * power * (0.85 + 0.45 * bass) * (1.0 + 1.3 * drop);
   let cy = laserFan(p, vec2<f32>(-0.02, 0.2), 0.26, sweep, width) * gain;
@@ -346,6 +475,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let near = smoothstep(0.0, aspect, p.x);
   let spill = mix(LAWN_CYAN, LAWN_MAGENTA, near) * power;
   let ambient = (vec3<f32>(0.32, 0.4, 0.5) * 0.4 + spill * (0.22 + 0.7 * drop)) * (sheet * 0.45 + drops * 0.8 + mist * 0.55 + grain * mist);
+
+  // Both fans show through the bank as soft shafts.
+  var shafts = vec3<f32>(0.0);
+  if (bank > 0.0) {
+    let sc = laserFan(p, vec2<f32>(-0.02, 0.2), 0.26, sweep, 0.013);
+    let sm = laserFan(p, vec2<f32>(aspect + 0.02, 0.16), TAU * 0.5 - 0.3, sweep * 0.87 + 2.0, 0.013);
+    shafts = ((LAWN_CYAN * sc + LAWN_MAGENTA * sm) * 0.95 + spill * 0.16) * power * bank + vec3<f32>(0.05, 0.06, 0.08) * bank;
+  }
 
   // ── Caustics: lit water leaves light in A, which sinks and lingers.
   let sink = vec2<f32>(0.25 * (vnoise(p * 6.0 + vec2<f32>(t * 0.3, 0.0)) - 0.5), -0.7 * dimsF.y / 1024.0);
@@ -373,7 +510,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let land = 0.45 + 0.9 * smoothstep(0.02, 0.5, luma(seenThrough)) + 0.5 * smoothstep(0.6, 0.95, scr.y);
   let neon = kept * (0.22 + 2.3 * net) * land * mix(0.35, 1.25, memory);
 
-  let emissive = clamp(caught + ambient + neon, vec3<f32>(0.0), vec3<f32>(8.0));
+  let emissive = clamp(caught + ambient + neon + bows + shafts, vec3<f32>(0.0), vec3<f32>(8.0));
   let light = acesFilm(emissive);
   // The brass head on the grass.
   let hq = p - head;
@@ -394,6 +531,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   if (coord.x == 0 && coord.y == 0) {
     stored = vec4<f32>(ptrUv, hold, 1.0 + seen);
+  } else if (coord.x == 1 && coord.y == 0) {
+    stored = vec4<f32>(wind, midsE, 1.0);
   }
   textureStore(dataTextureA, coord, stored);
 }

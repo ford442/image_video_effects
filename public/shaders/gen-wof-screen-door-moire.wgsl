@@ -4,6 +4,7 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md), _gen_pointer.wgsl
 //  Ideas: a woven porch screen and its own reflection a finger behind it,
 //         so the moiré is the true phase difference of two meshes and
@@ -11,10 +12,14 @@
 //         every highlight in the footage, with diffraction orders that
 //         split by wavelength; backyard lasers that pass the mesh and
 //         leave ghost orders beside them; a click that fires the full
-//         two-dimensional diffraction pattern of the mesh
+//         two-dimensional diffraction pattern of the mesh.
+//         Second pass: a third mesh beating against the first in amber;
+//         tears that gape and leak porch light; a door that swings on its
+//         hinges when shoved; a knot flash that runs out from the click
 //  A packing: rgb = star light gathered from footage highlights (raw,
 //             linear, pre-ACES, capped at 4), a = 1; texel (0,0) =
-//             (pointer x, pointer y, hold, 1 + latch)
+//             (pointer x, pointer y, hold, 1 + latch); texel (1,0) =
+//             (door swing, swing speed, eased mids, eased bass)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -23,11 +28,15 @@
 //    p3 Moiré Shimmer  brightness of the interference bands
 //    p4 Face Radius    face guard from _wof.wgsl, default 0 = off
 //  Pointer: parallax across the two meshes; hold presses a dent into the
-//  screen and the bands curl into rings around it.
-//  Click: chromatic diffraction flash, the drop. A softer one swells the
-//  stars at 0.7 of every 10 s segment.
-//  Audio: bass lengthens the spikes, mids slide the bands, treble shimmers
-//  them. No picture bound: a stand-in yard seen from the porch.
+//  screen and the bands curl into rings around it. A quick sweep shoves
+//  the door, and the bands race and ring down.
+//  Click: chromatic diffraction flash, the drop, and a knot flash weighted
+//  by bass, mids and treble. A softer drop swells the stars at 0.7 of
+//  every 10 s segment.
+//  Audio: bass lengthens the spikes and opens the tears, mids slide the
+//  bands and bring in the third mesh, treble shimmers the bands. The
+//  second-pass ideas are all zero in silence with the pointer at rest.
+//  No picture bound: a stand-in yard seen from the porch.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -194,6 +203,27 @@ fn highlight(scr: vec2<f32>) -> vec3<f32> {
   return c * smoothstep(0.62, 0.95, max(c.r, max(c.g, c.b)));
 }
 
+// One tear along the wires, centred on c. x = hole, y = frayed strands in
+// it, z = distance outside its edge, in heights.
+fn tear(p: vec2<f32>, c: vec2<f32>, ang: f32, gape: f32, pitch: f32, seed: f32) -> vec3<f32> {
+  let q = rot2(p - c, MESH_ROLL + ang);
+  let halfL = 0.06 + 0.05 * gape;
+  let lens = max(1.0 - q.x * q.x / (halfL * halfL), 0.0);
+  // The edge steps from wire to wire.
+  let wireId = floor(q.x / pitch);
+  let bite = pitch * 1.6 * (hash21(vec2<f32>(wireId, seed)) - 0.5) * gape;
+  let halfH = 0.05 * gape * lens;
+  let d = abs(q.y) - halfH - bite * lens;
+  let hole = (1.0 - smoothstep(-0.35 * pitch, 0.35 * pitch, d)) * step(1e-4, halfH);
+  // Cut wires reach into the hole and curl over.
+  let r = hash21(vec2<f32>(wireId, seed + 7.0 + sign(q.y)));
+  let depth = max(-d, 0.0) / pitch;
+  let reach = (0.3 + 4.2 * r * r) * gape;
+  let bent = fract(q.x / pitch) - 0.5 - (r - 0.5) * 0.22 * depth * depth;
+  let strand = (1.0 - smoothstep(0.12, 0.26, abs(bent))) * (1.0 - smoothstep(reach - 0.4, reach, depth)) * hole;
+  return vec3<f32>(hole, strand, max(length(vec2<f32>(max(abs(q.x) - halfL, 0.0), max(abs(q.y) - halfH, 0.0))), 0.0));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = textureDimensions(writeTexture);
@@ -233,6 +263,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ptr = ptrUv * asp;
   let hold = mix(select(0.0, clamp(st.z, 0.0, 1.0), inited), select(0.0, 1.0, down), 0.1);
   let clicks = min(u32(u.config.y), 50u);
+
+  // Texel (1,0): the door's swing on its spring, eased mids and bass. All
+  // four settle to exactly zero, so a still, silent preset never moves.
+  let st1 = select(vec4<f32>(0.0), textureLoad(dataTextureC, vec2<i32>(1, 0), 0), inited);
+  let lag = select(0.0, ptrRaw.x - st.x, inited);
+  let shove = lag * smoothstep(0.004, 0.03, abs(lag));
+  let speed = clamp(st1.y * 0.955 - 0.013 * st1.x + 0.022 * shove, -0.2, 0.2);
+  let swung = clamp(st1.x + speed, -1.2, 1.2);
+  let moving = abs(swung) + 8.0 * abs(speed) > 0.006;
+  let swing = select(0.0, swung, moving);
+  let easedM = mix(clamp(st1.z, 0.0, 1.5), mids, select(0.05, 0.25, mids > st1.z));
+  let midsE = select(0.0, easedM, easedM > 0.004);
+  let easedB = mix(clamp(st1.w, 0.0, 1.5), bass, select(0.06, 0.35, bass > st1.w));
+  let bassE = select(0.0, easedB, easedB > 0.004);
+
   let meshAmt = clamp(u.zoom_params.x, 0.0, 1.0);
   let spikeAmt = clamp(u.zoom_params.y, 0.0, 1.0);
   let moireAmt = clamp(u.zoom_params.z, 0.0, 1.0);
@@ -254,10 +299,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // The reflected mesh sits a finger behind: a hair coarser, a hair turned.
   let parallax = (ptrUv - 0.5) * vec2<f32>(3.2, 2.4);
   let drift = vec2<f32>(0.11 * t, 0.07 * t) + vec2<f32>(0.45, -0.3) * mids;
-  let ph2 = rot2(m, 0.04) * 0.955 / pitch + parallax + drift;
+  // Hinge swing: the hinges are on the left, so the far edge travels most.
+  let hinge = vec2<f32>(swing * scr.x * 8.0, swing * (scr.y - 0.5) * scr.x * 3.5);
+  let ph2 = rot2(m, 0.04) * 0.955 / pitch + parallax + drift + hinge;
   let aa = clamp(0.6 * pxH / pitch, 0.02, 0.25);
-  let wire = wires(ph1, 0.13, aa);
-  let back = wires(ph2, 0.1, aa);
+  var wire = wires(ph1, 0.13, aa);
+  var back = wires(ph2, 0.1, aa);
 
   // ── Moiré: the phase difference of the two meshes, one set per axis.
   let diff = ph1 - ph2;
@@ -265,7 +312,56 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tint = (DOOR_LAMBDA - 1.0) * 0.3;
   let bx = 0.5 + 0.5 * cos(TAU * (diff.x + tint + shim));
   let by = 0.5 + 0.5 * cos(TAU * (diff.y + tint - shim));
-  let bands = pow(bx, vec3<f32>(9.0)) * 0.8 + pow(by, vec3<f32>(9.0)) * 0.8 + pow(bx * by, vec3<f32>(3.0)) * 0.7;
+  var bands = pow(bx, vec3<f32>(9.0)) * 0.8 + pow(by, vec3<f32>(9.0)) * 0.8 + pow(bx * by, vec3<f32>(3.0)) * 0.7;
+
+  // ── Third mesh: the storm door's screen, turned the other way. Its beat
+  // with the first mesh is finer; where both beats agree a slow swell shows.
+  let third = smoothstep(0.05, 0.6, midsE);
+  var amber = vec3<f32>(0.0);
+  if (third > 0.0) {
+    let ph3 = rot2(m, -0.052) * 1.034 / pitch - parallax * 0.7 - vec2<f32>(0.05, -0.04) * t + hinge * 1.7;
+    let d3 = ph1 - ph3;
+    let b3 = pow(vec2<f32>(0.5) + 0.5 * cos(TAU * d3), vec2<f32>(7.0));
+    let fine = b3.x + b3.y;
+    let agree = min(luma(bands), 1.2) * fine;
+    amber = (DOOR_PORCH * fine * 0.55 + vec3<f32>(1.0, 0.86, 0.62) * agree * 0.9) * third;
+    back = max(back, wires(ph3, 0.09, aa) * third * 0.8);
+  }
+
+  // ── Torn gaps: three tears, clear of the middle, gape with the bass.
+  let gape = smoothstep(0.08, 0.9, bassE) * smoothstep(0.0, 0.15, meshAmt);
+  var leak = vec3<f32>(0.0);
+  var fray = 0.0;
+  if (gape > 0.0) {
+    for (var i = 0; i < 3; i++) {
+      var c = vec2<f32>(0.17, 0.7);
+      var ang = 0.0;
+      if (i == 1) {
+        c = vec2<f32>(0.86, 0.79);
+        ang = 0.25 * TAU;
+      } else if (i == 2) {
+        c = vec2<f32>(0.71, 0.13);
+      }
+      let tc = c * asp;
+      let g = gape * (1.0 - 0.18 * f32(i));
+      let h = tear(p, tc, ang, g, pitch, f32(i) * 19.0 + 3.0);
+      let open = 1.0 - h.x;
+      wire *= open;
+      back *= open;
+      bands *= open;
+      amber *= open;
+      fray = max(fray, h.y);
+      // Porch light pours through and fans out away from the lamp.
+      let away = normalize(tc - vec2<f32>(0.11, 0.17) * asp + vec2<f32>(1e-4, 1e-4));
+      let rel = p - tc;
+      let along = dot(rel, away);
+      let side = rel.x * away.y - rel.y * away.x;
+      let fan = side / (0.03 + 0.42 * max(along, 0.0));
+      let streak = 0.45 + 0.9 * vnoise(vec2<f32>(fan * 9.0 + 20.0, f32(i) * 7.0 + t * 0.25));
+      let shaft = exp(-fan * fan * 1.6) * smoothstep(-0.03, 0.05, along) * exp(-4.6 * max(along, 0.0)) * streak;
+      leak += DOOR_PORCH * g * (0.26 * shaft + 0.3 * exp(-h.z / 0.022) + 0.16 * h.x + 0.6 * h.y);
+    }
+  }
 
   // ── What is outside.
   var src = vec4<f32>(0.0, 0.0, 0.0, 1.0);
@@ -346,6 +442,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     flash += meshStar(q, 0.06 + 0.16 * env, thin * 1.3) * env * 1.6;
   }
 
+  // ── Knot flash: a front runs out from the click and each crossing of two
+  // wires flashes as it passes, red on the bass, green on the mids, blue on
+  // the treble, each at its own speed.
+  var knots = vec3<f32>(0.0);
+  if (hit > 0.0) {
+    let kd = 0.5 - abs(fract(ph1) - 0.5);
+    let glint = exp(-dot(kd, kd) / 0.045) + 0.35 * wire * exp(-min(kd.x, kd.y) * 3.0 - max(kd.x, kd.y) * 2.2);
+    let level = 0.35 + 0.9 * vec3<f32>(bass, mids, treble);
+    let face = 0.55 + 0.9 * hash21(floor(ph1 + 0.5) + vec2<f32>(300.0));
+    for (var k = 0u; k < min(clicks, 3u); k++) {
+      let idx = clicks - 1u - k;
+      let age = t - u.ripples[idx].z;
+      if (u.ripples[idx].z <= 0.0 || age < 0.0 || age > 2.4) {
+        continue;
+      }
+      let far = length(p - genFlipY(genRippleUv(idx)) * asp);
+      // Behind the front the knots cool; ahead of it nothing has happened.
+      let past = age * vec3<f32>(0.95, 0.78, 0.62) - vec3<f32>(far);
+      let ring = smoothstep(vec3<f32>(-0.015), vec3<f32>(0.01), past) * exp(-max(past, vec3<f32>(0.0)) / 0.075);
+      knots += ring * level * glint * face * exp(-1.0 * age) * smoothstep(2.4, 1.7, age) * 1.7;
+    }
+  }
+
   // ── Compose: light crosses the openings, and wires catch it.
   let outside = clamp(src.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
   let sceneL = luma(outside);
@@ -354,6 +473,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let shade = 1.0 - meshAmt * (0.78 * wire + 0.3 * back * (1.0 - wire));
   let bandCol = mix(DOOR_CYAN, DOOR_MAGENTA, smoothstep(0.1, 0.9, scr.x + 0.25 * (scr.y - 0.5)));
   let bandLit = bands * mix(vec3<f32>(1.0), bandCol, 0.55) * moireAmt * (0.1 + 0.32 * sceneL + 0.2 * lampLit + 0.35 * drop + 0.18 * treble + 0.4 * press) * (0.45 + 0.55 * wire);
+  let amberLit = amber * moireAmt * (0.12 + 0.3 * sceneL + 0.3 * lampLit + 0.3 * drop) * (0.45 + 0.55 * wire);
   let through = 1.0 - 0.5 * meshAmt * wire;
 
   // Aluminium door frame at the very edge.
@@ -362,14 +482,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let frame = (1.0 - smoothstep(0.016 - pxH, 0.016 + pxH, border)) * smoothstep(0.0, 0.05, meshAmt);
   let bevel = exp(-pow((border - 0.0125) / 0.0018, 2.0));
 
-  let emissive = clamp((beams + bandLit) * through + (stars * spikeGain + kept * spikeGain + lampGlow) * (0.7 + 0.3 * through) + flash,
+  let emissive = clamp((beams + bandLit + amberLit) * through + (stars * spikeGain + kept * spikeGain + lampGlow) * (0.7 + 0.3 * through) + flash + leak + knots,
                        vec3<f32>(0.0), vec3<f32>(8.0));
   let light = acesFilm(emissive) * (1.0 - 0.85 * frame);
   var base = outside * shade + gleam * wire * meshAmt;
   base = mix(base, vec3<f32>(0.05, 0.052, 0.058) + vec3<f32>(0.22, 0.19, 0.16) * bevel * (0.4 + lampLit), frame);
   base = clamp(base, vec3<f32>(0.0), vec3<f32>(1.0));
   let lit = base + light * (vec3<f32>(1.0) - base);
-  let cover = max(frame, wire * meshAmt * 0.8);
+  let cover = max(frame, max(wire * meshAmt * 0.8, fray));
 
   // ── Face guard, default off: inside the ellipse the source is untouched.
   let faceR = clamp(u.zoom_params.w, 0.0, 1.0) * 0.4;
@@ -383,6 +503,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   if (coord.x == 0 && coord.y == 0) {
     stored = vec4<f32>(ptrUv, hold, 1.0 + seen);
+  } else if (coord.x == 1 && coord.y == 0) {
+    stored = vec4<f32>(swing, select(0.0, speed, moving), midsE, bassE);
   }
   textureStore(dataTextureA, coord, stored);
 }
