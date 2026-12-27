@@ -248,6 +248,19 @@
       }
     },
     {
+      "id": "scanline-sonata",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T08:00:00.000Z"
+      }
+    },
+    {
       "id": "gen-hot-cocoa-marshmallow-swirl",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-25",
@@ -411,6 +424,19 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-25T06:14:11.622Z"
+      }
+    },
+    {
+      "id": "marble-chimes",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T08:00:00.000Z"
       }
     },
     {
