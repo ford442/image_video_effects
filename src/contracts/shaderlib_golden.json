@@ -1032,6 +1032,477 @@
       ],
       "tol": 0.00001,
       "analytic": true
+    },
+    {
+      "id": "synth.noteHz.a4",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthNoteHz(69.0)",
+      "type": "f32",
+      "expected": [
+        440
+      ],
+      "tol": 0.001,
+      "analytic": true
+    },
+    {
+      "id": "synth.noteHz.octave",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthNoteHz(57.0)",
+      "type": "f32",
+      "expected": [
+        220
+      ],
+      "tol": 0.001,
+      "analytic": true
+    },
+    {
+      "id": "synth.phase.wraps",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPhase(0.75, 0.01, 50.0)",
+      "type": "f32",
+      "expected": [
+        0.25
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.phase.blockEnd",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPhase(0.0, 0.25, 512.0)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.glidePhase.constant",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthGlidePhase(0.75, 0.01, 0.01, 50.0, 100.0)",
+      "type": "f32",
+      "expected": [
+        0.25
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.glidePhase.end",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthGlidePhase(0.0, 0.01, 0.02, 100.0, 100.0)",
+      "type": "f32",
+      "expected": [
+        0.5
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.glidePhase.mid",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthGlidePhase(0.0, 0.01, 0.02, 50.0, 100.0)",
+      "type": "f32",
+      "expected": [
+        0.625
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.ramp.lastSample",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthRamp(0.2, 0.7, 511.0, 512.0)",
+      "type": "f32",
+      "expected": [
+        0.7
+      ],
+      "tol": 0.000001,
+      "analytic": true
+    },
+    {
+      "id": "synth.ramp.half",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthRamp(0.0, 1.0, 255.0, 512.0)",
+      "type": "f32",
+      "expected": [
+        0.5
+      ],
+      "tol": 0.000001,
+      "analytic": true
+    },
+    {
+      "id": "synth.sine.quarter",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSine(0.25)",
+      "type": "f32",
+      "expected": [
+        1
+      ],
+      "tol": 0.0001,
+      "analytic": true
+    },
+    {
+      "id": "synth.sine.wraps",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSine(3.75)",
+      "type": "f32",
+      "expected": [
+        -1
+      ],
+      "tol": 0.0001,
+      "analytic": true
+    },
+    {
+      "id": "synth.polyBlep.edge",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPolyBlep(0.0, 0.01)",
+      "type": "f32",
+      "expected": [
+        -1
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.polyBlep.before",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPolyBlep(0.995, 0.01)",
+      "type": "f32",
+      "expected": [
+        0.25
+      ],
+      "tol": 0.0001,
+      "analytic": true
+    },
+    {
+      "id": "synth.polyBlep.far",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPolyBlep(0.5, 0.01)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.saw.edge",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSaw(0.0, 0.01)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.saw.linear",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSaw(0.75, 0.01)",
+      "type": "f32",
+      "expected": [
+        0.5
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.square.high",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSquare(0.25, 0.01, 0.5)",
+      "type": "f32",
+      "expected": [
+        1
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.square.low",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSquare(0.75, 0.01, 0.5)",
+      "type": "f32",
+      "expected": [
+        -1
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.square.risingEdge",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSquare(0.0, 0.01, 0.5)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.square.fallingEdge",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSquare(0.5, 0.01, 0.5)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.square.narrowHigh",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSquare(0.1, 0.01, 0.25)",
+      "type": "f32",
+      "expected": [
+        1.5
+      ],
+      "tol": 0.00001,
+      "analytic": true
+    },
+    {
+      "id": "synth.partialGain.low",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPartialGain(0.4)",
+      "type": "f32",
+      "expected": [
+        1
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.partialGain.nyquist",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPartialGain(0.5)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.noise.first",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthNoise(1u, 2u)",
+      "type": "f32",
+      "expected": [
+        -0.978660703
+      ],
+      "tol": 0,
+      "analytic": false
+    },
+    {
+      "id": "synth.noise.seed",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthNoise(1u, 3u)",
+      "type": "f32",
+      "expected": [
+        0.604095817
+      ],
+      "tol": 0,
+      "analytic": false
+    },
+    {
+      "id": "synth.decay.t60",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthDecay(48000.0, 1.0, 48000.0)",
+      "type": "f32",
+      "expected": [
+        0.001
+      ],
+      "tol": 0.000001,
+      "analytic": true
+    },
+    {
+      "id": "synth.decay.none",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthDecay(0.0, 1.0, 48000.0)",
+      "type": "f32",
+      "expected": [
+        1
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.envelope.before",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthEnvelope(-1.0, 0.01, 1.0)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.envelope.halfAttack",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthEnvelope(0.005, 0.01, 1.0)",
+      "type": "f32",
+      "expected": [
+        0.5
+      ],
+      "tol": 0.0001,
+      "analytic": true
+    },
+    {
+      "id": "synth.envelope.tail",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthEnvelope(1.01, 0.01, 1.0)",
+      "type": "f32",
+      "expected": [
+        0.001
+      ],
+      "tol": 0.000001,
+      "analytic": true
+    },
+    {
+      "id": "synth.softClip.zero",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSoftClip(0.0)",
+      "type": "f32",
+      "expected": [
+        0
+      ],
+      "tol": 0,
+      "analytic": true
+    },
+    {
+      "id": "synth.softClip.one",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSoftClip(1.0)",
+      "type": "f32",
+      "expected": [
+        0.7777777777777778
+      ],
+      "tol": 0.000001,
+      "analytic": true
+    },
+    {
+      "id": "synth.softClip.max",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthSoftClip(-50.0)",
+      "type": "f32",
+      "expected": [
+        -1
+      ],
+      "tol": 0.000001,
+      "analytic": true
+    },
+    {
+      "id": "synth.pan.left",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPan(-1.0)",
+      "type": "vec2",
+      "expected": [
+        1,
+        0
+      ],
+      "tol": 0.0001,
+      "analytic": true
+    },
+    {
+      "id": "synth.pan.centre",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPan(0.0)",
+      "type": "vec2",
+      "expected": [
+        0.70710678,
+        0.70710678
+      ],
+      "tol": 0.0001,
+      "analytic": true
+    },
+    {
+      "id": "synth.pan.right",
+      "modules": [
+        "synth"
+      ],
+      "expr": "synthPan(2.0)",
+      "type": "vec2",
+      "expected": [
+        0,
+        1
+      ],
+      "tol": 0.0001,
+      "analytic": true
     }
   ]
 }

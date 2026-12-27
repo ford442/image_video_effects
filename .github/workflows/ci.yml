@@ -373,6 +373,37 @@ jobs:
         STORAGE_REQUIRE_REDIS: "1"
       run: python -m pytest -q
 
+  # Renders a few seconds of every audioOutput shader on software WebGPU and fails on NaN, silence,
+  # DC offset, clipping and jumps at block boundaries (docs/AUDIO_OUT.md). No build needed.
+  shader-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+      env:
+        ONNXRUNTIME_NODE_INSTALL: "skip"
+
+    - name: Audio check unit tests
+      run: node --test scripts/audio-checks.test.mjs
+
+    - name: Install Chromium
+      run: npx playwright install --with-deps chromium
+
+    - name: Render and check every sound shader
+      run: npm run verify:shader-audio
+
   lint:
     runs-on: ubuntu-latest
     permissions:

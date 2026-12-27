@@ -8,6 +8,7 @@ import {
     inferRequiresRgba32Float,
     type DeviceFormatCapabilities,
 } from '../config/formatPolicy';
+import { makesSound } from '../utils/soundShader';
 
 export interface UseShaderCatalogLoadOptions {
     setAvailableModes: React.Dispatch<React.SetStateAction<ShaderEntry[]>>;
@@ -52,8 +53,7 @@ export function useShaderCatalogLoad({
                         id: shader.id,
                         requiresRgba32Float: shader.requiresRgba32Float === true,
                     }),
-                    // The storage API keeps no flags, only tags (sync_shaders_to_storage.py adds this one).
-                    audioOutput: shader.audioOutput === true || (shader.tags ?? []).includes('audio-output'),
+                    audioOutput: makesSound(shader),
                     params: shader.params ?? [],
                 }));
 

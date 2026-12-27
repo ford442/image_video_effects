@@ -195,6 +195,13 @@ test('a `_` library marked `@requires prelude` is validated after the prelude', 
   });
 });
 
+test('every _std module is valid after the modules it requires', () => {
+  const dir = path.join(ROOT, 'public/shaders/_std');
+  const modules = fs.readdirSync(dir).filter((n) => n.endsWith('.wgsl')).map((n) => path.join(dir, n));
+  const { status, stdout } = runGate(['--files', ...modules]);
+  assert.equal(status, 0, stdout);
+});
+
 test('gate tolerates a listed invalid shader but reports it', () => {
   withTempDir((dir) => {
     const file = path.join(dir, 'zz-bad.wgsl');

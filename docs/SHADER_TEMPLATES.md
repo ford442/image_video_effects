@@ -14,6 +14,8 @@ These files are **not catalog effects** — they are excluded from the unified m
 | `_prelude.wgsl` | **Includable.** The 13 canonical bindings + `struct Uniforms`. Generated — see below. |
 | `_hash.wgsl` | **Includable.** The hash/noise functions, no bindings. Generated from `_hash_library.wgsl`. |
 | `_template_canonical_compute.wgsl` | Canonical compute stub used by `scripts/new_shader.py`; includes `_prelude.wgsl` |
+| `_audio_out.wgsl` | **Includable.** The `@group(2)` audio-output bindings. See [`AUDIO_OUT.md`](AUDIO_OUT.md) |
+| `_template_sound.wgsl` | Shader that makes sound, used by `scripts/new_shader.py --sound` |
 | `_template_shared_memory.wgsl` | Shared-memory tile example |
 | `_template_workgroup_atomics.wgsl` | Workgroup atomics example |
 | `_hash_library.wgsl` | Standalone copy-paste reference: the same functions **plus** a repeated binding header so the file parses on its own. Source for `_hash.wgsl`. |

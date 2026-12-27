@@ -292,7 +292,7 @@ fn audio_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 ```
 
-A complete example is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtures/audio_out/tone.wgsl).
+**Writing one? Start with [`AUDIO_OUT.md`](AUDIO_OUT.md)**; this section is the reference behind it. The catalog's smallest example is [`oscilloscope-tone.wgsl`](../public/shaders/oscilloscope-tone.wgsl), and the renderer's own test fixture is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtures/audio_out/tone.wgsl).
 
 - **Opt-in:** set `"audioOutput": true` in the definition and include `_audio_out.wgsl`. `verify:device-policy` fails when the flag and the WGSL disagree, in either direction. `audioReactive` is unrelated: it is about audio *input*.
 - **`main` is unchanged.** It compiles on the usual layout, so it must not touch the group-2 bindings, directly or through a helper.

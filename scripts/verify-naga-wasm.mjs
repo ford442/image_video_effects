@@ -166,12 +166,25 @@ async function main() {
     const p = path.join(SHADER_DIR, name);
     return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
   };
-  // A `_` library that reads the prelude's bindings (u, extraBuffer, ...) says
-  // so with a `// @requires prelude` header line, as the _std modules do. It is
-  // validated the way a shader sees it: after the prelude, which it must not
-  // include itself (a shader includes both, and a second copy cannot compile).
-  const REQUIRES_PRELUDE_RE = /^[ \t]*\/\/[ \t]*@requires[ \t]+prelude\b/m;
-  const preludeText = fs.readFileSync(path.join(SHADER_DIR, '_prelude.wgsl'), 'utf8');
+  // A `_` library names what it needs in a `// @requires <a>, <b>` header line: `prelude` for the
+  // bindings (u, extraBuffer, ...), or another _std module (math, hash). It is validated the way a
+  // shader sees it, after those, which it must not include itself (a second copy cannot compile).
+  const requiresOf = (text) =>
+    (/^[ \t]*\/\/[ \t]*@requires[ \t]+(.+)$/m.exec(text)?.[1] ?? '').match(/[a-z][a-z0-9]*/g) ?? [];
+  const withRequirements = (text, source) => {
+    const parts = new Map();
+    const visit = (name) => {
+      if (parts.has(name)) return;
+      const p = path.join(SHADER_DIR, name === 'prelude' ? '_prelude.wgsl' : `_std/_std_${name}.wgsl`);
+      // `(none)`, or a name that is not a module: naga then reports what is undefined.
+      if (!fs.existsSync(p)) return;
+      const part = fs.readFileSync(p, 'utf8');
+      parts.set(name, part);
+      requiresOf(part).forEach(visit);
+    };
+    requiresOf(text).forEach(visit);
+    return [...parts.values(), source].join('\n');
+  };
 
   const started = Date.now();
   const results = [];
@@ -191,9 +204,7 @@ async function main() {
       }
     }
 
-    if (path.basename(file).startsWith('_') && REQUIRES_PRELUDE_RE.test(raw)) {
-      source = `${preludeText}\n${source}`;
-    }
+    if (path.basename(file).startsWith('_')) source = withRequirements(raw, source);
 
     const result = validate(source);
     results.push({ id, file: rel, ...result });

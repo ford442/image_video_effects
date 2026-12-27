@@ -1,0 +1,52 @@
+{
+  "id": "oscilloscope-tone",
+  "name": "Oscilloscope Tone",
+  "url": "shaders/oscilloscope-tone.wgsl",
+  "category": "visual-effects",
+  "description": "Makes sound: a sine wave with sliders for pitch and level, drawn as a glowing phosphor trace over the picture. Turn on Shader sound to hear it. The default pitch is A4, 440 Hz.",
+  "tags": ["sound", "audio-output", "oscilloscope", "sine", "phosphor", "retro"],
+  "features": ["audio-output", "temporal"],
+  "audioOutput": true,
+  "params": [
+    {
+      "id": "pitch",
+      "name": "Pitch",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x",
+      "description": "55 Hz to 1760 Hz, one octave per 0.2; 0.6 is A4 (440 Hz)"
+    },
+    {
+      "id": "level",
+      "name": "Level",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y",
+      "description": "Loudness of the tone and height of the trace"
+    },
+    {
+      "id": "timebase",
+      "name": "Time Base",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z",
+      "description": "Time across the screen, 2 ms to 32 ms"
+    },
+    {
+      "id": "afterglow",
+      "name": "Afterglow",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w",
+      "description": "How long the phosphor keeps glowing"
+    }
+  ]
+}

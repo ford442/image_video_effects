@@ -20,6 +20,7 @@ body-identical copies are what the dedupe codemod will replace with an import, p
 - Every tonemap operator clamps input to ≥ 0 (the catalog ACES maps −0.18 to ≈ 0.68).
 - fbm-style sums are normalised by total amplitude, so the stated range holds for any octaves/gain.
 - Audio is `plasmaBuffer[0].xyz` and FFT bins `extraBuffer[5..132]` — never `u.config.yzw`.
+- `audio` reads sound, `synth` makes it. Shaders that make sound: [`AUDIO_OUT.md`](AUDIO_OUT.md).
 
 ## Testing
 
@@ -41,6 +42,7 @@ body-identical copies are what the dedupe codemod will replace with an import, p
 | [sdf](#sdf) | `_std_sdf.wgsl` | — | 16 |
 | [sample](#sample) | `_std_sample.wgsl` | prelude | 10 |
 | [audio](#audio) | `_std_audio.wgsl` | prelude | 9 |
+| [synth](#synth) | `_std_synth.wgsl` | math, hash | 14 |
 
 ## math
 
@@ -203,3 +205,24 @@ named audio accessors. Version 1.
 | `fftBin` | `fn fftBin(i: u32) -> f32` | [0, 1] | 1 load | FFT bin i (0..127, clamped); 0 if the buffer is shorter than the contract. |
 | `fftAt` | `fn fftAt(t: f32) -> f32` | [0, 1] | 2 loads | FFT sampled at normalised frequency t in [0, 1], linearly interpolated between bins. |
 | `fftBand` | `fn fftBand(lo: u32, hi: u32) -> f32` | [0, 1] | (hi − lo + 1) loads | Mean of FFT bins [lo, hi] inclusive (clamped to the bin range). |
+
+## synth
+
+sound synthesis for audio_main. Version 1.
+
+| Name | Signature | Range | Cost | Notes |
+|---|---|---|---|---|
+| `synthNoteHz` | `fn synthNoteHz(note: f32) -> f32` | > 0 | 1 exp2 | Pitch of a MIDI note number in Hz; 69 is A4 = 440, 12 per octave, fractions allowed. |
+| `synthPhase` | `fn synthPhase(start: f32, step: f32, n: f32) -> f32` | [0, 1) | 1 fract | Wrapped phase n samples after `start`, at constant pitch. Pass n = blockFrames for the phase to store for the next block. |
+| `synthGlidePhase` | `fn synthGlidePhase(start: f32, step0: f32, step1: f32, n: f32, frames: f32) -> f32` | [0, 1) | 1 div | Wrapped phase n samples after `start` while the pitch glides linearly from step0 to step1 over `frames` samples. Use it whenever pitch follows a slider: a pitch that jumps is audible. |
+| `synthRamp` | `fn synthRamp(from_: f32, to: f32, n: f32, frames: f32) -> f32` | [min(from, to), max(from, to)] | 1 div | Linear ramp across a block that arrives at `to` on its last sample, so the next block can start from `to`. Use it for every level that changes between blocks. |
+| `synthSine` | `fn synthSine(phase: f32) -> f32` | [-1, 1] | 1 sin | Sine of a phase in turns. |
+| `synthPolyBlep` | `fn synthPolyBlep(phase: f32, step: f32) -> f32` | [-1, 1] | 1 div | PolyBLEP: the correction that rounds off a unit step at phase 0 and removes most of its aliasing. |
+| `synthSaw` | `fn synthSaw(phase: f32, step: f32) -> f32` | about [-1, 1] | 1 synthPolyBlep | Band-limited rising saw. Phase must already be wrapped to 0..1. |
+| `synthSquare` | `fn synthSquare(phase: f32, step: f32, width: f32) -> f32` | about [-2, 2]; [-1, 1] at width 0.5 | 2 synthPolyBlep | Band-limited square, zero mean at every width. `width` is the high part of the period (0.5 = square). Phase must already be wrapped to 0..1. |
+| `synthPartialGain` | `fn synthPartialGain(step: f32) -> f32` | [0, 1] | 1 smoothstep | Gain of one partial of an additive sound: 1 below 0.4 of the sample rate, 0 from 0.48 on, so nothing folds back at 44.1 kHz. `step` is the partial's own step. |
+| `synthNoise` | `fn synthNoise(frame: u32, seed: u32) -> f32` | [-1, 1) | 1 pcg2d | White noise for stream sample `frame` (audioParams.startFrame + gid.x). The same pair always gives the same value; use one seed per voice or channel. |
+| `synthDecay` | `fn synthDecay(n: f32, t60: f32, sampleRate: f32) -> f32` | (0, 1] | 1 exp, 1 div | Factor by which a free decay shrinks over n samples; it falls 60 dB in `t60` seconds. Multiply the level from the previous block by it. |
+| `synthEnvelope` | `fn synthEnvelope(t: f32, attack: f32, t60: f32) -> f32` | [0, 1] | 1 cos, 1 exp | Attack-decay envelope of a note `t` seconds old: a raised-cosine attack, then a 60 dB fall in `t60` seconds. Zero before the note. |
+| `synthSoftClip` | `fn synthSoftClip(x: f32) -> f32` | [-1, 1] | 1 div | Soft clip: slope 1 at 0, smooth, exactly ±1 from ±3 on. The last thing before audioOut when voices add up. |
+| `synthPan` | `fn synthPan(pan: f32) -> vec2<f32>` | [0, 1] | 1 sin, 1 cos | Equal-power pan gains (x = left, y = right); pan is -1 (left) .. 1 (right). The centre is 0.707 on both sides, so a sound keeps its loudness as it moves. |

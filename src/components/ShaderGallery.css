@@ -191,6 +191,17 @@
   padding: 1px 4px;
 }
 
+.shader-gallery-sound-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #ffd479;
+  font-size: 10px;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
 .shader-gallery-name {
   padding: 8px 10px;
   font-size: 12px;

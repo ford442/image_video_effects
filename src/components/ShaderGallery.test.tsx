@@ -63,3 +63,21 @@ describe('ShaderGallery search', () => {
     expect(names()).toEqual(['Ferrofluid Spikes', 'Plasma']);
   });
 });
+
+describe('ShaderGallery sound', () => {
+  beforeEach(() => mockSemantic.mockReturnValue({ status: 'off', hits: null }));
+  const withSound = [...options, { id: 'tone', name: 'Plasma Tone', coordinate: null, category: 'visual-effects', makesSound: true }];
+
+  it('marks the shaders that make sound and filters by them', () => {
+    render(<ShaderGallery options={withSound} onSelect={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getAllByText('🔊 Sound')).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Makes sound'));
+    expect(names()).toEqual(['Plasma Tone']);
+    expect(screen.getByText('1 shader (makes sound)')).toBeTruthy();
+  });
+
+  it('offers no filter when nothing in the list makes sound', () => {
+    render(<ShaderGallery options={options} onSelect={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByLabelText('Makes sound')).toBeNull();
+  });
+});

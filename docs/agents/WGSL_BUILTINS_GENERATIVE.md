@@ -46,6 +46,8 @@ let mids   = plasmaBuffer[0].y;  // 200–2000 Hz energy, range ~0–2
 let treble = plasmaBuffer[0].z;  // 2k–20k Hz energy,   range ~0–2
 ```
 
+**Making sound** is a second entry point, `audio_main`, with its own bindings: [`docs/AUDIO_OUT.md`](../AUDIO_OUT.md). `main` never writes sound, and nothing in `extraBuffer` or `plasmaBuffer` is an output.
+
 **Entry point** — always exactly:
 ```wgsl
 @compute @workgroup_size(16, 16, 1)

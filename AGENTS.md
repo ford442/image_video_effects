@@ -6,6 +6,8 @@ This repository is the **Pixelocity / WebGPU Shader Effects** app (Vite 6 + Reac
 
 **Shader upgrades:** live contract is [`docs/SHADER_UPGRADE_BATCH.md`](docs/SHADER_UPGRADE_BATCH.md). Add 2–4 named visual ideas to the existing effect. Do not reimagine the shader. Do not treat bindings / ACES / `updatedParams` / springs as the upgrade. Plumbing reference: [`docs/agents/CLOUD_UPGRADE.md`](docs/agents/CLOUD_UPGRADE.md). Bindings: [`docs/agents/WGSL_BUILTINS_GENERATIVE.md`](docs/agents/WGSL_BUILTINS_GENERATIVE.md). Shaders get the 13 bindings from `#include "_prelude.wgsl"` — never paste them (CI fails); migrate a pasted header with `python3 scripts/migrate_to_prelude.py --files public/shaders/<id>.wgsl`, which is header-only and never bumps `Upgraded:`.
 
+**Shaders that make sound:** [`docs/AUDIO_OUT.md`](docs/AUDIO_OUT.md). Scaffold with `python3 scripts/new_shader.py <id> --sound`; check with `npm run verify:shader-audio -- <id>` (works in the Cloud VM).
+
 ### Avoiding merge conflicts (several agents work in parallel)
 1. **Claim before you build.** For a new shader from `shader_plans/`, run `node scripts/queue.mjs claim --agent=<your-name> --branch=<branch>` (or name the item: `claim <slug>`) **before writing any code**. It marks the item `in_progress` in `shader_plans/queue.json` and pushes that one change straight to `main`, retrying if `main` moved. If another agent already holds the item, it refuses and you pick another (`node scripts/queue.mjs list`). It does not touch your branch or working tree. Claims older than 72 h count as abandoned. `release <item>` gives one back.
 2. **One shader per PR, branched from fresh main:** `git fetch origin main && git switch -c <branch> origin/main`. Don't stack unrelated shaders or upgrades in one PR.
