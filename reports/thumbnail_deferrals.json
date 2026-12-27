@@ -414,6 +414,19 @@
       }
     },
     {
+      "id": "marble-chimes",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T08:00:00.000Z"
+      }
+    },
+    {
       "id": "gen-oil-slick-lake-dancers",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-13",
