@@ -3,17 +3,25 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-19, 2026-12-14
+//  Upgraded: 2026-10-10, 2026-10-19, 2026-12-14, 2026-12-27
 //  Ideas: banking agitation waves; marginal opacity; scale-free correlated turn; heading-defect eye;
 //    fringe birds resolve (thin margin becomes individual starlings, P(bird) ∝ density);
 //    flow-carried wake (C fetched at the curl-flow back-trace, trail streams with the flock);
 //    roost pour (every ~90 s the flock drains in a twisting funnel down into a reed-bed roost
 //    on the horizon, domain-native); flap-and-glide fringe birds (each resolved starling
-//    alternates wings-out and wings-tucked on its own phase, domain-native)
+//    alternates wings-out and wings-tucked on its own phase, domain-native);
+//    flock shadow on the flooded field (the stored flock summed per column shades the wet ground
+//    and low mist, music); dusk cooling (the earth's shadow and its pink belt rise behind the
+//    roost, higher while the flock pours, music); wingtip streaks (paired vortex threads off
+//    fringe birds on a hard bank, along their own heading: hold, click, bass)
+//  Default look: the 2026-12-27 ideas wait for sound, a hold or a click; at rest nothing changes
 //  A packing: ACES display RGBA in A (alpha = flock sky-coverage 1-T plus glint/scatter;
-//    C.rgb read back as colour history, C.a inverted as approximate trail density)
+//    C.rgb read back as colour history, C.a inverted as approximate trail density), taken before
+//    the 2026-12-27 layers so they never feed back; texel (0,0), hidden under the ground where
+//    alpha is always 1, holds play (slewed loudness 0..1) as alpha = play + PLAY_BASE
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Flock Size, .y = Shape Morph, .z = Glint Intensity, .w = Cohesion
 
 fn h2(p: vec2<f32>) -> f32 {
@@ -99,6 +107,9 @@ fn densityFromCoverage(cov: f32, tauMax: f32) -> f32 {
   return TAU_KNEE * tn / (1.0 - tn);
 }
 
+// A.a of texel (0,0) is play + PLAY_BASE, so -2..-1: no display alpha, no other shader's data.
+const PLAY_BASE: f32 = -2.0;
+
 // Banking agitation wave: birds tilting in sequence expose wings broadside
 // (dark) or edge-on (light); the wave propagates outward from the predator.
 fn bankingWave(distToPredator: f32, t: f32, agitation: f32) -> f32 {
@@ -123,8 +134,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let glintIntensity = u.zoom_params.z;
   let cohesion = u.zoom_params.w;
   let held = clamp(u.zoom_config.w, 0.0, 1.0);
-  // Generative input shows storage row 0 at the bottom: the pointer acts at 1 - mouse.y.
-  let mouse = (vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z) - 0.5) * vec2<f32>(res.x / res.y, 1.0);
+  // Music gate: loudness slewed across frames (up in ~0.6 s, down in ~3 s, back to exactly 0).
+  let gateState = textureLoad(dataTextureC, vec2<i32>(0), 0).a - PLAY_BASE;
+  let playPrev = select(0.0, gateState, gateState >= 0.0 && gateState <= 1.0);
+  let loud = clamp((bass + mids + treble) * 1.2, 0.0, 1.0);
+  let play = clamp(playPrev + clamp(loud - playPrev, -0.006, 0.03), 0.0, 1.0);
+  let mouse = (genPointerUv() - 0.5) * vec2<f32>(res.x / res.y, 1.0);
   var center = vec2<f32>(sin(t * 0.2) * 0.3, cos(t * 0.15) * 0.2);
   let mDist = length(uv - mouse);
   // Predator disturbance: hovering pushes the flock, holding is a stoop (stronger, wider)
@@ -136,7 +151,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[i];
     let elapsed = t - rp.z;
     if(elapsed > 0.0 && elapsed < 2.0) {
-      let rd = length(uv - (vec2<f32>(rp.x, 1.0 - rp.y) - 0.5) * vec2<f32>(res.x / res.y, 1.0));
+      let rd = length(uv - (genRippleUv(i) - 0.5) * vec2<f32>(res.x / res.y, 1.0));
       scatter += exp(-rd * 8.0) * sin(elapsed * 10.0) * exp(-elapsed * 2.0);
       waveSeed = max(waveSeed, exp(-elapsed * 1.5));
     }
@@ -211,6 +226,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let birdD = length(birdOff * mix(vec2<f32>(0.75, 1.6), vec2<f32>(1.35, 1.35), flap));
   let birdHere = step(h2(birdCell + vec2<f32>(3.7, 41.9)), clamp(density * 3.0, 0.0, 1.0));
   let bird = birdHere * smoothstep(0.2, 0.06, birdD);
+
+  // ── Idea 11: wingtip streaks ──
+  // On a hard bank the air condenses off the wingtips. Birds near the predator, in the
+  // bright (broadside) half of the banking band, pull two short threads backwards along
+  // their own heading. The bird grid is reused, so every pair of threads has its starling.
+  let hardBank = clamp(held * 0.85 + waveSeed * 0.8 + bass * play * 0.55, 0.0, 1.0) * smoothstep(0.75, 0.12, mDist)
+               * smoothstep(0.1, 0.9, sin(mDist * 18.0 - t * 6.0));
+  var streak = 0.0;
+  if (hardBank > 0.01 && density > 0.001) {
+    let heading = curlLocal / max(length(curlLocal), 1e-4);
+    let threadW = max(0.07, 60.0 / (res.y * flockSize));
+    for (var si = 0; si < 4; si++) {
+      let sCell = floor(birdGrid + heading * f32(si) * 0.6);
+      let sJit = vec2<f32>(h2(sCell + vec2<f32>(7.1, 3.3)), h2(sCell + vec2<f32>(19.3, 11.7)));
+      // A share of the birds that are drawn here, never all of them.
+      let sHere = step(h2(sCell + vec2<f32>(3.7, 41.9)), clamp(density * 3.0, 0.0, 1.0) * 0.3);
+      let back = sCell + vec2<f32>(0.2) + sJit * 0.6 - birdGrid;
+      let along = dot(back, heading);
+      let across = abs(back.x * heading.y - back.y * heading.x);
+      let tipGap = (across - 0.26) / threadW;
+      streak = max(streak, sHere * exp(-tipGap * tipGap) * smoothstep(0.0, 0.15, along) * (1.0 - smoothstep(0.5, 1.8, along)));
+    }
+    // Thin air only: inside the smooth core the threads would merge into haze.
+    streak *= hardBank * smoothstep(0.0, 0.05, max(mask, funnelMask * pour)) * (1.0 - smoothstep(0.12, 0.35, density));
+  }
   let fringe = smoothstep(0.0, 0.03, density) * (1.0 - smoothstep(0.07, 0.28, density)) * smoothstep(0.0, 0.05, max(mask, funnelMask * pour));
   density = mix(density, max(density * 0.3, bird * 0.5), fringe);
 
@@ -243,7 +283,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // (semi-Lagrangian, exact integer load, ≤3 px/frame) instead of in place.
   let wakeShift = clamp(flow * flockSize * res.y * 0.008, vec2<f32>(-3.0), vec2<f32>(3.0));
   let wakeCoord = coord - vec2<i32>(round(wakeShift));
-  let prevTrail = textureLoad(dataTextureC, clamp(wakeCoord, vec2<i32>(0), dims - vec2<i32>(1)), 0);
+  let wakeTexel = clamp(wakeCoord, vec2<i32>(0), dims - vec2<i32>(1));
+  var prevTrail = textureLoad(dataTextureC, wakeTexel, 0);
+  if (all(wakeTexel == vec2<i32>(0))) { prevTrail.a = 1.0; }   // the gate texel; its alpha is the ground's
   let prevDensity = densityFromCoverage(prevTrail.a, tauMax);
   let trailDecay = 0.93 - bass * 0.04;
   let trailDensity = max(density, prevDensity * trailDecay);
@@ -279,7 +321,61 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let coverage = 1.0 - transmit;
   let a = clamp(max(coverage + (edge * 0.8 + abs(scatter) * 0.3) * transmit, reed), 0.0, 1.0);
   let finalColor = vec4<f32>(outCol, a);
-  textureStore(writeTexture, coord, finalColor);
-  textureStore(dataTextureA, coord, finalColor);
+
+  // ── Display-only layers: music, hold and click. They are left out of A. ──
+  var shown = finalColor;
+  if (play > 0.0 || streak > 0.0) {
+    var lit = col;
+    let up = uv.y - horizonY;
+    let clearSky = transmit * (1.0 - reed);
+
+    // ── Idea 10: dusk cooling ──
+    // The earth's shadow rises opposite the sunset: slate blue on the horizon with the pink
+    // belt of Venus along its top. It stands highest behind the roost, and climbs with the pour.
+    let shadowTop = (0.09 + 0.16 * pour) * (0.55 + 0.45 * exp(-pow((uv.x - center.x) * 1.3, 2.0)));
+    let earthShadow = 1.0 - smoothstep(shadowTop * 0.45, shadowTop * 1.25, up);
+    let belt = exp(-pow((up - shadowTop * 1.35) / (shadowTop * 0.45), 2.0));
+    let cooling = play * clearSky * (0.5 + 0.3 * pour);
+    lit = mix(lit, vec3<f32>(0.075, 0.1, 0.25), earthShadow * cooling);
+    lit = mix(lit, vec3<f32>(0.62, 0.27, 0.36), belt * cooling * 0.3);
+
+    // ── Idea 9: shadow on the flooded field ──
+    // Column sum of last frame's flock coverage, from above the reeds to the top of the sky.
+    if (up < 0.16) {
+      var column = 0.0;
+      var weights = 0.0;
+      // Wide and soft: every row is read at its own offset, so no single column shows an edge.
+      for (var ci = 0; ci < 7; ci++) {
+        for (var cj = 0; cj < 6; cj++) {
+          let side = (f32(ci) - 3.0 + f32(cj) / 6.0 - 0.42) * 0.04;
+          let weight = exp(-side * side * 130.0);
+          let at = vec2<f32>(uv.x + side, -0.2 + f32((cj * 5 + ci * 2) % 12) * 0.058);
+          let cc = clamp(vec2<i32>(at * res.y + 0.5 * res), vec2<i32>(0), dims - vec2<i32>(1));
+          column += clamp(textureLoad(dataTextureC, cc, 0).a, 0.0, 1.0) * weight;
+          weights += weight;
+        }
+      }
+      let shade = smoothstep(0.12, 0.6, column / weights);
+      // Wet ground: a dim, rippled piece of sky below the reeds, dark where the flock is overhead.
+      let ground = 1.0 - smoothstep(horizonY + 0.004, horizonY + 0.014, uv.y);
+      let nearness = clamp((horizonY - uv.y) / 0.06, 0.0, 1.0);
+      let ripple = 0.5 + 0.5 * sin(uv.y * 900.0 / (1.0 + nearness * 2.0) + sin(uv.x * 23.0 + t * 0.7) * 2.2);
+      let water = mix(vec3<f32>(0.2, 0.09, 0.12), vec3<f32>(0.055, 0.06, 0.17), nearness) * (0.7 + 0.3 * ripple);
+      lit += water * ground * play * (1.0 - shade * 0.8);
+      // The same shadow in the thin mist standing over the reeds.
+      let mist = exp(-max(up, 0.0) * 22.0) * (1.0 - ground);
+      lit += vec3<f32>(0.1, 0.075, 0.115) * mist * (1.0 - reed) * play * (1.0 - shade);
+      lit *= 1.0 - mist * shade * play * 0.45;
+    }
+    lit += vec3<f32>(0.85, 0.8, 0.95) * streak * 0.7 * (1.0 - reed);
+
+    var litOut = acesToneMap(huePreserveClamp(max(lit, vec3<f32>(0.0)) * 1.2, 2.5));
+    litOut = clamp(litOut + (ign(vec2<f32>(coord)) - 0.5) / 255.0, vec3<f32>(0.0), vec3<f32>(1.0));
+    shown = vec4<f32>(litOut, clamp(max(a, streak * 0.6), 0.0, 1.0));
+  }
+  var stored = finalColor;
+  if (all(coord == vec2<i32>(0))) { stored.a = play + PLAY_BASE; }
+  textureStore(writeTexture, coord, shown);
+  textureStore(dataTextureA, coord, stored);
   textureStore(writeDepthTexture, coord, vec4<f32>(density * 0.5, 0.0, 0.0, 0.0));
 }

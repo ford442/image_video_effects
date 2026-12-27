@@ -11,7 +11,7 @@
     "botanical",
     "audio-reactive"
   ],
-  "description": "A recursively evaluated distance-field tree unfurls through binary branch paths, luminous leaves, pointer wind, and click-seeded growth fronts. Shoots lean toward the hovering pointer as their light, and ripe leaves turn amber, let go and tumble to the ground before regrowing.",
+  "description": "A recursively evaluated distance-field tree unfurls through binary branch paths, luminous leaves, pointer wind, and click-seeded growth fronts. Shoots lean toward the hovering pointer as their light, and ripe leaves turn amber, let go and tumble to the ground before regrowing. With music, bare tips close in scaly buds, roots flare from the foot of the trunk, and a slow gust, also pushed by pointer sweeps, leans the outer branches together.",
   "workgroup_size": [
     16,
     16,
@@ -70,7 +70,7 @@
     "depth-aware",
     "upgraded-rgba"
   ],
-  "feedbackPacking": "A/C = raw HDR display RGBA history",
+  "feedbackPacking": "A/C = raw HDR display RGB history, alpha unread except row 0 texels 0..4 (music gate, wind, wind speed, pointer x, sentinel)",
   "x-meta": {
     "upgrade": {
       "params": [
