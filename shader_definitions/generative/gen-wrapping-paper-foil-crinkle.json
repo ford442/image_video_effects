@@ -1,0 +1,75 @@
+{
+  "id": "gen-wrapping-paper-foil-crinkle",
+  "name": "Wrapping Paper Foil Crinkle",
+  "url": "shaders/gen-wrapping-paper-foil-crinkle.wgsl",
+  "description": "Christmas hybrid. Crinkled metallic wrapping paper, printed with snowflakes, gold stars, firs and dots. The crumple is made of flat facets at three sizes, so each one lights up all at once as coloured strip lights slide over the sheet, and every ridge glints when a light lies between its two sides while the valleys stay dark. With a picture bound, the picture is what the foil is printed with; with none, the paper is crimson. The pointer presses a dent that the facets lean into and that slowly relaxes; hold to press harder. A click pops a star of folds, and each facet lets go in its own time. Crinkle sets how deep the folds are, Motif Size the print, Colour Light the lamps, Shimmer how lively the facets are. Bass brightens the lamps, and each facet shimmers to bass, mids or treble.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "wrapping-paper",
+    "foil",
+    "metallic",
+    "crinkle",
+    "gift",
+    "snowflake",
+    "gold",
+    "hybrid",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "crinkle",
+      "name": "Crinkle",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "motifSize",
+      "name": "Motif Size",
+      "default": 0.45,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "colourLight",
+      "name": "Colour Light",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "shimmer",
+      "name": "Shimmer",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}

@@ -23,6 +23,19 @@
       "failure_note": "Needs WebGPU to render"
     },
     {
+      "id": "gen-advent-calendar-doors",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on software (lavapipe) renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:56:39.000Z"
+      }
+    },
+    {
       "id": "gen-aetherial-chromatic-tesseract",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-10-29",
@@ -118,6 +131,19 @@
       "deferred_at": "2026-11-09",
       "expires": "2026-12-09",
       "reason": "other"
+    },
+    {
+      "id": "gen-electric-window-candles",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on software (lavapipe) renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:56:39.000Z"
+      }
     },
     {
       "id": "gen-ethereal-cyber-aurora-mantis-shrine",
@@ -428,6 +454,19 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-25T06:14:12.420Z"
+      }
+    },
+    {
+      "id": "gen-pine-needle-bokeh",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on software (lavapipe) renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:56:39.000Z"
       }
     },
     {
@@ -976,6 +1015,19 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-26T18:16:44.943Z"
+      }
+    },
+    {
+      "id": "gen-wrapping-paper-foil-crinkle",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on software (lavapipe) renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:56:39.000Z"
       }
     },
     {
