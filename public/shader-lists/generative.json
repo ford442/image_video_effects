@@ -2215,6 +2215,81 @@
     ]
   },
   {
+    "id": "gen-advent-calendar-doors",
+    "name": "Advent Calendar Doors",
+    "url": "shaders/gen-advent-calendar-doors.wgsl",
+    "description": "Christmas. A winter village painted across a whole advent calendar and die-cut into small numbered doors. Each door opens on its own beat, swinging on a real hinge with its piece of the painting, and shows a lamp-lit box with a miniature inside: a fir with its lights on, a candle, a gingerbread cottage, a snowman, a present or a gilded star. The lamp warms the card round the opening, then the door eases shut. The pointer nudges the nearest door ajar, and holding pulls it further; a click opens that door and keeps it open for a while. Doors sets how many there are, Pace how often they open, Lamp Glow the light, Glitter the mica on the snow. The bass steps a glow from number to number behind the shut doors, mids lift the lamps, treble wakes the glitter.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "advent-calendar",
+      "doors",
+      "village",
+      "snow",
+      "papercraft",
+      "miniature",
+      "lantern",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "doors",
+        "name": "Doors",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "pace",
+        "name": "Pace",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "lampGlow",
+        "name": "Lamp Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "glitter",
+        "name": "Glitter",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "id": "gen-aether-forged-nacreous-labyrinth",
     "name": "Aether-Forged Nacreous Labyrinth",
     "description": "A hyper-dimensional labyrinth where tiled pearlescent nacre membranes weave through polished and frosted crystalline lattices, bathed in shifting bioluminescent aether.",
@@ -10992,6 +11067,81 @@
       "audio-reactive",
       "mouse-driven",
       "upgraded-rgba"
+    ]
+  },
+  {
+    "id": "gen-electric-window-candles",
+    "name": "Electric Window Candles",
+    "url": "shaders/gen-electric-window-candles.wgsl",
+    "description": "Christmas. A row of electric candles on a window sill at night: ivory tapers with moulded drips, flame-shaped bulbs with a filament inside, and blown glass chimneys that glow brightest along their edges. The window holds their light as a soft spill and as ghost images from its two panes, snow falls outside, and frost ferns creep in from the edge of every pane, drawing back where the bulbs keep the glass warm. The pointer sways the nearest flame, and hurrying past throws it over; a click puts one candle out, and after a dark moment it stutters and catches again. Candles sets how many stand in the row, Glow their light, Frost how far the ferns grow, Wobble how restless the flames are. Bass drives the wobble, mids brighten the chimneys, treble sparkles the frost.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "candles",
+      "window",
+      "frost",
+      "chimney-lamp",
+      "glass",
+      "snow",
+      "cozy",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "candles",
+        "name": "Candles",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "glow",
+        "name": "Glow",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "frost",
+        "name": "Frost",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "wobble",
+        "name": "Wobble",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
     ]
   },
   {
@@ -26302,6 +26452,81 @@
     ]
   },
   {
+    "id": "gen-pine-needle-bokeh",
+    "name": "Pine Needle Bokeh",
+    "url": "shaders/gen-pine-needle-bokeh.wgsl",
+    "description": "Christmas. A macro photograph: close pine boughs in front, and far behind them warm and cool Christmas lights, blown up by the lens into bright-rimmed discs. Every bough and light has its own distance, and its blur follows from the focus, so needles are crisp at one depth and soft at the next. A few needles stand edge-on to a light and catch it as a coloured rim. The pointer pulls the focus: up the picture is far, where the discs shrink to points of light, and down is near; holding opens the aperture. A click brightens the cluster of lights round it. Focus sets the resting distance, Bokeh Size the discs, Needles how full the boughs are, Rim Light the lit edges. Bass pulses the warm lights, treble the cool ones, mids all of them.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "winter",
+      "pine",
+      "needles",
+      "bokeh",
+      "depth-of-field",
+      "lights",
+      "macro",
+      "photographic",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "focus",
+        "name": "Focus",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "bokehSize",
+        "name": "Bokeh Size",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "needles",
+        "name": "Needles",
+        "default": 0.55,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "rimLight",
+        "name": "Rim Light",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
     "name": "Plasma Mandala",
     "category": "generative",
     "tags": [
@@ -37958,6 +38183,81 @@
       {
         "id": "organic_variation",
         "name": "Organic Variation",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.w"
+      }
+    ]
+  },
+  {
+    "id": "gen-wrapping-paper-foil-crinkle",
+    "name": "Wrapping Paper Foil Crinkle",
+    "url": "shaders/gen-wrapping-paper-foil-crinkle.wgsl",
+    "description": "Christmas hybrid. Crinkled metallic wrapping paper, printed with snowflakes, gold stars, firs and dots. The crumple is made of flat facets at three sizes, so each one lights up all at once as coloured strip lights slide over the sheet, and every ridge glints when a light lies between its two sides while the valleys stay dark. With a picture bound, the picture is what the foil is printed with; with none, the paper is crimson. The pointer presses a dent that the facets lean into and that slowly relaxes; hold to press harder. A click pops a star of folds, and each facet lets go in its own time. Crinkle sets how deep the folds are, Motif Size the print, Colour Light the lamps, Shimmer how lively the facets are. Bass brightens the lamps, and each facet shimmers to bass, mids or treble.",
+    "category": "generative",
+    "tags": [
+      "christmas",
+      "holiday",
+      "wrapping-paper",
+      "foil",
+      "metallic",
+      "crinkle",
+      "gift",
+      "snowflake",
+      "gold",
+      "hybrid",
+      "generative",
+      "audio"
+    ],
+    "features": [
+      "audio-reactive",
+      "mouse-driven",
+      "click-reactive",
+      "held-drag",
+      "temporal",
+      "semantic-alpha",
+      "generated-depth",
+      "upgraded-rgba"
+    ],
+    "workgroup_size": [
+      16,
+      16,
+      1
+    ],
+    "supportsDepth": true,
+    "params": [
+      {
+        "id": "crinkle",
+        "name": "Crinkle",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.x"
+      },
+      {
+        "id": "motifSize",
+        "name": "Motif Size",
+        "default": 0.45,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.y"
+      },
+      {
+        "id": "colourLight",
+        "name": "Colour Light",
+        "default": 0.5,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "mapping": "zoom_params.z"
+      },
+      {
+        "id": "shimmer",
+        "name": "Shimmer",
         "default": 0.5,
         "min": 0,
         "max": 1,
