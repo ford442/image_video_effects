@@ -15,6 +15,7 @@ import {
     subscribeKeyEvents,
     captureKeyOnce,
 } from '../../../services/midiControl';
+import type { BusSource } from '../../../services/audioGraph';
 import type { AutoTransitionConfig, AutoTransitionGridState, AutoTransitionSource } from '../../../types/aiVj';
 import { shouldShowMidiControls } from '../../../utils/deviceCapabilities';
 import { hold as holdAudioParam, release as releaseAudioParam } from '../../../services/audioParamHold';
@@ -31,6 +32,8 @@ export interface UseLiveControlOptions {
     onStopAutoTransition?: () => void;
     autoTransitionSource: AutoTransitionSource;
     autoTransitionGrid?: AutoTransitionGridState;
+    /** What 'beat' runs listen to. Default: the microphone. */
+    autoTransitionBeatInput?: BusSource;
     autoTransitionIntervalMs: number;
     autoTransitionDurationMs: number;
     autoTransitionMode: 'randomize' | 'cyclePresets';
@@ -78,6 +81,7 @@ export function useLiveControl({
     onStopAutoTransition,
     autoTransitionSource,
     autoTransitionGrid,
+    autoTransitionBeatInput,
     autoTransitionIntervalMs,
     autoTransitionDurationMs,
     autoTransitionMode,
@@ -123,6 +127,7 @@ export function useLiveControl({
             intervalMs: autoTransitionIntervalMs,
             durationMs: autoTransitionDurationMs,
             mode: autoTransitionMode,
+            ...(autoTransitionBeatInput ? { beatInput: autoTransitionBeatInput } : {}),
             ...(autoTransitionSource === 'grid' && autoTransitionGrid
                 ? { grid: autoTransitionGrid.settings, gridFallback: autoTransitionGrid.fallback }
                 : {}),
@@ -131,6 +136,7 @@ export function useLiveControl({
         autoTransitionEnabled,
         autoTransitionSource,
         autoTransitionGrid,
+        autoTransitionBeatInput,
         autoTransitionIntervalMs,
         autoTransitionDurationMs,
         autoTransitionMode,

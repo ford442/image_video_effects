@@ -15,7 +15,7 @@ Every source outputs a value in `[0, 1]`.
 |---|---|---|
 | `lfo` | `shape` (`sine` `tri` `saw` `square` `sh`), `unit` (`hz` \| `beats`), `rate`, `phase?`, `seed?` | `unit: 'hz'`: `rate` cycles per second. `unit: 'beats'`: `rate` is the period in beats (tempo-synced). `sh` = sample & hold, seeded. |
 | `adsr` | `attack` `decay` `sustain` `release` (seconds, sustain 0..1), `gate` | `gate`: `{from:'onset'}` (a trigger: A→D→R), `{from:'external', key}` (held while > 0.5), `{from:'beat', every, length}` (open `length` beats every `every` beats). |
-| `audio` | `band` (`bass` `mid` `high` `onset`) | From the renderer's existing audio analysis (`audioDepth`). `onset` is a bass-flux follower that jumps to 1 and decays (~120 ms). |
+| `audio` | `band` (`bass` `mid` `high` `onset`) | From the renderer's existing audio analysis (`audioDepth`), so whatever is ticked under "Audio Input": shader sound, microphone, video ([audio bus](BINDING_CONTRACT.md#the-audio-bus-1950)). `onset` is a bass-flux follower that jumps to 1 and decays (~120 ms). |
 | `sequencer` | `steps` (16 numbers 0..1), `stepBeats` | Step `floor(beats / stepBeats) mod 16`; `0.25` = sixteenth notes. |
 | `random` | `seed`, `rate` (steps/s), `step` (max move per step) | Seeded random walk, starts at 0.5. |
 | `external` | `key` | Latest value from `controlBindings` (MIDI CC / note / keys; OSC adapters dispatch through the same registry), keyed `${source}:${id}`, e.g. `midi-cc:ch1/cc7`. Every dispatched event is seen, bound or not (`addControlEventTap`). |
@@ -124,7 +124,7 @@ code. The main chunk carries no DSP: `scripts/check-bundle-size.mjs` fails if it
   and the worker, so delivery jitter does not move the beat.
 - The anchor's media time comes from `requestVideoFrameCallback` `mediaTime` when a frame is
   fresh. Otherwise it is `currentTime` minus the shared `AudioContext`'s output latency
-  (`getOutputTimestamp`) when the element is routed through `audioGraph.connectSource`.
+  (`getOutputTimestamp`) when the element is routed through the audio bus (`audioGraph.ts`).
 - The bus extrapolates `anchor + (now − wallMs) × rate` while playing. It freezes while paused
   and wraps at the duration when looping.
 - Worker messages: `setBeatGrid { grid, live }` and `syncBeatClock { anchor }`.
@@ -168,7 +168,7 @@ media clock as the bus (`modulationStore.getBeatSnapshot()` + `getBeatAnchor()`,
 | Start every N bars (1 / 2 / 4 / 8 / 16) | Relative: the first downbeat after the run starts, then N bars after the last start. |
 | Align to phrase | Absolute: only bars whose index `% N == 0` (bar 0 = first downbeat; `grid.barStride` beats per bar). |
 | Duration (beats) | Fade length, converted with the grid BPM and playback rate when the fade starts (`beatsToMs`). |
-| If there is no grid | Timer (default) or Audio beat (the onset detector; asks for the mic). |
+| If there is no grid | Timer (default) or Audio beat (the onset detector). "Listen to" picks the microphone (default), shader sound or the source video, here and for the Audio Beat source. |
 
 **Timing.** `src/services/gridQuantize.ts` is pure: `nextQuantizedStart(nowMediaSec, grid,
 {everyBars, beatsPerBar?, phrase?, afterBar?})` and `beatsToMs`. It works for tracked grids

@@ -19,6 +19,8 @@ import type { UseOfflineRenderReturn } from '../../../hooks/useOfflineRender';
 import { RenderPanel } from './RenderPanel';
 import { GridTransitionControls } from './AiVjStudioPanel';
 import type { AutoTransitionGridState, AutoTransitionSource } from '../../../types/aiVj';
+import type { BusSource } from '../../../services/audioGraph';
+import { BeatInputSelect } from './BeatInputSelect';
 
 export interface VjStudioPanelProps {
     studioOpen: boolean;
@@ -39,6 +41,8 @@ export interface VjStudioPanelProps {
     setAutoTransitionEnabled: React.Dispatch<React.SetStateAction<boolean>>;
     autoTransitionSource: AutoTransitionSource;
     setAutoTransitionSource: React.Dispatch<React.SetStateAction<AutoTransitionSource>>;
+    autoTransitionBeatInput: BusSource;
+    setAutoTransitionBeatInput: (source: BusSource) => void;
     autoTransitionGrid: AutoTransitionGridState;
     autoTransitionIntervalMs: number;
     setAutoTransitionIntervalMs: React.Dispatch<React.SetStateAction<number>>;
@@ -93,6 +97,8 @@ export const VjStudioPanel: React.FC<VjStudioPanelProps> = ({
     setAutoTransitionEnabled,
     autoTransitionSource,
     setAutoTransitionSource,
+    autoTransitionBeatInput,
+    setAutoTransitionBeatInput,
     autoTransitionGrid,
     autoTransitionIntervalMs,
     setAutoTransitionIntervalMs,
@@ -240,6 +246,9 @@ export const VjStudioPanel: React.FC<VjStudioPanelProps> = ({
                                         <option value="grid">Grid (downbeat)</option>
                                     </select>
                                 </label>
+                                {(autoTransitionSource === 'beat' || (autoTransitionSource === 'grid' && autoTransitionGrid.fallback === 'beat')) && (
+                                    <BeatInputSelect value={autoTransitionBeatInput} onChange={setAutoTransitionBeatInput} />
+                                )}
                                 {autoTransitionSource === 'timer' && (
                                     <label style={{ fontSize: '12px' }}>
                                         Interval: {(autoTransitionIntervalMs / 1000).toFixed(1)}s

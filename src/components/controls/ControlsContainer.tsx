@@ -37,6 +37,7 @@ import type { ControlsProps } from './types';
 import { defaultSlotParams } from '../../app/constants/defaultSlotParams';
 import '../../styles/gold-glass-theme.css';
 
+const AudioInputPanel = lazy(() => import(/* webpackChunkName: "audio-input-panel" */ './panels/AudioInputPanel'));
 const ShaderSoundPanel = lazy(() => import(/* webpackChunkName: "shader-sound-panel" */ './panels/ShaderSoundPanel'));
 
 const SIDEBAR_GROUPS = [
@@ -149,6 +150,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
     hdrToneMap,
     canvasColor,
     shaderSound,
+    audioSources,
     getRenderer,
 }) => {
     const autoTransition = useAiVjAutoTransition();
@@ -188,6 +190,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
         onStopAutoTransition,
         autoTransitionSource: autoTransition.autoTransitionSource,
         autoTransitionGrid: autoTransition.autoTransitionGrid,
+        autoTransitionBeatInput: autoTransition.autoTransitionBeatInput,
         autoTransitionIntervalMs: autoTransition.autoTransitionIntervalMs,
         autoTransitionDurationMs: autoTransition.autoTransitionDurationMs,
         autoTransitionMode: autoTransition.autoTransitionMode,
@@ -480,6 +483,13 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
             ) : null,
         },
         {
+            id: 'audio-input', group: 'effects', title: 'Audio Input',
+            keywords: 'audio input reactive source microphone mic shader sound video gain',
+            node: audioSources ? (
+                <Suspense fallback={null}><AudioInputPanel sources={audioSources} /></Suspense>
+            ) : null,
+        },
+        {
             id: 'render-quality', group: 'output', title: 'Render Quality',
             keywords: 'render quality resolution fps performance hdr exposure adaptive',
             node: (onRenderQualityChange && performanceHud) ? (
@@ -551,6 +561,8 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     autoTransitionEnabled={autoTransition.autoTransitionEnabled}
                     setAutoTransitionEnabled={autoTransition.setAutoTransitionEnabled}
                     autoTransitionSource={autoTransition.autoTransitionSource}
+                    autoTransitionBeatInput={autoTransition.autoTransitionBeatInput}
+                    setAutoTransitionBeatInput={autoTransition.setAutoTransitionBeatInput}
                     autoTransitionGrid={autoTransition.autoTransitionGrid}
                     setAutoTransitionSource={autoTransition.setAutoTransitionSource}
                     autoTransitionIntervalMs={autoTransition.autoTransitionIntervalMs}

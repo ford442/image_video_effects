@@ -53,9 +53,11 @@ describe('useShaderSound', () => {
   test('stays visible while on, so it can always be switched off', async () => {
     const { result, rerender } = setup(slots('tone'));
     await waitFor(() => expect(players).toHaveLength(1));
+    expect(result.current.live).toBe(false);
     act(() => result.current.setOn(true));
+    expect(result.current.live).toBe(true);
     rerender({ m: slots('silent') });
-    expect(result.current).toMatchObject({ visible: true, hasSource: false });
+    expect(result.current).toMatchObject({ visible: true, hasSource: false, live: false });
     act(() => result.current.setOn(false));
     expect(result.current.visible).toBe(false);
   });

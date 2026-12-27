@@ -205,6 +205,7 @@ function MainApp() {
     });
 
     const {
+        audioSources,
         audioReactiveParams,
         setAudioReactiveParams,
         audioReactiveAmount,
@@ -217,6 +218,7 @@ function MainApp() {
         getShaderDefaults,
         setStatus,
         maxActiveSlots: performanceHud.maxActiveSlots,
+        shaderSoundLive: shaderSound.live,
     });
 
     useContentManifest({
@@ -734,6 +736,7 @@ function MainApp() {
                 hdrToneMap={hdr}
                 canvasColor={canvasColor}
                 shaderSound={shaderSound}
+                audioSources={audioSources}
                 rendererDiagnostics={rendererDiagnostics}
                 activeTab={activeTab}
                 setActiveTab={setActiveTab}

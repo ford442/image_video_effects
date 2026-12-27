@@ -8,6 +8,7 @@ import type { UseSlotCompositingReturn } from '../../hooks/useSlotCompositing';
 import type { UseHdrToneMapReturn } from '../../hooks/useHdrToneMap';
 import type { UseCanvasColorReturn } from '../../hooks/useCanvasColor';
 import type { UseShaderSoundReturn } from '../../hooks/useShaderSound';
+import type { AudioSourcesControl } from '../../hooks/useAudioSources';
 
 export interface ShaderCoordData {
     coordinate: number;
@@ -26,6 +27,7 @@ export interface ControlsProps {
     canvasColor?: UseCanvasColorReturn;
     /** Shader sound switch and volume (#1949); absent where there is no renderer (remote). */
     shaderSound?: UseShaderSoundReturn;
+    audioSources?: AudioSourcesControl;
     modes: RenderMode[];
     setMode: (index: number, mode: RenderMode) => void;
     activeSlot: number;

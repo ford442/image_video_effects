@@ -12,6 +12,7 @@ import {
     type WebGpuProbeSerializable,
 } from '../renderer/webgpuBootProbe';
 import { LiveStreamBridge } from './LiveStreamBridge';
+import { attachMediaElement, setMediaMuted } from '../services/audioGraph';
 import { attachMediaBeatClock } from '../services/beatGrid/mediaBeatClock';
 import { WebGpuProbeFailureOverlay } from './WebGpuProbeFailureOverlay';
 
@@ -132,6 +133,9 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
         if (!el) return;
         return attachMediaBeatClock(el);
     }, []);
+
+    // The 'media' source of the audio bus (#1950).
+    useEffect(() => (videoRef.current ? attachMediaElement(videoRef.current) : undefined), []);
 
     // Expose canvas element to parent (e.g. for recording) via onCanvasRef callback
     useEffect(() => {
@@ -539,12 +543,8 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
 
     }, [inputSource, selectedVideo, videoSourceUrl, setInputSource, webcamVideoElement, rendererRef, segment, managerReady]);
 
-    // Handle Mute
-    useEffect(() => {
-        if (videoRef.current) {
-            videoRef.current.muted = isMuted;
-        }
-    }, [isMuted]);
+    // Handle Mute. Through the bus: visuals may still be listening to a video muted for the speakers.
+    useEffect(() => setMediaMuted(isMuted), [isMuted]);
 
     // Sync mouseDown state to renderer
     useEffect(() => {

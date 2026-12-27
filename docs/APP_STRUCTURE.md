@@ -41,7 +41,7 @@ The C++ side keeps `frame.cpp` as its facade until its presentation/dispatch sec
 | Hook | File |
 |------|------|
 | `useDepthEstimation` | `src/hooks/useDepthEstimation.ts` |
-| `useAudioReactiveParams` | `src/hooks/useAudioReactiveParams.ts` |
+| `useAudioReactiveParams` | `src/hooks/useAudioReactiveParams.ts` (with `useAudioSources`; [audio bus](BINDING_CONTRACT.md#the-audio-bus-1950)) |
 | `useShareChain` | `src/hooks/useShareChain.ts` |
 | `useContentManifest` | `src/hooks/useContentManifest.ts` |
 | `useShaderCatalogLoad` | `src/hooks/useShaderCatalogLoad.ts` |

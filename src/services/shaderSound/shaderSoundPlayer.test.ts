@@ -94,7 +94,6 @@ describe('ShaderSoundPlayer', () => {
     player.reattach();
     expect(contexts).toHaveLength(0);
     expect(sinks).toEqual([]);
-    expect(player.getTap()).toBeNull();
 
     await player.setOn(true);
     expect(contexts).toHaveLength(1);
@@ -102,9 +101,10 @@ describe('ShaderSoundPlayer', () => {
     expect(sinks[0]?.sampleRate).toBe(44_100);
     expect(states).toEqual(['starting', 'on']);
 
-    // worklet → tap and worklet → volume → limiter → trim → destination
+    // worklet → volume → limiter → trim → destination, and worklet → audio bus at full level
     const node = worklets[0]!;
-    expect(node.outputs[0]).toBe(player.getTap());
+    const busGain = (node.outputs[0] as FakeNode).outputs[0] as FakeNode;
+    expect(busGain.gain.value).toBe(1);
     const volume = node.outputs[1] as FakeNode;
     expect(volume.gain.value).toBe(0.25);
     const limiter = volume.outputs[0] as FakeNode;
@@ -120,6 +120,7 @@ describe('ShaderSoundPlayer', () => {
     const { player, sinks, states } = await setup();
     await player.setOn(true);
     const node = worklets[0]!;
+    const tap = node.outputs[0] as FakeNode;
     const off = player.setOn(false);
     await vi.waitFor(() => expect(node.sent.map((m) => m.type)).toEqual(['stop']), { interval: 1 });
     expect(sinks).toHaveLength(1);
@@ -127,6 +128,7 @@ describe('ShaderSoundPlayer', () => {
     await off;
     expect(sinks[1]).toBeNull();
     expect(node.outputs).toEqual([]);
+    expect(tap.outputs).toEqual([]);
     expect(states.at(-1)).toBe('off');
     expect(player.readLevel()).toBe(0);
 

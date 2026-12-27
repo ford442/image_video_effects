@@ -1,7 +1,7 @@
 import { buildCatalog, CatalogShader } from './services/shaderCatalog';
 import { saveVJStack } from './services/vjHistory';
 import { loadPresets, randomizeParams } from './services/vjPresets';
-import { connectSource, disposeAudioGraph } from './services/audioGraph';
+import { openAudioTap, type AudioTap } from './services/audioGraph';
 import { BeatDetector } from './services/beatDetector';
 import { TransitionOrchestrator, TransitionSchemaSlot, type GridClock, type GridStatus } from './services/transitionOrchestrator';
 import { clampGridSettings, gridAvailability } from './services/gridQuantize';
@@ -121,6 +121,7 @@ export class Alucinate {
   private transitionRafId: number | null = null;
   private autoTransitionConfig: AutoTransitionConfig | null = null;
   private beatDetector: BeatDetector | null = null;
+  private beatTap: AudioTap | null = null;
   /**
    * Bumped by every start/stop of the auto-transition. A startAutoTransition() that
    * resumes after an await with a stale generation gives up instead of opening the
@@ -596,14 +597,16 @@ Your Selection:
 
     // Connect audio before anything starts, so a stop during the (permission-gated)
     // connect leaves no orchestrator, beat detector or rAF loop behind.
-    let analyser: AnalyserNode | null = null;
+    let tap: AudioTap | null = null;
     if (needsOnsets(runConfig)) {
-      analyser = await connectSource(runConfig.beatInput || 'mic', runConfig.mediaElement);
-      if (stale()) {
-        // Release the mic unless a newer run that reads onsets now owns the shared graph.
-        if (!needsOnsets(this.autoTransitionConfig)) void disposeAudioGraph();
-        return false;
+      tap = this.beatTap = openAudioTap('beat');
+      try {
+        await tap.setSources([runConfig.beatInput ?? 'mic']);
+      } catch (e) {
+        tap.close();
+        throw e;
       }
+      if (stale()) return false; // whoever bumped the generation has closed the tap
     }
 
     const grid = runConfig.source === 'grid' ? clampGridSettings(runConfig.grid) : undefined;
@@ -623,8 +626,8 @@ Your Selection:
       shaderSignature: activeSignature,
     });
 
-    if (analyser) {
-      this.beatDetector = new BeatDetector(analyser, (timestamp) => {
+    if (tap) {
+      this.beatDetector = new BeatDetector(tap, (timestamp) => {
         orchestrator.enqueueBeat(timestamp);
       });
       this.beatDetector.start();
@@ -659,7 +662,8 @@ Your Selection:
     if (this.currentParams.length > 0) {
       this.onUpdateParams?.(this.currentParams.map((p) => ({ ...p })));
     }
-    void disposeAudioGraph();
+    this.beatTap?.close();
+    this.beatTap = null;
   }
 
   /**

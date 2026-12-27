@@ -8,12 +8,11 @@ import { LOW_CONFIDENCE } from './modulation/beatGrid';
 import { modulationStore } from './modulation/store';
 
 const audio = vi.hoisted(() => ({
-  connect: vi.fn(async () => ({}) as unknown),
-  dispose: vi.fn(async () => {}),
+  connect: vi.fn(async (_sources: string[]) => {}),
+  close: vi.fn(),
 }));
 vi.mock('./services/audioGraph', () => ({
-  connectSource: audio.connect,
-  disposeAudioGraph: audio.dispose,
+  openAudioTap: () => ({ setSources: audio.connect, close: audio.close }),
   getRoutedMediaElement: () => null,
 }));
 
@@ -53,7 +52,7 @@ describe('Alucinate grid-quantised auto-transition', () => {
   beforeEach(() => {
     cb = null;
     audio.connect.mockClear();
-    audio.dispose.mockClear();
+    audio.close.mockClear();
     beats.started = 0;
     modulationStore.reset();
     vi.stubGlobal('requestAnimationFrame', vi.fn((fn: (ts: number) => void) => { cb = fn; return 1; }));
@@ -147,11 +146,21 @@ describe('Alucinate grid-quantised auto-transition', () => {
     seedGrid(null, null);
     await dj.startAutoTransition({ source: 'grid', durationMs: 500, gridFallback: 'beat', beatInput: 'mic' });
     expect(audio.connect).toHaveBeenCalledTimes(1);
+    expect(audio.connect).toHaveBeenCalledWith(['mic']);
     expect(beats.started).toBe(1);
     await frames(setNow, 0, 50);
     expect(dj.getGridStatus()).toMatchObject({ mode: 'fallback-beat', reason: 'no-grid' });
     dj.stopAutoTransition();
-    expect(audio.dispose).toHaveBeenCalled();
+    expect(audio.close).toHaveBeenCalled();
+  });
+
+  it('onsets can come from shader sound instead of the microphone', async () => {
+    const { dj } = build();
+    await dj.startAutoTransition({ source: 'beat', durationMs: 500, beatInput: 'shader' });
+    expect(audio.connect.mock.calls).toEqual([[['shader']]]);
+    expect(beats.started).toBe(1);
+    dj.stopAutoTransition();
+    expect(audio.close).toHaveBeenCalled();
   });
 
   it('timer and beat runs still report no grid status', async () => {

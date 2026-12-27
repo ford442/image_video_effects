@@ -15,6 +15,7 @@ function useBoth(onStart: (c: AutoTransitionConfig) => boolean) {
         onStopAutoTransition: () => {},
         autoTransitionSource: at.autoTransitionSource,
         autoTransitionGrid: at.autoTransitionGrid,
+        autoTransitionBeatInput: at.autoTransitionBeatInput,
         autoTransitionIntervalMs: at.autoTransitionIntervalMs,
         autoTransitionDurationMs: at.autoTransitionDurationMs,
         autoTransitionMode: at.autoTransitionMode,
@@ -47,5 +48,8 @@ describe('Grid source settings reach the auto-transition run', () => {
 
         act(() => result.current.setAutoTransitionSource('beat'));
         expect(lastConfig()?.grid).toBeUndefined();
+        expect(lastConfig()?.beatInput).toBe('mic');
+        act(() => result.current.setAutoTransitionBeatInput('shader'));
+        expect(lastConfig()?.beatInput).toBe('shader');
     });
 });

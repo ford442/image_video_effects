@@ -4,7 +4,7 @@ import { UNSUPPORTED_MESSAGE } from '../../../services/shaderSound/shaderSoundPl
 import { meterFraction, ShaderSoundPanel } from './ShaderSoundPanel';
 
 const sound = (over: Partial<UseShaderSoundReturn> = {}): UseShaderSoundReturn => ({
-  visible: true, hasSource: true, status: { state: 'off' }, volume: 0.6,
+  visible: true, live: false, hasSource: true, status: { state: 'off' }, volume: 0.6,
   setOn: vi.fn(), setVolume: vi.fn(), readLevel: () => 0, onRendererInit: vi.fn(), ...over,
 });
 

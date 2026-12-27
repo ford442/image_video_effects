@@ -16,6 +16,7 @@ import type { UseSlotCompositingReturn } from '../../hooks/useSlotCompositing';
 import type { UseHdrToneMapReturn } from '../../hooks/useHdrToneMap';
 import type { UseCanvasColorReturn } from '../../hooks/useCanvasColor';
 import type { UseShaderSoundReturn } from '../../hooks/useShaderSound';
+import type { AudioSourcesControl } from '../../hooks/useAudioSources';
 import { stagePanelStore } from '../../output/stagePanelStore';
 import { RendererErrorNotice } from './RendererErrorNotice';
 import {
@@ -35,6 +36,7 @@ export interface AppShellProps {
     hdrToneMap?: UseHdrToneMapReturn;
     canvasColor?: UseCanvasColorReturn;
     shaderSound?: UseShaderSoundReturn;
+    audioSources?: AudioSourcesControl;
     activeTab: 'main' | 'live-studio';
     setActiveTab: (tab: 'main' | 'live-studio') => void;
     showSidebar: boolean;
@@ -186,6 +188,7 @@ export function AppShell(props: AppShellProps) {
         hdrToneMap,
         canvasColor,
         shaderSound,
+        audioSources,
         activeTab,
         setActiveTab,
         showSidebar,
@@ -483,6 +486,7 @@ export function AppShell(props: AppShellProps) {
                         hdrToneMap={hdrToneMap}
                         canvasColor={canvasColor}
                         shaderSound={shaderSound}
+                        audioSources={audioSources}
                     />
                 </aside>
                 <main className="canvas-container">

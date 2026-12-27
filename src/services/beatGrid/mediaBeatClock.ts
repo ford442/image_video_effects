@@ -6,7 +6,7 @@
  * per frame. Anchors are taken from, in order of preference:
  *   - requestVideoFrameCallback's `mediaTime` + `expectedDisplayTime` (video, when fresh);
  *   - `currentTime` minus the output latency of the shared AudioContext, when this element
- *     is routed through it (getOutputTimestamp; audioGraph.connectSource);
+ *     is routed through it (getOutputTimestamp; the audio bus, audioGraph.ts);
  *   - plain `currentTime`.
  *
  * It also reports whether the element plays the loaded beat-grid file (Auto clock source):
