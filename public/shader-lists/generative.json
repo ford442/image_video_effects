@@ -10447,7 +10447,7 @@
       "oxidation",
       "patina"
     ],
-    "description": "Persistent diffusion-limited copper growth with exact eight-neighbor aggregation, electrolyte depletion, stored oxidation age, and conductive tip activity. Bass thickens deposition, mids tune attachment, treble drives sparks, held mouse acts as an electrode, and timestamp-bounded clicks nucleate new dendrites. The copper-sulphate bath glows cupric blue and runs clear in depleted halos around the metal, and hydrogen bubbles stream up off fresh copper.",
+    "description": "Persistent diffusion-limited copper growth with exact eight-neighbor aggregation, electrolyte depletion, stored oxidation age, and conductive tip activity. Bass thickens deposition, mids tune attachment, treble drives sparks, held mouse acts as an electrode, and timestamp-bounded clicks nucleate new dendrites. The copper-sulphate bath glows cupric blue and runs clear in depleted halos around the metal, and hydrogen bubbles stream up off fresh copper. With music, the cathode rim burns bright, bubbles tow strings of tiny beads, and older copper breaks out in cuprite spots.",
     "workgroup_size": [
       16,
       16,
@@ -10504,7 +10504,7 @@
       "semantic-alpha",
       "aces-tonemap"
     ],
-    "feedbackPacking": "A/C = deposit, electrolyte depletion, oxidation age, fresh-tip activity; exact eight-neighbor DLA state"
+    "feedbackPacking": "A/C = deposit, electrolyte depletion, oxidation age, fresh-tip activity; exact eight-neighbor DLA state; corner texel = (sentinel, music gate, 0, 0)"
   },
   {
     "name": "DMT Fractal Zoom",
@@ -14988,7 +14988,7 @@
       "botanical",
       "audio-reactive"
     ],
-    "description": "A recursively evaluated distance-field tree unfurls through binary branch paths, luminous leaves, pointer wind, and click-seeded growth fronts. Shoots lean toward the hovering pointer as their light, and ripe leaves turn amber, let go and tumble to the ground before regrowing.",
+    "description": "A recursively evaluated distance-field tree unfurls through binary branch paths, luminous leaves, pointer wind, and click-seeded growth fronts. Shoots lean toward the hovering pointer as their light, and ripe leaves turn amber, let go and tumble to the ground before regrowing. With music, bare tips close in scaly buds, roots flare from the foot of the trunk, and a slow gust, also pushed by pointer sweeps, leans the outer branches together.",
     "workgroup_size": [
       16,
       16,
@@ -15047,7 +15047,7 @@
       "depth-aware",
       "upgraded-rgba"
     ],
-    "feedbackPacking": "A/C = raw HDR display RGBA history"
+    "feedbackPacking": "A/C = raw HDR display RGB history, alpha unread except row 0 texels 0..4 (music gate, wind, wind speed, pointer x, sentinel)"
   },
   {
     "name": "Fractured Monolith",
@@ -23745,7 +23745,7 @@
       "organic",
       "volumetric"
     ],
-    "description": "Starling murmuration simulation — thousands of dark birds flowing in organic, ever-changing shapes against a twilight sky. The flock morphs between coherent structures driven by a curl noise flow field, with individual birds only visible as subtle silver glints at the edges. Bass drives flock density, mids morph between swarm shapes, treble adds edge glints, and mouse creates predator disturbance. Every minute and a half the flock pours down in a twisting funnel into a reed-bed roost on the horizon, and the fringe starlings flap and glide.",
+    "description": "Starling murmuration simulation — thousands of dark birds flowing in organic, ever-changing shapes against a twilight sky. The flock morphs between coherent structures driven by a curl noise flow field, with individual birds only visible as subtle silver glints at the edges. Bass drives flock density, mids morph between swarm shapes, treble adds edge glints, and mouse creates predator disturbance. Every minute and a half the flock pours down in a twisting funnel into a reed-bed roost on the horizon, and the fringe starlings flap and glide. With music, the earth's shadow rises behind the roost and the flock shades a flooded field below it; on a hard bank the birds near the predator trail wingtip streaks.",
     "workgroup_size": [
       16,
       16,
@@ -26396,7 +26396,7 @@
       "mouse-driven",
       "psychedelic"
     ],
-    "description": "Slime-mould agents trace a Flower-of-Life compass: yellow sol-cored veins with ochre gel walls, junction nodes, and protoplasm sheets filling the vesica petals, pulsing with audio. Dark sporangia fruit on the well-fed junctions, and thick veins carry a wet highlight.",
+    "description": "Slime-mould agents trace a Flower-of-Life compass: yellow sol-cored veins with ochre gel walls, junction nodes, and protoplasm sheets filling the vesica petals, pulsing with audio. Dark sporangia fruit on the well-fed junctions, and thick veins carry a wet highlight. With music, meeting tubes fuse into amber webs and faded trails dry to a cracked husk; a held flake bleeds blue dye along the tubes, and a click bursts the ripe spore heads around it.",
     "workgroup_size": [
       16,
       16,
