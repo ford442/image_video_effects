@@ -14,7 +14,7 @@ import {
   type WebGpuProbeHandoff,
 } from './backendLifecycle';
 import * as inputBridge from './inputSourceBridge';
-import type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions } from './offlineRender';
+import type { FrameInputSnapshot, OfflineAudioRequest, OfflineRenderInfo, OfflineRenderOptions } from './offlineRender';
 import {
   PerformancePolicyState,
   RendererPerformanceStatus,
@@ -1023,6 +1023,17 @@ export class RendererManager {
       throw new Error('offline render needs the TypeScript WebGPU renderer');
     }
     return r.renderFrameAt(timeSec, input);
+  }
+
+  /** The shader sound of the offline frame at `timeSec`; call it before renderFrameAt (#1952). */
+  async renderAudioAt(
+    timeSec: number,
+    input: Omit<FrameInputSnapshot, 'videoFrame'>,
+    request: OfflineAudioRequest,
+  ): Promise<Float32Array<ArrayBuffer>> {
+    const r = this.shaderRenderer();
+    if (!isWebGpuBackend(r)) throw new Error('offline render needs the TypeScript WebGPU renderer');
+    return r.renderAudioAt(timeSec, input, request);
   }
 
   async endOfflineRender(): Promise<void> {

@@ -294,6 +294,11 @@ export function useTestHarness({
                     const { exportOfflineClip } = await import('../dev/offlineHarness');
                     return exportOfflineClip(manager, req);
                 },
+                /** Flash + click through the live recorders, to measure their sync (#1952). */
+                recordLiveSync: async (req: import('../dev/liveSoundHarness').LiveSyncRequest) => {
+                    const { recordLiveSync } = await import('../dev/liveSoundHarness');
+                    return recordLiveSync(req);
+                },
                 setNodeScale: (slot: number, nodeId: string, scale: number) =>
                     manager.setNodeScale(slot, nodeId, scale),
                 getAdapterSummary: () => {

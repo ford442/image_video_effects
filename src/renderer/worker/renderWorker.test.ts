@@ -171,6 +171,7 @@ function fakeRenderer() {
       return { width: options.width, height: options.height, scaledW: options.width, scaledH: options.height, fps: options.fps, maxTextureDimension2D: 8192 };
     }),
     renderFrameAt: vi.fn(async (timeSec: number) => ({ timestamp: Math.round(timeSec * 1e6) }) as unknown as VideoFrame),
+    renderAudioAt: vi.fn(async (_t: number, _i: unknown, { frames }: { frames: number }) => new Float32Array(frames * 2).fill(0.5)),
     endOfflineRender: vi.fn(async () => {
       r.offlineActive = false;
     }),
@@ -443,7 +444,7 @@ describe('render worker host ↔ client', () => {
   });
 
   it('offline render (#1401): begin → renderFrameAt → end over RPCs, live input dropped in between', async () => {
-    const { mainPort, fake, posted } = setup();
+    const { mainPort, fake, posted, transfers } = setup();
     const client = await connectRenderWorker(mainPort);
     const init = await client.rpc({ type: 'init', canvas: {} as OffscreenCanvas, config: CONFIG, colorOptIns: {}, appBaseUrl: '/' });
     expect(init.maxTextureDimension2D).toBe(8192);
@@ -466,6 +467,12 @@ describe('render worker host ↔ client', () => {
     const frame = await client.rpc({ type: 'renderFrameAt', timeSec: 0.5, input: { mouse: [0.2, 0.8], bins } });
     expect(frame).toEqual({ timestamp: 500_000 });
     expect(fake.raw.renderFrameAt).toHaveBeenCalledWith(0.5, expect.objectContaining({ mouse: [0.2, 0.8] }));
+
+    const request = { sampleRate: 48_000, startFrame: 1601, frames: 1602 };
+    const samples = await client.rpc({ type: 'renderAudioAt', timeSec: 0.5, input: { bins }, request });
+    expect(samples).toHaveLength(3204);
+    expect(fake.raw.renderAudioAt).toHaveBeenCalledWith(0.5, expect.objectContaining({ bins }), request);
+    expect(transfers.at(-1)).toHaveLength(1); // moved, not copied
 
     expect(await client.rpc({ type: 'endOfflineRender' })).toBe(true);
     expect(fake.raw.endOfflineRender).toHaveBeenCalled();

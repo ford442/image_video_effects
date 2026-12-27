@@ -102,6 +102,7 @@ export type WebGPUBackendApi = Pick<
   | 'simulateDeviceLoss'
   | 'beginOfflineRender'
   | 'renderFrameAt'
+  | 'renderAudioAt'
   | 'endOfflineRender'
   | 'isOfflineRenderActive'
   | 'getMaxTextureDimension2D'

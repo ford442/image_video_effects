@@ -10,6 +10,10 @@ export interface RecordingSharePanelProps {
     gpuEncode?: boolean;
     gpuEncodeAvailable?: boolean;
     onGpuEncodeChange?: (enabled: boolean) => void;
+    /** Shader sound is playing, so a clip can have it (#1952). */
+    shaderSoundLive?: boolean;
+    includeSound?: boolean;
+    onIncludeSoundChange?: (include: boolean) => void;
 }
 
 export const RecordingSharePanel: React.FC<RecordingSharePanelProps> = ({
@@ -21,6 +25,9 @@ export const RecordingSharePanel: React.FC<RecordingSharePanelProps> = ({
     gpuEncode = false,
     gpuEncodeAvailable = false,
     onGpuEncodeChange,
+    shaderSoundLive = false,
+    includeSound = true,
+    onIncludeSoundChange,
 }) => (
     <div className="glass-panel" style={{ padding: '15px', marginBottom: '15px' }}>
         <button
@@ -65,6 +72,21 @@ export const RecordingSharePanel: React.FC<RecordingSharePanelProps> = ({
                     }}
                 />
             </div>
+        )}
+
+        {shaderSoundLive && onIncludeSoundChange && (
+            <label
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', marginTop: '10px' }}
+                title="Record the shader sound with the picture, at full level whatever the volume is set to."
+            >
+                <input
+                    type="checkbox"
+                    checked={includeSound}
+                    disabled={isRecording}
+                    onChange={(e) => onIncludeSoundChange(e.target.checked)}
+                />
+                Include shader sound
+            </label>
         )}
 
         {onGpuEncodeChange && (

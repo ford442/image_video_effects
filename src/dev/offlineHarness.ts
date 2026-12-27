@@ -140,6 +140,9 @@ export interface OfflineClipRequest {
   fps: number;
   container: OfflineContainer;
   codec?: OfflineCodecChoice;
+  /** Generate the shader sound (#1952); 'wav' for the sound alone. */
+  sound?: boolean;
+  output?: 'video' | 'wav';
 }
 
 export interface OfflineClipResult {
@@ -160,6 +163,7 @@ export async function exportOfflineClip(manager: RendererManager, req: OfflineCl
     {
       beginOfflineRender: (o) => manager.beginOfflineRender(o),
       renderFrameAt: (t, input) => manager.renderFrameAt(t, input),
+      renderAudioAt: (t, input, request) => manager.renderAudioAt(t, input, request),
       endOfflineRender: () => manager.endOfflineRender(),
       loadShader: async (id) => {
         const url = req.shaders[id];
@@ -180,6 +184,8 @@ export async function exportOfflineClip(manager: RendererManager, req: OfflineCl
       container: req.container,
       codec: req.codec ?? 'auto',
       quality: 'standard',
+      sound: req.sound ? { soundtrack: null, mixSoundtrack: false } : null,
+      output: req.output,
     },
   );
   if (!result.blob) throw new Error('expected an in-memory file');
@@ -187,8 +193,8 @@ export async function exportOfflineClip(manager: RendererManager, req: OfflineCl
     frames: result.frames,
     type: result.blob.type,
     bytes: result.blob.size,
-    codec: result.codec.codec,
-    muxCodec: result.codec.muxCodec,
+    codec: result.codec?.codec ?? '',
+    muxCodec: result.codec?.muxCodec ?? '',
     base64: await blobToBase64(result.blob),
     wallMs: performance.now() - t0,
   };

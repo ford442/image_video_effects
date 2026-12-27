@@ -11,18 +11,20 @@ import type { RendererManager } from '../renderer/RendererManager';
 import type { InputSource, RenderMode, ShaderEntry, SlotParams } from '../renderer/types';
 import { isGpuEncodeAvailable, loadGpuEncoder } from '../recording/gpuEncodeSupport';
 import {
+  AUDIO_TRACK_BITRATE,
   CONTAINER_CODECS,
   estimateOfflineBytes,
   frameCountFor,
   offlineBitrate,
+  OFFLINE_SOUND_RATE,
   resolvePresetSize,
   type OfflineCodecChoice,
   type OfflineContainer,
   type OfflineQuality,
   type ResolutionPreset,
 } from '../recording/offlineExportPlan';
-import type { OfflineRenderHost, OfflineRenderProgress } from '../recording/offlineRenderJob';
-import { decodeAudioFile, type DecodedAudio } from '../services/offlineAudio';
+import type { OfflineJobSound, OfflineRenderHost, OfflineRenderProgress } from '../recording/offlineRenderJob';
+import { decodeAudioFile, decodeStereoFile, type DecodedAudio } from '../services/offlineAudio';
 import { analyzeSoundtrack, unloadSoundtrackGrid } from '../services/beatGrid/beatGridLoader';
 import type { TimelineSource, VjTimeline } from '../services/vjSetExport';
 import { takeSnapshot } from '../services/vjSetRecorder';
@@ -36,6 +38,10 @@ export interface OfflineRenderSettings {
   container: OfflineContainer;
   codec: OfflineCodecChoice;
   quality: OfflineQuality;
+  /** Generate the shaders' sound and put it in the file (#1952). */
+  shaderSound: boolean;
+  /** With it: the soundtrack too. */
+  mixSoundtrack: boolean;
 }
 
 export type OfflineRenderStatus = 'idle' | 'preparing' | 'rendering' | 'finalizing' | 'done' | 'cancelled' | 'error';
@@ -83,7 +89,10 @@ export interface UseOfflineRenderReturn {
   audio: { name: string; durationSec: number } | null;
   loadAudio: (file: File) => Promise<void>;
   clearAudio: () => void;
-  start: () => Promise<void>;
+  /** A shader of the set makes sound. */
+  hasShaderSound: boolean;
+  /** 'wav': the sound alone. */
+  start: (output?: 'video' | 'wav') => Promise<void>;
   cancel: () => void;
   busy: boolean;
 }
@@ -96,7 +105,15 @@ const DEFAULT_SETTINGS: OfflineRenderSettings = {
   container: 'mp4',
   codec: 'auto',
   quality: 'high',
+  shaderSound: true,
+  mixSoundtrack: true,
 };
+
+const FILE_TYPES = {
+  mp4: { description: 'MP4 video', mime: 'video/mp4' },
+  webm: { description: 'WebM video', mime: 'video/webm' },
+  wav: { description: 'WAV audio', mime: 'audio/wav' },
+} as const;
 
 type SavePicker = (options: {
   suggestedName?: string;
@@ -113,7 +130,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
   const [progress, setProgress] = useState<OfflineRenderProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<OfflineRenderOutcome | null>(null);
-  const [audio, setAudio] = useState<(DecodedAudio & { name: string }) | null>(null);
+  const [audio, setAudio] = useState<(DecodedAudio & { name: string; file: File }) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const optsRef = useRef(options);
   optsRef.current = options;
@@ -140,14 +157,26 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     maxDimension,
   );
 
-  const durationMs = options.timeline?.durationMs ?? 0;
+  const { timeline, modes, availableModes } = options;
+  const hasShaderSound = useMemo(() => {
+    if (!timeline) return false;
+    // The live stack counts only where the set does not replace it from the start.
+    const used = [...modes];
+    for (const e of timeline.events) if (e.kind === 'shader' && e.t <= 0) used[e.slot] = e.value;
+    for (const e of timeline.events) if (e.kind === 'shader') used.push(e.value);
+    const ids = new Set(used.map((id) => resolveShaderId(id)));
+    return availableModes.some((s) => s.audioOutput && ids.has(s.id));
+  }, [timeline, modes, availableModes]);
+  const withSound = hasShaderSound && settings.shaderSound;
+
+  const durationMs = timeline?.durationMs ?? 0;
   const estimate = useMemo(() => {
     const frames = frameCountFor(durationMs, settings.fps);
     const codec = settings.codec === 'auto' ? CONTAINER_CODECS[settings.container][0] ?? 'h264' : settings.codec;
     const bitrate = offlineBitrate(output.width, output.height, settings.fps, codec, settings.quality);
     const durationSec = frames / settings.fps;
-    return { frames, durationSec, bitrate, bytes: estimateOfflineBytes(bitrate, durationSec) };
-  }, [durationMs, settings.fps, settings.codec, settings.container, settings.quality, output.width, output.height]);
+    return { frames, durationSec, bitrate, bytes: estimateOfflineBytes(bitrate + (withSound ? AUDIO_TRACK_BITRATE : 0), durationSec) };
+  }, [withSound, durationMs, settings.fps, settings.codec, settings.container, settings.quality, output.width, output.height]);
 
   const updateSettings = useCallback((patch: Partial<OfflineRenderSettings>) => {
     setSettings((prev) => {
@@ -162,7 +191,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     setError(null);
     try {
       const decoded = await decodeAudioFile(await file.arrayBuffer());
-      setAudio({ ...decoded, name: file.name });
+      setAudio({ ...decoded, name: file.name, file });
       // Beat grid (#1513): lazy worker analysis; replacing / clearing the file drops it.
       void analyzeSoundtrack(file, decoded);
     } catch (e) {
@@ -172,15 +201,16 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (target: 'video' | 'wav' = 'video') => {
     const o = optsRef.current;
     const manager = o.getRenderer?.() ?? null;
-    const timeline = o.timeline;
-    if (!manager || !timeline || abortRef.current) return;
+    const set = o.timeline;
+    if (!manager || !set || abortRef.current) return;
     setError(null);
     setOutcome(null);
-    const ext = settings.container;
-    const fileName = `${slug(o.fileBaseName ?? 'vj-set')}-${output.width}x${output.height}-${settings.fps}fps.${ext}`;
+    const wav = target === 'wav';
+    const ext = wav ? 'wav' : settings.container;
+    const fileName = wav ? `${slug(o.fileBaseName ?? 'vj-set')}.wav` : `${slug(o.fileBaseName ?? 'vj-set')}-${output.width}x${output.height}-${settings.fps}fps.${ext}`;
 
     // The picker needs the click's user activation: ask before anything slow.
     let stream: FileSystemWritableFileStream | null = null;
@@ -189,7 +219,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
       try {
         const handle = await picker({
           suggestedName: fileName,
-          types: [{ description: ext === 'mp4' ? 'MP4 video' : 'WebM video', accept: { [ext === 'mp4' ? 'video/mp4' : 'video/webm']: [`.${ext}`] } }],
+          types: [{ description: FILE_TYPES[ext].description, accept: { [FILE_TYPES[ext].mime]: [`.${ext}`] } }],
         });
         stream = await handle.createWritable();
       } catch (e) {
@@ -208,6 +238,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     const host: OfflineRenderHost = {
       beginOfflineRender: (opts) => manager.beginOfflineRender(opts),
       renderFrameAt: (t, input) => manager.renderFrameAt(t, input),
+      renderAudioAt: (t, input, request) => manager.renderAudioAt(t, input, request),
       endOfflineRender: () => manager.endOfflineRender(),
       loadShader: async (id) => {
         const entry = resolveShader(id);
@@ -245,8 +276,12 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     let lastUi = 0;
     try {
       const mod = await loadGpuEncoder();
+      const sound: OfflineJobSound | null = withSound ? {
+        soundtrack: audio ? await decodeStereoFile(await audio.file.arrayBuffer(), OFFLINE_SOUND_RATE) : null,
+        mixSoundtrack: settings.mixSoundtrack,
+      } : null;
       const result = await mod.runOfflineRender(host, {
-        timeline,
+        timeline: set,
         base: takeSnapshot(o.modes, o.slotParams, o.getSource()),
         width: output.width,
         height: output.height,
@@ -256,6 +291,8 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
         quality: settings.quality,
         stream,
         audio: audio ?? null,
+        sound,
+        output: target,
         signal: controller.signal,
         onProgress: (p) => {
           const t = performance.now();
@@ -277,7 +314,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
       setOutcome({
         fileName,
         frames: result.frames,
-        codec: `${result.codec.id.toUpperCase()} (${result.codec.codec})`,
+        codec: result.codec ? `${result.codec.id.toUpperCase()} (${result.codec.codec})` : '48 kHz float',
         downloadUrl,
         failedShaders: result.failedShaders,
       });
@@ -292,7 +329,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
     } finally {
       abortRef.current = null;
     }
-  }, [settings, output.width, output.height, audio]);
+  }, [settings, output.width, output.height, audio, withSound]);
 
   const busy = status === 'preparing' || status === 'rendering' || status === 'finalizing';
   return {
@@ -314,6 +351,7 @@ export function useOfflineRender(options: UseOfflineRenderOptions): UseOfflineRe
       unloadSoundtrackGrid();
       setAudio(null);
     },
+    hasShaderSound,
     start,
     cancel,
     busy,

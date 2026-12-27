@@ -26,6 +26,20 @@ export interface DecodedAudio {
   durationSec: number;
 }
 
+/** Both channels, for a sound track (#1952). */
+export interface StereoAudio {
+  left: Float32Array;
+  right: Float32Array;
+  sampleRate: number;
+}
+
+/** Mono samples by position, for sound that is generated while it is analysed. */
+export interface SampleSource {
+  sampleRate: number;
+  /** 0 outside the sound. */
+  sampleAt(index: number): number;
+}
+
 export interface AudioFrameFeatures {
   bass: number;
   mid: number;
@@ -36,11 +50,21 @@ export interface AudioFrameFeatures {
 
 /** Decode an audio (or video-with-audio) file without playing it. */
 export async function decodeAudioFile(data: ArrayBuffer, sampleRate = 44_100): Promise<DecodedAudio> {
+  const buffer = await decodeBuffer(data, sampleRate);
+  return { samples: mixToMono(buffer), sampleRate: buffer.sampleRate, durationSec: buffer.duration };
+}
+
+/** The same file with both channels, resampled to `sampleRate`. Mono plays on both sides. */
+export async function decodeStereoFile(data: ArrayBuffer, sampleRate: number): Promise<StereoAudio> {
+  const buffer = await decodeBuffer(data, sampleRate);
+  const left = buffer.getChannelData(0);
+  return { left, right: buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left, sampleRate };
+}
+
+async function decodeBuffer(data: ArrayBuffer, sampleRate: number): Promise<AudioBuffer> {
   const Ctx = (globalThis as { OfflineAudioContext?: typeof OfflineAudioContext }).OfflineAudioContext;
   if (!Ctx) throw new Error('OfflineAudioContext is not available in this browser');
-  const ctx = new Ctx(1, 1, sampleRate);
-  const buffer = await ctx.decodeAudioData(data.slice(0));
-  return { samples: mixToMono(buffer), sampleRate: buffer.sampleRate, durationSec: buffer.duration };
+  return new Ctx(1, 1, sampleRate).decodeAudioData(data.slice(0));
 }
 
 export function mixToMono(buffer: Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'getChannelData'>): Float32Array {
@@ -111,7 +135,7 @@ export class OfflineAudioAnalyser {
   private last: AudioFrameFeatures | null = null;
 
   constructor(
-    private readonly audio: Pick<DecodedAudio, 'samples' | 'sampleRate'>,
+    private readonly audio: Pick<DecodedAudio, 'samples' | 'sampleRate'> | SampleSource,
     private readonly fps: number,
     private readonly smoothing = DEFAULT_SMOOTHING,
     /** Timeline offset: frame 0 analyses the audio at this many seconds in. */
@@ -142,12 +166,13 @@ export class OfflineAudioAnalyser {
 
   private analyse(frameIndex: number): AudioFrameFeatures {
     const n = OFFLINE_AUDIO_FFT_SIZE;
-    const { samples, sampleRate } = this.audio;
+    const { audio } = this;
+    const { sampleRate } = audio;
     // The analyser sees the most recent fftSize samples ending at the frame's time.
     const end = Math.round((this.startSec + frameIndex / this.fps) * sampleRate);
     for (let i = 0; i < n; i++) {
       const s = end - n + i;
-      this.re[i] = (s >= 0 && s < samples.length ? samples[s] ?? 0 : 0) * (this.window[i] ?? 0);
+      this.re[i] = ('sampleAt' in audio ? audio.sampleAt(s) : audio.samples[s] ?? 0) * (this.window[i] ?? 0);
       this.im[i] = 0;
     }
     fft(this.re, this.im);

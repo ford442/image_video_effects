@@ -116,6 +116,8 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
     gpuEncode,
     gpuEncodeAvailable,
     onGpuEncodeChange,
+    includeSound,
+    onIncludeSoundChange,
     onTakeScreenshot,
     liveStreamUrl,
     onLiveStreamLoaded,
@@ -536,6 +538,9 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     gpuEncode={gpuEncode}
                     gpuEncodeAvailable={gpuEncodeAvailable}
                     onGpuEncodeChange={onGpuEncodeChange}
+                    shaderSoundLive={shaderSound?.live}
+                    includeSound={includeSound}
+                    onIncludeSoundChange={onIncludeSoundChange}
                     onTakeScreenshot={onTakeScreenshot}
                 />
             ),
