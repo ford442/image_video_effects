@@ -1,0 +1,75 @@
+{
+  "id": "gen-advent-calendar-doors",
+  "name": "Advent Calendar Doors",
+  "url": "shaders/gen-advent-calendar-doors.wgsl",
+  "description": "Christmas. A winter village painted across a whole advent calendar and die-cut into small numbered doors. Each door opens on its own beat, swinging on a real hinge with its piece of the painting, and shows a lamp-lit box with a miniature inside: a fir with its lights on, a candle, a gingerbread cottage, a snowman, a present or a gilded star. The lamp warms the card round the opening, then the door eases shut. The pointer nudges the nearest door ajar, and holding pulls it further; a click opens that door and keeps it open for a while. Doors sets how many there are, Pace how often they open, Lamp Glow the light, Glitter the mica on the snow. The bass steps a glow from number to number behind the shut doors, mids lift the lamps, treble wakes the glitter.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "advent-calendar",
+    "doors",
+    "village",
+    "snow",
+    "papercraft",
+    "miniature",
+    "lantern",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "doors",
+      "name": "Doors",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "pace",
+      "name": "Pace",
+      "default": 0.45,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "lampGlow",
+      "name": "Lamp Glow",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "glitter",
+      "name": "Glitter",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}

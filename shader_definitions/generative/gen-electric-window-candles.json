@@ -1,0 +1,75 @@
+{
+  "id": "gen-electric-window-candles",
+  "name": "Electric Window Candles",
+  "url": "shaders/gen-electric-window-candles.wgsl",
+  "description": "Christmas. A row of electric candles on a window sill at night: ivory tapers with moulded drips, flame-shaped bulbs with a filament inside, and blown glass chimneys that glow brightest along their edges. The window holds their light as a soft spill and as ghost images from its two panes, snow falls outside, and frost ferns creep in from the edge of every pane, drawing back where the bulbs keep the glass warm. The pointer sways the nearest flame, and hurrying past throws it over; a click puts one candle out, and after a dark moment it stutters and catches again. Candles sets how many stand in the row, Glow their light, Frost how far the ferns grow, Wobble how restless the flames are. Bass drives the wobble, mids brighten the chimneys, treble sparkles the frost.",
+  "category": "generative",
+  "tags": [
+    "christmas",
+    "holiday",
+    "winter",
+    "candles",
+    "window",
+    "frost",
+    "chimney-lamp",
+    "glass",
+    "snow",
+    "cozy",
+    "generative",
+    "audio"
+  ],
+  "features": [
+    "audio-reactive",
+    "mouse-driven",
+    "click-reactive",
+    "held-drag",
+    "temporal",
+    "semantic-alpha",
+    "generated-depth",
+    "upgraded-rgba"
+  ],
+  "workgroup_size": [
+    16,
+    16,
+    1
+  ],
+  "supportsDepth": true,
+  "params": [
+    {
+      "id": "candles",
+      "name": "Candles",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.x"
+    },
+    {
+      "id": "glow",
+      "name": "Glow",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.y"
+    },
+    {
+      "id": "frost",
+      "name": "Frost",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.z"
+    },
+    {
+      "id": "wobble",
+      "name": "Wobble",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "mapping": "zoom_params.w"
+    }
+  ]
+}
