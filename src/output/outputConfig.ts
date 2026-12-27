@@ -11,10 +11,11 @@ import { cornerPinInverse, IDENTITY_MAT3, IDENTITY_QUAD, isConvexQuad, type Mat3
 import { sanitizeMesh, type OutputMesh } from './meshGrid';
 
 /**
- * Patterns the output stage draws itself. They are drawn in program space (after the crop),
- * so two outputs with overlapping crops draw the same grid line at the same spot on the wall.
+ * Patterns the output stage draws itself. The grids and bars are drawn in program space (after
+ * the crop), so two outputs with overlapping crops draw the same line at the same spot on the
+ * wall; `blend` and `corners` describe the output's own surface. The order is the T key's.
  */
-export const TEST_PATTERNS = ['none', 'grid', 'crosshatch', 'bars', 'white', 'align'] as const;
+export const TEST_PATTERNS = ['none', 'grid', 'crosshatch', 'bars', 'white', 'black', 'align', 'blend', 'corners'] as const;
 export type TestPattern = (typeof TEST_PATTERNS)[number];
 
 export interface OutputColour {
@@ -185,6 +186,9 @@ export const TEST_PATTERN_IDS: Record<TestPattern, number> = {
   bars: 3,
   white: 4,
   align: 5,
+  black: 6,
+  blend: 7,
+  corners: 8,
 };
 
 export interface PackOptions {

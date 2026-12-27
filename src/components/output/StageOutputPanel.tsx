@@ -19,6 +19,7 @@ import {
 } from '../../output/stageController';
 import { MappingControls } from './MappingControls';
 import { MeshControls } from './MeshControls';
+import { PresetControls } from './PresetControls';
 import { isFlatMesh, setMeshPoint, warpPoint, type OutputMesh } from '../../output/meshWarp';
 import type { Quad } from '../../output/homography';
 
@@ -388,6 +389,7 @@ export function StageOutputPanel({ rendererRef, onClose }: StageOutputPanelProps
                     </div>
                 </div>
             ) : null}
+            <PresetControls controller={controller} openOutputs={stages.filter((s) => s.state !== 'closed').length} />
             {reopenNotes.map((n) => <div key={n} role="status" style={{ color: '#e0b84a', marginTop: 4 }}>{n}</div>)}
             {stages.map((s) => <StageCard key={s.id} stage={s} controller={controller} />)}
         </div>

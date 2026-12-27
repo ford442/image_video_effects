@@ -26,7 +26,7 @@ as the control window: no second device, no readback.
 2. In the stage window press **F** (or double-click) for fullscreen.
 3. Drag the four corners in the panel, or calibrate from the stage itself:
    **1–4 / Tab** select a corner, **arrows** move it one output pixel (**Shift** ×10,
-   **Alt** ×¼), **T** cycles test patterns (grid, crosshatch, bars, white, align), **O** toggles
+   **Alt** ×¼), **T** cycles the test patterns (below), **O** toggles
    the outline, **M** switches to mesh points (below). **Identify** flashes the output's name on its stage.
 4. Gain / gamma / black level trim each output. Calibrations (corners, crop, blend, mesh and
    trim) can be saved by name and loaded into any output.
@@ -47,12 +47,28 @@ output pixel → inverse corner pin → surface UV (0..1) → crop → program U
 ```
 
 So the crop is in the picture as the operator sees it (Y down), for image, video and generative
-input alike. Test patterns are drawn in **program** UV, after the crop: two projectors with
+input alike. The grid, crosshatch, bars and align patterns are drawn in **program** UV, after the crop: two projectors with
 overlapping crops draw the same grid line at the same spot on the wall, which is how you line
 them up. The outline marks the surface edge, which is the crop edge.
 
 The crop changes which pixels of the program an output samples, not the program's resolution:
 half the width of a 2048-pixel program is 1024 pixels, stretched over the projector.
+
+## Test patterns
+
+Per output, from **Test pattern** in the panel or **T** in the stage window. They are drawn by the
+output's own pass (not a 2D overlay), so they go through the same corner pin, mesh, crop, blend
+and colour trim as the picture, and only outputs show them: the control window keeps the program.
+
+| Pattern | Shows | Use it for |
+|---|---|---|
+| `grid`, `crosshatch` | program grid, circle (and diagonals) | geometry; two outputs draw the same line at the same spot |
+| `bars` | 75 % colour bars and a ramp | colour trim |
+| `white` | full white under the edge blend | evenness across the overlap |
+| `black` | black, plus black level and black lift | black lift |
+| `align` | grid, crop edge (orange), ramp's inner end (cyan), overlap (green); no blend | lining up two outputs |
+| `blend` | only the overlap lit, white under the ramp, a red line down the ramp's middle | checking the ramps: two matching outputs add up to an even strip with **one** red line |
+| `corners` | numbers 1–4 at the surface corners (TL red, TR green, BR blue, BL yellow); no blend | which key moves which corner; a mirrored or upside-down projector |
 
 ## Edge blending
 
@@ -91,9 +107,10 @@ A wide picture across two projectors, side by side, sharing a quarter of the pro
    output's orange one.
 5. Select **white** on both. The strip should match the rest. Brighter or darker in the middle
    of the strip: adjust **Blend gamma** on both (brighter → lower, darker → higher).
-6. Select **none** and show something black. Raise **Black lift** on both until the band
+6. Select **black** on both. Raise **Black lift** on both until the band
    disappears.
-7. Save the project: crop and blend travel with the corner pins.
+7. Save the rig as a preset for this venue (below), or save the project: both keep crop, blend,
+   mesh and corner pins.
 
 Each crop is stretched to fill its surface. To keep shapes undistorted, give the crop the
 projector's aspect: `H = W × program aspect ÷ projector aspect` (program pixels, with `Y`
@@ -148,6 +165,31 @@ all of this and uses the same full-screen pass as before. Code: `src/output/mesh
 `vs_mesh` / `fs_mesh` in the shader.
 
 A mesh dragged over itself draws part of the picture twice; the panel says so.
+
+## Rig presets (per venue)
+
+**Rig presets** in the panel saves every output that has a window (corners, crop, blend, mesh and
+colour) under a name you choose. **Restore rig** puts it back:
+
+- An open output changes at once. Its test pattern, outline, name and pacing stay as they are,
+  so you can restore while a pattern is up.
+- An output without a window gets the calibration in **Saved outputs**, with the display it was
+  tuned on; **Reopen outputs** brings it up. Outputs the preset does not name are left alone.
+
+**Keys.** Presets are keyed by the name you give, and the outputs in one by output id
+(`stage-1`…), so open the projectors in the same order or drag the windows to match. Display ids
+are not used as keys: the Window Management API has no stable id, two identical projectors share a
+label, and without the permission there is none. The display is stored as a placement hint only.
+
+**Export JSON** downloads the chosen preset (`<name>.calibration.json`); **Import JSON** adds a file's
+presets. A name that is taken gets a number (`Club wall (2)`), so an import never overwrites a rig;
+**Overwrite rig** does, when the typed name exists. Files are read as leniently as a project's
+`outputs[]`: bad values are repaired with a warning.
+
+Presets live in localStorage (`pixelocity.calibrationPresets.v1`), apart from the project file, whose
+schema they do not touch. A restored rig is the session's layout like any hand-made one, so a
+project saved afterwards contains it. The older per-output **Calibration name** snapshots still
+work; they hold one output each. Code: `src/output/calibrationPresets.ts` (lazy, with the panel).
 
 ## Project file (schema v6)
 
@@ -246,6 +288,7 @@ renderer-path checks then skip with that reason and the standalone golden still 
 | `src/output/stagePage.ts` | The stage window (mounted by `index.tsx` for `?mode=stage`) |
 | `src/output/framePacer.ts` | Opt-in pacing master: scheduler with 500 ms stall fallback (injected clock) |
 | `src/output/outputLayout.ts`, `outputLayoutStore.ts` | Project-file layout entries, lenient sanitiser, session store |
+| `src/output/calibrationPresets.ts` | Rig presets: storage, JSON export / import (lazy) |
 | `src/output/stageController.ts` | Opens / places stages, attaches canvases, forwards edits, re-attaches after backend switches |
 | `src/components/output/StageOutputPanel.tsx` | Calibration UI (lazy chunk `stage-outputs`) |
 
@@ -277,6 +320,12 @@ The control window's Display P3 / HDR negotiation is unaffected.
 
 ## Verified
 
+- Test patterns (`tests/stage-output-patterns.swiftshader.spec.ts`): every pattern on each of two
+  outputs drawn in one frame (corner pin and mesh path), by pixel probes; two `blend` patterns add
+  up to an even strip; patterns picked in the running app's panel, on both render threads (skipped
+  where the renderer's device cannot map buffers). Not checked on physical projectors.
+- Rig presets (`src/output/calibrationPresets.test.ts`): save → reload → restore, and export →
+  import, give the identical config.
 - Mapping (`tests/stage-output-mapping.swiftshader.spec.ts`): the product's `OutputPresenter` on
   a software device, against a model written in the spec. Crop, ramps, black lift and meshes
   (3×3, 6×4, 9×9) for image and generative input; two complementary outputs added in linear

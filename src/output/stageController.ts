@@ -208,6 +208,45 @@ export class StageController {
     return { opened, warnings };
   }
 
+  /** The rig as tuned right now: every output with an open window, ready to save as a preset. */
+  rig(): OutputLayoutEntry[] {
+    return [...this.stages.values()].filter((s) => s.info.state !== 'closed').map((s) => this.entryOf(s));
+  }
+
+  /**
+   * Put a saved rig back (calibrationPresets.ts), matched by output id. An open window takes the
+   * calibration at once and keeps its test pattern, outline, name and pacing; an output without a
+   * window gets it in the saved layout, so "Reopen outputs" brings it up calibrated, on the
+   * preset's display. Outputs the preset does not name are left alone.
+   */
+  applyRig(entries: readonly OutputLayoutEntry[]): { live: string[]; parked: string[]; skipped: string[] } {
+    const live: string[] = [];
+    const parked: string[] = [];
+    const skipped: string[] = [];
+    for (const entry of entries) {
+      const stage = this.stages.get(entry.id);
+      const open = !!stage && stage.info.state !== 'closed';
+      if (!open) {
+        const base = this.layout.get(entry.id) ?? { ...entry, pacingMaster: false };
+        const display = entry.display ?? base.display;
+        const saved = this.layout.upsert({
+          ...withConfig(base, entryToConfig(entry)), enabled: true, ...(display ? { display } : {}),
+        });
+        if (!saved) {
+          skipped.push(entry.id);
+          continue;
+        }
+      }
+      if (stage) {
+        const { testPattern, outline } = stage.info.config;
+        this.setConfig(entry.id, { ...entryToConfig(entry), testPattern, outline });
+      }
+      (open ? live : parked).push(entry.id);
+    }
+    this.emit();
+    return { live, parked, skipped };
+  }
+
   rename(id: string, name: string): void {
     const clean = name.trim().slice(0, 64);
     const entry = this.stages.get(id);

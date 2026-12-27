@@ -10,7 +10,7 @@
 
 import { devicePixelSize, parseControlToStage, STAGE_TAG, type StageToControl } from './stageProtocol';
 
-const FORWARDED_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', '1', '2', '3', '4', 't', 'o', 'm', 'M']);
+const FORWARDED_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', '1', '2', '3', '4', 't', 'T', 'o', 'O', 'm', 'M']);
 
 export interface StagePageHandle {
   dispose(): void;

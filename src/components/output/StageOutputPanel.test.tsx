@@ -139,5 +139,43 @@ describe('StageOutputPanel', () => {
     expect(screen.getByText('Add mesh')).toBeTruthy();
     open.mockRestore();
   });
-});
 
+  it('saves the rig as a preset, restores it, and exports / imports it as a file', async () => {
+    const { ref } = managerWithBackend(true);
+    const stageWin = { closed: false, postMessage: vi.fn(), focus: vi.fn(), close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(stageWin as unknown as Window);
+    render(<StageOutputPanel rendererRef={ref} onClose={() => undefined} />);
+    const button = (text: string) => screen.getByText(text) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText('Preset name'), { target: { value: 'Club' } });
+    expect(button('Save rig').disabled).toBe(true); // nothing is open yet
+    fireEvent.click(button('Open stage window'));
+    const crop = screen.getByLabelText('Crop X');
+    fireEvent.change(crop, { target: { value: '0.4' } });
+    fireEvent.keyDown(crop, { key: 'Enter' });
+    fireEvent.click(button('Save rig'));
+    expect(screen.getByLabelText('Preset status').textContent).toBe('Saved "Club" (1 output).');
+
+    fireEvent.click(button('Whole program'));
+    expect(getOutputLayoutStore().get('stage-1')?.crop.x).toBe(0);
+    fireEvent.click(button('Restore rig'));
+    expect(getOutputLayoutStore().get('stage-1')?.crop.x).toBe(0.4);
+
+    let blob: Blob | null = null;
+    const create = vi.fn((b: Blob) => { blob = b; return 'blob:x'; });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    fireEvent.click(button('Export JSON'));
+    expect(click).toHaveBeenCalledTimes(1);
+    const input = screen.getByLabelText('Import preset file');
+    const contents = localStorage.getItem('pixelocity.calibrationPresets.v1') ?? '';
+    expect((blob as Blob | null)?.size).toBe(contents.length);
+    fireEvent.change(input, { target: { files: [{ size: contents.length, text: async () => contents }] } });
+    await waitFor(() => expect(screen.getByLabelText('Preset status').textContent).toMatch(/Imported "Club \(2\)"/));
+    expect((screen.getByLabelText('Rig preset') as HTMLSelectElement).value).toBe('Club (2)');
+    fireEvent.change(input, { target: { files: [{ size: 2, text: async () => '{}' }] } });
+    await waitFor(() => expect(screen.getByLabelText('Preset status').textContent).toMatch(/not a calibration preset/));
+    click.mockRestore();
+    vi.unstubAllGlobals();
+    open.mockRestore();
+  });
+});

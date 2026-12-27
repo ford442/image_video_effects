@@ -23,7 +23,8 @@ struct OutputParams {
   h2: vec4<f32>,
   // gain, gamma, black level, flipY (1 = the program is Y-up / generative)
   colour: vec4<f32>,
-  // pattern id (0 none, 1 grid, 2 crosshatch, 3 bars, 4 white, 5 align), outline, width px, height px
+  // pattern id (0 none, 1 grid, 2 crosshatch, 3 bars, 4 white, 5 align, 6 black, 7 blend, 8 corners),
+  // outline, width px, height px
   misc: vec4<f32>,
   // crop origin x, y, size w, h in program UV (0,0,1,1 = the whole program)
   crop: vec4<f32>,
@@ -151,6 +152,54 @@ fn alignPattern(uv: vec2<f32>, fwp: vec2<f32>, s: vec2<f32>, fw: vec2<f32>) -> v
   return mix(c, vec3<f32>(1.0, 0.25, 0.0), 1.0 - clamp(edge - 2.0, 0.0, 1.0));
 }
 
+// The 'blend' pattern: only the overlap is lit, white under this output's ramp (blended() applies it),
+// with a red line down the middle of each ramp. Two matching outputs add up to an even white strip
+// and one red line; a second line or a bright / dark edge is the misalignment.
+fn blendPattern(s: vec2<f32>, fw: vec2<f32>) -> vec3<f32> {
+  let r = op.ramps;
+  if (!(s.x < r.x || s.x > 1.0 - r.y || s.y < r.z || s.y > 1.0 - r.w)) {
+    return vec3<f32>(0.02);
+  }
+  var mid = 0.0;
+  if (r.x > 0.0) { mid = max(mid, lineDist(s.x - 0.5 * r.x, fw.x, 2.5)); }
+  if (r.y > 0.0) { mid = max(mid, lineDist(s.x - (1.0 - 0.5 * r.y), fw.x, 2.5)); }
+  if (r.z > 0.0) { mid = max(mid, lineDist(s.y - 0.5 * r.z, fw.y, 2.5)); }
+  if (r.w > 0.0) { mid = max(mid, lineDist(s.y - (1.0 - 0.5 * r.w), fw.y, 2.5)); }
+  return mix(vec3<f32>(1.0), vec3<f32>(1.0, 0.0, 0.0), mid);
+}
+
+// The 'corners' pattern: each corner of the surface carries the number that selects it on the
+// keyboard (1 TL red, 2 TR green, 3 BR blue, 4 BL yellow) and a bracket along its edges. A mirrored
+// or upside-down projector shows at once. Drawn without the blend, so a ramp never hides a corner.
+fn cornersPattern(s: vec2<f32>, fw: vec2<f32>) -> vec3<f32> {
+  let right = s.x > 0.5;
+  let low = s.y > 0.5;
+  let i = select(select(0, 1, right), select(3, 2, right), low);
+  var colours = array<vec3<f32>, 4>(
+    vec3<f32>(1.0, 0.05, 0.05), vec3<f32>(0.05, 1.0, 0.05), vec3<f32>(0.1, 0.2, 1.0), vec3<f32>(1.0, 0.9, 0.0),
+  );
+  // 3 x 5 digits, one bit per cell, row by row from the top left (bit 14 first).
+  var digits = array<u32, 4>(0x2C97u, 0x73E7u, 0x73CFu, 0x5BC9u);
+
+  let fromCorner = min(s, 1.0 - s);
+  let edgePx = min(fromCorner.x / max(fw.x, 1e-6), fromCorner.y / max(fw.y, 1e-6));
+  if (edgePx < 6.0 && all(fromCorner < vec2<f32>(0.25))) {
+    return colours[i];
+  }
+  // The digit's box: 0.09 x 0.25 of the surface, inset from its corner.
+  let size = vec2<f32>(0.09, 0.25);
+  let inset = vec2<f32>(0.04, 0.08);
+  let origin = select(inset, 1.0 - inset - size, vec2<bool>(right, low));
+  let cell = floor((s - origin) / size * vec2<f32>(3.0, 5.0));
+  if (all(cell >= vec2<f32>(0.0)) && cell.x < 3.0 && cell.y < 5.0) {
+    let bit = 14u - (u32(cell.y) * 3u + u32(cell.x));
+    if (((digits[i] >> bit) & 1u) == 1u) {
+      return colours[i];
+    }
+  }
+  return vec3<f32>(0.02);
+}
+
 // What the surface shows at surface UV `s` (fw = fwidth(s)), as the encoded output colour.
 fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
   // Surface UV → program UV: the crop rectangle. Identity for the default crop.
@@ -168,6 +217,12 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
     lin = pow(bars(uv), vec3<f32>(2.2));
   } else if (pattern == 5) {
     lin = alignPattern(uv, fwp, s, fw);
+  } else if (pattern == 6) {
+    lin = vec3<f32>(0.0);
+  } else if (pattern == 7) {
+    lin = blendPattern(s, fw);
+  } else if (pattern == 8) {
+    lin = cornersPattern(s, fw);
   } else {
     // Grid: fine 1/16, bold 1/4, a centre cross and circle; crosshatch adds diagonals.
     var v = 0.08;
@@ -188,7 +243,7 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
   let black = op.colour.z;
   // Clamp before the weight: a bright pixel must not stay saturated on both sides of an overlap.
   var light = clamp(lin * gain, vec3<f32>(0.0), vec3<f32>(1.0));
-  if (pattern != 5) {
+  if (pattern != 5 && pattern != 8) {
     light = blended(light, s);
   }
   var rgb = pow(light, vec3<f32>(1.0 / 2.2));
