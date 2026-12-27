@@ -3,14 +3,15 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14
+//  Upgraded: 2026-10-10, 2026-10-18, 2026-12-14, 2026-12-27
 //  Fixed: 2026-12-14 (display-space trails; pointer and clicks in storage orientation)
-//  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null; plasmasphere; equatorial ring current
+//  Ideas: Lorentz gyro-helix + magnetic-mirror bounce with loss-cone precipitation; auroral oval curtains at field-line footpoints with click substorms; Van Allen belts (inner proton + bass-injected outer electron shells with slot); magnetopause standoff curve + bow shock; iron-filing clumps; magnetic null; plasmasphere; equatorial ring current; compression pulse down the magnetopause; polar rain on open lines; twist packet on a closed line
 //  A packing: ACES display RGBA of the trail layer (field + particles), before the planet,
 //             belt, magnetopause and null overlays; writeTexture holds the full composite
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Field Strength, .y = Particle Speed, .z = Line Density, .w = Color Shift
 
 const PI: f32 = 3.14159265359;
@@ -162,20 +163,104 @@ fn vanAllenBelts(r: vec2<f32>, time: f32, moment: f32, bass: f32, substorm: f32)
 // r = 2R / (1 + cos(theta)) (theta from the sun line) with a looser, fainter
 // bow shock outside it. Field Strength pushes the standoff out; bass pressure
 // and click substorms push it in and brighten it.
-fn magnetopause(r: vec2<f32>, time: f32, moment: f32, bass: f32, substorm: f32) -> vec2<f32> {
+fn magnetopause(r: vec2<f32>, time: f32, moment: f32, bass: f32, substorm: f32, dentMP: f32, dentBS: f32) -> vec2<f32> {
   let rp = max(length(r), 0.0001);
   let cosT = r.x / rp;
   let standoff = (0.42 + 0.08 * moment) * (1.0 - bass * 0.14 - substorm * 0.1);
   let tailFade = smoothstep(-0.7, -0.15, cosT);
   let denom = max(1.0 + cosT, 0.12);
-  let rMP = 2.0 * standoff / denom;
-  let rBS = 2.0 * standoff * 1.28 / denom;
+  let rMP = 2.0 * standoff / denom * (1.0 - dentMP * 0.17);
+  let rBS = 2.0 * standoff * 1.28 / denom * (1.0 - dentBS * 0.1);
   let ang = atan2(r.y, r.x);
   let ripple = 0.8 + 0.2 * valueNoise(vec2<f32>(ang * 9.0 + time * 0.9, rp * 14.0));
   let mp = exp(-abs(rp - rMP) * 170.0) * tailFade * ripple;
   let bs = exp(-abs(rp - rBS) * 70.0) * tailFade * ripple * (0.3 + 0.5 * smoothstep(-0.2, 0.9, cosT));
   let pressure = 0.3 + bass * 0.6 + substorm * 0.3;
-  return vec2<f32>(mp * pressure, bs * (0.3 + bass * 0.4));
+  let lit = vec2<f32>(1.0 + max(dentMP, 0.0) * 2.4, 1.0 + max(dentBS, 0.0) * 1.4);
+  return vec2<f32>(mp * pressure, bs * (0.3 + bass * 0.4)) * lit;
+}
+
+// ── Idea: compression pulse ──
+// A gust of solar wind dents the magnetopause at the nose, and the dent runs
+// down both flanks with a small rebound behind it. A click sends one; bass
+// feeds one that leaves the nose every 4.5 s. lag delays the bow shock's copy.
+// 0 means no dent, positive is pushed in.
+fn dentShape(theta: f32, head: f32) -> f32 {
+  let a = (theta - head) / 0.17;
+  let b = (theta - head + 0.4) / 0.2;
+  // The same pulse on the other flank, so the curve stays smooth at the nose.
+  let c = (theta + head) / 0.17;
+  let d = (theta + head - 0.4) / 0.2;
+  return exp(-a * a) + exp(-c * c) - 0.35 * (exp(-b * b) + exp(-d * d)) * smoothstep(0.1, 0.5, head);
+}
+
+fn compressionPulse(theta: f32, time: f32, bass: f32, lag: f32) -> f32 {
+  let ph = fract((time - lag) * 0.22);
+  var dent = dentShape(theta, ph * 1.7 - 0.1) * bass * smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.75, 1.0, ph));
+  let n = min(u32(u.config.y), 50u);
+  for (var i = 0u; i < n; i = i + 1u) {
+    let age = time - u.ripples[i].z - lag;
+    if (age > 0.0 && age < 3.0) {
+      dent += dentShape(theta, age * 0.55) * smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(1.6, 3.0, age));
+    }
+  }
+  return clamp(dent, -0.6, 1.3);
+}
+
+// ── Idea: polar rain ──
+// Lines whose shell lies outside the magnetopause are open. Electrons fall down
+// them on to the caps: each flux tube (one step of footpoint coordinate) carries
+// its own streaks, and the tubes narrow towards the pole by themselves.
+fn polarRain(r: vec2<f32>, time: f32) -> f32 {
+  let rp = max(length(r), 0.0001);
+  let lPix = rp * rp * rp / max(r.x * r.x, 1e-6);
+  let open = smoothstep(0.62, 1.5, lPix);
+  let foot = r.x * sqrt(PLANET_R / (rp * rp * rp));
+  let tube = foot * 58.0;
+  let id = floor(tube) + select(0.0, 137.0, r.y < 0.0);
+  let h = hashf(id + 3.1);
+  let h2 = hashf(id + 61.7);
+  let across = (fract(tube) - 0.5) * rp * sqrt(rp / PLANET_R) / 58.0;   // in uv, so far streaks stay thin
+  let fall = fract(log2(rp / PLANET_R) * 0.8 + time * (0.32 + 0.22 * h) + h2);
+  let streak = exp(-across * across * 260000.0) * smoothstep(0.0, 0.05, fall) * exp(-fall * 4.0) * step(0.35, h2);
+  let cap = exp(-max(rp - PLANET_R, 0.0) / 0.012) * smoothstep(0.8, 0.98, abs(r.y) / rp) * 0.5;
+  return open * streak * (1.0 - smoothstep(0.2, 0.46, rp)) * smoothstep(PLANET_R, PLANET_R * 1.9, rp) + cap;
+}
+
+// ── Idea: twisting line ──
+// An Alfven wave carries twist from one foot of a closed line to the other. In
+// the packet the line opens into two strands wound round each other (x = sin,
+// depth = cos of the winding), so the near one is bright and passes over.
+// Returns x = strand light, y = light where the packet lands.
+fn twistLine(r: vec2<f32>, time: f32) -> vec2<f32> {
+  let L0 = 0.42;
+  let rp2 = max(dot(r, r), 1e-6);
+  let rp = sqrt(rp2);
+  let ax = max(abs(r.x), 0.0005);
+  // Distance to the shell through 1/sqrt(L) = x / r^1.5, which stays well behaved
+  // on the axis; L itself runs away there and its gradient with it.
+  let q = ax / (rp * sqrt(rp));
+  let grad = length(vec2<f32>(1.0 - 1.5 * ax * ax / rp2, -1.5 * ax * r.y / rp2)) / (rp * sqrt(rp));
+  let d = (1.0 / sqrt(L0) - q) / max(grad, 1e-3);
+  let psi = atan2(ax, r.y);
+  let psiFoot = asin(sqrt(PLANET_R / L0));
+  // The right-hand line runs north to south, the left-hand one south to north.
+  let right = r.x > 0.0;
+  let run = fract(time * 0.17 + select(0.5, 0.0, right));
+  let psiRun = select(PI - psi, psi, right);
+  let head = mix(psiFoot - 0.3, PI - psiFoot + 0.2, run);
+  let e = (psiRun - head) / 0.36;
+  let env = exp(-e * e);
+  let wind = psiRun * 24.0 - time * 5.0;
+  let off = 0.017 * env * sin(wind) * smoothstep(PLANET_R, PLANET_R * 3.0, rp);
+  let nearA = 0.5 + 0.5 * cos(wind);
+  let sA = (d - off) / 0.0032;
+  let sB = (d + off) / 0.0032;
+  let strands = exp(-sA * sA) * mix(0.25, 1.0, nearA) + exp(-sB * sB) * mix(1.0, 0.25, nearA);
+  let footY = select(1.0, -1.0, right) * cos(psiFoot) * PLANET_R;
+  let fd = length(vec2<f32>(ax - sin(psiFoot) * PLANET_R, r.y - footY));
+  let land = exp(-fd * 75.0) * smoothstep(0.78, 0.92, run) * (1.0 - smoothstep(0.94, 1.0, run));
+  return vec2<f32>(strands * (0.12 + env * 1.1), land * 1.6);
 }
 
 // Evaluate field and particles at a given UV, returning color + particle density in alpha.
@@ -258,7 +343,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let time = u.config.x;
   // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
   // bottom of the screen, so flip y into the same space as uv.
-  let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+  let mouse = genPointerUv();
   let mouseDown = u.zoom_config.w > 0.5;
   let p1 = u.zoom_params.x;
   let p2 = u.zoom_params.y;
@@ -283,7 +368,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let age = time - rip.z;
     if (age >= 0.0 && age < 3.0) {
       substorm += exp(-age * 1.3);
-      let ruv = (vec2<f32>(rip.x, 1.0 - rip.y) * resolution - resolution * 0.5) / minRes;
+      let ruv = (genRippleUv(i) * resolution - resolution * 0.5) / minRes;
       front = max(front, exp(-abs(length(uv - ruv) - age * 0.45) * 70.0) * exp(-age * 1.5));
     }
   }
@@ -386,8 +471,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ringR = 0.072 + 0.008 * dipole_moment;
   let ringCurrent = exp(-r.y * r.y * 1400.0) * exp(-abs(abs(r.x) - ringR) * 55.0);
   color += vec3<f32>(1.0, 0.62, 0.22) * ringCurrent * 1.15 * planetMask;
-  let mpause = magnetopause(r, time, dipole_moment, bass, substorm);
+  // Idea: compression pulse — the dent moves the curve itself, the shock follows.
+  let sunAngle = abs(atan2(r.y, r.x));
+  let dentMP = compressionPulse(sunAngle, time, bass, 0.0);
+  let dentBS = compressionPulse(sunAngle, time, bass, 0.16);
+  let mpause = magnetopause(r, time, dipole_moment, bass, substorm, dentMP, dentBS);
   color += (vec3<f32>(0.75, 0.6, 1.0) * mpause.x + vec3<f32>(0.4, 0.7, 1.0) * mpause.y) * 0.7;
+
+  // Ideas: polar rain (treble), twisting line (mids, or a held pointer).
+  var idea = 0.0;
+  if (treble > 0.0) {
+    let rain = polarRain(r, time) * smoothstep(0.0, 0.6, treble) * planetMask;
+    color += vec3<f32>(0.72, 0.8, 1.0) * rain * 1.5;
+    idea += rain;
+  }
+  let twistGate = clamp(smoothstep(0.0, 0.6, mids) + select(0.0, 0.7, mouseDown), 0.0, 1.0);
+  if (twistGate > 0.0) {
+    let twist = twistLine(r, time) * twistGate * planetMask;
+    color += mix(field_palette(0.62, p4), vec3<f32>(1.0), 0.55) * twist.x * 1.3 + vec3<f32>(0.45, 1.0, 0.7) * twist.y;
+    idea += twist.x + twist.y;
+  }
 
   // ── Idea: magnetic null ─────────────────────────────────────────────
   // Where this dipole and the ghost cancel, the filings vanish and an X
@@ -401,7 +504,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // Semantic alpha from field/particle/aurora energy (never constant)
   let particle_density = clamp(gResult.w, 0.0, 1.0);
   let f_intensity = clamp(field_intensity * 0.5, 0.0, 1.0) * planetMask;
-  let alpha = clamp(f_intensity * 0.55 + particle_density * 0.85 + aurora_oval.w * 0.6 + front * 0.3 + belts.w * 0.35 + (mpause.x + mpause.y) * 0.3 + xpoint * 0.4, 0.05, 1.0) * (0.45 + 0.55 * depth);
+  let alpha = clamp(f_intensity * 0.55 + particle_density * 0.85 + aurora_oval.w * 0.6 + front * 0.3 + belts.w * 0.35 + (mpause.x + mpause.y) * 0.3 + xpoint * 0.4 + idea * 0.4, 0.05, 1.0) * (0.45 + 0.55 * depth);
 
   // Overlays are tone-mapped on their own and screen-blended over the trail
   // layer; the planet's night side covers both. A keeps only the trail layer.

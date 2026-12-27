@@ -3,16 +3,17 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-12-14
-//  Ideas: mycorrhizal hyphal transport (fungal species conducts substrate across the far neighbourhood); Red Queen frequency-dependent rule drift (locally dominant species' evolved thresholds shift against it); pioneer lichen succession (species 3 colonises bare ground at colony fronts, shaded out under canopy); wind-borne seed rain (the inhibitory far ring is displaced upwind by a slowly veering breeze, so colonies creep downwind in aligned bands); allelopathy (coral suppresses nearby lichen); litter (a local die-off returns substrate)
-//  A packing: ACES display RGBA in A — display is an exactly invertible
+//  Upgraded: 2026-12-27
+//  Ideas: mycorrhizal hyphal transport (fungal species conducts substrate across the far neighbourhood); Red Queen frequency-dependent rule drift (locally dominant species' evolved thresholds shift against it); pioneer lichen succession (species 3 colonises bare ground at colony fronts, shaded out under canopy); wind-borne seed rain (the inhibitory far ring is displaced upwind by a slowly veering breeze, so colonies creep downwind in aligned bands); allelopathy (coral suppresses nearby lichen); litter (a local die-off returns substrate); seasons (a slow winter drains the resource channel); drought rim (roots of touching colonies lose resource); flower flecks (display only)
+//  A packing: ACES display RGBA in A, without the flowers, which exist on writeTexture only. This display is an exactly invertible
 //    encoding of the sim: RGB = ACES(gain * vignette * speciesColor(s1,s2,s3,res)),
 //    alpha = 1 - exp(-(0.9*pop + 0.45*res + 0.05)) (canopy+substrate optical
 //    coverage). Next frame decodes (s1,s2,s3,res) from C via inverse ACES +
-//    inverse pigment matrix, so no flourish that would corrupt state is drawn.
+//    inverse pigment matrix, so nothing else may be drawn into A.
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Mutation Rate, .y = Species Competition, .z = Fertility, .w = Diversity
 
 const PI: f32 = 3.14159265359;
@@ -179,6 +180,12 @@ fn sampleFarRing(coord: vec2<i32>, dims: vec2<i32>, res: vec2<f32>, pigInv: mat3
     return acc / 16.0;
 }
 
+// Seasons: 1 in high summer, 0 in deep winter. The year takes about a minute and crosses
+// the bed as a front, so one end is in leaf while the other rests.
+fn summerAt(uv: vec2<f32>, t: f32) -> f32 {
+    return 0.5 + 0.5 * cos(t * 0.1 - uv.x * 2.2 - uv.y * 0.9);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let res = vec2<f32>(u.config.zw);
@@ -201,7 +208,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let diversity    = u.zoom_params.w;                // 0..1
 
     // Mouse interaction
-    let mousePos = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let mousePos = genPointerUv();
     let mouseDown = u.zoom_config.w;
     let mouseDist = length(uv - mousePos);
     let mouseInfluence = smoothstep(0.15, 0.0, mouseDist) * mouseDown;
@@ -294,6 +301,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Litter: a drop in the local population returns substrate for the next generation.
     let litter = max((s1 + s2 + s3) - (newS1 + newS2 + newS3), 0.0);
     newRes += litter * 0.4;
+    // ── Idea: seasons ──
+    // Regeneration outruns consumption and pins the resource at its cap, so winter has to be
+    // a drain and not a smaller income. It acts under a canopy only, so bare ground is still
+    // colonised at the old pace. Growth and decay read the level and follow by themselves.
+    let summer = summerAt(uv, t);
+    newRes -= (1.0 - summer) * 0.013 * smoothstep(0.3, 1.0, canopy) * resourceLevel;
+    // ── Idea: drought rim ──
+    // Roots of two species in the same soil, or a canopy reaching over bare ground, draw the
+    // resource down. Stored as loss, so the seam thins because the state says so.
+    let shared_ = max(nearNeighbours.r * nearNeighbours.g, max(nearNeighbours.g * nearNeighbours.b, nearNeighbours.r * nearNeighbours.b));
+    let farCanopy = farNeighbours.r + farNeighbours.g;
+    let bareEdge = smoothstep(0.15, 0.5, farCanopy) * (1.0 - smoothstep(0.05, 0.3, canopy));
+    let drought = max(smoothstep(0.05, 0.4, shared_), bareEdge * 0.2);
+    newRes -= drought * 0.02 * resourceLevel;
 
     // ── Idea 1: mycorrhizal hyphal transport ──
     // The fungal species forms a conductive network: where hyphae are dense,
@@ -323,7 +344,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = t - rp.z;
         if (age > 0.0 && age < 1.5) {
-            let d = length((uv - vec2<f32>(rp.x, 1.0 - rp.y)) * vec2<f32>(aspect, 1.0));
+            let d = length((uv - genRippleUv(i)) * vec2<f32>(aspect, 1.0));
             let ringD = d - age * 0.22;
             founder += exp(-ringD * ringD / 0.0004) * (1.0 - age / 1.5);
         }
@@ -375,8 +396,38 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Semantic alpha: Beer-Lambert canopy + substrate coverage
     let alpha = 1.0 - exp(-(0.9 * totalPop + 0.45 * newRes + 0.05));
 
-    let finalColor = vec4<f32>(display, alpha);
-    textureStore(writeTexture, global_id.xy, finalColor);
-    textureStore(dataTextureA, global_id.xy, finalColor);
+    // The state goes to A exactly as encoded. Nothing below this line may reach it.
+    textureStore(dataTextureA, global_id.xy, vec4<f32>(display, alpha));
+
+    // ── Idea: flower flecks (display only) ──
+    // One candidate per patch. It opens when the canopy under its centre is mature, in its
+    // own part of the year, or near a held pointer.
+    let patchPx = 11.0 * patternK;
+    let patchId = floor(vec2<f32>(coord) / patchPx);
+    let jitter = hash22(patchId + vec2<f32>(3.7, 9.1));
+    let bloomC = (patchId + 0.28 + 0.44 * jitter) * patchPx;
+    let bloomUv = bloomC / res;
+    let soil = decodeState(vec2<i32>(bloomC), dims, res, pigInv);
+    let mature = smoothstep(0.9, 1.35, soil.r + soil.g + soil.b);
+    let pick = hash12(patchId + vec2<f32>(17.3, 5.9));
+    let nearHand = smoothstep(0.22, 0.05, length((bloomUv - mousePos) * vec2<f32>(aspect, 1.0))) * mouseDown;
+    let openness = mature * smoothstep(pick - 0.12, pick + 0.12, summerAt(bloomUv, t) * 0.42 + nearHand * 0.8);
+    var petals = 0.0;
+    var eye = 0.0;
+    if (openness > 0.01) {
+        let q = vec2<f32>(coord) + 0.5 - bloomC;
+        let rad = length(q);
+        let size = patternK * (1.7 + 0.8 * jitter.y) * (0.35 + 0.65 * openness);
+        let turn = atan2(q.y, q.x + 1e-5) + pick * TAU;
+        let lobe = size * (0.72 + 0.28 * cos(turn * 5.0));
+        petals = (1.0 - smoothstep(lobe - 0.8, lobe + 0.8, rad)) * smoothstep(0.0, 0.25, openness);
+        eye = petals * (1.0 - smoothstep(size * 0.22, size * 0.22 + 1.2, rad));
+    }
+    // Coral carries warm blossom and the fungal bands carry pale gold, so a flower reads on both.
+    let petalCol = mix(vec3<f32>(1.0, 0.86, 0.42), vec3<f32>(1.0, 0.42, 0.34), smoothstep(-0.2, 0.2, soil.r - soil.g));
+    let eyeCol = vec3<f32>(0.62, 0.22, 0.05) * (1.0 + treble * 2.5 * (0.5 + 0.5 * sin(t * 3.0 + pick * TAU)));
+    let bloomCol = mix(petalCol, eyeCol, eye) * 1.5 * gardenVignette(uv);
+    let shown = mix(display, acesToneMap(clamp(bloomCol, vec3<f32>(0.0), vec3<f32>(6.0))), petals * 0.9);
+    textureStore(writeTexture, global_id.xy, vec4<f32>(shown, max(alpha, petals)));
     textureStore(writeDepthTexture, global_id.xy, vec4<f32>(totalPop * 0.4, 0.0, 0.0, 0.0));
 }

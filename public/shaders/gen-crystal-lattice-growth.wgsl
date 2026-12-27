@@ -4,8 +4,8 @@
 //  Features: audio-reactive, mouse-driven, upgraded-rgba, procedural
 //  Complexity: Medium-High
 //  Created: 2026-05-30
-//  Upgraded: 2026-12-14
-//  Ideas: twin-boundary mirror on odd arms; hopper inner-edge on each segment; growth striae; faceted nucleation core; inclusion veils; triple junctions; growth-front cap on the outermost tip; re-entrant notch at mid-segment
+//  Upgraded: 2026-12-27
+//  Ideas: twin-boundary mirror on odd arms; hopper inner-edge on each segment; growth striae; faceted nucleation core; inclusion veils; triple junctions; growth-front cap on the outermost tip; re-entrant notch at mid-segment; frost beading on the arm tips; sector boundaries between neighbouring arms; internal reflection along the twin plane
 //  A packing: raw HDR display RGBA in A; ACES on writeTexture
 //  Mineral dendrites crystallise from a nucleation seed, each
 //  branch angle tuned to the golden ratio. Bass pulses growth.
@@ -95,6 +95,35 @@ fn crystalBranch(
   return glow;
 }
 
+// Frost beading: rime beads on the last stretch of one arm. x = bead body, y = highlight.
+// The arm is straight, so its tip is the sum of the four segment lengths crystalBranch
+// draws: 1 + 0.65 + 0.65^2 + 0.65^3.
+fn frostBeads(p: vec2<f32>, dir: vec2<f32>, branchLen: f32, swell: f32, seed: f32, t: f32, treble: f32) -> vec2<f32> {
+  let tipLen = branchLen * 2.347125;
+  let along = dot(p, dir);
+  let across = dot(p, vec2<f32>(-dir.y, dir.x));
+  if (along < tipLen * 0.70 || along > tipLen + 0.10 || abs(across) > 0.10) { return vec2<f32>(0.0); }
+  var body = 0.0;
+  var shine = 0.0;
+  for (var k = 0; k < 7; k++) {
+    let fk = f32(k);
+    let h = fract(sin(fk * 12.9898 + seed * 78.233) * 43758.5453);
+    let flank = select(-1.0, 1.0, (k & 1) == 1);
+    let r = (0.017 - fk * 0.0016) * (0.55 + 0.45 * h) * swell;
+    // The first bead rides past the cap, the others sit on alternate flanks behind it.
+    let at = vec2<f32>(tipLen + 0.030 - fk * 0.030 - h * 0.008, flank * (0.012 + 0.012 * h) * min(fk, 1.0));
+    let q = vec2<f32>(along, across) - at;
+    let d = length(q);
+    // Clear in the middle, pale at the rim, like a drop of ice.
+    let inside = 1.0 - smoothstep(r - 0.003, r + 0.003, d);
+    body = max(body, inside * (0.35 + 0.65 * smoothstep(r * 0.35, r, d)));
+    let glint = 0.45 + 0.35 * sin(t * 1.7 + h * 6.2831853 + fk) + treble * h;
+    let hl = q - vec2<f32>(r * 0.3, r * 0.3);
+    shine = max(shine, exp(-dot(hl, hl) / max(r * r * 0.10, 1.0e-6)) * inside * glint);
+  }
+  return vec2<f32>(body, shine);
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let a = 2.51;
   let b = 0.03;
@@ -134,12 +163,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Radial symmetry: spawn arms at equal angles.
   // Idea 1 — twin-boundary: odd arms query a reflected copy of p.
   let twinN = vec2<f32>(cos(t * 0.07), sin(t * 0.07));
+  // Frost gathers while the breathing front (0.8 + 0.2 sin(0.4 t)) stands still.
+  let swell = 0.62 + 0.38 * (1.0 - abs(cos(t * 0.4)));
+  var frost = vec2<f32>(0.0);
+  // Angle from this pixel to the nearest arm on each side, for the sector boundaries.
+  var gapLeft = 3.14159265;
+  var gapRight = 3.14159265;
   for (var a = 0; a < symCount; a++) {
     let armAngle = f32(a) * 6.28318 / f32(symCount) + t * 0.05;
     let armDir = vec2<f32>(cos(armAngle), sin(armAngle));
     let isTwin = (a % 2) == 1;
     let qp = select(p, p - 2.0 * twinN * dot(p, twinN), isTwin);
     totalGlow += crystalBranch(qp, vec2<f32>(0.0), armDir, branchLen, depth, t, bass, thickness);
+    frost = max(frost, frostBeads(qp, armDir, branchLen, swell, f32(a) + 1.0, t, treble));
+    // A mirrored arm turns the other way on screen, so its signed angle flips.
+    let turn = atan2(armDir.x * qp.y - armDir.y * qp.x, dot(armDir, qp) + 1.0e-6) * select(1.0, -1.0, isTwin);
+    if (turn >= 0.0) { gapLeft = min(gapLeft, turn); } else { gapRight = min(gapRight, -turn); }
   }
 
   // Idea 4 — faceted nucleation seed the arms leave.
@@ -179,6 +218,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Dark mineral background
   col = mix(vec3<f32>(0.02, 0.02, 0.04), col, min(totalGlow * 0.8, 1.0));
 
+  // ── Idea: sector boundaries ──
+  // Two arms' growth fields meet halfway between them. The seam breaks at each growth step
+  // and is gone when the two arms close on each other.
+  let armReach = branchLen * 2.347125;
+  let seamDist = coreR * abs(gapLeft - gapRight) * 0.5;
+  let seamOpen = smoothstep(0.12, 0.38, min(gapLeft, gapRight));
+  let seamStep = 0.35 + 0.65 * smoothstep(0.10, 0.30, abs(fract(coreR * 9.0) - 0.5) * 2.0);
+  let seamSpan = smoothstep(0.05, 0.16, coreR) * smoothstep(armReach * 0.92, armReach * 0.45, coreR);
+  let seam = exp(-seamDist * seamDist / 1.6e-5) * seamOpen * seamStep * seamSpan;
+  col += vec3<f32>(0.20, 0.30, 0.42) * seam * (0.32 + mids * 0.40);
+
+  // ── Idea: internal reflection along the twin plane ──
+  // Light caught between the two walls of a thin lamella zigzags outward and dies away.
+  let plane = vec2<f32>(dot(p, vec2<f32>(-twinN.y, twinN.x)), dot(p, twinN));
+  let wall = thickness * 1.5;
+  let run = abs(plane.x) / (wall * 5.0);
+  let bounce = abs(fract(run) * 2.0 - 1.0) * 2.0 - 1.0; // +1..-1..+1, one wall to the other
+  // 4 wall widths of travel per 5 along, hence the slope factor.
+  let rayDist = abs(plane.y - bounce * wall) * 0.78;
+  let hitWall = smoothstep(0.75, 1.0, abs(bounce));
+  let travel = 0.65 + 0.35 * cos(run * 0.9 - t * 1.2);
+  let lamella = exp(-rayDist * rayDist / 1.4e-5) * (0.55 + 0.75 * hitWall) * travel
+    * exp(-abs(plane.x) * 2.6) * smoothstep(0.04, 0.12, coreR) * (1.0 - smoothstep(wall, wall * 1.4, abs(plane.y)));
+  col += mix(vec3<f32>(0.35, 0.55, 0.85), vec3<f32>(0.90, 0.80, 0.95), hitWall) * lamella * (0.45 + bass * 0.35);
+
+  // ── Idea: frost beading ──
+  col = mix(col, vec3<f32>(0.62, 0.78, 0.92) * (0.55 + 0.25 * treble), frost.x * 0.75);
+  col += vec3<f32>(1.0, 1.0, 1.0) * frost.y * 1.4;
+
   // Chromatic aberration
   let caStr = 0.003 * (1.0 + bass);
   col = vec3<f32>(col.r + caStr, col.g, col.b - caStr * 0.5);
@@ -189,7 +257,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let hdrColor = clamp(mix(col, history.rgb, historyMix), vec3<f32>(0.0), vec3<f32>(6.0));
   let mappedColor = acesToneMap(hdrColor * 1.1);
   let luma = dot(mappedColor, vec3<f32>(0.299, 0.587, 0.114));
-  let alpha = clamp(luma * 0.75 + totalGlow * 0.12 + clickFront * 0.12, 0.0, 1.0);
+  let alpha = clamp(luma * 0.75 + totalGlow * 0.12 + clickFront * 0.12 + frost.x * 0.35, 0.0, 1.0);
   let depth2 = clamp(1.0 - length(p) * 0.5, 0.0, 1.0);
 
   let finalColor = vec4<f32>(mappedColor, alpha);
