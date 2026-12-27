@@ -1,10 +1,10 @@
 # Thumbnail coverage
 
-- Catalog: **1486**
+- Catalog: **1488**
 - Skip allowlist: **1**
-- Eligible: **1485**
-- Healthy: **1307** (88.0%)
-- Unexpired deferrals: **60** (do not count as coverage)
+- Eligible: **1487**
+- Healthy: **1307** (87.9%)
+- Unexpired deferrals: **62** (do not count as coverage)
 - gpu-capture-pending: **23** — ratchet max **23**, target **200**
 - Deferral violations: **0**
 - Missing (no healthy PNG, no deferral): **118**
