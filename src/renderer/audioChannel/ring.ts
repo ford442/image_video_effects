@@ -121,5 +121,9 @@ export class AudioRingReader implements AudioChannelReader {
     return count;
   }
 
+  ended(): boolean {
+    return Atomics.load(this.header, H_ENDED) === 1;
+  }
+
   close(): void {}
 }

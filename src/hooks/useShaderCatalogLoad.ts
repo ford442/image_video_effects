@@ -52,6 +52,8 @@ export function useShaderCatalogLoad({
                         id: shader.id,
                         requiresRgba32Float: shader.requiresRgba32Float === true,
                     }),
+                    // The storage API keeps no flags, only tags (sync_shaders_to_storage.py adds this one).
+                    audioOutput: shader.audioOutput === true || (shader.tags ?? []).includes('audio-output'),
                     params: shader.params ?? [],
                 }));
 
