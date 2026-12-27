@@ -13,6 +13,7 @@ import {
   setCropField,
   FULL_CROP,
   TEST_PATTERN_IDS,
+  TEST_PATTERNS,
 } from './outputConfig';
 
 describe('sanitizeOutputConfig', () => {
@@ -142,6 +143,10 @@ describe('applyCalibrationKey', () => {
     const t = applyCalibrationKey(base, 't', {}, size);
     expect(t?.config.testPattern).toBe('grid');
     expect(applyCalibrationKey(base, 'o', {}, size)?.config.outline).toBe(true);
+    let state: Parameters<typeof applyCalibrationKey>[0] = base;
+    const seen = TEST_PATTERNS.map(() => (state = applyCalibrationKey(state, 'T', {}, size)!).config.testPattern);
+    expect(seen).toEqual([...TEST_PATTERNS.slice(1), 'none']);
+    expect(new Set(Object.values(TEST_PATTERN_IDS)).size).toBe(TEST_PATTERNS.length);
   });
 
   it('ignores other keys', () => {

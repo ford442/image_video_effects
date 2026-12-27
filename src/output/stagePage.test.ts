@@ -48,9 +48,11 @@ describe('mountStage (stage window)', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'T' })); // caps lock
     expect(posted.filter((p) => p.msg.type === 'key').map((p) => p.msg)).toEqual([
       { px: STAGE_TAG, type: 'key', outputId: 'wall', key: 'ArrowUp', shift: true, alt: false },
       { px: STAGE_TAG, type: 'key', outputId: 'wall', key: 'm', shift: false, alt: false },
+      { px: STAGE_TAG, type: 'key', outputId: 'wall', key: 'T', shift: false, alt: false },
     ]);
   });
 

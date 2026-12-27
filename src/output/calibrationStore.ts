@@ -7,7 +7,8 @@
  *    when one is loaded (outputLayoutStore.ts). The record per id is an OutputConfig plus
  *    the layout extras (name, enabled, pacingMaster, display); older builds ignore the extras.
  *  - calibrations: named snapshots ("Club wall", "Left projector") to load into
- *    any output.
+ *    any output. Whole rigs (every output at once, with file export) are calibrationPresets.ts,
+ *    which only the lazy stage panel loads.
  *
  * localStorage only, every access guarded: private windows and blocked storage
  * just mean nothing is remembered.
@@ -21,9 +22,9 @@ export const CALIBRATIONS_KEY = 'pixelocity.outputCalibrations.v1';
 const MAX_NAMED = 64;
 const MAX_NAME = 64;
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
-function defaultStorage(): StorageLike | null {
+export function defaultStorage(): StorageLike | null {
   try {
     return typeof localStorage !== 'undefined' ? localStorage : null;
   } catch {
