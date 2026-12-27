@@ -4,16 +4,22 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-27
+//  Upgraded: 2026-12-27
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md), _gen_pointer.wgsl
 //  Ideas: a projected shadow, not a drawn grid: every point of lawn and
 //         footage looks back at the emitter through the chair, and the slat
 //         or gap it meets there decides bar or dash; the light a bar steals
 //         shows up on the slat that stole it; bright rims on every slat edge
 //         that a click runs down the chair and across the yard; the dashes
-//         burn a short afterglow into the grass
+//         burn a short afterglow into the grass.
+//         Second pass: the chair's legs and arm posts projected as dark strips
+//         through the dash field; dew under the slat edges that pins the light
+//         and throws a bright dot on the edge of its own bar; a weak second
+//         emitter height that gives each bar a faint offset double; a spark
+//         that runs round the tubes and out along the leg shadows
 //  A packing: rgb = dash afterglow (raw, linear, pre-ACES, capped at 5),
 //             a = 1; texel (0,0) = (pointer x, pointer y, hold, 1 + latch);
-//             texel (1,0) = (eased bass, eased treble, 0, 1)
+//             texel (1,0) = (eased bass, eased treble, play 0..1, 1)
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -26,7 +32,9 @@
 //  Click: a flash runs down the slat edges and out along the bars' rims. A
 //  softer one comes at 0.7 of every 10 s segment.
 //  Audio: bass breathes the spacing and brightness of the dashes, mids drift
-//  the fan, treble glitters on the aluminum.
+//  the fan, treble glitters on the aluminum. Music also brings up the leg
+//  shadows and the dew, and mids the offset double. The second-pass ideas are
+//  all zero in silence without a click.
 //  Unlike gen-wof-suburban-fence-laser-web nothing here is a mesh or a web
 //  of beams: the pattern exists only as the chair's shadow.
 //  No picture bound: a stand-in backyard patio at night.
@@ -162,7 +170,15 @@ struct Look {
   inSeat: f32,
   seat: f32,
   dist: f32,
+  u: f32,
 };
+
+// Loudness as a slew: quick to wake, a few seconds to settle, and back to
+// exactly 0 in silence whatever the state format.
+fn playEase(was: f32, loudest: f32) -> f32 {
+  let loud = smoothstep(0.02, 0.35, loudest);
+  return clamp(was + clamp(loud - was, -0.006, 0.05), 0.0, 1.0);
+}
 
 fn rayOf(p: vec2<f32>, cx: f32) -> vec3<f32> {
   return vec3<f32>((p.x - cx) / FOCAL, (HORIZON - p.y) / FOCAL, 1.0);
@@ -210,7 +226,7 @@ fn lookBack(g: Rig, w: vec3<f32>) -> Look {
   let sa = dot(sr, g.n);
   let su = sr.x * g.n.y - sr.y * g.n.x;
   let inSeat = step(ks, 1.0) * band(su, -HALF_U, HALF_U, soft) * band(sa, 0.0, SEAT_D, soft);
-  return Look(q.y, fanAngle(g, w), inBack, inSeat, sa, length(d));
+  return Look(q.y, fanAngle(g, w), inBack, inSeat, sa, length(d), across);
 }
 
 // Slats at height v: x = 1 on a slat, y = its rims, z = its number. foot is
@@ -232,6 +248,123 @@ fn fanLines(a: f32, foot: f32) -> vec3<f32> {
   let odd = abs(floor(a) - 2.0 * floor(floor(a) * 0.5));
   let col = select(CYAN, MAGENTA, odd > 0.5);
   return col * (gauss(f, w) * min(1.0, 0.075 / w) + 0.16 * exp(-abs(f) / 0.14));
+}
+
+// Dew under the slats: beads hang from the lower edge of each one, in the
+// chair back's own measures (u across, v up). The chair shows them as beads,
+// and the same call through the look-back shows the dots they throw.
+// x = offset from the bead's middle, y the same upwards, both in bead radii,
+// z = its brightness, 0 where there is no bead.
+fn dewAt(g: Rig, across: f32, v: f32, grow: f32, foot: f32) -> vec3<f32> {
+  const W = 0.024;
+  let mid = 0.5 * (SEAT_Y + TOP_Y);
+  // Slat whose lower edge is nearest.
+  let n = round((v - mid) / g.pitch - 0.5 + 0.5 * g.bar);
+  let edge = mid + (n + 0.5 - 0.5 * g.bar) * g.pitch;
+  let col = floor(across / W);
+  let h = hash21(vec2<f32>(col, n + 19.0));
+  // Only on the back's own slats, clear of the frame.
+  if (h > 0.5 || abs((col + 0.5) * W) > HALF_U - 0.01 || edge < SEAT_Y + 0.004 || edge > TOP_Y - 0.004) {
+    return vec3<f32>(9.0, 9.0, 0.0);
+  }
+  let r = max(mix(0.0045, 0.0092, hash21(vec2<f32>(col, n + 57.0))), foot) * grow;
+  let at = vec2<f32>((col + 0.35 + 0.3 * hash21(vec2<f32>(col, n + 83.0))) * W, edge - 0.55 * r);
+  return vec3<f32>((vec2<f32>(across, v) - at) / max(r, 1e-5), 0.55 + 0.75 * h);
+}
+
+// Where the light from the emitter past q lands on the lawn.
+fn lawnPoint(g: Rig, q: vec3<f32>) -> vec3<f32> {
+  let k = g.emit.y / max(g.emit.y - q.y, 0.03);
+  return vec3<f32>(g.emit.xz + (q.xz - g.emit.xz) * k, k);
+}
+
+// How a spark `lead` metres past this point looks: a head and a short tail.
+fn sparkAt(lead: f32) -> f32 {
+  return gauss(lead, 0.04) + 0.45 * exp(-max(lead, 0.0) / 0.16) * step(0.0, lead);
+}
+
+// Length of tube from the top of an upright down to the seat.
+const DOWN = TOP_Y - SEAT_Y;
+
+// Legs and arm posts on the lawn at w. x = shade, y = spark on their rims,
+// z = the rims themselves, faint where the light grazes the tube.
+// run is how far the spark has gone, near the side it started from.
+fn legShadows(g: Rig, w: vec3<f32>, foot: f32, run: f32, near: f32) -> vec3<f32> {
+  const R = 0.019;
+  var shade = 0.0;
+  var graze = 0.0;
+  var spark = 0.0;
+  for (var i = 0; i < 6; i++) {
+    let side = select(-1.0, 1.0, i % 2 == 1);
+    let across = side * (HALF_U + 0.012);
+    let part = i / 2;
+    var lo = chairPoint(g, across, select(-0.06, SEAT_D + 0.05, part == 1), 0.0);
+    var hi = chairPoint(g, across, select(0.0, SEAT_D, part == 1), SEAT_Y);
+    if (part == 2) {
+      lo = hi + vec3<f32>(g.n.x, 0.0, g.n.y) * SEAT_D;
+      hi = chairPoint(g, across, SEAT_D * 0.9, 0.58);
+      // Only what is below the emitter throws a shadow down.
+      hi = mix(lo, hi, clamp((g.emit.y - 0.07 - lo.y) / (hi.y - lo.y), 0.0, 1.0));
+    }
+    let a = lawnPoint(g, lo);
+    let b = lawnPoint(g, hi);
+    let ba = b.xy - a.xy;
+    let e = w.xz - a.xy;
+    let x = clamp(dot(e, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+    let k = mix(a.z, b.z, x);
+    let d = length(e - ba * x) - R * k;
+    let soft = 0.003 + 0.0055 * (k - 1.0) + foot;
+    // Far out the shadow is lost in its own blur.
+    let deep = 1.0 / (1.0 + 0.1 * (k - 1.0));
+    shade = max(shade, (1.0 - smoothstep(-soft, soft, d)) * deep);
+    let began = select(2.0 * HALF_U, 0.0, side * near > 0.0) + DOWN + SEAT_Y + select(SEAT_D, 0.0, part == 0) + select(0.0, length(ba) * x, part < 2) + select(0.0, 0.5 + length(ba) * x, part == 2);
+    let rim = gauss(d, 0.006 + 0.6 * soft) * deep;
+    spark = max(spark, rim * sparkAt(run - began));
+    graze = max(graze, rim);
+  }
+  return vec3<f32>(shade, spark, graze * (1.0 - shade));
+}
+
+// The spark on the tubes themselves, by distance run from the top rail.
+fn tubeSpark(p: vec2<f32>, g: Rig, cx: f32, run: f32, near: f32, pxH: f32) -> f32 {
+  var best = 0.0;
+  for (var i = 0; i < 12; i++) {
+    let side = select(-1.0, 1.0, i % 2 == 1);
+    let u0 = side * (HALF_U + 0.012);
+    let late = select(2.0 * HALF_U, 0.0, side * near > 0.0);
+    let part = i / 2;
+    // Upright, back leg, seat rail, front leg, arm, half of the top rail.
+    var a = chairPoint(g, u0, 0.0, TOP_Y);
+    var b = chairPoint(g, u0, 0.0, SEAT_Y);
+    var from0 = late;
+    if (part == 1) {
+      a = b;
+      b = chairPoint(g, u0, -0.06, 0.0);
+      from0 = late + DOWN;
+    } else if (part == 2) {
+      a = b;
+      b = chairPoint(g, u0, SEAT_D, SEAT_Y);
+      from0 = late + DOWN;
+    } else if (part == 3) {
+      a = chairPoint(g, u0, SEAT_D, SEAT_Y);
+      b = chairPoint(g, u0, SEAT_D + 0.05, 0.0);
+      from0 = late + DOWN + SEAT_D;
+    } else if (part == 4) {
+      a = chairPoint(g, u0, 0.0, 0.6);
+      b = chairPoint(g, u0, SEAT_D * 0.9, 0.58);
+      from0 = late + TOP_Y - 0.6;
+    } else if (part == 5) {
+      a = select(chairPoint(g, 0.0, 0.0, TOP_Y), chairPoint(g, u0, 0.0, TOP_Y), side * near > 0.0);
+      b = select(chairPoint(g, u0, 0.0, TOP_Y), chairPoint(g, 0.0, 0.0, TOP_Y), side * near > 0.0);
+      from0 = 0.5 * late;
+    }
+    let pa = project(a, cx);
+    let ba = project(b, cx) - pa;
+    let x = clamp(dot(p - pa, ba) / max(dot(ba, ba), 1e-7), 0.0, 1.0);
+    let d = max(length(p - pa - ba * x) - 0.005, 0.0);
+    best = max(best, sparkAt(run - from0 - length(b - a) * x) * (exp(-d / max(0.0022, pxH)) + 0.14 * exp(-d / 0.014)));
+  }
+  return best;
 }
 
 fn patio(scr: vec2<f32>, aspect: f32, t: f32, pxH: f32) -> vec3<f32> {
@@ -303,7 +436,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let after = clamp(u.zoom_params.z, 0.0, 1.0);
   let bassE = mix(clamp(st1.x, 0.0, 1.5), bass, 0.18);
   let trebE = mix(clamp(st1.y, 0.0, 1.5), treble, 0.25);
-  let state1 = vec4<f32>(bassE, trebE, 0.0, 1.0);
+  let play = playEase(clamp(st1.z, 0.0, 1.0), max(bass, max(mids, treble)));
+  let state1 = vec4<f32>(bassE, trebE, play, 1.0);
   let cx = 0.5 * aspect;
 
   // ── Chair and emitter. The emitter sits just behind the back, on our side,
@@ -329,6 +463,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   let runV = TOP_Y + 0.05 - 0.85 * max(runAge, 0.0);
 
+  // ── Second pass 4, frame flash: every click also sends a spark round the
+  // tubes from the side it was made on, down the legs and out along the rims
+  // of their shadows. Tubes and lawn only, so it never crosses a face.
+  var dash = 0.0;
+  var dashRun = -9.0;
+  var near = 1.0;
+  if (clicks > 0u) {
+    let start = u.ripples[clicks - 1u].z;
+    let age = t - start;
+    if (start > 0.0 && age >= 0.0 && age < 2.4) {
+      dash = exp(-0.75 * age) * smoothstep(2.4, 1.7, age);
+      dashRun = 2.3 * age;
+      let hx = genFlipY(genRippleUv(clicks - 1u)).x * aspect;
+      near = select(-1.0, 1.0, hx > project(chairPoint(g, 0.0, 0.0, TOP_Y), cx).x);
+    }
+  }
+
   // ── Look back at the emitter from here, and from one pixel over and down
   // to learn how much of the chair a pixel covers.
   let w = worldAt(p, cx);
@@ -351,11 +502,45 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let gritId = hash21(vec2<f32>(p.x * 240.0, p.y * 240.0));
   let grit = 0.75 + 0.5 * gritId;
   // Through the chair: dashes. Past its sides: the bare lines, faint.
-  let dashes = fan * (1.0 - block) * fall * mix(0.2, 1.0, sliced) * grit;
-  let sheet = mix(CYAN, MAGENTA, 0.5 + 0.5 * sin(lk.a * 0.35)) * 0.07 * (1.0 - block) * sliced * fall;
+  var dashes = fan * (1.0 - block) * fall * mix(0.2, 1.0, sliced) * grit;
+  var sheet = mix(CYAN, MAGENTA, 0.5 + 0.5 * sin(lk.a * 0.35)) * 0.07 * (1.0 - block) * sliced * fall;
   let runG = gauss(lk.v - runV, 0.07) * step(0.0, runAge);
   let rimCol = mix(vec3<f32>(0.75, 0.95, 1.0), MAGENTA, 0.35 * smoothstep(0.0, 0.5, fract(lk.v / g.pitch)));
   let rimLight = rimCol * rims * fall * (0.05 + drop * (0.35 + 1.6 * runG));
+
+  var ghost = 0.0;
+  var legs = vec3<f32>(0.0);
+  var dots = vec3<f32>(0.0);
+  if (play + dash > 0.0) {
+    if (w.z < BACK_Z - 0.001) {
+      // ── Second pass 1, leg shadows: the same emitter, looking at the lawn
+      // past the legs and arm posts.
+      legs = legShadows(g, w, 0.5 * length(worldAt(p + vec2<f32>(0.0, pxH), cx) - w), dashRun, near);
+      legs = vec3<f32>(legs.x * play, legs.y * dash, legs.z * play) * ahead;
+    }
+    // Both ideas below fade out where heads usually are, guard or no guard.
+    let clear = play * faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.37), vec2<f32>(0.32 / aspect, 0.17), 0.09));
+    if (clear > 0.0) {
+      // ── Second pass 3, second height: a weak copy of the emitter a little
+      // higher up. Its bars land just below the first ones.
+      var g2 = g;
+      g2.emit.y += 0.3 * g.pitch * play;
+      let l2 = lookBack(g2, w);
+      let block2 = max(slats(g2, l2.v, footV).x * l2.inBack, slats(g2, l2.seat, footS).x * l2.inSeat);
+      ghost = clear * (0.45 + 0.55 * min(mids * 1.6, 1.0));
+      dashes = dashes * (1.0 - 0.3 * ghost * block2) + fan * fall * grit * block * (1.0 - block2) * sliced * 0.09 * ghost;
+      ghost *= block2 * (1.0 - block);
+      // ── Second pass 2, dew on the slats, in the shadow: each bead under a
+      // slat edge focuses one dot on the edge of its bar.
+      let bead = dewAt(g, lk.u, lk.v, play, 0.6 * footV);
+      let odd = abs(floor(lk.a) - 2.0 * floor(floor(lk.a) * 0.5));
+      dots = mix(select(CYAN, MAGENTA, odd > 0.5), vec3<f32>(1.0), 0.45) * bead.z * exp(-dot(bead.xy, bead.xy) * 2.0) * lk.inBack * fall * clear * (0.5 + 0.7 * trebE);
+    }
+    let open = 1.0 - 0.9 * legs.x;
+    dashes *= open;
+    sheet *= open;
+    dots *= open;
+  }
 
   // ── Afterglow in the grass.
   var past = vec3<f32>(0.0);
@@ -363,7 +548,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     past = histBlur(coord, dimsI, 0.08);
   }
   let feed = (dashes * 0.11 + rimLight * 0.07) * gain;
-  let kept = min(past * mix(0.8, 0.972, after) + feed * mix(1.0, 0.4, after), vec3<f32>(HIST_CAP));
+  var kept = min(past * mix(0.8, 0.972, after) + feed * mix(1.0, 0.4, after), vec3<f32>(HIST_CAP));
+  if (legs.x + legs.y > 0.0) {
+    // The strips stay dark in the glow too, and the spark leaves a little.
+    kept = min(kept * (1.0 - 0.25 * legs.x) + rimCol * legs.y * 0.09 * power, vec3<f32>(HIST_CAP));
+  }
   var stored = vec4<f32>(kept, 1.0);
 
   // ── Picture, with the chair's shadow bars laid over it.
@@ -374,6 +563,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var base = clamp(src.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
   let land = 0.55 + 0.8 * smoothstep(0.02, 0.5, luma(base));
   base *= 1.0 - 0.5 * sqrt(power) * block * ahead;
+  if (ghost + legs.x > 0.0) {
+    base *= 1.0 - sqrt(power) * ahead * max(0.32 * ghost, 0.72 * legs.x * (1.0 - block));
+  }
 
   // ── The chair itself, by the same measures: seat, then back and frame.
   let r = rayOf(p, cx);
@@ -435,10 +627,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     onChair += on * (caught * brush + vec3<f32>(0.9, 0.95, 1.0) * spark * power);
     onChair += m * rimCol * sl.y * (0.1 * gain + drop * (0.6 + 2.6 * runC));
     solid = max(solid, on);
+    if (play > 0.0) {
+      // ── Second pass 2, dew on the slats, on the chair: clear beads that
+      // show the fan upside down, with a white pin near the top.
+      let bead = dewAt(g, across, q.y, play, 0.55 * wq);
+      let e2 = length(bead.xy);
+      let rs = 0.0065 * play * FOCAL / CHAIR.z;
+      let c = (1.0 - smoothstep(1.0 - pxH / max(rs, pxH), 1.0 + pxH / max(rs, pxH), e2)) * step(0.01, bead.z) * smoothstep(0.02, 0.3, play) * step(abs(across), HALF_U);
+      let flipped = fanLines(fanAngle(g, q) - bead.x * 0.35, 0.12);
+      let pin = bead.xy - vec2<f32>(-0.2, 0.38);
+      let glassy = (flipped * (0.7 + 0.9 * smoothstep(0.6, -0.6, bead.y)) + 0.12) * gain * 1.5 + vec3<f32>(0.85, 0.95, 1.0) * exp(-dot(pin, pin) * 7.0) * bead.z * power * (0.9 + 1.2 * trebE);
+      alu = mix(alu, skin * 0.3, c);
+      onChair = mix(onChair, glassy, c);
+      solid = max(solid, c);
+    }
   }
   let tubeC = cover(tube, pxH);
   alu = mix(alu, skin * (0.5 + 0.9 * smoothstep(0.0, -0.004, tube)), tubeC);
   onChair = mix(onChair, (vec3<f32>(0.35, 0.6, 0.7) * 0.25 + rimCol * drop * 0.5) * gain, tubeC);
+  if (dash > 0.0 && tube < 0.1) {
+    // Nothing of the spark is left a tenth of the height away from a tube.
+    onChair += mix(rimCol, vec3<f32>(1.0), 0.5) * tubeSpark(p, g, cx, dashRun, near, pxH) * dash * power * 3.4;
+  }
   solid = max(solid, tubeC);
   base = mix(base, alu, solid);
 
@@ -446,7 +656,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ed = length(p - project(g.emit, cx));
   let puck = (gauss(ed, 0.007) * 1.6 + 0.12 * exp(-ed / 0.03)) * mix(1.0, 0.25, solid);
 
-  let ground = ((dashes * 2.1 + sheet) * gain + rimLight * power + kept * mix(0.3, 0.9, after)) * land * (1.0 - solid);
+  var ground = ((dashes * 2.1 + sheet) * gain + rimLight * power + kept * mix(0.3, 0.9, after)) * land * (1.0 - solid);
+  if (play + dash > 0.0) {
+    ground += (dots * gain * 1.5 + rimCol * (legs.y * 2.4 + legs.z * 0.13) * power) * land * (1.0 - solid);
+  }
   let emissive = clamp(ground + onChair + mix(CYAN, vec3<f32>(1.0), 0.4) * puck * gain, vec3<f32>(0.0), vec3<f32>(8.0));
   let light = acesFilm(emissive);
   let lit = base + light * (vec3<f32>(1.0) - base);
