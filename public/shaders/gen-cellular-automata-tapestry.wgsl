@@ -3,18 +3,33 @@
 //  Category: generative
 //  Features: multi-state-ca, evolving-rules, audio-mutation, mouse-nutrient, tapestry-weave, depth-pattern, temporal-texture, organic-evolution, semantic-alpha, temporal, chromatic, depth-aware, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-12-14
-//  Ideas: kill-rate contour banding on the growth front; slow-rotating diffusion-anisotropy striping; spot nucleus; substrate halo; weft threads; apoptosis pits; replenishment wash; stoichiometric rim; mitotic furrow between nuclei; mordant grains in the hot reaction
-//  A packing: raw sim (nextA, nextB, 0, 1)
+//  Upgraded: 2026-12-27
+//  Ideas: kill-rate contour banding on the growth front; slow-rotating diffusion-anisotropy striping; spot nucleus; substrate halo; weft threads; apoptosis pits; replenishment wash; stoichiometric rim; mitotic furrow between nuclei; mordant grains in the hot reaction; dye bleed at thread crossings; selvedge on the long edges; abrash (slow mordant darkening by yarn lot)
+//  A packing: raw sim (nextA, nextB, mordant depth 0..1, 1)
 //  By: Grok (deep visual/audio flourish — seasonal plasma color climate, stronger mouse nutrient injector, semantic alpha from chemical energy + glow, richer final glaze)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: x=diffA, y=diffB, z=feed, w=kill
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   let a = 2.51; let b = 0.03; let c = 2.43; let d = 0.59; let e = 0.14;
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn threadHash(p: vec2<f32>) -> f32 {
+  return fract(sin(dot(p, vec2<f32>(41.3, 289.1))) * 43758.5453);
+}
+
+// Yarn lots: horizontal bands of uneven height with a wavering edge. Returns how much
+// mordant the lot takes, 0.25..1, softened across the boundary between two lots.
+fn yarnLot(uv: vec2<f32>) -> f32 {
+  let y = uv.y * 9.0 + 0.35 * sin(uv.y * 23.0) + 0.10 * sin(uv.x * 7.0 + uv.y * 5.0);
+  let row = floor(y);
+  let into = smoothstep(0.88, 1.0, fract(y));
+  let lot = mix(threadHash(vec2<f32>(row, 3.0)), threadHash(vec2<f32>(row + 1.0, 3.0)), into);
+  return 0.25 + 0.75 * lot;
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -29,6 +44,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     var sumA = 0.0;
     var sumB = 0.0;
+    var heatNear = 0.0; // mean A*B*B over the 3x3, for the mordant only
     let weightCenter = -1.0;
     let weightAdjacent = 0.2;
     let weightDiagonal = 0.05;
@@ -50,6 +66,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
             sumA += val.x * weight;
             sumB += val.y * weight;
+            heatNear += val.x * val.y * val.y / 9.0;
         }
     }
 
@@ -100,7 +117,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // preserving the injector intent without flooding B whenever the cursor
     // merely rests near the canvas.
     let mouseDown = u.zoom_config.w > 0.5;
-    let mouseDist = distance(uv, vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z));
+    let mouseDist = distance(uv, genPointerUv());
     if (mouseDist < 0.02 && mouseDown) {
         nextB = 1.0; // Inject chemical B at mouse
     }
@@ -118,7 +135,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     nextB = clamp(nextB, 0.0, 1.0);
 
     // Write back ping pong
-    textureStore(dataTextureA, coord, vec4<f32>(nextA, nextB, 0.0, 1.0));
+    // ── Idea: abrash, the slow mordant darkening ──
+    // Where the cloth has been reacting it takes iron, over tens of seconds, up to what its
+    // yarn lot will hold. It leaves three times slower. The pointer lays fresh cloth.
+    let mordOld = clamp(textureLoad(dataTextureC, coord, 0).z, 0.0, 1.0);
+    let mordGoal = smoothstep(0.004, 0.025, heatNear) * yarnLot(uv);
+    let mordRate = select(0.0006, 0.002, mordGoal > mordOld);
+    var mordDepth = mordOld + (mordGoal - mordOld) * mordRate;
+    if (mouseDist < 0.02 && mouseDown) { mordDepth *= 0.8; }
+    if (histEmpty > 0.5) { mordDepth = 0.0; }
+    mordDepth = clamp(mordDepth, 0.0, 1.0);
+    textureStore(dataTextureA, coord, vec4<f32>(nextA, nextB, mordDepth, 1.0));
 
     // ═══ Deep seasonal plasma + semantic alpha (visual/audio flourish) ═══
     let season = fract(u.config.x * 0.018 + bass * 0.6); // slow evolving climate
@@ -179,8 +206,53 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mordant = smoothstep(0.42, 0.7, grain) * stoich;
     outColor = outColor + vec3<f32>(0.95, 0.97, 1.0) * mordant * 0.85;
 
+    // ── Idea: dye bleed at a crossing ──
+    // Warp runs along the weft's normal. Where one passes the other the dye wicks along the
+    // weft, so the crossing shows the mean of the yarn on both sides, colony or not.
+    let px = uv * vec2<f32>(f32(res.x), f32(res.y));
+    let warpAxis = vec2<f32>(weftAxis.y, -weftAxis.x); // unit, along the weft thread
+    let warpPh = dot(px, warpAxis) * 0.35;
+    let weftPh = dot(px, weftAxis) * 0.35;
+    let crossing = smoothstep(0.55, 0.95, abs(sin(warpPh))) * smoothstep(0.55, 0.95, abs(weft));
+    let knotId = vec2<f32>(floor(warpPh / 3.14159265), floor(weftPh / 3.14159265));
+    let absorb = 0.35 + 0.65 * threadHash(knotId);
+    var yarn = vec2<f32>(nextA, nextB);
+    for (var k = 1; k <= 2; k++) {
+        let step_ = vec2<i32>(round(warpAxis * f32(k) * 3.0));
+        yarn += textureLoad(dataTextureC, clamp(coord + step_, vec2<i32>(0), res - vec2<i32>(1)), 0).xy;
+        yarn += textureLoad(dataTextureC, clamp(coord - step_, vec2<i32>(0), res - vec2<i32>(1)), 0).xy;
+    }
+    yarn /= 5.0;
+    let wicked = vec3<f32>(
+        0.10 + yarn.y * 0.62,
+        0.06 + yarn.y * 0.20 + (1.0 - yarn.x) * 0.10,
+        0.10 + (1.0 - yarn.x) * 0.34
+    ) * mix(vec3<f32>(1.0), seasonTint, 0.5);
+    let bleed = crossing * absorb * smoothstep(0.04, 0.3, yarn.y) * (0.40 + bass * 0.20);
+    outColor = mix(outColor, acesToneMap(min(wicked, vec3<f32>(4.0))), clamp(bleed, 0.0, 0.8));
+
+    // Abrash, as seen: iron brown over the dye, and a faint rust ghost where a colony was.
+    outColor *= mix(vec3<f32>(1.0), vec3<f32>(0.72, 0.66, 0.65), mordDepth);
+    outColor += vec3<f32>(0.050, 0.022, 0.012) * mordDepth * (1.0 - clamp(energy, 0.0, 1.0));
+
+    // ── Idea: selvedge ──
+    // The left and right edges are where the weft turns back: packed ribs, over and under,
+    // with an indigo guard stripe and a shadow where the open cloth begins.
+    let selvW = max(6.0, 0.016 * f32(min(res.x, res.y)));
+    let selvX = min(f32(coord.x), f32(res.x - 1 - coord.x)) + 0.5;
+    let selv = 1.0 - smoothstep(selvW - 0.75, selvW + 0.75, selvX);
+    let selvU = selvX / selvW;
+    let ply = floor(selvU * 3.0);
+    let rib = 0.5 + 0.5 * cos(f32(coord.y) * 1.2566371 + ply * 3.14159265);
+    let guard = smoothstep(0.30, 0.36, selvU) * smoothstep(0.70, 0.64, selvU);
+    var selvCol = mix(vec3<f32>(0.50, 0.43, 0.32), vec3<f32>(0.07, 0.10, 0.26) + vec3<f32>(0.30, 0.19, 0.03) * mids, guard);
+    selvCol = mix(selvCol, selvCol * mappedColor * 1.6, 0.25) * (0.45 + 0.55 * rib);
+    selvCol = acesToneMap(clamp(selvCol, vec3<f32>(0.0), vec3<f32>(4.0)));
+    let selvShade = smoothstep(selvW * 1.6, selvW, selvX) * (1.0 - selv);
+    outColor = mix(outColor * (1.0 - 0.45 * selvShade), selvCol, selv);
+
     // Semantic alpha: chemical concentration + audio "glow" gives transparent background areas
-    let semantic_alpha = clamp(0.35 + energy * 0.7 + mids * 0.15, 0.25, 1.0);
+    let semantic_alpha = max(clamp(0.35 + energy * 0.7 + mids * 0.15, 0.25, 1.0), max(selv, bleed));
 
     textureStore(writeTexture, coord, vec4<f32>(outColor, semantic_alpha));
 

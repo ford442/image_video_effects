@@ -4,9 +4,9 @@
 //  Features: cellular-automata, neon, audio-reactive, mouse-interactive,
 //    depth-aware, temporal-feedback, aces-tone-map, chromatic-aberration, generation-counter, hue-preserve-clamp, ign-dither
 //  Complexity: High
-//  Upgraded: 2026-12-14
-//  Ideas: neighbor-count heat; still-life amber on low-activity survivors; split deaths; glider lean; cell bezel; oscillator strobe; longevity rings; survival knife-edge; orthogonal bonds between live cells; longevity ash on old deaths
-//  A packing: raw alive, generation, activity, alpha
+//  Upgraded: 2026-12-27
+//  Ideas: neighbor-count heat; still-life amber on low-activity survivors; split deaths; glider lean; cell bezel; oscillator strobe; longevity rings; survival knife-edge; orthogonal bonds between live cells; longevity ash on old deaths; exhaust plume behind gliders; birth spark; graph paper in empty regions
+//  A packing: raw alive, generation, activity, exhaust heat (never below 0.004: 0 means never written)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -59,6 +59,55 @@ fn neighborField(tex: texture_2d<f32>, cell: vec2<i32>, cellSize: i32) -> vec3<f
   }
   let lean = centroid / max(count, 0.001);
   return vec3<f32>(count, lean);
+}
+
+// Exhaust: is the cell that just died the tail of a glider? Reads only what the last
+// generation left in C. A glider is 5 live cells with 2 births ahead of 2 deaths. A
+// blinker's births and deaths share a centre, and a window that cuts it in half counts
+// 2 against 1, so oscillators do not pass.
+fn gliderTail(tex: texture_2d<f32>, cell: vec2<i32>, cellSize: i32) -> f32 {
+  var alive = 0.0;
+  var births = 0.0;
+  var deaths = 0.0;
+  var birthSum = vec2<f32>(0.0);
+  var deathSum = vec2<f32>(0.0);
+  for (var dy = -2; dy <= 2; dy++) {
+    for (var dx = -2; dx <= 2; dx++) {
+      let s = textureLoad(tex, (cell + vec2<i32>(dx, dy)) * cellSize + cellSize / 2, 0).rgb;
+      let live = step(0.5, s.r);
+      let changed = step(0.5, s.b);
+      let at = vec2<f32>(f32(dx), f32(dy));
+      alive += live;
+      births += live * changed;
+      deaths += (1.0 - live) * changed;
+      birthSum += at * live * changed;
+      deathSum += at * (1.0 - live) * changed;
+    }
+  }
+  if (abs(alive - 5.0) > 0.5 || abs(births - 2.0) > 0.5 || abs(deaths - 2.0) > 0.5) { return 0.0; }
+  let drift = (birthSum - deathSum) * 0.5;
+  // This cell sits at the window centre, so "behind" is the birth centroid ahead of it.
+  return smoothstep(0.35, 0.8, length(drift)) * step(0.0, dot(birthSum, drift));
+}
+
+// Exhaust heat one cell holds, without the 0.004 "written" floor.
+fn exhaustHeat(tex: texture_2d<f32>, cell: vec2<i32>, cellSize: i32) -> f32 {
+  let s = textureLoad(tex, cell * cellSize + cellSize / 2, 0);
+  return max(s.a - 0.004, 0.0) * (1.0 - step(0.5, s.r));
+}
+
+// Graph paper: 1 where the 5x5 neighbourhood has nothing alive and nothing that just died.
+// Counting the just-died cells keeps the answer the same in both phases of a blinker.
+fn emptyRegion(tex: texture_2d<f32>, cell: vec2<i32>, cellSize: i32) -> f32 {
+  var busy = 0.0;
+  for (var dy = -2; dy <= 2; dy++) {
+    for (var dx = -2; dx <= 2; dx++) {
+      let s = textureLoad(tex, (cell + vec2<i32>(dx, dy)) * cellSize + cellSize / 2, 0).rgb;
+      let near = select(0.35, 1.0, max(abs(dx), abs(dy)) <= 1);
+      busy += max(step(0.1, s.r), step(0.1, s.b)) * near;
+    }
+  }
+  return 1.0 - smoothstep(0.0, 1.0, busy);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -211,12 +260,47 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let ring = exp(-abs(fract(generation * 7.0) - 0.5) * 16.0);
   color += vec3<f32>(1.0, 0.86, 0.55) * survival * ring * smoothstep(0.04, 0.22, generation) * 0.34;
 
+  // ── Idea: birth spark ──
+  // One frame is one generation: full at birth, a third in the next, then gone. A cell that
+  // died one generation ago and is back is an oscillator arm, which already strobes.
+  let justDied = step(0.5, prev.b) * (1.0 - step(0.5, prev.r));
+  let fresh = max(birthEvent * (1.0 - justDied), survival * step(0.5, prev.b) * step(generation, 2.5 / 255.0) * 0.33);
+  let arm = abs(local - vec2<f32>(0.5));
+  let spark = exp(-arm.x * arm.y * 220.0 - (arm.x + arm.y) * mix(7.0, 4.5, clamp(treble, 0.0, 1.0)));
+  color += vec3<f32>(1.0, 0.98, 0.86) * fresh * spark * 1.6;
+
+  // ── Idea: exhaust behind a moving glider ──
+  // Lit in a cell that died last generation and stayed dead, then cools in A.a.
+  var tail = 0.0;
+  if (justDied > 0.5 && newState < 0.5) { tail = gliderTail(dataTextureC, cell, cellSize); }
+  let coolHeat = max(textureLoad(dataTextureC, cell * cellSize + cellSize / 2, 0).a - 0.004, 0.0) * (1.0 - step(0.5, prevState));
+  let heat = clamp(max(tail, coolHeat * 0.93), 0.0, 1.0) * (1.0 - step(0.5, newState));
+  // Blend the four nearest cell centres, so the plume is a soft streak and not a row of tiles.
+  let gridPos = local - vec2<f32>(0.5);
+  let side = vec2<i32>(select(-1, 1, gridPos.x >= 0.0), select(-1, 1, gridPos.y >= 0.0));
+  let blend = abs(gridPos);
+  let plume = mix(
+    mix(heat, exhaustHeat(dataTextureC, cell + vec2<i32>(side.x, 0), cellSize), blend.x),
+    mix(exhaustHeat(dataTextureC, cell + vec2<i32>(0, side.y), cellSize), exhaustHeat(dataTextureC, cell + side, cellSize), blend.x),
+    blend.y
+  ) * (1.0 - clamp(newState, 0.0, 1.0));
+  let plumeCol = mix(vec3<f32>(0.34, 0.10, 0.62), vec3<f32>(1.0, 0.52, 0.16), smoothstep(0.25, 0.85, plume));
+  color += plumeCol * plume * 0.5 * (1.0 + 0.6 * clamp(bass, 0.0, 1.0));
+
+  // ── Idea: quiet graph paper, only where nothing lives ──
+  var paper = 0.0;
+  let toCell = pixel - origin;
+  if (min(toCell.x, toCell.y) == 0 && newState < 0.1 && neighbors < 0.1) {
+    paper = emptyRegion(dataTextureC, cell, cellSize) * select(1.0, 1.8, toCell.x == toCell.y);
+    color += vec3<f32>(0.010, 0.017, 0.025) * paper * (1.0 + 0.6 * clamp(mids, 0.0, 1.0));
+  }
+
   var outCol = acesToneMap(huePreserveClamp(color * 1.3, 2.0));
   outCol += (ign(vec2<f32>(pixel)) - 0.5) / 255.0;
 
   let alpha = clamp(
     newState * (0.18 + generation * 0.35 + activity * 0.65 + birthEvent * 0.45) * mix(0.55, 1.0, depth)
-      + deathEvent * 0.12,
+      + deathEvent * 0.12 + plume * 0.45 + paper * 0.05,
     0.0,
     1.0
   );
@@ -224,6 +308,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   textureStore(writeTexture, pixel, vec4<f32>(outCol, alpha));
   // Depth: use cell age as depth proxy — older cells appear deeper
   textureStore(writeDepthTexture, pixel, vec4<f32>(mix(0.3, 1.0, newState * (0.5 + generation * 0.5)), 0.0, 0.0, 0.0));
-  // ═══ CA state for next-frame ping-pong: .r=alive, .g=generation, .b=activity ═══
-  textureStore(dataTextureA, pixel, vec4<f32>(newState, generation, activity, max(alpha, 0.004)));
+  // ═══ CA state for next-frame ping-pong: .r=alive, .g=generation, .b=activity, .a=exhaust heat ═══
+  textureStore(dataTextureA, pixel, vec4<f32>(newState, generation, activity, max(heat + 0.004, 0.004)));
 }
