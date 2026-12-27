@@ -43,7 +43,7 @@ import {
   type DisplayP3Result,
 } from '../webgpuBootProbe';
 import type { FrameInput, RenderEvent, RenderInitInfo, RenderSnapshot, TestRenderState } from './protocol';
-import type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
+import type { FrameInputSnapshot, OfflineAudioRequest, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
 
 /** A 4K frame of a deep graph on a slow GPU (or SwiftShader) can take a while. */
 const OFFLINE_RPC_TIMEOUT_MS = 180_000;
@@ -883,6 +883,16 @@ export class WorkerWebGPUBackend implements WebGPUBackendApi {
       throw new Error('render worker is not running');
     }
     return this.client.rpc({ type: 'renderFrameAt', timeSec, input }, OFFLINE_RPC_TIMEOUT_MS);
+  }
+
+  /** The shader sound of the frame at `timeSec` (#1952), transferred here. */
+  async renderAudioAt(
+    timeSec: number,
+    input: Omit<FrameInputSnapshot, 'videoFrame'>,
+    request: OfflineAudioRequest,
+  ): Promise<Float32Array<ArrayBuffer>> {
+    if (!this.client || this.lost) throw new Error('render worker is not running');
+    return this.client.rpc({ type: 'renderAudioAt', timeSec, input, request }, OFFLINE_RPC_TIMEOUT_MS);
   }
 
   async endOfflineRender(): Promise<void> {

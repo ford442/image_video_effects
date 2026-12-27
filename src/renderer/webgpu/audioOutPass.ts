@@ -153,7 +153,7 @@ interface Voice {
   /** Gain the last block ended on; the next one starts there, so there is never a step. */
   gain: number;
   fresh: boolean;
-  /** Set once the voice is on its way out (performance.now() after which it is just dropped). */
+  /** Set once the voice is on its way out (nowMs() after which it is just dropped). */
   dropAtMs: number | null;
 }
 
@@ -202,13 +202,14 @@ export class AudioOut {
   /** Slot values as the last frame used them: with modulation applied. */
   private frameValues: SlotValues[] = [];
   private uniformScratch: Float32Array<ArrayBuffer> | null = null;
-  /** performance.now() at which the running cue crossfade ends. */
+  /** nowMs() at which the running cue crossfade ends. */
   private crossfadeEndMs = 0;
   private latencyPending = false;
   private lastError = '';
   private stats = emptyStatus();
 
-  constructor(private readonly host: AudioOutHost) {}
+  /** `nowMs` times the fades; an offline render passes its stepped clock. */
+  constructor(private readonly host: AudioOutHost, private readonly nowMs: () => number = () => performance.now()) {}
 
   /** Start a new stream for `consumer`, or stop all shader audio with null. */
   setConsumer(consumer: AudioOutConsumer | null): void {
@@ -236,7 +237,7 @@ export class AudioOut {
 
   /** A cue started: voices that come or go while it runs fade along with the picture. */
   startCrossfade(durationMs: number): void {
-    this.crossfadeEndMs = performance.now() + durationMs;
+    this.crossfadeEndMs = this.nowMs() + durationMs;
   }
 
   /**
@@ -253,6 +254,30 @@ export class AudioOut {
       if (message !== this.lastError) reportError({ type: 'render-frame', message: `Shader audio: ${message}`, recoverable: true });
       this.lastError = message;
     }
+  }
+
+  /**
+   * Offline (offlineAudioOut.ts): submit exactly the blocks that cover [startFrame, startFrame +
+   * frames), the last one shortened to fit. Returns false when nothing sounds. Unlike pump() it
+   * throws, because a render must not go on with a hole in its sound.
+   */
+  generate(slots: readonly ShaderSlot[], startFrame: number, frames: number): boolean {
+    const { consumer, scheduler } = this;
+    const device = this.host.device();
+    if (!consumer || !scheduler || !device) throw new Error('shader audio has no device or consumer');
+    if (startFrame !== scheduler.nextFrame) {
+      throw new RangeError(`shader audio continues at frame ${scheduler.nextFrame}, not ${startFrame}`);
+    }
+    this.frameValues = slots.map(slotValues);
+    this.syncVoices(device, scheduler, this.nowMs());
+    let left = frames;
+    while (left > 0 && this.voices.length > 0) {
+      const block = Math.min(AUDIO_BLOCK_FRAMES, left);
+      this.renderBlock(device, consumer, scheduler, block);
+      left -= block;
+    }
+    scheduler.advance(left); // silence once the last voice has faded out
+    return left < frames;
   }
 
   /** Free everything and stop ticking (teardown, device loss). The consumer stays attached. */
@@ -292,7 +317,7 @@ export class AudioOut {
       this.release();
       return;
     }
-    const now = performance.now();
+    const now = this.nowMs();
     this.syncVoices(device, scheduler, now);
     if (this.voices.length === 0) {
       this.release();
@@ -317,7 +342,7 @@ export class AudioOut {
         this.stats.deferred++;
         break;
       }
-      this.renderBlock(device, consumer, scheduler);
+      this.renderBlock(device, consumer, scheduler, AUDIO_BLOCK_FRAMES);
       submitted = true;
     }
     if (submitted) this.watchLatency(device);
@@ -447,9 +472,8 @@ export class AudioOut {
   }
 
   /** Encode and submit one block: every voice, summed into the mix, then the consumer's copy. */
-  private renderBlock(device: GPUDevice, consumer: AudioOutConsumer, scheduler: AudioBlockScheduler): void {
+  private renderBlock(device: GPUDevice, consumer: AudioOutConsumer, scheduler: AudioBlockScheduler, frames: number): void {
     const { mix, pipeline, emptyGroup, timing } = this.ensureGpu(device);
-    const frames = AUDIO_BLOCK_FRAMES;
     const startFrame = scheduler.nextFrame;
     timing.frame.reset();
     const encoder = device.createCommandEncoder({ label: 'audioBlock' });
@@ -475,7 +499,7 @@ export class AudioOut {
     const afterSubmit = consumer.encodeBlock(encoder, mix, { startFrame, frames });
     const ticket = encodeResolveAndCopy(encoder, timing);
     device.queue.submit([encoder.finish()]);
-    scheduler.advance();
+    scheduler.advance(frames);
     this.stats.blocks++;
     if (ticket) scheduleTimestampReadback(timing, ticket);
     this.dropVoices((v) => v.dropAtMs !== null && v.gain === 0);

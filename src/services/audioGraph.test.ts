@@ -118,6 +118,23 @@ describe('audio bus', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
+  test('a recording gets the shader sound ahead of its gain, through a restart of the player', () => {
+    bus.setSourceGain('shader', 3);
+    const first = shaderNode(bus.acquireSharedAudioContext() as unknown as FakeContext);
+    bus.setShaderAudioInput(first);
+    const listener = shaderNode();
+    const stop = bus.listenToShaderAudio(listener);
+    expect(first.outputs.has(listener)).toBe(true);
+    bus.setShaderAudioInput(null);
+    expect(first.outputs.size).toBe(0);
+    const second = shaderNode();
+    bus.setShaderAudioInput(second);
+    expect(second.outputs.has(listener)).toBe(true);
+    stop();
+    expect(second.outputs.has(listener)).toBe(false);
+    expect(second.outputs.size).toBe(1); // the bus itself
+  });
+
   test('each source has its own gain, before or after it is connected', async () => {
     bus.setSourceGain('shader', 2);
     const tap = bus.openAudioTap('spectrum');

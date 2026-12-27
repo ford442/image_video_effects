@@ -7,6 +7,8 @@
  */
 
 import { ArrayBufferTarget, Muxer } from 'webm-muxer';
+import { audioTrackOptions, AudioTrackEncoder, pickAudioEncoderConfig, type PickedAudioEncoder } from './audioTrackEncoder';
+import type { LiveSoundCapture } from './liveSound';
 import { tagWebmDisplayP3, type WebmColourTag } from './webmColour';
 
 // Offline export (#1401) rides in the same lazy chunk: mp4-muxer is never in the page bundle.
@@ -21,6 +23,7 @@ export {
   OfflineRenderCancelled,
   runOfflineRender,
   slotParamsFor,
+  type OfflineJobSound,
   type OfflineRenderHost,
   type OfflineRenderJobOptions,
   type OfflineRenderProgress,
@@ -39,6 +42,8 @@ export interface GpuEncodeOptions {
   height: number;
   fps: number;
   bitrate: number;
+  /** Shader sound for an audio track (#1952). The recorder closes it when it stops. */
+  sound?: LiveSoundCapture | null;
 }
 
 /** WebM-muxable codecs in preference order (avc1 needs an MP4 muxer, so it is not offered). */
@@ -127,6 +132,8 @@ export class GpuEncodeRecorder {
   private lastFrameMs = -Infinity;
   private startMs = 0;
   private encodeError: Error | null = null;
+  private firstFrameUs = -1;
+  private lastFrameUs = 0;
   private wideFrames = 0;
   private narrowFrames = 0;
   framesEncoded = 0;
@@ -144,9 +151,10 @@ export class GpuEncodeRecorder {
     private readonly muxer: Muxer<ArrayBufferTarget>,
     readonly codec: GpuEncodeCodec,
     private readonly raf: RafLike,
+    private readonly audioCodec: PickedAudioEncoder | null,
   ) {}
 
-  /** Resolves null when no WebM codec is supported (caller falls back to MediaRecorder). */
+  /** Resolves null when no WebM codec is supported, for sound too if asked (caller falls back to MediaRecorder). */
   static async start(
     source: GpuFrameSource,
     opts: GpuEncodeOptions,
@@ -154,10 +162,13 @@ export class GpuEncodeRecorder {
   ): Promise<GpuEncodeRecorder | null> {
     const picked = await pickEncoderConfig(opts);
     if (!picked) return null;
+    const audioCodec = opts.sound ? await pickAudioEncoderConfig('webm', opts.sound.sampleRate) : null;
+    if (opts.sound && !audioCodec) return null;
 
     const muxer = new Muxer({
       target: new ArrayBufferTarget(),
       video: { codec: picked.codec.muxCodec, width: opts.width, height: opts.height, frameRate: opts.fps },
+      ...(audioCodec ? { audio: audioTrackOptions(audioCodec) } : {}),
       firstTimestampBehavior: 'offset',
     });
 
@@ -170,7 +181,7 @@ export class GpuEncodeRecorder {
     });
     encoder.configure(picked.config);
 
-    recorder = new GpuEncodeRecorder(source, opts, encoder, muxer, picked.codec, raf);
+    recorder = new GpuEncodeRecorder(source, opts, encoder, muxer, picked.codec, raf, audioCodec);
     recorder.startMs = raf.now();
     recorder.rafId = raf.request(recorder.tick);
     return recorder;
@@ -197,6 +208,8 @@ export class GpuEncodeRecorder {
             if (keyFrame) this.lastKeyUs = timestampUs;
             this.encoder.encode(frame, { keyFrame });
             this.framesEncoded++;
+            if (this.firstFrameUs < 0) this.firstFrameUs = timestampUs;
+            this.lastFrameUs = timestampUs;
             if ((frame.colorSpace?.primaries as string | null | undefined) === 'smpte432') this.wideFrames++;
             else this.narrowFrames++;
           }
@@ -212,7 +225,26 @@ export class GpuEncodeRecorder {
       });
   };
 
-  async stop(): Promise<Blob> {
+  /** Encode the sound of the recorded pictures, first to last, as the audio track. */
+  private async addSound(sound: LiveSoundCapture, codec: PickedAudioEncoder): Promise<void> {
+    const fromMs = this.startMs + this.firstFrameUs / 1000;
+    const toMs = this.startMs + this.lastFrameUs / 1000 + 1000 / this.opts.fps;
+    const samples = await sound.read(fromMs, toMs);
+    const track = await AudioTrackEncoder.start(codec, samples.length / 2, (chunk, meta, t) => this.muxer.addAudioChunk(chunk, meta, t));
+    try {
+      const second = sound.sampleRate * 2;
+      for (let i = 0; i < samples.length; i += second) await track.add(samples.slice(i, i + second));
+      await track.finish();
+    } finally {
+      track.close();
+    }
+  }
+
+  stop(): Promise<Blob> {
+    return this.finish().finally(() => this.opts.sound?.close());
+  }
+
+  private async finish(): Promise<Blob> {
     if (!this.stopped) {
       this.stopped = true;
       if (this.rafId !== null) this.raf.cancel(this.rafId);
@@ -228,6 +260,7 @@ export class GpuEncodeRecorder {
     }
     await this.encoder.flush();
     this.encoder.close();
+    if (this.opts.sound && this.audioCodec) await this.addSound(this.opts.sound, this.audioCodec);
     this.muxer.finalize();
     const buffer = this.muxer.target.buffer;
     if (this.wideFrames > 0 && this.narrowFrames === 0 && tagWebmDisplayP3(buffer)) {

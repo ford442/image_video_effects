@@ -7,10 +7,12 @@
  *   beginOfflineRender({ width, height, fps })   stop the rAF loop, step a fresh clock,
  *                                                 resize the render target, reset sim state
  *   renderFrameAt(timeSec, input) → VideoFrame    one frame at exactly `timeSec`, from `input`
+ *   renderAudioAt(timeSec, input, request)       optional, before renderFrameAt of the same frame:
+ *                                                 the shader sound that goes with it (#1952)
  *   endOfflineRender()                            restore the live size, clock and loop
  *
  * Main thread (`?renderer=main`) calls WebGPURenderer directly; the render worker exposes the
- * same three calls as RPCs (worker/protocol.ts). Nothing here imports GPU code, so the page
+ * same calls as RPCs (worker/protocol.ts). Nothing here imports GPU code, so the page
  * bundle can use the types and validation freely.
  */
 
@@ -59,6 +61,16 @@ export interface FrameInputSnapshot {
   videoFrame?: VideoFrame;
   /** Frame duration stamped on the returned VideoFrame (µs); default 1e6 / fps. */
   durationUs?: number;
+}
+
+/** The stretch of shader sound that belongs to one offline frame (#1952). */
+export interface OfflineAudioRequest {
+  /** Hz; the same for a whole job. */
+  sampleRate: number;
+  /** Stream position, where the previous request ended (0 for the first). */
+  startFrame: number;
+  /** Samples per channel. */
+  frames: number;
 }
 
 /** Smallest output edge an offline job accepts (the workgroup tile is 8×8). */

@@ -121,6 +121,7 @@ export type HostedRenderer = Pick<
   | 'getOutputStatus'
   | 'beginOfflineRender'
   | 'renderFrameAt'
+  | 'renderAudioAt'
   | 'endOfflineRender'
   | 'isOfflineRenderActive'
   | 'getMaxTextureDimension2D'
@@ -453,6 +454,10 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
       }
       return renderer.renderFrameAt(timeSec, input);
     },
+    renderAudioAt: async ({ timeSec, input, request }) => {
+      if (!renderer) throw new Error(lostRenderer ? 'render device lost' : 'render worker has no renderer');
+      return renderer.renderAudioAt(timeSec, input, request);
+    },
     endOfflineRender: async () => {
       offlineActive = false;
       if (renderer) await renderer.endOfflineRender();
@@ -492,7 +497,8 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
         { type: 'rpcResult', requestId, ok: true, value },
         isVideoFrame(value)
           ? [value as unknown as Transferable]
-          : isOutputCapture(value) ? [value.rgba.buffer as ArrayBuffer] : undefined,
+          : isOutputCapture(value) ? [value.rgba.buffer as ArrayBuffer]
+            : value instanceof Float32Array ? [value.buffer as ArrayBuffer] : undefined,
       ))
       .catch((e: unknown) =>
         deps.post({ type: 'rpcResult', requestId, ok: false, error: e instanceof Error ? e.message : String(e) }));

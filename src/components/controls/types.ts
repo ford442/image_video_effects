@@ -105,6 +105,9 @@ export interface ControlsProps {
     gpuEncode?: boolean;
     gpuEncodeAvailable?: boolean;
     onGpuEncodeChange?: (enabled: boolean) => void;
+    /** Record the shader sound too, when it is live (#1952). */
+    includeSound?: boolean;
+    onIncludeSoundChange?: (include: boolean) => void;
     onTakeScreenshot?: () => void;
     liveStreamUrl?: string;
     onLiveStreamLoaded?: (url: string) => void;

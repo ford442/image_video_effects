@@ -267,6 +267,18 @@ describe('AudioOut', () => {
     expect(t.audio.getStatus().voices).toBe(0);
   });
 
+  it('generates any contiguous stretch on request: full blocks and the rest, silence included (#1952)', () => {
+    const t = setup();
+    t.audio.setConsumer({ ...t.consumer, ready: undefined });
+    // Nothing makes sound yet: no work, but the position moves on.
+    expect(t.audio.generate([slot('silent')], 0, 1601)).toBe(false);
+    t.world.slots = [slot('a')];
+    expect(t.audio.generate(t.world.slots, 1601, 1602)).toBe(true);
+    expect(t.written('audioParams')).toEqual([[RATE, 512, 1601, 1], [RATE, 512, 2113, 0], [RATE, 512, 2625, 0], [RATE, 66, 3137, 0]]);
+    expect(t.blocks).toEqual([1601, 2113, 2625, 3137]);
+    expect(() => t.audio.generate(t.world.slots, 3204, 10)).toThrow(RangeError);
+  });
+
   it('defers a block while the consumer has no room, without losing its place', () => {
     const t = setup();
     t.world.slots = [slot('a')];

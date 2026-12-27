@@ -29,6 +29,10 @@ function fakeHost() {
       if (host.failNextFrame) return null;
       return new Frame(Math.round(t * 1e6)) as unknown as VideoFrame;
     }),
+    renderAudioAt: vi.fn(async (t: number, _input: unknown, { frames }: { frames: number }) => {
+      log.push(`audio ${frames}@${inputs.length}`);
+      return new Float32Array(frames * 2).fill(t >= 0.5 ? 0.5 : 0);
+    }),
     endOfflineRender: vi.fn(async () => {
       log.push('end');
     }),
@@ -62,6 +66,7 @@ function fakeEncoder() {
       encoded.push(frame);
       frame.close();
     }),
+    encodeSound: vi.fn(async () => undefined),
     finish: vi.fn(async () => new Blob(['mp4'], { type: 'video/mp4' })),
     abort: vi.fn(),
   };
@@ -108,6 +113,48 @@ describe('runOfflineRender (#1401)', () => {
     expect(inputs[4]!.input.slotParams?.[0]).toEqual([0, 0.2, 0.5, 0.5, 0.5]);
     expect(inputs[5]!.input.slotParams?.[0]).toEqual([0, 0.8, 0.5, 0.5, 0.5]);
     expect(log.filter((l) => l.startsWith('slot0='))).toHaveLength(1);
+  });
+
+  it('makes each frame\'s sound before its picture, which hears it at once (#1952)', async () => {
+    const { host, log, inputs } = fakeHost();
+    const enc = fakeEncoder();
+    const sound = { soundtrack: null, mixSoundtrack: false };
+    await runOfflineRender(host, { ...OPTS, sound }, { startEncoder: enc.start });
+    expect(enc.start).toHaveBeenCalledWith(expect.objectContaining({ soundFrames: 48_000, soundRate: 48_000 }), undefined);
+    expect(log.filter((l) => l.startsWith('audio'))).toEqual(Array.from({ length: 10 }, (_, n) => `audio 4800@${n}`));
+    expect(enc.session.encodeSound).toHaveBeenCalledTimes(10);
+    // A step of DC at 0.5 s: frame 5 shows it, frame 4 does not.
+    expect(inputs[4]!.input.audio?.[0]).toBe(0);
+    expect(inputs[5]!.input.audio![0]).toBeGreaterThan(0);
+    // audio_main itself heard the frame before.
+    const heard = vi.mocked(host.renderAudioAt).mock.calls.map(([, input]) => input.audio?.[0] ?? 0);
+    expect(heard[5]).toBe(0);
+    expect(heard[6]).toBeGreaterThan(0);
+  });
+
+  it('without shader sound asks for none, and gives the file no audio track', async () => {
+    const { host } = fakeHost();
+    const enc = fakeEncoder();
+    await runOfflineRender(host, OPTS, { startEncoder: enc.start });
+    expect(host.renderAudioAt).not.toHaveBeenCalled();
+    expect(enc.session.encodeSound).not.toHaveBeenCalled();
+    expect(vi.mocked(enc.start as (o: object) => unknown).mock.calls[0]![0]).not.toHaveProperty('soundFrames');
+  });
+
+  it('writes the sound alone without a video encoder, still rendering and closing every frame', async () => {
+    const { host, inputs } = fakeHost();
+    const enc = fakeEncoder();
+    const frames: Frame[] = [];
+    const result = await runOfflineRender(host, { ...OPTS, output: 'wav', sound: { soundtrack: null, mixSoundtrack: false } }, {
+      startEncoder: enc.start,
+      onFrame: (f) => { frames.push(f as unknown as Frame); },
+    });
+    expect(enc.start).not.toHaveBeenCalled();
+    expect(inputs).toHaveLength(10);
+    expect(frames.every((f) => f.closed)).toBe(true);
+    expect(result).toMatchObject({ codec: null, frames: 10 });
+    expect(result.blob).toMatchObject({ type: 'audio/wav', size: 56 + 48_000 * 8 });
+    await expect(runOfflineRender(host, { ...OPTS, output: 'wav' })).rejects.toThrow('needs the shader sound');
   });
 
   it('two runs of the same set hand the renderer identical inputs (deterministic)', async () => {

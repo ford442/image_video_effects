@@ -38,6 +38,9 @@ export const RenderPanel: React.FC<RenderPanelProps> = ({ offline, recorder, slo
     const audioInputRef = React.useRef<HTMLInputElement>(null);
 
     const canRender = offline.supported && !!timeline && !busy && recorder.recorderState !== 'recording';
+    const withSound = offline.hasShaderSound && settings.shaderSound;
+    let contents = '(video only; the soundtrack drives shaders, it is not muxed)';
+    if (withSound) contents = offline.audio && settings.mixSoundtrack ? '(with shader sound and soundtrack)' : '(with shader sound)';
     const pct = progress && progress.totalFrames > 0 ? Math.round((progress.frame / progress.totalFrames) * 100) : 0;
 
     return (
@@ -118,9 +121,24 @@ export const RenderPanel: React.FC<RenderPanelProps> = ({ offline, recorder, slo
                 }} />
             </div>
             {offline.audio && <BeatAnalysisLine />}
+            {offline.hasShaderSound && (
+                <div style={{ ...rowStyle, flexWrap: 'wrap' }}>
+                    <span style={labelStyle}>Sound</span>
+                    <label>
+                        <input type="checkbox" checked={settings.shaderSound} disabled={busy}
+                            onChange={(e) => updateSettings({ shaderSound: e.target.checked })} /> Include shader sound
+                    </label>
+                    {settings.shaderSound && offline.audio && (
+                        <label>
+                            <input type="checkbox" checked={settings.mixSoundtrack} disabled={busy}
+                                onChange={(e) => updateSettings({ mixSoundtrack: e.target.checked })} /> Mix in the soundtrack
+                        </label>
+                    )}
+                </div>
+            )}
             <div style={{ fontSize: '10px', color: '#a0a0b0' }} data-testid="vj-render-estimate">
                 {estimate.frames} frames · {(estimate.bitrate / 1e6).toFixed(1)} Mbps · ≈ {formatBytes(estimate.bytes)}
-                {' '}(video only; the soundtrack drives shaders, it is not muxed)
+                {' '}{contents}
             </div>
 
             <div style={{ display: 'flex', gap: '6px' }}>
@@ -132,6 +150,12 @@ export const RenderPanel: React.FC<RenderPanelProps> = ({ offline, recorder, slo
                     <button type="button" className="gold-outline-btn" style={{ flex: 1, fontSize: '11px' }} disabled={!canRender}
                         onClick={() => void offline.start()}>
                         🎞 Render {output.width}×{output.height} @ {settings.fps}
+                    </button>
+                )}
+                {!busy && withSound && (
+                    <button type="button" className="gold-outline-btn" style={{ fontSize: '11px' }} disabled={!canRender}
+                        title="Render the set for its sound alone" onClick={() => void offline.start('wav')}>
+                        Sound only (WAV)
                     </button>
                 )}
             </div>

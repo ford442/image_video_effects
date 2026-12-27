@@ -6,6 +6,8 @@
  *   TimelinePlayer.stateAt(t)  → shaders per slot, params, source
  *   OfflineAudioAnalyser.at(n) → bass / mid / treble + 128 bins (if a soundtrack was given)
  *   OfflineVideoSource.frameAt → the source video frame at t (if the source is a video)
+ *   renderer.renderAudioAt(t)  → the shaders' sound of this frame, before its picture, so that
+ *                                the picture can react to it (#1952; only with `sound`)
  *   renderer.renderFrameAt(t)  → the presented VideoFrame (stepped clock, no rAF)
  *   OfflineEncodeSession       → encoder → mp4 / webm muxer → file or Blob
  *
@@ -17,22 +19,25 @@
 import {
   frameTimestampUs,
   type FrameInputSnapshot,
+  type OfflineAudioRequest,
   type OfflineRenderInfo,
   type OfflineRenderOptions,
 } from '../renderer/offlineRender';
 import type { InputSource } from '../renderer/types';
-import { OfflineAudioAnalyser, type DecodedAudio } from '../services/offlineAudio';
+import { OfflineAudioAnalyser, type AudioFrameFeatures, type DecodedAudio, type StereoAudio } from '../services/offlineAudio';
 import { sourceMediaTimeSec, TimelinePlayer, type PlayerState } from '../services/timelinePlayer';
 import { GPU_PARAM_KEYS, type TimelineSource, type VjTimeline } from '../services/vjSetExport';
 import type { RecorderSnapshot } from '../services/vjSetRecorder';
 import { OfflineEncodeSession, type OfflineEncoderDeps } from './offlineEncoder';
 import {
   frameCountFor,
+  OFFLINE_SOUND_RATE,
   type OfflineCodecCandidate,
   type OfflineCodecChoice,
   type OfflineContainer,
   type OfflineQuality,
 } from './offlineExportPlan';
+import { OfflineSound, WavWriter } from './offlineSound';
 import { openOfflineVideoSource, type OfflineVideoSource } from './offlineVideoSource';
 
 const SLOT_COUNT = 6;
@@ -41,6 +46,11 @@ const SLOT_COUNT = 6;
 export interface OfflineRenderHost {
   beginOfflineRender(options: OfflineRenderOptions): Promise<OfflineRenderInfo>;
   renderFrameAt(timeSec: number, input: FrameInputSnapshot): Promise<VideoFrame | null>;
+  renderAudioAt(
+    timeSec: number,
+    input: Omit<FrameInputSnapshot, 'videoFrame'>,
+    request: OfflineAudioRequest,
+  ): Promise<Float32Array<ArrayBuffer>>;
   endOfflineRender(): Promise<void>;
   /** Compile `id` from the catalog; false when unknown or it failed. */
   loadShader(id: string): Promise<boolean>;
@@ -76,10 +86,21 @@ export interface OfflineRenderJobOptions {
   bitrate?: number;
   /** Stream the file here (File System Access); otherwise the result carries a Blob. */
   stream?: FileSystemWritableFileStream | null;
-  /** Decoded soundtrack for audio-reactive shaders (video only: it is not muxed). */
+  /** Decoded soundtrack for audio-reactive shaders, when there is no `sound`. It is not muxed. */
   audio?: DecodedAudio | null;
+  /** Generate the shaders' sound: it goes into the file and to the audio-reactive shaders (#1952). */
+  sound?: OfflineJobSound | null;
+  /** 'wav': the sound alone. The frames are still rendered, as the sound may read them. Needs `sound`. */
+  output?: 'video' | 'wav';
   signal?: AbortSignal;
   onProgress?: (progress: OfflineRenderProgress) => void;
+}
+
+export interface OfflineJobSound {
+  /** The soundtrack at OFFLINE_SOUND_RATE; drives the shaders as `audio` does. */
+  soundtrack: StereoAudio | null;
+  /** Put the soundtrack into the file as well. */
+  mixSoundtrack: boolean;
 }
 
 export interface OfflineRenderProgress {
@@ -101,7 +122,8 @@ export interface OfflineRenderResult {
   width: number;
   height: number;
   fps: number;
-  codec: OfflineCodecCandidate;
+  /** Null for a WAV. */
+  codec: OfflineCodecCandidate | null;
   /** Shader ids that failed to compile (their slots rendered nothing). */
   failedShaders: string[];
 }
@@ -165,7 +187,10 @@ export async function runOfflineRender(
   throwIfCancelled();
   progress('preparing', 0);
   const start = deps.startEncoder ?? OfflineEncodeSession.start;
-  const session = await start({
+  const sound = options.sound ? new OfflineSound({ fps, totalFrames, startSec: startMs / 1000, ...options.sound }) : null;
+  const wav = options.output === 'wav' && sound ? new WavWriter(sound.totalSamples, options.stream ?? null) : null;
+  if (options.output === 'wav' && !wav) throw new Error('a WAV export needs the shader sound');
+  const session = wav ? null : await start({
     width: options.width,
     height: options.height,
     fps,
@@ -174,14 +199,16 @@ export async function runOfflineRender(
     quality: options.quality,
     bitrate: options.bitrate,
     stream: options.stream ?? null,
+    ...(sound ? { soundFrames: sound.totalSamples, soundRate: OFFLINE_SOUND_RATE } : {}),
   }, deps.encoder);
-  if (!session) {
+  if (!session && !wav) {
     throw new Error(`no ${options.container.toUpperCase()} encoder for ${options.codec} at ${options.width}×${options.height} @ ${fps} fps on this browser`);
   }
 
   const player = new TimelinePlayer(options.timeline, { base: options.base });
-  const analyser = options.audio ? new OfflineAudioAnalyser(options.audio, fps, undefined, startMs / 1000) : null;
+  const analyser = options.audio && !sound ? new OfflineAudioAnalyser(options.audio, fps, undefined, startMs / 1000) : null;
   const openVideo = deps.openVideo ?? openOfflineVideoSource;
+  let features: AudioFrameFeatures | undefined;
   const failedShaders = new Set<string>();
   const loaded = new Set<string>();
   const appliedModes: Array<string | undefined> = new Array(SLOT_COUNT).fill(undefined);
@@ -258,13 +285,22 @@ export async function runOfflineRender(
       const state = player.stateAt(tMs);
       await applySource(state);
       await applyShaders(state);
-      const audio = analyser?.at(n);
+      const slotParams = slotParamsFor(state);
+      const audioInput = () => (features ? { audio: [features.bass, features.mid, features.treble] as [number, number, number], bins: features.bins } : {});
+      if (sound) {
+        // It hears the frame before: its own sound of this one does not exist yet.
+        const samples = sound.add(await host.renderAudioAt(timeSec, { slotParams, ...audioInput() }, sound.request(n)));
+        features = sound.features(n);
+        await (wav ? wav.add(samples) : session?.encodeSound(samples));
+      } else {
+        features = analyser?.at(n);
+      }
       const timestampUs = frameTimestampUs(Math.round(timeSec * fps), fps);
       const activeVideo = video as OfflineVideoSource | null;
       const videoFrame = activeVideo ? await activeVideo.frameAt(sourceMediaTimeSec(state, tMs), timestampUs) : null;
       const input: FrameInputSnapshot = {
-        slotParams: slotParamsFor(state),
-        ...(audio ? { audio: [audio.bass, audio.mid, audio.treble], bins: audio.bins } : {}),
+        slotParams,
+        ...audioInput(),
         ...(videoFrame ? { videoFrame } : {}),
       };
       // timeSec is also the soundtrack's media time (the analyser starts at startMs too), so a
@@ -277,12 +313,13 @@ export async function runOfflineRender(
         frame.close();
         throw e;
       }
-      await session.encode(frame, n);
+      if (session) await session.encode(frame, n);
+      else frame.close();
       progress('rendering', n + 1);
     }
 
     progress('finalizing', totalFrames);
-    const blob = await session.finish();
+    const blob = session ? await session.finish() : wav?.finish() ?? null;
     if (options.stream) await options.stream.close();
     finished = true;
     return {
@@ -292,11 +329,11 @@ export async function runOfflineRender(
       width: options.width,
       height: options.height,
       fps,
-      codec: session.candidate,
+      codec: session?.candidate ?? null,
       failedShaders: [...failedShaders],
     };
   } catch (e) {
-    session.abort();
+    session?.abort();
     if (options.stream && !finished) {
       try {
         await options.stream.abort();

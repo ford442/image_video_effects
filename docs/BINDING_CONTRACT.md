@@ -316,6 +316,10 @@ fn audio_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 - **Hidden tabs.** Measured in Chromium: a worker timer keeps its 10 ms rate in a hidden tab, so the default render worker keeps generating (with the last frame's uniforms). On the page (`?renderer=main`) the timer drops to 1 Hz; after two late ticks in a row the scheduler stops generating, and the sound runs out once instead of stuttering. Over a `port` channel the player's messages also drive the scheduler (`pumpAudioOut()`); shared memory sends none.
 - **Timing panel.** Kind `audio`, one entry per slot, GPU ms **per block** rather than per frame.
 
+### In an offline export (#1952)
+
+`OfflineAudioOut` (`src/renderer/webgpu/offlineAudioOut.ts`) runs the same voices, fades and mix without a timer or a lead: `renderAudioAt` asks for the samples of one video frame, generated as full blocks and one shorter rest, and waits for the readback. Fades run on the job's stepped clock, so a render does not depend on how long it took. `audio_main` sees the frame's time and sliders, the previous frame's audio input and the textures the previous frame left.
+
 ### From the GPU to the audio thread (#1948)
 
 `RendererManager.setAudioOutSink({ sampleRate, connect })` starts the stream; `null` stops it. The renderer creates a channel and keeps one end; `connect(end)` receives the other, to post into the AudioWorklet, where `createAudioChannelReader(end)` (`src/renderer/audioChannel/transports.ts`) reads it. `connect` is called again with a new channel for every rebuilt backend.

@@ -27,7 +27,7 @@ Sound is always off until the user turns it on, and nothing a shader does can ch
 One WGSL file, two entry points:
 
 - `main` draws the picture, exactly as in any other shader.
-- `audio_main` writes one **block** of stereo samples, 512 at a time, about 94 times a second at 48 kHz.
+- `audio_main` writes one **block** of stereo samples, 512 at a time, about 94 times a second at 48 kHz. In an offline export the last block of each video frame is shorter, so always go by `blockFrames`.
 
 The definition sets `"audioOutput": true`. CI fails if the flag and the WGSL disagree. Add the tag `audio-output` too, so that search finds it.
 
