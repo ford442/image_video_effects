@@ -4,16 +4,22 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-27
+//  Upgraded: 2026-12-27
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md), _gen_pointer.wgsl
 //  Ideas: two chains on a true parallel suspension, so the bench stays level
 //         while they swing; every ray of the porchlight and of the cyan
 //         lasers is tested against the link it passes through, so the light
 //         strobes through the chain as it moves; the lit links leave damped
 //         motion trails that stay behind the cast; a shove that rings down
-//         and sends a whip wave up both chains
+//         and sends a whip wave up both chains.
+//         Second pass: links worn bright where they bear on each other; hooks
+//         that glint as the swing goes through plumb; the bench back's slats
+//         laid on the floor by the lamp, sliding further than the bench; a
+//         ring that runs up the links to the hook and back after a shove
 //  A packing: rgb = chain trails (raw, linear, pre-ACES, capped at 5),
 //             a = 1; texel (0,0) = (pointer x, pointer y, hold, 1 + latch);
-//             texel (1,0) = (swing phase, push angle, push speed, fract(time))
+//             texel (1,0) = (swing phase, push angle, push speed, fract(time));
+//             texel (2,0) holds light in rgb and 1 + play in alpha
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -26,6 +32,8 @@
 //  Click: a hard shove away from the click that decays over a few swings. A
 //  softer flare of light comes at 0.7 of every 10 s segment.
 //  Audio: bass sets the tempo, mids sweep the lasers, treble glints links.
+//  Music also brings up the worn links, the hooks and the slat shadows. The
+//  second-pass ideas are all zero in silence without a click.
 //  Behind the cast: a bound depth map (near is high) or, without one, what
 //  is brighter than the picture's average hides the shafts and the trails.
 //  No picture bound: a stand-in front porch at night.
@@ -139,6 +147,13 @@ fn frameStep(t: f32, stored: f32) -> f32 {
   return select(min(d, 0.05), 0.0, d > 0.95);
 }
 
+// Loudness as a slew: quick to wake, a few seconds to settle, and back to
+// exactly 0 in silence whatever the state format.
+fn playEase(was: f32, loudest: f32) -> f32 {
+  let loud = smoothstep(0.02, 0.35, loudest);
+  return clamp(was + clamp(loud - was, -0.006, 0.05), 0.0, 1.0);
+}
+
 const CHAIN_L = 0.83;
 const HALF_W = 0.31;
 // One period is a link seen flat and a link seen edge on.
@@ -196,6 +211,41 @@ fn shove(age: f32) -> f32 {
     return 0.0;
   }
   return 0.44 * sin(2.5 * age) * exp(-0.62 * age) * smoothstep(7.0, 5.0, age);
+}
+
+// The ring a shove sends up the chain, `age` seconds on. It leaves the bench,
+// turns at the hook and at the bench, and loses a third at every turn.
+// x = where it is along the chain, y = its strength, z = +1 on the way up.
+fn ringAt(age: f32) -> vec3<f32> {
+  if (age < 0.0 || age > 2.6) {
+    return vec3<f32>(0.0);
+  }
+  let run = age * 2.5 / CHAIN_L;
+  let turns = floor(run);
+  let rising = (turns * 0.5 - floor(turns * 0.5)) < 0.25;
+  let part = run - turns;
+  return vec3<f32>(CHAIN_L * select(part, 1.0 - part, rising), pow(0.66, turns) * smoothstep(2.6, 1.9, age), select(-1.0, 1.0, rising));
+}
+
+// The lamp's shadow of the bench back on the floor. x = shadow, y = how far
+// inside the lit patch round it this point is.
+fn slatShadow(p: vec2<f32>, lampX: f32, seatX: f32) -> vec2<f32> {
+  let dy = p.y - 0.848;
+  if (dy < 0.0) {
+    return vec2<f32>(0.0);
+  }
+  // The floor row says how high on the bench its light passed. The shadow is
+  // the bench magnified from the lamp, so it moves further than the bench.
+  let up = dy * 1.08;
+  let x = (p.x - lampX) / (1.2 + 1.3 * dy) + lampX - seatX;
+  let soft = 0.0022 + 0.03 * up;
+  let slatX = abs((fract(x / 0.062) - 0.5) * 0.062) - 0.011;
+  let inBack = smoothstep(soft, -soft, abs(x) - HALF_W + 0.03) * smoothstep(0.134 + soft, 0.134 - soft, up);
+  let slat = smoothstep(soft, -soft, slatX);
+  let rail = smoothstep(soft, -soft, abs(up - 0.125) - 0.01);
+  let seat = smoothstep(soft + 0.004, -soft, abs(up - 0.008) - 0.012) * smoothstep(soft, -soft, abs(x) - HALF_W - 0.03);
+  let patch0 = exp(-pow(max(abs(x) - HALF_W, 0.0) / 0.12, 2.0)) * smoothstep(0.17, 0.12, up) * smoothstep(0.0, 0.012, dy);
+  return vec2<f32>(max(max(slat, rail) * inBack, seat) * smoothstep(0.0, 0.01, dy), patch0);
 }
 
 // Front porch at night. a = 1 where one of the cast stands.
@@ -303,6 +353,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let vel = clamp(st1.z + dt * (force - 6.2 * st1.y - (1.1 + 5.0 * hold) * st1.z), -4.0, 4.0);
   let pushed = clamp(st1.y + dt * vel, -0.7, 0.7);
   let state1 = vec4<f32>(phase, pushed, vel, fract(t));
+  let was2 = select(1.0, textureLoad(dataTextureC, vec2<i32>(2, 0), 0).a, inited);
+  let play = playEase(clamp(was2 - 1.0, 0.0, 1.0), max(bass, max(mids, treble)));
 
   var kick = 0.0;
   var whip = 0.0;
@@ -366,6 +418,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── The chains.
   var chain = vec3<f32>(0.0);
   var linkId = 0.0;
+  var linkC = 0.0;
+  var linkS = 0.0;
   for (var j = 0; j < 2; j++) {
     let piv = select(pivL, pivR, j == 1);
     let r = p - piv;
@@ -376,6 +430,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (c.x > chain.x) {
       chain = c;
       linkId = floor((s + slip) / LINK * 2.0) + 40.0 * f32(j);
+      linkC = cross2(r, dir) + kink;
+      linkS = s;
     }
   }
   let glintR = hash21(vec2<f32>(linkId, 7.0));
@@ -384,6 +440,84 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let warmHit = WARM * exp(-0.9 * ld) * 0.95;
   let coldHit = CYAN * (0.16 + min(beam, 1.5) * 1.6);
   let chainLit = (warmHit + coldHit) * chain.x * (0.2 + 0.8 * chain.y * chain.y) * gain + vec3<f32>(0.9, 0.95, 1.0) * chain.x * glint * power * 1.2;
+
+
+  // ── Second pass 1, worn links: bright metal where one link bears on the
+  // next. Each point has its own angle, so the shine walks along the chain as
+  // it swings. The top links carry most and are worn most.
+  var newLight = vec3<f32>(0.0);
+  // Links that hang in front of the cast or the head area get none of it.
+  let heads = behind * faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.37), vec2<f32>(0.24 / aspect, 0.17), 0.05));
+  if (play > 0.0 && chain.x > 0.0) {
+    let f = abs(linkPhase(linkS + slip));
+    let fine = max(0.0036, 0.8 * pxH);
+    let worn = gauss(f.x - 0.0172, fine) * gauss(linkC, max(0.0052, pxH)) + 0.5 * gauss(f.y - 0.0145, fine) * gauss(linkC, max(0.0036, pxH));
+    let shine = pow(0.5 + 0.5 * cos(angle * 24.0 - linkS * 15.0 + 1.6 * hash21(vec2<f32>(linkId, 23.0))), 5.0);
+    let load = mix(1.0, 0.6, linkS / CHAIN_L);
+    newLight += (WARM * exp(-0.6 * ld) + vec3<f32>(0.42, 0.55, 0.62)) * worn * (0.3 + 2.4 * shine) * load * chain.x * play * gain * heads * 1.5;
+  }
+
+  // ── Second pass 4, ringing links: a shove rings the chain. Whole links
+  // flash as the ring goes by, up to the hook and back down, weaker at each
+  // turn, with a little glow round them. Dark in front of the cast, and off
+  // the head area.
+  var hookHit = 0.0;
+  var swingV = mix(0.0, 0.3, amount) * 1.75 * cos(phase) + vel;
+  for (var j = 0u; j < min(clicks, 4u); j++) {
+    let rp = u.ripples[clicks - 1u - j];
+    let age = t - rp.z;
+    if (rp.z <= 0.0 || age < 0.0 || age > 7.0) {
+      continue;
+    }
+    swingV += select(-1.0, 1.0, rp.x < 0.5) * 1.1 * cos(2.5 * age) * exp(-0.62 * age);
+    let turnAt = CHAIN_L / 2.5;
+    let since = age - turnAt * (1.0 + 2.0 * max(floor((age / turnAt - 1.0) * 0.5), 0.0));
+    hookHit = max(hookHit, step(0.0, since) * exp(-7.0 * since) * exp(-1.1 * age) * 1.4 * smoothstep(2.6, 1.9, age));
+    let ring = ringAt(age);
+    if (ring.y <= 0.0) {
+      continue;
+    }
+    for (var i = 0; i < 2; i++) {
+      let r = p - select(pivL, pivR, i == 1);
+      let s = dot(r, dir);
+      let off = abs(cross2(r, dir));
+      if (off > 0.07 || s < 0.0 || s > CHAIN_L) {
+        continue;
+      }
+      let mid = (floor((s + slip) / LINK * 2.0) + 0.5) * LINK * 0.5 - slip;
+      let behindIt = (mid - ring.x) * ring.z;
+      let flash = gauss(behindIt, 0.034) + 0.4 * exp(-max(behindIt, 0.0) / 0.1) * step(0.0, behindIt);
+      let glow = gauss(s - ring.x, 0.045) * exp(-off / 0.011) * smoothstep(0.07, 0.03, off);
+      newLight += (vec3<f32>(1.0, 0.92, 0.7) * flash * chain.x * 4.0 + vec3<f32>(1.0, 0.72, 0.36) * glow * 0.9) * ring.y * power * heads;
+    }
+  }
+
+  // ── Second pass 2, hook glint: steel eyes at the ceiling, seen by their lit
+  // rim, that flare as the swing goes through plumb and the chain pulls most.
+  let haul = gauss(angle, 0.085) * smoothstep(0.08, 0.5, abs(swingV));
+  let hookOn = play + hookHit;
+  if (hookOn > 0.0 && scr.y < 0.16) {
+    for (var j = 0; j < 2; j++) {
+      let at = vec2<f32>(select(pivL.x, pivR.x, j == 1), 0.017);
+      let e = p - at;
+      let l = length(e);
+      let eye = cover(min(abs(l - 0.0125) - 0.0026, sdBox(e + vec2<f32>(0.0, 0.017), vec2<f32>(0.019, 0.0035))), pxH);
+      let side = 0.5 + 0.5 * dot(e / max(l, 1e-4), normalize(select(gun, lamp, j == 0) - at));
+      let tint = mix(CYAN, WARM, select(0.35, 0.85, j == 0));
+      let flare = (play * haul * (0.8 + 0.5 * treble) + hookHit) * power;
+      let fine = max(0.0014, 0.7 * pxH);
+      let arms = exp(-abs(e.x) / 0.045 - abs(e.y) / fine) + exp(-abs(e.y) / 0.03 - abs(e.x) / fine);
+      newLight += tint * eye * (0.25 + 1.3 * side * side) * min(hookOn, 1.0) * power
+        + mix(tint, vec3<f32>(1.0), 0.6) * (arms * 1.2 + 0.9 * gauss(l, 0.008)) * flare
+        + tint * exp(-length(e * vec2<f32>(1.0, 1.7)) / 0.045) * flare * 0.32;
+    }
+  }
+
+  // ── Second pass 3, slat shadows on the floor, never on the cast.
+  var slat = vec2<f32>(0.0);
+  if (play > 0.0) {
+    slat = slatShadow(p, lamp.x, 0.5 * (pivL.x + pivR.x) + dir.x * CHAIN_L) * play * (1.0 - who) * smoothstep(0.0, 0.3, power);
+  }
 
   // ── Bench, always level: it hangs from both chains and only translates.
   let seat = 0.5 * (pivL + pivR) + dir * CHAIN_L;
@@ -404,17 +538,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     past = histBlur(coord, dimsI, 0.1);
   }
   let feed = (chainLit * 0.36 + (WARM + CYAN) * rim * 0.02 * gain) * smoothstep(0.0, 0.02, memory);
-  let kept = min(past * mix(0.86, 0.978, memory) + feed, vec3<f32>(HIST_CAP));
+  var kept = min(past * mix(0.86, 0.978, memory) + feed, vec3<f32>(HIST_CAP));
+  if (chain.x > 0.0 && play + hookHit > 0.0) {
+    kept = min(kept + newLight * 0.1 * chain.x * smoothstep(0.0, 0.02, memory), vec3<f32>(HIST_CAP));
+  }
   var stored = vec4<f32>(kept, 1.0);
 
   // ── Light. Shafts, lasers and trails pass behind the cast; the swing
   // itself hangs in front.
   let surface = 0.6 + 0.7 * smoothstep(0.02, 0.5, luma(src.rgb));
   let solid = max(chain.x, bench);
-  let rear = (WARM * shafts * 1.05 + CYAN * laser * 1.5) * gain * surface + kept * mix(0.4, 1.35, memory);
-  let emissive = clamp(rear * behind * (1.0 - 0.8 * solid) + WARM * bulb * power * behind + chainLit * 1.5 + CYAN * beam * bench * gain * 0.35, vec3<f32>(0.0), vec3<f32>(8.0));
+  var rear = (WARM * shafts * 1.05 + CYAN * laser * 1.5) * gain * surface + kept * mix(0.4, 1.35, memory);
+  if (slat.y > 0.0) {
+    // The lamp's patch on the floor, cut by the slats.
+    rear = rear * (1.0 - 0.7 * slat.x) + WARM * 0.2 * gain * exp(-0.35 * ld) * slat.y * (1.0 - min(slat.x / max(play, 1e-3), 1.0));
+  }
+  let emissive = clamp(newLight + rear * behind * (1.0 - 0.8 * solid) + WARM * bulb * power * behind + chainLit * 1.5 + CYAN * beam * bench * gain * 0.35, vec3<f32>(0.0), vec3<f32>(8.0));
   let light = acesFilm(emissive);
   var base = clamp(src.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  if (slat.x > 0.0) {
+    base *= 1.0 - 0.6 * slat.x;
+  }
   base = mix(base, wood, bench);
   base = mix(base, steel, chain.x);
   let lit = base + light * (vec3<f32>(1.0) - base);
@@ -433,6 +577,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     stored = vec4<f32>(ptrUv, hold, 1.0 + seen);
   } else if (coord.y == 0 && coord.x == 1) {
     stored = state1;
+  } else if (coord.y == 0 && coord.x == 2) {
+    stored.a = 1.0 + play;
   }
   textureStore(dataTextureA, coord, stored);
 }
