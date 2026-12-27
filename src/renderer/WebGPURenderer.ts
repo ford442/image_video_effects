@@ -7,6 +7,7 @@
 
 import { Renderer, RendererConfig, ShaderSlotRenderer, GPUTimings, UncappedBenchResult, DeviceLossInfo, type SlotStateSnapshot } from './Renderer';
 import { Ripple, MAX_RIPPLES } from './UniformBuffer';
+import { reportError } from './ErrorHandling';
 import { PHYSICAL_SLOT_LIMIT, checkPhysicalSlotIndex } from './slotOrchestrator';
 import { GeneratorStage, type GeneratorParams, type GeneratorStatus } from './webgpu/generator';
 import { clearRendererDevice, publishRendererDevice, type RendererDeviceThread } from './deviceRegistry';
@@ -64,6 +65,11 @@ import {
   WebGPUMediaInputContext,
   type ScratchCanvas,
 } from './webgpu/WebGPUMediaInput';
+import type { AudioOut, AudioOutConsumer, AudioOutHost, AudioOutStatus } from './webgpu/audioOutPass';
+import type { AudioPipeline } from './webgpu/audioOutPipelines';
+import type { AudioReadback, AudioTransportStatus } from './webgpu/audioReadback';
+import { closeAudioChannelEnd, createAudioChannel, type AudioChannelEnd } from './audioChannel/channel';
+import { canShareMemory } from './worker/inputRing';
 import { getModulationRuntime } from '../modulation/runtime';
 import { AUDIO_FFT_BINS, HISTORY_DEPTH, ShaderSlot, SlotMode, WG_SIZE_X, WG_SIZE_Y, WG_SIZE_1D } from './webgpu/webgpuConstants';
 import type { InternalColorFormat } from '../config/formatPolicy';
@@ -183,6 +189,12 @@ function videoFrameIngestDisabledByUrl(): boolean {
   }
 }
 
+/** Shader audio: what the pass does, and the channel that carries it to the audio thread. */
+export interface AudioOutDiagnostics extends AudioOutStatus {
+  /** Null while no player is attached. */
+  transport: AudioTransportStatus | null;
+}
+
 export interface WebGPURendererOptions {
   /** The thread the renderer runs on; defaults to 'main'. */
   thread?: RendererDeviceThread;
@@ -297,6 +309,29 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
   /** Opt-in @group(1) sim ring — armed only when a group-1 pipeline compiles. */
   readonly simRing = new SimRing();
 
+  /** Shader audio (#1947): loaded with the first consumer, idle until a sound shader is in a slot. */
+  private audioOut: AudioOut | null = null;
+  private audioOutConsumer: AudioOutConsumer | null = null;
+  /** The stream to the audio thread (#1948), and a count that makes a superseded start give up. */
+  private audioReadback: AudioReadback | null = null;
+  private audioOutStarts = 0;
+  private readonly audioOutHost: AudioOutHost = {
+    device: () => (this.initialized ? this.device : null),
+    // An offline job owns the slots; its frames are not live sound.
+    slots: () => (this.offline ? [] : this.slots),
+    pipelineFor: (shaderId) => this.audioPipelineFor(shaderId),
+    group0: () => ({ layout: this.pipeline.bindGroupLayout, key: this.computeBindGroup }),
+    createGroup0: (device, uniformBuf) => createComputeBindGroup(
+      device,
+      this.pipeline.bindGroupLayout,
+      this.resources.getTextureSet(),
+      { ...this.resources.getBufferSet(), uniformBuf },
+      this.resources.getSamplerSet(),
+    ),
+    simRing: () => this.simRing.getBindGroup(),
+    uniforms: () => this.frameRenderer.getUniformData(),
+  };
+
   private frameState?: WebGPUFrameState;
   private warmup: ShaderWarmupQueue | null = null;
   /** Scratch resources for opt-in graph nodes running below full size. */
@@ -383,6 +418,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
         this.timestampRuntime.hasRealGpuTimings = false;
         this.timestampRuntime.readbackPending = false;
         this.gpuChores.detach('device lost');
+        this.audioOut?.release();
         const info: DeviceLossInfo = { kind: 'device-lost', ...details, at: Date.now() };
         this.lastDeviceLoss = info;
         clearRendererDevice('device lost', this);
@@ -837,7 +873,96 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
    */
   startCrossfade(durationMs: number): boolean {
     if (!this.frameState || !this.initialized) return false;
-    return this.frameRenderer.startCrossfade(this.frameState, durationMs);
+    const started = this.frameRenderer.startCrossfade(this.frameState, durationMs);
+    // A cut (false) still de-clicks; only a real dissolve stretches the sound's fade.
+    this.audioOut?.startCrossfade(started ? durationMs : 0);
+    return started;
+  }
+
+  /**
+   * Play sound shaders into `consumer` (null: stop). Nothing is generated without one, so loading
+   * a sound shader never makes noise by itself. The app goes through openAudioOut / startAudioOut.
+   */
+  async setAudioOutConsumer(consumer: AudioOutConsumer | null): Promise<void> {
+    this.audioOutConsumer = consumer;
+    if (!this.audioOut && consumer) {
+      const { AudioOut: Pass } = await import('./webgpu/audioOutPass');
+      // Replaced or stopped while the chunk loaded: the later call decides.
+      if (this.audioOutConsumer !== consumer) return;
+      this.audioOut ??= new Pass(this.audioOutHost);
+    }
+    this.audioOut?.setConsumer(consumer);
+  }
+
+  /** Generate audio blocks now if the lead is short: for a consumer's demand messages. */
+  pumpAudioOut(): void {
+    this.audioOut?.pump();
+  }
+
+  /**
+   * Start streaming shader audio at the player's sample rate and return the player's end of the
+   * channel. Replaces a running stream. A new renderer (device-loss recovery) needs it again;
+   * RendererManager does that.
+   */
+  openAudioOut(sampleRate: number): AudioChannelEnd | null {
+    if (!this.initialized) return null;
+    const { producer, player } = createAudioChannel(canShareMemory());
+    void this.startAudioOut(producer, sampleRate);
+    return player;
+  }
+
+  /** The producer's side of openAudioOut: stream into `end` (the render worker gets it by message). */
+  async startAudioOut(end: AudioChannelEnd, sampleRate: number): Promise<void> {
+    this.closeAudioOut();
+    const start = this.audioOutStarts;
+    try {
+      const [{ AudioReadback: Readback }, { createAudioChannelWriter }] = await Promise.all([
+        import('./webgpu/audioReadback'),
+        import('./audioChannel/transports'),
+      ]);
+      if (start !== this.audioOutStarts) {
+        closeAudioChannelEnd(end);
+        return;
+      }
+      // The player's messages arrive on time in a hidden tab, where the page's timers do not.
+      const writer = createAudioChannelWriter(end, () => this.pumpAudioOut());
+      this.audioReadback = new Readback(sampleRate, writer, this.audioOutHost.device);
+      await this.setAudioOutConsumer(this.audioReadback);
+    } catch (e) {
+      if (start === this.audioOutStarts) this.closeAudioOut();
+      closeAudioChannelEnd(end);
+      reportError({
+        type: 'render-frame',
+        message: `Shader audio could not start: ${e instanceof Error ? e.message : String(e)}`,
+        recoverable: true,
+      });
+    }
+  }
+
+  /** Stop generating shader audio; the player plays out what it already has. */
+  closeAudioOut(): void {
+    this.audioOutStarts++;
+    if (!this.audioReadback) return;
+    this.audioReadback.close();
+    this.audioReadback = null;
+    void this.setAudioOutConsumer(null);
+  }
+
+  /** Voices, lead, stalls, GPU latency and the channel of shader audio; null before it was ever used. */
+  getAudioOutStatus(): AudioOutDiagnostics | null {
+    if (!this.audioOut) return null;
+    return { ...this.audioOut.getStatus(), transport: this.audioReadback?.getStatus() ?? null };
+  }
+
+  /** The slot shader's own audio_main, or the first one in its chain / graph. */
+  private audioPipelineFor(shaderId: string): AudioPipeline | null {
+    const { audio } = this.pipeline.shaderManager;
+    if (audio.empty) return null;
+    for (const id of [shaderId, ...resolveMultipassChain(shaderId), ...getGraphEntryIds(shaderId)]) {
+      const found = audio.get(id);
+      if (found) return found;
+    }
+    return null;
   }
 
   async captureChoresThumbnailPng(outSize: number): Promise<string | null> {
@@ -924,14 +1049,15 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
       this.gpuTimings,
       this.supportsTimestampQuery,
       this.timestampRuntime.hasRealGpuTimings,
-      this.timestampRuntime.passTimings,
+      this.getPassTimings(),
     );
   }
 
   /** Smoothed per-pass GPU ms (empty until timestamps resolve). */
   getPassTimings(): PassTiming[] {
     const timing = this.timestampRuntime;
-    return timing.hasRealGpuTimings ? timing.passTimings.map((p) => ({ ...p })) : [];
+    if (!timing.hasRealGpuTimings) return [];
+    return [...timing.passTimings.map((p) => ({ ...p })), ...(this.audioOut?.getPassTimings() ?? [])];
   }
 
   /** Timestamp source + query usage, for diagnostics. */
@@ -1716,6 +1842,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
   /** Frame-loop hook after queue.submit: release the frame's VideoFrame, serve frame grabs. */
   afterFrameSubmit(): void {
     this.videoIngest.afterSubmit();
+    this.audioOut?.onFrame(this.slots);
     if (this.frameGrabs.length > 0) this.resolveFrameGrabs();
   }
 
@@ -1966,6 +2093,8 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     this.offline = null;
     this.initialized = false;
     this.gpuChores.destroy();
+    this.closeAudioOut();
+    this.audioOut?.release();
     this.simRing.destroy();
     destroyTimestampQueries(this.timestampRuntime);
     this.supportsTimestampQuery = false;

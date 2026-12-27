@@ -4,6 +4,7 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, faceGuardAmount, segmentPhase, segmentDrop.
 //           _gen_pointer.wgsl: genPointerUv, genRippleUv, genFlipY.
 //  Ideas: etched picture disc (record grooves that bend round the cast like contour
@@ -12,8 +13,16 @@
 //         with the record, kept in A); waveform sparks (the FFT stands up as bars either
 //         side of the groove behind the stylus, crimson out, cyan in); needle drop (a
 //         click throws a jagged electric crackle ring); scratch spin (the drop rocks the
-//         disc back and forth while alternate tracks strobe in turn).
+//         disc back and forth while alternate tracks strobe in turn); beam dust (specks
+//         turn with the record and flare only where the laser arm passes); groove wear
+//         (with music, the inner rings go grey and lose their sheen in turning patches);
+//         tonearm scrub (dragging while held turns the light on the disc and leaves a
+//         short jagged crackle in the grooves behind the needle); backspin streaks (on
+//         the drop each track throws a comet whose tail follows the scratch direction).
 //  A packing: raw state. rgb = turning laser light (not tone-mapped), a = groove read heat 0..1.
+//             Texel (0,0) = (last needle point xy, scrub turn, scrub speed) and texel
+//             (1,0) = (music ease 0..1, held ease 0..1, was held, clock); no picture is
+//             read from those two.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -148,16 +157,41 @@ fn vglSobel(scr: vec2<f32>, texel: vec2<f32>, hasSource: bool, t: f32) -> f32 {
   return length(g);
 }
 
+// A's texels (0,0) and (1,0) carry state, so picture reads of them go to the next row.
+fn vglTexel(i: vec2<i32>, dims: vec2<i32>) -> vec2<i32> {
+  let c = clamp(i, vec2<i32>(0), dims - 1);
+  return select(c, vec2<i32>(c.x, 1), c.y == 0 && c.x < 2);
+}
+
+// Seconds since last frame, from the clock kept in state (fract(t) + 1, 0 = never written).
+fn vglStep(clock: f32, t: f32) -> f32 {
+  if (clock < 0.999 || clock > 2.001) {
+    return 0.0;
+  }
+  return min(fract(fract(t) - clock + 2.0), 0.05);
+}
+
+// Loudness eased across frames: wakes in about half a second, settles over a few.
+fn vglPlay(was: f32, bass: f32, mids: f32, treble: f32, dt: f32) -> f32 {
+  let loud = smoothstep(0.04, 0.4, max(bass, max(mids, treble)));
+  let now = clamp(was, 0.0, 1.0);
+  let next = now + (loud - now) * (1.0 - exp(-dt * select(0.7, 4.0, loud > now)));
+  return select(next, 0.0, next < 0.002);
+}
+
+// The head's place in frame. New overlays stay off it even with Face Guard at 0.
+fn vglHeadClear(scr: vec2<f32>, aspect: f32, faceRadius: f32) -> f32 {
+  return faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.34), vec2<f32>(max(0.14, 0.2 * faceRadius) / aspect, max(0.18, 0.24 * faceRadius)), 0.05));
+}
+
 fn vglHistory(pos: vec2<f32>, dims: vec2<i32>) -> vec4<f32> {
   let b = floor(pos);
   let f = pos - b;
   let i = vec2<i32>(b);
-  let hi = dims - 1;
-  let zero = vec2<i32>(0);
-  let c00 = textureLoad(dataTextureC, clamp(i, zero, hi), 0);
-  let c10 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 0), zero, hi), 0);
-  let c01 = textureLoad(dataTextureC, clamp(i + vec2<i32>(0, 1), zero, hi), 0);
-  let c11 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 1), zero, hi), 0);
+  let c00 = textureLoad(dataTextureC, vglTexel(i, dims), 0);
+  let c10 = textureLoad(dataTextureC, vglTexel(i + vec2<i32>(1, 0), dims), 0);
+  let c01 = textureLoad(dataTextureC, vglTexel(i + vec2<i32>(0, 1), dims), 0);
+  let c11 = textureLoad(dataTextureC, vglTexel(i + vec2<i32>(1, 1), dims), 0);
   return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 
@@ -197,6 +231,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let drop = max(segmentDrop(seg, 0.65, SEGMENT_10S, 0.04, 1.7), smoothstep(1.3, 1.9, bass));
   let rock = drop * sin(t * 11.0);
 
+  // Eased state from last frame.
+  let wasA = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let wasB = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+  let dt = vglStep(wasB.w, t);
+  let play = vglPlay(wasB.x, bass, mids, treble, dt);
+  var grip = clamp(wasB.y, 0.0, 1.0);
+  grip += (select(0.0, 1.0, held) - grip) * (1.0 - exp(-dt * 6.0));
+  grip = select(grip, 0.0, grip < 0.002);
+  let scrubTurn = clamp(wasA.z, -3.0, 3.0);
+  let headClear = vglHeadClear(scr, aspect, faceRadius);
+
   let r = length(p);
   let th = atan2(p.y, p.x);
   let radial = p / max(r, 1e-4);
@@ -233,12 +278,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Two light wedges on the grooves. Each groove is cut a little differently, so
   // the wedges break up into threads that turn with the record.
-  let spin = t * 0.9 + rock * 0.55;
+  let spin = t * 0.9 + rock * 0.55 + scrubTurn;
+  let onDisc = vec2<f32>(cos(th - spin), sin(th - spin)) * r;
   let grain = vglNoise(vec2<f32>(cos(th - spin), sin(th - spin)) * 5.0 + vec2<f32>(floor(g) * 7.31 + 40.0, 90.0));
   let wedgeA = pow(abs(cos(th + 0.72 - 0.12 * sin(t * 0.4) - rock * 0.2)), 22.0);
   let wedgeB = pow(abs(cos(th - 0.62 + 0.1 * sin(t * 0.33) - rock * 0.2)), 34.0);
   let sheen = (vec3<f32>(1.0, 0.42, 0.4) * wedgeA + vec3<f32>(0.4, 0.85, 1.0) * wedgeB) * (0.25 + 0.75 * ridge) * (0.35 + 0.9 * grain) + vec3<f32>(0.25, 0.2, 0.24) * gap * 0.5 * (wedgeA + wedgeB);
-  var emissive = sheen * press * (0.75 + 0.3 * mids);
+  // Groove wear: inner grooves run slowest and wear first. Worn patches turn with the
+  // disc, go grey and stop catching the light.
+  let inner = 1.0 - smoothstep(0.2, 0.52, r);
+  let worn = play * disc * (1.0 - figureKey) * inner * smoothstep(0.3, 0.75, vglNoise(onDisc * 9.0 + vec2<f32>(40.0, 70.0)) + 0.4 * inner);
+  body = mix(body, vec3<f32>(vglLuma(body) * 0.9 + 0.045), 0.75 * worn);
+  var emissive = sheen * press * (0.75 + 0.3 * mids) * (1.0 - 0.72 * worn);
 
   // Strobe marks on the platter rim: they stand still until the scratch rocks them.
   let marks = smoothstep(0.35, 0.5, cos(th * 90.0 - rock * 14.0)) * (1.0 - smoothstep(0.008, 0.011, abs(r - VGL_RIM - 0.02)));
@@ -264,6 +315,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tipD = distance(p, tip);
   emissive += (vec3<f32>(1.0, 0.75, 0.8) * exp(-tipD * tipD * 9000.0) * 3.0
             + mix(VGL_CRIMSON, VGL_CYAN, 0.5 + 0.5 * sin(t * 2.3)) * exp(-tipD * 26.0) * 0.6) * power * hot;
+
+  // Beam dust: specks fixed to the record, dark until the arm's light crosses them.
+  let lift = max(play, grip);
+  if (lift > 0.0) {
+    let lane = onDisc * 34.0;
+    let speck = floor(lane) + 60.0;
+    let at = vec2<f32>(vglHash(speck), vglHash(speck + 137.0)) * 0.5 + 0.25;
+    let size = 0.09 + 0.13 * vglHash(speck + 291.0);
+    let mote = (1.0 - smoothstep(size * 0.45, size, distance(fract(lane), at))) * step(0.5, vglHash(speck + 411.0));
+    let beam = exp(-armD * armD * 700.0) + 0.7 * exp(-tipD * 13.0);
+    emissive += mix(vec3<f32>(1.0, 0.86, 0.8), VGL_CRIMSON, 0.25) * mote * beam * lift * 2.2 * power * disc * (1.0 - 0.7 * figureKey);
+  }
 
   // The ring being read, thin and bright.
   let off = r - readR;
@@ -297,7 +360,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Sparks spit off the needle in a fan of grains that change a few times a second.
   let grit = floor((p - tip) * 210.0);
   let spit = step(0.955 - 0.05 * treble, vglHash(grit + vec2<f32>(floor(t * 9.0) % 512.0 * 3.0, 17.0))) * exp(-tipD * 22.0) * (0.25 + 0.9 * treble + drop);
-  let light = clamp(prev.rgb * 0.984 + mix(VGL_CRIMSON, VGL_CYAN, 0.5 + 0.5 * sin(t * 0.9)) * inject * 0.32 + vec3<f32>(1.0, 0.7, 0.55) * spit * 0.35 * power, vec3<f32>(0.0), vec3<f32>(5.0));
+  // Tonearm scrub: the needle's path since last frame rips static out of the grooves it
+  // crossed. The read-out turns and fades it, so the trail stays short.
+  let lastTip = clamp(wasA.xy, -half, half);
+  let gripped = held && wasB.z > 0.5 && dt > 0.0;
+  let moved = distance(tip, lastTip) / max(dt, 0.004);
+  let scrubV = select(0.0, clamp(mix(wasA.w, moved, 0.5), 0.0, 8.0), gripped);
+  let scrub = smoothstep(0.08, 0.7, scrubV);
+  var ripped = 0.0;
+  if (scrub > 0.0) {
+    let path = max(vglCapsule(p, lastTip, tip, 0.0), 0.0);
+    // Scratches belong to the disc, so they build up as jags and not as a blur.
+    let nick = fract((th - spin) / VGL_TAU + 0.004 * vglHash(vec2<f32>(floor(g) + 80.0, 11.0)));
+    ripped = step(0.74, vglHash(vec2<f32>(floor(g) + 80.0, floor(nick * 170.0) + 200.0))) * (0.35 + 0.65 * ridge) * exp(-path * path * 420.0) * scrub;
+  }
+  let sweepRaw = (atan2(tip.y, tip.x) - atan2(lastTip.y, lastTip.x)) / VGL_TAU;
+  let sweep = clamp((sweepRaw - round(sweepRaw)) * VGL_TAU, -0.6, 0.6);
+  let turnNow = clamp((scrubTurn + select(0.0, sweep, gripped)) * exp(-dt * 1.3), -3.0, 3.0);
+  let stateA = vec4<f32>(tip, select(turnNow, 0.0, abs(turnNow) < 0.001), scrubV);
+  let stateB = vec4<f32>(play, grip, select(0.0, 1.0, held), fract(t) + 1.0);
+  emissive += mix(vec3<f32>(1.0), VGL_CYAN, 0.35) * ripped * 2.2 * power * disc * (1.0 - 0.6 * figureKey);
+  let light = clamp(prev.rgb * 0.984 + mix(vec3<f32>(1.0), VGL_CYAN, 0.5) * ripped * 0.8 * power + mix(VGL_CRIMSON, VGL_CYAN, 0.5 + 0.5 * sin(t * 0.9)) * inject * 0.32 + vec3<f32>(1.0, 0.7, 0.55) * spit * 0.35 * power, vec3<f32>(0.0), vec3<f32>(5.0));
   let heat = clamp(max(prev.a * 0.988, inject), 0.0, 1.0);
   emissive += light * (0.25 + 1.15 * ridge) * disc * (1.0 - 0.6 * figureKey) + vec3<f32>(1.0, 0.5, 0.4) * heat * heat * ridge * 0.25 * disc * (1.0 - figureKey);
   emissive += vec3<f32>(1.0, 0.8, 0.7) * spit * 1.4 * power;
@@ -335,6 +418,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     emissive += mix(VGL_CRIMSON, VGL_CYAN, odd) * lit * spokes * (0.2 + 0.8 * ridge) * (1.0 - gap) * drop * 0.6 * power * disc * (1.0 - 0.85 * figureKey);
   }
 
+  // ── Backspin streaks: one comet per track. The tail trails the scratch, so it swaps
+  // sides as the disc changes direction.
+  if (drop > 0.01) {
+    let head = vglHash(vec2<f32>(track + 5.0, 23.0)) * VGL_TAU + spin * 0.5 + rock * 1.4;
+    let lag = fract((head - th) / VGL_TAU);
+    let tailA = exp(-lag * 8.0) * smoothstep(0.0, 0.006, lag);
+    let tailB = exp(-(1.0 - lag) * 8.0) * smoothstep(0.0, 0.006, 1.0 - lag);
+    let streak = mix(tailB, tailA, smoothstep(-0.5, 0.5, cos(t * 11.0)));
+    let lane = 1.0 - smoothstep(0.12, 0.4, abs(fract(trackPos + 0.5) - 0.5));
+    let odd = abs(track - 2.0 * floor(track * 0.5));
+    emissive += (mix(VGL_CYAN, VGL_CRIMSON, odd) * streak * 1.5 + vec3<f32>(1.0, 0.9, 0.85) * pow(streak, 6.0) * 1.4)
+              * lane * (0.3 + 0.7 * ridge) * drop * power * disc * (1.0 - 0.92 * figureKey) * headClear;
+  }
+
   emissive = clamp(emissive, vec3<f32>(0.0), vec3<f32>(6.0));
   let glowOut = vglAces(emissive);
   let base = clamp(body, vec3<f32>(0.0), vec3<f32>(1.0));
@@ -347,5 +444,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ground = select(0.25 + 0.45 * figureKey, depthIn, hasSource);
   textureStore(writeTexture, coord, vec4<f32>(outRgb, clamp(under + (1.0 - under) * solid, 0.0, 1.0)));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(ground + 0.03 * (ridge - 0.5) * press * guard, 0.0, 1.0), 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(light, heat));
+  var keepA = vec4<f32>(light, heat);
+  if (coord.y == 0 && coord.x < 2) {
+    keepA = select(stateB, stateA, coord.x == 0);
+  }
+  textureStore(dataTextureA, coord, keepA);
 }

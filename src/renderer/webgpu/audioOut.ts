@@ -7,7 +7,7 @@
  * asks for it, and its limits are checked against device.limits when the first audio pipeline is
  * built, never added to the catalog-wide requiredLimits.
  *
- * This is the contract half (#1946); the block scheduler that dispatches it is #1947.
+ * The pass itself is audioOutPass.ts (#1947), a chunk of its own that loads with the first consumer.
  */
 
 import bindGroup2Contract from '../../contracts/bind_group2.json';

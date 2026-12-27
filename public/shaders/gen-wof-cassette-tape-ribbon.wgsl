@@ -4,6 +4,7 @@
 //  Features: hybrid, audio-reactive, mouse-driven, click-reactive, temporal, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-26
+//  Upgraded: 2026-12-26
 //  Helpers: _wof.wgsl (docs/WOF_HELPERS.md): FaceGuard, faceGuardAmount, segmentPhase, segmentDrop.
 //           _gen_pointer.wgsl: genPointerUv, genRippleUv, genFlipY.
 //  Ideas: unspooled tape (looping ribbons with an oxide-brown face and a glossy black
@@ -12,8 +13,15 @@
 //         snare flutter (a fast ripple runs along every ribbon); behind the cast (every
 //         second ribbon passes behind the figure); snag (the pointer hooks the nearest
 //         ribbon, holding it whips); fresh coil (a click snaps a new ribbon out both
-//         ways from that spot); spool tangle (the drop bursts two reels of tape open).
+//         ways from that spot); spool tangle (the drop bursts two reels of tape open);
+//         oxide sheen (with music, a rust-gold band slides along the brown face and
+//         follows each twist); snare wrinkles (treble crimps the tape: fine creases run
+//         along it and pinch its width); recoil (a held loop springs back past where it
+//         was let go and rings down); spool snarl (on the drop, crossing loops of tape
+//         spill out of each reel, behind the cast and off the head).
 //  A packing: raw state. rgb = drifting gel light (not tone-mapped), a = tape shadow 0..1.
+//             Texel (0,0) = (release point xy, recoil, recoil speed) and texel (1,0) =
+//             (music ease 0..1, 0, 0, clock); no picture is read from those two.
 // ═══════════════════════════════════════════════════════════════════
 //
 //  Sliders:
@@ -40,6 +48,14 @@ struct CtrStrand {
   reach: f32,      // drawn for |s| < reach
   width: f32,      // half width of the flat tape
   snag: f32,       // 0..1 pull toward the pointer
+  recoil: f32,     // ringing pull toward (+) or away from (-) the release point
+};
+
+// What the music and the hand are doing to every ribbon this frame.
+struct CtrFeel {
+  hook: vec2<f32>, // where a held loop was let go
+  play: f32,       // music ease 0..1
+  crimp: f32,      // snare wrinkle strength 0..1
 };
 
 struct CtrInk {
@@ -144,7 +160,7 @@ fn ctrLoopPhase(s: f32, seed: f32, t: f32) -> f32 {
 }
 
 // A point on a ribbon: a looping trochoid that wanders, flutters and can be snagged.
-fn ctrPoint(k: CtrStrand, s: f32, t: f32, flutter: f32, ptr: vec2<f32>) -> vec2<f32> {
+fn ctrPoint(k: CtrStrand, s: f32, t: f32, flutter: f32, ptr: vec2<f32>, hook: vec2<f32>) -> vec2<f32> {
   let th = ctrLoopPhase(s, k.seed, t);
   let env = 0.78 + 0.22 * sin(s * 2.9 + k.seed * 5.0);
   let wander = 0.043 * sin(s * 2.1 + t * 0.21 + k.seed * 3.0) + 0.025 * sin(s * 4.7 - t * 0.17 + k.seed);
@@ -154,12 +170,17 @@ fn ctrPoint(k: CtrStrand, s: f32, t: f32, flutter: f32, ptr: vec2<f32>) -> vec2<
   var c = k.origin + dir * along + vec2<f32>(-dir.y, dir.x) * across;
   let d = ptr - c;
   c += d * k.snag * exp(-dot(d, d) * 22.0);
+  // Recoil: the loop that was let go swings about its release point.
+  if (k.recoil != 0.0) {
+    let b = hook - c;
+    c += b * k.recoil * exp(-dot(b, b) * 22.0);
+  }
   return c;
 }
 
 // Paint one ribbon over what is already there. Only the stretch of tape that can
 // reach this pixel is walked, on a fixed grid along s so the segments never crawl.
-fn ctrRibbon(inkIn: CtrInk, k: CtrStrand, p: vec2<f32>, ptr: vec2<f32>, t: f32, flutter: f32, gloss: f32, px: f32) -> CtrInk {
+fn ctrRibbon(inkIn: CtrInk, k: CtrStrand, p: vec2<f32>, ptr: vec2<f32>, t: f32, flutter: f32, gloss: f32, px: f32, feel: CtrFeel) -> CtrInk {
   var ink = inkIn;
   if (k.width < 0.0004 || k.reach <= 0.0) {
     return ink;
@@ -169,16 +190,19 @@ fn ctrRibbon(inkIn: CtrInk, k: CtrStrand, p: vec2<f32>, ptr: vec2<f32>, t: f32, 
   let x = dot(q, dir);
   let y = dot(q, vec2<f32>(-dir.y, dir.x));
   let near = 1.0 - smoothstep(0.3, 0.42, distance(p, ptr));
-  let slack = k.width + px + 0.1 * k.snag * near;
+  var slack = k.width + px + 0.1 * k.snag * near;
+  if (k.recoil != 0.0) {
+    slack += 0.1 * abs(k.recoil) * (1.0 - smoothstep(0.3, 0.42, distance(p, feel.hook)));
+  }
   if (abs(y) > k.loopY + 0.07 + flutter + slack || abs(x) > k.reach + k.loopX + slack) {
     return ink;
   }
   let first = i32(floor((x - k.loopX - slack) / CTR_STEP));
-  let count = min(i32(ceil(2.0 * (k.loopX + slack) / CTR_STEP)) + 1, 44);
-  var a = ctrPoint(k, f32(first) * CTR_STEP, t, flutter, ptr);
+  let count = min(i32(ceil(2.0 * (k.loopX + slack) / CTR_STEP)) + 1, 52);
+  var a = ctrPoint(k, f32(first) * CTR_STEP, t, flutter, ptr, feel.hook);
   for (var i = 0; i < count; i++) {
     let s0 = f32(first + i) * CTR_STEP;
-    let b = ctrPoint(k, s0 + CTR_STEP, t, flutter, ptr);
+    let b = ctrPoint(k, s0 + CTR_STEP, t, flutter, ptr, feel.hook);
     let ab = b - a;
     let len2 = max(dot(ab, ab), 1e-9);
     let h = clamp(dot(p - a, ab) / len2, 0.0, 1.0);
@@ -189,20 +213,36 @@ fn ctrRibbon(inkIn: CtrInk, k: CtrStrand, p: vec2<f32>, ptr: vec2<f32>, t: f32, 
       let tan = ab / sqrt(len2);
       let twist = 0.5 * ctrLoopPhase(s, k.seed, t) + 2.2 * s + 0.4 * sin(t * 0.7 + k.seed);
       let face = cos(twist);
-      let hw = k.width * (0.28 + 0.72 * abs(face));
+      // Snare wrinkles come in packets that run along the tape and pinch its width.
+      var packet = 0.0;
+      var hw = k.width * (0.28 + 0.72 * abs(face));
+      if (feel.crimp > 0.0) {
+        packet = pow(0.5 + 0.5 * sin(s * 9.0 - t * 5.0 + k.seed * 2.0), 2.0) * feel.crimp;
+        hw *= 1.0 - 0.3 * packet * (0.5 + 0.5 * sin(s * 190.0 - t * 14.0));
+      }
       let v = clamp(dot(off, vec2<f32>(-tan.y, tan.x)) / hw, -1.0, 1.0);
       let cover = (1.0 - smoothstep(hw - px, hw + px * 0.5, dist)) * smoothstep(k.reach, k.reach - 0.05, abs(s));
       if (cover > 0.0) {
         // Brown oxide on one side, slick black backing on the other.
         let oxide = smoothstep(-0.15, 0.15, face);
-        let bend = twist + 0.75 * v + 1.3 * tan.x;
+        var crease = 0.0;
+        if (packet > 0.0) {
+          crease = sin(s * 190.0 + 2.6 * v - t * 14.0) * packet;
+        }
+        let bend = twist + 0.75 * v + 1.3 * tan.x + 0.95 * crease;
         let diffuse = 0.35 + 0.65 * abs(cos(bend - 0.4));
-        let body = mix(vec3<f32>(0.012, 0.012, 0.016), vec3<f32>(0.17, 0.082, 0.04), oxide) * diffuse
-                 + vec3<f32>(0.10, 0.08, 0.07) * smoothstep(0.72, 0.95, abs(v)) * diffuse;
+        let body = (mix(vec3<f32>(0.012, 0.012, 0.016), vec3<f32>(0.17, 0.082, 0.04), oxide) * diffuse
+                 + vec3<f32>(0.10, 0.08, 0.07) * smoothstep(0.72, 0.95, abs(v)) * diffuse) * (1.0 - 0.6 * max(-crease, 0.0));
         let tight = mix(26.0, 12.0, oxide);
         let hotA = pow(max(cos(bend - 0.7), 0.0), tight);
         let hotC = pow(max(cos(bend - 0.7 - 2.5), 0.0), tight);
-        let light = (CTR_AMBER * hotA * 2.4 + CTR_CYAN * hotC * 2.0) * gloss * mix(1.0, 0.55, oxide);
+        // Oxide sheen: a rust-gold band on the brown face, sliding with the twist.
+        var rust = vec3<f32>(0.0);
+        if (feel.play > 0.0) {
+          let slide = pow(0.5 + 0.5 * cos(2.0 * twist + 11.0 * s - t * 1.9 + 0.5 * v), 5.0);
+          rust = mix(vec3<f32>(0.85, 0.2, 0.05), vec3<f32>(1.0, 0.6, 0.24), slide) * slide * oxide * (1.0 - 0.5 * v * v) * feel.play * 0.8;
+        }
+        let light = (CTR_AMBER * hotA * 2.4 + CTR_CYAN * hotC * 2.0) * gloss * mix(1.0, 0.55, oxide) + rust * gloss;
         ink.body = mix(ink.body, body, cover);
         ink.light = mix(ink.light, light, cover);
         ink.cover = ink.cover + (1.0 - ink.cover) * cover;
@@ -239,20 +279,82 @@ fn ctrReel(inkIn: CtrInk, p: vec2<f32>, centre: vec2<f32>, reach: f32, spin: f32
   return ink;
 }
 
+// Spool snarl: three closed loops of tape, each with its own number of lobes, spilling
+// out of a reel and crossing one another. `clear` keeps them off the head.
+fn ctrSnarl(inkIn: CtrInk, p: vec2<f32>, centre: vec2<f32>, reach: f32, spin: f32, seed: f32, gloss: f32, px: f32, clear: f32) -> CtrInk {
+  var ink = inkIn;
+  let q = p - centre;
+  let r0 = length(q);
+  if (reach < 0.04 || r0 > reach * 1.2 + 0.03 || clear <= 0.0) {
+    return ink;
+  }
+  let th = atan2(q.y, q.x);
+  let sag = 0.05 * (ctrNoise(q * 6.0 + vec2<f32>(seed + 20.0, 40.0)) - 0.5);
+  for (var i = 0; i < 3; i++) {
+    let n = f32(i) + 3.0;
+    let turn = spin * (0.5 + 0.25 * f32(i)) * select(1.0, -1.0, i == 1) + seed * n;
+    // Whole lobes only, so the loop closes across the atan2 cut.
+    let loopR = reach * (0.68 + 0.36 * cos(n * th + turn));
+    let slope = -reach * 0.36 * n * sin(n * th + turn) / max(r0, 0.05);
+    let off = (r0 + sag - loopR) / sqrt(1.0 + slope * slope);
+    let twist = th * (n - 1.0) + turn * 1.7;
+    let face = cos(twist);
+    let hw = 0.0115 * (0.3 + 0.7 * abs(face));
+    let v = clamp(off / hw, -1.0, 1.0);
+    let cover = (1.0 - smoothstep(hw - px, hw + px * 0.5, abs(off))) * smoothstep(0.03, 0.06, r0) * clear;
+    if (cover <= 0.0) {
+      continue;
+    }
+    // A dark lip under each strand lifts it off the winding below.
+    let oxide = smoothstep(-0.15, 0.15, face);
+    let bend = twist + 0.8 * v;
+    let light = (CTR_AMBER * pow(max(cos(bend - 0.7), 0.0), 14.0) * 2.4 + CTR_CYAN * pow(max(cos(bend + 1.9), 0.0), 14.0) * 2.0) * gloss;
+    ink.body = mix(ink.body, mix(vec3<f32>(0.012, 0.012, 0.016), vec3<f32>(0.2, 0.09, 0.04), oxide) * (0.4 + 0.6 * abs(cos(bend))), cover);
+    ink.light = mix(ink.light, light, cover);
+    ink.cover = ink.cover + (1.0 - ink.cover) * cover;
+  }
+  return ink;
+}
+
 fn ctrPotential(p: vec2<f32>, t: f32) -> f32 {
   return ctrNoise(p * 2.6 + vec2<f32>(20.0 + t * 0.07, 31.0)) + 0.45 * ctrNoise(p * 6.1 + vec2<f32>(50.0, 17.0 - t * 0.09));
+}
+
+// A's texels (0,0) and (1,0) carry state, so picture reads of them go to the next row.
+fn ctrTexel(i: vec2<i32>, dims: vec2<i32>) -> vec2<i32> {
+  let c = clamp(i, vec2<i32>(0), dims - 1);
+  return select(c, vec2<i32>(c.x, 1), c.y == 0 && c.x < 2);
+}
+
+// Seconds since last frame, from the clock kept in state (fract(t) + 1, 0 = never written).
+fn ctrStep(clock: f32, t: f32) -> f32 {
+  if (clock < 0.999 || clock > 2.001) {
+    return 0.0;
+  }
+  return min(fract(fract(t) - clock + 2.0), 0.05);
+}
+
+// Loudness eased across frames: wakes in about half a second, settles over a few.
+fn ctrPlay(was: f32, bass: f32, mids: f32, treble: f32, dt: f32) -> f32 {
+  let loud = smoothstep(0.04, 0.4, max(bass, max(mids, treble)));
+  let now = clamp(was, 0.0, 1.0);
+  let next = now + (loud - now) * (1.0 - exp(-dt * select(0.7, 4.0, loud > now)));
+  return select(next, 0.0, next < 0.002);
+}
+
+// The head's place in frame. New overlays stay off it even with Face Guard at 0.
+fn ctrHeadClear(scr: vec2<f32>, aspect: f32, faceRadius: f32) -> f32 {
+  return faceGuardMask(scr, FaceGuard(vec2<f32>(0.5, 0.34), vec2<f32>(max(0.14, 0.2 * faceRadius) / aspect, max(0.18, 0.24 * faceRadius)), 0.05));
 }
 
 fn ctrHistory(pos: vec2<f32>, dims: vec2<i32>) -> vec4<f32> {
   let b = floor(pos);
   let f = pos - b;
   let i = vec2<i32>(b);
-  let hi = dims - 1;
-  let zero = vec2<i32>(0);
-  let c00 = textureLoad(dataTextureC, clamp(i, zero, hi), 0);
-  let c10 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 0), zero, hi), 0);
-  let c01 = textureLoad(dataTextureC, clamp(i + vec2<i32>(0, 1), zero, hi), 0);
-  let c11 = textureLoad(dataTextureC, clamp(i + vec2<i32>(1, 1), zero, hi), 0);
+  let c00 = textureLoad(dataTextureC, ctrTexel(i, dims), 0);
+  let c10 = textureLoad(dataTextureC, ctrTexel(i + vec2<i32>(1, 0), dims), 0);
+  let c01 = textureLoad(dataTextureC, ctrTexel(i + vec2<i32>(0, 1), dims), 0);
+  let c11 = textureLoad(dataTextureC, ctrTexel(i + vec2<i32>(1, 1), dims), 0);
   return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 
@@ -294,6 +396,31 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let seg = segmentPhase(t, SEGMENT_10S, 0.0);
   let drop = max(segmentDrop(seg, 0.7, SEGMENT_10S, 0.08, 1.8), smoothstep(1.3, 1.9, bass));
 
+  // Eased state from last frame.
+  let wasA = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let wasB = textureLoad(dataTextureC, vec2<i32>(1, 0), 0);
+  let dt = ctrStep(wasB.w, t);
+  let play = ctrPlay(wasB.x, bass, mids, treble, dt);
+  // Recoil spring: pulled taut while held, let go to ring down about zero.
+  var hook = clamp(wasA.xy, -half, half);
+  var recoil = clamp(wasA.z, -1.5, 1.5);
+  var recoilV = clamp(wasA.w, -30.0, 30.0);
+  if (held) {
+    hook = ptr;
+    recoil += (1.0 - recoil) * (1.0 - exp(-dt * 12.0));
+    recoilV = 0.0;
+  } else {
+    recoilV += (-225.0 * recoil - 4.2 * recoilV) * dt;
+    recoil += recoilV * dt;
+    if (abs(recoil) + abs(recoilV) * 0.07 < 0.004) {
+      recoil = 0.0;
+      recoilV = 0.0;
+    }
+  }
+  let stateA = vec4<f32>(hook, recoil, recoilV);
+  let stateB = vec4<f32>(play, 0.0, 0.0, fract(t) + 1.0);
+  let feel = CtrFeel(hook, play, snare);
+
   var src = vec4<f32>(ctrStage(p, t), 0.0);
   if (hasSource) {
     src = textureSampleLevel(readTexture, u_sampler, scr, 0.0);
@@ -306,6 +433,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let alive = 1.2 + 4.8 * amount;
   var strands: array<CtrStrand, 6>;
   var nearest = 9.0;
+  var nearestHook = 9.0;
   for (var i = 0; i < 6; i++) {
     let fi = f32(i);
     let side = select(-1.0, 1.0, (i & 1) == 1);
@@ -320,9 +448,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       org = vec2<f32>(0.12 * side, 0.08);
     }
     let on = smoothstep(0.25, 1.0, alive - fi);
-    strands[i] = CtrStrand(org, ang, fi * 1.7 + 0.4, 0.095 * loops, 0.08 * loops, 4.0, 0.0125 * on, 0.0);
+    strands[i] = CtrStrand(org, ang, fi * 1.7 + 0.4, 0.095 * loops, 0.08 * loops, 4.0, 0.0125 * on, 0.0, 0.0);
     let away = abs(dot(ptr - org, vec2<f32>(-sin(ang), cos(ang)))) + 4.0 * (1.0 - on);
     nearest = min(nearest, away);
+    nearestHook = min(nearestHook, abs(dot(hook - org, vec2<f32>(-sin(ang), cos(ang)))) + 4.0 * (1.0 - on));
   }
   // Snag: the ribbon whose line passes closest to the pointer is hooked. A held
   // pointer hooks harder and whips the loop back and forth.
@@ -331,6 +460,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let k = strands[i];
     let away = abs(dot(ptr - k.origin, vec2<f32>(-sin(k.angle), cos(k.angle)))) + select(0.0, 4.0, k.width < 0.001);
     strands[i].snag = whip * exp(-(away - nearest) * 22.0) * (1.0 - smoothstep(0.35, 0.6, away));
+    // The ribbon that was let go throws hardest on the swing away from the hook.
+    if (!held && recoil != 0.0) {
+      let gone = abs(dot(hook - k.origin, vec2<f32>(-sin(k.angle), cos(k.angle)))) + select(0.0, 4.0, k.width < 0.001);
+      strands[i].recoil = select(1.3, 0.75, recoil > 0.0) * recoil * exp(-(gone - nearestHook) * 22.0) * (1.0 - smoothstep(0.35, 0.6, gone));
+    }
   }
 
   var back = CtrInk(vec3<f32>(0.0), 0.0, vec3<f32>(0.0));
@@ -342,12 +476,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let reach = 0.44 * sqrt(clamp(drop, 0.0, 1.0));
     back = ctrReel(back, p, -reelC, reach, t * 1.1, 3.0, gloss, px);
     back = ctrReel(back, p, reelC, reach, -t * 0.9, 8.0, gloss, px);
+    let clear = ctrHeadClear(scr, aspect, faceRadius) * smoothstep(0.02, 0.15, drop);
+    back = ctrSnarl(back, p, -reelC, reach, t * 1.1, 3.0, gloss, px, clear);
+    back = ctrSnarl(back, p, reelC, reach, -t * 0.9, 8.0, gloss, px, clear);
   }
   for (var i = 0; i < 6; i++) {
     if ((i & 1) == 0) {
-      back = ctrRibbon(back, strands[i], p, ptr, t, flutter, gloss, px);
+      back = ctrRibbon(back, strands[i], p, ptr, t, flutter, gloss, px, feel);
     } else {
-      front = ctrRibbon(front, strands[i], p, ptr, t, flutter, gloss, px);
+      front = ctrRibbon(front, strands[i], p, ptr, t, flutter, gloss, px, feel);
     }
   }
 
@@ -366,8 +503,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let spring = 1.0 + 0.9 * exp(-age * 3.2) * cos(age * 15.0);
     let ang = (ctrHash(vec2<f32>(start, 4.0)) - 0.5) * 1.6;
     let thin = 0.016 * (1.0 - smoothstep(1.7, 2.6, age));
-    let coil = CtrStrand(at, ang, 11.0 + 5.0 * ctrHash(vec2<f32>(start, 7.0)), 0.09 * spring, 0.1 * spring, age * 3.4, thin, 0.0);
-    front = ctrRibbon(front, coil, p, ptr, t, flutter + 0.012 * exp(-age * 3.0), gloss * 1.25, px);
+    let coil = CtrStrand(at, ang, 11.0 + 5.0 * ctrHash(vec2<f32>(start, 7.0)), 0.09 * spring, 0.1 * spring, age * 3.4, thin, 0.0, 0.0);
+    front = ctrRibbon(front, coil, p, ptr, t, flutter + 0.012 * exp(-age * 3.0), gloss * 1.25, px, feel);
     let r = distance(p, at);
     snap += mix(CTR_AMBER, vec3<f32>(1.0), 0.4) * exp(-r * r * 260.0) * exp(-age * 7.0) * 2.0;
   }
@@ -425,5 +562,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let ground = select(0.2 + 0.35 * figureKey, depthIn, hasSource);
   textureStore(writeTexture, coord, vec4<f32>(outRgb, clamp(under + (1.0 - under) * solid, 0.0, 1.0)));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(mix(ground, 0.85, front.cover * guard), 0.0, 1.0), 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, coord, vec4<f32>(trail, shade));
+  var keepA = vec4<f32>(trail, shade);
+  if (coord.y == 0 && coord.x < 2) {
+    keepA = select(stateB, stateA, coord.x == 0);
+  }
+  textureStore(dataTextureA, coord, keepA);
 }

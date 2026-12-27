@@ -136,7 +136,7 @@ Example: `anisotropic-kuwahara`'s `tensor` node (structure-tensor field, `minSca
 
 ## Encoder boundaries
 
-All graph nodes run inside the frame's single `GPUCommandEncoder` (one `queue.submit` per frame, #1314). They are compiled into the frame plan next to linear slots and bind the renderer's cached compute bind group, so no group is created per dispatch. Each expanded dispatch opens one `beginComputePass` / `endComputePass` pair. The frame blit and end-of-frame `dataA`/`dataB` → `dataC` feedback copies run outside the graph, unchanged from Tier B.
+All graph nodes run inside the frame's single `GPUCommandEncoder` (one `queue.submit` per frame, #1314; shader-audio blocks are the only separate submits, see [`BINDING_CONTRACT.md`](BINDING_CONTRACT.md#how-blocks-are-scheduled-1947)). They are compiled into the frame plan next to linear slots and bind the renderer's cached compute bind group, so no group is created per dispatch. Each expanded dispatch opens one `beginComputePass` / `endComputePass` pair. The frame blit and end-of-frame `dataA`/`dataB` → `dataC` feedback copies run outside the graph, unchanged from Tier B.
 
 ## Registry build
 
