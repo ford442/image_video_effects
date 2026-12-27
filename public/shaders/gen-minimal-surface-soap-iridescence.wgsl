@@ -3,13 +3,14 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-12-14
+//  Upgraded: 2026-10-17, 2026-12-14, 2026-12-27
 //  Fixed: 2026-12-14 (wires frame the film; drainage, pointer and clicks in storage orientation)
-//  Ideas: Gravity drainage with Marangoni marginal-regeneration plumes and Newton black film; Culick rupture holes with Rayleigh-Plateau rim beading on click; Bonnet-rotated asymptotic geodesic surfactant web; multi-bounce Airy finesse interference & projected fold caustics; boundary wires; Gibbs meniscus
+//  Ideas: Gravity drainage with Marangoni marginal-regeneration plumes and Newton black film; Culick rupture holes with Rayleigh-Plateau rim beading on click; Bonnet-rotated asymptotic geodesic surfactant web; multi-bounce Airy finesse interference & projected fold caustics; boundary wires; Gibbs meniscus; pinch-off drops from hole rims and the lower wire; stirred interference swirl under the held pointer; Plateau borders
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: x=Bonnet Rotation, y=Surface Tension, z=Y Rotation, w=Caustic Glow
 
 const PI: f32 = 3.14159265359;
@@ -149,6 +150,47 @@ fn rotateY(p: vec3<f32>, cy: f32, sy: f32) -> vec3<f32> {
     return vec3<f32>(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
 }
 
+// Interference orders as absorbed colour: which part of white survives at a
+// given path length, for red, green and blue.
+fn orderTint(path: f32) -> vec3<f32> {
+    return 0.5 + 0.5 * cos(TAU * path * vec3<f32>(1.0, 1.2, 1.42));
+}
+
+// ── Idea: pinch-off drops ──
+// q = position relative to the anchor (x right, y down), in units of the frame
+// height; age in seconds; R = drop radius. The bead swells on the rim, draws a
+// neck out, pinches off and falls with one satellite.
+// Returns x = cover, y = distance from the centre over the radius (0..1),
+// z = highlight.
+fn lensDrop(d: vec2<f32>, R: f32) -> vec3<f32> {
+    let e = length(d) / max(R, 1e-4);
+    let s = (d + vec2<f32>(0.34, 0.38) * R) / max(R * 0.27, 1e-4);
+    return vec3<f32>(1.0 - smoothstep(0.86, 1.04, e), min(e, 1.0), exp(-dot(s, s)));
+}
+
+fn overDrop(a: vec3<f32>, b: vec3<f32>) -> vec3<f32> {
+    return select(a, b, b.x > a.x);
+}
+
+fn pinchDrop(q: vec2<f32>, age: f32, R: f32) -> vec3<f32> {
+    let swell = smoothstep(0.0, 0.7, age);
+    let pull = clamp((age - 0.6) / 0.6, 0.0, 1.0);          // the neck draws out
+    let free = max(age - 1.2, 0.0);                         // seconds since the pinch
+    let r = R * swell;
+    let hang = r * 0.7 + pull * pull * R * 2.6;
+    let y = hang + free * free * 0.75 + free * 0.06;
+    let wobble = 1.0 + 0.16 * sin(free * 21.0) * exp(-free * 3.0) * step(0.0001, free);
+    var o = lensDrop((q - vec2<f32>(0.0, y)) * vec2<f32>(wobble, 1.0 / wobble), r);
+    // Neck: thinnest in the middle, gone at the pinch; its remnant is the satellite.
+    let along = clamp(q.y / max(hang, 1e-4), 0.0, 1.0);
+    let waist = R * mix(0.6, 0.55 * abs(2.0 * along - 1.0) + 0.03, smoothstep(0.0, 1.0, pull));
+    let inNeck = step(0.0, q.y) * step(q.y, hang) * step(free, 0.0) * step(0.02, pull);
+    o = overDrop(o, vec3<f32>((1.0 - smoothstep(0.75, 1.0, abs(q.x) / max(waist, 1e-4))) * inNeck, 0.75, 0.0));
+    let late = max(free - 0.07, 0.0);
+    let sat = lensDrop(q - vec2<f32>(0.0, R * 1.5 + late * late * 0.6), R * 0.42);
+    return overDrop(o, sat * step(0.0001, free));
+}
+
 // ── Entry ─────────────────────────────────────────────────────────
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
@@ -160,7 +202,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let time = u.config.x;
     // Pointer and ripples arrive with y = 0 at the top; storage row 0 is the
     // bottom of the screen, so flip y into storage orientation.
-    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let mouse = genPointerUv();
     // Screen-down coordinate: 0 at the top edge, 1 at the bottom.
     let downY = 1.0 - uv01.y;
     let mousePressed = u.zoom_config.w > 0.5;
@@ -317,6 +359,43 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     color += vec3<f32>(spec);
     color += sss;
     color += causticColor;
+
+    // ── Idea: stirred swirl ──
+    // The held pointer winds the film: the thickness round it is read back along a
+    // spiral, and the interference orders show as two slow coloured arms.
+    if (mousePressed) {
+        let sd = (uv01 - mouse) * vec2<f32>(aspect, 1.0);
+        let sr = length(sd);
+        let turn = 3.6 * exp(-sr * 7.0);
+        let ct = cos(turn);
+        let st2 = sin(turn);
+        let wound = vec2<f32>(sd.x * ct - sd.y * st2, sd.x * st2 + sd.y * ct);
+        let streaks = fbm((mouse + wound) * vec2<f32>(9.0, 9.0), 3);
+        let arms = 0.5 + 0.5 * sin(2.0 * atan2(sd.y, sd.x) + 5.5 * log(sr + 0.03) + time * 1.1);
+        let path = 0.55 + filmThick * 0.8 + arms * 0.75 + streaks * 0.9;
+        let amount = exp(-sr * sr * 26.0) * smoothstep(0.0, 0.03, sr);
+        let wet = orderTint(path) * 0.85 + vec3<f32>(0.12);
+        color = mix(color, wet, clamp(amount * 0.85, 0.0, 0.85));
+    }
+
+    // ── Idea: Plateau borders ──
+    // The film meets each wire through a fat liquid channel. Its curved sides bend
+    // the light away (grey), its middle passes it straight (a bright line), and
+    // where it thins into the film the orders crowd into tight fringes.
+    if (mids > 0.0) {
+        let gate = smoothstep(0.0, 0.55, mids);
+        let feed = valueNoise(vec2<f32>(uv01.x * aspect * 3.2 + time * 0.12, sign(vParam) * 7.0 + time * 0.05));
+        let width = 0.2 + 0.34 * feed;
+        let b = 1.0 - toWire / width;                          // 0 at the film side, 1 at the wire
+        let inBorder = smoothstep(0.02, 0.13, toWire) * smoothstep(0.0, 0.12, b);
+        let mid = (b - 0.66) / 0.075;
+        let core = exp(-mid * mid);
+        let side = smoothstep(0.28, 0.52, b) * (1.0 - core);
+        let fringe = (1.0 - smoothstep(0.3, 0.46, b));
+        let channel = mix(vec3<f32>(0.62, 0.68, 0.76), vec3<f32>(0.13, 0.18, 0.26), side) + vec3<f32>(core * 0.9);
+        let bands = orderTint(0.35 + b * b * 13.0) * 0.75 + vec3<f32>(0.2);
+        color = mix(color, mix(channel, bands, fringe), inBorder * gate * mix(0.95, 0.7, fringe));
+    }
     // Boundary wires — the two rings a catenoid hangs from, plus the milky border beside them.
     let wire = exp(-toWire * toWire * 240.0);
     color += vec3<f32>(0.72, 0.76, 0.82) * wire * (0.9 + p4 * 0.35);
@@ -336,7 +415,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let rp = u.ripples[i];
         let age = time - rp.z;
         if (age > 0.0 && age < 3.5) {
-            let dv = (uv01 - vec2<f32>(rp.x, 1.0 - rp.y)) * vec2<f32>(aspect, 1.0);
+            let dv = (uv01 - genRippleUv(i)) * vec2<f32>(aspect, 1.0);
             let d = length(dv);
             let culick = 0.045 * sqrt((0.5 + tension) / max(filmThick, 0.04));
             let radius = age * culick * (1.0 + bass * 0.3);
@@ -352,6 +431,34 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
     }
     rimGlow = min(rimGlow, 2.0);
+
+    // Idea: pinch-off drops — one from the lowest point of each hole's rim, and
+    // with bass small ones along the lower wire.
+    var drop = vec3<f32>(0.0);
+    for (var i = 0u; i < rippleCount; i = i + 1u) {
+        let age = time - u.ripples[i].z - 0.35;
+        if (age > 0.0 && age < 2.4) {
+            // Rim radius of the hole above, from the drained film's usual thickness
+            // at the click's height. It stops with the pinch: the drop is free then.
+            let thickAt = 0.42 * mix(0.18, 1.3, sqrt(1.0 - genRippleUv(i).y + 0.015));
+            let openFor = min(age, 1.2) + 0.35;
+            let anchor = openFor * 0.045 * sqrt((0.5 + tension) / thickAt) * (1.0 + bass * 0.3);
+            let dv = (uv01 - genRippleUv(i)) * vec2<f32>(aspect, -1.0);
+            drop = overDrop(drop, pinchDrop(dv - vec2<f32>(0.0, anchor), age, 0.022));
+        }
+    }
+    var dropCover = drop.x;
+    if (bass > 0.0) {
+        let lane = uv01.x * aspect * 5.0;
+        let id = floor(lane);
+        let h = hashf(id + 4.7);
+        let anchorX = (id + 0.3 + 0.4 * hashf(id + 9.2)) / 5.0;
+        let q = vec2<f32>(uv01.x * aspect - anchorX, downY - (0.5 + wireV * 0.25));
+        let small = pinchDrop(q, fract(time * 0.42 + h) * 2.38, 0.0115);
+        let cover = small.x * smoothstep(0.0, 0.5, bass);
+        drop = select(drop, small, cover > dropCover);
+        dropCover = max(dropCover, cover);
+    }
     let holeBg = vec3<f32>(0.03, 0.045, 0.07);
     color = mix(color, holeBg, holeCover);
     color += vec3<f32>(0.95, 0.97, 1.0) * rimGlow * (0.6 + p4 * 1.2 + treble * 0.4);
@@ -359,6 +466,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let edgeCover = outsideWire * (1.0 - wire);
     color = mix(color, holeBg, edgeCover);
     holeCover = max(holeCover, edgeCover);
+    // A drop is a small lens: the scene upside down in it, dark at the edge.
+    if (dropCover > 0.0) {
+        let body = mix(vec3<f32>(0.62, 0.74, 0.82), vec3<f32>(0.04, 0.07, 0.12), smoothstep(0.35, 0.95, drop.y));
+        color = mix(color, body + vec3<f32>(1.6) * drop.z, dropCover);
+    }
 
     // HDR bloom threshold
     let exposure = 1.05 + p4 * 0.55;
@@ -402,7 +514,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // film coverage: thickness × curvature × depth, lost in black film and
     // rupture holes, regained on the liquid rims
     let filmCover = clamp(filmThick * curvature * safeDepth * 3.0, 0.0, 0.98) * (1.0 - blackFilm * 0.6);
-    let alpha = clamp(filmCover * (1.0 - holeCover) + rimGlow * 0.35, 0.0, 0.98);
+    let alpha = clamp(filmCover * (1.0 - holeCover) + rimGlow * 0.35 + dropCover * 0.8, 0.0, 0.98);
 
     // Output
     textureStore(writeTexture, pixel, vec4<f32>(color, alpha));

@@ -12,7 +12,12 @@
 //    and brightness pulses; mids morph separation and color cycling;
 //    treble adds high-frequency sparkle. Mouse positions the obstacle.
 // ═══════════════════════════════════════════════════════════════════
-//  Upgraded: 2026-10-27, 2026-12-14
+//  Upgraded: 2026-10-27, 2026-12-14, 2026-12-27
+//  Ideas (2026-12-27): vortex pairing at half the shedding frequency with a
+//         filament between merging eddies (mids); pressure lobes round the
+//         cylinder (bass); slow wake meander (treble); dye port that sends a
+//         packet down the streaklines (click). All four are zero in silence
+//         with no click; shedding keeps its frequency.
 //  Ideas (2026-12-14, multipass): solved wake — the street now sheds from a
 //         real incompressible flow past the cylinder; inflow-label
 //         streaklines; Strouhal lock-in heave on bass; signed-vorticity
@@ -24,6 +29,7 @@
 //  zoom_params: x=flow_speed, y=vortex_separation, z=vortex_spacing, w=hue
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: x=speed, y=separation, z=spacing, w=hue
 
 const PI: f32      = 3.14159265359;
@@ -90,6 +96,15 @@ fn obstacle(res: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(c * res, r);
 }
 
+// Vorticity at q in the units of the tint below (1 = strong core).
+fn omegaAt(q: vec2<f32>, dims: vec2<i32>, scale: f32) -> f32 {
+    let p = vec2<i32>(floor(q));
+    let o = vec2<i32>(2, 0);
+    let dv = loadS(p + o, dims).y - loadS(p - o, dims).y;
+    let du = loadS(p + o.yx, dims).x - loadS(p - o.yx, dims).x;
+    return clamp((dv - du) * 0.25 * scale * 1.5, -1.0, 1.0);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pixel = vec2<i32>(gid.xy);
@@ -142,9 +157,85 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let rowTint = mix(vec3<f32>(0.35, 0.6, 1.0), vec3<f32>(1.0, 0.55, 0.3), step(0.0, w));
     col = col * (1.0 - core * 0.3) + rowTint * core * (0.35 + bass * 0.4);
 
+    // ── Idea: vortex pairing, the bridge between two eddies ──────
+    // The far wake is nudged at half the shedding frequency (advect pass).
+    // Where two eddies of one sign close up, the strained fluid between
+    // them is drawn as filaments in the colour of their row.
+    let diam = 2.0 * ob.z;
+    if (mids > 0.0 && pos.x > ob.x + diam * 4.0 && abs(pos.y - ob.y) < diam * 5.0) {
+        let scale = ob.z / max(U, 1e-3);
+        var ahead = vec2<f32>(0.0);
+        var behind = vec2<f32>(0.0);
+        for (var k: i32 = 1; k <= 7; k = k + 1) {
+            let s = f32(k) * 0.32;
+            let near = 0.34 * (1.0 - s * 0.3);
+            let a = omegaAt(pos + vec2<f32>(s * diam, 0.0), dims, scale) * near;
+            let b = omegaAt(pos - vec2<f32>(s * diam, 0.0), dims, scale) * near;
+            ahead += max(vec2<f32>(a, -a), vec2<f32>(0.0));
+            behind += max(vec2<f32>(b, -b), vec2<f32>(0.0));
+        }
+        let bridge = smoothstep(vec2<f32>(0.08), vec2<f32>(0.42), min(ahead, behind)) * (1.0 - core);
+        // Filaments follow the labels; where they would be finer than the
+        // pixel grid they melt into an even tint.
+        let dl = vec2<f32>(loadS(pixel + vec2<i32>(1, 0), dims).w - loadS(pixel - vec2<i32>(1, 0), dims).w,
+                           loadS(pixel + vec2<i32>(0, 1), dims).w - loadS(pixel - vec2<i32>(0, 1), dims).w) * 0.5;
+        let fine = smoothstep(0.4, 0.16, length(dl) * 48.0);
+        let fil = mix(0.25, exp(-abs(fract(label * 48.0) - 0.5) / 0.13), fine);
+        let fade = smoothstep(4.0, 6.0, (pos.x - ob.x) / diam) * clamp(mids * 1.5, 0.0, 1.0);
+        col += (vec3<f32>(1.0, 0.55, 0.3) * bridge.x + vec3<f32>(0.35, 0.6, 1.0) * bridge.y)
+             * (0.1 + fil * 0.8) * fade;
+    }
+
+    // ── Idea: dye port ───────────────────────────────────────────
+    // A click opens a port upstream at that height for about a second. The
+    // packet keeps the label it entered with, so it follows the solved
+    // streaklines to the cylinder and is folded into the street.
+    let clicks = min(u32(u.config.y), 50u);
+    let drift = (0.35 + u.zoom_params.x * 0.9) * (res.y / 256.0) * 60.0;
+    for (var r: u32 = 0u; r < clicks; r = r + 1u) {
+        let age = time - u.ripples[r].z;
+        if (age <= 0.0 || age > 24.0) { continue; }
+        let src = genRippleUv(r);
+        let across = (label - src.y) / 0.016;
+        let portX = clamp(min(src.x * res.x, ob.x - ob.z * 3.0), 0.0, res.x);
+        let head = portX + drift * age;
+        let tail = portX + drift * max(age - 1.1, 0.0);
+        let soft = 13.0 * res.y / 288.0;
+        let along = smoothstep(tail - soft, tail + soft, pos.x) * smoothstep(head + soft, head - soft, pos.x);
+        let dye = exp(-across * across) * along * obstMask;
+        col = mix(col, vec3<f32>(0.35, 0.32, 0.26) + streamline_color(src.y * 0.9 + 0.5, hueShift, 2.0) * 1.1,
+                  clamp(dye, 0.0, 1.0) * 0.85);
+        // The port itself, while it is open.
+        let atPort = (pos - vec2<f32>(portX, src.y * res.y)) * 288.0 / res.y;
+        col += vec3<f32>(1.0, 0.9, 0.7) * exp(-dot(atPort, atPort) / 14.0) * smoothstep(1.3, 0.9, age);
+    }
+
     // Boundary-layer skin on the cylinder (HEAD idea).
     let skin = exp(-abs(dOb) * 0.35);
     col += vec3<f32>(0.72, 0.86, 1.0) * skin * (0.35 + u.zoom_params.x * 0.3);
+
+    // ── Idea: pressure lobes ─────────────────────────────────────
+    // The solved surface pressure as the textbook polar plot: how far a
+    // lobe stands out is |Cp| = |p| / (U^2 / 2). Warm where the stream
+    // stops on the nose, cool where the shoulders are sucked outward.
+    if (bass > 0.0 && dOb > 0.0 && dOb < ob.z * 2.2) {
+        let dir = (pos - ob.xy) / max(length(pos - ob.xy), 1e-3);
+        let turn = vec2<f32>(-dir.y, dir.x) * 0.16;
+        let rs = ob.z + 2.5;
+        let p0 = loadS(vec2<i32>(floor(ob.xy + dir * rs)), dims).z;
+        let p1 = loadS(vec2<i32>(floor(ob.xy + (dir + turn) * rs)), dims).z;
+        let p2 = loadS(vec2<i32>(floor(ob.xy + (dir - turn) * rs)), dims).z;
+        let cp = clamp((p0 * 2.0 + p1 + p2) * 0.25 / max(0.5 * U * U, 1e-4), -1.8, 1.2);
+        let reach = abs(cp) * ob.z * 1.05;
+        let unit = max(1.0, res.y / 420.0);
+        let inside = smoothstep(unit, -unit, dOb - reach);
+        let edge = exp(-abs(dOb - reach) / (unit * 0.9)) * smoothstep(0.08, 0.25, abs(cp));
+        let spokes = smoothstep(0.75, 1.0, abs(cos(atan2(dir.y, dir.x) * 12.0)));
+        let tint = select(vec3<f32>(0.25, 0.62, 1.0), vec3<f32>(1.0, 0.5, 0.22), cp > 0.0);
+        let amt = clamp(bass * 1.5, 0.0, 1.0);
+        col = col * (1.0 - inside * 0.45 * amt);
+        col += tint * (inside * (0.16 + spokes * 0.3) + edge * 0.9) * amt;
+    }
 
     // Speed halo and treble sparkle along fast streamlines (HEAD).
     let speedHalo = clamp((spd - 1.0) * 0.6, 0.0, 1.0);

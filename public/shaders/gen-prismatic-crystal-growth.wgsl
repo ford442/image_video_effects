@@ -3,8 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: Very High
-//  Upgraded: 2026-10-18, 2026-12-14
+//  Upgraded: 2026-10-18, 2026-12-14, 2026-12-27
 //  Ideas: Cauchy facet fire; growth-zone banding; hopper-face recess; re-entrant twin notch; tetrahedral curvature cleavage-edge bevel glints (§12.2E Tetrahedral curvature); Beer-Lambert crystal interior absorption & ground-plane projected prismatic caustic carpet (§12.2F Beer–Lambert absorption); Ostwald breathing (each fully grown crystal slowly dissolves and regrows out of phase with its neighbours, so the lattice stays alive after growth ends); pleochroism (the hue of a crystal turns by up to 0.22 round the wheel with the angle between the view and its own optic axis, which turns with it); inclusion flecks (small bright mineral inclusions frozen in the crystal's own frame twinkle inside the facets)
+//  Second pass (2026-12-27; zero in silence with no click): cleavage flash (treble: one octahedral plane family per crystal mirrors the light as a whole, in stepped terraces); settled
+//       dust (mids: soft drifts with single bright grains on the carpet, thinner beside crystals); growth rim (bass: a crust with older rings where a crystal comes through the ground);
+//       stress fringes (click: a strain front leaves photoelastic colour fringes in the crystals it passes)
 //  A packing: ACES display RGBA in A
 //  Rescue (2026-12-14): (1) a crystal whose random value was under 0.1 was shaded as ground (the ground returned the material 0.0 and the test was mat < 0.1: about one crystal in ten
 //       rendered as a dark matte facet carrying the ground's caustic carpet); the ground is -1 now. (2) the click seed sat at the mirror image of the click (ripple y is top-down,
@@ -16,6 +19,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Growth Rate, .y = Crystal Density, .z = Prism Intensity, .w = Caustic Strength
 
 // ═══ CHUNK: hash functions ═══
@@ -217,6 +221,25 @@ fn crystalFlecks(p: vec3<f32>, rd: vec3<f32>, n: vec3<f32>, t: f32, growth: f32,
   return step(0.7, fh) * fleck * twinkle * inside;
 }
 
+// ── Second pass helpers (2026-12-27) ──
+// The crystal at p: its lattice cell, its rotation (the one crystalLattice uses) and its size.
+struct CrystalFrame { id: vec3<f32>, m: mat3x3<f32>, size: f32 };
+fn crystalFrame(p: vec3<f32>, t: f32, growth: f32, spacing: f32) -> CrystalFrame {
+  let id = floor(p / spacing + 0.5);
+  let rand = hash13(id + vec3<f32>(37.0, 17.0, 53.0));
+  let rand2 = hash13(id + vec3<f32>(73.0, 31.0, 11.0));
+  let m = rotX(rand * 2.0) * rotY(t * (0.2 + rand * 0.3) + rand2 * 6.28) * rotZ(rand2 * 3.0);
+  return CrystalFrame(id, m, max(crystalSize(growth, rand, rand2, t), 1e-3));
+}
+
+// Idea 11 helper: smooth value noise for the dust drifts.
+fn driftNoise(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let s = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2<f32>(1.0, 0.0)), s.x), mix(hash12(i + vec2<f32>(0.0, 1.0)), hash12(i + vec2<f32>(1.0, 1.0)), s.x), s.y);
+}
+
 // ═══ CHUNK: Fresnel Schlick ═══
 fn fresnelSchlick(cosTheta: f32, f0: vec3<f32>) -> vec3<f32> {
   return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - cosTheta, 5.0);
@@ -287,6 +310,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Stateless: the renderer re-uploads all of extraBuffer every frame, so
   // no envelope/growth scalar can persist there.
   let smoothBass = bass;
+  // Second pass gates: exactly 0 in silence.
+  let bassOn = bass / (bass + 0.3);
+  let midsOn = mids / (mids + 0.25);
+  let trebleOn = treble / (treble + 0.2);
 
   // Time-based growth, monotonic in time at a fixed rate; bass is a bounded 6 % swell on top, not a multiplier of time (0.94 + 0.06 keeps headroom after full growth).
   let growth = clamp(time * growthRate / 10.0, 0.0, 1.0) * 0.94 + smoothBass * 0.06;
@@ -359,6 +386,32 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let groundCaustic = vec3<f32>(cR, cG, cB) * causticStrength * storedGrowth * (0.45 + bass * 0.4);
       color = vec3<f32>(0.08, 0.1, 0.15) * (diff * 0.5 + 0.2) + groundCaustic;
       alpha = clamp(0.85 + diff * 0.12, 0.85, 0.98);
+
+      if (bassOn + midsOn > 0.0) {
+        let near = crystalLattice(p, time, storedGrowth, spacing);   // x = distance from this ground point to the crystal over it
+        let pxW = t / (0.75 * res.y);                               // one pixel at this distance, world units
+        // IDEA 11 — settled dust: soft drifts that dull the carpet where they are deep, thinner in the shelter of a crystal, with single grains that catch the light.
+        let drift = smoothstep(0.35, 0.8, driftNoise(p.xz * 1.3 + vec2<f32>(4.0, 9.0)) * 0.65 + driftNoise(p.xz * 3.7) * 0.35);
+        let open = 1.0 - exp(-max(near.x, 0.0) * 2.5);
+        let depthD = drift * open * midsOn;
+        color = mix(color, vec3<f32>(0.23, 0.21, 0.24) * (0.45 + diff * 0.75), depthD * 0.75);
+        let gc = p.xz * 13.0;
+        let gh = hash12(floor(gc) + vec2<f32>(17.0, 41.0));
+        let gd = length(fract(gc) - (0.3 + 0.4 * vec2<f32>(gh, fract(gh * 57.0)))) / 13.0;
+        let gr = max(0.010, pxW * 0.8);
+        let glint = pow(0.5 + 0.5 * sin(time * (0.8 + gh) + gh * 90.0 + rd.x * 20.0), 6.0);
+        let grain = exp(-gd * gd / (gr * gr)) * step(0.6, gh) * (1.0 - smoothstep(0.012, 0.04, pxW));
+        color = color + vec3<f32>(1.0, 0.92, 0.8) * grain * (0.12 + glint * 0.9) * (0.3 + 0.7 * drift) * open * midsOn;
+        // IDEA 12 — growth rim: a thin mineral crust in the crystal's own colour along the contact line, with two fainter rings from earlier growth outside it.
+        // Only a crystal that comes through the ground has a contact line: test the ground point on the crystal's own axis.
+        let cellMid = floor(p / spacing + 0.5) * spacing;
+        let breaksOut = 1.0 - smoothstep(-0.12, -0.02, crystalLattice(vec3<f32>(cellMid.x, p.y, cellMid.z), time, storedGrowth, spacing).x);
+        let crust = max(hueToRGB(fract(near.y + prismIntensity * 0.2)), vec3<f32>(0.3));
+        let ringA = exp(-pow(max(near.x, 0.0) / max(0.030, pxW * 1.2), 2.0));
+        let ringB = exp(-pow((near.x - 0.11) / max(0.012, pxW), 2.0));
+        let ringC = exp(-pow((near.x - 0.19) / max(0.010, pxW), 2.0));
+        color = color + mix(crust, vec3<f32>(1.0), 0.1) * (ringA * 1.1 + ringB * 0.35 + ringC * 0.18) * bassOn * breaksOut * smoothstep(0.1, 0.6, storedGrowth);
+      }
     } else {
       // Crystal material
       // Diffuse
@@ -422,6 +475,35 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let notch = exp(-abs(dot(n, twinAxis)) * 22.0) * fresnelScalar;
       color = color + vec3<f32>(0.9, 0.96, 1.0) * notch * prismIntensity * (0.35 + treble * 0.2);
 
+      // ── Second pass (2026-12-27) ──
+      let fr = crystalFrame(p, time, storedGrowth, spacing);
+      let local = fr.m * (p + refract(rd, n, 1.0 / 1.55) * 0.16 - fr.id * spacing) / fr.size;   // a point a little inside the facet, crystal frame, unit size
+      // IDEA 10 — cleavage flash: the plane family mirrors the light as a whole when the crystal turns to it, broken by straight steps where the cleavage jumps a layer.
+      if (trebleOn > 0.0) {
+        let mirror = pow(abs(dot(vec3<f32>(0.57735027) * fr.m, halfVec)), 18.0);
+        let ledgeC = local.x - local.y;
+        let ledge = floor(ledgeC * 3.0 + 0.6 * sin(floor((local.x + local.y - 2.0 * local.z) * 2.0) * 2.4));
+        let terrace = hash12(vec2<f32>(ledge, fr.id.x + fr.id.y * 7.0 + fr.id.z * 13.0));
+        color = color + mix(crystalCol, vec3<f32>(1.0), 0.7) * mirror * (0.25 + 0.95 * step(0.4, terrace)) * trebleOn * prismIntensity * 1.3;
+      }
+      // IDEA 12 — growth rim, crystal side: the crust climbs a little way up the facet from the ground.
+      let foot = max(p.y + 2.0, 0.0) / 0.045;
+      color = color + mix(crystalCol, vec3<f32>(1.0), 0.4) * exp(-foot * foot) * bassOn * smoothstep(0.1, 0.6, storedGrowth) * 0.8;
+      // IDEA 13 — stress fringes: a click sends a strain front through the lattice; between crossed polarisers strained crystal shows I = sin^2(pi G / lambda) and relaxes back to clear.
+      var stress = 0.0;
+      let rc = min(u32(u.config.y), 50u);
+      for (var r = 0u; r < rc; r = r + 1u) {
+        let age = time - u.ripples[r].z;
+        if (age < 0.0 || age > 3.5) { continue; }
+        let since = age - length((uv - genRippleUv(r)) * vec2<f32>(aspect, 1.0)) / 0.8;   // seconds since the front passed this pixel
+        stress = max(stress, smoothstep(0.0, 0.12, since) * exp(-max(since, 0.0) * 1.3) * (1.0 - smoothstep(2.8, 3.5, age)));
+      }
+      if (stress > 0.0) {
+        let retard = stress * (420.0 + 1700.0 * abs(local.x * local.y + 0.35 * local.z * local.z));   // nm: hyperbolic isochromes about the crystal's own axes
+        let s3 = sin(3.14159265 * retard / vec3<f32>(650.0, 540.0, 450.0));
+        color = mix(color, color * (0.35 + 0.75 * s3 * s3) + s3 * s3 * 0.22, min(stress * 1.4, 0.9));
+      }
+
       // Rim light
       let rim = pow(1.0 - max(dot(n, v), 0.0), 4.0);
       color = color + crystalCol * rim * 0.5;
@@ -448,7 +530,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let ripple = u.ripples[r];
     let rAge = time - ripple.z;
     if (rAge < 0.0 || rAge > 2.0) { continue; }
-    let rDist = length((uv - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(aspect, 1.0));   // ripple y is top-down; a circle, not an ellipse
+    let rDist = length((uv - genRippleUv(r)) * vec2<f32>(aspect, 1.0));   // a circle, not an ellipse
     let rInfluence = (1.0 - smoothstep(0.0, 0.1, rDist)) * exp(-rAge * 2.0);   // forward edges (the reversed smoothstep is undefined in WGSL)
     color = color + vec3<f32>(0.9, 0.8, 1.0) * rInfluence * 0.5;
     alpha = alpha + rInfluence * 0.3;

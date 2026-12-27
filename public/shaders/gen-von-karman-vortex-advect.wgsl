@@ -4,6 +4,9 @@
 //  Features: audio-reactive, mouse-driven, multi-pass, simulation, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-12-14
+//  Upgraded: 2026-12-27
+//  Ideas (2026-12-27): vortex pairing (mids) and wake meander (treble) are
+//         forces on the far wake only; see the display pass for the full list
 //  A packing: raw (vel.x, vel.y px/frame, pressure, inflow label)
 // ═══════════════════════════════════════════════════════════════════
 //  Uniform inflow from the left past a solid cylinder. Velocity and the
@@ -38,6 +41,26 @@ fn obstacle(res: vec2<f32>) -> vec3<f32> {
   let c = select(vec2<f32>(0.22, 0.5), vec2<f32>(m.x, 1.0 - m.y), onCanvas);
   let r = (0.035 + u.zoom_params.y * 0.035) * res.y;
   return vec3<f32>(c * res, r);
+}
+
+// ── Ideas: vortex pairing (mids) and wake meander (treble) ───────────
+// Both are one streamfunction. Its curl, taken with the same central
+// differences as the pressure pass, is a force with no divergence. It is zero
+// up to four diameters behind the cylinder, so the shedding is left alone.
+//   Pairing: a travelling wave at half the shedding frequency, moving with
+//     the eddies. It lifts one eddy of a row and lowers the next, so the
+//     two orbit and merge.
+//   Meander: a slow sway, one swing in 14 s, growing downstream.
+fn farPsi(q: vec2<f32>, centre: vec2<f32>, diam: f32, flow: f32, time: f32, mids: f32, treble: f32) -> f32 {
+  let d = (q - centre) / diam;
+  let far = smoothstep(4.0, 8.0, d.x);
+  if (far <= 0.0) { return 0.0; }
+  // Eddies are 0.85 / St = 4.25 diameters apart; the subharmonic is twice that.
+  let phase = TAU * (d.x / 8.5 - fract(0.1 * flow / diam * time * 60.0));
+  let pair = mids * 0.0034 * flow * diam * 1.35 * cos(phase) * exp(-d.y * d.y / 5.0);
+  let reach = min((d.x - 4.0) * (d.x - 4.0) / 16.0, 4.0);
+  let sway = treble * 0.0016 * flow * diam * reach * sin(TAU * fract(time / 14.0)) * exp(-d.y * d.y / 14.0);
+  return far * (pair + sway);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -78,6 +101,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let avg = (loadS(p + vec2<i32>(1, 0), dims).xy + loadS(p - vec2<i32>(1, 0), dims).xy
              + loadS(p + vec2<i32>(0, 1), dims).xy + loadS(p - vec2<i32>(0, 1), dims).xy) * 0.25;
     outV = mix(outV, avg, visc);
+  }
+
+  let mids = clamp(plasmaBuffer[0].y, 0.0, 1.0);
+  let treble = clamp(plasmaBuffer[0].z, 0.0, 1.0);
+  if (mids + treble > 0.0) {
+    let flow = (0.35 + u.zoom_params.x * 0.9) * (res.y / 256.0);
+    let mid = obstacle(res);
+    let diam = 2.0 * mid.z;
+    if (pos.x > mid.x + diam * 4.0 - 2.0) {
+      let e = vec2<f32>(1.0, 0.0);
+      let n = farPsi(pos + e.yx, mid.xy, diam, flow, time, mids, treble);
+      let sth = farPsi(pos - e.yx, mid.xy, diam, flow, time, mids, treble);
+      let est = farPsi(pos + e, mid.xy, diam, flow, time, mids, treble);
+      let wst = farPsi(pos - e, mid.xy, diam, flow, time, mids, treble);
+      outV += vec2<f32>(n - sth, wst - est) * 0.5;
+    }
   }
 
   // Inflow boundary: fresh labels and uniform velocity.
