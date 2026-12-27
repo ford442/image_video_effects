@@ -24034,7 +24034,7 @@
       "interactive",
       "depth"
     ],
-    "description": "Navier-Stokes ink in a backlit glass tank, solved for real: advection and forces, twelve pressure iterations a frame inside solid walls, then projection, so sinking ink beads roll into mushroom plumes and pool along the floor. Vorticity confinement, Marangoni skim and a coffee-ring rim shape the ink; raymarched vortex tubes and a faceted emitter corona float above it. A pipette drips on the bass, the pressure field throws caustic veins through the clear water, drag to stir and ink, click to drop a bead.",
+    "description": "Navier-Stokes ink in a backlit glass tank, solved for real: advection and forces, twelve pressure iterations a frame inside solid walls, then projection, so sinking ink beads roll into mushroom plumes and pool along the floor. Vorticity confinement, Marangoni skim and a coffee-ring rim shape the ink; raymarched vortex tubes and a faceted emitter corona float above it. A pipette drips on the bass, the pressure field throws caustic veins through the clear water, drag to stir and ink, click to drop a bead. A click also sends ripples along the water line that reflect off the tank walls. With music, mids draw hairline density sheets where strong ink rests under weak ink, and bass combs streaks along the floor.",
     "workgroup_size": [
       16,
       16,
@@ -35527,7 +35527,7 @@
       "simulation",
       "audio-reactive"
     ],
-    "description": "A real Verlet cloth: 48x48 particles joined by structural, shear and bend links, hung from curtain rings so it scallops between them and billows in 3D under a gust front that sweeps across it. Bass sends a gust wave rolling up from the hem. Hold the pointer to grab the fabric; drag hard to tear it, and torn threads re-knit once their ends meet again. Silk shading with thread-tension sheen and fold occlusion.",
+    "description": "A real Verlet cloth: 48x48 particles joined by structural, shear and bend links, hung from curtain rings so it scallops between them and billows in 3D under a gust front that sweeps across it. Bass sends a gust wave rolling up from the hem. Hold the pointer to grab the fabric; drag hard to tear it, and torn threads re-knit once their ends meet again. Silk shading with thread-tension sheen and fold occlusion. Hard gusts shake dust off the cloth and leave a wind shadow behind deep folds, mids catch the stitching of two panel seams, and a click beats out a dent and a puff of dust.",
     "workgroup_size": [
       16,
       16,
@@ -35908,7 +35908,7 @@
       "physics",
       "audio-reactive"
     ],
-    "description": "A real Kármán vortex street: uniform flow from the left is solved past a solid cylinder (advection, sixteen Jacobi pressure iterations, projection), and the wake sheds alternating eddies on its own. Streaklines carry the height each parcel entered at, so they run straight upstream and roll into the street downstream; clockwise and counter-clockwise cores take warm and cool tints. Bass heaves the cylinder at its Strouhal shedding frequency and locks the street. Drag to move the cylinder. Flow Speed sets the inflow, Vortex Separation the cylinder size, Vortex Spacing the viscosity.",
+    "description": "A real Kármán vortex street: uniform flow from the left is solved past a solid cylinder (advection, sixteen Jacobi pressure iterations, projection), and the wake sheds alternating eddies on its own. Streaklines carry the height each parcel entered at, so they run straight upstream and roll into the street downstream; clockwise and counter-clockwise cores take warm and cool tints. Bass heaves the cylinder at its Strouhal shedding frequency and locks the street. Mids nudge the far wake at half that frequency so eddies of one row pair up, treble sets it swaying slowly, and bass draws the pressure on the cylinder as warm and cool lobes. Drag to move the cylinder; click to release a packet of dye upstream. Flow Speed sets the inflow, Vortex Separation the cylinder size, Vortex Spacing the viscosity.",
     "workgroup_size": [
       16,
       16,
