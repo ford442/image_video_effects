@@ -1,0 +1,17 @@
+{
+  "id": "gen-wof-mailbox-flag-laser",
+  "name": "WoF Mailbox Flag Laser",
+  "url": "shaders/gen-wof-mailbox-flag-laser.wgsl",
+  "description": "Weeks on Fire hybrid for the Episode 3 street. A suburban curbside mailbox stands in the cast footage with its red flag up, and a cyan laser from the backyard catches the flag. The flag works as a mirror: the pointer tips it, and the reflected streak swings twice as far and runs through the pointer, thin and specular, breaking into glints on the asphalt and doubling in the wet road. Porchlight wraps warm round the domed metal lid. A click snaps the flag, which rings down like a spring, and fires a short glint of laser light down the street. Holding tightens the streak. Treble makes the flag tremble, bass lengthens the streak and mids warm the porchlight. Face Radius, default off, keeps a centred ellipse exactly as filmed. With no picture bound it plays over a stand-in street at dusk.",
+  "category": "generative",
+  "tags": ["weeks-on-fire", "hybrid", "mailbox", "flag", "laser", "specular", "porchlight", "street", "neon", "audio"],
+  "features": ["audio-reactive", "mouse-driven", "click-reactive", "held-drag", "temporal", "semantic-alpha", "generated-depth", "upgraded-rgba"],
+  "workgroup_size": [16, 16, 1],
+  "supportsDepth": true,
+  "params": [
+    {"id": "streakLength", "name": "Streak Length", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.x"},
+    {"id": "laserPower", "name": "Laser Power", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.y"},
+    {"id": "porchWarmth", "name": "Porch Warmth", "default": 0.6, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.z"},
+    {"id": "faceRadius", "name": "Face Radius", "default": 0, "min": 0, "max": 1, "step": 0.01, "mapping": "zoom_params.w"}
+  ]
+}
