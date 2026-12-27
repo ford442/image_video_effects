@@ -272,6 +272,7 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
     }
   };
 
+  const focusedOption = isOpen ? options.find((o) => o.id === focusedId) : undefined;
   const overlay = isOpen ? (
     <div
       ref={overlayRef}
@@ -322,7 +323,7 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
                 onMouseEnter={() => setFocusedId(opt.id)}
               >
                 <span className="smm-item-name">{opt.name}</span>
-                {opt.makesSound && <span title={MAKES_SOUND_TITLE}>🔊</span>}
+                {opt.makesSound && <span title={MAKES_SOUND_TITLE} role="img" aria-label="Makes sound">🔊</span>}
                 {opt.coordinate !== null && (
                   <span className="smm-item-coord">#{opt.coordinate}</span>
                 )}
@@ -358,7 +359,7 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
                   title={opt.coordinate !== null ? `#${opt.coordinate} — ${opt.name}` : opt.name}
                 >
                   <span className="smm-item-name">{opt.name}</span>
-                  {opt.makesSound && <span title={MAKES_SOUND_TITLE}>🔊</span>}
+                  {opt.makesSound && <span title={MAKES_SOUND_TITLE} role="img" aria-label="Makes sound">🔊</span>}
                   {opt.coordinate !== null && (
                     <span className="smm-item-coord">#{opt.coordinate}</span>
                   )}
@@ -378,6 +379,11 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
           ))}
         </div>
       )}
+
+      {/* The tooltip of 🔊, for the arrow keys: focus stays in the search box. */}
+      <div className="smm-hint" role="status">
+        {focusedOption?.makesSound ? `🔊 ${focusedOption.name}: ${MAKES_SOUND_TITLE}` : ''}
+      </div>
     </div>
   ) : null;
 

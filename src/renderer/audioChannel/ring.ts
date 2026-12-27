@@ -65,8 +65,10 @@ export class AudioRingWriter implements AudioChannelWriter {
     const head = Math.min(count, this.frames - at);
     this.samples.set(samples.subarray(0, head * AUDIO_CHANNELS), at * AUDIO_CHANNELS);
     if (head < count) this.samples.set(samples.subarray(head * AUDIO_CHANNELS), 0);
-    Atomics.store(this.header, H_WRITE, (write + count) | 0); // publish after the samples
+    // Before the cursor: the player drops the short tail of an ended stream, and must not take
+    // the start of a resumed one for that.
     Atomics.store(this.header, H_ENDED, 0);
+    Atomics.store(this.header, H_WRITE, (write + count) | 0); // publish after the samples
     return true;
   }
 

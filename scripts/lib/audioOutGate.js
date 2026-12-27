@@ -4,7 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { declaresAudioOut, validateAudioOutWgsl } = require('../../src/renderer/webgpu/audioOutWgsl.ts');
+const { declaresAudioOut, stripComments, validateAudioOutWgsl } = require('../../src/renderer/webgpu/audioOutWgsl.ts');
 
 const ROOT = path.join(__dirname, '../..');
 const SHADERS = path.join(ROOT, 'public/shaders');
@@ -14,10 +14,14 @@ const loadAudioOutContract = () =>
 
 /** Inline #include lines, enough for static checks (the real expander is async and adds markers). */
 function inlineIncludes(wgsl) {
-  return wgsl.replace(/^[ \t]*#include[ \t]+"(_[^"/]+)"[ \t]*$/gm, (line, name) => {
-    const file = path.join(SHADERS, name);
-    return fs.existsSync(file) ? inlineIncludes(fs.readFileSync(file, 'utf8')) : line;
-  });
+  if (!wgsl.includes('#include')) return wgsl;
+  // As the real one: a directive counts when it is alone on its line once comments are gone.
+  const live = stripComments(wgsl).split('\n');
+  return wgsl.split('\n').map((line, i) => {
+    const name = /^[ \t]*#include[ \t]+"(_[^"/]+)"[ \t]*$/.exec(live[i] ?? '')?.[1];
+    const file = name && path.join(SHADERS, name);
+    return file && fs.existsSync(file) ? inlineIncludes(fs.readFileSync(file, 'utf8')) : line;
+  }).join('\n');
 }
 
 /** Problems with one shader. `flagged`: a definition using it as its entry sets audioOutput. */
@@ -49,11 +53,14 @@ function audioFlagProblems() {
   const problems = [...flagged]
     .filter((name) => !fs.existsSync(path.join(SHADERS, name)))
     .map((name) => `${name}: the definition sets audioOutput but the WGSL file is missing`);
+  // Libraries that declare the bindings, themselves or through another library.
+  const libraries = fs.readdirSync(SHADERS).filter((name) => /^_.*\.wgsl$/.test(name)
+    && declaresAudioOut(inlineIncludes(fs.readFileSync(path.join(SHADERS, name), 'utf8'))));
   for (const name of fs.readdirSync(SHADERS)) {
     if (!name.endsWith('.wgsl') || name.startsWith('_')) continue;
     const wgsl = fs.readFileSync(path.join(SHADERS, name), 'utf8');
     // Cheap filter: expanding ~1500 files to find a handful is not worth it.
-    if (!flagged.has(name) && !/_audio_out\.wgsl|@group\(\s*2\s*\)/.test(wgsl)) continue;
+    if (!flagged.has(name) && !/@group\(\s*2\s*\)/.test(wgsl) && !libraries.some((lib) => wgsl.includes(`"${lib}"`))) continue;
     problems.push(...checkSoundShader(name, wgsl, flagged.has(name)));
   }
   return problems;

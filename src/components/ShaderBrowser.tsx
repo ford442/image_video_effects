@@ -261,6 +261,7 @@ export const ShaderBrowser: React.FC<{
         <button
           className={`shader-filter-chip ${soundOnly ? 'active' : ''}`}
           onClick={() => startTransition(() => setSoundOnly(v => !v))}
+          aria-pressed={soundOnly}
           title="Show only shaders that make sound"
         >
           {MAKES_SOUND_LABEL}

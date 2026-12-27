@@ -186,9 +186,17 @@ class Tap implements AudioTap {
     this.input = null;
     this.analyser = null;
     closeMicUnlessWanted();
-    // Let go of the audio device. The video would stop with the context, so not while it is routed.
-    if (!taps.size && !shaderInput && !currentRoute()) void sharedContext?.suspend().catch(() => undefined);
+    releaseIdleAudioContext();
   }
+}
+
+/**
+ * Let go of the audio device once nothing uses it. The video would stop with the context, so not
+ * while it is routed; nor under a recording, whose sound would stop short of its picture.
+ */
+export function releaseIdleAudioContext(): void {
+  if (taps.size || shaderInput || shaderListeners.size || currentRoute()) return;
+  if (sharedContext?.state === 'running') void sharedContext.suspend().catch(() => undefined);
 }
 
 /** Start listening. Call from a user gesture: browsers require one before audio runs. */
@@ -215,7 +223,10 @@ function watchContext(): void {
   document.addEventListener('visibilitychange', resumeIfUsed);
 }
 
-/** Shader sound, before its volume control; null when it stops. The node is on the shared context. */
+/**
+ * Shader sound, before its volume control; null when it stops (then releaseIdleAudioContext, unless
+ * it starts again at once). The node is on the shared context.
+ */
 export function setShaderAudioInput(node: AudioNode | null): void {
   shaderInput?.disconnect();
   shaderInput = node;
@@ -231,7 +242,9 @@ export function listenToShaderAudio(node: AudioNode): () => void {
   shaderListeners.add(node);
   if (shaderInput?.context === node.context) shaderInput.connect(node);
   return () => {
-    if (shaderListeners.delete(node) && shaderInput?.context === node.context) shaderInput.disconnect(node);
+    if (!shaderListeners.delete(node)) return;
+    if (shaderInput?.context === node.context) shaderInput.disconnect(node);
+    releaseIdleAudioContext();
   };
 }
 

@@ -86,10 +86,10 @@ const peak = (page: Page, from: number) =>
     return max;
   }, from);
 
-/** Pitch over the longest steady stretch, and the largest step between neighbouring samples. */
-const analyse = (page: Page, level: number, rate: number) =>
-  page.evaluate(({ level, rate }) => {
-    const chunks: Float32Array[] = (window as any).__recorded;
+/** From chunk `from` on: pitch over the longest steady stretch, largest step between neighbours. */
+const analyse = (page: Page, level: number, rate: number, from = 0) =>
+  page.evaluate(({ level, rate, from }) => {
+    const chunks: Float32Array[] = (window as any).__recorded.slice(from);
     const pcm = new Float32Array(chunks.length * 4096);
     chunks.forEach((c, i) => pcm.set(c, i * 4096));
     let worstStep = 0;
@@ -114,12 +114,21 @@ const analyse = (page: Page, level: number, rate: number) =>
     }
     const hz = rising.length > 1 ? ((rising.length - 1) * rate) / (rising.at(-1)! - rising[0]!) : 0;
     return { worstStep, steadyFrames: best.length, hz };
-  }, { level, rate });
+  }, { level, rate, from });
+
+/** A new steady stretch at the expected level and pitch, recorded after chunk `from`. */
+async function expectTone(page: Page, rate: number, from: number): Promise<number> {
+  await expect.poll(async () => (await analyse(page, LEVEL, rate, from)).steadyFrames, { timeout: 60_000 }).toBeGreaterThan(2000);
+  const { hz } = await analyse(page, LEVEL, rate, from);
+  expect(hz).toBeCloseTo(440, 0);
+  return hz;
+}
 
 const CASES = [
   { name: 'shared memory, 48 kHz', isolated: true, port: 3484, rate: 48_000, query: '' },
   { name: 'message port, 44.1 kHz', isolated: false, port: 3485, rate: 44_100, query: '' },
   { name: 'renderer on the page, 44.1 kHz', isolated: true, port: 3486, rate: 44_100, query: '&renderer=main' },
+  { name: 'renderer on the page, message port, 48 kHz', isolated: false, port: 3488, rate: 48_000, query: '&renderer=main' },
 ];
 
 for (const { name, isolated, port, rate, query } of CASES) {
@@ -143,16 +152,18 @@ for (const { name, isolated, port, rate, query } of CASES) {
 
       await toggle.click();
       await expect(toggle).toBeChecked();
-      await expect.poll(async () => (await analyse(page, LEVEL, rate)).steadyFrames, { timeout: 60_000 }).toBeGreaterThan(2000);
-      const { hz } = await analyse(page, LEVEL, rate);
+      const hz = await expectTone(page, rate, 0);
       console.log(`${name}: ${hz.toFixed(3)} Hz`, JSON.stringify(await transport(page)));
-      expect(hz).toBeCloseTo(440, 0);
+      expect(await page.evaluate(() => (window as any).__pixelocity__.renderer.getDiagnostics().renderThread))
+        .toBe(query ? 'main' : 'worker');
       expect(await transport(page)).toMatchObject({ channel: isolated ? 'sab' : 'port', sampleRate: rate });
       expect(await page.evaluate(() => (window as any).__contexts.length)).toBe(1);
 
       // A suspended context comes back by itself, with the stream it had.
+      let from = await recorded(page);
       await page.evaluate(() => (window as any).__contexts[0].suspend());
       await expect.poll(() => page.evaluate(() => (window as any).__contexts[0].state), { timeout: 10_000 }).toBe('running');
+      await expectTone(page, rate, from + 1);
 
       // Swap to a silent shader and back: the control stays while the sound is on.
       await page.evaluate(() => (window as any).__pixelocity__.setSlotShader(0, 'liquid'));
@@ -160,9 +171,9 @@ for (const { name, isolated, port, rate, query } of CASES) {
       // Its last blocks may still be on the (slow) GPU: wait for 1.5 s of silence after that.
       const gone = await recorded(page);
       await expect.poll(async () => (await recorded(page)) >= gone + 16 && (await peak(page, -16)), { timeout: 30_000 }).toBe(0);
-      let from = await recorded(page);
+      from = await recorded(page);
       await page.evaluate((id) => (window as any).__pixelocity__.setSlotShader(0, id), ID);
-      await expect.poll(() => peak(page, from), { timeout: 60_000 }).toBeGreaterThan(LEVEL * 0.9);
+      await expectTone(page, rate, from);
 
       await toggle.click();
       await expect(toggle).not.toBeChecked();

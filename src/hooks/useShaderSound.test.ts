@@ -62,6 +62,23 @@ describe('useShaderSound', () => {
     expect(result.current.visible).toBe(false);
   });
 
+  test('live follows what the slot runs: the old shader until the next one has loaded', async () => {
+    type Status = 'idle' | 'loading' | 'error';
+    const rendererRef = { current: { setAudioOutSink: vi.fn() } as any };
+    const view = renderHook(({ m, s }) => useShaderSound(rendererRef, m, catalog, s), {
+      initialProps: { m: slots('tone'), s: ['idle'] as Status[] },
+    });
+    await waitFor(() => expect(players).toHaveLength(1));
+    act(() => view.result.current.setOn(true));
+    const silent = slots('silent');
+    view.rerender({ m: silent, s: ['loading'] });
+    expect(view.result.current).toMatchObject({ hasSource: false, live: true });
+    view.rerender({ m: silent, s: ['error'] });
+    expect(view.result.current.live).toBe(true);
+    view.rerender({ m: silent, s: ['idle'] });
+    expect(view.result.current.live).toBe(false);
+  });
+
   test('remembers the volume but not that it was on', async () => {
     const first = setup(slots('tone'));
     await waitFor(() => expect(players).toHaveLength(1));

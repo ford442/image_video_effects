@@ -20,7 +20,7 @@ const sources = new Map<string, string>();
 for (const name of fs.readdirSync(path.resolve(SHADERS))) {
   if (!name.endsWith('.wgsl') || name === '_audio_out.wgsl') continue;
   const wgsl = read(`${SHADERS}/${name}`);
-  if (/^#include "_audio_out\.wgsl"/m.test(wgsl)) sources.set(name, wgsl);
+  if (/^[ \t]*#include[ \t]+"_audio_out\.wgsl"/m.test(wgsl)) sources.set(name, wgsl);
 }
 sources.set(DOC, /```wgsl\n(#include "_prelude\.wgsl"[\s\S]*?)```/.exec(read(DOC))?.[1] ?? '');
 

@@ -265,7 +265,7 @@ An agent that needs more than one `vec4` can own consecutive elements, as long a
 
 ## Audio output (opt-in `@group(2)`, TS renderer only)
 
-A shader can make sound by adding a second compute entry point, `audio_main`, next to its visual `main`. Source of truth: [`src/contracts/bind_group2.json`](../src/contracts/bind_group2.json); TS: `src/renderer/webgpu/audioOut.ts` (layouts, limits) and `audioOutWgsl.ts` (WGSL rules, shared with `verify:device-policy`).
+A shader can make sound by adding a second compute entry point, `audio_main`, next to its visual `main`. Source of truth: [`src/contracts/bind_group2.json`](../src/contracts/bind_group2.json); TS: `src/renderer/webgpu/audioOutBuild.ts` (layouts, limits) and `audioOutWgsl.ts` (WGSL rules, shared with `verify:device-policy`).
 
 > **Status:** the contract (#1946), the compute pass (#1947), the channel to the audio thread (#1948) and the player (#1949, all below) are in place. Sound is off until the user turns on **Shader sound** in the sidebar's Output group, which appears while a slot holds an `audioOutput` shader. Only slots make sound: a sound shader used as the Generative *source* is silent.
 

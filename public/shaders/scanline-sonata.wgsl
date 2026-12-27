@@ -163,6 +163,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let color = paper + note + beam;
   let lum = dot(note + beam, vec3<f32>(0.299, 0.587, 0.114));
   textureStore(writeTexture, coord, vec4<f32>(color, clamp(max(src.a, lum), 0.0, 1.0)));
-  let depth = textureLoad(readDepthTexture, coord, 0).r;
+  let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

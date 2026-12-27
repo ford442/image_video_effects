@@ -18,12 +18,17 @@ function loadVolume(): number {
     return DEFAULT_VOLUME;
 }
 
+function anyMakesSound(modes: readonly RenderMode[], availableModes: readonly ShaderEntry[]): boolean {
+    const ids = new Set(modes.map((id) => resolveShaderId(id)));
+    return availableModes.some((s) => s.audioOutput && ids.has(s.id));
+}
+
 export interface UseShaderSoundReturn {
     /** A shader in a slot makes sound, or the sound is still switched on. */
     visible: boolean;
     /** A shader in a slot makes sound. */
     hasSource: boolean;
-    /** It is switched on and a shader in a slot makes sound. */
+    /** It is switched on and the shader a slot is running makes sound, also while the next one loads. */
     live: boolean;
     status: ShaderSoundStatus;
     volume: number;
@@ -44,6 +49,8 @@ export function useShaderSound(
     rendererRef: RefObject<RendererManager | null>,
     modes: readonly RenderMode[],
     availableModes: readonly ShaderEntry[],
+    /** Per slot; while its shader is loading, or failed to, the slot still runs the one before. */
+    slotStatus?: readonly ('idle' | 'loading' | 'error')[],
 ): UseShaderSoundReturn {
     const [status, setStatus] = useState<ShaderSoundStatus>({ state: 'off' });
     const [volume, setVolumeState] = useState(loadVolume);
@@ -51,10 +58,16 @@ export function useShaderSound(
     const playerRef = useRef<ShaderSoundPlayer | null>(null);
     const loadingRef = useRef<Promise<ShaderSoundPlayer> | null>(null);
 
-    const hasSource = useMemo(() => {
-        const ids = new Set(modes.map((id) => resolveShaderId(id)));
-        return availableModes.some((s) => s.audioOutput && ids.has(s.id));
-    }, [modes, availableModes]);
+    const [bound, setBound] = useState(modes);
+    useEffect(() => {
+        setBound((prev) => {
+            const next = modes.map((id, slot) => ((slotStatus?.[slot] ?? 'idle') === 'idle' ? id : prev[slot] ?? 'none'));
+            return next.length === prev.length && next.every((id, slot) => id === prev[slot]) ? prev : next;
+        });
+    }, [modes, slotStatus]);
+
+    const hasSource = useMemo(() => anyMakesSound(modes, availableModes), [modes, availableModes]);
+    const boundHasSource = useMemo(() => anyMakesSound(bound, availableModes), [bound, availableModes]);
 
     const load = useCallback(() => {
         loadingRef.current ??= import(/* webpackChunkName: "shader-sound" */ '../services/shaderSound/shaderSoundPlayer')
@@ -109,7 +122,7 @@ export function useShaderSound(
     const on = status.state !== 'off' && status.state !== 'failed';
     return {
         visible: hasSource || on,
-        live: hasSource && on,
+        live: boundHasSource && on,
         hasSource, status, volume, setOn, setVolume, readLevel, onRendererInit,
     };
 }

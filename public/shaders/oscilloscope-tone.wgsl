@@ -112,6 +112,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let shine = max(light.g, grid * edge);
   textureStore(writeTexture, coord, vec4<f32>(color, clamp(max(src.a, shine), 0.0, 1.0)));
-  let depth = textureLoad(readDepthTexture, coord, 0).r;
+  let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, coord, vec4<f32>(max(depth, clamp(core, 0.0, 1.0)), 0.0, 0.0, 0.0));
 }

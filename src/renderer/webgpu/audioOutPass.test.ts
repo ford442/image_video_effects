@@ -297,6 +297,29 @@ describe('AudioOut', () => {
   });
 });
 
+describe('a block that fails before its submit', () => {
+  it('is generated again from the same state', () => {
+    const t = setup();
+    const { encodeBlock } = t.consumer;
+    let failing = true;
+    t.consumer.encodeBlock = (...args) => {
+      if (failing) throw new Error('no staging buffer');
+      encodeBlock(...args);
+    };
+    setRendererErrorHandler(() => undefined);
+    t.world.slots = [slot('a')];
+    t.audio.setConsumer(t.consumer);
+    t.audio.onFrame(t.world.slots);
+    failing = false;
+    vi.advanceTimersByTime(10); // playback stands still meanwhile
+    setRendererErrorHandler(consoleErrorHandler);
+    const params = t.written('audioParams');
+    expect(params.slice(0, 3)).toEqual([[RATE, 512, 0, 1], [RATE, 512, 0, 1], [RATE, 512, 512, 0]]);
+    const [failed, retried] = t.written('audioMixParams');
+    expect(retried).toEqual(failed);
+  });
+});
+
 describe('audio_main pipeline', () => {
   const load = (file: string) => expandShaderSource(fs.readFileSync(path.resolve(file), 'utf8'), path.basename(file));
   const errors: string[] = [];
@@ -331,6 +354,38 @@ describe('audio_main pipeline', () => {
     c.shaderManager.evict('tone');
     expect(c.shaderManager.audio.empty).toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  it('keeps the latest of overlapping compiles, and none that was evicted meanwhile', async () => {
+    const c = compiler();
+    const tone = await load('scripts/fixtures/audio_out/tone.wgsl');
+    const serial = tone.replace(/@workgroup_size\(64, 1, 1\)(?=\s*fn audio_main)/, '@workgroup_size(1, 1, 1)');
+    c.module.setupComputeLayout(c.fake.device, false);
+    const { audio } = c.shaderManager;
+    const create = c.fake.device.createComputePipelineAsync.bind(c.fake.device);
+    const finish: Array<() => void> = [];
+    c.fake.device.createComputePipelineAsync = async (d) => {
+      await new Promise<void>((resolve) => finish.push(resolve));
+      return create(d);
+    };
+    const settle = async (n: number) => { while (finish.length < n) await new Promise((r) => setTimeout(r)); };
+
+    const first = audio.compile('tone', serial, 'rgba32float');
+    await settle(1);
+    const second = audio.compile('tone', tone, 'rgba32float');
+    await settle(2);
+    finish[1]!();
+    expect(await second).toBeNull();
+    finish[0]!();
+    expect(await first).toBeNull();
+    expect(audio.get('tone')).toMatchObject({ workgroupSizeX: 64 });
+
+    const late = audio.compile('tone', serial, 'rgba32float');
+    await settle(3);
+    audio.evict('tone');
+    finish[2]!();
+    await late;
+    expect(audio.empty).toBe(true);
   });
 
   it('is not built for a shader without @group(2)', async () => {

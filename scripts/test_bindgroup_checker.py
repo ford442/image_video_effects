@@ -83,21 +83,6 @@ def test_reserved_extrabuffer_check_braceless_gate():
     assert check_reserved_extrabuffer_writes(src) == []
 
 
-if __name__ == "__main__":
-    test_core_bindings_only_compatible()
-    test_valid_binding_13_compatible()
-    test_wrong_binding_13_type_incompatible()
-    test_binding_14_incompatible()
-    test_ungated_reserved_extrabuffer_write_flagged()
-    test_gated_reserved_extrabuffer_write_ok()
-    test_gate_variable_reserved_extrabuffer_write_ok()
-    test_reserved_extrabuffer_check_comment_stripped()
-    test_reserved_extrabuffer_check_ignores_high_indices()
-    test_reserved_extrabuffer_check_ignores_equality()
-    test_reserved_extrabuffer_check_braceless_gate()
-    print("test_bindgroup_checker: all passed")
-
-
 def _write_expanded(tmp_path, name, body):
     """The checker reads files as written, so inline the prelude header the way the catalog expands it."""
     prelude = (_SCRIPTS.parent / "public" / "shaders" / "_prelude.wgsl").read_text()
@@ -149,3 +134,15 @@ def test_ungrouped_buffer_write_does_not_count_as_a_sim_agent(tmp_path):
     fake = _SIM_AGENT.replace("@group(1)", "// @group(1)").replace("@group(0) @binding(10)", "@group(0) @binding(10)")
     result = parse_shader(str(_write_expanded(tmp_path, "fake.wgsl", fake)))
     assert result["status"] == "incompatible"
+
+
+if __name__ == "__main__":
+    import inspect
+    import tempfile
+
+    for _name, _test in list(globals().items()):
+        if not _name.startswith("test_"):
+            continue
+        with tempfile.TemporaryDirectory() as _dir:
+            _test(*([Path(_dir)] if inspect.signature(_test).parameters else []))
+    print("test_bindgroup_checker: all passed")

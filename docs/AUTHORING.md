@@ -16,9 +16,10 @@ python3 scripts/new_shader.py my-cool-effect --category generative
 python3 scripts/wgsl_precommit_gate.py --files public/shaders/my-cool-effect.wgsl
 ```
 
-**A shader that makes sound:** add `--sound` and read [`AUDIO_OUT.md`](AUDIO_OUT.md). It scaffolds a
-second entry point, `audio_main`, and sets `audioOutput` in the definition; check the result with
-`npm run verify:shader-audio -- my-drone`.
+**A shader that makes sound:** run `python3 scripts/new_shader.py my-drone --sound` (without
+`--category generative`: those are not offered in the slots, where sound comes from) and read
+[`AUDIO_OUT.md`](AUDIO_OUT.md). It scaffolds a second entry point, `audio_main`, and sets
+`audioOutput` in the definition; check the result with `npm run verify:shader-audio -- my-drone`.
 
 ## Canonical compute template
 

@@ -54,6 +54,25 @@ describe('useAudioAnalyzer', () => {
         taps[0]?.setSources.mockRejectedValueOnce(new BusSourceError('mic', 'denied'));
         await act(async () => { expect(await result.current.startAudio(['shader', 'mic'])).toBe('mic'); });
         expect(error).toHaveBeenCalled();
+        expect(taps[0]?.close).not.toHaveBeenCalled(); // shader sound is still connected
+        error.mockRestore();
+    });
+
+    it('closes the tap when all it was asked for failed, unless something newer was asked for', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { BusSourceError, openAudioTap } = await import('../services/audioGraph');
+        const { result } = renderHook(() => useAudioAnalyzer());
+        await act(async () => { await result.current.startAudio(['shader']); });
+        taps[0]?.setSources.mockRejectedValueOnce(new BusSourceError('mic', 'denied'));
+        await act(async () => { await Promise.all([result.current.startAudio(), result.current.startAudio(['media'])]); });
+        expect(taps[0]?.close).not.toHaveBeenCalled();
+        taps[0]?.setSources.mockRejectedValueOnce(new BusSourceError('mic', 'denied'));
+        await act(async () => { expect(await result.current.startAudio()).toBe('mic'); });
+        expect(taps[0]?.close).toHaveBeenCalled();
+        expect(result.current.isActive).toBe(false);
+        await act(async () => { await result.current.startAudio(); });
+        expect(openAudioTap).toHaveBeenCalled();
+        expect(taps).toHaveLength(2);
         error.mockRestore();
     });
 });

@@ -158,6 +158,20 @@
   font-style: italic;
 }
 
+.smm-hint {
+  flex: none;
+  /* Always one line high, so that the list does not move when it fills. */
+  height: 24px;
+  line-height: 24px;
+  padding: 0 12px;
+  border-top: 1px solid #333;
+  color: #aaa;
+  font-size: 11px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* ===== Items ===== */
 .smm-item {
   display: flex;
