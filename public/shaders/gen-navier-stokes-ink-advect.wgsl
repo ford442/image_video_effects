@@ -4,6 +4,9 @@
 //  Features: audio-reactive, mouse-driven, multi-pass, simulation, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-12-14
+//  Upgraded: 2026-12-27
+//  Ideas (2026-12-27): surface ripples (click) rock the water under the
+//         free surface; see the display pass for the full list
 //  A packing: raw (vel.x px/frame, vel.y px/frame, ink density, pressure)
 // ═══════════════════════════════════════════════════════════════════
 //  HEAD's semi-Lagrangian step, viscosity, vorticity confinement, drop
@@ -11,6 +14,7 @@
 //  the velocity divergence-free; the render pass projects and shades.
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Injection Rate, .y = Viscosity, .z = Dispersion, .w = Vorticity Scale
 
 const PI: f32 = 3.14159265359;
@@ -64,6 +68,40 @@ fn sdCapsule(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r: f32) -> f32 {
   let pa = p - a; let ba = b - a;
   let h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
   return length(pa - ba * h) - r;
+}
+
+// ═══ Click-born surface ripples (same code in advect and display) ═══
+// Two packets leave the click and run along the water line. On the unfolded
+// line of period 2 the mirror image at -x carries each reflection, so slope
+// and flow vanish at both walls and the wave stays in the tank.
+//   .x = surface height, .y = flow along x, .z = matching flow along y
+const WATER_Y: f32 = 0.977;
+
+fn wrap2(d: f32) -> f32 {
+  return d - 2.0 * round(d * 0.5);
+}
+
+fn surfaceWave(x: f32, time: f32) -> vec3<f32> {
+  var sum = vec3<f32>(0.0);
+  let count = min(u32(u.config.y), 50u);
+  for (var r: u32 = 0u; r < count; r = r + 1u) {
+    let src = genRippleUv(r);
+    let deep = clamp(WATER_Y - src.y, 0.0, 1.0);
+    // A deeper click reaches the surface later, wider and weaker.
+    let age = time - u.ripples[r].z - deep * 0.3;
+    if (age <= 0.0 || age >= 7.0) { continue; }
+    let amp = mix(1.0, 0.45, deep) * exp(-age * 0.42) * smoothstep(0.0, 0.18, age) * smoothstep(7.0, 5.0, age);
+    let w = 0.055 + 0.04 * deep + age * 0.012;
+    let k = TAU / (0.1 + 0.05 * deep);
+    for (var s: i32 = 0; s < 4; s = s + 1) {
+      let dir = select(-1.0, 1.0, (s & 1) == 1);
+      let side = select(-1.0, 1.0, s >= 2);
+      let d = wrap2(side * x - (src.x + dir * age * 0.32));
+      let env = amp * exp(-(d * d) / (w * w));
+      sum += env * vec3<f32>(cos(k * d), dir * side * cos(k * d), dir * sin(k * d));
+    }
+  }
+  return clamp(sum, vec3<f32>(-1.5), vec3<f32>(1.5));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -197,6 +235,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let inkGrad = vec2<f32>(ve.b - vw.b, vn.b - vs.b);
   let marangoni = 0.16 * (0.7 + treble * 0.5);
   newVel = newVel - inkGrad * marangoni * dt;
+
+  // ── Idea: surface ripples, orbital flow ──
+  // Deep-water motion under the packets, divergence-free and fading with
+  // depth: it rocks the ink below the water line back and forth.
+  let below = WATER_Y - uv.y;
+  if (u.config.y > 0.5 && below < 0.4) {
+    let wave = surfaceWave(uv.x, time);
+    newVel = newVel + wave.yz * exp(-max(below, 0.0) * 13.0) * 0.4 * (resolution.y / 288.0) * dt;
+  }
 
   // Rescue: HEAD faded ink by 0.986 a frame at the default (half-life
   // under a second), so a drop vanished before it could sink or curl.

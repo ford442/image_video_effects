@@ -9,7 +9,7 @@
     "physics",
     "audio-reactive"
   ],
-  "description": "A real K\u00e1rm\u00e1n vortex street: uniform flow from the left is solved past a solid cylinder (advection, sixteen Jacobi pressure iterations, projection), and the wake sheds alternating eddies on its own. Streaklines carry the height each parcel entered at, so they run straight upstream and roll into the street downstream; clockwise and counter-clockwise cores take warm and cool tints. Bass heaves the cylinder at its Strouhal shedding frequency and locks the street. Drag to move the cylinder. Flow Speed sets the inflow, Vortex Separation the cylinder size, Vortex Spacing the viscosity.",
+  "description": "A real K\u00e1rm\u00e1n vortex street: uniform flow from the left is solved past a solid cylinder (advection, sixteen Jacobi pressure iterations, projection), and the wake sheds alternating eddies on its own. Streaklines carry the height each parcel entered at, so they run straight upstream and roll into the street downstream; clockwise and counter-clockwise cores take warm and cool tints. Bass heaves the cylinder at its Strouhal shedding frequency and locks the street. Mids nudge the far wake at half that frequency so eddies of one row pair up, treble sets it swaying slowly, and bass draws the pressure on the cylinder as warm and cool lobes. Drag to move the cylinder; click to release a packet of dye upstream. Flow Speed sets the inflow, Vortex Separation the cylinder size, Vortex Spacing the viscosity.",
   "workgroup_size": [
     16,
     16,

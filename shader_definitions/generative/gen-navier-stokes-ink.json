@@ -16,7 +16,7 @@
     "interactive",
     "depth"
   ],
-  "description": "Navier-Stokes ink in a backlit glass tank, solved for real: advection and forces, twelve pressure iterations a frame inside solid walls, then projection, so sinking ink beads roll into mushroom plumes and pool along the floor. Vorticity confinement, Marangoni skim and a coffee-ring rim shape the ink; raymarched vortex tubes and a faceted emitter corona float above it. A pipette drips on the bass, the pressure field throws caustic veins through the clear water, drag to stir and ink, click to drop a bead.",
+  "description": "Navier-Stokes ink in a backlit glass tank, solved for real: advection and forces, twelve pressure iterations a frame inside solid walls, then projection, so sinking ink beads roll into mushroom plumes and pool along the floor. Vorticity confinement, Marangoni skim and a coffee-ring rim shape the ink; raymarched vortex tubes and a faceted emitter corona float above it. A pipette drips on the bass, the pressure field throws caustic veins through the clear water, drag to stir and ink, click to drop a bead. A click also sends ripples along the water line that reflect off the tank walls. With music, mids draw hairline density sheets where strong ink rests under weak ink, and bass combs streaks along the floor.",
   "workgroup_size": [
     16,
     16,
