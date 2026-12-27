@@ -11,7 +11,7 @@
     "simulation",
     "audio-reactive"
   ],
-  "description": "A real Verlet cloth: 48x48 particles joined by structural, shear and bend links, hung from curtain rings so it scallops between them and billows in 3D under a gust front that sweeps across it. Bass sends a gust wave rolling up from the hem. Hold the pointer to grab the fabric; drag hard to tear it, and torn threads re-knit once their ends meet again. Silk shading with thread-tension sheen and fold occlusion.",
+  "description": "A real Verlet cloth: 48x48 particles joined by structural, shear and bend links, hung from curtain rings so it scallops between them and billows in 3D under a gust front that sweeps across it. Bass sends a gust wave rolling up from the hem. Hold the pointer to grab the fabric; drag hard to tear it, and torn threads re-knit once their ends meet again. Silk shading with thread-tension sheen and fold occlusion. Hard gusts shake dust off the cloth and leave a wind shadow behind deep folds, mids catch the stitching of two panel seams, and a click beats out a dent and a puff of dust.",
   "workgroup_size": [
     16,
     16,

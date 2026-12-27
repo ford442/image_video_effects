@@ -5,7 +5,11 @@
 //            upgraded-rgba, aces-tone-map, chromatic-aberration
 //  Complexity: High
 //  Created: 2026-05-30
-//  Upgraded: 2026-06-06, 2026-09-15, 2026-09-27, 2026-10-25, 2026-12-14
+//  Upgraded: 2026-06-06, 2026-09-15, 2026-09-27, 2026-10-25, 2026-12-14, 2026-12-27
+//  Ideas (2026-12-27): dust shaken off a hard gust (bass) or beaten out by a
+//         click, which also dents the cloth; stitched panel seams (mids); wind
+//         shadow in the lee of a deep fold (bass). All zero in silence with no
+//         click.
 //  Ideas (2026-12-14, multipass): a real Verlet cloth (48x48 particles,
 //         structural/shear/bend links) hung from curtain rings, so it
 //         scallops between rings and billows in 3D; grab-and-tear with the
@@ -14,10 +18,13 @@
 //  Ideas (earlier): gust-front propagation sweeping wind across the lattice; thread-tension sheen along warp/weft; hem lead on the free edge; fold occlusion in concave valleys; selvage stiffness; slack drape
 //  Graph: integrate (…-integrate) -> constrain (…-constrain, repeat 10) -> this pass
 //  A packing: cloth lattice (pos, 1 | prev, link flags) in a 96x48 corner;
-//             this pass copies it through and writes ACES only to writeTexture
+//             dust puffs in rows 48-50 (layout in the integrate pass);
+//             this pass copies them through and writes ACES only to writeTexture
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+const TAU: f32 = 6.28318530718;
 
 fn hash12(p: vec2<f32>) -> f32 {
   var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
@@ -90,6 +97,9 @@ fn pointerHeld() -> bool {
   return u.zoom_config.w > 0.5 && all(u.zoom_config.yz >= vec2<f32>(0.0));
 }
 
+const DUST: i32 = 32;
+const DUST_MARK: f32 = 512.0;
+
 fn bilin(g: vec2<f32>) -> vec3<f32> {
   let c = clamp(vec2<i32>(floor(g)), vec2<i32>(0), vec2<i32>(N - 2));
   let f = g - vec2<f32>(c);
@@ -137,12 +147,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (gid.x >= u32(resolution.x) || gid.y >= u32(resolution.y)) { return; }
   let coord = vec2<i32>(gid.xy);
   // Carry the lattice through (this pass writes A).
-  if (coord.x < 2 * N && coord.y < N) {
+  if (coord.x < 2 * N && coord.y < N + 3) {
     textureStore(dataTextureA, coord, textureLoad(dataTextureC, coord, 0));
   }
   let uv = (vec2<f32>(gid.xy) + 0.5) / resolution;
   let time = u.config.x;
   let bass = plasmaBuffer[0].x;
+  let mids = plasmaBuffer[0].y;
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let windStr = mix(0.2, 2.0, u.zoom_params.x) * (1.0 + bass * 1.5);
   let sheen = u.zoom_params.w;
@@ -183,6 +194,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var color = vec3<f32>(0.035, 0.015, 0.05) * (0.6 + 0.4 * uv.y) * vignette;
   var alpha = 0.35;
   var outDepth = depth * 0.5;
+  var clothZ = -1e3;
 
   if (hit) {
     let c = cell;
@@ -199,6 +211,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let backFace = normal.z < 0.0;
     normal = normal * select(1.0, -1.0, backFace);
     let h = P.z;
+    clothZ = h;
     let stretch = max(length(du) / l.x - 1.0, 0.0) + max(length(dv) / l.y - 1.0, 0.0);
 
     // ── HEAD shading, fed by the 3D cloth ──
@@ -228,11 +241,77 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Slack drape: unstrained cloth hangs a little darker than taut panels.
     let slack = exp(-stretch * 22.0);
     color = color * (1.0 - slack * (1.0 - fold) * 0.18);
+
+    // ── Idea: wind shadow ──
+    // The lee of a deep fold is out of the gust: a cool, quiet strip on the
+    // downwind side only (the integrate pass also takes the push off it).
+    if (bass > 0.0) {
+      var crest = -1e3;
+      for (var s = 2; s <= 8; s += 2) {
+        if (g.x - f32(s) >= 0.0) { crest = max(crest, bilin(vec2<f32>(g.x - f32(s), g.y)).z - f32(s) * 0.006); }
+      }
+      let lee = smoothstep(0.05, 0.17, crest - h) * clamp(bass * 1.4, 0.0, 1.0);
+      color = color * mix(vec3<f32>(1.0), vec3<f32>(0.44, 0.5, 0.68), lee);
+    }
+
+    // ── Idea: stitched seams ──
+    // Three panels, joined under the rings of columns 16 and 32. Twin rows of
+    // topstitching beside each join; a thread shines only where it lies
+    // across the light, and the silk puckers between stitches.
+    if (mids > 0.0) {
+      let sx = min(abs(g.x - 16.0), abs(g.x - 32.0));
+      if (sx < 2.0) {
+        let m = clamp(mids * 1.5, 0.0, 1.0);
+        let cellPx = l.x * resolution.y * 0.5;
+        let half = max(0.075, 0.7 / cellPx);
+        let along = fract(g.y * 0.8);
+        let thread = exp(-pow((sx - 0.36) / half, 2.0)) * smoothstep(0.0, 0.12, along) * smoothstep(0.7, 0.58, along);
+        let T = dv / max(length(dv), 1e-6);
+        let th = dot(T, halfDir);
+        let glint = pow(clamp(1.0 - th * th, 0.0, 1.0), 7.0);
+        let join = exp(-pow(sx / half, 2.0));
+        let pucker = cos(TAU * (along - 0.35)) * exp(-sx * sx * 1.6);
+        color = color * (1.0 - m * (join * 0.45 + pucker * 0.13));
+        color = mix(color, vec3<f32>(0.5, 0.4, 0.55) + vec3<f32>(1.5, 1.35, 1.6) * glint, thread * m * 0.85);
+      }
+    }
     let weave = hash12(uv * 300.0) * 0.05;
     color = color * (1.0 + weave) * mix(0.55, 1.0, vignette);
     let density = smoothstep(-0.5, 0.5, diff);
     alpha = clamp(density * (1.0 + abs(h) * 0.3) * (0.5 + depth * 0.5) + 0.35, 0.0, 1.0);
     outDepth = clamp(0.6 + h * 0.8, 0.0, 1.0);
+  }
+
+  // ── Idea: dust off a hard gust ──
+  // Puffs thrown by the integrate pass, lit from the window side: a soft haze
+  // that spreads and thins, with a few motes that catch the light.
+  let dustHead = textureLoad(dataTextureC, vec2<i32>(0, N + 2), 0);
+  if (dustHead.x > 0.5 && abs(dustHead.w - DUST_MARK) < 0.5) {
+    var haze = 0.0;
+    var motes = 0.0;
+    let pxW = 2.0 / resolution.y * max(1.0, resolution.y / 540.0);
+    for (var k = 0; k < DUST; k++) {
+      let a = textureLoad(dataTextureC, vec2<i32>(k, N), 0);
+      if (a.w <= 0.0 || a.z < clothZ - 0.03) { continue; }
+      let d = tgt - proj(a.xyz);
+      if (dot(d, d) > 0.09) { continue; }
+      let seed = textureLoad(dataTextureC, vec2<i32>(k, N + 1), 0).w;
+      let radius = 0.02 + (0.06 + 0.07 * seed) * (1.0 - a.w * a.w);
+      // Torn edges: the puff is a scrap of cloud, not a ball.
+      let cloud = noise(d * 26.0 + seed * 61.0) * 0.65 + noise(d * 58.0 + seed * 23.0) * 0.35;
+      let d2 = dot(d, d) / (radius * radius) + (cloud - 0.5) * 1.6;
+      let fade = smoothstep(1.0, 0.94, a.w) * smoothstep(0.0, 0.55, a.w);
+      haze += exp(-max(d2, 0.0) * 1.3) * smoothstep(0.2, 0.75, cloud) * fade * 0.42;
+      for (var q = 0; q < 6; q++) {
+        let o = vec2<f32>(hash12(vec2<f32>(seed * 91.0 + f32(q), 3.0)), hash12(vec2<f32>(seed * 57.0 + f32(q), 8.0))) * 2.0 - 1.0;
+        let e = (d - o * radius * 1.35) / pxW;
+        motes += exp(-dot(e, e) * 1.2) * fade * (0.4 + 0.6 * hash12(vec2<f32>(seed * 23.0, f32(q))));
+      }
+    }
+    haze = min(haze, 0.7);
+    motes = min(motes, 1.2);
+    color = color * (1.0 - haze * 0.55) + vec3<f32>(0.6, 0.49, 0.42) * haze + vec3<f32>(1.0, 0.86, 0.7) * motes * 0.8;
+    alpha = clamp(max(alpha, haze + motes * 0.7), 0.0, 1.0);
   }
 
   color = acesToneMap(color * 1.1);

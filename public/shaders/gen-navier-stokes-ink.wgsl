@@ -3,7 +3,11 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-12-14
+//  Upgraded: 2026-10-17, 2026-12-14, 2026-12-27
+//  Ideas (2026-12-27): density sheets where strong ink rests under weak ink
+//         (mids); surface ripples that reflect off the tank walls (click);
+//         floor streaks combed along the solved flow (bass). All three are
+//         zero in silence with no click.
 //  Ideas (2026-12-14, multipass): converged projection in a solid tank
 //         (12 Jacobi iterations a frame; sinking beads roll into mushroom
 //         plumes and pool along the floor); bass drip feeder; pressure caustics
@@ -13,6 +17,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Injection Rate, .y = Viscosity, .z = Dispersion, .w = Vorticity Scale
 
 const PI: f32 = 3.14159265359;
@@ -66,6 +71,76 @@ fn sdCapsule(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, r: f32) -> f32 {
   let pa = p - a; let ba = b - a;
   let h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
   return length(pa - ba * h) - r;
+}
+
+// ═══ Click-born surface ripples (same code in advect and display) ═══
+// Two packets leave the click and run along the water line. On the unfolded
+// line of period 2 the mirror image at -x carries each reflection, so slope
+// and flow vanish at both walls and the wave stays in the tank.
+//   .x = surface height, .y = flow along x, .z = matching flow along y
+const WATER_Y: f32 = 0.977;
+
+fn wrap2(d: f32) -> f32 {
+  return d - 2.0 * round(d * 0.5);
+}
+
+fn surfaceWave(x: f32, time: f32) -> vec3<f32> {
+  var sum = vec3<f32>(0.0);
+  let count = min(u32(u.config.y), 50u);
+  for (var r: u32 = 0u; r < count; r = r + 1u) {
+    let src = genRippleUv(r);
+    let deep = clamp(WATER_Y - src.y, 0.0, 1.0);
+    // A deeper click reaches the surface later, wider and weaker.
+    let age = time - u.ripples[r].z - deep * 0.3;
+    if (age <= 0.0 || age >= 7.0) { continue; }
+    let amp = mix(1.0, 0.45, deep) * exp(-age * 0.42) * smoothstep(0.0, 0.18, age) * smoothstep(7.0, 5.0, age);
+    let w = 0.055 + 0.04 * deep + age * 0.012;
+    let k = TAU / (0.1 + 0.05 * deep);
+    for (var s: i32 = 0; s < 4; s = s + 1) {
+      let dir = select(-1.0, 1.0, (s & 1) == 1);
+      let side = select(-1.0, 1.0, s >= 2);
+      let d = wrap2(side * x - (src.x + dir * age * 0.32));
+      let env = amp * exp(-(d * d) / (w * w));
+      sum += env * vec3<f32>(cos(k * d), dir * side * cos(k * d), dir * sin(k * d));
+    }
+  }
+  return clamp(sum, vec3<f32>(-1.5), vec3<f32>(1.5));
+}
+
+fn grain(p: vec2<f32>) -> f32 {
+  var q = fract(vec3<f32>(p.xyx) * 0.1031);
+  q = q + dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+fn grainSoft(p: vec2<f32>) -> f32 {
+  let i = floor(p);
+  let f = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), p - i);
+  return mix(mix(grain(i), grain(i + vec2<f32>(1.0, 0.0)), f.x),
+             mix(grain(i + vec2<f32>(0.0, 1.0)), grain(i + vec2<f32>(1.0, 1.0)), f.x), f.y);
+}
+
+// ═══ Floor streaks: line integral convolution of fixed grain ═══
+// Grain averaged along the solved flow becomes streaks that lie along it; a
+// travelling window (constant rate) makes them creep downstream. ~ -1..1.
+fn floorStreak(pos: vec2<f32>, unit: f32, time: f32, maxC: vec2<i32>) -> f32 {
+  var acc = 0.0;
+  var wSum = 0.0;
+  for (var side: i32 = 0; side < 2; side = side + 1) {
+    let sgn = select(-1.0, 1.0, side == 1);
+    var q = pos;
+    for (var i: i32 = 0; i < 8; i = i + 1) {
+      let w = 0.55 + 0.45 * cos(TAU * (sgn * f32(i) / 9.0 - time * 0.8));
+      acc += grainSoft(q / (unit * vec2<f32>(7.0, 1.7))) * w;
+      wSum += w;
+      // Mean of a 2x2 block: the solver's odd-even velocity noise cancels.
+      let b = vec2<i32>(floor(q));
+      let v = (loadC(b, maxC).rg + loadC(b + vec2<i32>(1, 0), maxC).rg
+             + loadC(b + vec2<i32>(0, 1), maxC).rg + loadC(b + vec2<i32>(1, 1), maxC).rg) * 0.25;
+      q = q + sgn * v / max(length(v), 0.35) * unit * 2.4;
+    }
+  }
+  return clamp((acc / max(wSum, 1e-3) - 0.5) * 4.5, -1.0, 1.0);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -232,10 +307,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let pu = vec2<f32>(0.15 + 0.175 * f32(k), 0.3 + 0.1 * f32(k % 3));
     hasSrc += dot(textureSampleLevel(readTexture, u_sampler, pu, 0.0).rgb, vec3<f32>(1.0));
   }
+  // Surface ripples lift and drop the bright water line (0 with no click).
+  var surf = 0.0;
+  if (u.config.y > 0.5) { surf = surfaceWave(uv.x, time).x; }
+  let lineY = uv.y - surf * 0.02;
   let lightbox = mix(vec3<f32>(0.42, 0.55, 0.62), vec3<f32>(0.78, 0.86, 0.9), uv.y)
     * (1.0 - 0.35 * dot(uv - 0.5, uv - 0.5))
     + vec3<f32>(0.35, 0.45, 0.5) * caustic * 0.35
-    + vec3<f32>(0.5, 0.55, 0.6) * smoothstep(0.965, 0.99, uv.y) * smoothstep(1.0, 0.99, uv.y);
+    + vec3<f32>(0.5, 0.55, 0.6) * smoothstep(0.965, 0.99, lineY) * smoothstep(1.0, 0.99, lineY);
   let srcColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
   let inputColor = select(vec4<f32>(lightbox, 1.0), srcColor, hasSrc > 0.02);
   let inputDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
@@ -243,9 +322,69 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let alpha = clamp(newInk * depth * 1.5 + vorticity * depth * 0.3 + alpha3d, 0.0, 0.95);
 
-  let finalColor = mix(inputColor.rgb, outCol, alpha);
+  var finalColor = mix(inputColor.rgb, outCol, alpha);
   // Porter-Duff "over": ink/tube coverage over whatever lies beneath
-  let finalAlpha = clamp(alpha + inputColor.a * (1.0 - alpha), 0.0, 1.0);
+  var finalAlpha = clamp(alpha + inputColor.a * (1.0 - alpha), 0.0, 1.0);
+  let px = max(1.0, resolution.y / 420.0);
+
+  // ── Idea: surface ripples, light under the crests ──
+  // A crest is a lens: it gathers light into a short ray below itself, and
+  // the trough beside it leaves a shade. Both die out with depth.
+  if (surf != 0.0) {
+    let sink = max(WATER_Y - uv.y, 0.0);
+    let ray = surf * exp(-sink * 11.0) * smoothstep(1.0, 0.97, uv.y);
+    finalColor = min(finalColor * (1.0 + clamp(ray, -0.8, 1.2) * 0.3), vec3<f32>(1.0));
+  }
+
+  // ── Idea: density sheets ──
+  // Where stronger ink rests under weaker ink the step is stable and draws
+  // out into thin sheets. Hairlines on levels of equal density: light bends
+  // through each step into a dark line with a pale one just above it.
+  if (mids > 0.0) {
+    // Smoothed ink and its slope (3x3 at a small stride), so the lines
+    // follow layers and not single-pixel eddies.
+    let st = i32(round(px * 2.0));
+    let n1 = loadC(coord + vec2<i32>(0, st), maxC).b;
+    let s1 = loadC(coord - vec2<i32>(0, st), maxC).b;
+    let e1 = loadC(coord + vec2<i32>(st, 0), maxC).b;
+    let w1 = loadC(coord - vec2<i32>(st, 0), maxC).b;
+    let ne = loadC(coord + vec2<i32>(st, st), maxC).b;
+    let nw = loadC(coord + vec2<i32>(-st, st), maxC).b;
+    let se = loadC(coord + vec2<i32>(st, -st), maxC).b;
+    let sw = loadC(coord + vec2<i32>(-st, -st), maxC).b;
+    let mean = (4.0 * newInk + 2.0 * (n1 + s1 + e1 + w1) + ne + nw + se + sw) / 16.0;
+    let slope = vec2<f32>(2.0 * (e1 - w1) + ne + se - nw - sw, 2.0 * (n1 - s1) + ne + nw - se - sw)
+              / (8.0 * f32(st));
+    if (mean > 0.02) {
+      let g = length(slope);
+      let level = log2(1.0 + mean * 5.0) * 2.2;
+      let perPx = g * 11.0 / ((1.0 + mean * 5.0) * 0.6931) * px;
+      let stable = smoothstep(0.45, 0.85, -slope.y / max(g, 1e-5));
+      let resolved = smoothstep(0.012, 0.045, perPx) * smoothstep(0.4, 0.18, perPx);
+      let off = (fract(level) - 0.5) / max(perPx, 1e-4);
+      let dark = exp(-off * off * 1.1);
+      let pale = exp(-(off + 2.0) * (off + 2.0) * 1.1);
+      let sheet = stable * resolved * clamp(mids * 1.5, 0.0, 1.0);
+      finalColor = mix(finalColor, vec3<f32>(0.07, 0.1, 0.32), dark * sheet * 0.75);
+      finalColor = min(finalColor + vec3<f32>(0.32, 0.36, 0.4) * pale * sheet, vec3<f32>(1.0));
+      finalAlpha = max(finalAlpha, dark * sheet * 0.75);
+    }
+  }
+
+  // ── Idea: floor streaks ──
+  // The wall layer: water on the floor lags the flow above it, and sediment
+  // is combed into streaks along the solved velocity. Still water has none.
+  if (bass > 0.0 && uv.y < 0.1) {
+    let layer = smoothstep(0.1, 0.02, uv.y);
+    let run = smoothstep(0.2, 1.6, length(newVel));
+    let amt = layer * run * clamp(bass * 1.4, 0.0, 1.0);
+    if (amt > 0.002) {
+      let s = floorStreak(vec2<f32>(coord) + 0.5, px, time, maxC);
+      finalColor = mix(finalColor, vec3<f32>(0.1, 0.13, 0.3), max(s, 0.0) * amt * 0.7);
+      finalColor = min(finalColor * (1.0 + max(-s, 0.0) * amt * 0.45), vec3<f32>(1.0));
+      finalAlpha = max(finalAlpha, max(s, 0.0) * amt * 0.7);
+    }
+  }
 
   // Real depth: 2D ink column vs 3D tube/corona surface, whichever is nearer
   let outDepth = clamp(max(newInk * depth, depth3d * 0.9), 0.0, 1.0);

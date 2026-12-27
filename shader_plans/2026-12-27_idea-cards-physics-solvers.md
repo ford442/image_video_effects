@@ -97,3 +97,28 @@ FORBID: a print or pattern on the silk, dust in still air, a second fold occlusi
 A PACKING: lattice corner (0..95, 0..47) unchanged. Rows 48-50 (unused at HEAD): row 48 texel k = dust puff
   k (pos.xyz, life 1..0), row 49 = (vel.xyz, seed), row 50 texel 0 = (live puffs, 0, 0, marker)
 ```
+
+## As built
+
+All ten ideas are in the files; grep "Idea:" and the "Ideas (2026-12-27)" line of each header. The three
+constrain / pressure passes are untouched.
+
+| Shader | Where each idea lives |
+|---|---|
+| ink | 1 `sheet` block in the display pass; 2 `surfaceWave` in both advect (orbital flow) and display (water line, rays); 3 `floorStreak` |
+| wake | 1 `pair` in `farPsi` (advect) and the `bridge` block (display); 2 the `cp` block; 3 `sway` in `farPsi`; 4 the `dye` block |
+| cloth | 1 `dustStep` / `throwFrom` and the click push (integrate), the puff loop (display); 2 the `thread` block; 3 `shelter` (integrate) and `lee` (display) |
+
+- **Default look:** 30 snapshots on SwiftShader (five setups per shader: defaults, moving and held pointer,
+  sliders at 0 and at 1, start times 0 / 600 / 3000 s, `rgba16float` state). Colour, alpha, depth and stored
+  state are bit-identical to `main`; the only exception is the new dust rows of the cloth, whose marker is
+  written at rest.
+- **Wake solver:** with music and a small, fast cylinder, shedding stays at 0.01328 cycles per frame on both
+  builds up to 2.5 diameters behind the cylinder. The share of cross-stream motion near half that frequency
+  goes from 0.5 % on `main` to 46 % at 18 diameters, which is the pairing. The wake centre swings over
+  44 px instead of 29 px at 16 diameters.
+- **One thing moved from the cards:** the pairing force has to run at half the shedding frequency, which
+  depends on Flow Speed and cylinder size. Its phase therefore jumps while one of those sliders is dragged,
+  as the heave on `main` does. The force is weak, so the eddies do not jump. Audio does not shift the phase.
+- **Cost:** on SwiftShader, 512x288, with music and one click, a frame takes about 1.1x (ink), 1.5x (wake)
+  and 1.4x (cloth) as long as on `main`. No real GPU has been measured.
