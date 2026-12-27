@@ -479,7 +479,10 @@ function MainApp() {
         gpuEncode,
         gpuEncodeAvailable,
         setGpuEncode,
+        includeSound,
+        setIncludeSound,
     } = useRecording({
+        shaderSoundLive: shaderSound.live,
         rendererRef,
         webgpuCanvasRef,
         openRecordingShareModal,
@@ -823,6 +826,8 @@ function MainApp() {
                 gpuEncode={gpuEncode}
                 gpuEncodeAvailable={gpuEncodeAvailable}
                 setGpuEncode={setGpuEncode}
+                includeSound={includeSound}
+                setIncludeSound={setIncludeSound}
                 handleTakeScreenshot={handleTakeScreenshot}
                 setShowShaderScanner={setShowShaderScanner}
                 activeRendererType={activeRendererType}

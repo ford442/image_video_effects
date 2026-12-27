@@ -100,19 +100,6 @@
       }
     },
     {
-      "id": "tidal-organ-drone",
-      "added_by": "defer-thumbnail",
-      "deferred_at": "2026-12-27",
-      "expires": "2027-01-26",
-      "reason": "other",
-      "failure_note": {
-        "category": "no-gpu",
-        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
-        "adapter": "none",
-        "timestamp": "2026-12-27T08:00:00.000Z"
-      }
-    },
-    {
       "id": "gen-clockwork-nutcracker-orrery",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -271,19 +258,6 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-25T10:26:02.867Z"
-      }
-    },
-    {
-      "id": "scanline-sonata",
-      "added_by": "defer-thumbnail",
-      "deferred_at": "2026-12-27",
-      "expires": "2027-01-26",
-      "reason": "other",
-      "failure_note": {
-        "category": "no-gpu",
-        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
-        "adapter": "none",
-        "timestamp": "2026-12-27T08:00:00.000Z"
       }
     },
     {
@@ -450,19 +424,6 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-25T06:14:11.622Z"
-      }
-    },
-    {
-      "id": "marble-chimes",
-      "added_by": "defer-thumbnail",
-      "deferred_at": "2026-12-27",
-      "expires": "2027-01-26",
-      "reason": "other",
-      "failure_note": {
-        "category": "no-gpu",
-        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
-        "adapter": "none",
-        "timestamp": "2026-12-27T08:00:00.000Z"
       }
     },
     {
@@ -872,6 +833,19 @@
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
     },
     {
+      "id": "gen-wof-garden-hose-coil",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:46:27.811Z"
+      }
+    },
+    {
       "id": "gen-wof-laser-chladni-stage",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-20",
@@ -898,6 +872,19 @@
       }
     },
     {
+      "id": "gen-wof-mailbox-flag-laser",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:46:27.492Z"
+      }
+    },
+    {
       "id": "gen-wof-mirror-corridor-echo",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-26",
@@ -911,6 +898,19 @@
       }
     },
     {
+      "id": "gen-wof-patio-chair-laser-grid",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:46:28.437Z"
+      }
+    },
+    {
       "id": "gen-wof-pizza-box-thermal-aura",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-26",
@@ -921,6 +921,19 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-26T18:03:20.465Z"
+      }
+    },
+    {
+      "id": "gen-wof-porch-swing-pendulum",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T17:46:28.130Z"
       }
     },
     {
@@ -1031,6 +1044,19 @@
       }
     },
     {
+      "id": "marble-chimes",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T08:00:00.000Z"
+      }
+    },
+    {
       "id": "oscilloscope-tone",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-12-27",
@@ -1041,6 +1067,32 @@
         "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
         "adapter": "none",
         "timestamp": "2026-12-27T07:01:42.151Z"
+      }
+    },
+    {
+      "id": "scanline-sonata",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "tidal-organ-drone",
+      "added_by": "defer-thumbnail",
+      "deferred_at": "2026-12-27",
+      "expires": "2027-01-26",
+      "reason": "other",
+      "failure_note": {
+        "category": "no-gpu",
+        "message": "Cloud VM has no hardware GPU. Shader was reviewed on SwiftShader renders only; the thumbnail still needs a capture on a GPU machine.",
+        "adapter": "none",
+        "timestamp": "2026-12-27T08:00:00.000Z"
       }
     }
   ]

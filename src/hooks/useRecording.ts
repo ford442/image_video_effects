@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect, RefObject } from 'react';
 import { RendererManager } from '../renderer/RendererManager';
+import type { LiveSoundCapture } from '../recording/liveSound';
 import {
     forcesMediaRecorder,
     isGpuEncodeAvailable,
@@ -8,6 +9,8 @@ import {
     writeGpuEncodePreference,
     type GpuEncodeSession,
 } from '../recording/gpuEncodeSupport';
+
+const loadLiveSound = () => import(/* webpackChunkName: "live-sound" */ '../recording/liveSound');
 
 const CLIP_SECONDS = 8;
 const CLIP_FPS = 60;
@@ -18,6 +21,8 @@ export interface UseRecordingOptions {
     webgpuCanvasRef: RefObject<HTMLCanvasElement | null>;
     openRecordingShareModal: () => void;
     setStatus: (status: string) => void;
+    /** Shader sound is switched on and playing (#1952). */
+    shaderSoundLive?: boolean;
 }
 
 export interface UseRecordingReturn {
@@ -29,6 +34,9 @@ export interface UseRecordingReturn {
     gpuEncode: boolean;
     gpuEncodeAvailable: boolean;
     setGpuEncode: (enabled: boolean) => void;
+    /** Record the shader sound too, when it is live. */
+    includeSound: boolean;
+    setIncludeSound: (include: boolean) => void;
 }
 
 /**
@@ -39,6 +47,7 @@ export interface UseRecordingReturn {
 function startGpuEncode(
     manager: RendererManager,
     canvas: HTMLCanvasElement,
+    sound: LiveSoundCapture | null,
 ): Promise<GpuEncodeSession | null> {
     return startGpuEncodeSession({
         canvas,
@@ -51,6 +60,7 @@ function startGpuEncode(
         height: canvas.height,
         fps: CLIP_FPS,
         bitrate: CLIP_BITRATE,
+        sound,
     });
 }
 
@@ -59,6 +69,7 @@ export function useRecording({
     webgpuCanvasRef,
     openRecordingShareModal,
     setStatus,
+    shaderSoundLive = false,
 }: UseRecordingOptions): UseRecordingReturn {
     const [isRecording, setIsRecording] = useState(false);
     const [recordingCountdown, setRecordingCountdown] = useState(8);
@@ -67,7 +78,10 @@ export function useRecording({
     const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
     const wasmRecordingPromiseRef = useRef<Promise<Blob> | null>(null);
     const recordingFinishedRef = useRef(false);
-    const gpuRecorderRef = useRef<GpuEncodeSession | null>(null);
+    /** WebCodecs, or MediaRecorder with sound. */
+    const sessionRef = useRef<{ stop(): Promise<Blob> } | null>(null);
+    const [includeSound, setIncludeSound] = useState(true);
+    const recordsSound = shaderSoundLive && includeSound;
     const gpuEncodeAvailable = isGpuEncodeAvailable();
     const [gpuEncode, setGpuEncodeState] = useState(() => gpuEncodeAvailable && readGpuEncodePreference());
 
@@ -105,14 +119,16 @@ export function useRecording({
         clearRecordingTimer();
 
         const manager = rendererRef.current;
-        const gpuRecorder = gpuRecorderRef.current;
-        if (gpuRecorder) {
-            gpuRecorderRef.current = null;
-            gpuRecorder.stop()
+        const session = sessionRef.current;
+        if (session) {
+            sessionRef.current = null;
+            session.stop()
                 .then(finishRecordingBlob)
                 .catch((e) => {
-                    console.error('GPU encode recording failed:', e);
-                    setStatus('❌ GPU encode failed. Turn off GPU encode to use MediaRecorder.');
+                    console.error('Recording failed:', e);
+                    setStatus(gpuEncode
+                        ? '❌ GPU encode failed. Turn off GPU encode to use MediaRecorder.'
+                        : '❌ Recording failed. Browser may not support this feature.');
                 })
                 .finally(() => {
                     manager?.setRecording(false);
@@ -137,7 +153,7 @@ export function useRecording({
         setIsRecording(false);
         setRecordingCountdown(8);
         rendererRef.current?.setRecording?.(false);
-    }, [clearRecordingTimer, finishRecordingBlob, rendererRef, setStatus]);
+    }, [clearRecordingTimer, finishRecordingBlob, gpuEncode, rendererRef, setStatus]);
 
     const startCountdown = useCallback((label: string) => {
         let count = CLIP_SECONDS;
@@ -167,10 +183,13 @@ export function useRecording({
 
         // WASM: WebCodecs is the bridge default (usesInternalRecording below).
         if (gpuEncode && gpuEncodeAvailable && !manager.usesInternalRecording() && !forcesMediaRecorder()) {
+            let sound: LiveSoundCapture | null = null;
             try {
-                const recorder = await startGpuEncode(manager, canvas);
+                if (recordsSound) sound = await (await loadLiveSound()).openSoundCapture();
+                const recorder = await startGpuEncode(manager, canvas, sound);
                 if (recorder) {
-                    gpuRecorderRef.current = recorder;
+                    sound = null; // the recorder's now
+                    sessionRef.current = recorder;
                     manager.setRecording(true);
                     setIsRecording(true);
                     setRecordingCountdown(CLIP_SECONDS);
@@ -181,6 +200,8 @@ export function useRecording({
                 console.warn('[Recording] GPU encode unavailable for this backend/browser; using MediaRecorder');
             } catch (e) {
                 console.warn('[Recording] GPU encode failed to start; using MediaRecorder:', e);
+            } finally {
+                sound?.close();
             }
         }
 
@@ -215,6 +236,16 @@ export function useRecording({
 
                 startCountdown(' (WASM)');
 
+                return;
+            }
+
+            if (recordsSound) {
+                sessionRef.current = (await loadLiveSound()).startSoundRecorder(canvas, CLIP_FPS, CLIP_BITRATE);
+                manager.setRecording(true);
+                setIsRecording(true);
+                setRecordingCountdown(CLIP_SECONDS);
+                setStatus(`🔴 Recording with sound… ${CLIP_SECONDS}s`);
+                startCountdown(' with sound');
                 return;
             }
 
@@ -258,16 +289,16 @@ export function useRecording({
             console.error('Recording failed:', e);
             setStatus('❌ Recording failed. Browser may not support this feature.');
         }
-    }, [finishRecordingBlob, gpuEncode, gpuEncodeAvailable, startCountdown, rendererRef, webgpuCanvasRef, setStatus]);
+    }, [finishRecordingBlob, gpuEncode, gpuEncodeAvailable, recordsSound, startCountdown, rendererRef, webgpuCanvasRef, setStatus]);
 
     useEffect(() => {
         const currentRenderer = rendererRef.current;
         return () => {
             clearRecordingTimer();
-            const gpuRecorder = gpuRecorderRef.current;
-            if (gpuRecorder) {
-                gpuRecorderRef.current = null;
-                gpuRecorder.stop().catch(() => {});
+            const session = sessionRef.current;
+            if (session) {
+                sessionRef.current = null;
+                session.stop().catch(() => {});
             } else if (currentRenderer?.usesInternalRecording()) {
                 currentRenderer.stopRendererRecording();
             } else if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -284,5 +315,7 @@ export function useRecording({
         gpuEncode,
         gpuEncodeAvailable,
         setGpuEncode,
+        includeSound,
+        setIncludeSound,
     };
 }

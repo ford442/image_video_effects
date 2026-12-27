@@ -18,6 +18,7 @@ vi.mock('webm-muxer', () => ({
   },
   Muxer: class {
     addVideoChunk = vi.fn();
+    addAudioChunk = vi.fn();
     finalize = vi.fn();
     target: { buffer: ArrayBuffer };
     options: { target: { buffer: ArrayBuffer } };
@@ -193,6 +194,41 @@ describe('GpuEncodeRecorder', () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('not tagged'));
       warn.mockRestore();
     });
+  });
+
+  it('adds the sound of its pictures, first to last, and frees the capture (#1952)', async () => {
+    const sound = { sampleRate: 48_000, read: vi.fn(async () => new Float32Array(2 * 9600)), close: vi.fn() };
+    const raf = manualRaf();
+    const source: GpuFrameSource = { kind: 'canvas', grab: (timestamp) => new FakeVideoFrame('c', { timestamp }) as unknown as VideoFrame };
+    // No audio codec: null, so that the caller can take MediaRecorder with sound instead.
+    expect(await GpuEncodeRecorder.start(source, { ...opts, sound }, raf)).toBeNull();
+
+    class FakeAudioEncoder {
+      static isConfigSupported = async (config: AudioEncoderConfig) => ({ supported: config.codec === 'opus', config });
+      state = 'configured';
+      encodeQueueSize = 0;
+      constructor(readonly init: AudioEncoderInit) {}
+      configure() {}
+      encode() { this.init.output({ timestamp: 0 } as EncodedAudioChunk, {}); }
+      async flush() {}
+      close() { this.state = 'closed'; }
+    }
+    vi.stubGlobal('AudioEncoder', FakeAudioEncoder);
+    vi.stubGlobal('AudioData', class { close() {} });
+    try {
+      const recorder = await GpuEncodeRecorder.start(source, { ...opts, sound }, raf);
+      await raf.advance(40);
+      await raf.advance(40);
+      await raf.advance(40);
+      await recorder!.stop();
+      const muxer = mockMuxerInstances.at(-1)! as unknown as { addAudioChunk: Mock; options: unknown };
+      expect(muxer.options).toMatchObject({ audio: { codec: 'A_OPUS', numberOfChannels: 2, sampleRate: 48_000 } });
+      expect(sound.read).toHaveBeenCalledWith(40, 120 + 1000 / 30);
+      expect(muxer.addAudioChunk).toHaveBeenCalled();
+      expect(sound.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('resolves null when no codec is supported', async () => {

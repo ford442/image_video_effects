@@ -124,6 +124,8 @@ export interface AppShellProps {
     gpuEncode?: boolean;
     gpuEncodeAvailable?: boolean;
     setGpuEncode?: (enabled: boolean) => void;
+    includeSound?: boolean;
+    setIncludeSound?: (include: boolean) => void;
     handleTakeScreenshot: () => void;
     setShowShaderScanner: (show: boolean) => void;
     activeRendererType: RendererType;
@@ -274,6 +276,8 @@ export function AppShell(props: AppShellProps) {
         gpuEncode,
         gpuEncodeAvailable,
         setGpuEncode,
+        includeSound,
+        setIncludeSound,
         handleTakeScreenshot,
         setShowShaderScanner,
         activeRendererType,
@@ -458,6 +462,8 @@ export function AppShell(props: AppShellProps) {
                         gpuEncode={gpuEncode}
                         gpuEncodeAvailable={gpuEncodeAvailable}
                         onGpuEncodeChange={setGpuEncode}
+                        includeSound={includeSound}
+                        onIncludeSoundChange={setIncludeSound}
                         onTakeScreenshot={handleTakeScreenshot}
                         onOpenShaderScanner={() => setShowShaderScanner(true)}
                         activeRendererType={activeRendererType}

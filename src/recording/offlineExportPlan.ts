@@ -12,6 +12,11 @@ export type OfflineCodecId = 'h264' | 'hevc' | 'av1' | 'vp9' | 'vp8';
 export type OfflineCodecChoice = OfflineCodecId | 'auto';
 export type OfflineQuality = 'standard' | 'high' | 'master';
 
+/** Of the shader sound in an export (#1952): every codec takes it, and it is Opus's own rate. */
+export const OFFLINE_SOUND_RATE = 48_000;
+/** Bits per second of an audio track. */
+export const AUDIO_TRACK_BITRATE = 192_000;
+
 export interface OfflineCodecCandidate {
   id: OfflineCodecId;
   container: OfflineContainer;

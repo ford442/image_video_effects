@@ -9,6 +9,9 @@
  *   .mp4  — mp4-muxer: H.264 / HEVC / AV1 / VP9 (what Resolume, Premiere, Instagram take)
  *   .webm — webm-muxer: VP9 / AV1 / VP8
  *
+ * With `soundFrames` the file also has an audio track (#1952): the caller hands over each frame's
+ * samples with `encodeSound`, and the whole must come to exactly that many.
+ *
  * Output goes to a FileSystemWritableFileStream when the page got one (streamed to disk,
  * no 2 GiB Blob ceiling) or to memory → Blob.
  */
@@ -24,8 +27,16 @@ import {
   Muxer as WebmMuxer,
 } from 'webm-muxer';
 import {
+  audioTrackOptions,
+  AudioTrackEncoder,
+  pickAudioEncoderConfig,
+  type AudioTrackEncoderDeps,
+  type PickedAudioEncoder,
+} from './audioTrackEncoder';
+import {
   offlineBitrate,
   offlineCodecCandidates,
+  OFFLINE_SOUND_RATE,
   type OfflineCodecCandidate,
   type OfflineCodecChoice,
   type OfflineContainer,
@@ -43,6 +54,9 @@ export interface OfflineEncodeOptions {
   bitrate?: number;
   /** Stream to this file (File System Access API); omitted → in memory, finish() returns a Blob. */
   stream?: FileSystemWritableFileStream | null;
+  /** Add an audio track of this many samples per channel, at `soundRate`. */
+  soundFrames?: number;
+  soundRate?: number;
   /** Seconds between keyframes (default 2). */
   keyframeIntervalSec?: number;
 }
@@ -86,12 +100,15 @@ export async function pickOfflineEncoderConfig(
 
 interface AnyMuxer {
   addVideoChunk(chunk: EncodedVideoChunk, meta?: EncodedVideoChunkMetadata): void;
+  addAudioChunk(chunk: EncodedAudioChunk, meta?: EncodedAudioChunkMetadata, timestamp?: number): void;
   finalize(): void;
 }
 
 export interface OfflineEncoderDeps {
   isConfigSupported?: IsConfigSupported;
   createEncoder?: (init: VideoEncoderInit) => VideoEncoder;
+  isAudioConfigSupported?: (config: AudioEncoderConfig) => Promise<AudioEncoderSupport>;
+  audio?: AudioTrackEncoderDeps;
 }
 
 export class OfflineEncodeSession {
@@ -106,6 +123,7 @@ export class OfflineEncodeSession {
     private readonly muxer: AnyMuxer,
     private readonly bufferTarget: { buffer: ArrayBuffer } | null,
     private readonly keyframeEvery: number,
+    private readonly sound: AudioTrackEncoder | null,
   ) {}
 
   /** Null when no candidate codec is supported for this container, size and rate. */
@@ -113,6 +131,16 @@ export class OfflineEncodeSession {
     const picked = await pickOfflineEncoderConfig(opts, deps.isConfigSupported);
     if (!picked) return null;
     const { candidate, config } = picked;
+    let sound: PickedAudioEncoder | null = null;
+    if (opts.soundFrames) {
+      sound = await pickAudioEncoderConfig(opts.container, opts.soundRate ?? OFFLINE_SOUND_RATE, deps.isAudioConfigSupported);
+      if (!sound) {
+        const other = opts.container === 'mp4' ? 'try WebM, or ' : '';
+        throw new Error(`this browser cannot encode sound for ${opts.container.toUpperCase()}: ${other}render without the shader sound`);
+      }
+    }
+    // webm-muxer and mp4-muxer name their codecs differently; the pick is made for this container.
+    const audio = sound ? audioTrackOptions(sound) : undefined;
     const stream = opts.stream ?? null;
     const toFile = stream !== null;
 
@@ -123,7 +151,14 @@ export class OfflineEncodeSession {
       if (!toFile) bufferTarget = target as Mp4ArrayBufferTarget;
       muxer = new Mp4Muxer({
         target,
-        video: { codec: candidate.muxCodec as 'avc' | 'hevc' | 'vp9' | 'av1', width: opts.width, height: opts.height, frameRate: opts.fps },
+        video: {
+          codec: candidate.muxCodec as 'avc' | 'hevc' | 'vp9' | 'av1',
+          width: opts.width,
+          height: opts.height,
+          // Whole rates only. Without it the timestamps alone say when a frame is due (29.97).
+          ...(Number.isInteger(opts.fps) ? { frameRate: opts.fps } : {}),
+        },
+        audio: audio as { codec: 'aac' | 'opus'; numberOfChannels: number; sampleRate: number } | undefined,
         // In memory the index goes up front (Fast Start); streaming writes it at the end.
         fastStart: toFile ? false : 'in-memory',
         firstTimestampBehavior: 'offset',
@@ -134,6 +169,7 @@ export class OfflineEncodeSession {
       muxer = new WebmMuxer({
         target,
         video: { codec: candidate.muxCodec, width: opts.width, height: opts.height, frameRate: opts.fps },
+        audio,
         firstTimestampBehavior: 'offset',
       });
     }
@@ -147,8 +183,17 @@ export class OfflineEncodeSession {
     };
     const encoder = deps.createEncoder ? deps.createEncoder(init) : new VideoEncoder(init);
     encoder.configure(config);
+    let track: AudioTrackEncoder | null = null;
+    if (sound) {
+      try {
+        track = await AudioTrackEncoder.start(sound, opts.soundFrames ?? 0, (chunk, meta, t) => muxer.addAudioChunk(chunk, meta, t), deps.audio);
+      } catch (e) {
+        encoder.close();
+        throw e;
+      }
+    }
     const keyframeEvery = Math.max(1, Math.round((opts.keyframeIntervalSec ?? 2) * opts.fps));
-    session = new OfflineEncodeSession(candidate, config, encoder, muxer, bufferTarget, keyframeEvery);
+    session = new OfflineEncodeSession(candidate, config, encoder, muxer, bufferTarget, keyframeEvery, track);
     return session;
   }
 
@@ -171,6 +216,12 @@ export class OfflineEncodeSession {
     if (this.encodeError) throw this.encodeError;
   }
 
+  /** The samples that go with the next frame (interleaved stereo). Needs `soundFrames`. */
+  async encodeSound(samples: Float32Array<ArrayBuffer>): Promise<void> {
+    if (this.closed || !this.sound) throw new Error('the offline encoder has no open audio track');
+    await this.sound.add(samples);
+  }
+
   /** Flush and finalize. Returns the file as a Blob when it was built in memory, else null. */
   async finish(): Promise<Blob | null> {
     if (this.encodeError) {
@@ -181,7 +232,12 @@ export class OfflineEncodeSession {
       this.abort();
       throw new Error('offline encoder received no frames');
     }
-    await this.encoder.flush();
+    try {
+      await Promise.all([this.encoder.flush(), this.sound?.finish()]);
+    } catch (e) {
+      this.abort();
+      throw e;
+    }
     if (this.encodeError) {
       this.abort();
       throw this.encodeError;
@@ -200,6 +256,7 @@ export class OfflineEncodeSession {
     this.closed = true;
     try {
       if (this.encoder.state !== 'closed') this.encoder.close();
+      this.sound?.close();
     } catch {
       // already closed
     }

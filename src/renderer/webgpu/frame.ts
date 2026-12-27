@@ -179,6 +179,21 @@ export class WebGPUFrameRenderer {
     }
   }
 
+  /**
+   * Upload this frame's inputs without rendering it, and call `run` while the slots hold their
+   * modulated values: an offline render generates a frame's sound before its picture (#1952).
+   * renderFrame at the same time evaluates the modulation again with no time passed.
+   */
+  withFrameInputs(state: WebGPUFrameState, run: () => void): void {
+    const restoreBase = getModulationRuntime().applyOverlay(state.slots, state.currentTime, state.audioDepth);
+    try {
+      this.writeUniforms(state);
+      run();
+    } finally {
+      restoreBase();
+    }
+  }
+
   private encodeFrame(state: WebGPUFrameState, device: GPUDevice): void {
     state.timestampRuntime.frame.reset();
 

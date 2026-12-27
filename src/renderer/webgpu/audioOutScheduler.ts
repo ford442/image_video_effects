@@ -35,7 +35,7 @@ export interface AudioTickPlan {
 }
 
 /**
- * Tracks the next block's first frame. It moves only by whole blocks and only forward:
+ * Tracks the next block's first frame. It moves only forward:
  * `advance()` after a block was submitted, or a skip after a stall.
  */
 export class AudioBlockScheduler {
@@ -91,9 +91,9 @@ export class AudioBlockScheduler {
     return { blocks: Math.max(0, Math.min(maxBlocksPerTick, missing)), skipped };
   }
 
-  /** One block was submitted. */
-  advance(): void {
-    this.next += this.options.blockFrames;
+  /** One block was submitted. Offline blocks may be shorter: a video frame ends inside them. */
+  advance(frames = this.options.blockFrames): void {
+    this.next += frames;
   }
 
   /** Ticking stopped on purpose; the pause before the next tick is not a stall. */

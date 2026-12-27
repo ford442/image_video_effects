@@ -36,9 +36,9 @@ import type { ResolvedRoute } from '../../modulation/types';
 import type { BeatClockAnchor, BeatGrid } from '../../modulation/beatGrid';
 import type { AttachOutputResult, OutputCaptureResult, OutputStatus } from '../webgpu/outputs';
 import type { PacingStatus } from '../../output/framePacer';
-import type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
+import type { FrameInputSnapshot, OfflineAudioRequest, OfflineRenderInfo, OfflineRenderOptions } from '../offlineRender';
 
-export type { FrameInputSnapshot, OfflineRenderInfo, OfflineRenderOptions };
+export type { FrameInputSnapshot, OfflineAudioRequest, OfflineRenderInfo, OfflineRenderOptions };
 
 /** What the worker scope supports (sent once, before init). */
 export interface RenderWorkerCaps {
@@ -225,6 +225,8 @@ export type RenderRpc =
   | { type: 'beginOfflineRender'; requestId: number; options: OfflineRenderOptions }
   /** One frame at exactly `timeSec` from `input`; answers the presented VideoFrame (transferred). */
   | { type: 'renderFrameAt'; requestId: number; timeSec: number; input: FrameInputSnapshot }
+  /** The shader sound of the frame at `timeSec` (#1952); answers interleaved stereo (transferred). */
+  | { type: 'renderAudioAt'; requestId: number; timeSec: number; input: FrameInputSnapshot; request: OfflineAudioRequest }
   /** Back to the live size, clock and rAF loop. */
   | { type: 'endOfflineRender'; requestId: number }
   | { type: 'dispose'; requestId: number };
@@ -251,6 +253,7 @@ export interface RenderRpcResults {
   captureOutputFrame: OutputCaptureResult;
   beginOfflineRender: OfflineRenderInfo;
   renderFrameAt: VideoFrame | null;
+  renderAudioAt: Float32Array<ArrayBuffer>;
   endOfflineRender: true;
   dispose: true;
 }
@@ -373,6 +376,7 @@ export const RENDER_RPC_TYPES = [
   'captureOutputFrame',
   'beginOfflineRender',
   'renderFrameAt',
+  'renderAudioAt',
   'endOfflineRender',
   'dispose',
 ] as const;

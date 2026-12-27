@@ -68,6 +68,7 @@ import {
 import type { AudioOut, AudioOutConsumer, AudioOutHost, AudioOutStatus } from './webgpu/audioOutPass';
 import type { AudioPipeline } from './webgpu/audioOutPipelines';
 import type { AudioReadback, AudioTransportStatus } from './webgpu/audioReadback';
+import type { OfflineAudioOut } from './webgpu/offlineAudioOut';
 import { closeAudioChannelEnd, createAudioChannel, type AudioChannelEnd } from './audioChannel/channel';
 import { canShareMemory } from './worker/inputRing';
 import { getModulationRuntime } from '../modulation/runtime';
@@ -119,6 +120,7 @@ import {
   frameTimestampUs,
   validateOfflineRenderOptions,
   type FrameInputSnapshot,
+  type OfflineAudioRequest,
   type OfflineRenderInfo,
   type OfflineRenderOptions,
 } from './offlineRender';
@@ -136,6 +138,8 @@ interface OfflineSession {
   fps: number;
   /** The job's own video input: frames arrive in renderFrameAt snapshots only. */
   video: TransferredVideoFrames;
+  /** The job's shader sound (#1952); made by its first renderAudioAt. */
+  audio: OfflineAudioOut | null;
   /** Restored by endOfflineRender; live policy changes during the job land here. */
   live: {
     clock: RenderClock;
@@ -1148,6 +1152,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
       clock,
       fps: opts.fps,
       video: offlineVideo,
+      audio: null,
       live: {
         clock: this.clock,
         canvasW: this.canvasW,
@@ -1232,11 +1237,48 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     return grabbed;
   }
 
+  /**
+   * The shader sound of the offline frame at `timeSec`, as interleaved stereo (#1952). Call it
+   * before renderFrameAt for the same time: `audio_main` sees this frame's time, sliders and audio
+   * input, and the textures the previous frame left. Successive requests must be contiguous.
+   */
+  async renderAudioAt(
+    timeSec: number,
+    input: Omit<FrameInputSnapshot, 'videoFrame'>,
+    { sampleRate, startFrame, frames }: OfflineAudioRequest,
+  ): Promise<Float32Array<ArrayBuffer>> {
+    const session = this.offline;
+    if (!session) throw new Error('no offline render is active (call beginOfflineRender first)');
+    if (!Number.isFinite(timeSec) || timeSec < 0) throw new RangeError(`renderAudioAt needs a time >= 0 (got ${timeSec})`);
+    if (!Number.isInteger(startFrame) || startFrame < 0 || !Number.isInteger(frames) || frames < 0) {
+      throw new RangeError(`renderAudioAt needs whole sample positions (got ${startFrame} + ${frames})`);
+    }
+    const { OfflineAudioOut: Offline } = await import('./webgpu/offlineAudioOut');
+    const state = this.frameState;
+    if (this.offline !== session || !state?.initialized || !this.device) throw new Error('the offline render has ended');
+    const audio = (session.audio ??= new Offline(
+      { ...this.audioOutHost, slots: () => this.slots },
+      sampleRate,
+      () => session.clock.now() * 1000,
+    ));
+    if (audio.sampleRate !== sampleRate) throw new RangeError('the sample rate cannot change during an offline render');
+
+    this.applyOfflineInput(session, input);
+    session.clock.seek(timeSec);
+    this.currentTime = session.clock.now();
+    let samples: Promise<Float32Array<ArrayBuffer>> | null = null;
+    this.frameRenderer.withFrameInputs(state, () => {
+      samples = audio.generate(this.slots, startFrame, frames);
+    });
+    return samples ?? new Float32Array(frames * 2);
+  }
+
   /** End the offline job: back to the live size, clock, quality policy and rAF loop. */
   async endOfflineRender(): Promise<void> {
     const session = this.offline;
     if (!session) return;
     this.offline = null;
+    session.audio?.release();
     session.video.detach();
     getModulationRuntime().setOfflineBeatClock(false);
     const live = session.live;
@@ -2089,6 +2131,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     this.videoIngest.detach();
     this.resolveFrameGrabs(null);
     // An offline job dies with its device; the next init starts live.
+    this.offline?.audio?.release();
     this.offline?.video.detach();
     this.offline = null;
     this.initialized = false;

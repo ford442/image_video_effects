@@ -6,6 +6,8 @@
  *   source video ─┬─────────────────── gain ─┘    'spectrum': FFT 256, for the shaders
  *                 └─ mute ─ speakers               'beat': 120 Hz low-pass, FFT 1024, for Auto-DJ
  *
+ * Recordings take the shader sound alone, ahead of its gain: listenToShaderAudio (#1952).
+ *
  * The microphone is open exactly while an open tap listens to it.
  */
 
@@ -50,6 +52,8 @@ const gains: Record<BusSource, number> = { shader: 1, mic: 1, media: 1 };
 const taps = new Set<Tap>();
 
 let shaderInput: AudioNode | null = null;
+/** Recordings of the shader sound (#1952); they stay through a stop and restart of the player. */
+const shaderListeners = new Set<AudioNode>();
 
 let micStream: MediaStream | null = null;
 let micNode: AudioNode | null = null;
@@ -216,6 +220,19 @@ export function setShaderAudioInput(node: AudioNode | null): void {
   shaderInput?.disconnect();
   shaderInput = node;
   node?.connect(gainOf('shader'));
+  for (const listener of shaderListeners) if (node?.context === listener.context) node.connect(listener);
+}
+
+/**
+ * Connect `node`, on the shared context, to the shader sound as it is generated: before the volume
+ * and without the gain that is meant for the visuals. Silent while there is none. Returns the undo.
+ */
+export function listenToShaderAudio(node: AudioNode): () => void {
+  shaderListeners.add(node);
+  if (shaderInput?.context === node.context) shaderInput.connect(node);
+  return () => {
+    if (shaderListeners.delete(node) && shaderInput?.context === node.context) shaderInput.disconnect(node);
+  };
 }
 
 function connectMic(): void {
