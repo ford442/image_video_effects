@@ -6,20 +6,22 @@
 //            fbm-domain-warp, psychedelic-halo, depth-output, aces-tone-map
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-10-19, 2026-12-14
+//  Upgraded: 2026-10-19, 2026-12-14, 2026-12-27
 //  Fixed: 2026-12-14 (carrier torus in the knot's own x-y plane; ribbon on a signed cross-tube coordinate)
 //  Ideas: Kelvin wave packets along the knot; braid-crossing flare bursts; magnetic flux tube core; plasma pinch instabilities;
 //         over/under crossing breaks (knot-diagram occlusion from the projected strand depth);
 //         Cauchy-dispersed flux core (§12.2F: n(λ)=A+B/λ² splits the core light into R/G/B bands across the tube);
-//         carrier torus; helical ribbon edge
+//         carrier torus; helical ribbon edge; knot shadow on the carrier plane; comet glint along the ribbon; contact glow at crossings
 //  A packing: ACES display RGBA in A (trails blended in display space; alpha = 0.85 field + knot coverage)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
 const SEGMENTS: i32 = 128;
+const SHADE_SEGMENTS: i32 = 56;   // coarser walk for the shadow and the contact glow
 const JULIA_ITERS: i32 = 32;
 
 // ── Hash & noise ──────────────────────────────────────────────────
@@ -138,11 +140,45 @@ fn tumble3(v: vec3<f32>, cs: vec4<f32>) -> vec3<f32> {
     return vec3<f32>(cs.z * w.x + cs.w * w.z, w.y, -cs.w * w.x + cs.z * w.z);
 }
 
+// Inverse of tumble3: view space back into the knot's own frame
+fn untumble3(v: vec3<f32>, cs: vec4<f32>) -> vec3<f32> {
+    let w = vec3<f32>(cs.z * v.x - cs.w * v.z, v.y, cs.w * v.x + cs.z * v.z);
+    return vec3<f32>(w.x, cs.x * w.y + cs.y * w.z, -cs.y * w.y + cs.x * w.z);
+}
+
+// Light of a comet that has reached `head` on the closed knot (all in 0..1 of its
+// length), seen at `at`: a sharp front and a tail behind it. way = travel direction.
+fn comet(at: f32, head: f32, way: f32) -> f32 {
+    let behind = fract((head - at) * way);
+    return exp(-behind * 11.0) + exp(-(1.0 - behind) * 130.0);
+}
+
 // Focal length tracks the camera distance (dolly-zoom), normalised to the
 // cam = 4 framing: pointer-y changes the perspective strength, not the size.
 fn project(pt: vec3<f32>, camDist: f32) -> vec2<f32> {
     let w = 1.0 / (camDist - pt.z);
     return pt.xy * w * (camDist * 0.25);
+}
+
+// Place along the knot (0..1) that was nearest to a click when it landed. The
+// pose is worked out for the click's own time and pointer, so the start of the
+// glint does not slide about while the knot keeps turning.
+fn nearestPlace(clickUv: vec2<f32>, clickCanvas: vec2<f32>, spinAt: f32, spinPhase: f32, winds: vec2<f32>, R: f32, r: f32) -> f32 {
+    let res = u.config.zw;
+    let turn = spinAt * 0.25 + spinPhase * 0.25 + clickCanvas.x * TAU;
+    let q = rot2(turn) * ((clickUv - 0.5) * res / min(res.x, res.y) * 0.68);
+    let tumble = spinAt * 0.08 + spinPhase * 0.08;
+    let cs = vec4<f32>(cos(tumble * 0.7), sin(tumble * 0.7), cos(tumble), sin(tumble));
+    let camAt = 4.0 + (clickCanvas.y - 0.5) * 2.0;
+    var best = 1e5;
+    var place = 0.0;
+    for (var i = 0; i < 56; i = i + 1) {
+        let s = f32(i) / 56.0;
+        let v = tumble3(torusKnotPoint(s * TAU, winds.x, winds.y, R, r), cs);
+        let d = length(project(v, camAt) - q) - v.z * 0.02;
+        if (d < best) { best = d; place = s; }
+    }
+    return place;
 }
 
 // ── Fractal: multi-orbit Julia trap ───────────────────────────────
@@ -240,6 +276,41 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Each vertex is shared by two capsules: carry it across iterations instead
     // of evaluating (and tumbling) every knot point twice.
     let tcs = vec4<f32>(cos(tumble * 0.7), sin(tumble * 0.7), cos(tumble), sin(tumble));
+
+    // Carrier torus — the donut the knot winds around, drawn under the tube.
+    // The knot winds on a torus whose axis is z (torusKnotPoint), so its
+    // equator lies in the tumbled x-y plane. Cast this pixel's ray onto that
+    // plane (inverting project()) and read the in-plane radius: a glassy fill
+    // across the donut's width plus a fine core ring at R. (#1886 drew one
+    // ring in the x-z plane, which projected to a faint line hidden under
+    // the knot.)
+    let torusN = tumble3(vec3<f32>(0.0, 0.0, 1.0), tcs);
+    let projK = 4.0 / cam;                       // project(): pt.xy = p2d * (cam - z) * projK
+    let rayA = dot(torusN.xy, p2d) * projK;
+    let planeDen = rayA - torusN.z;
+    let planeOk = abs(planeDen) > 0.05;
+    let planeZ = rayA * cam / select(1.0, planeDen, planeOk);
+    let planeHit = planeOk && planeZ < cam - 0.5;   // in front of the camera
+    let planeP = vec3<f32>(p2d * (cam - planeZ) * projK, planeZ);
+    let rho = length(planeP);
+    let donut = select(0.0, exp(-pow((rho - R) / r, 2.0) * 2.5), planeHit);
+    let coreRing = select(0.0, exp(-pow((rho - R) / (r * 0.06), 2.0)), planeHit);
+
+    // ── Idea: shadow on the donut — set-up ──
+    // The lamp hangs up and to the left on screen; a held pointer carries it.
+    // In the knot's frame the plane is z = 0, so a strand point's shadow is the
+    // point slid along the lamp direction until z = 0.
+    let held = u.zoom_config.w > 0.5;
+    let lampXY = select(vec2<f32>(-0.55, 0.6), (genPointerUv() - 0.5) * res / min(res.x, res.y) * 2.4, held);
+    let lamp = untumble3(normalize(vec3<f32>(rot2(rot) * lampXY, 0.8)), tcs);
+    let face = select(-1.0, 1.0, planeDen < 0.0);              // which side of the plane we look at
+    // Fades out when the lamp grazes the plane or lights its other side.
+    let shadowGate = max(smoothstep(0.0, 0.6, bass), select(0.0, 0.9, held)) * smoothstep(0.12, 0.4, lamp.z * face);
+    let shadowOn = shadowGate > 0.0 && donut > 0.01;
+    let planeQ = untumble3(planeP, tcs).xy;
+    let slide = lamp.xy / select(1.0, lamp.z, shadowOn);
+    var frontU = 0.0;   // frontT without the per-capsule steps
+
     var ra = tumble3(torusKnotPoint(0.0, pWind, qAudio, R, r), tcs);
     var pa = project(ra, cam);
     for (var i: i32 = 0; i < SEGMENTS; i = i + 1) {
@@ -292,6 +363,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         crossing += exp(-dseg * 38.0);
 
         // Branchless closest-segment tracking for color mapping
+        let place = (f32(i) + dh.y) * invN;
+        frontU = select(frontU, place, covers);
         let closer = dseg < bestD;
         bestD = select(bestD, dseg, closer);
         bestT = select(bestT, f32(i) * invN, closer);
@@ -299,24 +372,45 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         pa = pb;
     }
 
-    // Carrier torus — the donut the knot winds around, drawn under the tube.
-    // The knot winds on a torus whose axis is z (torusKnotPoint), so its
-    // equator lies in the tumbled x-y plane. Cast this pixel's ray onto that
-    // plane (inverting project()) and read the in-plane radius: a glassy fill
-    // across the donut's width plus a fine core ring at R. (#1886 drew one
-    // ring in the x-z plane, which projected to a faint line hidden under
-    // the knot.)
-    let torusN = tumble3(vec3<f32>(0.0, 0.0, 1.0), tcs);
-    let projK = 4.0 / cam;                       // project(): pt.xy = p2d * (cam - z) * projK
-    let rayA = dot(torusN.xy, p2d) * projK;
-    let planeDen = rayA - torusN.z;
-    let planeOk = abs(planeDen) > 0.05;
-    let planeZ = rayA * cam / select(1.0, planeDen, planeOk);
-    let planeHit = planeOk && planeZ < cam - 0.5;   // in front of the camera
-    let planeP = vec3<f32>(p2d * (cam - planeZ) * projK, planeZ);
-    let rho = length(planeP);
-    let donut = select(0.0, exp(-pow((rho - R) / r, 2.0) * 2.5), planeHit);
-    let coreRing = select(0.0, exp(-pow((rho - R) / (r * 0.06), 2.0)), planeHit);
+    // ── Ideas: shadow on the donut, contact glow — gathering ──
+    // One coarse walk round the knot, only while either idea is lit.
+    let contactOn = mids > 0.0 && bestD < baseRad * 4.0;
+    var shadow = 0.0;
+    var near1 = vec3<f32>(1e5, 0.0, 0.0);   // this strand at the pixel: distance, 0, depth
+    var near2 = vec3<f32>(1e5, 0.0, 0.0);   // the nearest other strand
+    var way1 = vec2<f32>(1.0, 0.0);         // their directions on screen
+    var way2 = vec2<f32>(1.0, 0.0);
+    let walk = select(0, SHADE_SEGMENTS, shadowOn || contactOn);
+    var ka = torusKnotPoint(0.0, pWind, qAudio, R, r);
+    var va = tumble3(ka, tcs);
+    var sa = project(va, cam);
+    for (var i: i32 = 0; i < walk; i = i + 1) {
+        let u1 = f32(i + 1) / f32(SHADE_SEGMENTS);
+        let kb = torusKnotPoint(u1 * TAU, pWind, qAudio, R, r);
+        let vb = tumble3(kb, tcs);
+        let sb = project(vb, cam);
+        // Tube radius in the knot's frame (project() scales by about 1/4); the
+        // edge softens with the strand's height over the plane.
+        let sh = sdSegmentH(planeQ, ka.xy - slide * ka.z, kb.xy - slide * kb.z);
+        let lift = mix(ka.z, kb.z, sh.y) * face;
+        let soft = 0.02 + max(lift, 0.0) * 0.32;
+        let shade = 1.0 - smoothstep(baseRad * 4.0 - soft, baseRad * 4.0 + soft, sh.x);
+        shadow = max(shadow, shade * smoothstep(-0.02, 0.08, lift));
+
+        let dh = sdSegmentH(p2d, sa, sb);
+        let gapAlong = abs(u1 - 0.5 / f32(SHADE_SEGMENTS) - bestT);
+        let other = min(gapAlong, 1.0 - gapAlong) > 0.05;
+        let seen = vec3<f32>(dh.x, 0.0, mix(va.z, vb.z, dh.y));
+        let take1 = !other && dh.x < near1.x;
+        let take2 = other && dh.x < near2.x;
+        near1 = select(near1, seen, take1);
+        way1 = select(way1, sb - sa, take1);
+        near2 = select(near2, seen, take2);
+        way2 = select(way2, sb - sa, take2);
+        ka = kb;
+        va = vb;
+        sa = sb;
+    }
 
     // ── Fractal orbit trap in the halo field ───────────────────────
     let jCoord = pJulia * (2.0 + bass) + warp * 0.5;
@@ -381,6 +475,46 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Idea 2: braid-crossing flare bursts from local segment crowding.
     let crossingBurst = smoothstep(3.0, 10.0, crossing);
     col += vec3<f32>(1.0, 0.82, 0.42) * crossingBurst * (0.15 + treble * 0.25);
+
+
+    // Idea: shadow on the donut — it darkens the plane, never the tube.
+    col *= 1.0 - clamp(shadow * shadowGate * sqrt(donut) * (1.0 - knotCover), 0.0, 1.0) * 0.85;
+
+    // ── Idea: contact glow ──
+    // Where two strands pass, each lights the side of the other that faces it:
+    // brightest where both are close on screen and in depth. The break stays dark.
+    // Strands that only run alongside each other do not count as a crossing.
+    if (contactOn) {
+        let c = max(near1.x, near2.x) / (baseRad * 1.5);
+        let slant = abs(way1.x * way2.y - way1.y * way2.x) / max(length(way1) * length(way2), 1e-8);
+        let contact = exp(-c * c) * smoothstep(0.25, 0.7, slant) * exp(-abs(near1.z - near2.z) * 0.8) * smoothstep(0.0, 0.5, mids);
+        col = mix(col, vec3<f32>(1.35, 0.4, 0.07), clamp(contact * (1.0 - gap) * 1.25, 0.0, 0.92));
+    }
+
+    // ── Idea: ribbon glint ──
+    // Light runs along the ribbon edge. The tube dims a little under it, because a
+    // glint on pale glass reads by contrast.
+    var glint = 0.0;
+    if (treble > 0.0) {
+        glint = comet(frontU, fract(time * 0.1), 1.0) * smoothstep(0.0, 0.55, treble);
+    }
+    let clicks = min(u32(u.config.y), 50u);
+    for (var i = 0u; i < clicks; i = i + 1u) {
+        let rip = u.ripples[i];
+        let age = time - rip.z;
+        if (age > 0.0 && age < 2.6) {
+            let origin = nearestPlace(genRippleUv(i), rip.xy, rip.z * spinRate, spinPhase, vec2<f32>(pWind, qWind), R, r);
+            let run = age * 0.19;
+            let fadeAge = smoothstep(0.0, 0.1, age) * (1.0 - smoothstep(1.7, 2.6, age));
+            glint += (comet(frontU, fract(origin + run), 1.0) + comet(frontU, fract(origin - run + 1.0), -1.0)) * fadeAge;
+        }
+    }
+    if (glint > 0.0 && covered) {
+        let g = min(glint, 1.6);
+        let edge = exp(-abs(crossTube - frontR * 0.6 * ribbonPhase) * (5.5 / max(frontR, 1e-3)));
+        col *= 1.0 - clamp(g, 0.0, 1.0) * 0.78 * (1.0 - edge) * knotCover;
+        col += vec3<f32>(2.6, 1.9, 0.9) * edge * g * knotCover;
+    }
 
     // ── Chromatic shift (generative, no readTexture dependency) ─────
     let angle = atan2(uv01.y - 0.5, uv01.x - 0.5);
