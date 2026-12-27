@@ -150,6 +150,9 @@ def upload_shader(
     tags = meta.get("tags", []) or []
     features = meta.get("features", []) or []
     all_tags = list(dict.fromkeys(tags + features))  # dedupe, preserve order
+    # The API stores no flags; the app reads this tag as audioOutput (useShaderCatalogLoad.ts).
+    if meta.get("audioOutput") is True and "audio-output" not in all_tags:
+        all_tags.append("audio-output")
 
     name = meta.get("name", shader_id.replace("-", " ").replace("_", " ").title())
     description = meta.get("description", "")

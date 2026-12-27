@@ -34,14 +34,36 @@ function detachCurrentGraph() {
   currentSourceType = null;
 }
 
-export async function getSharedAudioContext(): Promise<AudioContext> {
-  if (!sharedContext) {
+/**
+ * The shared context as it is, created on first use. It may be suspended: resume() can stay
+ * pending until the user clicks something, so callers that must not hang resume it themselves.
+ */
+export function acquireSharedAudioContext(): AudioContext {
+  if (!sharedContext || sharedContext.state === 'closed') {
     sharedContext = new AudioContext();
   }
-  if (sharedContext.state === 'suspended') {
-    await sharedContext.resume();
-  }
   return sharedContext;
+}
+
+export async function getSharedAudioContext(): Promise<AudioContext> {
+  const context = acquireSharedAudioContext();
+  if (context.state === 'suspended') {
+    await context.resume();
+  }
+  return context;
+}
+
+/**
+ * Give up on a context that no longer resumes (its output device is gone), so that the next
+ * caller gets a new one. Refused while the mic or a media element is routed through it: an
+ * element cannot be routed a second time.
+ */
+export function discardSharedAudioContext(): boolean {
+  if (currentSourceType) return false;
+  const context = sharedContext;
+  sharedContext = null;
+  if (context && context.state !== 'closed') void context.close().catch(() => undefined);
+  return true;
 }
 
 export async function connectSource(

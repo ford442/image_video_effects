@@ -267,6 +267,8 @@ export interface ApiShaderEntry {
   requiresHistoryRing?: boolean;
   /** When true, shader requires rgba32float storage (physics / RD sims). */
   requiresRgba32Float?: boolean;
+  /** When true, shader makes sound (@group(2) audio_main). */
+  audioOutput?: boolean;
 }
 
 export interface ShaderCoordinateData {
@@ -428,6 +430,7 @@ class ShaderApiService {
               id: shader.id,
               requiresRgba32Float: shader.requiresRgba32Float === true,
             }),
+            audioOutput: shader.audioOutput === true,
             // The list API has always exposed a 0.01 step for sliders that omit one.
             params: (shader.params ?? []).map((p) => ({ ...p, step: p.step ?? 0.01 })),
           }];

@@ -7,6 +7,7 @@ import type { ImageRecord } from '../../types/aiVj';
 import type { UseSlotCompositingReturn } from '../../hooks/useSlotCompositing';
 import type { UseHdrToneMapReturn } from '../../hooks/useHdrToneMap';
 import type { UseCanvasColorReturn } from '../../hooks/useCanvasColor';
+import type { UseShaderSoundReturn } from '../../hooks/useShaderSound';
 
 export interface ShaderCoordData {
     coordinate: number;
@@ -23,6 +24,8 @@ export interface ControlsProps {
     hdrToneMap?: UseHdrToneMapReturn;
     /** Display P3 / HDR canvas toggle and its applied state. */
     canvasColor?: UseCanvasColorReturn;
+    /** Shader sound switch and volume (#1949); absent where there is no renderer (remote). */
+    shaderSound?: UseShaderSoundReturn;
     modes: RenderMode[];
     setMode: (index: number, mode: RenderMode) => void;
     activeSlot: number;

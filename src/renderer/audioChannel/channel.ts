@@ -48,6 +48,8 @@ export interface AudioChannelReader {
   /** Fill both channels, padding with silence; returns the frames that were real. Never blocks. */
   read(left: Float32Array, right: Float32Array): number;
   underruns(): number;
+  /** Nothing follows what is buffered now; a later write resumes the stream. */
+  ended(): boolean;
   close(): void;
 }
 

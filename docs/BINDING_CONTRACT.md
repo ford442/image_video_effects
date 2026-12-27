@@ -267,7 +267,7 @@ An agent that needs more than one `vec4` can own consecutive elements, as long a
 
 A shader can make sound by adding a second compute entry point, `audio_main`, next to its visual `main`. Source of truth: [`src/contracts/bind_group2.json`](../src/contracts/bind_group2.json); TS: `src/renderer/webgpu/audioOut.ts` (layouts, limits) and `audioOutWgsl.ts` (WGSL rules, shared with `verify:device-policy`).
 
-> **Status:** the contract (#1946), the compute pass (#1947) and the channel to the audio thread (#1948, both below) are in place. Nothing in the app attaches a player yet, so no sound is generated: playback is #1949. A sound shader's picture renders normally today.
+> **Status:** the contract (#1946), the compute pass (#1947), the channel to the audio thread (#1948) and the player (#1949, all below) are in place. Sound is off until the user turns on **Shader sound** in the sidebar's Output group, which appears while a slot holds an `audioOutput` shader. Only slots make sound: a sound shader used as the Generative *source* is silent.
 
 | Binding | Name | Type |
 |--------:|------|------|
@@ -329,9 +329,23 @@ A complete example is [`scripts/fixtures/audio_out/tone.wgsl`](../scripts/fixtur
 - **Readback.** `AudioReadback` (`src/renderer/webgpu/audioReadback.ts`) copies each block into one of 16 `MAP_READ` staging buffers and maps it without anyone waiting. When all are in use the block is generated on a later tick (`deferred`). Maps may resolve in any order; blocks are delivered in `startFrame` order. A failed map is played as silence (`droppedBlocks`), so stream position and `startFrame` never diverge.
 - **The page's thread carries no samples**, except with `?renderer=main`, where it is the renderer's thread.
 - **Clean samples.** NaN and infinity become 0. Values up to ±8 (more than six full-scale slots summed) are clamped to ±1; anything larger is garbage and becomes 0, because clamping it would make full-scale noise. `replacedSamples` counts all of them.
-- **Running dry.** The reader pads with silence and playback position stands still, so the stream resumes where it stopped. Each gap counts as one underrun, unless the stream had ended (last sound shader gone, stopped, device lost). Ramping in and out is the player's job (#1949).
+- **Running dry.** The reader pads with silence and playback position stands still, so the stream resumes where it stopped. Each gap counts as one underrun, unless the stream had ended (last sound shader gone, stopped, device lost). Ramping in and out is the player's job (below).
 - **Device loss or worker crash.** The player drains what it has and falls silent. The recovered renderer's channel starts a new stream at frame 0.
 - **Diagnostics.** `getDiagnostics().webgpu.audioOut`: `leadMs` counts everything generated but not played, `transport.bufferedMs` only what has reached the player; `transport` also has `channel`, `sampleRate`, `underruns`, `droppedBlocks` and `replacedSamples`.
+
+### Playing it (#1949)
+
+`src/services/shaderSound/` is the player; `useShaderSound` (hook) and `ShaderSoundPanel` are its controls. Chain: `worklet → volume → limiter → trim → destination`, on the shared context of `src/services/audioGraph.ts`, with a tap before the volume (`ShaderSoundPlayer.getTap()`) for the audio bus (#1950).
+
+- **Worklet.** `shaderSound.worklet.ts` is imported as `?worker&url`, so Vite bundles it into one file of its own whose URL is relative to the importing chunk (dev, build, any base path). `StreamPlayer` (`streamPlayer.ts`) holds the logic.
+- **No clicks.** It starts reading once 60 ms are buffered and fades in over 10 ms. When it runs dry it ramps the last sample to zero over 5 ms, then waits for 60 ms again; no block is ever repeated. Switching off fades 20 ms of real samples first. What is left of a stream that ended is dropped if it is shorter than those 60 ms.
+- **Limiter.** A `DynamicsCompressorNode` at -3 dB, 20:1. Its built-in make-up gain is undone by the trim, so quiet sound is unchanged and no peak exceeds full scale.
+- **Sample rate** is always the context's own; the renderer gets it through the sink. If it changes with the output device, the stream restarts at the new rate.
+- **Suspended or lost device.** The player resumes the context itself, or on the next click if the browser insists. A context that stays dead after a device change is replaced, unless Auto-DJ is listening through it.
+- **On is never remembered** and nothing but the switch sets it: no shader, share link, attract mode or Auto-DJ starts sound. The volume is stored. Once on, it stays on across shader changes. `isMuted` is the source video and unrelated.
+- **Catalog.** The storage API keeps tags but no flags, so `sync_shaders_to_storage.py` adds the tag `audio-output` and the app accepts either.
+- **No `AudioWorklet`** (old browser, or a page that is not https): the panel says so; there is no fallback.
+- **Tests.** `tests/shader-sound.swiftshader.spec.ts` measures pitch, level and steps at the destination at 44.1 and 48 kHz. Dropouts need a real GPU: watch `transport.underruns` in the diagnostics.
 
 ### Runtime format tiers (#1008)
 

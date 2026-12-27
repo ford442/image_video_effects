@@ -44,6 +44,7 @@ import { touch as touchAudioParam } from './services/audioParamHold';
 import { LAYER_OPACITY_PARAM, useSlotCompositing } from './hooks/useSlotCompositing';
 import { useHdrToneMap } from './hooks/useHdrToneMap';
 import { useCanvasColor } from './hooks/useCanvasColor';
+import { useShaderSound } from './hooks/useShaderSound';
 import './styles/index.css';
 
 /** Status-bar text until the renderer is up (instead of a premature "Ready." over a black canvas). */
@@ -185,6 +186,12 @@ function MainApp() {
     });
     useShaderWarmup(rendererRef, availableModesRef);
     const compositing = useSlotCompositing(rendererRef, rendererReady);
+    const shaderSound = useShaderSound(rendererRef, modes, availableModes);
+    const { onRendererInit: attachShaderSound } = shaderSound;
+    const handleInitCanvas = useCallback(() => {
+        onInitCanvas();
+        attachShaderSound();
+    }, [onInitCanvas, attachShaderSound]);
     const hdr = useHdrToneMap(rendererRef, rendererReady);
 
     const {
@@ -726,6 +733,7 @@ function MainApp() {
                 compositing={compositing}
                 hdrToneMap={hdr}
                 canvasColor={canvasColor}
+                shaderSound={shaderSound}
                 rendererDiagnostics={rendererDiagnostics}
                 activeTab={activeTab}
                 setActiveTab={setActiveTab}
@@ -825,7 +833,7 @@ function MainApp() {
                 setMousePosition={setMousePosition}
                 isMouseDown={isMouseDown}
                 setIsMouseDown={setIsMouseDown}
-                onInitCanvas={onInitCanvas}
+                onInitCanvas={handleInitCanvas}
                 videoSourceUrl={videoSourceUrl}
                 webgpuCanvasRef={webgpuCanvasRef}
                 videoElementRef={videoElementRef}

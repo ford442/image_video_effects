@@ -49,6 +49,8 @@ export interface ShaderEntry {
     requiresHistoryRing?: boolean;
     /** When true, shader needs rgba32float storage (physics / RD sims). */
     requiresRgba32Float?: boolean;
+    /** When true, shader makes sound (@group(2) audio_main, bind_group2.json). */
+    audioOutput?: boolean;
     /** Opt-in @group(1) sim ring (bind_group1.json): thumbnails warm up like a simulation. */
     simRing?: ShaderDefinitionSimRing;
     /** Thumbnail capture overrides (shader_definition.schema.json `capture`). */

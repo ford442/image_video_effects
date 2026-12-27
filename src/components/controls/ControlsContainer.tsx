@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useShaderRatings } from '../../services/ShaderRatingIntegration';
 import { LiveStreamPanel } from '../LiveStreamPanel';
 import { ParamSlidersPanel } from './panels/ParamSlidersPanel';
@@ -36,6 +36,8 @@ import type { RenderMode } from '../../renderer/types';
 import type { ControlsProps } from './types';
 import { defaultSlotParams } from '../../app/constants/defaultSlotParams';
 import '../../styles/gold-glass-theme.css';
+
+const ShaderSoundPanel = lazy(() => import(/* webpackChunkName: "shader-sound-panel" */ './panels/ShaderSoundPanel'));
 
 const SIDEBAR_GROUPS = [
     { id: 'source', title: 'Source & Media', icon: '📷' },
@@ -146,6 +148,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
     compositing,
     hdrToneMap,
     canvasColor,
+    shaderSound,
     getRenderer,
 }) => {
     const autoTransition = useAiVjAutoTransition();
@@ -467,6 +470,13 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     ratingCount={ratingMap.get(currentMode)?.ratingCount || 0}
                     onRate={async (id, stars) => { await rateShader(id, stars); }}
                 />
+            ) : null,
+        },
+        {
+            id: 'shader-sound', group: 'output', title: 'Shader Sound',
+            keywords: 'shader sound audio volume mute speaker level',
+            node: shaderSound?.visible ? (
+                <Suspense fallback={null}><ShaderSoundPanel sound={shaderSound} /></Suspense>
             ) : null,
         },
         {

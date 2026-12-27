@@ -84,11 +84,11 @@ export class AudioPortReader implements AudioChannelReader {
   private played = 0;
   private underrunCount = 0;
   private flowing = false;
-  private ended = true;
+  private endReached = true;
 
   constructor(private readonly port: MessagePort) {
     port.onmessage = ({ data }: MessageEvent<BlockMessage>) => {
-      this.ended = !data.buffer;
+      this.endReached = !data.buffer;
       if (!data.buffer) return;
       this.queue.push({ samples: new Float32Array(data.buffer), frames: data.frames });
       this.queued += data.frames;
@@ -101,6 +101,10 @@ export class AudioPortReader implements AudioChannelReader {
 
   underruns(): number {
     return this.underrunCount;
+  }
+
+  ended(): boolean {
+    return this.endReached;
   }
 
   read(left: Float32Array, right: Float32Array): number {
@@ -127,7 +131,7 @@ export class AudioPortReader implements AudioChannelReader {
     if (count < left.length) {
       left.fill(0, count);
       right.fill(0, count);
-      if (this.flowing && !this.ended) {
+      if (this.flowing && !this.endReached) {
         this.underrunCount++;
         this.report();
       }
