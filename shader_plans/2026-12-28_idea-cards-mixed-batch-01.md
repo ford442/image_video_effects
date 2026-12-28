@@ -112,3 +112,47 @@ RESCUES:
      the frame. Constant rate plus a bounded bass offset. A silent picture does not change
 A PACKING: state texels (0,0), (1,0), (2,0).r; elsewhere bassEnv, harmonicField, nodeField, alpha; unchanged
 ```
+
+## Results (added after the edit)
+
+Found while implementing, so not on the cards above:
+
+- **`bubble-lens`, rescue c.** C holds ACES display colour, and HEAD max-blended it *before* ACES, so tone
+  mapping compounded every frame and mid-tones latched onto a few flat colours (a flat 0.18 source settled near
+  0.5). The same max-blend now happens after ACES. **This changes the default picture a lot**: mean luma on a
+  painted test scene goes from 0.454 to 0.341, the photo keeps its tones, and the film colours are smooth.
+- **`artistic_painterly_oil`, rescue a** was worse than the card says. On the same scene at T=20 the runaway
+  highlights covered much of the HEAD frame in white stripes (mean luma 0.580, now 0.197).
+- `crt-magnet` landing walk and raster edge use the smooth field profile, without the fbm term: with it the
+  contours broke up into speckle. The raster only leaves its sweep when a strong magnet is near the bezel.
+
+Where each idea is: search `Idea 5/6/7` in oil and bubble, `Idea 6/7/8` in CRT, `Idea 4/5/6` in strings.
+Kept verbatim: every idea in the earlier headers, all params, all A packings.
+Formulae: Voronoi border distance (section 12.9 G) for the craquelure; everything else comes from the subject.
+
+### Render evidence (SwiftShader, not a real GPU)
+
+Share of pixels moved by turning one idea off, at default params, 160 px, T=20:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| oil | toned ground | 7.5 % | CRT | landing walk | 66 % |
+| oil | cast shadow | 21.6 % | CRT | raster pull-in (strength 0.9, held near the bezel) | 16.2 % |
+| oil | craquelure | 15.6 % | CRT | eddy wake (cursor moving) | 38 % |
+| bubble | window, twice | 0.8 % | strings | wound bass strings | 9.3 % |
+| bubble | film patches | 7.3 % | strings | beats | 37.8 % |
+| bubble | shape modes (after a click) | 20 % | strings | kinks (after a click) | 2.4 % |
+
+- Zero non-finite pixels and no validation errors in every run: T near 0, T=20 and T=600, 320-frame runs from
+  T=600, each slider at 0 and 1, rgba16float state.
+- Bass 0.30 against 0.32 at T=600, mean change per pixel: CRT 0.053 on HEAD, 0.017 now; strings 0.341 on HEAD,
+  0.105 now. The rest is the bass-driven well and field, which do not grow with uptime.
+- Consecutive frames at T=600: full-frame mean luma stays within 0.0015 (oil, bubble, CRT) and 0.014 (strings).
+- Pointer: `pointer-orientation-probe` prints "no local response" for the string shader before and after,
+  because the well bends every line in the frame. Run on a copy that outputs only the pointer and pluck terms
+  it reads *mirrored* on HEAD and *correct* now, for both the pointer and clicks.
+- Frame cost at 256 px, HEAD then now: oil 84 / 91 ms, bubble 9 / 13 ms, CRT 11 / 12 ms, strings 17 / 23 ms.
+- Strings with all four sliders at 1 is a near-white frame. HEAD is the same (mean luma 0.788); left alone.
+- The FFT rescue in `bubble-lens` was rendered with a scratch copy of the render tool that fills the FFT bins,
+  because the repo tool leaves them at zero.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.

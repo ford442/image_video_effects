@@ -4,11 +4,16 @@
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, thin-film,
 //            marangoni-convection, membrane-resonance, ACES
 //  Complexity: Very High
-//  Upgraded: 2026-10-18
+//  Upgraded: 2026-10-18, 2026-12-28
 //  Ideas: inverted rear-wall reflection by sphere-incidence Fresnel (IOR-driven);
 //         Marangoni vortices curl the film thickness;
 //         Airy diffraction specular glint & Plateau-border capillary rim meniscus (§12.2F Airy ring);
 //         3-wavelength spherical Snell vector refraction (§12.2F Snell vector refraction)
+//  Ideas (2026-12-28): the room's window seen twice (upright on the convex front wall, inverted on
+//         the concave rear wall); marginal regeneration (thin film patches climb from the rim);
+//         two- and three-lobed shape modes of the outline, struck by clicks
+//  2026-12-28 rescue: drum modes and shimmers read the FFT bins (plasmaBuffer[1..] does not exist);
+//         display history is max-blended after ACES, not run through it again
 //  A packing: ACES display RGBA (max-blended with C)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -51,6 +56,20 @@ fn airyDisc(r: f32) -> f32 {
   return s * s;
 }
 
+// Mean of four FFT bins (extraBuffer[5..132], read only) for drum band 0..7, spaced by octaves.
+fn drumBand(band: u32) -> f32 {
+  let first = 5u + u32(exp2(f32(min(band, 7u)) * 0.85)) - 1u;
+  return clamp((extraBuffer[first] + extraBuffer[first + 1u] + extraBuffer[first + 2u] + extraBuffer[first + 3u]) * 0.25, 0.0, 1.0);
+}
+
+// ── Idea 5 helper: a two-by-two paned window, 1 inside the glass, soft edges ──
+fn paneWindow(p: vec2<f32>, soft: f32) -> f32 {
+  let a = abs(p);
+  let frame = (1.0 - smoothstep(1.0 - soft, 1.0 + soft, a.x)) * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, a.y));
+  let bars = smoothstep(0.09 - soft * 0.4, 0.09 + soft * 0.4, a.x) * smoothstep(0.09 - soft * 0.4, 0.09 + soft * 0.4, a.y);
+  return frame * bars;
+}
+
 struct BubbleEval {
   color: vec3<f32>,
   inside: f32,
@@ -64,7 +83,7 @@ fn evalBubble(
   uv: vec2<f32>,
   src: vec4<f32>,
   center: vec2<f32>,
-  bubbleRadius: f32,
+  restRadius: f32,
   magnification: f32,
   filmThickness: f32,
   ior: f32,
@@ -73,10 +92,23 @@ fn evalBubble(
   audio: vec3<f32>,
   broadShimmer: f32,
   fineShimmer: f32,
-  filmShock: f32
+  filmShock: f32,
+  strike: vec2<f32>
 ) -> BubbleEval {
   let delta = (uv - center) * vec2<f32>(aspect, 1.0);
   let dist = length(delta);
+
+  // ── Idea 7: shape modes ───────────────────────────────────────────
+  // Surface tension rings the outline through its two- and three-lobed modes.
+  // cos(2a) and cos(3a) come from the direction itself, so there is no angle
+  // seam. strike = (l=2, l=3) amplitudes: zero unless something was clicked.
+  let dirN = safeNormalize(delta);
+  let c2 = dirN.x * dirN.x - dirN.y * dirN.y;
+  let s2 = 2.0 * dirN.x * dirN.y;
+  let c3 = dirN.x * (4.0 * dirN.x * dirN.x - 3.0);
+  let lobes = c2 * (0.012 * sin(time * 1.3) + strike.x) + s2 * 0.008 * sin(time * 0.97 + 1.0)
+            + c3 * (0.006 * sin(time * 2.1 + 0.6) + strike.y);
+  let bubbleRadius = restRadius * (1.0 + lobes * smoothstep(0.0, 0.5, dist / max(restRadius, 1e-4)));
   let inside = 1.0 - smoothstep(bubbleRadius, bubbleRadius + 0.02, dist);
   let factor = clamp(dist / max(bubbleRadius, 1e-4), 0.0, 1.0);
   let direction = safeNormalize(delta);
@@ -125,14 +157,40 @@ fn evalBubble(
 
   // Per-band membrane resonance drum modes
   var membrane = 0.0;
-  for (var m = 0u; m < 8u; m = m + 1u) {
+  let drumModes = select(0u, 8u, inside > 0.0);           // outside the bubble the result is never seen
+  for (var m = 0u; m < drumModes; m = m + 1u) {
     let fm = f32(m);
-    let energy = plasmaBuffer[m + 1u].x;
+    let energy = drumBand(m);
     let radialMode = cos(factor * (3.0 + fm * 2.4) * 3.14159265);
     let azimuthMode = cos(atan2(delta.y, delta.x) * (fm + 1.0) + time * (1.4 + fm * 0.5));
     membrane += radialMode * azimuthMode * energy / (1.0 + fm * 0.5);
   }
   drainedThickness = max(drainedThickness * (1.0 + membrane * 0.16), 0.0);
+
+  // ── Idea 6: marginal regeneration ─────────────────────────────────
+  // Fluid is sucked out of the film at the bottom rim, and the thinned patches
+  // are lighter than the film around them: they break off and climb the wall
+  // on both sides to the top. They only thin the film, so they show as colour.
+  var plume = 0.0;
+  let patches = select(0, 9, inside > 0.0);
+  for (var k = 0; k < patches; k = k + 1) {
+    let fk = f32(k);
+    let seed = hash12(vec2<f32>(fk, 3.7));
+    let cycle = time * (0.045 + 0.03 * seed) + seed * 7.0;
+    let rise = fract(cycle);
+    let birth = hash12(vec2<f32>(fk, floor(cycle) % 64.0));
+    let side = select(-1.0, 1.0, (k & 1) == 0);
+    let ang = 1.35 - rise * 2.7;                         // bottom (+y) to top (-y)
+    let hug = 0.86 - 0.16 * birth - 0.12 * sin(rise * 3.14159265);
+    let at = vec2<f32>(cos(ang) * side, sin(ang)) * hug;
+    let rel = local - at;
+    let along = vec2<f32>(-sin(ang) * side, cos(ang));
+    let u1 = dot(rel, along) / (0.15 + 0.10 * rise);     // stretched along the climb
+    let v1 = (rel.x * along.y - rel.y * along.x) / (0.055 + 0.03 * birth);
+    let life = smoothstep(0.0, 0.12, rise) * (1.0 - smoothstep(0.8, 1.0, rise));
+    plume = max(plume, exp(-(u1 * u1 + v1 * v1)) * life);
+  }
+  drainedThickness = drainedThickness * (1.0 - plume * 0.5);
   let phase = drainedThickness * 9.0 * (1.0 - factor * 0.45) + audio.z * 2.0;
 
   var interference = vec3<f32>(
@@ -151,7 +209,7 @@ fn evalBubble(
   // ── Idea 3: Airy Diffraction Specular Glint & Plateau-Border Capillary Rim Meniscus (§12.2F Airy ring) ──
   let specSpotDist = length(local - vec2<f32>(-0.34, -0.34));
   let airySpec = airyDisc(specSpotDist * 18.0) * 0.45;
-  let plateauMeniscus = exp(-pow((factor - 0.94) * 28.0, 2.0)) * inside;
+  let plateauMeniscus = exp(-(factor - 0.94) * (factor - 0.94) * 784.0) * inside;
   let spec = pow(max(0.0, 1.0 - factor), 4.0) * (0.25 + audio.y * 0.6) + airySpec * (0.6 + audio.z * 0.5);
 
   var bubbleColor = dispersedSample;
@@ -164,11 +222,24 @@ fn evalBubble(
   let reflCol = textureSampleLevel(readTexture, u_sampler, reflUV, 0.0).rgb;
   let reflW = clamp(0.06 + sphereFresnel * 0.9, 0.0, 0.7) * (1.0 - blackSpot * 0.8);
   bubbleColor = mix(bubbleColor, reflCol * mix(vec3<f32>(1.0), interference * 1.3, 0.5), reflW);
-  bubbleColor = bubbleColor + vec3<f32>(1.0, 0.95, 0.92) * spec + interference * (rim * 0.2 + plateauMeniscus * 0.45);
+  bubbleColor = bubbleColor + vec3<f32>(1.0, 0.95, 0.92) * spec + interference * (rim * 0.2 + plateauMeniscus * 0.45 + plume * 0.14);
+
+  // ── Idea 5: the window, twice ─────────────────────────────────────
+  // The front wall is a convex mirror: the room's window stands upright at the
+  // upper left, bowed by the sphere. The rear wall is concave: the same window
+  // comes back smaller, dimmer and turned over at the lower right.
+  let bow = 1.0 + 0.55 * dot(local, local);
+  let frontP = (local * bow - vec2<f32>(-0.62, -0.66)) / vec2<f32>(0.19, 0.25);
+  let rearP = (local * bow - vec2<f32>(0.66, 0.70)) / vec2<f32>(-0.12, -0.16);
+  let frontWin = paneWindow(frontP + vec2<f32>(frontP.y * 0.22, 0.0), 0.10) * mix(0.55, 1.0, clamp(0.5 - frontP.y * 0.5, 0.0, 1.0));
+  let rearWin = paneWindow(rearP + vec2<f32>(rearP.y * 0.22, 0.0), 0.16) * mix(0.55, 1.0, clamp(0.5 - rearP.y * 0.5, 0.0, 1.0));
+  let winGain = (0.55 + sphereFresnel * 1.2) * (1.0 - blackSpot * 0.8);
+  let window = clamp((frontWin * 0.95 + rearWin * 0.6) * winGain, 0.0, 0.85);
+  bubbleColor = mix(bubbleColor, mix(vec3<f32>(0.94, 0.98, 1.06), interference * 1.3, 0.28) * 1.7, window);
 
   let transmittance = exp(-drainedThickness * 0.35) * (0.85 + fresnel * 0.15);
   let finalColor = mix(src.rgb, bubbleColor, inside);
-  let finalAlpha = clamp(mix(src.a, transmittance, inside) + inside * (0.14 + rim * 0.08 + plateauMeniscus * 0.12), 0.08, 0.98);
+  let finalAlpha = clamp(mix(src.a, transmittance, inside) + inside * (0.14 + rim * 0.08 + plateauMeniscus * 0.12 + window * 0.15), 0.08, 0.98);
 
   var out: BubbleEval;
   out.color = finalColor;
@@ -198,8 +269,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let filmThickness = mix(0.25, 2.5, u.zoom_params.z) * (1.0 + audio.x * 0.25);
   let ior = mix(1.15, 1.65, u.zoom_params.w);
 
-  let broadShimmer = (plasmaBuffer[2].x - 0.5) * 0.3;
-  let fineShimmer = (plasmaBuffer[6].x - 0.5) * 0.3;
+  let broadShimmer = (drumBand(1u) - 0.5) * 0.3;
+  let fineShimmer = (drumBand(5u) - 0.5) * 0.3;
 
   // Critically-damped spring in extraBuffer[133..138]
   let isWriter = (gid.x == 0u && gid.y == 0u);
@@ -237,17 +308,24 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Film shockwaves
   var filmShock = 0.0;
+  var strike = vec2<f32>(0.0);
   for (var i = 0u; i < rippleCount; i = i + 1u) {
     let rp = u.ripples[i];
     let age = time - rp.z;
-    if (age < 0.0 || age > 1.2) { continue; }
+    if (age < 0.0 || rp.z <= 0.0) { continue; }
+    // Idea 7: a click near the bubble strikes its shape modes (l=3 rings faster than l=2, dies sooner)
+    let hit = length((bubbleCenter - rp.xy) * vec2<f32>(aspect, 1.0)) / max(bubbleRadius, 1e-4);
+    let reach = exp(-hit * 0.9) * smoothstep(0.0, 0.08, age);
+    strike += reach * vec2<f32>(0.075 * exp(-age * 1.5) * sin(age * 11.0), 0.045 * exp(-age * 2.3) * sin(age * 21.3));
+    if (age > 1.2) { continue; }
     let clickDist = length((uv - rp.xy) * vec2<f32>(aspect, 1.0));
     let wavefront = age * 0.55;
-    let ring = exp(-pow((clickDist - wavefront) * 16.0, 2.0));
+    let ring = exp(-(clickDist - wavefront) * (clickDist - wavefront) * 256.0);
     filmShock += ring * (1.0 - age / 1.2) * 0.45;
   }
 
-  let mainEval = evalBubble(uv, src, bubbleCenter, bubbleRadius, magnification, filmThickness, ior, aspect, time, audio, broadShimmer, fineShimmer, filmShock);
+  strike = clamp(strike, vec2<f32>(-0.12), vec2<f32>(0.12));
+  let mainEval = evalBubble(uv, src, bubbleCenter, bubbleRadius, magnification, filmThickness, ior, aspect, time, audio, broadShimmer, fineShimmer, filmShock, strike);
 
   var finalColor = mainEval.color;
   var finalAlpha = mainEval.alpha;
@@ -264,7 +342,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let satRadius = 0.06 * (0.4 + 0.6 * grow);
     let satDistance = length((uv - rp.xy) * vec2<f32>(aspect, 1.0));
     if (satDistance > satRadius + 0.02) { continue; }
-    let sat = evalBubble(uv, src, rp.xy, satRadius, 1.0 + (magnification - 1.0) * 0.5, filmThickness * 0.7, ior, aspect, time, audio, broadShimmer, fineShimmer, 0.0);
+    let sat = evalBubble(uv, src, rp.xy, satRadius, 1.0 + (magnification - 1.0) * 0.5, filmThickness * 0.7, ior, aspect, time, audio, broadShimmer, fineShimmer, 0.0, vec2<f32>(0.0));
     let blend = sat.inside * env * 0.85;
     finalColor = mix(finalColor, sat.color, blend);
     finalAlpha = clamp(mix(finalAlpha, sat.alpha, blend), 0.08, 0.98);
@@ -275,9 +353,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Exact load from dataTextureC
   let prevFrame = textureLoad(dataTextureC, coord, 0);
-  finalColor = max(finalColor, prevFrame.rgb * (0.72 + mainEval.inside * 0.14));
-
-  finalColor = acesFilm(finalColor);
+  // C holds ACES display colour, so it is blended after the tone map. Feeding it back
+  // through ACES every frame latched the mid-tones onto one flat grey.
+  finalColor = max(acesFilm(max(finalColor, vec3<f32>(0.0))), prevFrame.rgb * (0.72 + mainEval.inside * 0.14));
 
   let outColor = vec4<f32>(finalColor, finalAlpha);
   textureStore(writeTexture, coord, outColor);

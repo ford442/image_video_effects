@@ -3,7 +3,7 @@
   "name": "Bubble Lens",
   "category": "distortion",
   "url": "shaders/bubble-lens.wgsl",
-  "description": "Soap bubble lens with Marangoni counter-rotating vortices, 8-band FFT membrane resonance, 3-wavelength spherical Snell vector refraction, Airy diffraction specular glints, Plateau-border capillary rim meniscus, and inverted rear-wall reflection.",
+  "description": "Soap bubble lens with Marangoni counter-rotating vortices, 8-band FFT membrane resonance, 3-wavelength spherical Snell vector refraction, Airy diffraction specular glints, Plateau-border capillary rim meniscus, and inverted rear-wall reflection. The room window shows twice, thin film patches climb from the rim, and the outline wobbles when clicked.",
   "features": [
     "mouse-driven",
     "audio-reactive",
