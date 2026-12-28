@@ -2,7 +2,7 @@
   "id": "alpha-depth-fog-volumetric",
   "name": "Alpha Depth Fog Volumetric",
   "url": "shaders/alpha-depth-fog-volumetric.wgsl",
-  "description": "Seven depth layers accumulate turbulent Beer-Lambert fog with a live warm-to-cool temperature range, audio-lit scattering, held-pointer clearing, and click-driven vortices.",
+  "description": "Seven depth layers accumulate turbulent Beer-Lambert fog with a live warm-to-cool temperature range, audio-lit scattering, held-pointer clearing, and click-driven vortices. Mist lies behind nearer edges, bright spots wear a halo, and fog pushed aside by the pointer piles up in a collar.",
   "tags": [
     "volumetric",
     "fog",

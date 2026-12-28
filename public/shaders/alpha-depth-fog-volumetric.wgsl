@@ -3,8 +3,9 @@
 //  Category: visual-effects
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-08-27, 2026-11-15
+//  Upgraded: 2026-08-27, 2026-11-15, 2026-12-28
 //  Ideas: source-tinted in-scatter; mid-slab multiple scatter; aerial cooling
+//  Ideas (2026-12-28): ridge mist behind nearer edges; lamp aureole; displaced rim round the pointer
 //  A packing: ACES display RGB, transmittance in alpha
 // ═══════════════════════════════════════════════════════════════════
 // Layered turbulent extinction. A/C packing remains
@@ -53,13 +54,18 @@ fn historyAt(uv: vec2<f32>, resolution: vec2<f32>) -> vec4<f32> {
   return textureLoad(dataTextureC, safeCoord(uv, resolution), 0);
 }
 
+fn depthAt(uv: vec2<f32>) -> f32 {
+  return clamp(textureSampleLevel(readDepthTexture, non_filtering_sampler,
+                                  clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r, 0.0, 1.0);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let resolution = u.config.zw;
   if (gid.x >= u32(resolution.x) || gid.y >= u32(resolution.y)) { return; }
 
   let coord = vec2<i32>(gid.xy);
-  let uv = vec2<f32>(gid.xy) / resolution;
+  let uv = (vec2<f32>(gid.xy) + 0.5) / resolution;
   let aspectVec = vec2<f32>(resolution.x / max(resolution.y, 1.0), 1.0);
   let time = u.config.x;
   let mouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -67,7 +73,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bass = clamp(plasmaBuffer[0].x, 0.0, 2.0);
   let mids = clamp(plasmaBuffer[0].y, 0.0, 2.0);
   let treble = clamp(plasmaBuffer[0].z, 0.0, 2.0);
-  let depth = clamp(textureLoad(readDepthTexture, coord, 0).r, 0.0, 1.0);
+  let depth = depthAt(uv);
 
   let density = mix(0.08, 2.6, u.zoom_params.x) * (1.0 + bass * 0.42);
   let height = mix(0.15, 1.35, u.zoom_params.y);
@@ -98,7 +104,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var lightEnergy = 0.0;
   for (var layer = 0; layer < 7; layer = layer + 1) {
     let z = (f32(layer) + 0.5) / 7.0 * distanceThroughFog;
-    let wind = vec2<f32>(time * (0.025 + mids * 0.035), -time * (0.012 + treble * 0.02));
+    let wind = vec2<f32>(time * 0.032 + mids * 0.06, -time * 0.014 - treble * 0.04);
     let layerUV = uv * mix(2.4, 7.8, z) + wind * (1.0 + z * 1.7) + clickSwirl * turbulence * 0.06;
     let billow = fbm(layerUV + vec2<f32>(z * 9.0, -z * 5.0));
     let vertical = exp(-max(uv.y - (1.0 - height * 0.72), 0.0) * (2.0 + height * 4.0));
@@ -108,7 +114,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   opticalDepth *= 1.0 + clickDisturbance * (0.25 + turbulence * 0.4);
+  // ── Idea (2026-12-28): ridge mist ──────────────────────────────
+  // Fog lies in the hollow behind every nearer edge. Taps toward the viewer
+  // (down the frame) look for a sudden step nearer, not a slope; the closer that
+  // edge, the thicker the mist at the foot of whatever stands behind it.
+  var hollow = 0.0;
+  var before = depth;
+  // A static per-pixel offset turns the tap spacing into fine grain, not steps.
+  let spin = fract(52.9829189 * fract(dot(vec2<f32>(gid.xy), vec2<f32>(0.06711056, 0.00583715))));
+  for (var k = 0; k < 8; k = k + 1) {
+    let s = (f32(k) + spin) / 8.0;
+    let lip = depthAt(uv + vec2<f32>(0.0, s * (0.10 + height * 0.06)));
+    hollow = max(hollow, smoothstep(0.06, 0.24, lip - before) * (1.0 - s) * (1.0 - s * 0.4));
+    before = lip;
+  }
+  let mistBillow = noise(vec2<f32>(uv.x * 6.0 + time * 0.045, uv.y * 11.0 - time * 0.01));
+  opticalDepth += hollow * density * mix(0.75, mistBillow * 1.6, turbulence) * 1.5;
   opticalDepth *= 1.0 - pointerClear;
+  // ── Idea (2026-12-28): displaced rim ───────────────────────────
+  // The fog pushed out of the pointer's hole piles up in a billowing collar.
+  let collarNoise = noise(uv * aspectVec * 9.0 + vec2<f32>(-time * 0.05, time * 0.03));
+  let collarR = 0.20 + (collarNoise - 0.5) * 0.10 * (0.4 + turbulence);
+  let collarX = (pointerDist - collarR) / 0.055;
+  opticalDepth += exp(-collarX * collarX) * density * distanceThroughFog
+                * (0.35 + collarNoise * 0.9) * select(0.10, 0.75, held);
   let transmittance = clamp(exp(-opticalDepth), 0.0, 1.0);
   let warm = vec3<f32>(1.05, 0.68, 0.36);
   let neutral = vec3<f32>(0.64, 0.72, 0.78);
@@ -126,6 +155,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Bright cloth behind the fog lends its colour to the veil.
   let srcLuma = clamp(dot(source.rgb, vec3<f32>(0.299, 0.587, 0.114)), 0.0, 1.0);
   let scatterTint = mix(body, source.rgb, srcLuma * 0.4);
+  // ── Idea (2026-12-28): lamp aureole ────────────────────────────
+  // Fog scatters light forward by small angles: bright spots spread a halo
+  // into the veil. Sixteen spiral taps, turned per pixel so the lamp does not
+  // print copies of itself; the radius follows the fog in the way.
+  let haze = 1.0 - transmittance;
+  let haloR = 0.015 + 0.07 * haze;
+  var aureole = vec3<f32>(0.0);
+  for (var k = 0; k < 16; k = k + 1) {
+    let rr = (f32(k) + spin) / 16.0;
+    let ang = f32(k) * 2.3999632 + spin * 6.2831853;
+    let lamp = textureSampleLevel(readTexture, u_sampler,
+      clamp(uv + vec2<f32>(cos(ang), sin(ang)) * haloR * rr / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+    let lampL = dot(lamp, vec3<f32>(0.299, 0.587, 0.114));
+    aureole += lamp * smoothstep(0.72, 0.95, lampL) * (1.3 - rr) / 16.0;
+  }
   let silverLining = lightEnergy * (0.35 + treble * 0.72) + clickDisturbance * treble * 0.18;
   var hdr = source.rgb * transmittance + scatterTint * (1.0 - transmittance) * (0.78 + mids * 0.15);
   // ── Idea 2: mid-slab multiple scatter ──────────────────────────
@@ -133,9 +177,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // keeps the existing glow at the thin and opaque extremes.
   let midSlab = 4.0 * transmittance * (1.0 - transmittance);
   hdr += scatterTint * silverLining * (0.45 + 0.55 * midSlab);
-  let history = historyAt(uv - vec2<f32>(time * 0.00015, 0.0) - clickSwirl * 0.002, resolution);
-  hdr = mix(hdr, history.rgb, clamp(0.02 + turbulence * 0.045, 0.0, 0.07));
-  let display = aces(max(hdr, vec3<f32>(0.0)));
+  hdr += aureole * haze * (1.0 - srcLuma * 0.6) * 0.9;
+  // Drift of about a pixel per frame; an offset that grew with time walked off the frame.
+  let history = historyAt(uv - vec2<f32>(1.0 / resolution.x, 0.0) - clickSwirl * 0.002, resolution);
+  // C holds display colour, so it is blended after ACES.
+  let display = mix(aces(max(hdr, vec3<f32>(0.0))), clamp(history.rgb, vec3<f32>(0.0), vec3<f32>(1.0)),
+                    clamp(0.02 + turbulence * 0.045, 0.0, 0.07));
   let result = vec4<f32>(display, transmittance);
 
   textureStore(dataTextureA, coord, result);

@@ -114,3 +114,53 @@ RESCUES:
   c. Bass and treble multiplied absolute time in the runners and crackle. Constant rate plus a bounded offset
 A PACKING: ACES display RGBA, exact C load; unchanged
 ```
+
+## Results (added after the edit)
+
+Found while implementing, so not on the cards above:
+
+- **`adaptive-mosaic`, rescue d.** The bevel could be wider than half the tile. At default settings no tile had a face:
+  everything showed mortar, and Bevel Width stopped mattering early. It now closes in softly. Together with rescue a
+  **this changes the default picture on 95 % of pixels** (mean luma 0.358 -> 0.428): separate flat-faced tiles instead of
+  dim pyramids and moire arcs.
+- `adaptive-mosaic`: bass now makes tiles merge instead of zooming the whole lattice, so Audio Sensitivity moves less of
+  the picture than before (81 % -> 19 % of pixels between 0 and 1).
+- `alpha-depth-fog-volumetric`: ridge mist answers to a step in depth, not to a slope, so open ground stays clear. Without
+  a depth map it does nothing. Turbulence moves 5 % of pixels between 0 and 1 (HEAD: 14 %, at T near 1).
+- `blueprint-reveal`: the pen keeps HEAD's texel-corner taps on purpose. Sharper taps inked the photo's grain.
+
+Where each idea is: search `Idea (2026-12-28)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings.
+Formulae: tile relief (12.9 H) for the smalti glint and interleaved gradient noise in the fog. The rest comes from the
+subject.
+
+### Render evidence (SwiftShader, not a real GPU)
+
+Share of pixels moved by more than 4/255 when one idea is turned off, 384 px, T=601, default params (fog: pointer held):
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| blueprint | revision cloud | 2.8 % | fog | ridge mist | 2.8 % |
+| blueprint | section lining | 7.0 % | fog | lamp aureole | 3.0 % |
+| blueprint | fold creases | 16.5 % | fog | displaced rim | 7.0 % |
+| aero | smoke rake | 29.2 % | mosaic | nipped tesserae | 5.3 % |
+| aero | vortex street | 7.5 % | mosaic | andamento | 2.9 % |
+| aero | schlieren | 21.7 % | mosaic | smalti glint | 7.1 % |
+
+HEAD against the edit:
+
+| | blueprint | aero | fog | mosaic |
+|---|---|---|---|---|
+| pixels moved, default params | 43.6 % | 40.1 % | 26.7 % | 95.0 % |
+| audio +0.02 at T=600, pixels moved | 15.3 -> 15.3 % | 0.1 -> 0.1 % | 0.2 -> 0.0 % | 28.0 -> 0.3 % |
+| mean luma at T=600 | 0.493 -> 0.512 | 0.321 -> 0.334 | 0.567 -> 0.565 | 0.358 -> 0.428 |
+| frame cost, 384 px, run alone | 18 -> 20 ms | 22 -> 24 ms | 33 -> 57 ms | 21 -> 30 ms |
+
+- Chromatic Split in `aero-chromatics`: 0.2 % -> 34 % of pixels between 0 and 1.
+- Zero non-finite pixels and no validation errors in every run: `npm run shader:render` at T0=0 and T0=600, 300 frames on
+  from T=600, each slider at 0 and 1, clicks with a held pointer and full audio, rgba16float state with a moving pointer.
+- No strobe: over 300 frames from T=600 full-frame mean luma moves by at most 0.002 between frames, except while the empty
+  Aero trail fills at the start (0.022, HEAD 0.021).
+- **Fog costs about 1.7 times HEAD.** Worth watching on slow GPUs.
+- At full Wind Force the Aero smoke shows rings one step apart. HEAD does the same.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.
