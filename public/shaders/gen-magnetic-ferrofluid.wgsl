@@ -3,14 +3,50 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-12-13
-//  Ideas: Rosensweig hexagonal spike lattice; labyrinthine fingering; Rayleigh l=2/l=3 ringing; studio softbox; secondary peak bifurcation above the critical field; magnetite chains along the applied field; magnetic stress field (tension across H, compression along H); spike-neck stress rings
-//  A packing: ACES display RGBA in A
+//  Upgraded: 2026-10-17, 2026-12-13, 2026-12-27
+//  Ideas: Rosensweig hexagonal spike lattice; labyrinthine fingering; Rayleigh l=2/l=3 ringing; studio softbox; secondary peak bifurcation above the critical field; magnetite chains along the applied field; magnetic stress field (tension across H, compression along H); spike-neck stress rings;
+//         spike meniscus (music); lattice lean toward the pointer (music, hold);
+//         Rayleigh-Plateau pinch-off droplets (hard bass hit)
+//  Default look: the 2026-12-27 ideas wait for sound or a held pointer; at rest the picture is unchanged
+//  Rescue 2026-12-27: click shells took the click without the generative y flip
+//  A packing: ACES display RGBA in A. Alpha of texels (0..4, 0) = play, lean x, lean y, slow bass and
+//             last hit time while non-zero, as -(value + 2); C.a is read only there
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: x=Magnetic Strength (Spikes), y=Fluid Density, z=Oscillation Speed, w=Iridescence Shift
 
+const HIT_CYCLE: f32 = 8.0;    // the hit time is stored modulo this many seconds
+const VOLLEY: f32 = 1.75;      // seconds from a bass hit until its last droplet is back
+
+// Per-invocation state, set once in main().
+var<private> gLean: vec3<f32>;  // lean of the lattice toward the pointer, world space, |gLean| <= 1
+var<private> gLeaning: bool;
+var<private> gHitAge: f32;      // seconds since the last hard bass hit, -1 when none is in flight
+var<private> gHitSeed: f32;
+var<private> gDrops: i32;       // droplets in flight; the arrays below hold what map() needs of each
+var<private> gDropDir: array<vec4<f32>, 3>;    // xyz = axis, w = distance of the droplet from the centre
+var<private> gDropSize: array<vec4<f32>, 3>;
+var<private> gDropShape: array<vec4<f32>, 3>;
+
 // --- Helper Functions ---
+
+// State texels: a value lives in the alpha of a row-0 texel of A as -(value + 2), only while it is
+// non-zero. An alpha is never negative, so a plain alpha (or another shader's) reads back as 0.
+fn stateAt(x: i32) -> f32 {
+    let a = textureLoad(dataTextureC, vec2<i32>(x, 0), 0).a;
+    return select(0.0, -a - 2.0, a < -0.5);
+}
+
+// One heavy step toward a goal, with a floor on the step so it always arrives (16-bit A included).
+fn creep(v: f32, goal: f32, rate: f32) -> f32 {
+    let gap = goal - v;
+    return v + clamp(gap, -max(abs(gap) * rate, 0.004), max(abs(gap) * rate, 0.004));
+}
+
+fn hash11(n: f32) -> f32 {
+    return fract(sin(n * 127.1 + 11.7) * 43758.5453);
+}
 
 fn rot(a: f32) -> mat2x2<f32> {
     let s = sin(a);
@@ -32,12 +68,84 @@ fn hexLattice2(q: vec2<f32>, k: f32) -> f32 {
     return clamp((h + 1.5) / 4.5, 0.0, 1.0);
 }
 
-fn rosensweigLattice(p: vec3<f32>, kc: f32) -> f32 {
+// `shift` slides the lattice in space (idea 10); the face weights stay with the surface point.
+fn rosensweigLattice(p: vec3<f32>, kc: f32, shift: vec3<f32>) -> f32 {
     let w = pow(abs(normalize(p + vec3<f32>(1e-5))), vec3<f32>(4.0));
     let ws = w / (w.x + w.y + w.z);
-    let h = hexLattice2(p.yz, kc) * ws.x + hexLattice2(p.zx, kc) * ws.y + hexLattice2(p.xy, kc) * ws.z;
+    let q = p - shift;
+    let h = hexLattice2(q.yz, kc) * ws.x + hexLattice2(q.zx, kc) * ws.y + hexLattice2(q.xy, kc) * ws.z;
     // Sharpen into cusped Rosensweig peaks.
     return pow(h, 3.0);
+}
+
+// Idea 10: lattice lean. The pointer pulls like a magnet: the lattice slides toward it, more at the
+// tip of a spike than at its foot, so the spikes tilt.
+fn leanShift(p: vec3<f32>) -> vec3<f32> {
+    let lift = clamp(length(p) - (1.12 + u.zoom_params.y * 0.65), 0.0, 0.3);
+    return gLean * (0.14 + lift * 0.9);
+}
+
+// Idea 11: pinch-off. Three spikes stretch on a hard bass hit; the neck (the smooth-union width) thins
+// and snaps, and each droplet flies out, slows and falls back, a satellite bead behind it. The axis
+// points of the triplanar lattice are always spike sites, so the droplets leave from real tips.
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+    let h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * (1.0 / 4.0);
+}
+
+fn launchDroplets(surfaceR: f32) {
+    gDrops = 0;
+    let first = floor(hash11(gHitSeed) * 6.0);
+    for (var i = 0; i < 3; i++) {
+        let fi = f32(i);
+        let h = hash11(gHitSeed + fi * 5.7 + 1.0);
+        let x = (gHitAge - fi * 0.11) / 1.45;
+        if (x <= 0.0 || x >= 1.0) { continue; }
+        let site = i32(first + fi * 2.0) % 6;
+        let sgn = select(1.0, -1.0, site >= 3);
+        var axis = vec3<f32>(0.0, sgn, 0.0);
+        if (site % 3 == 1) { axis = vec3<f32>(sgn, 0.0, 0.0); }
+        if (site % 3 == 2) { axis = vec3<f32>(0.0, 0.0, sgn); }
+        let rise = 4.0 * x * (1.0 - x) * (0.62 + h * 0.4);
+        let r = (0.095 + h * 0.035) * smoothstep(0.0, 0.1, x) * (1.0 - smoothstep(0.93, 1.0, x));
+        gDropDir[gDrops] = vec4<f32>(normalize(axis * surfaceR + gLean * 0.2), surfaceR - 0.06 + rise);
+        // Droplet radius, union width at its root, neck thread radius, satellite bead radius.
+        gDropSize[gDrops] = vec4<f32>(r,
+            0.34 * max(1.0 - smoothstep(0.0, 0.2, x), smoothstep(0.84, 1.0, x)) + 0.002,
+            0.055 * (1.0 - smoothstep(0.05, 0.19, x)) * smoothstep(0.0, 0.04, x),
+            r * 0.42 * smoothstep(0.2, 0.26, x) * (1.0 - smoothstep(0.7, 0.8, x)));
+        // A freshly snapped droplet wobbles between long and flat; the neck is thinnest in the middle.
+        gDropShape[gDrops] = vec4<f32>(1.0 - 0.22 * cos(x * 42.0) * exp(-x * 5.0),
+            0.65 * smoothstep(0.03, 0.17, x), surfaceR - 0.1, surfaceR - 0.06 + rise * 0.62);
+        gDrops = gDrops + 1;
+    }
+}
+
+fn pinchOff(d_in: f32, pos: vec3<f32>) -> f32 {
+    var d = d_in;
+    for (var i = 0; i < gDrops; i++) {
+        let dir = gDropDir[i].xyz;
+        let size = gDropSize[i];
+        let shape = gDropShape[i];
+        let h = dot(pos, dir);
+        let side = pos - dir * h;
+        let side2 = dot(side, side);
+        let axial = (h - gDropDir[i].w) * shape.x;
+        if (size.x > 0.004) {
+            d = smin(d, sqrt(side2 + axial * axial) - size.x, size.y);
+        }
+        if (size.z > 0.003) {
+            let root = shape.z;
+            let s = clamp((h - root) / max(gDropDir[i].w - root, 0.01), 0.0, 1.0);
+            let along = h - mix(root, gDropDir[i].w, s);
+            let waist = 1.0 - shape.y * 4.0 * s * (1.0 - s);
+            d = smin(d, sqrt(side2 + along * along) - size.z * waist, 0.05);
+        }
+        if (size.w > 0.004) {
+            d = min(d, sqrt(side2 + (h - shape.w) * (h - shape.w)) - size.w);
+        }
+    }
+    return d;
 }
 
 // Native idea 2: labyrinthine fingering. When the applied field lies in the
@@ -58,11 +166,6 @@ fn labyrinthFingers(p: vec3<f32>, kc: f32, time: f32) -> f32 {
     let s2 = cos(kc * 0.93 * dot(q, normalize(vec3<f32>(0.2, 1.0, -0.4))) + 1.3);
     let stripes = max(s1, s2 * 0.85);
     return smoothstep(0.1, 0.95, stripes);
-}
-
-fn smin(a: f32, b: f32, k: f32) -> f32 {
-    let h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h * h * k * (1.0 / 4.0);
 }
 
 // Native idea 3: Rayleigh shape modes. A free liquid drop rings in
@@ -140,15 +243,20 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     // Field orientation: normal (hexagonal peaks) -> tangential (labyrinth) while held.
     let tangential = held;
     if (latticeAmp > 0.0) {
-        let hexPeaks = rosensweigLattice(pos, kc);
+        let shift = leanShift(pos);
+        let hexPeaks = rosensweigLattice(pos, kc, shift);
         // Idea: secondary bifurcation. Well above Hc each hex peak fattens into a pair.
         let split = smoothstep(0.45, 0.95, supercrit);
-        let hexPair = max(hexPeaks, rosensweigLattice(pos + vec3<f32>(0.09, 0.0, 0.04), kc));
+        let hexPair = max(hexPeaks, rosensweigLattice(pos + vec3<f32>(0.09, 0.0, 0.04), kc, shift));
         let hexUse = mix(hexPeaks, hexPair, split);
         let fingers = labyrinthFingers(pos, kc * 0.8, time);
         let relief = mix(hexUse * latticeAmp, fingers * latticeAmp * 0.35, tangential);
         // Lipschitz-safe scaling: surface relief pulls the surface outward.
         d -= relief * 0.4;
+        // Idea 10: spikes on the side that faces the pointer stand taller.
+        if (gLeaning) {
+            d -= relief * 0.4 * (0.75 * dot(pos, gLean) / max(length(pos), 1e-3));
+        }
     }
 
     // Optional: Add smaller orbiting fluid droplets that merge smoothly
@@ -156,6 +264,10 @@ fn map(p: vec3<f32>) -> vec2<f32> {
     let d2 = sdSphere(pos - dropletPos, 0.24 + u.zoom_params.y * 0.28);
 
     d = smin(d, d2, 0.5); // Smoothly blend droplets into the main mass
+
+    if (gDrops > 0) {
+        d = pinchOff(d, pos);
+    }
 
     return vec2<f32>(d, 1.0); // ID 1.0 for ferrofluid material
 }
@@ -210,6 +322,34 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let vv = normalize(cross(uu, ww));
     let rd = normalize(uv.x * uu + uv.y * vv + 1.5 * ww);
 
+    // Music gate: loudness slewed across frames (up in ~0.6 s, down in ~3 s, back to exactly 0).
+    let playPrev = stateAt(0);
+    let play = clamp(playPrev + clamp(clamp((bass + mids + treble) * 1.2, 0.0, 1.0) - playPrev, -0.006, 0.03), 0.0, 1.0);
+    // Idea 10: the lean creeps toward the pointer's offset from the centre.
+    let pull = clamp((genPointerUv() * 2.0 - 1.0) * vec2<f32>(dims.x / dims.y, 1.0), vec2<f32>(-0.7), vec2<f32>(0.7)) * max(play, held);
+    let lean = vec2<f32>(creep(stateAt(1), pull.x, 0.03), creep(stateAt(2), pull.y, 0.03));
+    gLean = uu * lean.x + vv * lean.y;
+    gLeaning = lean.x != 0.0 || lean.y != 0.0;
+    // Idea 11: a hit is the bass jumping well above its own recent average, one volley at a time.
+    let slowPrev = stateAt(3);
+    let slowBass = creep(slowPrev, bass, 0.06);
+    let clock = time - floor(time / HIT_CYCLE) * HIT_CYCLE;
+    var hitMark = stateAt(4);        // clock at the hit + 1, or 0
+    gHitAge = -1.0;
+    if (hitMark > 0.5) {
+        let since = clock - (hitMark - 1.0);
+        gHitAge = since + select(0.0, HIT_CYCLE, since < -0.02);
+        if (gHitAge > VOLLEY) { gHitAge = -1.0; hitMark = 0.0; }
+    } else if (bass > 0.55 && bass - slowPrev > 0.2) {
+        hitMark = clock + 1.0;
+        gHitAge = 0.0;
+    }
+    gHitSeed = floor(hitMark * 16.0);
+    if (gHitAge >= 0.0) {
+        let excess = sqrt(max(u.zoom_params.x * (1.0 + bass * 0.45) - 0.22, 0.0));
+        launchDroplets(1.15 + u.zoom_params.y * 0.65 + excess * 0.168);
+    }
+
     // Raymarching
     var t = 0.0;
     var d = 0.0;
@@ -256,7 +396,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let supercrit = sqrt(max(fieldH - 0.22, 0.0));
         if (supercrit > 0.0) {
             let kc = (5.0 + u.zoom_params.y * 7.0) * (1.0 + supercrit * 0.25);
-            let tipMask = pow(rosensweigLattice(p, kc), 2.0);
+            let shift = leanShift(p);
+            let tipMask = pow(rosensweigLattice(p, kc, shift), 2.0);
             let oscTime = time + (u.zoom_params.z - 1.0) * 2.2;
             let fingers = labyrinthFingers(p, kc * 0.8, oscTime);
             let wallMask = 1.0 - abs(fingers * 2.0 - 1.0);
@@ -275,9 +416,27 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             col = col * (1.0 - align * 0.28 * clamp(supercrit, 0.0, 1.0));
             col += vec3<f32>(0.45, 0.72, 1.05) * tension * supercrit * (0.22 + spec * 1.4);
             // ── Spike neck. The waist of each Rosensweig peak, pulled out of the surface.
-            let hexP = rosensweigLattice(p, kc);
+            let hexP = rosensweigLattice(p, kc, shift);
             let neck = smoothstep(0.22, 0.42, hexP) * (1.0 - smoothstep(0.58, 0.8, hexP));
             col += vec3<f32>(0.85, 0.92, 1.0) * neck * supercrit * (0.35 + fre);
+            // ── Idea 9: spike meniscus. The fluid climbs the foot of each spike in a concave fillet.
+            // The fillet tips the mirror away from the spike, so it catches a crescent of the key
+            // light, with a dark contact line on its outer side.
+            let wet = play * (1.0 - held) * smoothstep(0.0, 0.25, supercrit);
+            if (wet > 0.0) {
+                let e = 0.03;
+                let slope = vec3<f32>(rosensweigLattice(p + vec3<f32>(e, 0.0, 0.0), kc, shift),
+                                      rosensweigLattice(p + vec3<f32>(0.0, e, 0.0), kc, shift),
+                                      rosensweigLattice(p + vec3<f32>(0.0, 0.0, e), kc, shift)) - vec3<f32>(hexP);
+                let uphill = slope - n * dot(slope, n);
+                let nFillet = normalize(n - uphill * (0.75 / max(length(uphill), 0.02)));
+                let fillet = smoothstep(0.035, 0.09, hexP) * (1.0 - smoothstep(0.13, 0.24, hexP));
+                let contact = smoothstep(0.004, 0.016, hexP) * (1.0 - smoothstep(0.028, 0.05, hexP));
+                let glint = pow(clamp(dot(nFillet, hal), 0.0, 1.0), 12.0);
+                col *= 1.0 - contact * wet * 0.3;
+                col += (vec3<f32>(1.0, 0.95, 0.86) * glint * 1.4 + softboxEnv(reflect(rd, nFillet)) * 0.16)
+                      * fillet * wet;
+            }
         }
 
         // Add fake environment reflection (simple gradient mapping)
@@ -295,7 +454,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = time - ripple.z;
         if (age >= 0.0 && age < 1.7) {
-            let delta = (uv01 - ripple.xy) * vec2<f32>(dims.x / dims.y, 1.0);
+            let delta = (uv01 - genRippleUv(i)) * vec2<f32>(dims.x / dims.y, 1.0);
             let shell = exp(-abs(length(delta) - age * 0.25) * 74.0) * exp(-age * 1.8);
             magneticPulse = max(magneticPulse, shell);
         }
@@ -307,12 +466,17 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let coord = vec2<i32>(id.xy);
     let prev = textureLoad(dataTextureC, coord, 0);
     col = mix(max(col, vec3<f32>(0.0)), prev.rgb * 0.9, clamp(0.025 + mids * 0.008, 0.0, 0.05));
-    col = acesToneMap(col * 1.1);
+    col = acesToneMap(min(col, vec3<f32>(16.0)) * 1.1);
     // Alpha = fluid coverage + field-concentrated peak/wall density + click shell.
     let _alpha = clamp(select(0.08, 0.72, hit) + peakGlow * 0.2 + magneticPulse * 0.18, 0.0, 0.98);
     let outColor = vec4<f32>(col, _alpha);
     let _depth = select(0.0, clamp(1.0 - t / 20.0, 0.0, 1.0), hit);
     textureStore(writeTexture, coord, outColor);
     textureStore(writeDepthTexture, coord, vec4<f32>(_depth, 0.0, 0.0, 0.0));
-    textureStore(dataTextureA, coord, outColor);
+    var storedA = _alpha;
+    if (coord.y == 0 && coord.x < 5) {
+        let state = array<f32, 5>(play, lean.x, lean.y, slowBass, hitMark)[coord.x];
+        storedA = select(_alpha, -(state + 2.0), state != 0.0);
+    }
+    textureStore(dataTextureA, coord, vec4<f32>(col, storedA));
 }

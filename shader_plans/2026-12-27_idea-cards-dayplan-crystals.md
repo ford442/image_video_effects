@@ -98,7 +98,10 @@ ADD:
 FORBID: another full ring, a third figure, changing the fold or the plasma colours
 A PACKING: unchanged (A/C = final ACES display RGBA, symmetry memory); alpha of texel (0,0), which is
   never read as memory, holds play while it is non-zero
-RESCUES: none
+RESCUES (found while building): the pointer spring in extraBuffer never moved, because the engine clears the
+  buffer every frame, but one pixel wrote it while others read it. On `main` a few pixels in some frames
+  took the pointer at (0,0). The spring is removed and the raw pointer, which every other pixel already
+  used, stays
 ```
 
 ```
@@ -122,3 +125,28 @@ A PACKING: unchanged (ACES display RGBA). No state: the gates are the live audio
   age
 RESCUES: none
 ```
+
+## As built
+
+All thirteen ideas are in the files.
+
+| Shader | Where each idea lives |
+|---|---|
+| bismuth | 1 the `gap` / `crack` / `lipBand` block; 2 `pitFloor`; 3 the `flash` loop and `seam`; 4 `torch` in `thickness` |
+| ferrofluid | 1 the `wet` / `fillet` / `contact` block; 2 `leanShift` and the `gLeaning` branch in `map`; 3 `launchDroplets` and `pinchOff` |
+| cymatic | 1 the 3x3 grain loop; 2 `beatN` / `otherLine`; 3 `plucked`, `ridgeLit` and `ridgeShade` in the click loop |
+| forge | 1 `strikeSparks`; 2 `shear`, `haze` and `bend`; 3 the outermost-ring `flakeAge` block |
+
+- **Default look:** in silence, with no button and no click, colour, alpha, depth and the stored A are
+  byte-identical to `main` for three slider settings, one each at start times 0, 97 and 600 s. After music,
+  a hold and a click followed by quiet, bismuth, cymatic and forge return to exactly the same picture. The
+  ferrofluid returns to within the last-bit rounding of its frame history (at most 0.0000025).
+- **Moved from the cards:** the seam flash lights the seams of the whole crystal and one diagonal in about
+  half of its blocks; lighting every block seam looked like a wire net. The shimmer bends only what lies
+  behind the core, so stars twinkle, and far ring arcs and the corona waver. The lean slides the lattice
+  and raises the near spikes more than it tilts them, because the relief is shallow.
+- **Cost on SwiftShader, frame time against `main`:** bismuth about 1.0x to 1.1x, forge 1.0x to 1.1x,
+  cymatic 1.0x at rest and 1.6x with music (the cheapest file), ferrofluid 1.4x at rest and about 2.1x with
+  music while droplets are in flight. SwiftShader runs both sides of a branch; no real GPU has been measured.
+- **Seen and left alone:** the bismuth and forge cameras put world-up at the bottom of the screen in
+  Generative input mode. Fixing that would flip the default picture.
