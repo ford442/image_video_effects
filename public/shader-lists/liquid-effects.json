@@ -3,7 +3,7 @@
     "id": "glass-wipes",
     "name": "Rainy Window",
     "url": "shaders/glass-wipes.wgsl",
-    "description": "Persistent rain, wetness, rivulet flow, and glass thickness with exact C loads, a bounded sprung hand wiper, held clearing, click splashes, three-band glints, physical absorption, ACES, and semantic alpha.",
+    "description": "Persistent rain, wetness, rivulet flow, and glass thickness with exact C loads, a bounded sprung hand wiper, held clearing, click splashes, three-band glints, physical absorption, ACES, and semantic alpha. Breath fog clears where beads run and the blade passes, beads hang and then dart down wandering tracks, and lights smear behind the wiper.",
     "features": [
       "mouse-driven",
       "held-interaction",
