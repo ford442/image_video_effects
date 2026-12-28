@@ -8,7 +8,7 @@
       "depth-aware",
       "audio-reactive"
     ],
-    "description": "Wind tunnel simulation where image brightness determines aerodynamic drag, creating chromatic smoke trails.",
+    "description": "Wind tunnel simulation where image brightness determines aerodynamic drag, creating chromatic smoke trails. A smoke rake round the pointer draws streaklines, dark bodies shed a swaying vortex street, and schlieren colour shows the smoke's density edges.",
     "params": [
       {
         "id": "wind-strength",
