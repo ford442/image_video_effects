@@ -133,3 +133,39 @@ FORBID: a new lattice for the strands, rings round every node, a flash over the 
   void mask
 A PACKING: unchanged (ACES display RGBA)
 ```
+
+## As built
+
+All thirteen ideas are in the files.
+
+| Shader | Where each idea lives |
+|---|---|
+| lenia (shade pass) | 1 the `near5` / `seam` pair loop; 2 `stepHash21` and the `print` loop; 3 the `groove` / `lip` loop over clicks; 4 the `meniscus` / `wet` block |
+| slime mould | 1 `thread` / `beads` in the vein loop; 2 the `fleck` loop in the pellet loop; 3 the `drop` deposit in the chemo pass and the dropped-flake loop in the render pass |
+| mycelium | 1 `g_dewP` in `map` and the bead shading block; 2 the `charge` / `pile` / `pore` / `spark` block; 3 `moteHash` and the `mote` loop in the lens pass |
+| cosmic web | 1 `shockRim` / `wake`; 2 `satellite`; 3 `g_nodeSeed` / `g_nodeSure` in `voronoiNodes3D` and the `pile` block |
+
+- **Default look:** in silence, with no hold and no click, colour, stored state and depth are
+  byte-identical to `main` for all four graphs: default sliders at start times 3 s and 600 s, and a
+  second slider setting at 97 s with the pointer hovering elsewhere.
+- **State with music:** Lenia's masses and the slime mould's history and chemoattractant are
+  byte-identical to `main` while music plays. Only a click changes the slime mould's field (card 3).
+  The mycelium's G-buffer and the cosmic web's display history take the new light, as they take every
+  other layer.
+- **Moved from the cards:**
+  - Guttation beads are not a bump in the distance field. A sphere at a fixed place in the folded
+    frame was buried in the blended wall on some threads and cut into slabs on others. The beads are
+    laid out on the wall itself in axis-angle cells and shaded as water (glint, gathered light,
+    contact shadow).
+  - Pressed membranes read each species' mass averaged over the relief taps, so two colonies that touch
+    without mixing still get a seam.
+  - The accretion shock follows the contour where the infall lane begins. Where a strand runs along
+    that contour the shock is a longer line, not a short arc.
+- **Weak spots a real GPU should look at:** the pore charge is subtle at the default Pulse Speed (the
+  pulse steps about five times a second, so the pile-up is brief), and the beads are a few pixels wide
+  below 720p.
+- **Tools:** SwiftShader renders through a small graph runner (each pass, then the A -> C copy), since
+  `shader:render` runs one pass. naga-wasm: 7 of 7 pass files valid. `verify:shaders`: 11 of 11 gates.
+  `test:ci`: passes. No real GPU has been used.
+- Not recorded in `reports/shader-upgrade-ledger.json` and no thumbnail refreshed: both are left to the
+  maintainers' tooling.

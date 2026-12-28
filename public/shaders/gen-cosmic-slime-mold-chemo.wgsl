@@ -4,8 +4,11 @@
 //  Features: audio-reactive, mouse-driven, multi-pass, upgraded-rgba
 //  Complexity: Low
 //  Created: 2026-12-13
+//  Upgraded: 2026-12-28
 //  Ideas: diffusing chemoattractant field fed by oat-flake food pellets,
 //         the feeder, clicks and the living trail itself
+//  Ideas (2026-12-28): a click drops one more oat flake, which feeds the field
+//         for 20 s where it landed (drawn by the render pass)
 //  A packing: rgb = HDR history passed through from C untouched;
 //             a = chemoattractant (0..3); texel (0,0) passes through
 //             (its alpha is the growth-memory tag, 7 + memory)
@@ -14,6 +17,7 @@
 //  deposit step each. Shares its pellet layout with the render pass.
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 fn hash1(n: f32) -> f32 {
     return fract(sin(n * 127.1) * 43758.5453123);
@@ -76,7 +80,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         c += 0.05 * pl.z * exp(-d * d * 900.0) * (1.0 + bass * 0.5);
     }
     // The feeder (pointer held) and fresh clicks; generative rows are y-up.
-    let mUv = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let mUv = genPointerUv();
     let mouseNorm = (mUv - 0.5) * vec2<f32>(aspect, 1.0);
     if (u.zoom_config.w > 0.5) {
         let d = length(uv - mouseNorm);
@@ -86,10 +90,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (var i = 0u; i < n; i++) {
         let r = u.ripples[i];
         let age = time - r.z;
+        let rp = (genRippleUv(i) - 0.5) * vec2<f32>(aspect, 1.0);
+        let d = length(uv - rp);
         if (r.z > 0.0 && age >= 0.0 && age < 1.0) {
-            let rp = (vec2<f32>(r.x, 1.0 - r.y) - 0.5) * vec2<f32>(aspect, 1.0);
-            let d = length(uv - rp);
             c += 0.12 * (1.0 - age) * exp(-d * d * 600.0);
+        }
+        // Idea (2026-12-28): the click's dropped flake emits like a pellet for 20 s
+        // (same fade as the render pass draws it with).
+        if (r.z > 0.0 && age >= 0.0 && age < 20.0) {
+            let drop = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(16.0, 20.0, age));
+            c += 0.05 * drop * exp(-d * d * 900.0) * (1.0 + bass * 0.5);
         }
     }
     // The living trail deposits a little, so used tubes keep themselves fed.
