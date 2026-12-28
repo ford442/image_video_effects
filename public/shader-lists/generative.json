@@ -2964,7 +2964,7 @@
       "audio",
       "music"
     ],
-    "description": "Infinite vertical ascent up a monumental Art Deco tower with gold fluting, drag-steered searchlights, click-launched skyline halos, a stepped sunburst sky tiled as a gold-grouted fan vault with minor rays and chevron tips, engraved sunburst fans on the gold bands, climbing elevator cabs, and bounded display history.",
+    "description": "Infinite vertical ascent up a monumental Art Deco tower with gold fluting, drag-steered searchlights, click-launched skyline halos, a stepped sunburst sky tiled as a gold-grouted fan vault with minor rays and chevron tips, engraved sunburst fans on the gold bands, climbing elevator cabs, and bounded display history. With music the setback cornices light up tier by tier and a scalloped, gold-rimmed cloud bank crosses the sunburst; a click calls an elevator cab to a floor, where it opens its doors.",
     "workgroup_size": [
       16,
       16,
@@ -5424,7 +5424,7 @@
     "url": "shaders/gen-bismuth-hyper-crystals.wgsl",
     "type": "generative",
     "category": "generative",
-    "description": "Witness the mesmerizing growth of non-Euclidean hopper crystals that refract light into a shifting, iridescent spectrum. This shader creates a slowly mutating, metallic fractal geometry inspired by the stepped, stair-like structure of bismuth crystals. Each hopper terrace carries its own oxide-film band, a molten growth shell sweeps outward with the growth cycle, each face sinks into a stepped hopper pit as it grows, and flat facets flash with film-tinted mirror specular and glinting terrace lips.",
+    "description": "Witness the mesmerizing growth of non-Euclidean hopper crystals that refract light into a shifting, iridescent spectrum. This shader creates a slowly mutating, metallic fractal geometry inspired by the stepped, stair-like structure of bismuth crystals. Each hopper terrace carries its own oxide-film band, a molten growth shell sweeps outward with the growth cycle, each face sinks into a stepped hopper pit as it grows, and flat facets flash with film-tinted mirror specular and glinting terrace lips. With music, hairline contraction cracks open across the cooled terraces and the deepest hopper floors turn steel blue; a click sends a spark along the twinning seams, and a held pointer heats the oxide so its colour bands march.",
     "features": [
       "bismuth",
       "iridescent",
@@ -6120,7 +6120,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "A stellar engine hammering at speed: contra-rotating rings carry hull plating and rivet greeble, the core pulses on the beat, and plasma arcs fire through a psychedelic molten spectrum. The cursor orbits the forge, holding pulls the camera into the furnace, and clicks land hammer strikes that swell the core and blast shock rings outward; the struck heat runs ring to ring and cools through the blackbody colours. The core is a star, granulated and limb-darkened, with coronal streamers fanning out into the dark.",
+    "description": "A stellar engine hammering at speed: contra-rotating rings carry hull plating and rivet greeble, the core pulses on the beat, and plasma arcs fire through a psychedelic molten spectrum. The cursor orbits the forge, holding pulls the camera into the furnace, and clicks land hammer strikes that swell the core and blast shock rings outward; the struck heat runs ring to ring and cools through the blackbody colours. The core is a star, granulated and limb-darkened, with coronal streamers fanning out into the dark. Each click also throws a fan of sparks and leaves flakes of scale cooling on the outer ring, and with music or a held pointer hot air shimmers in the gaps between the rings.",
     "workgroup_size": [
       16,
       16,
@@ -8232,7 +8232,7 @@
       "veins",
       "dendritic"
     ],
-    "description": "Psychedelic slime mold growth: neon dendritic veins behind a reticulated fan-shaped front, trails settling to pale mucus. A chemoattractant field diffuses from glowing oat-flake food pellets, the feeder and clicks; veins bend up its gradient, thicken where it is rich and thin where it starves, and the pellets are eaten down and move on every 24 seconds. Mouse feeds the colony, which stays larger for a while after feeding.",
+    "description": "Psychedelic slime mold growth: neon dendritic veins behind a reticulated fan-shaped front, trails settling to pale mucus. A chemoattractant field diffuses from glowing oat-flake food pellets, the feeder and clicks; veins bend up its gradient, thicken where it is rich and thin where it starves, and the pellets are eaten down and move on every 24 seconds. Mouse feeds the colony, which stays larger for a while after feeding. With music, a vein network that has been given up lingers as a pale thread that thins and breaks into beads, and each flake sheds crumbs that are eaten nearest first. A click drops one more oat flake that feeds the field for 20 seconds.",
     "workgroup_size": [
       16,
       16,
@@ -8411,7 +8411,7 @@
       "aces-tone-map",
       "semantic-alpha"
     ],
-    "description": "Large-scale cosmic structure evolving at speed — Zel'dovich streaming, Voronoi filaments and Apollonian voids, with caustic striation running along each strand. Stellar populations are graded through a psychedelic spectrum. The cursor opens a void well that drags the web toward it, holding collapses structure into the well, and clicks send density shocks rippling through the filaments. Where strands meet, shock-heated cluster gas glows blue at the nodes of the web, and parcels of gas stream along the filaments into them. Strands shade blue where their gas streams toward you and red where it recedes, flipping at each node, and the voids hold a finer, fainter web.",
+    "description": "Large-scale cosmic structure evolving at speed — Zel'dovich streaming, Voronoi filaments and Apollonian voids, with caustic striation running along each strand. Stellar populations are graded through a psychedelic spectrum. The cursor opens a void well that drags the web toward it, holding collapses structure into the well, and clicks send density shocks rippling through the filaments. Where strands meet, shock-heated cluster gas glows blue at the nodes of the web, and parcels of gas stream along the filaments into them. Strands shade blue where their gas streams toward you and red where it recedes, flipping at each node, and the voids hold a finer, fainter web. With music, an accretion shock arcs where each cold stream meets a node's halo, dwarf satellite galaxies dot the sheets beside the strands, and each node brightens slowly as infall piles up, then relaxes.",
     "workgroup_size": [
       16,
       16,
@@ -9275,7 +9275,7 @@
       "music",
       "reactive"
     ],
-    "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs). A shell prompt types itself along the bottom with a blinking cursor, the glass vignettes and reflects a window, and a hum bar rolls up the screen tearing the scanlines.",
+    "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs). A shell prompt types itself along the bottom with a blinking cursor, the glass vignettes and reflects a window, and a hum bar rolls up the screen tearing the scanlines. With music, columns drop out and leave ochre burn-in, the cursor smears in the glass reflection, and bass hits make the picture lose horizontal hold; a click does both to the spot under it.",
     "workgroup_size": [
       16,
       16,
@@ -9326,6 +9326,7 @@
     "url": "shaders/gen-cyber-terminal.wgsl",
     "features": [
       "audio-reactive",
+      "click-reactive",
       "temporal-feedback",
       "semantic-alpha",
       "aces-tone-mapping",
@@ -10074,7 +10075,7 @@
       "music",
       "reactive"
     ],
-    "description": "A hyper-intricate, unfolding kaleidoscope of glowing liquid geometry that dances and weaves complex, sacred-geometry-inspired mandalas in direct response to audio frequencies. A Chladni plate figure of fine sand lines retunes with the cymatic frequency, and the liquid film at the antinodes shifts hue with the wave height.",
+    "description": "A hyper-intricate, unfolding kaleidoscope of glowing liquid geometry that dances and weaves complex, sacred-geometry-inspired mandalas in direct response to audio frequencies. A Chladni plate figure of fine sand lines retunes with the cymatic frequency, and the liquid film at the antinodes shifts hue with the wave height. With music, sand grains hop off the Chladni lines and a neighbouring mode beats through the figure; a click plucks one angular spoke up from the plate.",
     "workgroup_size": [
       16,
       16,
@@ -10794,7 +10795,7 @@
       "echo",
       "audio-reactive"
     ],
-    "description": "Wind-carved sand ridges with heat mirage distortions and cursor-centered acoustic echo rings. Distant dunes roll the skyline, shadows are lit cool by the sky, sand streams off the crests in wind-blown plumes, and the echo rings flare where they cross a crest.",
+    "description": "Wind-carved sand ridges with heat mirage distortions and cursor-centered acoustic echo rings. Distant dunes roll the skyline, shadows are lit cool by the sky, sand streams off the crests in wind-blown plumes, and the echo rings flare where they cross a crest. A click leaves footprints that the wind fills in and sends a ring that comes back, fainter and warmer, off the distant skyline; treble makes mica grains glint on the sunlit crests.",
     "workgroup_size": [
       16,
       16,
@@ -16228,7 +16229,7 @@
     "id": "gen-grid",
     "name": "Domain-Warped FBM Grid",
     "url": "shaders/gen_grid.wgsl",
-    "description": "Audio-reactive domain-warped FBM grid with a mouse gravity well, moiré sub-grids and chromatic edges. Overstretched lines break into dashes, a raster beam sweeps the lattice, and warp slopes emboss the cells. Crossings carry a solder bead with a pin-hole, and the lines throw a short contact echo.",
+    "description": "Audio-reactive domain-warped FBM grid with a mouse gravity well, moiré sub-grids and chromatic edges. Overstretched lines break into dashes, a raster beam sweeps the lattice, and warp slopes emboss the cells. Crossings carry a solder bead with a pin-hole, and the lines throw a short contact echo. Mids draw moiré fringes along the contours of the warp, treble lights dust caught in the cells, and a held pointer presses a dent that relaxes on release.",
     "features": [
       "mouse-driven",
       "depth-aware",
@@ -16287,7 +16288,7 @@
     ],
     "updated": true,
     "category": "generative",
-    "feedbackPacking": "A/C = pre-ACES linear RGB history; ACES on writeTexture only"
+    "feedbackPacking": "A/C = pre-ACES linear RGB history; ACES on writeTexture only. A.a = pointer dent depth"
   },
   {
     "id": "gen-grok4-life",
@@ -17935,7 +17936,7 @@
       "audio",
       "music"
     ],
-    "description": "A 4D maze visualization with neon aesthetics and evolving geometry. Use mouse to orbit the hyper-structure. Walls swell and thin along the fourth dimension, cul-de-sac chambers warm where the gyroid gradient vanishes, crevices darken, vein cells wear hot tube-glass rims, and walls closing over the slice glow amber while walls opening away glow ice.",
+    "description": "A 4D maze visualization with neon aesthetics and evolving geometry. Use mouse to orbit the hyper-structure. Walls swell and thin along the fourth dimension, cul-de-sac chambers warm where the gyroid gradient vanishes, crevices darken, vein cells wear hot tube-glass rims, and walls closing over the slice glow amber while walls opening away glow ice. With music, worn floor treads mirror the neon rims and dust hangs in the dead ends; a click floods only the corridor system it lands in with amber light.",
     "workgroup_size": [
       16,
       16,
@@ -19625,7 +19626,7 @@
       "complex",
       "classic"
     ],
-    "description": "A classic escape-time Julia set with smooth iteration coloring, orbit-trap highlights, pointer-controlled complex C, and click-ripple perturbations. Hairline equipotentials ring the exterior, and the critical orbit of z = 0 is marked with beads.",
+    "description": "A classic escape-time Julia set with smooth iteration coloring, orbit-trap highlights, pointer-controlled complex C, and click-ripple perturbations. Hairline equipotentials ring the exterior, and the critical orbit of z = 0 is marked with beads. Treble lights thin needles along the rays landing at the alpha fixed point, bass tints satellite buds by generation, and mids slide the orbit trap toward the critical value.",
     "workgroup_size": [
       16,
       16,
@@ -20505,7 +20506,7 @@
       "music",
       "reactive"
     ],
-    "description": "Four-species Lenia with true radial shell kernels (ring, disk, Gaussian and a four-armed cross), two substeps a frame. Creatures grow, drift, compete and merge; spores land on bare agar so the dish never empties. Membranes glow where growth crosses zero, iso-mass contour lines etch each body like a stained slide, and a bioluminescent halo spills into the dark around it. Hold the mouse to feed; click to inoculate one species.",
+    "description": "Four-species Lenia with true radial shell kernels (ring, disk, Gaussian and a four-armed cross), two substeps a frame. Creatures grow, drift, compete and merge; spores land on bare agar so the dish never empties. Membranes glow where growth crosses zero, iso-mass contour lines etch each body like a stained slide, and a bioluminescent halo spills into the dark around it. Hold the mouse to feed; click to inoculate one species. With music, a pale seam marks where two species press together with equal mass and dusty spore prints ring the spots where spores land; a click leaves the loop's scratch in the agar, and the held feed stands as a drop of broth.",
     "workgroup_size": [
       16,
       16,
@@ -22576,7 +22577,7 @@
       "audio",
       "music"
     ],
-    "description": "A raymarched metallic ferrofluid mass with density-driven volume and spikes, sprung orbit control, audio-excited iridescence, click magnetic shells, temporal polish, and real hit depth. Above the critical field the hex peaks bifurcate, and magnetite chains streak along the applied field. Magnetic stress pulls the surface across the field and pinches a bright neck around each spike.",
+    "description": "A raymarched metallic ferrofluid mass with density-driven volume and spikes, sprung orbit control, audio-excited iridescence, click magnetic shells, temporal polish, and real hit depth. Above the critical field the hex peaks bifurcate, and magnetite chains streak along the applied field. Magnetic stress pulls the surface across the field and pinches a bright neck around each spike. With music the fluid climbs the foot of every spike in a bright meniscus and the lattice leans toward the pointer, and a hard bass hit pinches droplets off the tallest spikes.",
     "workgroup_size": [
       16,
       16,
@@ -25974,7 +25975,7 @@
     "id": "gen-orb",
     "name": "Lorenz Strange Attractor",
     "url": "shaders/gen_orb.wgsl",
-    "description": "Audio-reactive Lorenz strange attractor (σ, ρ, β) with bioluminescent depth halos and persistent scent trails. Mids drive rotation, bass adds streams, treble jitters chaos. Short whiskers leave each fixed-point eye along the wing, and a dim convection roll sits under each lobe.",
+    "description": "Audio-reactive Lorenz strange attractor (σ, ρ, β) with bioluminescent depth halos and persistent scent trails. Mids drive rotation, bass adds streams, treble jitters chaos. Short whiskers leave each fixed-point eye along the wing, and a dim convection roll sits under each lobe. With music, a pale mirror twin lingers on the wing a trajectory just left and the attractor's axis leans in a slow cone; each click releases a comet that rides the flow from the nearer eye.",
     "features": [
       "mouse-driven",
       "depth-aware",
@@ -29247,7 +29248,7 @@
       "music",
       "reactive"
     ],
-    "description": "A hyper-organic, microscopic journey through an infinitely growing, glowing fungal network that pulses with data-like energy and branches dynamically based on spatial noise. Clamp-connection hooks bypass each septum and the pulse steps compartment by compartment. A short branch leaves each bridge behind its tip, and a Woronin bead on the septum swells dark where the pointer cuts a thread. A microscope lens pass focuses on whatever thread is under the pointer and lets the rest fall out of focus, blooms the signal pulses without leaking across depth edges, and shades the crevices between hyphae.",
+    "description": "A hyper-organic, microscopic journey through an infinitely growing, glowing fungal network that pulses with data-like energy and branches dynamically based on spatial noise. Clamp-connection hooks bypass each septum and the pulse steps compartment by compartment. A short branch leaves each bridge behind its tip, and a Woronin bead on the septum swells dark where the pointer cuts a thread. A microscope lens pass focuses on whatever thread is under the pointer and lets the rest fall out of focus, blooms the signal pulses without leaking across depth edges, and shades the crevices between hyphae. With music, guttation droplets bead on the near threads, the pulse piles up against the septum ahead before it crosses, and out-of-focus dust motes drift across the lens.",
     "workgroup_size": [
       16,
       16,
@@ -30524,7 +30525,7 @@
     "id": "gen-reaction-diffusion",
     "name": "FitzHugh-Nagumo Excitable Media",
     "url": "shaders/gen_reaction_diffusion.wgsl",
-    "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection, bass-triggered pulses, click-ripple ring waves, mids-driven feed/kill drift and treble-driven anisotropic front diffusion.",
+    "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection, bass-triggered pulses, click-ripple ring waves, mids-driven feed/kill drift and treble-driven anisotropic front diffusion. Bass shows a faint hyperpolarised wake behind each trough, and a held pointer breaks its own wave so the free end curls into a spiral.",
     "features": [
       "upgraded-rgba",
       "aces-tone-map",
