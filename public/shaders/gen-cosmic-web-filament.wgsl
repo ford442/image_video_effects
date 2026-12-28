@@ -5,8 +5,11 @@
 //  psychedelic stellar-population spectra, ridged filament micro-detail,
 //  cursor void well, held collapse, capped click density shocks.
 //  Features: mouse-driven, audio-reactive, upgraded-rgba, click-reactive, held-drag, fast-motion
-//  Upgraded: 2026-10-18, 2026-11-30, 2026-12-13
+//  Upgraded: 2026-10-18, 2026-11-30, 2026-12-13, 2026-12-28
 //  Ideas: cosmic-web walls; galaxy beads on filaments; weak-lensing cosmic shear (background galaxies stretched tangentially around the void-well mass); CMB last-scattering backdrop with Sunyaev–Zel'dovich decrement shadows along the hot filament gas; cluster nodes (hot intracluster gas where F3−F1 → 0, soft inverse-square core, §12.2F); cold-stream infall (knots travel along the strands into the nodes); void-outflow Doppler tint (line-of-sight flow off the two nearest void seeds); sub-void tendrils (a finer faint web inside the voids)
+//  Ideas (2026-12-28, each waits for music): accretion shock (an arc where each cold stream crosses the edge of a
+//         node's halo, flaring as an infall knot arrives; bass); satellite galaxies (dwarfs in the sheet just off a
+//         strand; treble); infall pile-up (each node brightens over ~20 s on its own cycle, then relaxes; mids)
 //  Rescue (2026-11-30): the void mask was sign-inverted, so strand density was 0 everywhere (no web); strand and wall
 //         F2−F1 ranges set so the voids are dark; held / click vortex fades unresolvable detail; per-pixel hue
 //         confetti; late-time strobing (a drifting point was rotated); pointer/click y mirrored; treble × absolute time
@@ -97,24 +100,38 @@ fn voronoi3D(p: vec3<f32>) -> vec2<f32> {
 // .w is the line-of-sight (z) flow at p: matter streams away from the void seeds, so it is
 // -(r1/|r1| + r2/|r2|).z / 2 for the two nearest seeds. Symmetric in seeds 1 and 2, so it is
 // continuous across a strand (F2 = F1); it changes sign along a strand toward a node.
+// It also leaves two values for the infall pile-up: g_nodeSeed, a number that belongs to the three
+// nearest cells taken together (the sum of their hashes, so it is the same whichever of them is
+// nearest and has no seam across a strand), and g_nodeSure = F4 - F3, which is small where a fourth
+// cell is about to replace the third and the seed is about to change.
+var<private> g_nodeSeed: f32;
+var<private> g_nodeSure: f32;
+
 fn voronoiNodes3D(p: vec3<f32>) -> vec4<f32> {
   let i = floor(p);
   let f = fract(p);
   var res = vec3<f32>(8.0);
   var r1 = vec3<f32>(0.0);
   var r2 = vec3<f32>(0.0);
+  var d4 = 8.0;
+  var h1 = 0.0;
+  var h2 = 0.0;
+  var h3 = 0.0;
   for (var k: i32 = -1; k <= 1; k++) {
     for (var j: i32 = -1; j <= 1; j++) {
       for (var i_: i32 = -1; i_ <= 1; i_++) {
         let b = vec3<f32>(f32(i_), f32(j), f32(k));
         let r = b - f + hash33(i + b);
         let d = dot(r, r);
-        if (d < res.x) { res = vec3<f32>(d, res.x, res.y); r2 = r1; r1 = r; }
-        else if (d < res.y) { res = vec3<f32>(res.x, d, res.y); r2 = r; }
-        else if (d < res.z) { res.z = d; }
+        if (d < res.x) { d4 = res.z; res = vec3<f32>(d, res.x, res.y); r2 = r1; r1 = r; h3 = h2; h2 = h1; h1 = hash31(i + b + 3.7); }
+        else if (d < res.y) { d4 = res.z; res = vec3<f32>(res.x, d, res.y); r2 = r; h3 = h2; h2 = hash31(i + b + 3.7); }
+        else if (d < res.z) { d4 = res.z; res.z = d; h3 = hash31(i + b + 3.7); }
+        else if (d < d4) { d4 = d; }
       }
     }
   }
+  g_nodeSeed = h1 + h2 + h3;
+  g_nodeSure = sqrt(d4) - sqrt(res.z);
   let flowZ = -0.5 * (r1.z / max(sqrt(res.x), 1e-3) + r2.z / max(sqrt(res.y), 1e-3));
   return vec4<f32>(sqrt(res), flowZ);
 }
@@ -309,6 +326,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let rv = ridgedVoronoi(p * densityParam, 4);
   let vN = voronoiNodes3D(p * densityParam);
   let v = vN.xyz;
+  let nodeSeed = g_nodeSeed;   // read now: the tendril lattice below overwrites the globals
+  let nodeSure = g_nodeSure;
   let flowLos = vN.w;   // + = receding (+z is into the screen, the way the slice advances)
 
   let filament = 1.0 / (v.y - v.x + 0.001);
@@ -391,6 +410,48 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let stream = knot * feeding;
   col += mix(vec3<f32>(0.3, 1.0, 0.75), mix(vec3<f32>(0.4, 0.95, 1.25), vec3<f32>(1.25, 0.75, 0.4), 0.5 + 0.5 * doppler), 0.6) * stream * (1.05 + treble * 0.6);
 
+  // ── Ideas (2026-12-28). Each waits for its audio band, so a silent frame is the frame it was.
+  let gBass = smoothstep(0.0, 0.3, bass);
+  let gMid = smoothstep(0.0, 0.3, mids);
+  let gTreble = smoothstep(0.0, 0.3, treble);
+  var shockRim = 0.0;
+  var satellite = 0.0;
+  if (gBass > 0.0) {
+    // Accretion shock: the infall lane begins at F3−F1 = 0.1, the edge of the node's hot halo. A
+    // stream crossing it is stopped and heated in a thin arc; `lane` keeps the arc to the strands,
+    // so it is a few short bows per node and not a ring. `arrive` is the knot wave of the infall
+    // above, read at the rim, so the arc flares as each knot lands.
+    let rimD = (nodeD - 0.105) / 0.017;
+    let arrive = 0.5 + 0.5 * cos(0.105 * 24.0 + time * 6.0 + bass * 1.5);
+    let band = exp(-rimD * rimD);
+    shockRim = band * lane * (0.3 + 0.7 * arrive * arrive) * gBass;
+    // Shocked gas glows on for a little way downstream, toward the node.
+    let wake = smoothstep(0.04, 0.1, nodeD) * (1.0 - smoothstep(0.1, 0.112, nodeD)) * lane * gBass;
+    col += min(vec3<f32>(0.95, 0.85, 1.35) * shockRim * 2.4 + vec3<f32>(0.5, 0.35, 0.95) * wake * 0.3 * arrive, vec3<f32>(2.0));
+  }
+  if (gTreble > 0.0) {
+    // Satellite galaxies: dwarfs live in the sheet that hugs a strand, not on it and not in the open
+    // void. One lattice cell in three holds one, a small round point in the web's own (warped)
+    // space, so it rides the flow; early blue irregulars and red spheroidals in equal number.
+    let sp = p * (8.0 + densityParam * 2.0);
+    let sCell = floor(sp);
+    let sh = hash33(sCell + 31.7);
+    let sd = sp - sCell - (0.3 + 0.4 * hash33(sCell + 11.1));
+    let sheet = smoothstep(0.03, 0.06, gap) * (1.0 - smoothstep(0.13, 0.24, gap)) * (1.0 - structDensity) * resolved;
+    satellite = exp(-dot(sd, sd) * 38.0) * step(0.66, sh.z) * sheet * gTreble;
+    col += min(mix(vec3<f32>(0.55, 0.75, 1.25), vec3<f32>(1.25, 0.7, 0.42), step(0.5, sh.x)) * satellite * (0.9 + 0.7 * sh.y), vec3<f32>(2.0));
+  }
+  if (gMid > 0.0) {
+    // Infall pile-up: each node runs its own slow cycle, 15 s of filling and 5 s of relaxing. The
+    // halo brightens and widens and the core whitens. The cycle's phase is the node's seed; it is
+    // faded out where the seed is about to change (a fourth cell coming as near as the third).
+    let phase = fract(time * 0.05 + nodeSeed * 0.6180339);
+    let pile = smoothstep(0.0, 0.75, phase) * (1.0 - smoothstep(0.75, 1.0, phase)) * smoothstep(0.0, 0.09, nodeSure) * gMid;
+    let wideCore = core2 * 3.5;
+    let wideHalo = max(wideCore / (nodeD * nodeD + wideCore) - 0.18, 0.0) / 0.82 * (0.35 + 0.65 * structDensity) * resolved;
+    col += min((vec3<f32>(0.14, 0.4, 1.0) * (cluster * 0.9 + wideHalo * 0.3) + vec3<f32>(1.0, 0.93, 0.8) * cluster * cluster * 0.9) * pile, vec3<f32>(2.0));
+  }
+
   // Shock flash + cursor void halo
   col += cosmicPalette(fract(time * 0.9), 1.0) * shock * 1.3;
   let cursorDist = length((uv01 - smoothMouse) * aspect);
@@ -452,7 +513,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
   // Semantic alpha: filament density is the structure's own opacity
   let luma = dot(col, vec3<f32>(0.299, 0.587, 0.114));
-  let alpha = clamp(structDensity * 0.65 + luma * 0.4 + min(glow, 1.5) * 0.2 + shock * 0.25 + cluster * 0.2 + stream * 0.15, 0.0, 1.0);
+  let alpha = clamp(structDensity * 0.65 + luma * 0.4 + min(glow, 1.5) * 0.2 + shock * 0.25 + cluster * 0.2 + stream * 0.15 + shockRim * 0.2 + satellite * 0.15, 0.0, 1.0);
 
   textureStore(writeTexture, coord, vec4<f32>(col, alpha));
   textureStore(dataTextureA, coord, vec4<f32>(col, alpha));

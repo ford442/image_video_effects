@@ -7,8 +7,10 @@
 //  Created: 2026-05-23
 //  Updated: 2026-05-31
 //  By: Grok (seasonal audio ecosystem + submarine light mouse upgrade)
-//  Upgraded: 2026-10-17, 2026-12-13
+//  Upgraded: 2026-10-17, 2026-12-13, 2026-12-28
 //  Ideas: tube-worm plume crown (radial gill lamellae bump, retracts under spotlight/click); chemosynthetic bacterial mats zoned around the nearest vent; arrival-gated click chain-reaction hopping worm to worm; black-smoker plumes billowing from each vent over a glowing orange mouth; tip-light pools where each worm crown lights the seabed around its base; marine snow sinking along world-down; peristaltic light pulses climbing the segmented tubes
+//  Ideas (2026-12-28): an isopod scavenger crossing a tip-light pool in silhouette (mids, eyeshine on treble); mineral crust and hot cracks on the vent chimney (bass); snow that flares while it is inside the plume (bass)
+//    All three are zero in silence: there the picture is the one it was.
 //  Rescue 2026-12-13: bass now deepens the sway (seasonHarsh was computed and never used)
 //  A packing: ACES display RGBA (rgb trail + alpha trail)
 // ═══════════════════════════════════════════════════════════════════
@@ -256,6 +258,84 @@ fn swayGain() -> f32 {
     return u.zoom_params.y * (1.0 + plasmaBuffer[0].x * 0.55);
 }
 
+// 0 in silence, close to 1 once music plays. It saturates, so an idea stays in instead of flickering with the beat.
+fn musicGate(level: f32) -> f32 {
+    return 1.0 - exp(-7.0 * max(level, 0.0));
+}
+
+// IDEA 11: how strongly the vent mouth lights a flake at p: only inside the smoke, most just above the mouth.
+fn plumeLight(p: vec3<f32>, clock: f32, bass: f32) -> f32 {
+    let pf = plumeField(p, clock, bass);
+    if (pf.x <= 0.0) { return 0.0; }
+    let center = (floor(p.xz / 30.0) + 0.5) * 30.0;
+    let vh = hash(floor(p.xz / 30.0) + vec2<f32>(12.34, 56.78));
+    let rise = max(p.y - (-4.0 - fbm(center * 0.2) * 2.0 + 3.0 + vh * 2.0), 0.0);
+    return smoothstep(0.05, 0.4, pf.x) * exp(-rise * 0.28);
+}
+
+// IDEA 9: scavenger. A giant isopod (0.9 units long) walks a chord through the light pool under a worm, seen
+// from above as a shape on the floor. x = body cover, y = plate edges, z = eyes, w = the shade under it.
+// Each worm cell has its own animal, its own heading and a long pause between crossings.
+fn scavenger(pxz: vec2<f32>, clock: f32) -> vec4<f32> {
+    let cs = mix(10.0, 4.0, u.zoom_params.x);
+    let id = floor(pxz / cs);
+    let h = hash(id + vec2<f32>(5.7, 91.3));
+    let trip = fract(clock / 17.0 + h * 9.0) / 0.62;          // walks for 62 % of the time
+    if (trip >= 1.0) { return vec4<f32>(0.0); }
+    let heading = h * 37.0;
+    let dir = vec2<f32>(cos(heading), sin(heading));
+    let side = vec2<f32>(-dir.y, dir.x);
+    let span = cs * 0.42;
+    let gait = clock * 5.0 + h * 20.0;
+    // The chord misses the tube, and the path wanders a little.
+    let at = dir * (trip * 2.0 - 1.0) * span + side * (0.75 + 0.18 * sin(trip * 9.0 + h * 6.0));
+    let rel = (fract(pxz / cs) - 0.5) * cs - at;
+    let b = vec2<f32>(dot(rel, dir), dot(rel, side) + 0.012 * sin(gait)) / 0.45;   // x = 1 at the nose
+    if (abs(b.x) > 1.9 || abs(b.y) > 1.5) { return vec4<f32>(0.0); }
+    let shown = smoothstep(0.0, 0.08, trip) * (1.0 - smoothstep(0.92, 1.0, trip));
+    // Oval of overlapping plates, blunt at the head, a fan at the tail.
+    let half = 0.46 * sqrt(max(1.0 - b.x * b.x * 0.96, 0.0)) * (1.0 + 0.08 * cos(b.x * 22.0));
+    let body = (1.0 - smoothstep(half - 0.05, half + 0.04, abs(b.y))) * step(abs(b.x), 1.02);
+    let plates = body * smoothstep(0.72, 1.0, cos((b.x + 0.35 * b.y * b.y) * 22.0));
+    // Seven legs a side: each swings about its hip, neighbours out of step.
+    let hip = clamp(floor(b.x / 0.22 + 0.5), -3.0, 3.0);
+    let s = sign(b.y);
+    let swing = 0.13 * sin(gait + hip * 1.9 + s * 1.57);
+    let out = clamp((abs(b.y) - 0.40) / 0.48, 0.0, 1.0);
+    let legX = hip * 0.22 + (swing - 0.10 * hip * 0.33) * out - 0.05 * out * out;
+    let leg = (1.0 - smoothstep(0.018, 0.05, abs(b.x - legX))) * step(0.3, abs(b.y)) * (1.0 - smoothstep(0.80, 0.90, abs(b.y)));
+    // Two long feelers sweep ahead of it.
+    let ahead = clamp((b.x - 0.85) / 0.8, 0.0, 1.0);
+    let feelY = 0.14 + 0.42 * ahead + 0.06 * sin(gait * 0.4 + s) * ahead;
+    let feeler = (1.0 - smoothstep(0.012, 0.04, abs(abs(b.y) - feelY))) * step(0.85, b.x) * (1.0 - smoothstep(0.7, 1.0, ahead));
+    let eyeD = length(vec2<f32>(b.x - 0.86, abs(b.y) - 0.19));
+    let shade = exp(-dot(b * vec2<f32>(0.9, 1.5), b * vec2<f32>(0.9, 1.5)) * 1.3);
+    return vec4<f32>(max(body, max(leg, feeler) * 0.9), plates, 1.0 - smoothstep(0.05, 0.10, eyeD), shade) * shown;
+}
+
+// IDEA 10: chimney crust. rgb = mineral colour, a = cover. `seam` receives the hot light in the cracks.
+// v runs 0 at the foot to 1 at the mouth.
+fn chimneyCrust(p: vec3<f32>, clock: f32, seam: ptr<function, f32>) -> vec4<f32> {
+    let center = (floor(p.xz / 30.0) + 0.5) * 30.0;
+    let vh = hash(floor(p.xz / 30.0) + vec2<f32>(12.34, 56.78));
+    let foot = -4.0 - fbm(center * 0.2) * 2.0;
+    let v = clamp((p.y - foot) / (3.0 + vh * 2.0), 0.0, 1.0);
+    let rel = p.xz - center;
+    let around = rel / max(length(rel), 1e-3);                 // no angle, so no seam at the back
+    let lump = fbm(around * 2.6 + vec2<f32>(p.y * 1.1, vh * 31.0));
+    let ledge = 0.5 + 0.5 * sin(p.y * 7.0 + lump * 9.0);       // sagging shelves, one below the other
+    let grain = noise(vec2<f32>(around.x * 9.0 + p.y * 6.0, around.y * 9.0 - p.y * 5.0));
+    let cover = smoothstep(0.30, 0.62, lump + 0.28 * ledge - 0.05);
+    let anhydrite = vec3<f32>(0.62, 0.60, 0.54);
+    let rust = vec3<f32>(0.40, 0.15, 0.05);
+    let sulphide = vec3<f32>(0.16, 0.17, 0.13);
+    let old = mix(sulphide, rust, smoothstep(0.35, 0.65, grain));
+    let fresh = smoothstep(0.35, 0.95, v + 0.25 * (lump - 0.5));
+    let crackLine = abs(noise(around * 3.4 + vec2<f32>(p.y * 1.9, vh * 11.0)) - 0.5);
+    *seam = (1.0 - smoothstep(0.0, 0.035, crackLine)) * smoothstep(0.25, 0.8, v) * (0.7 + 0.3 * sin(clock * 1.3 + p.y * 3.0));
+    return vec4<f32>(mix(old, anhydrite, fresh) * (0.55 + 0.45 * ledge) * (0.75 + 0.5 * grain), cover);
+}
+
 fn tipHue(hue: f32) -> vec3<f32> {
     let k = vec3<f32>(1.0, 2.0/3.0, 1.0/3.0);
     let p_col = abs(fract(vec3<f32>(hue) + k) * 6.0 - 3.0);
@@ -293,6 +373,35 @@ fn marineSnow(ro: vec3<f32>, rd: vec3<f32>, tHit: f32, clock: f32) -> f32 {
         }
     }
     return acc;
+}
+
+// IDEA 11: snow in the plume. The same lattice of flakes, read where the ray runs through smoke (tSmoke): vents
+// stand beyond the reach of marineSnow, whose flakes are too dim to see that far. Here the vent mouth lights them
+// from below, so a flake flares as it sinks into the smoke and goes grey when it leaves. The light is asked at
+// the flake's own centre, so a flake turns on and off as one.
+fn plumeSnow(ro: vec3<f32>, rd: vec3<f32>, tSmoke: f32, tHit: f32, clock: f32, bass: f32) -> f32 {
+    let cs = 1.7;
+    let drift = vec3<f32>(-0.05, 0.22, 0.0) * clock / cs;
+    let first = floor(tSmoke / 1.15) - 3.0;      // slices fixed along the ray, so they do not slide with tSmoke
+    var lit = 0.0;
+    for (var k = 0; k < 7; k++) {
+        let D = (first + f32(k)) * 1.15;
+        if (D < 0.5) { continue; }
+        if (D >= tHit) { break; }
+        let cell = floor((ro + rd * D) / cs + drift);
+        let h = hash(cell.xy + cell.z * 17.3);
+        if (h > 0.4) {
+            let jit = vec3<f32>(hash(cell.xy * 1.7 + cell.z), hash(cell.yz * 2.3 + 3.1), hash(cell.zx * 1.3 + 7.7));
+            let C = (cell + 0.2 + 0.6 * jit - drift) * cs;
+            let d = length(cross(rd, C - ro));
+            let r = 0.07 + 0.05 * hash(cell.xy + 9.1);
+            let flake = exp(-(d * d) / (r * r)) + 0.20 * exp(-(d * d) / (r * r * 5.0));
+            if (flake > 0.01) {
+                lit += flake * plumeLight(C, clock, bass) * exp(-D * 0.02);
+            }
+        }
+    }
+    return lit;
 }
 
 // --- Map Function ---
@@ -389,6 +498,7 @@ struct MarchResult {
     mat: f32,
     smoke: f32,   // fog-weighted plume optical depth along the ray (IDEA 4)
     mouth: f32,   // fog-weighted vent-mouth glow along the ray (IDEA 4)
+    smokeT: f32,  // mean distance of that smoke along the ray (IDEA 11)
 };
 
 fn raymarch(ro: vec3<f32>, rd: vec3<f32>, clock: f32, bass: f32) -> MarchResult {
@@ -396,6 +506,7 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, clock: f32, bass: f32) -> MarchResult 
     var mat = 0.0;
     var smoke = 0.0;
     var mouth = 0.0;
+    var smokeT = 0.0;
     for(var i=0; i<160; i++) { // +32 steps: budget for the capped stride inside plumes
         var p = ro + rd * t;
         var res = map(p);
@@ -410,6 +521,7 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, clock: f32, bass: f32) -> MarchResult 
             stepLen = min(d, 0.45);
             let w = stepLen * exp(-t * 0.03);
             smoke += pf.x * w;
+            smokeT += pf.x * w * t;
             mouth += pf.y * w;
         }
         t += stepLen;
@@ -419,6 +531,7 @@ fn raymarch(ro: vec3<f32>, rd: vec3<f32>, clock: f32, bass: f32) -> MarchResult 
     r.mat = mat;
     r.smoke = smoke;
     r.mouth = mouth;
+    r.smokeT = smokeT / max(smoke, 1e-4);
     return r;
 }
 
@@ -500,6 +613,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         var glowIntensity = 0.0;
         var matGlow = vec3<f32>(0.0);
         var clickBloom = 0.0;
+        var scavLight = 0.0;
 
         if (mat == 2.0) { // Worm Body
             baseColor = vec3<f32>(0.1, 0.05, 0.05);
@@ -556,6 +670,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             
         } else if (mat == 4.0) { // Vent Body
             baseColor = vec3<f32>(0.02, 0.02, 0.02);
+            let crustGate = musicGate(bass);
+            if (crustGate > 0.0) { // IDEA 10
+                var seam = 0.0;
+                let crust = chimneyCrust(p, clock, &seam);
+                baseColor = mix(baseColor, crust.rgb, crust.a * crustGate);
+                matGlow += vec3<f32>(1.0, 0.36, 0.07) * seam * crustGate * (0.7 + bass * 0.8) * (0.5 + u.zoom_params.z * 0.5);
+            }
         } else if (mat == 1.0) { // Floor
             // IDEA 2: chemosynthetic bacterial mat, zoned by distance to the nearest vent.
             let nv = nearestVent(p.xz);
@@ -589,6 +710,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let edgeFade = 1.0 - smoothstep(0.3, 0.5, max(poolQc.x, poolQc.y));
             let pool = lambert * poolGlow * edgeFade / (1.0 + dTip * dTip * 0.6);
             matGlow += tipHue(tipWorldY * 0.1) * pool * 0.5;
+            scavLight = pool;
         }
 
         // Apply lighting
@@ -598,6 +720,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if (mat != 3.0) {
             lighting += vec3<f32>(0.1, 0.2, 0.3) * caustic * diff;
             lighting += matGlow;
+            // IDEA 9: the animal takes light away. It is as clear as the pool it crosses is bright.
+            let scavGate = musicGate(mids);
+            if (mat == 1.0 && scavGate > 0.0) {
+                let sv = scavenger(p.xz, clock) * scavGate * smoothstep(0.015, 0.10, scavLight);
+                lighting *= 1.0 - 0.45 * sv.w;
+                lighting = mix(lighting, vec3<f32>(0.006, 0.007, 0.010) + lighting * 0.10 * sv.y, sv.x);
+                lighting += vec3<f32>(0.75, 1.0, 0.85) * sv.z * (0.25 + min(treble, 1.0) * 1.2);
+            }
         } else {
             lighting = baseColor;
         }
@@ -647,6 +777,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let snow = marineSnow(ro, rd, t, clock);
     color += vec3<f32>(0.5, 0.72, 0.9) * snow * (0.5 + mids * 0.5);
     alpha = max(alpha, clamp(snow, 0.0, 1.0) * 0.7);
+    let plumeGate = musicGate(bass);
+    if (plumeGate > 0.0 && res.smoke > 0.01) { // IDEA 11
+        let lit = plumeSnow(ro, rd, res.smokeT, t, clock, bass) * plumeGate;
+        color += vec3<f32>(1.0, 0.62, 0.30) * min(lit * 2.0, 2.0);
+        alpha = max(alpha, clamp(lit, 0.0, 1.0) * 0.8);
+    }
 
     // Temporal feedback via dataTextureA
     let decay = 0.96;
