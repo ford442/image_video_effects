@@ -144,7 +144,8 @@ All thirteen ideas are in the files.
 - **Moved from the cards:** the seam flash lights the seams of the whole crystal and one diagonal in about
   half of its blocks; lighting every block seam looked like a wire net. The shimmer bends only what lies
   behind the core, so stars twinkle, and far ring arcs and the corona waver. The lean slides the lattice
-  and raises the near spikes more than it tilts them, because the relief is shallow.
+  and raises the near spikes more than it tilts them, because the relief is shallow. While the
+  pointer is held the lattice gives way to the labyrinth, so its stripes slide the same way.
 - **Cost on SwiftShader, frame time against `main`:** bismuth about 1.0x to 1.1x, forge 1.0x to 1.1x,
   cymatic 1.0x at rest and 1.6x with music (the cheapest file), ferrofluid 1.4x at rest and about 2.1x with
   music while droplets are in flight. SwiftShader runs both sides of a branch; no real GPU has been measured.

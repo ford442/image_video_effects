@@ -249,7 +249,7 @@ fn map(p: vec3<f32>) -> vec2<f32> {
         let split = smoothstep(0.45, 0.95, supercrit);
         let hexPair = max(hexPeaks, rosensweigLattice(pos + vec3<f32>(0.09, 0.0, 0.04), kc, shift));
         let hexUse = mix(hexPeaks, hexPair, split);
-        let fingers = labyrinthFingers(pos, kc * 0.8, time);
+        let fingers = labyrinthFingers(pos - shift, kc * 0.8, time);
         let relief = mix(hexUse * latticeAmp, fingers * latticeAmp * 0.35, tangential);
         // Lipschitz-safe scaling: surface relief pulls the surface outward.
         d -= relief * 0.4;
@@ -326,7 +326,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let playPrev = stateAt(0);
     let play = clamp(playPrev + clamp(clamp((bass + mids + treble) * 1.2, 0.0, 1.0) - playPrev, -0.006, 0.03), 0.0, 1.0);
     // Idea 10: the lean creeps toward the pointer's offset from the centre.
-    let pull = clamp((genPointerUv() * 2.0 - 1.0) * vec2<f32>(dims.x / dims.y, 1.0), vec2<f32>(-0.7), vec2<f32>(0.7)) * max(play, held);
+    let pull = clamp((genPointerUv() * 2.0 - 1.0) * vec2<f32>(dims.x / dims.y, 1.0), vec2<f32>(-0.9), vec2<f32>(0.9)) * max(play, held);
     let lean = vec2<f32>(creep(stateAt(1), pull.x, 0.03), creep(stateAt(2), pull.y, 0.03));
     gLean = uu * lean.x + vv * lean.y;
     gLeaning = lean.x != 0.0 || lean.y != 0.0;
@@ -399,7 +399,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let shift = leanShift(p);
             let tipMask = pow(rosensweigLattice(p, kc, shift), 2.0);
             let oscTime = time + (u.zoom_params.z - 1.0) * 2.2;
-            let fingers = labyrinthFingers(p, kc * 0.8, oscTime);
+            let fingers = labyrinthFingers(p - shift, kc * 0.8, oscTime);
             let wallMask = 1.0 - abs(fingers * 2.0 - 1.0);
             peakGlow = mix(tipMask, wallMask * 0.6, held) * supercrit;
             let tipCol = mix(vec3<f32>(0.55, 0.75, 1.1), vec3<f32>(1.0, 0.45, 0.9), held);
