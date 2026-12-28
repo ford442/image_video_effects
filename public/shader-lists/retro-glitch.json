@@ -221,7 +221,7 @@
     "id": "crt-magnet",
     "name": "CRT Magnet",
     "url": "shaders/crt-magnet.wgsl",
-    "description": "CRT magnet distortion with tangential gun convergence error, a raster that bows through the field, a rolling hum bar, degauss rings, purity stains and a sprung cursor.",
+    "description": "CRT magnet distortion with tangential gun convergence error, a raster that bows through the field, a rolling hum bar, degauss rings, purity stains and a sprung cursor. The beam walks onto neighbouring phosphor stripes, the raster pulls in to bare glass, and a moving magnet drags an eddy-current wake.",
     "updated": true,
     "params": [
       {
