@@ -6,9 +6,11 @@
 //  Chunks From: aero-chromatics
 //  Created: 2026-05-31
 //  By: Copilot CLI (tactical swarm)
-//  Upgraded: 2026-11-09
+//  Upgraded: 2026-11-09, 2026-12-28
 //  Ideas: edge-tangent flow (smoke slides along object silhouettes instead of through them);
 //         spiral outflow (the pointer wind gains a swirl so repulsion curls into arms)
+//  Ideas (2026-12-28): smoke rake round the wind source; vortex street behind dark bodies;
+//         schlieren knife edge (display only, strength = Chromatic Split)
 //  A packing: raw smoke colour trail + alpha (no ACES: the trail is its own history);
 //             texel (0,0) = (windSource.xy, 7, fract(time)) wind-source glide state, masked on read
 // ═══════════════════════════════════════════════════════════════════
@@ -38,8 +40,10 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 // frame averages a texel with its up-left neighbour, which is where the smoke's diffusion comes from.
 fn historyTexel(c: vec2<i32>, hi: vec2<i32>) -> vec4<f32> {
     let cc = clamp(c, vec2<i32>(0), hi);
-    let isState = f32(cc.x == 0 && cc.y == 0);
-    return textureLoad(dataTextureC, cc, 0) * (1.0 - isState);
+    // Rescue (2026-12-28): the masked texel used to read as black, which advection smeared out of
+    // the corner. Its diagonal neighbour stands in for it.
+    let isState = cc.x == 0 && cc.y == 0;
+    return textureLoad(dataTextureC, select(cc, min(vec2<i32>(1), hi), isState), 0);
 }
 
 fn historyBilinear(uvp: vec2<f32>, res: vec2<f32>) -> vec4<f32> {
@@ -147,6 +151,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let velPix = velocity * resolution;
     velocity = (velPix - edgeNormal * dot(velPix, edgeNormal) * edgeStrength * 0.85) / resolution;
 
+    // ── Idea (2026-12-28): vortex street ─────────────────────────────
+    // A blunt body sheds vortices to alternate sides. Two taps upstream, toward the wind source,
+    // look for a body darker than this pixel; in its lee the flow swings across the wind in a wave
+    // that travels downstream. Constant rate; bass widens the swing.
+    let up1 = uv - mouseDir * min(0.035, dist * 0.5);
+    let up2 = uv - mouseDir * min(0.075, dist * 0.8);
+    let bodyLuma = min(dot(textureSampleLevel(readTexture, u_sampler, up1, 0.0).rgb, lumaW),
+                       dot(textureSampleLevel(readTexture, u_sampler, up2, 0.0).rgb, lumaW));
+    let wake = smoothstep(0.10, 0.35, luma - bodyLuma) * mouseInfluence;
+    let shed = sin(dist * 95.0 - time * 5.0);
+    velocity = velocity + (swirlAspect / vec2<f32>(aspect, 1.0)) * shed * wake * windStrength * 0.0065 * (1.0 + bass * 0.4);
+
     // Per-band flutter: 8 horizontal bands each wobble their velocity perpendicular component,
     // so the trail flickers across the spectrum. Rescue R2: bands now follow the real audio —
     // low bands ride bass, middle bands mids, high bands treble — with alternating sign.
@@ -175,6 +191,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var finalColor = mix(historyColor * decay, currentFrame.rgb, injectAmount);
     finalColor = max(vec3<f32>(0.0), finalColor);
 
+    // ── Idea (2026-12-28): smoke rake ────────────────────────────────
+    // A wind tunnel feeds its smoke in as separate filaments. Twelve nozzles sit round the wind
+    // source, each a short slit laid along the outflow spiral (tangential / radial = 0.4), so the
+    // smoke of successive frames joins into one streakline. The solver above draws the rest.
+    let rakeAngle = (atan2(dVecAspect.y, dVecAspect.x) - 0.4 * log(max(dist, 0.001))) / 6.2831853 * 12.0;
+    let nozzleArc = abs(fract(rakeAngle) - 0.5) / 12.0 * 6.2831853 * dist;
+    let slit = 0.035 + 0.012 * windStrength;
+    let nozzle = (1.0 - smoothstep(0.0015, 0.0075, nozzleArc))
+               * smoothstep(0.02, 0.05, dist) * (1.0 - smoothstep(0.05, 0.05 + slit, dist));
+    let rakeSmoke = currentFrame.rgb * 0.85 + vec3<f32>(0.20);
+    finalColor = mix(finalColor, max(finalColor, rakeSmoke), nozzle * mix(0.10, 0.40, u.zoom_params.w));
+
     // Sample depth for alpha calculation
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
@@ -183,12 +211,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let alpha = mix(0.7, 1.0, lumaFinal);
     let finalAlpha = mix(alpha * 0.8, alpha, depth);
 
+    // ── Idea (2026-12-28): schlieren knife edge ──────────────────────
+    // Schlieren optics show the density gradient of air as colour. The gradient of last frame's
+    // smoke, taken across a diagonal knife edge, tints one flank warm and the other cool. It is
+    // added to the display only, so the stored trail stays plain smoke.
+    let hiC = vec2<i32>(resolution) - vec2<i32>(1);
+    let pix = vec2<i32>(global_id.xy);
+    let densR = dot(historyTexel(pix + vec2<i32>(2, 0), hiC).rgb, lumaW);
+    let densL = dot(historyTexel(pix - vec2<i32>(2, 0), hiC).rgb, lumaW);
+    let densD = dot(historyTexel(pix + vec2<i32>(0, 2), hiC).rgb, lumaW);
+    let densU = dot(historyTexel(pix - vec2<i32>(0, 2), hiC).rgb, lumaW);
+    let knife = dot(vec2<f32>(densR - densL, densD - densU), vec2<f32>(0.78, -0.62));
+    let knifeTone = knife / (abs(knife) + 0.09) * u.zoom_params.z;
+    let schlieren = vec3<f32>(0.34, 0.03, -0.30) * knifeTone * (0.25 + lumaFinal);
+
     // Store to history (A) and Display (Write). Texel (0,0) of A carries the wind-source glide.
     let isStateTexel = global_id.x == 0u && global_id.y == 0u;
     let trail = vec4<f32>(finalColor, finalAlpha);
     let aOut = select(trail, vec4<f32>(windSource, 7.0, frameT), isStateTexel);
     textureStore(dataTextureA, vec2<i32>(global_id.xy), aOut);
-    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(trail.rgb), trail.a));
+    textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(acesToneMap(trail.rgb + schlieren), trail.a));
 
     // Pass depth
     textureStore(writeDepthTexture, vec2<i32>(global_id.xy), vec4<f32>(depth, 0.0, 0.0, 0.0));

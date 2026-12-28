@@ -2,7 +2,7 @@
   "id": "adaptive-mosaic",
   "name": "Adaptive Mosaic",
   "url": "shaders/adaptive-mosaic.wgsl",
-  "description": "Depth-adaptive tile mosaic with exact C history, grout conveyor runners, click tile pulses, held fine-focus, and treble-flickered Voronoi crackle.",
+  "description": "Depth-adaptive tile mosaic with exact C history, grout conveyor runners, click tile pulses, held fine-focus, and treble-flickered Voronoi crackle. Tiles on strong edges are nipped in two, tiles near a form turn to follow it, and single tiles glint as the pointer lamp passes.",
   "features": [
     "mouse-driven",
     "depth-aware",

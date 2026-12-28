@@ -3,8 +3,9 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-04, 2026-10-27
+//  Upgraded: 2026-10-04, 2026-10-27, 2026-12-28
 //  Ideas: dashed hidden lines on far depth; bold contour vs thin construction pen weights; cyanotype toning as the reveal fades; major grid; registration mark
+//  Ideas (2026-12-28): revision cloud round the reveal; section lining on dark masses; fold creases
 //  A packing: raw fields (revealMask, 0, 0, alpha) — C.r is read back exactly as the ink mask
 // ═══════════════════════════════════════════════════════════════════
 
@@ -51,7 +52,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let treble = plasmaBuffer[0].z;
 
     let resolution = u.config.zw;
-    let uv = vec2<f32>(global_id.xy) / resolution;
+    let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
     let baseColor = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
     let time = u.config.x;
     let rawMouse = u.zoom_config.yz;
@@ -96,7 +97,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let prevReveal = history.r;
     let temporalMask = max(max(revealMask, clickInk), prevReveal * inkDecay);
 
-    let grad = sobel(uv, resolution);
+    // The pen keeps its texel-corner taps: their slight blur holds photo grain off the sheet.
+    let grad = sobel(uv - 0.5 / resolution, resolution);
     let edgeVal = clamp(length(grad) * edgeStrength, 0.0, 1.5);
     // Only plasmaBuffer[0] is uploaded; tiles pick one of the three bands.
     let tileBin = (u32(floor(uv.x * 4.0)) + u32(floor(uv.y * 4.0)) * 3u) % 3u;
@@ -128,6 +130,29 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let majorY = smoothstep(0.97, 0.995, sin(uv.y * gridSize * 3.14159 * 0.2));
     blueprint += vec3<f32>(max(majorX, majorY) * gridOpacity * (0.55 + bass * 0.06));
 
+    // ── Idea (2026-12-28): section lining. Dark masses are filled with 45-degree lines;
+    // neighbouring depth bands slant opposite ways, the rule for telling touching parts apart.
+    let massLuma = dot(textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+    let mass = 1.0 - smoothstep(0.24, 0.36, massLuma);
+    let slant = select(-1.0, 1.0, (i32(floor(depth * 5.0)) & 1) == 0);
+    let sheetPx = vec2<f32>(global_id.xy) + 0.5;
+    let hatchPitch = max(resolution.y / 110.0, 5.0);
+    let hatchPhase = (sheetPx.x + sheetPx.y * slant) * 0.70710678 / hatchPitch;
+    let hatchDist = abs(fract(hatchPhase) - 0.5) * hatchPitch;
+    let hatch = (1.0 - smoothstep(0.35, 1.25, hatchDist)) * mass * (1.0 - max(boldPen, thinPen));
+    blueprint += vec3<f32>(0.50, 0.68, 0.95) * hatch * gridOpacity * 0.8;
+
+    // ── Idea (2026-12-28): fold creases. The sheet was folded into eighths: the blue is worn
+    // pale along the folds, most of all where two folds cross.
+    let foldX = abs(fract(uv.x * 4.0 + 0.5) - 0.5) / 4.0 * aspect + (1.0 - step(0.125, uv.x) * step(uv.x, 0.875));
+    let foldY = abs(uv.y - 0.5);
+    let wearNoise = 0.6 + 0.4 * sin(uv.x * 61.0 + 2.0 * sin(uv.y * 47.0)) * sin(uv.y * 53.0 + 2.0 * sin(uv.x * 39.0));
+    let creaseX = exp(-foldX * 240.0) + exp(-foldX * 40.0) * 0.35;
+    let creaseY = exp(-foldY * 240.0) + exp(-foldY * 40.0) * 0.35;
+    let crossing = exp(-length(vec2<f32>(foldX, foldY)) * 60.0);
+    let wear = clamp((max(creaseX, creaseY) * 0.60 + crossing * 0.45) * wearNoise, 0.0, 0.7);
+    blueprint = mix(blueprint, vec3<f32>(0.42, 0.52, 0.70), wear);
+
     // Audio surge: bass creates ink ripples from mouse
     let surgePhase = dist * 20.0 - bass * 3.0;
     let surge = smoothstep(0.8, 1.0, sin(surgePhase)) * bass * 0.15;
@@ -141,6 +166,22 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let markArm = (1.0 - smoothstep(0.0, 0.002, min(abs(distVec.x), abs(distVec.y))))
                 * smoothstep(0.005, 0.014, dist) * (1.0 - smoothstep(0.04, 0.055, dist));
     blueprint += vec3<f32>(0.72, 0.88, 1.0) * (markRing + markArm) * (1.0 - live) * 0.7;
+    // ── Idea (2026-12-28): revision cloud. A ring of scallops in red pencil marks the changed
+    // area of a drawing; here that area is the reveal, so it rides on the reveal's outer edge.
+    // The lobe count depends on sliders only and is whole, so the ring closes without a seam.
+    let cloudBase = mix(0.05, 0.6, u.zoom_params.z) + softness * 0.9;
+    let cloudR = cloudBase + radius - mix(0.05, 0.6, u.zoom_params.z);
+    let lobes = max(round(6.2831853 * cloudBase / 0.085), 8.0);
+    let lobeAngle = atan2(distVec.y, distVec.x) / 6.2831853 * lobes;
+    let lobePhi = (fract(lobeAngle) - 0.5) * 6.2831853 / lobes;
+    let lobeHalf = cloudR * 3.14159265 / lobes;
+    // Distance to a circular arc centred on the ring: neighbours meet in inward cusps.
+    let lobeP = vec2<f32>(dist * cos(lobePhi) - cloudR, dist * sin(lobePhi));
+    let cloudD = abs(length(lobeP) - lobeHalf * 1.06);
+    let outward = smoothstep(-0.10, 0.10, lobeP.x / max(lobeHalf, 0.001));
+    let pencilW = max(0.0022, 1.1 / resolution.y);
+    let pencil = (1.0 - smoothstep(pencilW * 0.5, pencilW * 1.6, cloudD)) * outward * (0.78 + 0.22 * wearNoise);
+    blueprint = mix(blueprint, vec3<f32>(0.95, 0.30, 0.24), pencil * (1.0 - live) * 0.9);
     let photoLuma = dot(baseColor.rgb, vec3<f32>(0.299, 0.587, 0.114));
     let cyanotype = mix(vec3<f32>(0.04, 0.11, 0.30), vec3<f32>(0.86, 0.92, 0.95), smoothstep(0.08, 0.92, photoLuma));
     let toneAmt = (1.0 - smoothstep(0.5, 0.92, temporalMask)) * (1.0 - live * 0.6);
