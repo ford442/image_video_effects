@@ -2,7 +2,7 @@
   "id": "artistic_painterly_oil",
   "name": "Oil Painting",
   "url": "shaders/artistic_painterly_oil.wgsl",
-  "description": "Oil painting effect with anisotropic Kuwahara filter, impasto texture, wet paint specular highlights, and canvas texture",
+  "description": "Oil painting effect with anisotropic Kuwahara filter, impasto texture, wet paint specular highlights, and canvas texture. A toned ground shows in the seams between colour patches, thick strokes cast raking-light shadows, and dry thick paint cracks into craquelure",
   "tags": [
     "oil",
     "painting",

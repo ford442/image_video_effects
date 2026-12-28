@@ -7,9 +7,13 @@
 //            shockwave, video-luma, sparkle
 //  Complexity: High
 //  Created: 2026-05-31
-//  Upgraded: 2026-06-07, 2026-11-08
+//  Upgraded: 2026-06-07, 2026-11-08, 2026-12-28
 //  Interactivist pass: 2026-07-22 (pluck excitation, spring well, band weights)
 //  Ideas: sympathetic resonance (ratio-matched unplucked strings swell and ring); tension-modulation pitch glide (closed-form chirp tracking the pluck decay); standing-wave nodal pins on each string's own wavelength
+//  Ideas (2026-12-28): copper winding on the bass strings; beats between neighbouring strings at their
+//    difference frequency; travelling kinks (d'Alembert pair) that run from a pluck and turn over at the ends
+//  2026-12-28 rescue: pointer and clicks were mirrored in y (now genPointerUv / genRippleUv), and bass
+//    no longer multiplies absolute time in the string phase
 //  A packing: r = bass envelope (global), g = harmonicField, b = nodeField, a = alpha; texels (0,0) = spring well (pos.xy, vel.xy) and (1,0) = (fract(lastTime), -, -, 0.7371 sentinel) are STATE, not pixels
 //  2026-11-08 rescue: the spring well / pluck state lived in extraBuffer[133..141], which the host
 //    re-uploads (zeroes) every frame - the well sat at the screen centre and plucks never fired - and
@@ -18,6 +22,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 // State map (A texels; exact textureLoad on C, sentinel guards inherited / first-frame garbage):
 //   (0,0) = well pos.x, well pos.y, well vel.x, well vel.y     (string space, aspect-corrected)
@@ -90,7 +95,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   prev = select(prev, vec4<f32>(0.0), (gid.y == 0u) && (gid.x < 2u));   // state texels carry no trail
   let bass = bass_env(envPrev, rawBass, 0.8, 0.15);
 
-  let mouse = u.zoom_config.yz * 2.0 - 1.0;
+  let mouse = genPointerUv() * 2.0 - 1.0;
   let mouseDown = u.zoom_config.w;
 
   let strings = mix(2.0, 16.0, u.zoom_params.x);
@@ -122,10 +127,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let rCount = min(u32(u.config.y), 50u);
   for (var ri = 0u; ri < rCount; ri = ri + 1u) {
     let rp = u.ripples[ri];
+    let rpUv = genRippleUv(ri);
     let newer = rp.z > pluckTime;
     pluckTime = select(pluckTime, rp.z, newer);
-    pluckX = select(pluckX, (rp.x * 2.0 - 1.0) * aspect, newer);
-    pluckY = select(pluckY, rp.y * 2.0 - 1.0, newer);
+    pluckX = select(pluckX, (rpUv.x * 2.0 - 1.0) * aspect, newer);
+    pluckY = select(pluckY, rpUv.y * 2.0 - 1.0, newer);
   }
   let pluckAmp = select(0.0, 1.0, rCount > 0u);
 
@@ -166,6 +172,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var harmonicField = 0.0;
   var nodeField = 0.0;
   var pinField = 0.0;
+  var beatField = 0.0;
+  var kinkField = 0.0;
+  var windColor = vec3<f32>(0.0);
+  let pxP = 2.0 / f32(dims.y);
 
   for (var s = 0u; s < u32(strings); s = s + 1u) {
     let fs = f32(s);
@@ -189,7 +199,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let symWide = exp(-sq((p.x - pluckX) * 0.45));
     let sympathy = pluckEnv * sat(symMatch) * (1.0 - struck) * swell * symWide * 0.55;
     let excite = pluckEnv * struck * pluckGauss * ring + sympathy * ring;
-    let pluck = sin(p.x * tension * (1.0 + fs * 0.15) - time * (2.0 + fs * 0.5) * (1.0 + bass * 0.5));
+    let pluck = sin(p.x * tension * (1.0 + fs * 0.15) - time * (2.0 + fs * 0.5) - bass * (1.0 + fs * 0.12));
     let damp = exp(-abs(p.x - wellPos.x * 0.5) * 2.0) * (0.5 + mids);
     let wave = sin((p.y - sy + shock * 0.15 + excite * 0.35) * tension * 15.0) * exp(-abs(p.y - sy) * tension * 3.0);
     let amp = (0.15 + damp + abs(excite) * 0.8) * resonance * (1.0 + bass * 0.3) * specAmp;
@@ -219,6 +229,53 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pinDx = (pinPhase - round(pinPhase)) * 3.14159265 / kStr;
     let pinDy = p.y - sy;
     pinField = pinField + exp(-(pinDx * pinDx + pinDy * pinDy) * 420.0) * (0.55 + mids * 1.2 + sympathy * 2.5);
+
+    // ── Idea 6: travelling kinks ────────────────────────────────────
+    // The first instant of a pluck is two kinks running apart at the wave
+    // speed. A kink that meets the end of the string comes back turned over.
+    // Folding the running coordinate onto the string gives both for free.
+    let isStruck = 1.0 - smoothstep(0.4, 0.6, abs(fs - struckIdx));
+    let kinkEnv = pluckAmp * isStruck * exp(-pluckAge * 1.1) * smoothstep(0.0, 0.05, pluckAge);
+    let run = pluckAge * (1.1 + tension * 0.35);
+    var kinkY = 0.0;
+    var kinkNear = 0.0;
+    for (var ki = 0; ki < 2; ki = ki + 1) {
+      let lap = (pluckX + aspect + select(-run, run, ki == 1)) / (2.0 * aspect);   // string lengths from the left end
+      let turn = fract(lap * 0.5) * 2.0;                                           // 0..1 out, 1..2 back
+      let kx = (1.0 - abs(turn - 1.0)) * 2.0 * aspect - aspect;
+      let flip = clamp((1.0 - turn) * 12.0, -1.0, 1.0) * clamp(turn * 12.0, 0.0, 1.0);
+      let bump = exp(-sq((p.x - kx) * 9.0));
+      kinkY = kinkY + bump * flip * 0.10;
+      kinkNear = max(kinkNear, bump);
+    }
+    let kinkDy = p.y - sy - kinkY * kinkEnv;
+    kinkField = kinkField + kinkEnv * exp(-sq(kinkDy / 0.014)) * (0.10 + kinkNear * 1.6);
+
+    // ── Idea 4: wound bass strings ──────────────────────────────────
+    // Low strings carry a copper winding: a slim round body on the row with
+    // slanted wire turns, coarser on lower strings. It moves with the string.
+    let wound = 1.0 - smoothstep(0.30, 0.50, t01);
+    let bodyR = mix(0.020, 0.011, t01 * 2.0);
+    let sway = pluck * 0.012 * (0.4 + resonance * 0.5) + excite * 0.03;
+    let across = (p.y - sy - sway - kinkY * kinkEnv) / bodyR;
+    let body = wound * (1.0 - smoothstep(1.0 - pxP / bodyR, 1.0 + pxP / bodyR, abs(across)));
+    let round = sqrt(max(1.0 - across * across, 0.0));
+    let turnPhase = p.x / (bodyR * 1.35) + across * 0.35;
+    let wire = 0.5 + 0.5 * cos(turnPhase * 6.2831853);
+    let wireVis = 1.0 - smoothstep(0.25, 0.6, pxP / (bodyR * 1.35));                // fade before it aliases
+    let copper = vec3<f32>(0.95, 0.48, 0.20) * (0.16 + 0.60 * round * mix(0.5, wire, wireVis))
+               + vec3<f32>(1.0, 0.86, 0.66) * exp(-sq((across + 0.35) * 4.0)) * mix(0.4, wire * wire, wireVis) * 0.7;
+    windColor = max(windColor, copper * body * (0.8 + 0.4 * specAmp));
+
+    // ── Idea 5: beats between neighbours ────────────────────────────
+    // This string and the next differ in wavenumber by 0.15*tension and in
+    // frequency by 0.5 rad/s. Between their rows the sum swells and cancels
+    // at exactly that difference.
+    let hasNext = select(0.0, 1.0, s + 1u < u32(strings));
+    let gapY = (p.y - (sy + 0.9 / strings)) * strings / 0.9;                        // -1..1 across the gap
+    let gapW = sq(max(1.0 - gapY * gapY, 0.0));
+    let beat = 0.5 + 0.5 * cos((p.x * tension * 0.15 - time * 0.5) + fs * 1.3 - bass * 0.12);
+    beatField = beatField + hasNext * gapW * beat * beat * (0.5 + 0.5 * specAmp);
   }
 
   // Treble sparkle on nodes
@@ -232,6 +289,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   color = color + vec3<f32>(1.0, 0.95, 0.85) * nodeField * (0.5 + treble * 0.3);
   color = color + vec3<f32>(0.85, 0.95, 1.0) * pinField * 0.8;
   color = color + vec3<f32>(1.0, 0.9, 0.7) * sparkle;
+  // Beats light the dark gaps only; the winding is a solid body in front of the glow.
+  color = color + vec3<f32>(0.075, 0.05, 0.18) * beatField * (0.5 + resonance * 0.6);
+  color = mix(color, windColor, sat(max(windColor.r, windColor.g) * 3.0) * 0.85);
+  color = color + vec3<f32>(1.0, 0.86, 0.58) * kinkField;
   color = color + vec3<f32>(0.95, 0.8, 0.5) * pluckEnv * pluckGauss * 0.35;
 
   // Temporal accumulation with bass-reactive feedback; resonance sets sustain.
@@ -241,7 +302,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   accum = min(accum, vec3<f32>(1.2));
   color = accum * (1.0 + lumaBoost) * (0.6 + 0.4 * ao);
 
-  let presence = sat(stringField * 0.85 + harmonicField * 0.6 + nodeField * 0.9 + pinField * 0.3);
+  let presence = sat(stringField * 0.85 + harmonicField * 0.6 + nodeField * 0.9 + pinField * 0.3 + windColor.r * 0.5 + beatField * 0.12 + kinkField * 0.5);
   let mouseProx = exp(-mDist * 2.0);
   let alpha = sat(0.08 + presence * 0.65 + mouseProx * 0.2 + bass * 0.12);
   let trailAge = prev.a * 0.96;

@@ -3,8 +3,12 @@
 //  Category: artistic
 //  Features: mouse-driven, paint, oil, audio-viscosity, impasto, depth-brush, pigment-mix, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-11-01 (prev 2026-09-09)
+//  Upgraded: 2026-11-01 (prev 2026-09-09), 2026-12-28
 //  Ideas: scumble skip on canvas peaks; wet-in-wet from exact C; bristle ridges along the stroke tangent catch the specular; pigment pooling in cavities
+//  Ideas (2026-12-28): toned ground in the seams between colour patches; raking-light cast shadow
+//         marched through the stored thickness (C.a); craquelure with a lifted lip in dry, thick paint
+//  2026-12-28 rescue: the specular half vector was not normalized (highlights reached 19,660 and
+//         fed back through C as white specks)
 //  A packing: pre-ACES color.rgb + thickness.a
 // ═══════════════════════════════════════════════════════════════════
 
@@ -95,8 +99,9 @@ fn impastoHeight(lum: f32, edgeMag: f32) -> f32 {
 
 fn wetPaintSpecular(color: vec3<f32>, normal: vec2<f32>, lightDir: vec2<f32>) -> vec3<f32> {
     let viewDir = vec2<f32>(0.0, 1.0);
-    let halfDir = normalize(lightDir + viewDir);
-    let specAngle = max(dot(normalize(vec3<f32>(normal, 1.0)), vec3<f32>(halfDir, 1.0)), 0.0);
+    let halfSum = lightDir + viewDir;
+    let halfDir = halfSum / max(length(halfSum), 1e-4);
+    let specAngle = max(dot(normalize(vec3<f32>(normal, 1.0)), normalize(vec3<f32>(halfDir, 1.0))), 0.0);
     let specular = pow(specAngle, 32.0);
     
     return vec3<f32>(specular * 0.3);
@@ -120,6 +125,42 @@ fn hash12(p: vec2<f32>) -> f32 {
     var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
+}
+
+fn hash22(p: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(hash12(p), hash12(p + vec2<f32>(37.2, 91.7)));
+}
+
+// Distance to the nearest Voronoi wall (x) and the unit vector across it (yz).
+fn crackWall(p: vec2<f32>) -> vec3<f32> {
+    let n = floor(p);
+    let f = fract(p);
+    var mr = vec2<f32>(0.0);
+    var mg = vec2<f32>(0.0);
+    var md = 8.0;
+    for (var j: i32 = -1; j <= 1; j = j + 1) {
+        for (var i: i32 = -1; i <= 1; i = i + 1) {
+            let g = vec2<f32>(f32(i), f32(j));
+            let r = g + hash22(n + g) - f;
+            let d = dot(r, r);
+            let closer = d < md;
+            md = select(md, d, closer);
+            mr = select(mr, r, closer);
+            mg = select(mg, g, closer);
+        }
+    }
+    var wall = vec3<f32>(8.0, 0.0, 0.0);
+    for (var j: i32 = -2; j <= 2; j = j + 1) {
+        for (var i: i32 = -2; i <= 2; i = i + 1) {
+            let g = mg + vec2<f32>(f32(i), f32(j));
+            let r = g + hash22(n + g) - f;
+            let dv = r - mr;
+            let across = dv / max(length(dv), 1e-5);
+            let d = dot(0.5 * (mr + r), across);
+            wall = select(wall, vec3<f32>(d, across), dot(dv, dv) > 1e-5 && d < wall.x);
+        }
+    }
+    return wall;
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -150,7 +191,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var color = kuwahara(uv, invRes, brushSize, edgeDir);
 
     // Color quantization
+    // The remainder says how close this pixel is to the next colour patch (Idea 5)
+    let remainder = fract(color * f32(colorLevels));
+    let toSeam = min(remainder, 1.0 - remainder);
+    let seam = 1.0 - smoothstep(0.0, 0.07, min(toSeam.r, min(toSeam.g, toSeam.b)));
     color = quantizeColor(color, colorLevels);
+
+    // ── Idea 5: toned ground in the seams ─────────────────────────────
+    // Two patches are never quite butted together: a sliver of the burnt-sienna
+    // ground shows between them, broken up by the canvas tooth. Only at real
+    // patch borders (edgeMag), so flat areas that sit on a step stay covered.
+    let tooth = hash12(floor(vec2<f32>(coord) * 0.5));
+    let groundShow = seam * smoothstep(0.02, 0.12, edgeMag) * smoothstep(0.15, 0.75, tooth);
+    color = mix(color, vec3<f32>(0.42, 0.20, 0.10), groundShow * 0.7);
 
     // Idea 2 — wet-in-wet: mix previous body where paint is still wet
     let prevBody = textureLoad(dataTextureC, coord, 0);
@@ -174,6 +227,38 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Wet paint specular
     let lightDir = normalize(vec2<f32>(cos(time * 0.5), sin(time * 0.5)));
+
+    // ── Idea 6: raking-light cast shadow ──────────────────────────────
+    // March toward the light through last frame's thickness. Paint that rises
+    // above the ray shades this pixel, so thick strokes throw a short shadow
+    // over thinner paint and the shadow turns with the highlight.
+    let bodyScale = 0.5 + impastoStrength;
+    let hereH = height * bodyScale;
+    let maxPx = vec2<i32>(resolution) - vec2<i32>(1);
+    let reachPx = max(resolution.y * 0.0045, 1.5);
+    var occl = 0.0;
+    for (var s: i32 = 1; s <= 6; s = s + 1) {
+        let q = clamp(coord + vec2<i32>(round(lightDir * f32(s) * reachPx)), vec2<i32>(0), maxPx);
+        let rise = textureLoad(dataTextureC, q, 0).a - hereH - f32(s) * 0.035 * bodyScale;
+        occl = max(occl, rise * (1.0 - f32(s) / 8.0));
+    }
+    let castShadow = smoothstep(0.01, 0.14, occl) * (0.35 + impastoStrength * 0.45);
+    color *= mix(vec3<f32>(1.0), vec3<f32>(0.52, 0.55, 0.66), castShadow);
+
+    // ── Idea 7: craquelure ────────────────────────────────────────────
+    // Dry, thick paint splits into an age-crack net. One lip of each crack
+    // lifts and catches the light; the gap itself holds dark varnish.
+    let crackP = uv * vec2<f32>(resolution.x / resolution.y, 1.0) * 40.0;
+    let crackWarp = vec2<f32>(sin(crackP.y * 1.9 + 0.7), sin(crackP.x * 2.3)) * 0.12;
+    let wall = crackWall(crackP + crackWarp);
+    let crackPx = 40.0 / resolution.y;
+    let dryBody = (1.0 - smoothstep(0.35, 0.95, paintWetness)) * smoothstep(0.16, 0.42, hereH);
+    let crackW = max(crackPx * 0.6, 0.022);
+    let gap = (1.0 - smoothstep(crackW * 0.4, crackW * 1.5, wall.x)) * dryBody;
+    let lip = smoothstep(crackW, crackW * 2.0, wall.x) * (1.0 - smoothstep(crackW * 2.0, crackW * 4.5, wall.x)) * dryBody;
+    color *= 1.0 - gap * 0.62;
+    color += color * lip * dot(wall.yz, lightDir) * 0.16;
+
     let specular = wetPaintSpecular(color, normal, lightDir);
     color += specular * paintWetness;
     
