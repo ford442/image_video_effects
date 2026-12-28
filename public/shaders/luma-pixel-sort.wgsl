@@ -3,9 +3,11 @@
 //  Category: post-processing
 //  Features: upgraded-rgba, mouse-driven, audio-reactive, depth-aware, branchless-sort
 //  Complexity: Medium
-//  Upgraded: 2026-11-09
+//  Upgraded: 2026-11-09, 2026-12-28
 //  Ideas: anisotropic span axis (Sort Angle steers a streak, not an isotropic disk);
 //         sticky spans latched from C (last frame's sorted alpha lowers the threshold)
+//  Ideas (2026-12-28): rank ramp (rank follows the place in the run); ragged rows (each row draws its
+//         own run length and start); spill (run tails bleed on through C until they fall under the cutoff)
 //  A packing: ACES display RGBA; .a = sorted coverage (read back as span latch)
 //  History: Phase B 2026-07-08; optimizer pass 2026-07-21 (25-comparator network,
 //           param-wired angle, bass threshold drop, cosine tint on spans)
@@ -106,15 +108,27 @@ fn sortByLuma(lumas: ptr<function, array<f32, 9>>, colors: ptr<function, array<v
   sortPair(lumas, colors, 5u, 6u);
 }
 
+// Idea 5 helper: last frame's display colour `reach` pixels up the axis, dimmed by the distance it was
+// carried, and gone once it falls under the cutoff. Nothing is carried in from outside the frame.
+fn carryFrom(pixel: vec2<i32>, axis: vec2<f32>, reach: f32, carryLength: f32, cutoff: f32, res: vec2<f32>) -> vec3<f32> {
+  let upstream = pixel - vec2<i32>(round(axis * reach));
+  if (any(upstream < vec2<i32>(0)) || any(upstream >= vec2<i32>(res))) { return vec3<f32>(0.0); }
+  let held = clamp(textureLoad(dataTextureC, upstream, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  let carried = held * exp(-reach / max(carryLength, 0.001));
+  return carried * smoothstep(cutoff * 0.86, max(cutoff, 0.001), luma(carried));
+}
+
 // Convenience writer used by every early-exit path so that all three
 // required outputs are always populated.
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn writeOutputs(pixel: vec2<i32>, colorIn: vec4<f32>, depth: f32) {
+// `spill` is light carried in from C (display space, already tone-mapped), so it joins after ACES.
+fn writeOutputs(pixel: vec2<i32>, colorIn: vec4<f32>, depth: f32, spill: vec3<f32>) {
   // FIX: HEAD claimed upgraded-rgba with no tone map. Unit exposure.
-  let color = vec4<f32>(acesToneMap(max(colorIn.rgb, vec3<f32>(0.0))), colorIn.a);
+  let toned = acesToneMap(max(colorIn.rgb, vec3<f32>(0.0)));
+  let color = vec4<f32>(max(toned, spill), colorIn.a);
   textureStore(writeTexture, pixel, color);
   textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
   textureStore(dataTextureA, pixel, color);
@@ -126,7 +140,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let res = vec2<f32>(u.config.zw);
   if (pixel.x >= i32(res.x) || pixel.y >= i32(res.y)) { return; }
 
-  let uv = vec2<f32>(global_id.xy) / res;
+  // Rescue: without the half texel every pixel, sorted or not, was a 2x2 blur of the photo.
+  let uv = (vec2<f32>(global_id.xy) + 0.5) / res;
   let invRes = 1.0 / res;
   let time = u.config.x;
   let mouse = u.zoom_config.yz;
@@ -147,11 +162,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let treble = plasmaBuffer[0].z;
 
   // Depth-aware early exit for sky / background pixels.
-  let depth = textureLoad(readDepthTexture, pixel, 0).r;
+  // (Depth is canvas-sized and unfilterable, so it is sampled at uv.)
+  let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let bgMask = step(0.99, depth) * step(0.01, DEPTH_BLEND);
   if (bgMask > 0.5) {
     let c = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
-    writeOutputs(pixel, c, depth);
+    writeOutputs(pixel, c, depth, vec3<f32>(0.0));
     return;
   }
 
@@ -169,32 +185,54 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let latch = smoothstep(0.3, 0.8, select(0.0, prevA, prevA == prevA)) * 0.08;
   let localThreshold = clamp(threshold - treble * 0.25 - mids * 0.1 - bassDrop - latch, 0.0, 1.0);
 
+  // Param-wired sort direction: 0–1 slider sweeps 0–180°.
+  let sortAngle = sortAngleParam * PI;
+  let axis = vec2<f32>(cos(sortAngle), sin(sortAngle));
+
+  // Idea 4: ragged rows. A real sort works one row at a time and every row breaks where it likes.
+  // Rows are thin bands along the span axis; each draws one number for its run length and start.
+  let centred = vec2<f32>(global_id.xy) + 0.5 - res * 0.5;
+  let along = dot(centred, axis);
+  let across = dot(centred, vec2<f32>(-axis.y, axis.x));
+  let rowHeight = max(res.y / 360.0, 1.5);
+  let row = floor(across / rowHeight);
+  let rowDraw = hash21(vec2<f32>(row, 3.7));
+  let rowStart = hash21(vec2<f32>(row, 41.3));
+
+  // Idea 5: spill. The tail of a run bleeds on along the axis: take last frame's colour a few pixels
+  // up the axis and let it lose light on the way. It is a max, and each step loses a fixed share, so
+  // it settles instead of building up. It stops where the carried light falls under the cutoff.
+  // Sort Length is the carry distance; at 0 there is no spill.
+  // Two taps, one pixel apart in reach, so features thinner than a step do not leave dotted trails.
+  let carryStep = 3.0 + floor(rowDraw * 3.0);
+  let carryLength = sortLengthBase * (0.35 + rowDraw * 1.3) * res.y * 0.4;
+  let displayCutoff = luma(acesToneMap(vec3<f32>(localThreshold)));
+  let spill = max(carryFrom(pixel, axis, carryStep, carryLength, displayCutoff, res),
+                  carryFrom(pixel, axis, carryStep - 1.0, carryLength, displayCutoff, res));
+
   // Early exit: dark pixels never get sorted, so skip the whole kernel.
   let aboveThreshold = centerLuma >= localThreshold;
   if (!aboveThreshold) {
     let dimColor = vec4<f32>(centerColor.rgb, centerColor.a * 0.3);
-    writeOutputs(pixel, dimColor, depth);
+    writeOutputs(pixel, dimColor, depth, spill);
     return;
   }
 
   // Bass expands sort radius; mouse proximity further boosts it.
   let mouseDist = length(uv - mouse);
   let mouseBoost = 1.0 + (1.0 - smoothstep(0.0, 0.35, mouseDist)) * 0.4;
-  let sortLength = sortLengthBase * 64.0 * (1.0 + bass * 0.3) * mouseBoost;
+  let sortLength = sortLengthBase * 64.0 * (1.0 + bass * 0.3) * mouseBoost * (0.45 + rowDraw * 1.1);
 
   // Early exit: zero effective radius means every sample is the centre pixel.
   if (sortLength < 0.5) {
     let alpha = clamp(centerLuma * 2.0, 0.2, 1.0);
-    writeOutputs(pixel, vec4<f32>(centerColor.rgb, alpha), depth);
+    writeOutputs(pixel, vec4<f32>(centerColor.rgb, alpha), depth, spill);
     return;
   }
 
   // Far pixels (low depth) and mouse proximity sort more aggressively.
   let sortFactor = clamp(DEPTH_BLEND * (1.0 - depth) + (1.0 - mouseDist) * 0.15, 0.0, 1.0);
 
-  // Param-wired sort direction: 0–1 slider sweeps 0–180°. Angle 0 is the
-  // identity rotation, so the default preset reproduces the classic look.
-  let sortAngle = sortAngleParam * PI;
   let noiseScale = NOISE_MIX * sortLength * 0.5;
 
   // Gather Fibonacci-disk neighbours into register arrays.
@@ -210,7 +248,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // the angle can steer; bass widens it a touch.
     let diskOffset = fibonacciDiskOffset(i, sortLength) * vec2<f32>(1.0, 0.15 + bass * 0.1);
     let offset = rotateOffset(diskOffset, sortAngle);
-    let n = (hash21(uv + f32(i) + time * 0.1) - 0.5) * noiseScale;
+    // Rescue: the hash took time as an input (a new pattern every frame), and one number was added to
+    // x and y alike (a diagonal bias at every angle). It holds still and runs along the axis.
+    let n = (hash21(uv + f32(i)) - 0.5) * noiseScale * axis;
     let sampleUV = clamp(uv + (offset + n) * invRes, vec2<f32>(0.0), vec2<f32>(1.0));
     let c = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0);
     colors[i + 1u] = c;
@@ -221,11 +261,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   sortByLuma(&lumas, &colors);
 
   // Pick from sorted array: sortFactor=0 -> median, sortFactor=1 -> brightest.
-  let sortedIdx = u32(mix(4.0, 8.0, sortFactor));
-  let sortedColor = colors[clamp(sortedIdx, 0u, 8u)];
+  // Idea 3: rank ramp. In a sorted run the k-th pixel shows the k-th value. The place along the run
+  // (0 at its head, 1 at its tail) walks the rank from the dark end to the bright end, around the
+  // rank HEAD used, so a run reads as a gradient. The rank is fractional: no steps between values.
+  let runLength = max(sortLength * 1.6, 4.0);
+  let place = fract(along / runLength + rowStart);
+  let baseRank = mix(4.0, 8.0, sortFactor);
+  let rank = clamp(mix(baseRank, place * 8.0, 0.75), 0.0, 8.0);
+  let rankLow = u32(rank);
+  let sortedColor = mix(colors[rankLow], colors[min(rankLow + 1u, 8u)], fract(rank));
 
   // Branchless threshold selection and semantic alpha from sorted-luma intensity.
-  let sortedRGB = mix(centerColor.rgb, sortedColor.rgb, sortFactor);
+  // The ramp needs the sorted value to show, so it is mixed in more firmly than the bare rank was.
+  let sortedRGB = mix(centerColor.rgb, sortedColor.rgb, clamp(sortFactor + 0.4, 0.0, 1.0));
   let sortedAlpha = clamp(luma(sortedRGB) * 2.0, 0.2, 1.0);
 
   // Cosine-palette tint on sorted spans. Keyed by the sorted luma so the
@@ -241,5 +289,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let finalColor = select(centerColor.rgb, tintedRGB, aboveThreshold);
   let outAlpha = select(centerColor.a * 0.3, sortedAlpha, aboveThreshold);
 
-  writeOutputs(pixel, vec4<f32>(finalColor, outAlpha), depth);
+  writeOutputs(pixel, vec4<f32>(finalColor, outAlpha), depth, spill);
 }

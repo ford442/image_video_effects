@@ -3,8 +3,10 @@
 //  Category: lighting-effects
 //  Features: audio-reactive, depth-aware, mouse-driven, upgraded-rgba, click-reactive
 //  Complexity: High
-//  Upgraded: 2026-11-02
+//  Upgraded: 2026-11-02, 2026-12-28
 //  Ideas: lens dirt speckle occlusion along flare axis; veiling glare bloom between light and center; iris-polygon ghost chain along the light→centre axis; spectral (λ-scaled) diffraction spikes
+//  Ideas (2026-12-28): red film halation round highlights; cat's-eye clipping of off-axis iris ghosts;
+//         spectral photosite lattice round the light
 //  A packing: ACES display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
@@ -28,9 +30,10 @@ fn historyAt(uv: vec2<f32>, resolution: vec2<f32>) -> vec4<f32> {
   return textureLoad(dataTextureC, coord, 0);
 }
 
-fn lensDirtSpeckle(axisUV: vec2<f32>, time: f32) -> f32 {
-  let speckle1 = hash12(axisUV * 180.0 + time * 0.04);
-  let speckle2 = hash12(axisUV * 420.0 - time * 0.03 + 17.0);
+// Rescue: the hash took time as an input, so the dirt re-rolled every frame. Dirt sits still.
+fn lensDirtSpeckle(axisUV: vec2<f32>) -> f32 {
+  let speckle1 = hash12(axisUV * 180.0);
+  let speckle2 = hash12(axisUV * 420.0 + 17.0);
   let speckle = mix(speckle1, speckle2, 0.5);
   return mix(0.55, 1.0, smoothstep(0.72, 0.95, speckle));
 }
@@ -49,6 +52,28 @@ fn sdHexagon(p: vec2<f32>, r: f32) -> f32 {
   return length(q) * sign(q.y);
 }
 
+// Interleaved gradient noise: a fixed, evenly spread per-pixel offset in 0..1.
+fn ign(px: vec2<f32>) -> f32 {
+  return fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// Idea 5: photosite lattice. The sensor's pixel grid is a square grating; the light it throws back
+// at the rear element returns as diffraction orders (m, n) round the light. sin(theta) = m * lambda / d,
+// so every order lands at a distance proportional to wavelength: blue inside, red outside. Order 0 is
+// the light itself and is left out. `pitch` is the green spacing.
+fn photositeLattice(d: vec2<f32>, pitch: f32, lambdaRatio: vec3<f32>) -> vec3<f32> {
+  var dots = vec3<f32>(0.0);
+  for (var ch = 0; ch < 3; ch = ch + 1) {
+    let g = d / (pitch * lambdaRatio[ch]);
+    let order = clamp(round(g), vec2<f32>(-5.0), vec2<f32>(5.0));
+    let off = (g - order) * pitch;
+    let rank = abs(order.x) + abs(order.y);
+    let efficiency = select(exp(-rank * 0.2), 0.0, rank < 0.5);
+    dots[ch] = exp(-dot(off, off) * 34000.0) * efficiency;
+  }
+  return dots;
+}
+
 // Idea 2 (spectral spikes): `sharp` is per channel — the sinc lobe width scales with λ, so the
 // red spike is wider than the blue one (G = HEAD's 8.0).
 fn diffractionSpike(dir: vec2<f32>, intensity: f32, sharp: vec3<f32>) -> vec3<f32> {
@@ -60,7 +85,10 @@ fn diffractionSpike(dir: vec2<f32>, intensity: f32, sharp: vec3<f32>) -> vec3<f3
     // the half of the starburst whose atan2 fell in 0..150°)
     var diff = angle - bladeAngle;
     diff = diff - 3.14159265 * round(diff / 3.14159265);
-    let sinc = sin(diff * sharp) / (diff * sharp + vec3<f32>(0.001));
+    // Rescue: sin(x) / (x + 0.001) has a pole at x = -0.001 (white specks, a hairline through the
+    // light). sinc is even, so take |x| and floor it: the limit at 0 is 1.
+    let x = max(abs(diff * sharp), vec3<f32>(0.001));
+    let sinc = sin(x) / x;
     spike = spike + sinc * sinc;
   }
   return spike * intensity * 0.15;
@@ -109,7 +137,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let centerAspect = vec2<f32>(0.5, 0.5) * aspectVec;
   let axisSpan = max(length(centerAspect - lightAspect), 0.0001);
   let axisT = clamp(dot(uvAspect - lightAspect, centerAspect - lightAspect) / (axisSpan * axisSpan), 0.0, 1.0);
-  let dirtOcclusion = lensDirtSpeckle(vec2<f32>(axisT, lightDist), time);
+  let dirtOcclusion = lensDirtSpeckle(vec2<f32>(axisT, lightDist));
 
   // Click ripple interaction
   var rippleDeflect = vec2<f32>(0.0);
@@ -132,10 +160,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var streakAccum = vec3<f32>(0.0);
   let streakSamples = 14;
   let streakAxis = vec2<f32>(1.0, 0.0);
+  let streakJitter = ign(vec2<f32>(gid.xy));
   let heldStreakBoost = select(1.0, 1.6, held);
 
   for (var s = 0; s < streakSamples; s = s + 1) {
-    let t = (f32(s) / f32(streakSamples - 1)) - 0.5;
+    // Rescue: 14 taps at fixed places printed 14 separate copies of every lamp. A fixed per-pixel
+    // offset of up to one tap spacing fills the gaps between them.
+    let t = (f32(s) + streakJitter) / f32(streakSamples) - 0.5;
     let offsetUV = uv + streakAxis * (t * streakLen * heldStreakBoost) + rippleDeflect;
     let clampedUV = clamp(offsetUV, vec2<f32>(0.0), vec2<f32>(1.0));
     let sampleColor = textureSampleLevel(readTexture, u_sampler, clampedUV, 0.0);
@@ -194,7 +225,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let hd = sdHexagon(uvAspect - gC, rad);
     let fill = smoothstep(0.004, -0.004, hd);
     let rimLift = 0.3 + 0.7 * smoothstep(-rad * 0.6, 0.0, hd);
-    irisGhosts += ghostColors[k % 3] * fill * rimLift;
+    // Idea 4: cat's-eye clipping. Away from the optical axis the lens barrel is a second round
+    // aperture that slides over the iris, so the ghost keeps only the part both let through: whole
+    // near the centre, a lemon near the edge of the frame. The cut edge is as soft as the iris edge.
+    let field = gC - centerAspect;
+    let barrelR = rad * 1.18;
+    let barrel = length(uvAspect - gC + field * (rad * 2.3)) - barrelR;
+    let clipped = smoothstep(0.004, -0.004, barrel);
+    irisGhosts += ghostColors[k % 3] * fill * rimLift * clipped;
   }
   // Ghosts are images of the light, so they follow how hot the source under the pointer is
   // (a dim floor keeps the chain readable as a lens artefact)
@@ -209,6 +247,28 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let spike = diffractionSpike(lightDir, flareIntensity * (0.8 + treble * 0.4), 8.0 / lambdaRatio)
     * exp(-lightDist * 1.8 / lambdaRatio);
 
+  // Idea 5: photosite lattice round the light. Follows how hot the source under the pointer is, and
+  // Chromatic Shift widens the colour spread of each order.
+  let latticeSpread = mix(vec3<f32>(1.0), lambdaRatio, 0.12 + u.zoom_params.z * 0.45);
+  let lattice = photositeLattice(uvAspect - lightAspect - rippleDeflect * aspectVec, 0.082, latticeSpread)
+    * flareIntensity * (0.35 + 0.65 * lightHot) * 0.95 * haze;
+
+  // Idea 3: film halation. Light that gets through the emulsion bounces off the film base and
+  // re-exposes the red-sensitive layer from behind, a little way off: a red-orange ring round each
+  // highlight. It is only seen where the film was not already exposed, so it is weighted by how much
+  // darker this pixel is than the light that reaches it.
+  var halationHot = 0.0;
+  let halationTurn = streakJitter * 0.5235988;
+  for (var h = 0; h < 12; h = h + 1) {
+    let ha = f32(h) * 0.5235988 + halationTurn;
+    let hr = select(0.0085, 0.017, (h & 1) == 1);
+    let hUV = clamp(uv + vec2<f32>(cos(ha), sin(ha)) * hr / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0));
+    let hLuma = dot(textureSampleLevel(readTexture, u_sampler, hUV, 0.0).rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    halationHot += smoothstep(threshold, threshold + 0.25, hLuma);
+  }
+  halationHot = halationHot / 12.0;
+  let halation = vec3<f32>(1.0, 0.27, 0.06) * halationHot * (1.0 - lumaHot) * flareIntensity * 0.62;
+
   // Mie scattering halo around light source
   let haloRadius = 7.0 / max(0.5 + bass * 0.5, 0.1);
   let halo = exp(-lightDist * lightDist * haloRadius) * flareIntensity * 0.65 * vec3<f32>(1.0, 0.92, 0.8);
@@ -217,7 +277,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let veil = vec3<f32>(1.0, 0.94, 0.82) * veilingGlare(axisT, lumaHot, flareIntensity) * haze;
 
   // Combine flare components
-  let flareTotal = streak + ghosts + irisGhosts + halo + spike + vec3<f32>(rippleLight) + veil;
+  let flareTotal = streak + ghosts + irisGhosts + lattice + halation + halo + spike + vec3<f32>(rippleLight) + veil;
   let goldAtmosphere = vec3<f32>(1.0, 0.85, 0.55) * mids * 0.3 * flareIntensity * haze;
 
   // Exact previous frame history load for persistence of vision
