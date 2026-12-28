@@ -7,7 +7,7 @@
     "audio-reactive",
     "plasma"
   ],
-  "description": "Render a 3D volume of swirling aurora light and project it onto the 2D video surface, with audio-driven motion and depth-based mapping. Brightness fronts flare up the rays, the steeply leaning folds glow, and stars twinkle through the dark gaps between curtains.",
+  "description": "Render a 3D volume of swirling aurora light and project it onto the 2D video surface, with audio-driven motion and depth-based mapping. Brightness fronts flare up the rays, the steeply leaning folds glow, and stars twinkle through the dark gaps between curtains. With music, a wide rose proton arc stands above the curtains and one pleat drifts slowly along them; after a click, a green afterglow lingers where the substorm passed.",
   "workgroup_size": [
     16,
     16,
