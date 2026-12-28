@@ -3,11 +3,13 @@
 //  Category: generative
 //  Features: escape-time, orbit-trap, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-10-10, 2026-11-15, 2026-12-13
+//  Upgraded: 2026-10-10, 2026-11-15, 2026-12-13, 2026-12-27
 //  Ideas: exterior distance estimate; log|z| stripe coloring; spiral orbit traps; pseudo-3D orbit slice twist; Douady-Hubbard z/dz complex-potential 3D normal & binary external rays; Fatou interior cycle-convergence petal shells; Green's equipotentials; critical-orbit beads
+//  Ideas (2026-12-27): landing-ray needles on the repelling axis of the alpha fixed point (treble); satellite generations tinted by first arrival at the alpha gate (bass); trap slide from the critical point toward the critical value (mids)
 //  A packing: raw HDR display RGBA (ACES on writeTexture)
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 const TAU: f32 = 6.28318530718;
 
@@ -22,6 +24,14 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
 fn cdivSafe(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
   let denom = max(dot(b, b), 1e-8);
   return vec2<f32>(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / denom;
+}
+
+// Principal complex square root.
+fn csqrt(w: vec2<f32>) -> vec2<f32> {
+  let r = length(w);
+  let re = sqrt(max((r + w.x) * 0.5, 0.0));
+  let im = sqrt(max((r - w.x) * 0.5, 0.0));
+  return vec2<f32>(re, select(im, -im, w.y < 0.0));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -51,7 +61,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let age = time - ripple.z;
     let isLive = f32(age > 0.0 && age < 3.0);
     let safeAge = clamp(age, 0.0, 3.0);
-    let center = (ripple.xy - vec2<f32>(0.5)) * vec2<f32>(aspect, 1.0);
+    // click in storage uv (row 0 is the bottom of the screen)
+    let center = (genRippleUv(ri) - vec2<f32>(0.5)) * vec2<f32>(aspect, 1.0);
     clickWarp += isLive * exp(-abs(distance(screenP, center) - safeAge * 0.2) * 68.0) * exp(-safeAge * 1.35);
   }
 
@@ -65,6 +76,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var trap = 10.0;
   var orbit = 0.0;
   var stripeAcc = 0.0;
+
+  // ── Ideas (12-27): the alpha fixed point and its gate ──────────────────
+  // alpha = (1 - sqrt(1 - 4c)) / 2 with multiplier lambda = 2 alpha. Near the
+  // period-2 root lambda is close to -1, f(f(alpha + w)) = w + 2 lambda w^3 + ...,
+  // and the rays that land on alpha come in where 2 lambda w^2 > 0: along
+  // w parallel to sqrt(conj(lambda)).
+  let alphaFix = (vec2<f32>(1.0, 0.0) - csqrt(vec2<f32>(1.0, 0.0) - 4.0 * c)) * 0.5;
+  let lambda = 2.0 * alphaFix;
+  let rayAxisRaw = csqrt(vec2<f32>(lambda.x, -lambda.y));
+  let rayAxis = rayAxisRaw / max(length(rayAxisRaw), 1e-5);
+  let nearRoot = exp(-dot(lambda + vec2<f32>(1.0, 0.0), lambda + vec2<f32>(1.0, 0.0)) * 5.0);
+  let needleGate = treble / (treble + 0.3) * nearRoot;
+  let genGate = bass / (bass + 0.3);
+  let gateOn = needleGate > 0.0 || genGate > 0.0;
+  var needle = 0.0;
+  var firstGate = -1.0;
+  // Trap slide: the spiral trap's centre moves from the critical point 0 toward
+  // the critical value c and back at a fixed rate. c itself does not move.
+  let slideGate = mids / (mids + 0.3);
+  let trapC = c * (slideGate * (0.5 + 0.5 * sin(time * 0.13)));
 
   for (var i = 0; i < 160; i++) {
     if (i >= iterations) { break; }
@@ -80,8 +111,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     z = vec2<f32>(x, y);
 
     // Idea 1 (2026-10-10): spiral orbit traps
-    let spiral = abs(sin(atan2(z.y, z.x) * 3.0 + length(z) * 5.0 - time * 2.0));
-    trap = min(trap, min(spiral * 0.3, abs(length(z) - 0.5)));
+    let zt = z - trapC;
+    let spiral = abs(sin(atan2(zt.y, zt.x) * 3.0 + length(zt) * 5.0 - time * 2.0));
+    trap = min(trap, min(spiral * 0.3, abs(length(zt) - 0.5)));
+
+    if (gateOn) {
+      let w = z - alphaFix;
+      let w2 = dot(w, w);
+      let offAxis = w.x * rayAxis.y - w.y * rayAxis.x;
+      // Only the first arrival counts: an orbit that jumps straight onto the axis
+      // is on a ray; one that drifts in along the attracting side and leaves
+      // along the axis is not.
+      if (firstGate < 0.0 && w2 < 0.1) {
+        firstGate = f32(i);
+        needle = exp(-offAxis * offAxis * 1800.0) * (1.0 - w2 / 0.1);
+      }
+    }
 
     // Idea 2 (2026-10-10): pseudo-3D orbit slice twist (keep dz rotation-coherent)
     let twist = sin(f32(i) * 0.1 + time) * 0.02;
@@ -139,6 +184,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   raw += vec3<f32>(1.15, 0.85, 1.35) * deEdge * (0.55 + treble * 0.35);
   raw += (vec3<f32>(0.04, 0.08, 0.16) * (0.7 + orbit * 0.5) + fatouBasin) * interior;
   raw += vec3<f32>(1.1, 0.45, 1.4) * clickWarp * 0.48;
+
+  // ── Idea (12-27): landing-ray needles. Orbit points that pass alpha on the
+  // repelling axis: a thin line through alpha and through every pinch that maps to it.
+  raw += vec3<f32>(1.0, 0.93, 0.7) * needle * needleGate * 1.6;
+  // ── Idea (12-27): satellite generations. The boundary glow takes a colour from
+  // the step at which the orbit first reached the alpha gate, so a bud and its
+  // copies of one generation match and stand apart from the body.
+  // Generations 0 and 1 are the body itself and stay as they were.
+  let genRim = exp(-de * (12.0 + zoom * 4.0)) * escapedMask;
+  let isSatellite = smoothstep(0.5, 2.5, firstGate);
+  raw += palette(firstGate * 0.19 + 0.05) * (genRim * 0.5 + interior * 0.4) * isSatellite * genGate;
 
   // ── Idea: Green's equipotentials. Hairlines of the final escape potential,
   // outside the set. Not the orbit-accumulated log stripes.

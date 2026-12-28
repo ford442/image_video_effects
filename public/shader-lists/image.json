@@ -4282,69 +4282,6 @@
     ]
   },
   {
-    "id": "scanline-sonata",
-    "name": "Scanline Sonata",
-    "url": "shaders/scanline-sonata.wgsl",
-    "category": "image",
-    "description": "Makes sound: plays the picture like a piano roll. A playhead sweeps across, and each of 32 rows is a note as loud as the picture is bright there. Hold the pointer down to play one spot. Turn on Shader sound to hear it.",
-    "tags": [
-      "sound",
-      "audio-output",
-      "piano-roll",
-      "scanline",
-      "sonification",
-      "pentatonic"
-    ],
-    "features": [
-      "audio-output",
-      "mouse-driven"
-    ],
-    "audioOutput": true,
-    "mouseReactive": true,
-    "params": [
-      {
-        "id": "speed",
-        "name": "Speed",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.25,
-        "mapping": "zoom_params.x",
-        "description": "One sweep in 16, 8, 4, 2 or 1 seconds"
-      },
-      {
-        "id": "contrast",
-        "name": "Contrast",
-        "default": 0.35,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y",
-        "description": "Higher leaves only the brightest rows sounding"
-      },
-      {
-        "id": "pitch",
-        "name": "Pitch",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z",
-        "description": "Lowest row, 55 Hz to 220 Hz"
-      },
-      {
-        "id": "level",
-        "name": "Level",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w",
-        "description": "Loudness of the notes and brightness of their bars"
-      }
-    ]
-  },
-  {
     "id": "silk-flow-advection",
     "name": "Silk Flow Advection",
     "url": "shaders/silk-flow-advection.wgsl",

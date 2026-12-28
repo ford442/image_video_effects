@@ -1913,68 +1913,6 @@
     "updated": true
   },
   {
-    "id": "oscilloscope-tone",
-    "name": "Oscilloscope Tone",
-    "url": "shaders/oscilloscope-tone.wgsl",
-    "category": "visual-effects",
-    "description": "Makes sound: a sine wave with sliders for pitch and level, drawn as a glowing phosphor trace over the picture. Turn on Shader sound to hear it. The default pitch is A4, 440 Hz.",
-    "tags": [
-      "sound",
-      "audio-output",
-      "oscilloscope",
-      "sine",
-      "phosphor",
-      "retro"
-    ],
-    "features": [
-      "audio-output",
-      "temporal"
-    ],
-    "audioOutput": true,
-    "params": [
-      {
-        "id": "pitch",
-        "name": "Pitch",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x",
-        "description": "55 Hz to 1760 Hz, one octave per 0.2; 0.6 is A4 (440 Hz)"
-      },
-      {
-        "id": "level",
-        "name": "Level",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y",
-        "description": "Loudness of the tone and height of the trace"
-      },
-      {
-        "id": "timebase",
-        "name": "Time Base",
-        "default": 0.5,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z",
-        "description": "Time across the screen, 2 ms to 32 ms"
-      },
-      {
-        "id": "afterglow",
-        "name": "Afterglow",
-        "default": 0.6,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w",
-        "description": "How long the phosphor keeps glowing"
-      }
-    ]
-  },
-  {
     "id": "phantom-lag",
     "name": "Phantom Lag",
     "url": "shaders/phantom-lag.wgsl",
@@ -2497,69 +2435,6 @@
       "accumulative"
     ],
     "updated": true
-  },
-  {
-    "id": "tidal-organ-drone",
-    "name": "Tidal Organ Drone",
-    "url": "shaders/tidal-organ-drone.wgsl",
-    "category": "visual-effects",
-    "description": "Makes sound: eight partials of one chord that swell and pan on slow tides, each drawn as a glowing source that ripples a dark pool over the picture. It can listen to itself and breathe. Turn on Shader sound to hear it.",
-    "tags": [
-      "sound",
-      "audio-output",
-      "drone",
-      "additive",
-      "ripples",
-      "ambient"
-    ],
-    "features": [
-      "audio-output",
-      "audio-reactive"
-    ],
-    "audioOutput": true,
-    "audioReactive": true,
-    "params": [
-      {
-        "id": "pitch",
-        "name": "Pitch",
-        "default": 0.4,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.x",
-        "description": "Root note, 55 Hz to 220 Hz"
-      },
-      {
-        "id": "brightness",
-        "name": "Brightness",
-        "default": 0.45,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.y",
-        "description": "How strong the high partials are"
-      },
-      {
-        "id": "tide",
-        "name": "Tide",
-        "default": 0.7,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.z",
-        "description": "How far each partial swells and falls"
-      },
-      {
-        "id": "undertow",
-        "name": "Undertow",
-        "default": 0.4,
-        "min": 0,
-        "max": 1,
-        "step": 0.01,
-        "mapping": "zoom_params.w",
-        "description": "How much its own bass pulls the drone back"
-      }
-    ]
   },
   {
     "id": "time-slit-scan",
