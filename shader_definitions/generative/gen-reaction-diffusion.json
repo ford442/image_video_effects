@@ -2,7 +2,7 @@
   "id": "gen-reaction-diffusion",
   "name": "FitzHugh-Nagumo Excitable Media",
   "url": "shaders/gen_reaction_diffusion.wgsl",
-  "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection, bass-triggered pulses, click-ripple ring waves, mids-driven feed/kill drift and treble-driven anisotropic front diffusion.",
+  "description": "Dual-mode excitable media: Gray-Scott morphogenesis or FitzHugh-Nagumo action-potential waves with mouse/current injection, bass-triggered pulses, click-ripple ring waves, mids-driven feed/kill drift and treble-driven anisotropic front diffusion. Bass shows a faint hyperpolarised wake behind each trough, and a held pointer breaks its own wave so the free end curls into a spiral.",
   "features": [
     "upgraded-rgba",
     "aces-tone-map",

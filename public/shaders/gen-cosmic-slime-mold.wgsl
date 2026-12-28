@@ -5,7 +5,13 @@
 //             semantic-alpha, temporal-feedback, upgraded-rgba
 //  Complexity: Medium
 //  Created: 2026-05-31
-//  Upgraded: 2026-12-13
+//  Upgraded: 2026-12-28 (prev 2026-12-13)
+//  Ideas (2026-12-28): retreating veins — a network given up at the end of its
+//         growth cycle stays as a pale thread that thins and breaks into beads
+//         (bass); crumbs beside each oat flake, eaten nearest first (mids); a
+//         click drops one more flake that feeds the field for 20 s and is eaten
+//         like the others. All three are drawn after the history mix, so A.rgb
+//         is unchanged; the dropped flake's deposit is in the chemo pass
 //  Ideas (2026-12-13, multipass): chemotactic vein steering along the
 //         gradient of a diffusing chemoattractant field (chemo pass, A.a);
 //         Tero tube reinforcement — veins thicken and brighten where the
@@ -27,6 +33,7 @@
 //  History: Kimi Agent (Bright batch, 2026-06-01)
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 const PI: f32 = 3.141592653589793;
 const TAU: f32 = 6.283185307179586;
@@ -189,7 +196,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let uv01 = (vec2<f32>(pixel) + 0.5) / resolution;
     let time = u.config.x;
     // Rescue: generative rows are y-up, the pointer is y-down.
-    let mouse = vec2<f32>(u.zoom_config.y, 1.0 - u.zoom_config.z);
+    let mouse = genPointerUv();
     let mouseDown = u.zoom_config.w;
     let mouseNorm = (mouse - 0.5) * vec2<f32>(resolution.x / resolution.y, 1.0);
 
@@ -199,7 +206,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = time - ripple.z;
         if (age >= 0.0 && age < 4.0) {
-            let delta = (uv01 - vec2<f32>(ripple.x, 1.0 - ripple.y)) * vec2<f32>(resolution.x / resolution.y, 1.0);
+            let delta = (uv01 - genRippleUv(i)) * vec2<f32>(resolution.x / resolution.y, 1.0);
             let front = abs(length(delta) - age * (0.08 + u.zoom_params.y * 0.11));
             clickFeed += (1.0 - smoothstep(0.0, 0.024, front)) * (1.0 - age / 4.0);
         }
@@ -228,6 +235,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let growthMemory = select(0.0, clamp(memRaw - 7.0, 0.0, 1.0), memRaw >= 7.0 && memRaw <= 8.0);
 
     var col = vec3<f32>(0.0);
+    // Light of the 2026-12-28 ideas. It is added to the display after the history mix and never
+    // enters A, so the stored history and the chemoattractant evolve as they did.
+    var late = vec3<f32>(0.0);
+    let gBass = smoothstep(0.0, 0.3, bass);
+    let gMids = smoothstep(0.0, 0.3, mids);
 
     // Dark cosmic background
     let bgStars = vnoise(uv * 25.0);
@@ -337,6 +349,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // glow distinct from the cool neon vein palette
         let matureGlow = smoothstep(0.4, 0.9, growthMemory) * smoothstep(veinWidth * 2.5, 0.0, vDist) * 0.4;
         col += vec3<f32>(1.0, 0.85, 0.5) * matureGlow * intensity;
+
+        // ── Idea (2026-12-28): retreating veins. At the end of its cycle the network used to go
+        // out at once (growth wraps from 1 to 0). For the first 45 % of the next cycle the old
+        // network now stays as the tube the plasmodium has left: mucus-pale, thinning from its
+        // full-grown width, and breaking into beads as noise gaps open along it.
+        if (gBass > 0.0 && growthPhase < 0.45) {
+            let gone = growthPhase / 0.45;
+            let oldWidth = 0.015 * 1.5 / scale * tube * (1.0 - 0.75 * gone);
+            let thread = smoothstep(oldWidth, 0.0, vDist);
+            let beads = smoothstep(gone * 0.95 - 0.12, gone * 0.95 + 0.06, vnoise(scaledP * 26.0 + seed));
+            let fadeOut = (1.0 - gone) * (1.0 - gone);
+            late += mix(vec3<f32>(1.0, 0.93, 0.72), veinColor, 0.25) * thread * beads * fadeOut * intensity * 1.1 * gBass;
+        }
     }
 
     // ---- FEEDER ZONES AT MOUSE ----
@@ -369,6 +394,42 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let flake = smoothstep(0.03, 0.017, pd + 0.004 * sin(atan2(uv.y - pl.y, uv.x - pl.x) * 5.0 + f32(k)));
         let halo = exp(-pd * pd * 300.0) * 0.6;
         col += vec3<f32>(1.0, 0.82, 0.45) * (flake * (1.0 - 0.7 * eaten) + halo) * pl.z * intensity;
+
+        // ── Idea (2026-12-28): crumbs. Seven flecks shed beside the flake, each with its own
+        // place, size and tilt. They go one by one as the field saturates, nearest first.
+        if (gMids > 0.0 && pd < 0.14) {
+            let epochK = floor(time / 24.0 + f32(k) * 0.25) * 7.13 + f32(k) * 31.7;
+            for (var c = 0; c < 7; c++) {
+                let ch = vec3<f32>(hash1(epochK + f32(c) * 3.1), hash1(epochK + f32(c) * 5.3 + 2.0), hash1(epochK + f32(c) * 7.7 + 4.0));
+                let cr = 0.045 + 0.065 * ch.x;
+                let ca = ch.y * TAU;
+                let rel = rot2(ch.z * PI) * (uv - pl.xy - vec2<f32>(cos(ca), sin(ca)) * cr);
+                let size = 0.005 + 0.005 * ch.z;
+                let fleck = smoothstep(1.0, 0.55, length(rel / vec2<f32>(size * 1.6, size)));
+                let left = 1.0 - smoothstep(0.25, 0.6, eaten * 1.5 - (cr - 0.045) / 0.065 * 0.6);
+                late += vec3<f32>(1.0, 0.86, 0.55) * fleck * left * pl.z * intensity * 0.9 * gMids;
+            }
+        }
+    }
+
+    // ── Idea (2026-12-28): dropped flake. Each click leaves one more oat flake where it landed,
+    // for 20 s. The chemo pass feeds the field from it for as long, so the veins bend to it and
+    // thicken; it is eaten down by the same rule as the four cycling flakes, which stay where
+    // they are.
+    for (var i = 0u; i < rippleCount; i = i + 1u) {
+        let age = time - u.ripples[i].z;
+        if (u.ripples[i].z > 0.0 && age >= 0.0 && age < 20.0) {
+            let dp = (genRippleUv(i) - 0.5) * vec2<f32>(aspect, 1.0);
+            let dd = length(uv - dp);
+            let drop = smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(16.0, 20.0, age));
+            let eaten = smoothstep(0.6, 2.2, chemo);
+            let flake = smoothstep(0.03, 0.017, dd + 0.004 * sin(atan2(uv.y - dp.y, uv.x - dp.x) * 5.0 + f32(i) * 1.7));
+            let halo = exp(-dd * dd * 300.0) * 0.6;
+            // It lands: a quick squash ring in the first half second.
+            let land = (1.0 - smoothstep(0.0, 0.5, age)) * exp(-abs(dd - 0.03 - age * 0.05) * 260.0);
+            late += vec3<f32>(1.0, 0.82, 0.45) * (flake * (1.0 - 0.7 * eaten) + halo + land * 0.8) * drop * intensity
+                  + vec3<f32>(1.0, 0.9, 0.7) * land * 0.5 * intensity;
+        }
     }
 
     // Global organic noise overlay
@@ -399,10 +460,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let mucus = vec3<f32>(1.0, 0.93, 0.72) * prevLuma;
     let aged = max(mix(prev.rgb, mucus, 0.05), vec3<f32>(0.0));
     let temporal = mix(aged * decay, col, 0.25 + treble * 0.03);
-    let mapped = pow(acesToneMap(temporal), vec3<f32>(0.9));
+    // The late light takes the same vignette as the rest and is clamped before the curve.
+    late = min(late * clamp(vig, 0.0, 1.0) * 1.3, vec3<f32>(3.0));
+    let mapped = pow(acesToneMap(temporal + late), vec3<f32>(0.9));
 
     // Semantic alpha follows living trail energy and click-fed expansion.
-    let alpha = clamp(length(temporal) * 0.42 + clickFeed * 0.22 + starMask * 0.08, 0.04, 0.96);
+    let alpha = clamp(length(temporal + late) * 0.42 + clickFeed * 0.22 + starMask * 0.08, 0.04, 0.96);
     // Single-writer growth-memory cell: texel (0,0) alpha of A (rgb stays history).
     var storedAlpha = alpha;
     if (global_id.x == 0u && global_id.y == 0u) {

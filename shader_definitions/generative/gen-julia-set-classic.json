@@ -11,7 +11,7 @@
     "complex",
     "classic"
   ],
-  "description": "A classic escape-time Julia set with smooth iteration coloring, orbit-trap highlights, pointer-controlled complex C, and click-ripple perturbations. Hairline equipotentials ring the exterior, and the critical orbit of z = 0 is marked with beads.",
+  "description": "A classic escape-time Julia set with smooth iteration coloring, orbit-trap highlights, pointer-controlled complex C, and click-ripple perturbations. Hairline equipotentials ring the exterior, and the critical orbit of z = 0 is marked with beads. Treble lights thin needles along the rays landing at the alpha fixed point, bass tints satellite buds by generation, and mids slide the orbit trap toward the critical value.",
   "workgroup_size": [
     16,
     16,

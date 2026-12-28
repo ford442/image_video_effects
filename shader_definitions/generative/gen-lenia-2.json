@@ -16,7 +16,7 @@
     "music",
     "reactive"
   ],
-  "description": "Four-species Lenia with true radial shell kernels (ring, disk, Gaussian and a four-armed cross), two substeps a frame. Creatures grow, drift, compete and merge; spores land on bare agar so the dish never empties. Membranes glow where growth crosses zero, iso-mass contour lines etch each body like a stained slide, and a bioluminescent halo spills into the dark around it. Hold the mouse to feed; click to inoculate one species.",
+  "description": "Four-species Lenia with true radial shell kernels (ring, disk, Gaussian and a four-armed cross), two substeps a frame. Creatures grow, drift, compete and merge; spores land on bare agar so the dish never empties. Membranes glow where growth crosses zero, iso-mass contour lines etch each body like a stained slide, and a bioluminescent halo spills into the dark around it. Hold the mouse to feed; click to inoculate one species. With music, a pale seam marks where two species press together with equal mass and dusty spore prints ring the spots where spores land; a click leaves the loop's scratch in the agar, and the held feed stands as a drop of broth.",
   "workgroup_size": [
     16,
     16,
