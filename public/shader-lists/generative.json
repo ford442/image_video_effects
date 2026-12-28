@@ -2687,7 +2687,7 @@
       "audio",
       "music"
     ],
-    "description": "An infinite procedural forest of bioluminescent alien vegetation with swaying mushrooms and atmospheric fog. Root-net veins carry travelling signal pulses out from every foot, and each cap leaves its gill pattern as a pale spore print on the ground.",
+    "description": "An infinite procedural forest of bioluminescent alien vegetation with swaying mushrooms and atmospheric fog. Root-net veins carry travelling signal pulses out from every foot, and each cap leaves its gill pattern as a pale spore print on the ground. With music, dew hangs on the cap margins, young curled shoots come up between the stems, and spores drift down to light the print they land on; a click shakes a shower out of the plant under the pointer.",
     "workgroup_size": [
       16,
       16,
@@ -3736,7 +3736,7 @@
       "audio-reactive",
       "plasma"
     ],
-    "description": "Render a 3D volume of swirling aurora light and project it onto the 2D video surface, with audio-driven motion and depth-based mapping. Brightness fronts flare up the rays, the steeply leaning folds glow, and stars twinkle through the dark gaps between curtains.",
+    "description": "Render a 3D volume of swirling aurora light and project it onto the 2D video surface, with audio-driven motion and depth-based mapping. Brightness fronts flare up the rays, the steeply leaning folds glow, and stars twinkle through the dark gaps between curtains. With music, a wide rose proton arc stands above the curtains and one pleat drifts slowly along them; after a click, a green afterglow lingers where the substorm passed.",
     "workgroup_size": [
       16,
       16,
@@ -4444,7 +4444,7 @@
     "id": "gen-bioluminescent-abyss",
     "name": "Bioluminescent Abyss",
     "url": "shaders/gen-bioluminescent-abyss.wgsl",
-    "description": "An infinite deep underwater landscape with swaying tube worms and thermal vents, featuring bioluminescence and deep sea atmosphere. Marine snow sinks through the dark water, and luminous pulses climb the segmented tubes to flare each crown.",
+    "description": "An infinite deep underwater landscape with swaying tube worms and thermal vents, featuring bioluminescence and deep sea atmosphere. Marine snow sinks through the dark water, and luminous pulses climb the segmented tubes to flare each crown. With music, isopod scavengers cross the light pools in silhouette, mineral crust and hot cracks show on the vent chimneys, and snow flares as it sinks into the plume.",
     "tags": [
       "underwater",
       "generative",
@@ -33062,7 +33062,7 @@
       "abstract",
       "atmospheric"
     ],
-    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction and redden as the blue dies first, with a pale blue scattering glow inside the cloud and a cyan rim where the gas meets the dust. Some proto-stars are flare stars that brighten in quick bursts, and the gas they ionize lingers in a crimson Hα recombination glow after each flare.",
+    "description": "A stellar nursery in HII emission colours: curl-noise gas clouds, dark absorption pillars, and proto-star sparkle. Bass swells the pillars of creation, treble ignites new suns. Thick pillars go dark by Beer-Lambert extinction and redden as the blue dies first, with a pale blue scattering glow inside the cloud and a cyan rim where the gas meets the dust. Some proto-stars are flare stars that brighten in quick bursts, and the gas they ionize lingers in a crimson Hα recombination glow after each flare. With music, a dark Bok globule drifts in front of the pillar, flare shells light up where they meet dust, and the ionized gas wears the pillar rim into ragged fingers; a click lights a flare of its own.",
     "workgroup_size": [
       16,
       16,
