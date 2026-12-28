@@ -120,3 +120,44 @@ A PACKING: unchanged, raw HDR display RGBA history. extraBuffer[133] stays as `m
 In Generative input storage row 0 is shown at the bottom. Three of these files are drawn for row 0 at the top,
 so on screen the art deco tower hangs down, the dunes sit above their sky and the terminal's rain rises.
 The labyrinth has no clear up. Turning them over would change every saved picture, so it is left to you.
+
+## As built
+
+All twelve ideas are in the files; grep "Idea (2026-12-27)" and the "Ideas (2026-12-27)" header line.
+
+| Shader | Where each idea lives |
+|---|---|
+| labyrinth | 1 `mirroredVeins` and the `mirrorGate` block; 2 `deadEndDust`; 3 `traceClick` (once per 16x16 tile, shared memory) and `corridorPulse` |
+| art deco | 1 the `cornice` block; 2 `cloudBank`; 3 `cabCall` and the door block after the cab |
+| terminal | 1 `darkColumn` and the `burn` block; 2 the `glassGate` block; 3 `holdSlip` and the `blank` bar |
+| dunes | 1 `footprints` and the `walkGate` block; 2 the `glintGate` block; 3 the `returned` block |
+
+- **Default look:** in silence, with nothing held and no recent click, colour, alpha, depth and A are bit-identical to `main` in 15
+  setups per shader: defaults at start times 0 / 600 / 6000 s, all sliders at min and at max, each slider alone
+  at both ends, a moved pointer, `rgba16float` state, an old click. After music and a click followed by quiet
+  each returns to the same picture (terminal: a trace of 4e-25 is left in its decaying trail).
+- **Limits:** audio at 3.0, 50 clicks and a held pointer, three slider sets, t = 0 and 600: no non-finite
+  value. The largest frame-to-frame step in mean luma with a 2 Hz kick is within 10 % of `main` in all four.
+- **Rescue proof:** the pointer probe reads art deco clicks as mirrored on `main` and correct here.
+
+Moved from the cards:
+
+- **Cab:** the card had the cab stop at the next floor on its own way. At the default ascent it had usually left the
+  picture by then, or no cab was in view at all. The nearest cab now rides express to the floor coming into
+  view, stands with its doors open, and rides back to its schedule.
+- **Corridor pulse:** added light drowned in the pale haze, so the pulse takes over the hue of the veins (amber)
+  and the other corridor system dims while it runs.
+- **Dunes:** the sand is above what the tone curve can show, so prints, returning rings and the ground round a
+  glint darken the sand; light alone could not be seen.
+
+**Cost** on SwiftShader, 384x216, ms per frame, `main` -> edit:
+
+| Shader | At rest | Music | Music + hold + click |
+|---|---|---|---|
+| gen-hyper-labyrinth | 21 -> 52 (2.5x) | 22 -> 47 (2.2x) | 22 -> 58 (2.7x) |
+| gen-art-deco-sky | 48 -> 51 (1.05x) | 48 -> 53 (1.1x) | 49 -> 54 (1.1x) |
+| gen-cyber-terminal | 14 -> 19 (1.4x) | 14 -> 19 (1.3x) | 13 -> 19 (1.4x) |
+| gen-echo-dunes | 10 -> 21 (2.1x) | 11 -> 20 (1.8x) | 11 -> 21 (1.9x) |
+
+In the labyrinth more than half of the extra time at rest is the workgroup barrier, which a software renderer pays for and a
+GPU hardly does. **Open:** real-GPU frame time and look were not measured; the labyrinth is the one to check.

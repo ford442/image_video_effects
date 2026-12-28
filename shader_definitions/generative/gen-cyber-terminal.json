@@ -11,7 +11,7 @@
     "music",
     "reactive"
   ],
-  "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs). A shell prompt types itself along the bottom with a blinking cursor, the glass vignettes and reflects a window, and a hum bar rolls up the screen tearing the scanlines.",
+  "description": "Transforms the input video feed or image into a high-tech, procedural ASCII terminal display using Signed Distance Functions (SDFs). A shell prompt types itself along the bottom with a blinking cursor, the glass vignettes and reflects a window, and a hum bar rolls up the screen tearing the scanlines. With music, columns drop out and leave ochre burn-in, the cursor smears in the glass reflection, and bass hits make the picture lose horizontal hold; a click does both to the spot under it.",
   "workgroup_size": [
     16,
     16,
@@ -62,6 +62,7 @@
   "url": "shaders/gen-cyber-terminal.wgsl",
   "features": [
     "audio-reactive",
+    "click-reactive",
     "temporal-feedback",
     "semantic-alpha",
     "aces-tone-mapping",

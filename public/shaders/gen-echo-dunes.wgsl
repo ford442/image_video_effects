@@ -6,14 +6,17 @@
 //            ridge-sdf-shadows, sunset-palette
 //  Complexity: High
 //  Created: 2026-05-31
-//  Upgraded: 2026-10-25, 2026-12-13
+//  Upgraded: 2026-10-25, 2026-12-13, 2026-12-27
 //  Ideas: leeward slipface shade; along-wind sand streaks; crest saltation; avalanche tongue; stoss ripples; cornice lip;
 //         rolling skyline of distant dunes; sky-lit cool shadows; spindrift plumes streaming off the crests; echo returns flaring on crests
+//  Ideas (2026-12-27): footprints up the stoss slope, filled in by the wind (click, mids); mica glints on sunlit crests (treble);
+//         a second, fainter echo off the distant skyline (click, hold, bass). All three are off in silence without input
 //  Rescue 2026-12-13: echo rings and click ripples took the pointer without the generative y flip; ridge phase and echo-ring phase multiplied absolute time by audio
 //  A packing: HDR display RGBA
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 fn sat(x: f32) -> f32 {
   return clamp(x, 0.0, 1.0);
@@ -58,6 +61,48 @@ fn palette(t: f32, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> ve
 fn ridgeHeight(x: f32, scale: f32, time: f32, wind: f32, bass: f32) -> f32 {
   // Audio nudges the phase by a bounded offset; it never scales the clock (time * bass jumps at late t).
   return sin(x * scale + time * wind + bass * 2.0) * 0.12;
+}
+
+// Darken towards a tone in even steps of brightness. The sand is far above what the tone curve can show, so a plain
+// mix would stay white until it was almost complete.
+fn shadeToward(color: vec3<f32>, tone: vec3<f32>, amount: f32) -> vec3<f32> {
+  if (amount <= 0.0) { return color; }
+  let c = max(color, vec3<f32>(1e-4));
+  return c * pow(min(tone / c, vec3<f32>(1.0)), vec3<f32>(clamp(amount, 0.0, 1.0)));
+}
+
+// Height over the rolling skyline of distant dunes that divides sky from sand.
+fn overSkyline(p: vec2<f32>) -> f32 {
+  return p.y + 0.10 * sin(p.x * 2.1 + 0.7) + 0.05 * sin(p.x * 5.3 + 2.0) + 0.04 * (noise2(vec2<f32>(p.x * 3.7, 2.3)) - 0.5);
+}
+
+// ── Idea (2026-12-27): footprints ──
+// One walker: prints appear one after another from `start`, left and right of the line, and the wind fills the
+// oldest first. Returns (pressed-in shade, lit far rim).
+fn footprints(p: vec2<f32>, start: vec2<f32>, age: f32, wind: f32) -> vec2<f32> {
+  let stride = 0.135;
+  let heading = normalize(vec2<f32>(0.12, 1.0));
+  let side = vec2<f32>(heading.y, -heading.x);
+  let rel = p - start;
+  let along = dot(rel, heading);
+  let across = dot(rel, side);
+  if (abs(across) > 0.14 || along < -0.14 || along > stride * 13.0) { return vec2<f32>(0.0); }
+  let near = i32(floor(along / stride + 0.5));
+  var marks = vec2<f32>(0.0);
+  for (var k = max(near - 1, 0); k <= min(near + 1, 12); k = k + 1) {
+    let since = age - f32(k) * 0.34;                       // seconds since this foot came down
+    if (since < 0.0) { continue; }
+    let foot = select(-1.0, 1.0, (k & 1) == 0);
+    let q = vec2<f32>((across - foot * 0.040) * foot, along - f32(k) * stride);
+    let ball = length((q - vec2<f32>(0.002, 0.018)) / vec2<f32>(0.0250, 0.036));
+    let heel = length((q - vec2<f32>(-0.002, -0.036)) / vec2<f32>(0.0185, 0.023));
+    let sole = min(ball, heel);
+    let kept = smoothstep(0.0, 0.08, since) * exp(-since * (0.08 + 0.18 * wind)) * (1.0 - smoothstep(5.0, 6.8, since));
+    let pit = 1.0 - smoothstep(0.75, 1.0, sole);
+    let rim = smoothstep(0.9, 1.05, sole) * (1.0 - smoothstep(1.05, 1.5, sole)) * smoothstep(-0.2, 0.8, dot(normalize(q + vec2<f32>(1e-5, 0.0)), vec2<f32>(0.5, 0.86)));
+    marks = max(marks, vec2<f32>(pit, rim) * kept);
+  }
+  return marks;
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -162,7 +207,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let sandColor = mix(sandLow, sandHigh, duneHeight);
 
   // Idea 7 — rolling skyline: the distant dunes undulate the sky / sand boundary instead of a straight band.
-  let skylineY = p.y + 0.10 * sin(p.x * 2.1 + 0.7) + 0.05 * sin(p.x * 5.3 + 2.0) + 0.04 * (noise2(vec2<f32>(p.x * 3.7, 2.3)) - 0.5);
+  let skylineY = overSkyline(p);
   let horizon = smoothstep(-0.1, 0.35, skylineY);
   var color = mix(skyColor, sandColor, horizon);
   color = color * (0.55 + 0.45 * shadow);
@@ -196,6 +241,75 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   color = color + vec3<f32>(0.65, 0.9, 1.0) * echoField * (0.4 + treble * 0.9);
   // Idea 10 — echo returns: an acoustic ring flares warm-white where it crosses a crest or cornice lip.
   color = color + vec3<f32>(1.0, 0.9, 0.7) * echoField * (crest * 5.0 + cornice * 3.0) * horizon * (0.6 + treble * 0.8);
+
+  // ── Idea (2026-12-27): skyline echo. The rings come back from the mirror image of their source behind the distant
+  // skyline: fainter, softer, warmer, and only on the side the sound was made on. Clicks and a held pointer always
+  // get one; the resting pointer's rings are answered with the bass.
+  let echoGate = max(bass / (bass + 0.12), clamp(u.zoom_config.w, 0.0, 1.0));
+  var returned = 0.0;
+  if (echo > 0.0 && (echoGate > 0.0 || rippleCount > 0u)) {
+    // The line leans at every point, so each stretch of it mirrors the source a little differently.
+    let wall = 0.125 - overSkyline(vec2<f32>(p.x, 0.0)) * 0.55;
+    if (echoGate > 0.0) {
+      let image = vec2<f32>(mouse.x, 2.0 * wall - mouse.y);
+      let far = length(p - image);
+      let heard = smoothstep(0.0, 0.12, (p.y - wall) * clamp((mouse.y - wall) * 6.0, -1.0, 1.0));
+      returned += smoothstep(0.35, 1.0, sin(far * 38.0 - time * 2.0 - mids * 8.0)) * exp(-far * 1.1) * heard * echoGate * 1.3;
+    }
+    for (var ri = 0u; ri < rippleCount; ri++) {
+      let age = time - u.ripples[ri].z;
+      if (age <= 0.0 || age > 7.0) { continue; }
+      let source = (genRippleUv(ri) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0);
+      let image = vec2<f32>(source.x, 2.0 * wall - source.y);
+      let heard = smoothstep(0.0, 0.05, (p.y - wall) * clamp((source.y - wall) * 6.0, -1.0, 1.0));
+      returned += exp(-abs(distance(p, image) - age * 0.24) * 30.0) * exp(-age * 0.24) * (1.0 - smoothstep(5.5, 7.0, age)) * heard * 2.6;
+    }
+    returned = min(returned * echo, 1.5);
+    // On pale sand a light ring cannot be seen, so the returning wave reads as a warm shade there.
+    color = shadeToward(color, vec3<f32>(0.50, 0.24, 0.11), returned * horizon * 1.3);
+    color = color + vec3<f32>(1.0, 0.66, 0.34) * returned * 0.35 * (1.0 - horizon) * (1.0 + treble * 0.4);
+  }
+
+  // ── Idea (2026-12-27): footprints on the windward face. They ride the dune as the ridge pattern moves downwind.
+  let walkGate = mids / (mids + 0.15);
+  if (walkGate > 0.0 || rippleCount > 0u) {
+    let ride = windSpeed / (duneScale * 5.0);
+    var marks = vec2<f32>(0.0);
+    if (walkGate > 0.0) {
+      let turn = time / 10.0;
+      let who = floor(turn);
+      let age = fract(turn) * 10.0;
+      let start = vec2<f32>((hash21(vec2<f32>(who, 3.0)) * 1.5 - 0.75) * aspect - ride * age, 0.18 + 0.12 * hash21(vec2<f32>(who, 8.0)));
+      marks = footprints(p, start, age, windSpeed) * walkGate * (1.0 - smoothstep(9.0, 10.0, age));
+    }
+    for (var ri = 0u; ri < rippleCount; ri++) {
+      let age = time - u.ripples[ri].z;
+      if (age <= 0.0 || age > 11.0) { continue; }
+      let start = (genRippleUv(ri) * 2.0 - 1.0) * vec2<f32>(aspect, 1.0) - vec2<f32>(ride * age, 0.0);
+      marks = max(marks, footprints(p, start, age, windSpeed));
+    }
+    marks = marks * smoothstep(0.35, 0.8, horizon) * (0.3 + 0.7 * smoothstep(-0.2, 0.3, cos(ridgePhase)));
+    color = shadeToward(color, vec3<f32>(0.17, 0.105, 0.08), marks.x * 0.85);
+    color = color + vec3<f32>(1.0, 0.88, 0.60) * marks.y * 0.8;
+  }
+
+  // ── Idea (2026-12-27): mica glints. Each grain flashes when its own face passes the right angle; only on crests
+  // that are in the sun. Neighbours stay a shade darker so a glint reads on bright sand.
+  let glintGate = treble / (treble + 0.12);
+  if (glintGate > 0.0) {
+    let sunlit = smoothstep(0.35, 0.9, crest) * smoothstep(0.35, 0.7, shadow) * (1.0 - smoothstep(0.1, 0.5, slipface)) * smoothstep(0.5, 0.9, horizon);
+    let grid = p * 15.0;
+    let grain = floor(grid);
+    let h = vec3<f32>(hash21(grain), hash21(grain + 17.3), hash21(grain + 41.9));
+    let q = grid - grain - 0.25 - 0.5 * h.xy;
+    let face = pow(max(sin(time * (0.8 + 0.9 * h.z) + h.x * 40.0), 0.0), 10.0) * step(0.25, h.z);
+    let fine = max(1.0, 15.0 * 2.0 / f32(dims.y) / 0.035);        // never thinner than a pixel
+    let core = exp(-dot(q, q) * 330.0 / (fine * fine));
+    let rays = exp(-abs(q.x) * 11.0 - abs(q.y) * 45.0 / fine) + exp(-abs(q.y) * 11.0 - abs(q.x) * 45.0 / fine);
+    let glint = face * sunlit * glintGate;
+    color = shadeToward(color, vec3<f32>(0.55, 0.32, 0.15), glint * exp(-dot(q, q) * 14.0) * 0.9);
+    color = color + min(vec3<f32>(1.0, 0.97, 0.88) * (core * 5.0 + rays * 2.2) * glint, vec3<f32>(5.0));
+  }
 
   // Temporal echo persistence: rings decay slowly
   let prev = textureLoad(dataTextureC, coord, 0);
