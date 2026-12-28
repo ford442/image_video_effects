@@ -3,7 +3,11 @@
 //  Category: generative
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30, 2026-12-13
+//  Upgraded: 2026-10-19, 2026-11-29, 2026-11-30, 2026-12-13, 2026-12-28
+//  Ideas (2026-12-28, each waits for music): guttation beads (clear droplets on the wall of near
+//         threads, laid out in axis-angle cells and shaded as water; mids); pore charge (the pulse piles up
+//         against the septum ahead, the pore glows, and a spark crosses at the step; bass); and in
+//         gen-quantum-mycelium-lens, dust motes on the slide (treble)
 //  Ideas (2026-12-13, multipass, in gen-quantum-mycelium-lens): microscope
 //         focus pull to the depth under the pointer; depth-aware signal
 //         bloom; screen-space occlusion in the crevices between hyphae
@@ -97,6 +101,9 @@ var<private> g_compartment: f32;
 var<private> g_vesicle: f32;
 var<private> g_plug: f32;
 var<private> g_plugSeal: f32;
+var<private> g_sweat: f32;      // set by main: 0 in silence, mids swell the guttation beads
+var<private> g_dewP: vec3<f32>; // xy = position inside a guttation bead in bead radii, z = 1 if this cell has one
+var<private> g_along: f32;      // 0..1 along the septal compartment, 1 at the septum the pulse meets next
 
 // returns (sdf, septum, threadCenterDist)
 fn map(p: vec3<f32>) -> vec3<f32> {
@@ -146,6 +153,24 @@ fn map(p: vec3<f32>) -> vec3<f32> {
     d = smin(d, dHook, radius * 0.35);
     // Idea 6 — septal compartment index (between two septa), salted per repeat cell.
     g_compartment = floor(q.y * septFreq - 0.5) + dot(round(bp / cell), vec3<f32>(5.0, 3.0, 7.0));
+    g_along = fract(q.y * septFreq - 0.5);
+    // ── Idea (2026-12-28): guttation beads. Living hyphae exude droplets. They are laid out on
+    // the wall itself, in (axis, angle) cells: 5 round the thread (so the atan2 cut falls on a cell
+    // border and no bead crosses it) by one per septal compartment. g_dewP is the position inside
+    // the bead in units of its radius, measured as arc length on the wall so beads are round.
+    // In silence g_sweat is 0 and nothing is computed.
+    g_dewP = vec3<f32>(9.0, 9.0, 0.0);
+    if (g_sweat > 0.0) {
+        let ang = (atan2(q.z, q.x) / 6.2831853 + 0.5) * 5.0;
+        let ay = q.y * septFreq;
+        let dCell = vec2<f32>(floor(ang), floor(ay));
+        let dh = hash33(vec3<f32>(dCell.x - 5.0 * floor(dCell.x / 5.0), dCell.y, 17.0) + round(bp / cell) * 3.3);
+        let ctr = vec2<f32>(0.4, 0.4) + dh.xy * 0.2;
+        let arc = 6.2831853 * max(threadCenterDist, radius) / 5.0;
+        let beadR = (0.03 + 0.02 * dh.z) / density * 1.5 * (0.45 + 0.55 * g_sweat);
+        let off = (vec2<f32>(fract(ang), fract(ay)) - ctr) * vec2<f32>(arc, 1.0 / septFreq) / beadR;
+        g_dewP = vec3<f32>(off, step(0.4, dh.z) * (1.0 - septum));
+    }
 
     // Idea 2 — neighbor fusion: capsule to the nearest domain-repeat face
     let qAbs = abs(q);
@@ -237,6 +262,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     g_audio = bass;
     // zoom_config.yz is already 0–1 canvas UV
     g_mouse = vec2<f32>(u.zoom_config.y * 2.0 - 1.0, u.zoom_config.z * 2.0 - 1.0);
+    g_sweat = smoothstep(0.0, 0.35, mids);
 
     var ro = vec3<f32>(0.0, 0.0, -g_time * 2.0);
     ro = vec3<f32>(ro.x + g_mouse.x * 2.0, ro.y - g_mouse.y * 2.0, ro.z);
@@ -288,6 +314,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         let plugSeal = g_plugSeal;
         let wound = g_wound;
         let compartment = g_compartment;
+        let dewP = g_dewP;
+        let along = g_along;
         let distToThread = res.z;
         let edgeSoftness = max(u.zoom_params.w * 0.5, 0.001);
         alpha = 1.0 - smoothstep(0.0, edgeSoftness, distToThread);
@@ -327,6 +355,40 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         // Melanin: cut faces brown to dark amber with a thin hot rim.
         col = mix(col, vec3<f32>(0.22, 0.10, 0.03) * (0.6 + dif), wound * 0.8);
         col += vec3<f32>(1.0, 0.45, 0.1) * wound * (1.0 - wound) * 1.6;
+
+        // ── Idea (2026-12-28): pore charge. The compartment pulse steps at a fixed rate; between
+        // steps the signal now piles up against the septum it will cross. `charge` is how far the
+        // wait has run (0 just after a step, 1 just before the next). The lit compartment brightens
+        // toward the wall ahead, the pore in that wall glows, and for the first tenth of the next
+        // wait a spark sits just past the wall, in the compartment that has now lit.
+        let poreGate = smoothstep(0.0, 0.3, bass);
+        if (poreGate > 0.0) {
+            let charge = fract(g_time * (0.6 + pulseSpeed * 2.4) + treble * 2.0);
+            let inLit = select(0.0, 1.0, stepM < 0.5);
+            let pile = inLit * (0.3 + 0.7 * charge) * exp(-(1.0 - along) * 4.0) * (1.0 - res.y);
+            let pore = inLit * charge * res.y * step(0.5, along) * exp(-distToThread * distToThread * 900.0);
+            let spark = inLit * (1.0 - smoothstep(0.0, 0.12, charge)) * exp(-along * 9.0);
+            let poreCol = vec3<f32>(0.55, 1.0, 0.8) * pile * (1.0 + sss * 1.5) + vec3<f32>(0.9, 1.0, 0.85) * (pore * 3.0 + spark * 2.0);
+            col += min(poreCol * poreGate, vec3<f32>(2.5));
+        }
+        // Guttation bead shading. Water on a wall: the flesh shows through a little darker in
+        // the middle, light gathers in a crescent on the side away from the key light, there is one
+        // hard glint on the near side, and a thin contact shadow under the lit edge. Only on
+        // threads near the lens (and not on the one the lens is touching).
+        if (dewP.z > 0.0) {
+            let dr = length(dewP.xy);
+            let nearLens = (1.0 - smoothstep(4.0, 11.0, t)) * smoothstep(0.7, 1.6, t);
+            let bead = (1.0 - smoothstep(0.86, 1.0, dr)) * dewP.z * nearLens * g_sweat;
+            let lightSide = dot(dewP.xy, vec2<f32>(-0.6, 0.8)) / max(dr, 1e-3);
+            let glintD = dewP.xy - vec2<f32>(-0.27, 0.36);
+            let glint = exp(-dot(glintD, glintD) * 38.0);
+            let gather = smoothstep(0.35, 0.95, dr) * smoothstep(0.0, 0.9, -lightSide);
+            let wet = col * (0.72 + 0.18 * dr) + (fleshyCol * 0.9 + vec3<f32>(0.25, 0.3, 0.3)) * gather * 0.75
+                    + vec3<f32>(1.0, 0.98, 0.94) * glint * 2.4;
+            let shadow = smoothstep(1.25, 1.0, dr) * smoothstep(0.86, 1.0, dr) * smoothstep(-0.2, 0.8, lightSide)
+                       * dewP.z * nearLens * g_sweat;
+            col = mix(col * (1.0 - shadow * 0.4), min(wet, vec3<f32>(3.0)), bead);
+        }
 
         let fog = 1.0 - exp(-t * 0.15);
         col = mix(col, vec3<f32>(0.02, 0.01, 0.05), fog);
