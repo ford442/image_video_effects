@@ -3,9 +3,11 @@
 //  
 //  Category: generative
 //  Features: audio-reactive, upgraded-rgba
-//  Upgraded: 2026-09-27, 2026-11-01, 2026-12-13 (was 2026-09-21, Batch 42)
+//  Upgraded: 2026-09-27, 2026-11-01, 2026-12-13, 2026-12-27 (was 2026-09-21, Batch 42)
 //  Ideas: 3x5 segment glyph font; white-hot flickering leader at each drop head; column gaps; bottom restart flash; barrel scanlines; corner misconvergence;
 //         shell prompt line with a blinking cursor; CRT glass vignette and window reflection; rolling hum bar with line tear
+//  Ideas (2026-12-27): burn-in of a column that just went dark (mids, click); cursor blink smeared in the glass reflection (treble);
+//         horizontal hold slip with the blanking bar in view (bass hit, click). All three are off in silence without a click
 //  Rescue 2026-12-13: drop phase and glyph re-roll multiplied absolute time by audio (bass, treble)
 //  A packing: raw HDR display RGBA history (C read back as the same)
 //  Techniques:
@@ -16,6 +18,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 fn hash12(p: vec2<f32>) -> f32 {
     var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
@@ -46,6 +49,57 @@ fn segmentGlyph(cellUV: vec2<f32>, bits: f32, halfWidth: f32) -> f32 {
     if ((mask & 128u) != 0u) { d = min(d, sdSegment(cellUV, vec2<f32>(0.0, t), vec2<f32>(0.0, b))); }
     if ((mask & 256u) != 0u) { d = min(d, sdSegment(cellUV, vec2<f32>(r, t), vec2<f32>(l, b))); }
     return 1.0 - smoothstep(halfWidth, halfWidth + 0.035, d);
+}
+
+// Flat screen uv -> uv on the bulged tube face.
+fn tubeUv(flatUv: vec2<f32>) -> vec2<f32> {
+    let c = flatUv * 2.0 - 1.0;
+    return c * (1.0 + dot(c, c) * 0.1) * 0.5 + 0.5;
+}
+
+// ── Idea (2026-12-27): horizontal hold slip ──
+// Lines below a break jump sideways and lean back into place further down. A bass hit slips at a break that
+// drifts down the glass; a click slips at its own height and rings out. Returns a shift in tube widths.
+fn holdSlip(lineY: f32, time: f32, bass: f32) -> f32 {
+    let hit = smoothstep(0.45, 0.95, bass);
+    let fall = fract(fract(-time * 0.13) - lineY);        // 0 at the break, 1 a full tube height below it
+    var slip = hit * 0.26 * exp(-fall * 6.0);
+    let count = min(u32(u.config.y), 50u);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let age = time - u.ripples[i].z;
+        if (age < 0.0 || age > 1.4) { continue; }
+        let below = tubeUv(genRippleUv(i)).y - lineY;
+        if (below < 0.0) { continue; }
+        slip += 0.22 * exp(-below * 6.0) * exp(-age * 3.2) * cos(age * 9.0) * (1.0 - smoothstep(1.0, 1.4, age));
+    }
+    return slip;
+}
+
+// ── Idea (2026-12-27): burn-in ──
+// Which columns have just dropped out: some on their own schedule with the mids, and the ones round a click.
+// Returns (0..1 rain gone, ghost level, seconds dark, glyph seed).
+fn darkColumn(column: f32, cols: f32, time: f32, mids: f32) -> vec4<f32> {
+    var best = vec4<f32>(0.0);
+    let gate = mids / (mids + 0.15);
+    if (gate > 0.0) {
+        let turn = time * 0.2 + hash12(vec2<f32>(column, 31.0));
+        let dark = fract(turn) * 5.0;
+        let chosen = step(hash12(vec2<f32>(column, 57.0 + floor(turn))), 0.2);
+        let level = chosen * gate * smoothstep(0.0, 0.06, dark) * (1.0 - smoothstep(3.2, 3.8, dark));
+        best = vec4<f32>(level, level * exp(-dark * 0.55), dark, floor(turn));
+    }
+    let count = min(u32(u.config.y), 50u);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let age = time - u.ripples[i].z;
+        if (age < 0.0 || age > 5.0) { continue; }
+        let away = abs(column - floor(tubeUv(genRippleUv(i)).x * cols));
+        if (away > 2.5) { continue; }
+        let dark = age - away * 0.22;                     // the neighbours follow a moment later
+        let level = smoothstep(0.0, 0.06, dark) * (1.0 - smoothstep(3.2, 3.8, dark));
+        let ghost = level * exp(-max(dark, 0.0) * 0.55);
+        if (ghost > best.y) { best = vec4<f32>(max(level, best.x), ghost, dark, 200.0 + f32(i)); }
+    }
+    return best;
 }
 
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
@@ -87,6 +141,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     var col = vec3<f32>(0.0);
     
     if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+        // Idea (2026-12-27): hold slip moves the whole line, so the text wraps round the tube.
+        let slip = holdSlip(uv.y, time, bass);
+        if (slip != 0.0) {
+            let lineJitter = (hash12(vec2<f32>(floor(uv.y * resolution.y * 0.5), floor(time * 24.0))) - 0.5) * 0.06;
+            uv.x = fract(uv.x + slip * (1.0 + lineJitter));
+        }
         // Digital Rain
         let cols = 32.0 + gridDensity * 38.0;
         let rows = cols * resolution.y / max(resolution.x, 1.0) * 0.9;
@@ -139,6 +199,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let wrapFlash = smoothstep(0.9, 1.0, uv.y) * (1.0 - smoothstep(0.0, 0.04, dropPos));
         col += vec3<f32>(0.16, 0.48, 0.28) * wrapFlash * glyph * characterBrightness * 1.5;
         
+        // ── Idea (2026-12-27): burn-in. The rain of a dead column stops; its last glyphs stay on the phosphor,
+        // a little fat, and go from green to ochre as they fade.
+        if (mids > 0.0 || u.config.y > 0.5) {
+            let burn = darkColumn(gridUV.x, cols, time, mids);
+            if (burn.x > 0.0) {
+                let stuck = hash12(gridUV + vec2<f32>(burn.w * 3.7, 11.0));
+                let written = step(0.3, hash12(gridUV + vec2<f32>(5.0, burn.w * 1.9)));
+                let ghostGlyph = segmentGlyph(cellUV, stuck, strokeWidth * 0.5 + 0.045) * written;
+                let aged = mix(vec3<f32>(0.10, 0.62, 0.20), vec3<f32>(0.62, 0.30, 0.05), smoothstep(0.1, 1.6, burn.z));
+                col = col * (1.0 - burn.x) + min(aged * ghostGlyph * burn.y * characterBrightness, vec3<f32>(2.0));
+            }
+        }
+
         // Idea 7 (cont.): the prompt row replaces the rain on its row.
         let chevD = min(sdSegment(cellUV, vec2<f32>(-0.2, -0.3), vec2<f32>(0.16, 0.0)), sdSegment(cellUV, vec2<f32>(0.16, 0.0), vec2<f32>(-0.2, 0.3)));
         let chevron = (1.0 - smoothstep(strokeWidth * 0.5, strokeWidth * 0.5 + 0.035, chevD)) * step(abs(gridUV.x - 1.0), 0.5);
@@ -163,6 +236,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         col = col * (1.0 - 0.4 * smoothstep(0.3, 1.5, bulge));
         let glareD = (uvFull - vec2<f32>(0.24, 0.80)) * vec2<f32>(1.0, 1.5);
         col = col + vec3<f32>(0.55, 0.7, 0.85) * exp(-dot(glareD, glareD) / 0.035) * 0.11;
+        // ── Idea (2026-12-27): cursor in the glass. The window reflection catches the blinking cursor as a flat streak;
+        // while the cursor is off the streak widens and dies. Its place follows the cursor as the prompt types.
+        let glassGate = treble / (treble + 0.12);
+        if (glassGate > 0.0) {
+            let sinceOff = (1.0 - cursorOn) * fract(time * 1.2);          // 0 while lit, 0..0.5 of a blink after
+            let cursorX = (typedLen + 3.5) / cols;
+            let streak = uvFull - vec2<f32>(0.24 + (cursorX - 0.35) * 0.42, 0.79);
+            let wide = 0.022 + sinceOff * 0.22;
+            let tall = 0.011 + sinceOff * 0.012;
+            let smear = exp(-streak.x * streak.x / (wide * wide)) * exp(-streak.y * streak.y / (tall * tall))
+                      + 0.25 * exp(-streak.x * streak.x / (wide * wide * 9.0)) * exp(-streak.y * streak.y / (tall * tall * 0.2));
+            let catching = exp(-dot(glareD, glareD) / 0.09);
+            col = col + min(vec3<f32>(0.42, 1.0, 0.74) * smear * catching * exp(-sinceOff * 7.0) * glassGate * 0.85 * characterBrightness, vec3<f32>(2.0));
+        }
+        // Hold slip (cont.): the horizontal blanking bar is what separates the two ends of a wrapped line.
+        if (slip != 0.0) {
+            let blank = (1.0 - smoothstep(0.022, 0.03, min(uv.x, 1.0 - uv.x))) * smoothstep(0.02, 0.06, abs(slip));
+            col = mix(col, vec3<f32>(0.012, 0.03, 0.026), blank);
+        }
     }
     
     let inputColor = textureSampleLevel(readTexture, u_sampler, uvFull, 0.0);

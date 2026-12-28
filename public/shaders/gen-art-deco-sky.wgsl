@@ -3,17 +3,22 @@
 //  Category: generative
 //  Features: raymarching, architectural, audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-10-17, 2026-12-13
+//  Upgraded: 2026-10-17, 2026-12-13, 2026-12-27
 //  Ideas: ziggurat setbacks; casement mullions; stepped zenith sunburst sky
 //         (tiered gold rays fanning from the tower's vanishing point);
 //         elevator cabs climbing a lit shaft behind each facade's glass;
 //         radial fan-vault tessellation of lacquer tiles between the rays;
 //         minor rays and stepped chevron tips on the sunburst;
 //         engraved sunburst fan relief on the tower's gold bands
+//  Ideas (2026-12-27): lit cornice under every setback (mids); scalloped cloud bank
+//         crossing the sunburst (bass, hold); a called elevator cab stops at a floor
+//         and opens its doors (click). All three are off in silence without input
+//  Rescue 2026-12-27: searchlight and click halos were mirrored in y under the generative flip
 //  A packing: pre-ACES history RGB (ACES on display)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: x=City Density, y=Ascent Speed, z=Gold Glow, w=Fog Density
 
 // --- SDF Functions ---
@@ -224,6 +229,71 @@ fn calcAO(p: vec3<f32>, n: vec3<f32>) -> f32 {
     return clamp(1.0 - 3.0 * occ, 0.0, 1.0);
 }
 
+// ── Idea (2026-12-27): a called cab stops at a floor ──
+// A click calls the nearest cab on the face the camera is looking at. It rides express to the floor that is
+// coming into view, stands there with its doors open, then rides back to its old schedule, so the cab ends up
+// exactly where it would have been. Returns (offset to subtract from the schedule, 0..1 standing, 0..1 doors open).
+const CAB_SPEED: f32 = 3.2;
+const CAB_RIDE: f32 = 1.3;
+const CAB_DWELL: f32 = 3.6;
+const CAB_RETURN: f32 = 4.5;
+fn cabCall(faceId: f32) -> vec3<f32> {
+    let time = u.config.x;
+    let count = min(u32(u.config.y), 50u);
+    var call = vec3<f32>(0.0);
+    var busyUntil = -1.0;                                  // one call at a time per face
+    for (var i = 0u; i < count; i = i + 1u) {
+        let called = u.ripples[i].z;
+        let age = time - called;
+        if (age < 0.0 || called < busyUntil) { continue; }
+        let view = (u.ripples[i].x - 0.5) * 6.28 + called * 0.05;      // the orbit angle at the click
+        let eye = vec2<f32>(sin(view), cos(view));
+        let xFace = abs(eye.x) > abs(eye.y);
+        let face = select(0.0, 1.0, xFace) + select(0.0, 2.0, select(eye.y, eye.x, xFace) < 0.0);
+        if (face != faceId) { continue; }
+        busyUntil = called + CAB_RIDE + CAB_DWELL + CAB_RETURN;
+        if (time > busyUntil) { continue; }
+        // The floor level with the camera's view two seconds after the click (sills sit 3.6 under each centre).
+        let ascent = fract((called + 2.0) * u.zoom_params.y * 5.0 / ASCENT_WRAP) * ASCENT_WRAP;
+        let sill = round((ascent + 5.0) / 10.0) * 10.0 - 3.6;
+        // Shortest way there from the schedule (cars repeat every 40), measured once so it cannot flip later.
+        let due = (called + 2.0) * CAB_SPEED + faceId * 17.0;
+        let way = (fract((sill - due) / 40.0 + 0.5) - 0.5) * 40.0 - CAB_SPEED * (age - 2.0);
+        let leaves = CAB_RIDE + CAB_DWELL;
+        let there = smoothstep(0.0, CAB_RIDE, age) * (1.0 - smoothstep(leaves, leaves + CAB_RETURN, age));
+        call = vec3<f32>(-way * there,
+                         smoothstep(CAB_RIDE - 0.3, CAB_RIDE, age) * (1.0 - smoothstep(leaves, leaves + 0.4, age)),
+                         smoothstep(CAB_RIDE, CAB_RIDE + 0.7, age) * (1.0 - smoothstep(leaves - 0.8, leaves - 0.1, age)));
+    }
+    return call;
+}
+
+// ── Idea (2026-12-27): scalloped cloud bank ──
+// Three overlapping rows of flat half-round scallops, as on a deco poster. az runs 0..1 round the sky and every
+// count is a whole number, so the atan2 seam stays closed. Returns (body, gold rim, row shade).
+fn cloudBank(az: f32, elev: f32, time: f32) -> vec3<f32> {
+    let drift = az + time * 0.0035;
+    let lump = 0.5 + 0.5 * cos(6.2831853 * (drift * 5.0) + 1.4 * cos(6.2831853 * drift));
+    let bank = smoothstep(0.06, 0.5, lump);
+    var body = 0.0;
+    var rim = 0.0;
+    var shade = 0.0;
+    for (var i = 0; i < 3; i = i + 1) {                    // back row first, each nearer row covers it
+        let row = f32(2 - i);
+        let x = fract(drift * (40.0 + row * 8.0) + row * 0.5) * 2.0 - 1.0;
+        let dome = sqrt(max(1.0 - x * x, 0.0));
+        let base = 0.36 + row * 0.050;
+        let top = base + (0.012 + 0.052 * dome) * bank;
+        let foot = base - 0.055 * bank;
+        let fill = smoothstep(0.0, 0.004, top - elev) * smoothstep(0.0, 0.012, elev - foot) * smoothstep(0.0, 0.12, bank);
+        let line = (1.0 - smoothstep(0.002, 0.006, abs(top - 0.005 - elev))) * smoothstep(0.1, 0.4, bank);
+        body = max(body, fill);
+        rim = mix(rim, line, fill);
+        shade = mix(shade, clamp((elev - foot) / 0.12, 0.0, 1.0) * (0.55 + 0.2 * row), fill);
+    }
+    return vec3<f32>(body, rim, shade);
+}
+
 fn historyLoadUV(uv: vec2<f32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(dataTextureC));
     let pixel = vec2<i32>(floor(clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)) * vec2<f32>(size)));
@@ -243,6 +313,10 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Audio reactivity — bass amplifies gold glow and window flicker
     let bass = plasmaBuffer[0].x;
     let mid = plasmaBuffer[0].y;
+
+    // Gates of the 2026-12-27 ideas: saturating, exactly 0 in silence with nothing held.
+    let cornice = mid / (mid + 0.15);
+    let cloudGate = max(bass / (bass + 0.12), clamp(u.zoom_config.w, 0.0, 1.0));
 
     // Parameters
     let goldGlow = u.zoom_params.z * (1.0 + bass * 0.5); // 0..2, bass-boosted
@@ -337,12 +411,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
                 let xFace = abs(world_p.x) > abs(world_p.z);
                 let along = select(world_p.x, world_p.z, xFace);
                 let faceId = select(0.0, 1.0, xFace) + select(0.0, 2.0, select(world_p.z, world_p.x, xFace) < 0.0);
-                let cabY = fract((wy - time * 3.2 - faceId * 17.0) / 40.0) * 40.0;
+                var call = vec3<f32>(0.0);
+                if (u.config.y > 0.5) { call = cabCall(faceId); }
+                let cabY = fract((wy - time * 3.2 - faceId * 17.0 + call.x) / 40.0) * 40.0;
                 let cabBody = smoothstep(0.0, 0.4, cabY) * (1.0 - smoothstep(2.6, 3.2, cabY));
                 let shaft = 1.0 - smoothstep(0.7, 1.1, abs(along));
                 let cab = cabBody * shaft;
                 // the shaft itself is a faint lit slot; the car is a warm box of light
                 emission += vec3<f32>(1.0, 0.86, 0.6) * (shaft * 0.12 + cab * (1.6 + mid * 0.6)) * (0.4 + goldGlow * 0.6);
+                // Idea (2026-12-27): the standing cab shows its doors, dark bronze leaves that part from the
+                // middle, and the open doorway throws a warm fan across the glass of that floor.
+                if (call.y > 0.0) {
+                    let gap = 0.05 + 0.75 * call.z;
+                    let leaf = cabBody * smoothstep(gap - 0.04, gap + 0.04, abs(along)) * (1.0 - smoothstep(1.0, 1.1, abs(along)));
+                    emission *= 1.0 - 0.85 * leaf * call.y;
+                    let nearCab = min(cabY, 40.0 - cabY + 3.0);           // height above the cab floor, wrapped
+                    let spillY = exp(-max(nearCab - 3.0, 0.0) * 1.2) * smoothstep(-0.2, 0.3, cabY);
+                    let spill = exp(-along * along * 0.16) * spillY * call.z;
+                    emission += min(vec3<f32>(1.0, 0.74, 0.38) * (spill * 1.5 + (1.0 - leaf) * cab * call.z * 1.4)
+                                    * (0.4 + goldGlow * 0.6), vec3<f32>(4.0));
+                }
             }
             // Idea 2 — casement mullions over the glass
             let mullion = max(
@@ -351,6 +439,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             );
             emission *= 1.0 - mullion * 0.88;
             albedo = mix(albedo, vec3<f32>(0.012, 0.01, 0.008), mullion * 0.92);
+        }
+
+        // ── Idea (2026-12-27): lit cornices. A warm tube runs under the lip of every setback and washes the
+        // wall below. The tiers brighten one after another up the tower; 20 units is the tier height in map().
+        if (cornice > 0.0 && max(abs(world_p.x), abs(world_p.z)) < 7.5) {
+            let below = (1.0 - fract(world_p.y / 20.0)) * 20.0;          // distance under the next tier edge
+            let tierNo = floor(world_p.y / 20.0);
+            let turn = fract(time * 0.25 - tierNo * 0.25);
+            let lit = 0.4 + 0.6 * smoothstep(0.0, 0.12, turn) * (1.0 - smoothstep(0.25, 0.8, turn));
+            let tube = smoothstep(0.02, 0.10, below) * (1.0 - smoothstep(0.30, 0.42, below));
+            let wash = exp(-below * 0.55) * select(1.0, 0.45, mat == 3.0);
+            emission += min(vec3<f32>(1.0, 0.70, 0.34) * (tube * 2.6 + wash * 0.75) * lit * cornice * (0.4 + goldGlow * 0.6),
+                            vec3<f32>(4.0));
         }
 
         // Lighting
@@ -478,6 +579,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
         color += vec3<f32>(1.0, 0.72, 0.3) * burst;
         coverage = 0.14 + sky_glow * fogDensity * 0.2 + burst * 0.3 + groutGlow * 0.5;
+
+        // ── Idea (2026-12-27): the cloud bank passes in front of rays and vault.
+        if (cloudGate > 0.0) {
+            let cloud = cloudBank(az, rd.y, time);
+            let cover = cloud.x * cloudGate * (1.0 - fogDensity * 0.35);
+            let cloudCol = mix(vec3<f32>(0.018, 0.030, 0.075), vec3<f32>(0.42, 0.45, 0.52), cloud.z * cloud.z);
+            color = mix(color, cloudCol + lightColor1 * sky_glow * fogDensity * 0.6, cover * 0.92);
+            let gilt = cloud.y * cloudGate * (0.35 + 0.5 * goldGlow) * (1.0 - fogDensity * 0.4);
+            color += min(vec3<f32>(1.0, 0.74, 0.34) * gilt, vec3<f32>(3.0));
+            coverage = clamp(coverage + cover * 0.35, 0.0, 0.98);
+        }
     }
 
     // Post processing / Vignette
@@ -486,7 +598,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Drag paints a moving deco searchlight; clicks launch gold skyline halos.
     let aspect = resolution.x / resolution.y;
-    let pointerDelta = (uv_screen - mouse) * vec2<f32>(aspect, 1.0);
+    let pointerDelta = (uv_screen - genPointerUv()) * vec2<f32>(aspect, 1.0);
     let searchlight = exp(-abs(pointerDelta.x) * 28.0) * exp(-max(pointerDelta.y, 0.0) * 3.0) * mouseDown;
     color += lightColor1 * searchlight * (0.35 + goldGlow * 0.25);
     coverage = clamp(coverage + searchlight * 0.22, 0.0, 0.98);
@@ -496,7 +608,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let ripple = u.ripples[i];
         let age = time - ripple.z;
         if (age < 0.0 || age > 3.5) { continue; }
-        let d = length((uv_screen - ripple.xy) * vec2<f32>(aspect, 1.0));
+        let d = length((uv_screen - genRippleUv(i)) * vec2<f32>(aspect, 1.0));
         let halo = exp(-abs(d - age * 0.3) * 75.0) * exp(-age * 1.1);
         color += mix(lightColor1, lightColor2, fract(age * 0.4)) * halo * (0.6 + bass);
         coverage = clamp(coverage + halo * 0.18, 0.0, 0.98);
