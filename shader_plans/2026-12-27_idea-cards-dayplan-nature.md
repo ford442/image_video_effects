@@ -34,10 +34,10 @@ Zero overlap with the other batches.
 
 No non-finite pixels and nothing blank, so no rescue is made.
 
-**Seen and left alone:** flora and abyss negate `uv.y`, so their ground is at storage row 0 minus the horizon,
-and the app shows row 0 at the bottom of the screen. That puts the ground overhead in the app. The brief says
-to keep the ground as it is, and turning it over would change the whole default picture. Every new idea is
-built in world space (up is world +y), so it stays right whichever way that call goes.
+**Seen and left alone:** flora and abyss negate `uv.y`, which puts their sky at storage row 0. The app shows row 0
+at the bottom of the screen in Generative mode, so the ground hangs overhead there (already noted on
+2026-12-13). The brief says to keep the ground as it is, and turning it over would change the whole default
+picture. Every new idea is built in world space (up is world +y), so it stays right whichever way that call goes.
 
 ## Cards
 
@@ -117,3 +117,44 @@ FORBID: display colour in A, more stars, rings in clear gas, changing the pillar
 A PACKING: unchanged. r = held ionization, g = b = 0, a = tag and clock. Music changes nothing in A that it
   does not change on `main`; a click adds ionization to r, as the flare stars do
 ```
+
+## As built
+
+All twelve ideas are in the files, each under a comment that names it.
+
+| Shader | Where each idea lives |
+|---|---|
+| aurora | 1 `protonArc`; 2 `pleatPull` / `pleatLight` in the march; 3 `substormAfterglow` |
+| flora | 1 `dewDistance`; 2 `shootDistance`; 3 `settlingGrain`, `tappedCell` and the `settled` block on the ground |
+| abyss | 1 `scavenger`; 2 `chimneyCrust`; 3 `plumeSnow` / `plumeLight` |
+| nebula | 1 `globuleDepth`; 2 `flareShocks` / `shockShell` and the click loop; 3 `erodedRim`, fed by `storedIon` |
+
+- **Default look:** in silence with no live click, colour, alpha, depth and A are byte-identical to `main` in ten
+  setups per shader: default and extreme sliders, start times 0 / 97 / 600 / 6000 s, a held pointer, an old
+  click, a tall frame, an image input and 16-bit state. No non-finite values there or with loud audio.
+- **Nebula state:** with music only, A is byte-identical to `main`, so the globule, the shells and the erosion never
+  feed back. A click adds ionization to r through the flare halo, as the card says.
+- **Clicks:** in flora the click's own camera is rebuilt, so the plant under the pointer is the one that sheds.
+  It was checked at six pointer positions.
+
+**Departures from the cards**
+
+- Flora: the new geometry has its own short march after the scene's. Put into `map()`, it shortened the scene's
+  steps, and the pale wedges that `main` shows under some caps (overshoot of the flattened cap) vanished the
+  moment music began. Now `main`'s march is untouched. The wedges themselves are left alone.
+- Abyss: vents stand further away than the marine snow is drawn, so the lit flakes are read from the same lattice
+  at the distance where the ray meets smoke.
+- Nebula: the shells also show in thin dust sheets away from the pillar, or almost none would be seen. The rim
+  fingers are ragged noise, not separate spikes: rows of spikes looked like a zip.
+
+**Cost** on SwiftShader, 512x288, ms per frame, `main` -> edit. No real GPU has been measured.
+
+| Shader | At rest | Music | Music and a click |
+|---|---|---|---|
+| gen-aurora-borealis-synthesis | 247 -> 258 (1.05x) | 244 -> 256 (1.05x) | 247 -> 267 (1.1x) |
+| gen-alien-flora | 81 -> 124 (1.5x) | 81 -> 202 (2.5x) | 83 -> 226 (2.7x) |
+| gen-bioluminescent-abyss | 253 -> 266 (1.05x) | 254 -> 263 (1.05x) | 255 -> 270 (1.05x) |
+| gen-stardust-nebula | 49 -> 62 (1.3x) | 49 -> 68 (1.4x) | 49 -> 72 (1.5x) |
+
+Flora is the one to check on a real GPU. The rest column is higher than `main` although every new block is behind an
+`if` that is false there; the software renderer seems to pay for branches that a GPU can skip.
