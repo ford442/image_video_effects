@@ -4,9 +4,10 @@
 //  Features: upgraded-rgba, aces-tone-map, depth-aware, audio-reactive, mouse-driven, temporal, hue-preserve-clamp, ign-dither
 //  Complexity: High
 //  Scientific: Dual-mode excitable media with FitzHugh-Nagumo action waves and Gray-Scott fallback kinetics
-//  Upgraded: 2026-09-27, 2026-10-26, 2026-12-20
+//  Upgraded: 2026-09-27, 2026-10-26, 2026-12-20, 2026-12-27
 //  Ideas: refractory trough; gradient-stretched feed; refractory stimulus gate; curvature slowing
 //  Ideas (2026-12-20): ripple-ring seeding; mids-driven feed/kill drift; front-tangent anisotropic diffusion
+//  Ideas (2026-12-27): hyperpolarised wake behind the trough (bass); held wave break (half the stimulus disc refractory while held)
 //
 //  IDEA CARD (2026-12-20, written before the WGSL edit)
 //  SHADER: gen-reaction-diffusion
@@ -33,6 +34,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 fn clampCoord(p: vec2<i32>, size: vec2<i32>) -> vec2<i32> {
   return clamp(p, vec2<i32>(0, 0), size - vec2<i32>(1, 1));
@@ -150,7 +152,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let anisoAmt = smoothstep(0.08, 0.7, treble) * 0.22 * smoothstep(0.002, 0.04, gradLen);
   let lap = lapIso + (dtt - dnn) * anisoAmt;
 
-  let mouse = u.zoom_config.yz;
+  // Pointer in storage uv, so the stimulus lands under the cursor on screen.
+  let mouse = genPointerUv();
   let mouseStim = (1.0 - smoothstep(0.0, mouseRadius, distance(uv, mouse))) * u.zoom_config.w * (0.6 + pulseStrength * 0.8);
 
   // ── Treble micro-stimulus ──
@@ -182,6 +185,15 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let spiralArms = cos(2.0 * mouseAngle - spiralPhase + mouseDist * 34.0);
   let spiralSeed = spiralMask * smoothstep(0.25, 0.95, spiralArms) * (0.35 + 0.65 * pulseStrength);
 
+  // ── Idea (12-27): held wave break ─────────────────────────────────
+  // While the pointer is held, one half of the stimulus disc is made refractory
+  // instead of excited. The wave leaves one-sided and its free end curls into a
+  // spiral. Click parity picks the half. Zero when nothing is held.
+  let breakSide = toMouse.x * chirality / max(mouseRadius, 1e-4);
+  let waveBreak = saturate(u.zoom_config.w) * (1.0 - smoothstep(0.0, mouseRadius * 1.2, mouseDist))
+    * smoothstep(-0.05, 0.3, breakSide);
+  let mouseStimB = mouseStim * (1.0 - waveBreak);
+
   // ── Idea 1: ripple-ring seeding ───────────────────────────────────
   // Each click ripple sends an expanding annulus of stimulus across the
   // medium for ~1.6 s; the excitable kinetics take it from there.
@@ -192,7 +204,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let rp = u.ripples[ri];
     let age = time - rp.z;
     if (age < 0.0 || age > 1.6) { continue; }
-    let rd = length((uv - rp.xy) * vec2<f32>(aspect, 1.0));
+    let rd = length((uv - genRippleUv(ri)) * vec2<f32>(aspect, 1.0));
     let radius = age * (0.18 + 0.12 * excite);
     let band = 1.0 - smoothstep(0.0, 0.012 + 0.01 * stim, abs(rd - radius));
     ringSeed = ringSeed + band * (1.0 - age / 1.6);
@@ -231,7 +243,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let feedAniso = feed * (1.0 + alongGrad * excite * 0.35);
   let grayA = saturate(a + (diffA * lap.x - reaction + feedAniso * (1.0 - a)) * 0.55 - mouseStim * 0.05);
   let grayB = saturate(b + (diffB * lap.y + reaction - (kill + feed) * b) * 0.55
-    + mouseStim * 0.85 + audioStim * 0.6 + trebleStim * 0.5 + spiralSeed * 0.9 + ringSeed * 0.7);
+    + mouseStimB * 0.85 + audioStim * 0.6 + trebleStim * 0.5 + spiralSeed * 0.9 * (1.0 - waveBreak) + ringSeed * 0.7
+    - waveBreak * 0.12);
 
   // ═══ FitzHugh-Nagumo action-potential branch ═══
   let uState = clamp(state.x, -2.4, 2.4);
@@ -250,8 +263,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let preRef = smoothstep(0.12, troughW, preInh) * (1.0 - smoothstep(0.15, 0.62, preAct));
   let fhnOpen = 1.0 - preRef;
   let du = 0.45 * lap.x + uState - (uState * uState * uState) / 3.0 - vState
-    + (mouseStim * 1.65 + audioStim * 1.55 + trebleStim * 0.8 + spiralSeed * 1.5 + ringSeed * 1.4) * fhnOpen;
-  let dv = epsilon * (uState + aParam - bParam * vState);
+    + (mouseStimB * 1.65 + audioStim * 1.55 + trebleStim * 0.8 + spiralSeed * 1.5 * (1.0 - waveBreak) + ringSeed * 1.4) * fhnOpen;
+  let dv = epsilon * (uState + aParam - bParam * vState) + waveBreak * 0.9;
   // Stimulus (z) also owns the integration timestep (diffusion-adjacent pace).
   // ── Idea 2: curvature slowing ──────────────────────────────────────
   // Tight bends (large Laplacian against the gradient) take a shorter step.
@@ -287,6 +300,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let refractory = smoothstep(0.12, troughWidth, inhibitor) * (1.0 - smoothstep(0.15, 0.62, activator));
   fitzColor *= 1.0 - refractory * (0.32 + recover * 0.4);
   fitzColor += vec3<f32>(1.0, 0.92, 0.75) * curv * waveFront * 0.22;
+
+  // ── Idea (12-27): hyperpolarised wake ─────────────────────────────
+  // Behind the trough the activator is still below its rest value. Rest is the
+  // root of u - u^3/3 - (u + a)/b, three Newton steps from the left branch.
+  let wakeGate = bass / (bass + 0.3);
+  var uRest = -1.2;
+  for (var n = 0; n < 3; n = n + 1) {
+    let g = uRest - uRest * uRest * uRest / 3.0 - (uRest + aParam) / bParam;
+    uRest = uRest - g / min(1.0 - uRest * uRest - 1.0 / bParam, -0.2);
+  }
+  let undershoot = smoothstep(0.04, 0.45, uRest - fitzU) * (1.0 - refractory);
+  fitzColor += vec3<f32>(0.2, 0.62, 0.7) * undershoot * wakeGate * 0.3;
 
   let generatedColor = mix(gsColor, fitzColor, fitzMode);
   let opacity = 0.9;

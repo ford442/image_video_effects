@@ -3,12 +3,14 @@
 //  Category: generative
 //  Features: upgraded-rgba, depth-aware, audio-reactive, temporal,
 //            domain-warping, FBM-noise, mouse-driven
-//  Upgraded: 2026-11-08, 2026-12-13
+//  Upgraded: 2026-11-08, 2026-12-13, 2026-12-27
 //  Ideas: anisotropic H/V lattice; intersection phosphor; cell-field wash; Jacobian crease; overstretch dash fatigue; beam-sweep excitation; warp-slope emboss; solder beads at the nodes; contact echo of the lines
-//  A packing: pre-ACES linear RGB in A (the history mix); ACES on writeTexture only
+//  Ideas (2026-12-27): displacement moire (fringes = contours of the warp displacement, mids); wash dust carried in the cells (treble); held-pointer dent that relaxes, shading only
+//  A packing: pre-ACES linear RGB in A (the history mix); ACES on writeTexture only. A.a = pointer dent depth (0 when nothing was pressed)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 
 fn hash12(p: vec2<f32>) -> f32 {
     var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
@@ -155,7 +157,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     // Mouse attractor (gravity well). The old extraBuffer[133..136] spring
     // never persisted (scratch is re-uploaded each frame), pinning the well
     // near the (0,0) corner — the well now sits on the cursor directly.
-    var mouseUV = u.zoom_config.yz;
+    // Pointer in storage uv, so the well sits under the cursor on screen.
+    var mouseUV = genPointerUv();
     mouseUV.x = mouseUV.x * aspect;
     let mouseDown = step(0.5, u.zoom_config.w);
     let attractorStrength = mix(0.05, 0.5, mouseDown);
@@ -171,7 +174,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let age = u.config.x - ripple.z;
         if (age > 0.0 && age < 3.0) {
             // Click position in aspect-corrected space.
-            let center = ripple.xy * vec2<f32>(aspect, 1.0);
+            let center = genRippleUv(ri) * vec2<f32>(aspect, 1.0);
             let rel = p - center;
             let dist = length(rel);
             let life = 1.0 - age / 3.0;
@@ -296,6 +299,59 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let echoLine = gridLine(warpedP + vec2<f32>(0.018, 0.018), gridSize, thickness * 1.15, stretch).x;
     generatedColor = generatedColor + lineColor * echoLine * 0.22;
 
+    // ── Idea (12-27): displacement moire. The warped lattice over its own unwarped
+    // self beats at cos(2*pi*gridSize*displacement): the fringes are the contour
+    // lines of the warp displacement, one family per axis. Mids only.
+    let moireGate = mids / (mids + 0.3);
+    if (moireGate > 0.0) {
+        let dispCells = (warpedP - pulsedP) * gridSize;
+        let fringe = 0.5 + 0.25 * (cos(dispCells.x * 6.2831853) + cos(dispCells.y * 6.2831853));
+        let band = smoothstep(0.4, 0.8, fringe);
+        generatedColor = generatedColor * (1.0 - moireGate * interior * (1.0 - band) * 0.6);
+        generatedColor = generatedColor + accentColor * interior * band * moireGate * 0.24;
+        let contour = exp(-abs(fringe - 0.6) * 26.0);
+        generatedColor = generatedColor + lineColor * interior * contour * moireGate * 0.3;
+    }
+
+    // ── Idea (12-27): wash dust. Three grains per cell, carried with the lattice
+    // and crowded toward the side the warp pushes them; they glint in turn. Treble only.
+    let dustGate = treble / (treble + 0.3);
+    if (dustGate > 0.0) {
+        let cellUv = fract(gpF);
+        let pushRaw = warpedP - pulsedP;
+        let push = pushRaw / (length(pushRaw) + 0.15) * 0.14;
+        var dust = 0.0;
+        for (var g = 0; g < 3; g = g + 1) {
+            let gs = cellId + vec2<f32>(f32(g) * 17.3 + 1.7, f32(g) * 5.9 + 8.2);
+            let home = vec2<f32>(hash12(gs), hash12(gs + vec2<f32>(31.7, 12.9)));
+            let gpos = clamp(vec2<f32>(0.2) + home * 0.6 + push, vec2<f32>(0.12), vec2<f32>(0.88));
+            let gd = cellUv - gpos;
+            let glint = pow(0.5 + 0.5 * sin(u.config.x * 1.3 + hash12(gs + vec2<f32>(4.4, 4.4)) * 6.2831853), 4.0);
+            dust = dust + exp(-dot(gd, gd) * 520.0) * (0.25 + 0.75 * glint);
+        }
+        generatedColor = generatedColor + mix(lineColor, vec3<f32>(1.0, 0.97, 0.9), 0.6) * min(dust, 1.5) * dustGate * 1.1;
+    }
+
+    // ── Idea (12-27): pointer dent. A held pointer presses a shallow dent into the
+    // sheet. Shading only, in the emboss light; the warp is not rewritten. The
+    // depth lives in A.a and relaxes to exactly 0 after release.
+    let sizeI = vec2<i32>(resolution) - vec2<i32>(1);
+    let dentPrev = clamp(textureLoad(dataTextureC, coord, 0).a, 0.0, 1.0);
+    let dToPointer = length(p - mouseUV);
+    let press = mouseDown * exp(-dToPointer * dToPointer / 0.012) * 0.9;
+    let dentNow = max(max(dentPrev * 0.93 - 0.003, 0.0), min(press, dentPrev + 0.12));
+    let dentE = clamp(textureLoad(dataTextureC, clamp(coord + vec2<i32>(2, 0), vec2<i32>(0), sizeI), 0).a, 0.0, 1.0);
+    let dentW = clamp(textureLoad(dataTextureC, clamp(coord - vec2<i32>(2, 0), vec2<i32>(0), sizeI), 0).a, 0.0, 1.0);
+    let dentN = clamp(textureLoad(dataTextureC, clamp(coord + vec2<i32>(0, 2), vec2<i32>(0), sizeI), 0).a, 0.0, 1.0);
+    let dentS = clamp(textureLoad(dataTextureC, clamp(coord - vec2<i32>(0, 2), vec2<i32>(0), sizeI), 0).a, 0.0, 1.0);
+    let dentGrad = vec2<f32>(dentE - dentW, dentN - dentS) * resolution.y * 0.25;
+    // height is -depth, lit like the emboss (light along (-0.7, -0.7))
+    let dentShade = clamp(dot(dentGrad, vec2<f32>(0.7, 0.7)) * 0.13, -1.0, 1.0);
+    if (dentNow > 0.0 || dentShade != 0.0) {
+        generatedColor = generatedColor * (1.0 - dentNow * 0.3) * (1.0 - max(-dentShade, 0.0) * 0.5);
+        generatedColor = generatedColor + mix(baseColor, vec3<f32>(1.0), 0.5) * max(dentShade, 0.0) * (0.2 + lineGlow * 0.5 + lineIntensity * 0.3);
+    }
+
     // Vignette
     let vignetteUV = uv * (1.0 - uv);
     let vignette = vignetteUV.x * vignetteUV.y * 15.0;
@@ -331,5 +387,6 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     textureStore(writeDepthTexture, coord, vec4<f32>(finalDepth, 0.0, 0.0, 0.0));
 
     // Persist the pre-ACES lattice so the next frame does not tone-map the trail twice.
-    textureStore(dataTextureA, coord, vec4<f32>(linearColor, alpha));
+    // A.a carries the dent depth (main wrote alpha here and never read it back).
+    textureStore(dataTextureA, coord, vec4<f32>(linearColor, dentNow));
 }

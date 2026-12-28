@@ -3,12 +3,14 @@
 //  Category: generative
 //  Features: audio-reactive, mouse-driven, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-08, 2026-12-13
+//  Upgraded: 2026-11-08, 2026-12-13, 2026-12-27
 //  Ideas: lobe-switch sparks where trajectories cross between the two wings; unstable fixed-point eyes C± = (±√(β(ρ−1)), ±√(β(ρ−1)), ρ−1); Lyapunov stretch sheen (high |Δpos|/dt filaments thin and bright); Poincaré z=ρ−1 flashes; Lorenz-map peak beads at successive z maxima; convection temperature tint (z = temperature deviation, hot crests / cool troughs); unstable-manifold whiskers leaving each eye; convection-roll pools under the wings
+//  Ideas (2026-12-27): symmetry ghost on the wing just left ((x,y,z) -> (-x,-y,z) twin, mids); axis precession cone (music level); click comets integrated along the flow from the nearer eye
 //  A packing: ACES display RGBA in A
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+#include "_gen_pointer.wgsl"
 // zoom_params: .x = Sigma (σ), .y = Rho (ρ), .z = Beta (β), .w = Trail Persistence
 
 fn hash3(p: vec3<f32>) -> vec3<f32> {
@@ -35,10 +37,22 @@ fn rk4Step(pos: vec3<f32>, dt: f32, sigma: f32, rho: f32, beta: f32) -> vec3<f32
     return pos + (k1 + 2.0 * k2 + 2.0 * k3 + k4) * dt / 6.0;
 }
 
+// Idea (12-27) — axis precession. The lean of the attractor's vertical axis:
+// gPrecAxis is the horizontal axis it leans about (cos, sin of a fixed-rate
+// phase), gPrecLean is (cos, sin) of the lean angle. The angle is 0 in silence.
+var<private> gPrecAxis: vec2<f32> = vec2<f32>(1.0, 0.0);
+var<private> gPrecLean: vec2<f32> = vec2<f32>(1.0, 0.0);
+
 // Shared camera projection (Y rotation then X tilt) into screen space.
 fn projectLorenz(q0: vec3<f32>, cosY: f32, sinY: f32, cosX: f32, sinX: f32, camDist: f32) -> vec3<f32> {
     // centre on the fixed-point plane and stand z upright so the attractor sits mid-frame, not edge-on 26 units deep
-    let q = vec3<f32>(q0.x, q0.z - 25.0, q0.y); // z (temperature) up: classic butterfly view
+    var q = vec3<f32>(q0.x, q0.z - 25.0, q0.y); // z (temperature) up: classic butterfly view
+    if (gPrecLean.y != 0.0) {
+        // Rodrigues turn about the horizontal axis k = (kx, 0, kz)
+        let k = vec3<f32>(gPrecAxis.x, 0.0, gPrecAxis.y);
+        let kxq = vec3<f32>(-k.z * q.y, k.z * q.x - k.x * q.z, k.x * q.y);
+        q = q * gPrecLean.x + kxq * gPrecLean.y + k * dot(k, q) * (1.0 - gPrecLean.x);
+    }
     var rotated = vec3<f32>(q.x * cosY - q.z * sinY, q.y, q.x * sinY + q.z * cosY);
     rotated = vec3<f32>(rotated.x, rotated.y * cosX - rotated.z * sinX, rotated.y * sinX + rotated.z * cosX);
     let z = rotated.z + camDist;
@@ -97,7 +111,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         if (age < 0.0 || age > 4.0) { continue; }
         let fade = exp(-age * 1.5);
         kick = kick + fade;
-        var rc = rp.xy * 2.0 - 1.0;
+        // click in storage uv (row 0 is the bottom of the screen)
+        var rc = genRippleUv(r) * 2.0 - 1.0;
         rc.x = rc.x * aspect;
         let rd = length(p - rc);
         rippleRing = rippleRing + exp(-abs(rd - age * 0.6) * 40.0) * fade;
@@ -106,6 +121,16 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Mids push the camera as a phase, not a rate. Silence keeps time * 0.15.
     let rotSpeed = time * 0.15 + mids * 1.4 + orbitOffset;
+
+    // Idea (12-27) — axis precession: the temperature axis leans and sweeps a
+    // slow cone. Fixed rate; the music level only sets how far it leans.
+    let level = bass + mids + treble;
+    let lean = 0.3 * level / (level + 0.8);
+    gPrecAxis = vec2<f32>(cos(time * 0.11), sin(time * 0.11));
+    gPrecLean = vec2<f32>(cos(lean), sin(lean));
+    // Idea (12-27) — symmetry ghost gate
+    let ghostGate = mids / (mids + 0.3);
+    var ghost = 0.0;
     let camDist = 35.0;
     let cosY = cos(rotSpeed);
     let sinY = sin(rotSpeed);
@@ -151,10 +176,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         var prevScreenPos = vec2<f32>(-1000.0);
         var prevVel = 0.0;
         var prevZ = pos.z;
+        var sinceSwitch = 1000;
 
         for (var i = 0; i < stepsPerStream; i = i + 1) {
             let currentPos = pos;
             pos = rk4Step(pos, 0.008, sigma, rho, beta);
+
+            // Idea (12-27) — symmetry ghost. The flow is unchanged under
+            // (x, y, z) -> (-x, -y, z), so the mirror of this path is also a
+            // path. For a while after a hop it is drawn on the wing just left.
+            if (ghostGate > 0.0) {
+                if (currentPos.x * pos.x < 0.0) { sinceSwitch = 0; }
+                if (sinceSwitch < 56) {
+                    let twin = projectLorenz(vec3<f32>(-currentPos.x, -currentPos.y, currentPos.z), cosY, sinY, cosX, sinX, camDist);
+                    if (twin.z > 0.1) {
+                        let gd = length(p - twin.xy);
+                        let gs = 0.004;
+                        ghost = ghost + gs * gs / (gd * gd + gs * gs)
+                            * (1.0 - f32(sinceSwitch) / 56.0) * (1.0 - f32(i) / f32(stepsPerStream));
+                    }
+                }
+                sinceSwitch = sinceSwitch + 1;
+            }
 
             // Treble jitter / click kick
             if (jitterAmp > 0.001) {
@@ -280,6 +323,52 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         }
     }
     accumColor = accumColor + whisker * 0.55;
+
+    // Idea (12-27) — click comets. Each live click releases one comet beside the
+    // nearer eye, offset the way the click is offset from it, and the same RK4
+    // flow carries it for the age of the click: round the wing, across, back.
+    var comet = vec3<f32>(0.0);
+    var cometsDrawn = 0;
+    for (var rr = 0u; rr < rippleCount; rr = rr + 1u) {
+        let ri = rippleCount - 1u - rr; // newest first
+        let age = time - u.ripples[ri].z;
+        if (age < 0.0 || age > 4.0 || u.ripples[ri].z <= 0.0) { continue; }
+        if (cometsDrawn >= 3) { break; }
+        cometsDrawn = cometsDrawn + 1;
+        var pc = genRippleUv(ri) * 2.0 - 1.0;
+        pc.x = pc.x * aspect;
+        let nearPlus = length(pc - cPlus.xy) < length(pc - cMinus.xy);
+        let eyeS = select(cMinus, cPlus, nearPlus);
+        let eyeSign = select(-1.0, 1.0, nearPlus);
+        // screen offset back to attractor space (perspective ignored near the eye)
+        let sd = (pc - eyeS.xy) * (eyeS.z / 0.9);
+        let ry = -sd.y * cosX;
+        let rz = sd.y * sinX;
+        var off = vec3<f32>(sd.x * cosY + rz * sinY, -sd.x * sinY + rz * cosY, ry);
+        let offLen = max(length(off), 1e-4);
+        off = off / offLen * clamp(offLen, 2.0, 9.0);
+        var cpos = vec3<f32>(eyeSign * fpR, eyeSign * fpR, rho - 1.0) + off;
+        let steps = age * 55.0;
+        let whole = i32(floor(steps));
+        let cfade = exp(-age * 0.45) * (1.0 - smoothstep(3.2, 4.0, age));
+        for (var k = 0; k < 220; k = k + 1) {
+            if (k >= whole) { break; }
+            cpos = rk4Step(cpos, 0.02, sigma, rho, beta);
+            let back = whole - k;
+            if (back <= 18) {
+                let tp = projectLorenz(cpos, cosY, sinY, cosX, sinX, camDist);
+                let td = length(p - tp.xy);
+                let tailW = 1.0 - (f32(back) - fract(steps)) / 18.0;
+                comet = comet + vec3<f32>(1.0, 0.6, 0.28) * (0.00003 / (td * td + 0.00003))
+                    * tailW * tailW * 0.5 * cfade * select(0.0, 1.0, tp.z > 0.1);
+            }
+        }
+        let head = projectLorenz(rk4Step(cpos, 0.02 * fract(steps), sigma, rho, beta), cosY, sinY, cosX, sinX, camDist);
+        let hd = length(p - head.xy);
+        comet = comet + vec3<f32>(1.0, 0.95, 0.85) * (0.00014 / (hd * hd + 0.00006)) * cfade * select(0.0, 1.0, head.z > 0.1);
+    }
+    accumColor = accumColor + min(comet, vec3<f32>(4.0));
+    accumColor = accumColor + vec3<f32>(0.62, 0.8, 1.0) * min(ghost, 1.5) * 0.4 * ghostGate;
 
     // ── Idea: convection-roll pools. Lorenz's two rolls, dim discs the wings sit over.
     let rollL = length((p - vec2<f32>(-0.13, -0.01)) * vec2<f32>(2.4, 3.6));

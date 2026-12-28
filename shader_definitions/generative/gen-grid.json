@@ -2,7 +2,7 @@
   "id": "gen-grid",
   "name": "Domain-Warped FBM Grid",
   "url": "shaders/gen_grid.wgsl",
-  "description": "Audio-reactive domain-warped FBM grid with a mouse gravity well, moiré sub-grids and chromatic edges. Overstretched lines break into dashes, a raster beam sweeps the lattice, and warp slopes emboss the cells. Crossings carry a solder bead with a pin-hole, and the lines throw a short contact echo.",
+  "description": "Audio-reactive domain-warped FBM grid with a mouse gravity well, moiré sub-grids and chromatic edges. Overstretched lines break into dashes, a raster beam sweeps the lattice, and warp slopes emboss the cells. Crossings carry a solder bead with a pin-hole, and the lines throw a short contact echo. Mids draw moiré fringes along the contours of the warp, treble lights dust caught in the cells, and a held pointer presses a dent that relaxes on release.",
   "features": [
     "mouse-driven",
     "depth-aware",
@@ -61,7 +61,7 @@
   ],
   "updated": true,
   "category": "generative",
-  "feedbackPacking": "A/C = pre-ACES linear RGB history; ACES on writeTexture only",
+  "feedbackPacking": "A/C = pre-ACES linear RGB history; ACES on writeTexture only. A.a = pointer dent depth",
   "x-meta": {
     "upgrade": {
       "params": [
