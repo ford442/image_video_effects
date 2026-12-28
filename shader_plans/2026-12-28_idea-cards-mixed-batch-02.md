@@ -126,3 +126,57 @@ RESCUES:
 A PACKING: ACES display RGBA, .a = sorted coverage; unchanged. Spill reads C.rgb in display space and blends in display
   space, so tone mapping does not compound. It never writes .a, so the latch keeps its meaning
 ```
+
+## Results (added after the edit)
+
+Found while implementing, so not on the cards above:
+
+- **`glass-wipes`, rescue d.** The squeegee line was *added* once per frame at one position, while the blade moves
+  several pixels per frame. At 30 fps that printed a comb of rainbow stripes over the whole pane; at 120 fps it was a
+  solid sheet of colour. The line is now laid over the stretch it crossed, with a max. **This changes the default
+  picture a lot**: the stripes go, the photo is readable, and film colour stays on the blade, the film and the beads.
+  Drying and spreading are still per-frame steps, as on HEAD, so the pane still dries faster at a higher frame rate.
+- `glass-wipes` beads pull a wet thread behind them; it is what draws the wandering track. Columns start at different
+  heights, because pinned beads otherwise lined up in rows.
+- `luma-pixel-sort` picks a fractional rank, which also removes the hard contour where HEAD's integer rank changed.
+  Its `x-meta` default for Sort Angle said 0.0 against the saved 0.5; aligned to the saved value.
+
+Where each idea is: search `Idea 3/4/5` in glass, flare, slit scan and luma sort.
+Kept verbatim: every idea in the earlier headers, all params, all A packings.
+Formulae: halation (section 12.2 A) and the grating equation (12.9 M) in the flare, interleaved gradient noise for its
+streak rescue. The rest comes from the subject.
+
+### Render evidence (SwiftShader, not a real GPU)
+
+Share of pixels moved by more than 4/255 when one idea is turned off, default params, 256 px, T=23:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| glass | breath fog | 53 % | slit scan | artwork drift | 30 % |
+| glass | pinned beads | 37 % | slit scan | trichrome slit | 12 % |
+| glass | headlight smear | 4.6 % | slit scan | photo-finish clock | 0.7 % |
+| flare | halation | 4.5 % | luma sort | rank ramp | 5.2 % |
+| flare | cat's-eye clipping | 1.0 % | luma sort | ragged rows | 6.9 % |
+| flare | photosite lattice | 4.8 % | luma sort | spill | 1.2 % |
+
+The clock is a strip along the bottom edge and the clipping touches only ghosts, so small shares are expected. Spill is
+short at the default Sort Length and Threshold and long at high Length with a low Threshold.
+
+HEAD against the edit:
+
+| | glass | flare | slit scan | luma sort |
+|---|---|---|---|---|
+| audio +0.02 at T=600, pixels moved | 94.8 -> 13.5 % | 9.0 -> 8.6 % | 99.8 -> 2.7 % | 0.5 -> 2.0 % |
+| mean change between frames | 0.0169 -> 0.0105 | 0.0058 -> 0.0049 | 0.0083 -> 0.0037 | 0.0005 -> 0.0000 |
+| alpha range at T=600 | 1..1 (opaque source) | 0.50..1 -> 0.51..1 | -559..570 -> 0..1 | 0.30..1 -> 0.25..1 |
+| mean luma at T=600 | 0.417 -> 0.440 | 0.661 -> 0.662 | 0.187 -> 0.118 (*) | 0.363 -> 0.357 |
+| frame cost, 256 px | 7 -> 12 ms | 22 -> 30 ms | 7 -> 7 ms | 12 -> 14 ms |
+
+(*) one instant: the slits are elsewhere, because mids no longer change their speed.
+
+- Zero non-finite pixels and no validation errors in every run: T near 0 and T=600, 600 frames on from T=600, each slider
+  at 0 and 1, clicks with a held pointer and full audio, rgba16float state.
+- Full-frame mean luma moves by at most 0.001 between frames at T=600 in all four.
+- Every slider still moves the picture: least is Feather in the slit scan (3.2 %).
+- The FFT rescue in `glass-wipes` was not rendered with a live spectrum: the render tool leaves the bins at zero.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.

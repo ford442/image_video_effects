@@ -2,7 +2,7 @@
   "id": "luma-pixel-sort",
   "name": "Luma Pixel Sort",
   "url": "shaders/luma-pixel-sort.wgsl",
-  "description": "Fibonacci disk neighborhood pixel sorting with depth-aware blending, audio-reactive threshold modulation, and luminance-keyed alpha.",
+  "description": "Fibonacci disk neighborhood pixel sorting with depth-aware blending, audio-reactive threshold modulation, and luminance-keyed alpha. Runs read as dark-to-bright gradients in ragged rows, and their bright tails spill on along the sort axis until they fall under the threshold.",
   "features": [
     "upgraded-rgba",
     "mouse-driven",
@@ -74,7 +74,7 @@
         {
           "index": 2,
           "name": "Sort Angle",
-          "default": 0.0,
+          "default": 0.5,
           "min": 0.0,
           "max": 1.0,
           "step": 0.01
