@@ -63,6 +63,7 @@ import { PHYSICAL_SLOT_LIMIT } from './slotOrchestrator';
 import { defaultSlotLayer, normalizeSlotLayer, slotLayersEqual, type SlotLayer } from './layerState';
 import { MAX_RIPPLES } from './UniformBuffer';
 import type { HdrToneMapSettings } from '../services/hdrOutput';
+import type { PresentQualitySettings } from '../services/presentQuality';
 
 /** Ripples older than this are not replayed after a device loss (every catalog ripple has faded). */
 export const RIPPLE_REPLAY_MAX_AGE_S = 10;
@@ -130,6 +131,7 @@ export class RendererManager {
   private lastDepthMap: { data: Float32Array; width: number; height: number } | null = null;
   private sourceAutoExposure: boolean | null = null;
   private hdrToneMap: HdrToneMapSettings | null = null;
+  private presentQuality: PresentQualitySettings | null = null;
   /** The generative source (webgpu/generator.ts), replayed onto a rebuilt TS backend. */
   private generatorId: string | null = null;
   private generatorParams: [number, number, number, number] = [0.5, 0.5, 0.5, 0.5];
@@ -405,6 +407,7 @@ export class RendererManager {
     });
     if (this.sourceAutoExposure !== null) r.setSourceAutoExposure?.(this.sourceAutoExposure);
     if (this.hdrToneMap) r.setHdrToneMap?.(this.hdrToneMap);
+    if (this.presentQuality) r.setPresentQuality?.(this.presentQuality);
   }
 
   private readonly backendReadyListeners = new Set<() => void>([() => this.connectAudioOut()]);
@@ -967,6 +970,12 @@ export class RendererManager {
     this.hdrToneMap = { ...settings };
     const r = this.shaderRenderer();
     if (isWebGpuBackend(r)) r.setHdrToneMap?.(settings);
+  }
+  /** Dither and upscale filter of the present pass (TS WebGPU; survives a backend switch). */
+  setPresentQuality(settings: PresentQualitySettings): void {
+    this.presentQuality = { ...settings };
+    const r = this.shaderRenderer();
+    if (isWebGpuBackend(r)) r.setPresentQuality?.(settings);
   }
   setSourceAutoExposure(enabled: boolean): void {
     this.sourceAutoExposure = enabled;

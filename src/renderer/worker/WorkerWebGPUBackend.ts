@@ -54,6 +54,7 @@ import { canShareMemory, createInputRingBuffer, InputRingWriter } from './inputR
 import { PHYSICAL_SLOT_LIMIT } from '../slotOrchestrator';
 import { defaultSlotLayer, normalizeSlotLayer, type SlotLayer } from '../layerState';
 import type { HdrToneMapSettings } from '../../services/hdrOutput';
+import type { PresentQualitySettings } from '../../services/presentQuality';
 import type { AudioOutDiagnostics, DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
 import { createAudioChannel, type AudioChannelEnd } from '../audioChannel/channel';
 
@@ -713,6 +714,10 @@ export class WorkerWebGPUBackend implements WebGPUBackendApi {
 
   setHdrToneMap(settings: HdrToneMapSettings): void {
     this.client?.send({ type: 'setHdrToneMap', settings: { ...settings } });
+  }
+
+  setPresentQuality(settings: PresentQualitySettings): void {
+    this.client?.send({ type: 'setPresentQuality', settings: { ...settings } });
   }
 
   setShaderF16Enabled(enabled: boolean): void {

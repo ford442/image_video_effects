@@ -141,9 +141,9 @@ export class WebGPUFrameRenderer {
     return this.presenter.startCrossfade(state, durationMs);
   }
 
-  /** Free the cue hold (renderer teardown). */
+  /** Free the cue hold and the scale pass's uniform (renderer teardown). */
   releasePresentHold(): void {
-    this.presenter.releaseHold();
+    this.presenter.release();
   }
 
   /** Submits / bind groups per frame, read from the instrumented device. */

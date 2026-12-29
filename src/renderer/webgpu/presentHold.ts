@@ -37,6 +37,7 @@ import {
   HDR_GENERATIVE_BLIT_MIX_WGSL,
   HDR_GENERATIVE_BLIT_WGSL,
 } from '../ShaderTemplates';
+import { presentConstants } from '../../services/presentQuality';
 import type { WebGPUFrameState } from './frameState';
 import { createBlitBindGroup, isHdrPresentFormat } from './pipeline';
 import {
@@ -178,7 +179,7 @@ export class PresentHold {
     try {
       const old = cue.replaces && cue.replaces.valid ? cue.replaces : null;
       const hdr = isHdrPresentFormat(cue.slot.canvasFormat);
-      const pipeline = this.pipeline(device, state.blitBindGroupLayout, old ? 'mix' : 'blit', generative, hdr, holdFormatFor(cue.slot.canvasFormat));
+      const pipeline = this.pipeline(state, device, old ? 'mix' : 'blit', generative, hdr, holdFormatFor(cue.slot.canvasFormat));
       const pass = encoder.beginRenderPass({
         label: 'crossfadeCapture',
         colorAttachments: [
@@ -242,8 +243,8 @@ export class PresentHold {
       this.mixScratch[0] = mix;
       device.queue.writeBuffer(slot.uniformBuf, 0, this.mixScratch);
       return {
-        standard: this.pipeline(device, state.blitBindGroupLayout, 'mix', false, hdr, format),
-        generative: this.pipeline(device, state.blitBindGroupLayout, 'mix', true, hdr, format),
+        standard: this.pipeline(state, device, 'mix', false, hdr, format),
+        generative: this.pipeline(state, device, 'mix', true, hdr, format),
         bindGroup: slot.bindGroup,
         mix,
       };
@@ -315,19 +316,20 @@ export class PresentHold {
   }
 
   /**
-   * One pipeline per (kind, orientation, target format), created on first use so a
+   * One pipeline per (kind, orientation, target format, upscale filter), created on first use so a
    * session that never fades never builds them. `blit` is the ordinary blit drawn
    * into the hold; `mix` adds the hold as group 1.
    */
   private pipeline(
+    state: Pick<WebGPUFrameState, 'blitBindGroupLayout' | 'presentSharpness'>,
     device: GPUDevice,
-    blitLayout: GPUBindGroupLayout,
     kind: PipelineKind,
     generative: boolean,
     hdr: boolean,
     format: GPUTextureFormat,
   ): GPURenderPipeline {
-    const key = `${kind}|${generative ? 'y-up' : 'standard'}|${hdr ? 'hdr' : 'sdr'}|${format}`;
+    const { blitBindGroupLayout: blitLayout, presentSharpness: sharpness } = state;
+    const key = `${kind}|${generative ? 'y-up' : 'standard'}|${hdr ? 'hdr' : 'sdr'}|${format}|${sharpness}`;
     const cached = this.pipelines.get(key);
     if (cached) return cached;
 
@@ -345,7 +347,7 @@ export class PresentHold {
         bindGroupLayouts: kind === 'mix' ? [blitLayout, this.getHoldLayout(device)] : [blitLayout],
       }),
       vertex: { module, entryPoint: 'vs' },
-      fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+      fragment: { module, entryPoint: 'fs', constants: presentConstants(sharpness), targets: [{ format }] },
       primitive: { topology: 'triangle-list' },
     });
     this.pipelines.set(key, pipeline);

@@ -5,6 +5,8 @@
  * These are used for internal operations like blitting and video import.
  */
 
+import { PRESENT_ENCODE_WGSL, PRESENT_SAMPLE_WGSL } from './presentWgsl';
+
 /**
  * Video copy shader
  * Copies from external video texture to rgba32float compute texture.
@@ -44,37 +46,52 @@ fn fs_main(in: VSOut) -> @location(0) vec4f {
 `;
 
 /**
- * Source→read downscale shader for resolutionScale < 1.0.
- * Samples the full-resolution rgba32float sourceTex with textureLoad
- * (nearest — no filterable-float requirement) and writes raw linear values,
- * matching the identity orientation of copyTextureToTexture at scale = 1.
+ * Source→read downscale: the working texture is smaller than the canvas-sized
+ * source below resolution scale 1 and wherever the working size is capped.
+ * An area (box) filter: every output pixel is the mean of the source texels it
+ * covers, weighted by coverage, so 2:1 averages 4 texels, 4:1 averages 16 and a
+ * fractional ratio (0.75×) weights the shared ones. Nothing is skipped, so fine
+ * detail turns into its mean instead of aliasing.
+ *
+ * textureLoad only (no filterable-float requirement); the values and the
+ * orientation are those of copyTextureToTexture at scale = 1. The footprint is
+ * computed in integers, so the weights are exact and always sum to 1. Binding 1
+ * is the target size (a fragment shader cannot ask for it).
  */
 export const SCALE_COPY_WGSL = /* wgsl */ `
-struct VSOut {
-  @builtin(position) pos : vec4f,
-  @location(0)       uv  : vec2f,
-}
-
 @vertex
-fn vs(@builtin(vertex_index) idx: u32) -> VSOut {
+fn vs(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4f {
   var p = array<vec2f,3>(
     vec2f(-1.0, -1.0),
     vec2f( 3.0, -1.0),
     vec2f(-1.0,  3.0),
   );
-  var out: VSOut;
-  out.pos = vec4f(p[idx], 0.0, 1.0);
-  out.uv  = p[idx] * vec2f(0.5, -0.5) + vec2f(0.5);
-  return out;
+  return vec4f(p[idx], 0.0, 1.0);
 }
 
 @group(0) @binding(0) var src: texture_2d<f32>;
+// xy: size of the render target
+@group(0) @binding(1) var<uniform> scaleParams: vec4u;
 
 @fragment
-fn fs(in: VSOut) -> @location(0) vec4f {
-  let dim   = vec2i(textureDimensions(src));
-  let coord = clamp(vec2i(in.uv * vec2f(dim)), vec2i(0), dim - 1);
-  return textureLoad(src, coord, 0);
+fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let srcDim = textureDimensions(src);
+  let dstDim = max(scaleParams.xy, vec2u(1u));
+  // This pixel's footprint [lo, hi) in units of 1/dstDim source texels.
+  let lo    = min(vec2u(pos.xy), dstDim - vec2u(1u)) * srcDim;
+  let hi    = lo + srcDim;
+  let first = lo / dstDim;
+  let last  = (hi - vec2u(1u)) / dstDim;
+  var sum = vec4f(0.0);
+  for (var y = first.y; y <= last.y; y++) {
+    var row = vec4f(0.0);
+    for (var x = first.x; x <= last.x; x++) {
+      let covered = min((x + 1u) * dstDim.x, hi.x) - max(x * dstDim.x, lo.x);
+      row += f32(covered) * textureLoad(src, vec2u(x, y), 0);
+    }
+    sum += f32(min((y + 1u) * dstDim.y, hi.y) - max(y * dstDim.y, lo.y)) * row;
+  }
+  return sum / (f32(srcDim.x) * f32(srcDim.y));
 }
 `;
 
@@ -99,9 +116,11 @@ fn vs(@builtin(vertex_index) idx: u32) -> VSOut {
 }
 
 @group(0) @binding(0) var src: texture_2d<f32>;
-${hdr ? `// x exposure (paper white / SDR white), y headroom (peak / SDR white): hdrOutput.ts
+// x exposure (paper white / SDR white), y headroom (peak / SDR white): hdrOutput.ts, HDR only
+// z dither amount (0 / 1), SDR only: presentQuality.ts; w unused
 @group(0) @binding(1) var<uniform> presentParams: vec4f;
-
+${PRESENT_SAMPLE_WGSL}
+${hdr ? `
 // Identity up to 1.0 (SDR white), then a soft shoulder that approaches the
 // display headroom asymptotically with slope 1 at the knee.
 fn shoulder(x: f32, headroom: f32) -> f32 {
@@ -109,7 +128,7 @@ fn shoulder(x: f32, headroom: f32) -> f32 {
   let r = headroom - 1.0;
   return 1.0 + r * (1.0 - exp(-(x - 1.0) / r));
 }
-` : ''}
+` : PRESENT_ENCODE_WGSL}
 ${holdMix ? `
 // Present-only crossfade (webgpu/presentHold.ts). Group 1 is the frozen previous
 // picture (already gamma-encoded, canvas-sized, canvas orientation) and the mix factor.
@@ -122,34 +141,19 @@ struct HoldMix {
 @group(1) @binding(0) var holdTex: texture_2d<f32>;
 @group(1) @binding(1) var<uniform> holdMix: HoldMix;
 ` : ''}
-fn tap(p: vec2i, maxP: vec2i) -> vec4f {
-  return textureLoad(src, clamp(p, vec2i(0), maxP), 0);
-}
-
 @fragment
 fn fs(in: VSOut) -> @location(0) vec4f {
-  // Manual bilinear (textureLoad, so unfilterable rgba32float works too). The
-  // working texture is often smaller than the canvas (resolution scale, 1024
-  // working cap); at equal sizes p lands on texel centres and this is exact.
-  let dim  = vec2i(textureDimensions(src));
-  let p    = in.uv * vec2f(dim) - 0.5;
-  let base = floor(p);
-  let f    = p - base;
-  let p0   = vec2i(base);
-  let maxP = dim - vec2i(1);
-  let c = mix(
-    mix(tap(p0, maxP), tap(p0 + vec2i(1, 0), maxP), f.x),
-    mix(tap(p0 + vec2i(0, 1), maxP), tap(p0 + vec2i(1, 1), maxP), f.x),
-    f.y,
-  );
+  // The working texture is often smaller than the canvas (resolution scale, 1024 working cap).
+  let texelsPerPixel = fwidth(in.uv) * vec2f(textureDimensions(src));
+  let c = px_sample(in.uv, texelsPerPixel);
 ${hdr ? `  // HDR canvas (rgba16float, extended tone mapping): canvas 1.0 is SDR white and
   // values above it are highlights. Tonemap on the max channel (keeps hue), then
   // the same γ = 2.2 encode as SDR, extended past 1.0.
   let lin   = max(c.rgb, vec3f(0.0)) * presentParams.x;
   let peak  = max(lin.r, max(lin.g, lin.b));
   let toned = select(lin, lin * (shoulder(peak, presentParams.y) / peak), peak > 1.0);
-  let rgb   = pow(toned, vec3f(1.0 / 2.2));` : `  // Gamma encode: linear → sRGB (γ = 2.2 approximation)
-  let rgb   = pow(clamp(c.rgb, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));`}
+  let rgb   = pow(toned, vec3f(1.0 / 2.2));` : `  // Encode, then dither the 8-bit quantisation. The direct-present variant does exactly this.
+  let rgb = px_present_dither(px_present_encode(c.rgb), vec2u(in.pos.xy), presentParams.z);`}
 ${holdMix ? `  // The hold is the canvas as last presented: same size, same pixel, no flip.
   let hdim = vec2i(textureDimensions(holdTex));
   let held = textureLoad(holdTex, clamp(vec2i(in.pos.xy), vec2i(0), hdim - vec2i(1)), 0).rgb;

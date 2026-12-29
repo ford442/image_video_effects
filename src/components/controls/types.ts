@@ -6,6 +6,7 @@ import type { RenderQualityMode } from '../../config/performancePolicy';
 import type { ImageRecord } from '../../types/aiVj';
 import type { UseSlotCompositingReturn } from '../../hooks/useSlotCompositing';
 import type { UseHdrToneMapReturn } from '../../hooks/useHdrToneMap';
+import type { UsePresentQualityReturn } from '../../hooks/usePresentQuality';
 import type { UseCanvasColorReturn } from '../../hooks/useCanvasColor';
 import type { UseShaderSoundReturn } from '../../hooks/useShaderSound';
 import type { AudioSourcesControl } from '../../hooks/useAudioSources';
@@ -23,6 +24,7 @@ export interface ControlsProps {
     compositing?: UseSlotCompositingReturn;
     /** HDR canvas tonemap settings (shown while the canvas is HDR). */
     hdrToneMap?: UseHdrToneMapReturn;
+    presentQuality?: UsePresentQualityReturn;
     /** Display P3 / HDR canvas toggle and its applied state. */
     canvasColor?: UseCanvasColorReturn;
     /** Shader sound switch and volume (#1949); absent where there is no renderer (remote). */

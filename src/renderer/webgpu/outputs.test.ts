@@ -73,6 +73,37 @@ describe('OutputPresenter', () => {
     expect(gpu.counters.createBindGroup).toBe(bg + 1);
   });
 
+  it('follows the render-quality dither and upscale filter, on every output', () => {
+    const p = new OutputPresenter();
+    const writeBuffer = vi.spyOn(gpu.device.queue, 'writeBuffer');
+    const createPipeline = vi.spyOn(gpu.device, 'createRenderPipeline');
+    /** What one frame wrote and built: the dither of each output uniform, the sharpness of each pipeline. */
+    const frame = () => {
+      writeBuffer.mockClear();
+      createPipeline.mockClear();
+      p.encode(gpu.device.createCommandEncoder({ label: 'frame' }), program, false);
+      return {
+        dither: writeBuffer.mock.calls.map(([, , data]) => (data as Float32Array)[31]),
+        sharpness: createPipeline.mock.calls.map(([d]) => d.fragment?.constants?.px_sharpness),
+      };
+    };
+    const attach = (id: string) =>
+      p.attach(gpu.device, id, fakeCanvas(id, gpu).canvas, { width: 64, height: 64 }, {}, 'bgra8unorm');
+    const program = gpu.texture('program');
+    attach('a');
+    attach('b');
+    expect(frame()).toEqual({ dither: [1, 1], sharpness: [0] });
+    p.setPresentQuality({ dither: false, upscale: 'sharp' });
+    expect(frame()).toEqual({ dither: [0, 0], sharpness: [0.5] });
+    expect(frame()).toEqual({ dither: [], sharpness: [] });
+    // The dither alone needs no new pipeline.
+    p.setPresentQuality({ dither: true, upscale: 'sharp' });
+    expect(frame()).toEqual({ dither: [1, 1], sharpness: [] });
+    // An output attached later starts with the current setting.
+    attach('c');
+    expect(frame()).toEqual({ dither: [1], sharpness: [] });
+  });
+
   it('resizes, detaches (unconfigure) and releases', () => {
     const p = new OutputPresenter();
     const a = fakeCanvas('a', gpu);

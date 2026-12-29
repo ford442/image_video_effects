@@ -173,7 +173,7 @@ export function setCorner(config: OutputConfig, index: number, x: number, y: num
 //   [4]     pattern id, outline (0/1), output width px, output height px
 //   [5]     crop x, y, width, height (surface UV → program UV)
 //   [6]     blend ramp widths left, right, top, bottom (surface UV)
-//   [7]     ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), unused
+//   [7]     ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), dither (0/1)
 //   [8]     marker surface u, v, show (0/1), unused
 
 export const OUTPUT_UNIFORM_FLOATS = 36;
@@ -196,6 +196,8 @@ export interface PackOptions {
   generative: boolean;
   width: number;
   height: number;
+  /** Dither amount 0 / 1 (Render quality, services/presentQuality.ts); absent: none. */
+  dither?: number;
 }
 
 /**
@@ -220,7 +222,7 @@ export function packOutputUniform(
   out.set([config.crop.x, config.crop.y, config.crop.width, config.crop.height], 20);
   const { blend } = config;
   out.set([blend.left, blend.right, blend.top, blend.bottom], 24);
-  out.set([blend.curve, DEFAULT_BLEND.gamma / blend.gamma, liftLinear(blend), 0], 28);
+  out.set([blend.curve, DEFAULT_BLEND.gamma / blend.gamma, liftLinear(blend), opts.dither ?? 0], 28);
   out.set([config.marker?.[0] ?? 0, config.marker?.[1] ?? 0, config.marker ? 1 : 0, 0], 32);
   return out;
 }

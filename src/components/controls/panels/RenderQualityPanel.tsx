@@ -2,6 +2,7 @@ import React from 'react';
 import { RenderQualityMode } from '../../../config/performancePolicy';
 import { formatLabel, InternalColorFormat } from '../../../config/formatPolicy';
 import { HDR_NITS_LIMITS, type HdrToneMapSettings } from '../../../services/hdrOutput';
+import type { PresentQuality, PresentQualitySettings, UpscaleMode } from '../../../services/presentQuality';
 
 export interface RenderQualityPanelProps {
   qualityMode: RenderQualityMode;
@@ -32,6 +33,10 @@ export interface RenderQualityPanelProps {
   hdrActive?: boolean;
   hdrToneMap?: HdrToneMapSettings;
   onHdrToneMapChange?: (settings: HdrToneMapSettings) => void;
+  /** Dither and upscale filter of the present pass (docs/COLOR_PIPELINE.md). */
+  presentQuality?: PresentQuality;
+  onPresentQualityChange?: (change: Partial<PresentQualitySettings>) => void;
+  presentQualityDisabled?: boolean;
 }
 
 const MODES: Array<{ id: RenderQualityMode; label: string; hint: string }> = [
@@ -67,6 +72,9 @@ export const RenderQualityPanel: React.FC<RenderQualityPanelProps> = ({
   hdrActive = false,
   hdrToneMap,
   onHdrToneMapChange,
+  presentQuality,
+  onPresentQualityChange,
+  presentQualityDisabled = false,
 }) => (
   <div className="control-group glass-panel" style={{ padding: '12px' }}>
     <div className="gold-section-header" style={{ fontSize: '12px', marginTop: 0 }}>
@@ -128,6 +136,38 @@ export const RenderQualityPanel: React.FC<RenderQualityPanelProps> = ({
         />
         Auto exposure (source)
       </label>
+    )}
+    {presentQuality && onPresentQualityChange && (
+      <div style={{ marginTop: '10px', fontSize: '11px', color: presentQualityDisabled ? '#707088' : '#c0c0d0' }}>
+        <label
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: presentQualityDisabled ? 'not-allowed' : 'pointer' }}
+          title="Adds ±1 step of fine noise to the picture so slow gradients do not show bands. Not used on an HDR canvas."
+        >
+          <input
+            type="checkbox"
+            checked={presentQuality.dither}
+            disabled={presentQualityDisabled}
+            onChange={(e) => onPresentQualityChange({ dither: e.target.checked })}
+            data-testid="dither-toggle"
+          />
+          Dither (hides banding)
+        </label>
+        <label
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}
+          title="How the picture is enlarged when it renders below the canvas or stage size. Sharp costs a little more GPU time."
+        >
+          Upscale
+          <select
+            value={presentQuality.upscale}
+            disabled={presentQualityDisabled}
+            onChange={(e) => onPresentQualityChange({ upscale: e.target.value as UpscaleMode })}
+            data-testid="upscale-select"
+          >
+            <option value="bilinear">Bilinear</option>
+            <option value="sharp">Sharp</option>
+          </select>
+        </label>
+      </div>
     )}
     {onDisplayP3Change && (
       <>

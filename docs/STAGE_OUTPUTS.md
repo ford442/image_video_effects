@@ -280,7 +280,7 @@ renderer-path checks then skip with that reason and the standalone golden still 
 | `src/output/edgeBlend.ts` | Edge-blend ramps and black-level compensation (the maths the shader mirrors) |
 | `src/output/meshGrid.ts`, `meshWarp.ts` | Warp mesh data and its repair (main bundle); spline, tessellation, fold check (lazy) |
 | `src/output/outputConfig.ts` | `OutputConfig` (corners, crop, blend, mesh, colour, test pattern, outline), sanitiser, uniform packing |
-| `public/shaders/_output/corner_pin.wgsl` | Present pass per output: inverse pin or warp mesh, crop, manual bilinear (rgba32float is unfilterable), patterns in program space, edge blend, colour, sRGB encode |
+| `public/shaders/_output/corner_pin.wgsl` | Present pass per output: inverse pin or warp mesh, crop, upscale (bilinear or sharp) and dither shared with the main canvas ([COLOR_PIPELINE.md](COLOR_PIPELINE.md)), patterns in program space, edge blend, colour, encode |
 | `src/renderer/webgpu/outputs.ts` | `OutputPresenter`: one `GPUCanvasContext` per output on the renderer's device, one pipeline per swapchain format, cached bind group, dirty-only uniform writes |
 | `src/renderer/WebGPURenderer.ts` | `attachOutput / detachOutput / setOutputConfig / setOutputSize / getOutputStatus`; frame hook `encodeOutputs` |
 | `src/renderer/worker/protocol.ts` | `attachOutput` RPC (transfers the canvas), `detachOutput` / `setOutputConfig` / `setOutputSize` commands, `snapshot.outputs` |

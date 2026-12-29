@@ -25,6 +25,7 @@ TypeScript WebGPU renderer split mirrors the C++ WASM layout (#965).
 | [`webgpu/frameState.ts`](webgpu/frameState.ts) | Renderer-owned state adapter for frame modules |
 | [`webgpu/audioOutPass.ts`](webgpu/audioOutPass.ts) | Shader audio (`@group(2)`, TS only): voices, mix and block submits; `audioOutScheduler.ts` decides when, `audioOutPipelines.ts` compiles `audio_main`; `audioReadback.ts` reads blocks back |
 | [`audioChannel/`](audioChannel/) | Shader-audio samples to the AudioWorklet: `SharedArrayBuffer` ring or `MessagePort`, one interface. Played by [`services/shaderSound/`](../services/shaderSound/) |
+| [`presentWgsl.ts`](presentWgsl.ts) | Encode, dither and upscale filter shared by the blit, direct present and stage outputs ([`docs/COLOR_PIPELINE.md`](../../docs/COLOR_PIPELINE.md)) |
 | [`webgpu/presentHold.ts`](webgpu/presentHold.ts) | Cue crossfade: one frozen `rgba8unorm` picture mixed in by the present pass (TS only — the C++ present path keeps hard cuts) |
 | [`crossfadeArm.ts`](crossfadeArm.ts) | Page-side policy: a cue arms, then fires once on the first shader-identity change |
 | [`webgpuDevicePolicy.ts`](webgpuDevicePolicy.ts) | Adapter contract (shared with C++) |

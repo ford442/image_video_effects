@@ -5,7 +5,7 @@
  * Mirrors the presentation portion of wasm_renderer/frame.cpp.
  */
 
-import { createBlitBindGroup } from './pipeline';
+import { createBlitBindGroup, PRESENT_PARAMS_BYTES } from './pipeline';
 import type { WebGPUFrameState } from './frameState';
 import { PresentHold } from './presentHold';
 import {
@@ -57,6 +57,8 @@ export class WebGPUPresenter {
   private scaleBindGroupTex: GPUTexture | null = null;
   /** The layout is rebuilt with the present pipelines (HDR on / off, colour format). */
   private scaleBindGroupLayout: GPUBindGroupLayout | null = null;
+  /** Target size of the scale pass (SCALE_COPY_WGSL binding 1); rewritten when it changes. */
+  private scaleParams: { device: GPUDevice; buffer: GPUBuffer; width: number; height: number } | null = null;
   /** Live cue crossfade: the frozen previous picture mixed in by the present pass. */
   private readonly hold: PresentHold;
 
@@ -168,10 +170,15 @@ export class WebGPUPresenter {
     this.hold.encodeCapture(state, encoder, this.presented?.generative ?? false);
   }
 
-  /** Free the hold and forget what was presented (renderer teardown). */
-  releaseHold(): void {
+  /** Free the hold and the scale pass's uniform, and forget what was presented (renderer teardown). */
+  release(): void {
     this.hold.release();
     this.presented = null;
+    this.scaleParams?.buffer.destroy();
+    this.scaleParams = null;
+    this.scaleBindGroup = null;
+    this.scaleBindGroupTex = null;
+    this.scaleBindGroupLayout = null;
   }
 
   /** Submit a fully encoded frame, including timestamp resolve/readback bookkeeping. */
@@ -207,8 +214,32 @@ export class WebGPUPresenter {
     state.lastBlitScaledH = state.scaledH;
   }
 
+  /** The scale pass's uniform, holding this frame's working size. */
+  private getScaleParams(device: GPUDevice, width: number, height: number): GPUBuffer {
+    let params = this.scaleParams;
+    if (!params || params.device !== device) {
+      params?.buffer.destroy();
+      const buffer = device.createBuffer({
+        label: 'scaleParams',
+        size: PRESENT_PARAMS_BYTES,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      params = { device, buffer, width: 0, height: 0 };
+      this.scaleParams = params;
+      this.scaleBindGroup = null;
+    }
+    if (params.width !== width || params.height !== height) {
+      device.queue.writeBuffer(params.buffer, 0, new Uint32Array([width, height, 0, 0]));
+      params.width = width;
+      params.height = height;
+    }
+    return params.buffer;
+  }
+
   private getScaleBindGroup(state: WebGPUFrameState): GPUBindGroup | null {
-    if (!state.device || !state.presentParamsBuf) return null;
+    if (!state.device) return null;
+    // readTex is always the working size (resources.ts), which is what the pass renders to.
+    const params = this.getScaleParams(state.device, state.scaledW, state.scaledH);
     if (
       !this.scaleBindGroup
       || this.scaleBindGroupTex !== state.sourceTex
@@ -218,7 +249,7 @@ export class WebGPUPresenter {
         state.device,
         state.blitBindGroupLayout,
         state.sourceTex,
-        state.presentParamsBuf,
+        params,
       );
       this.scaleBindGroupTex = state.sourceTex;
       this.scaleBindGroupLayout = state.blitBindGroupLayout;

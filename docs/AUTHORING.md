@@ -58,6 +58,13 @@ If you change the packing in `src/renderer/UniformBuffer.ts` or
 `wasm_renderer/frame.cpp`, update `src/contracts/uniforms_layout.json` in the same commit —
 CI fails otherwise.
 
+## Colour in and out
+
+`readTexture` holds a still or a video frame as it was stored: sRGB-encoded, not decoded.
+`writeTexture` is presented as linear light. The host encodes, dithers and upscales it once, for the
+canvas, stage outputs and exports, so a shader does none of that for the display.
+[`COLOR_PIPELINE.md`](COLOR_PIPELINE.md) has the full contract and its known deviation.
+
 ## `new_shader.py`
 
 Usage:

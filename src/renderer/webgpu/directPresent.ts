@@ -8,9 +8,10 @@
  * present blit (one full-screen pass + a texture read) is skipped.
  *
  * The slot runs a variant of its own shader: binding 2 retyped to
- * `texture_storage_2d<bgra8unorm, write>` and every value it stores passed
- * through the blit's encode (clamp, γ 2.2, alpha 1), so the pixels match the
- * blit path exactly. Eligible only when the result is provably the same:
+ * `texture_storage_2d<bgra8unorm, write>` and every store passed through the
+ * blit's own encode and dither (presentWgsl.ts: clamp, γ 2.2, noise by pixel,
+ * alpha 1), so the pixels match the blit path exactly. Eligible only when the
+ * result is provably the same:
  *
  *   - one enabled slot, chained, a single-pass program (no graph / multipass)
  *     with a pass-through (replace) layer
@@ -26,15 +27,18 @@
 
 import canvasConfigureContract from '../../contracts/canvas_configure.json';
 import { isPassThroughLayer } from '../layerState';
+import { PRESENT_ENCODE_WGSL } from '../presentWgsl';
 import type { FrameSlotDispatchPlan } from './slotDispatch';
 import type { ComputeOp } from './framePlan';
 
 export const DIRECT_PRESENT_FORMAT = canvasConfigureContract.optIn.storageBinding.format as GPUTextureFormat;
 
-/** Appended to a direct variant: the same encode as BLIT_WGSL's fragment shader. */
-const ENCODE_FN = /* wgsl */ `
-fn px_direct_present_encode(c: vec4<f32>) -> vec4<f32> {
-  return vec4<f32>(pow(clamp(c.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2)), 1.0);
+/** Appended to a direct variant: BLIT_WGSL's encode and dither, then the store. */
+const storeFn = (name: string, dither: boolean) => /* wgsl */ `
+${PRESENT_ENCODE_WGSL}
+fn px_direct_present_store(p: vec2<i32>, c: vec4<f32>) {
+  let rgb = px_present_dither(px_present_encode(c.rgb), vec2<u32>(p), ${dither ? '1.0' : '0.0'});
+  textureStore(${name}, p, vec4<f32>(rgb, 1.0));
 }
 `;
 
@@ -66,14 +70,15 @@ function topLevelComma(src: string, start: number, end: number): number {
 /**
  * The direct-present variant of a catalog shader, or null when it cannot be
  * built safely (no binding-2 rgba storage declaration, or a store call the
- * parser does not understand).
+ * parser does not understand). `dither` is compiled in: group 0 has no room for a
+ * present uniform, and the switch is flipped about once a session.
  */
-export function toDirectPresentVariant(wgsl: string): string | null {
+export function toDirectPresentVariant(wgsl: string, dither = true): string | null {
   const decl = BINDING2_RE.exec(wgsl);
   if (!decl) return null;
   const name = decl[2];
   if (!name) return null;
-  let out = wgsl.replace(BINDING2_RE, `$1texture_storage_2d<${DIRECT_PRESENT_FORMAT}, write>`);
+  const out = wgsl.replace(BINDING2_RE, `$1texture_storage_2d<${DIRECT_PRESENT_FORMAT}, write>`);
 
   const call = new RegExp(`\\btextureStore\\s*\\(\\s*${name}\\s*,`, 'g');
   let result = '';
@@ -86,15 +91,16 @@ export function toDirectPresentVariant(wgsl: string): string | null {
     const comma = topLevelComma(out, argsStart, close);
     if (comma < 0) return null;
     const value = out.slice(comma + 1, close).trim();
-    if (!value) return null;
-    result += `${out.slice(last, comma + 1)} px_direct_present_encode(${value})`;
+    const coord = out.slice(argsStart, comma).trim();
+    if (!value || !coord) return null;
+    // The coordinate picks the noise too, so the whole store moves into the helper: evaluated once.
+    result += `${out.slice(last, m.index)}px_direct_present_store(vec2<i32>(${coord}), ${value}`;
     last = close;
     call.lastIndex = close;
     stores++;
   }
   if (stores === 0) return null;
-  out = result + out.slice(last);
-  return `${out}\n${ENCODE_FN}`;
+  return `${result}${out.slice(last)}\n${storeFn(name, dither)}`;
 }
 
 export interface DirectPresentInputs {

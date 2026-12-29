@@ -110,6 +110,12 @@ import {
 import type { FrameSlotDispatchPlan } from './webgpu/slotDispatch';
 import { defaultSlotLayer, isPassThroughLayer, normalizeSlotLayer, type SlotLayer } from './layerState';
 import { DEFAULT_HDR_TONE_MAP, normalizeHdrToneMap, type HdrToneMapSettings } from '../services/hdrOutput';
+import {
+  DEFAULT_PRESENT_QUALITY,
+  normalizePresentQuality,
+  resolvePresentQuality,
+  type PresentQualitySettings,
+} from '../services/presentQuality';
 import type { VideoIngestStats } from './media/videoFramePump';
 import { VideoIngest } from './media/videoIngest';
 import { compileCheckWgsl } from './webgpu/compileCheck';
@@ -289,6 +295,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
   private supportsSubgroups = false;
   private supportsDeepWorkgroup = false;
   private hdrToneMap: HdrToneMapSettings = { ...DEFAULT_HDR_TONE_MAP };
+  private presentQuality: PresentQualitySettings = { ...DEFAULT_PRESENT_QUALITY };
   /** The device granted shader-f16 (#1512). */
   private shaderF16Supported = false;
   /** Direct present (#1512): user / URL switch, last frame's outcome, frames to hold the blit for a capture. */
@@ -575,6 +582,8 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     }
 
     this.rebuildComputeBindGroup();
+    // The upscale default follows the adapter, which is known from here on.
+    this.applyPresentQuality();
     this.pipeline.setupBlitPipelines(d, this.canvasFormat, this.blitReadTex, colorFormat);
     this.lastBlitReadTex = this.blitReadTex;
     this.lastBlitScaledW = this.scaledW;
@@ -868,6 +877,21 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
   setHdrToneMap(settings: HdrToneMapSettings): void {
     this.hdrToneMap = normalizeHdrToneMap(settings);
     this.pipeline.setHdrToneMap(this.device, this.hdrToneMap);
+  }
+
+  /**
+   * Dither and upscale filter of the last step of a frame (docs/COLOR_PIPELINE.md): the canvas
+   * present, its direct variant, stage outputs and offline renders all follow it.
+   */
+  setPresentQuality(settings: PresentQualitySettings): void {
+    this.presentQuality = normalizePresentQuality(settings);
+    this.applyPresentQuality();
+  }
+
+  private applyPresentQuality(): void {
+    const quality = resolvePresentQuality(this.presentQuality, this.formatCapabilities.adapterGpuType);
+    this.pipeline.setPresentQuality(this.device, quality);
+    this.outputs.setPresentQuality(quality);
   }
 
   /**
