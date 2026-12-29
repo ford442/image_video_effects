@@ -9,7 +9,7 @@
 //      → crop rectangle → program UV → generative Y flip → program texture
 //
 //  then gain, the edge-blend weight (linear light, measured in surface UV),
-//  the sRGB encode and the display trim (gamma, black level).
+//  the sRGB encode, the display trim (gamma, black level) and the dither.
 //  Calibration test patterns are drawn here, in program UV, so they warp
 //  with the pin like the picture does, and two outputs with overlapping
 //  crops draw the same line at the same spot. Never a catalog shader;
@@ -30,7 +30,7 @@ struct OutputParams {
   crop: vec4<f32>,
   // edge-blend ramp widths: left, right, top, bottom, in surface UV (0 = hard edge)
   ramps: vec4<f32>,
-  // ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), unused
+  // ramp curve, weight exponent (2.2 / projector gamma), black lift (linear), dither (0/1)
   shape: vec4<f32>,
   // calibration dot: surface u, v, show (0/1), unused
   marker: vec4<f32>,
@@ -51,25 +51,107 @@ fn vs(@builtin(vertex_index) idx: u32) -> VSOut {
   return out;
 }
 
-fn tap(p: vec2<i32>, maxP: vec2<i32>) -> vec4<f32> {
+// ── Shared with the main present: verbatim copies of src/renderer/presentWgsl.ts ──
+// (PRESENT_SAMPLE_WGSL and PRESENT_ENCODE_WGSL; presentWgsl.test.ts compares them).
+
+// 0: bilinear. Above 0: Catmull-Rom with a sharpen of that strength. A pipeline constant, not a
+// uniform, so a bilinear pipeline carries none of the filter's code or texel loads.
+override px_sharpness: f32 = 0.0;
+
+fn px_tap(p: vec2<i32>, maxP: vec2<i32>) -> vec4<f32> {
   return textureLoad(src, clamp(p, vec2<i32>(0), maxP), 0);
 }
 
-// Manual bilinear (textureLoad: rgba32float is unfilterable), same as the main blit.
-fn sampleProgram(uv: vec2<f32>) -> vec3<f32> {
+// The working texture at uv. Bilinear by hand (textureLoad, so unfilterable rgba32float works
+// too); at equal sizes uv lands on texel centres and this is exact. The sharp filter replaces
+// it where the picture is magnified: texelsPerPixel is the footprint of one output pixel, and
+// the filter fades in from 1 (no scaling, plain bilinear) to 0.75 and below.
+fn px_sample(uv: vec2<f32>, texelsPerPixel: vec2<f32>) -> vec4<f32> {
   let dim  = vec2<i32>(textureDimensions(src));
   let p    = uv * vec2<f32>(dim) - 0.5;
   let base = floor(p);
   let f    = p - base;
   let p0   = vec2<i32>(base);
   let maxP = dim - vec2<i32>(1);
-  let c = mix(
-    mix(tap(p0, maxP), tap(p0 + vec2<i32>(1, 0), maxP), f.x),
-    mix(tap(p0 + vec2<i32>(0, 1), maxP), tap(p0 + vec2<i32>(1, 1), maxP), f.x),
-    f.y,
-  );
-  return max(c.rgb, vec3<f32>(0.0));
+  let c00  = px_tap(p0, maxP);
+  let c10  = px_tap(p0 + vec2<i32>(1, 0), maxP);
+  let c01  = px_tap(p0 + vec2<i32>(0, 1), maxP);
+  let c11  = px_tap(p0 + vec2<i32>(1, 1), maxP);
+  let bilinear = mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+  if (px_sharpness <= 0.0) {
+    return bilinear;
+  }
+
+  // 0.99, not 1: a footprint measured with fwidth() is not exact at equal sizes.
+  let magnified = clamp((0.99 - min(texelsPerPixel.x, texelsPerPixel.y)) * 4.0, 0.0, 1.0);
+  if (magnified <= 0.0) {
+    return bilinear;
+  }
+
+  let n0 = px_tap(p0 + vec2<i32>(0, -1), maxP);
+  let n1 = px_tap(p0 + vec2<i32>(1, -1), maxP);
+  let w0 = px_tap(p0 + vec2<i32>(-1, 0), maxP);
+  let e0 = px_tap(p0 + vec2<i32>(2, 0), maxP);
+  let w1 = px_tap(p0 + vec2<i32>(-1, 1), maxP);
+  let e1 = px_tap(p0 + vec2<i32>(2, 1), maxP);
+  let s0 = px_tap(p0 + vec2<i32>(0, 2), maxP);
+  let s1 = px_tap(p0 + vec2<i32>(1, 2), maxP);
+
+  // Catmull-Rom weights, and the cubic B-spline (a blur) over the same taps.
+  let g  = 1.0 - f;
+  let k0 = -0.5 * f * g * g;
+  let k1 = 1.0 + f * f * (1.5 * f - 2.5);
+  let k2 = 1.0 + g * g * (1.5 * g - 2.5);
+  let k3 = -0.5 * g * f * f;
+  let b0 = g * g * g / 6.0;
+  let b1 = 2.0 / 3.0 - f * f * (1.0 - 0.5 * f);
+  let b2 = 2.0 / 3.0 - g * g * (1.0 - 0.5 * g);
+  let b3 = f * f * f / 6.0;
+  let cubic = (k0.y * (k1.x * n0 + k2.x * n1)
+    + k1.y * (k0.x * w0 + k1.x * c00 + k2.x * c10 + k3.x * e0)
+    + k2.y * (k0.x * w1 + k1.x * c01 + k2.x * c11 + k3.x * e1)
+    + k3.y * (k1.x * s0 + k2.x * s1)) / (1.0 - (k0.x + k3.x) * (k0.y + k3.y));
+  let blur = (b0.y * (b1.x * n0 + b2.x * n1)
+    + b1.y * (b0.x * w0 + b1.x * c00 + b2.x * c10 + b3.x * e0)
+    + b2.y * (b0.x * w1 + b1.x * c01 + b2.x * c11 + b3.x * e1)
+    + b3.y * (b1.x * s0 + b2.x * s1)) / (1.0 - (b0.x + b3.x) * (b0.y + b3.y));
+
+  // Contrast-adaptive amount (as AMD CAS): full in flat mid-tones, none where the
+  // neighbourhood already spans black to white (or goes past 1.0 on an HDR canvas).
+  let lo = min(min(min(c00, c10), min(c01, c11)), min(min(min(n0, n1), min(s0, s1)), min(min(w0, w1), min(e0, e1))));
+  let hi = max(max(max(c00, c10), max(c01, c11)), max(max(max(n0, n1), max(s0, s1)), max(max(w0, w1), max(e0, e1))));
+  let room   = clamp(min(lo, 1.0 - hi) / max(hi, vec4<f32>(1e-5)), vec4<f32>(0.0), vec4<f32>(1.0));
+  let detail = (cubic - blur) * sqrt(room) * px_sharpness;
+  // Never outside the taps: no halo, no negative light.
+  return mix(bilinear, clamp(cubic + detail, lo, hi), magnified);
 }
+
+// Linear → display encode (γ = 2.2 approximation of the sRGB curve).
+fn px_present_encode(c: vec3<f32>) -> vec3<f32> {
+  return pow(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+}
+
+// Interleaved gradient noise, fract(52.9829189 * fract(0.06711056 x + 0.00583715 y)).
+fn px_present_noise(p: vec2<u32>) -> f32 {
+  let inner = p.x * 288237660u + p.y * 25070368u;
+  return f32((inner >> 16u) * 3472289u) / 4294967296.0;
+}
+
+// Triangular-PDF dither of ±1 code of an 8-bit target, added after the encode. The noise
+// fades out within one code of 0 and 255, so black and white stay clean and nothing clips.
+fn px_present_dither(encoded: vec3<f32>, pixel: vec2<u32>, amount: f32) -> vec3<f32> {
+  let noise = vec3<f32>(
+    px_present_noise(pixel),
+    px_present_noise(pixel + vec2<u32>(47u, 17u)),
+    px_present_noise(pixel + vec2<u32>(94u, 34u)),
+  ) * 2.0 - 1.0;
+  let tri  = sign(noise) * (1.0 - sqrt(max(1.0 - abs(noise), vec3<f32>(0.0))));
+  let code = encoded * 255.0;
+  let room = clamp(min(code, 255.0 - code), vec3<f32>(0.0), vec3<f32>(1.0));
+  return encoded + tri * room * (amount / 255.0);
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
 
 // 1 on a line of the lattice uv * n, ~1.5 output pixels wide (fw = fwidth(uv)).
 fn lattice(uv: vec2<f32>, fw: vec2<f32>, n: f32, widthPx: f32) -> f32 {
@@ -200,8 +282,9 @@ fn cornersPattern(s: vec2<f32>, fw: vec2<f32>) -> vec3<f32> {
   return vec3<f32>(0.02);
 }
 
-// What the surface shows at surface UV `s` (fw = fwidth(s)), as the encoded output colour.
-fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
+// What the surface shows at surface UV `s` (fw = fwidth(s)) in output pixel `pixel`, as the
+// encoded output colour.
+fn shade(s: vec2<f32>, fw: vec2<f32>, pixel: vec2<u32>) -> vec4<f32> {
   // Surface UV → program UV: the crop rectangle. Identity for the default crop.
   let uv  = op.crop.xy + s * op.crop.zw;
   let fwp = fw * op.crop.zw;
@@ -210,7 +293,7 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
   var lin: vec3<f32>;
   if (pattern == 0) {
     let suv = select(uv, vec2<f32>(uv.x, 1.0 - uv.y), op.colour.w > 0.5);
-    lin = sampleProgram(suv);
+    lin = max(px_sample(suv, fwp * vec2<f32>(textureDimensions(src))).rgb, vec3<f32>(0.0));
   } else if (pattern == 4) {
     lin = vec3<f32>(1.0);
   } else if (pattern == 3) {
@@ -246,9 +329,13 @@ fn shade(s: vec2<f32>, fw: vec2<f32>) -> vec4<f32> {
   if (pattern != 5 && pattern != 8) {
     light = blended(light, s);
   }
-  var rgb = pow(light, vec3<f32>(1.0 / 2.2));
+  var rgb = px_present_encode(light);
   rgb = pow(rgb, vec3<f32>(gamma));
   rgb = black + rgb * (1.0 - black);
+  if (pattern == 0) {
+    // Last, on the value the 8-bit canvas rounds. Test patterns stay exact.
+    rgb = px_present_dither(rgb, pixel, op.shape.w);
+  }
 
   if (op.misc.y > 0.5) {
     // Outline: within ~2 output pixels of the surface's edge.
@@ -282,7 +369,7 @@ fn fs(in: VSOut) -> @location(0) vec4<f32> {
   if (!inside) {
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
   }
-  return shade(s, fw);
+  return shade(s, fw, vec2<u32>(in.pos.xy));
 }
 
 // ── Warped mesh ──────────────────────────────────────────────────────────────
@@ -305,5 +392,5 @@ fn vs_mesh(@location(0) h: vec3<f32>, @location(1) s: vec2<f32>) -> MeshOut {
 @fragment
 fn fs_mesh(in: MeshOut) -> @location(0) vec4<f32> {
   let fw = fwidth(in.s);
-  return shade(clamp(in.s, vec2<f32>(0.0), vec2<f32>(1.0)), fw);
+  return shade(clamp(in.s, vec2<f32>(0.0), vec2<f32>(1.0)), fw, vec2<u32>(in.pos.xy));
 }

@@ -89,6 +89,7 @@ function fakeRenderer() {
     setAdaptiveQuality: record('setAdaptiveQuality'),
     setSourceAutoExposure: record('setSourceAutoExposure'),
     setHdrToneMap: record('setHdrToneMap'),
+    setPresentQuality: record('setPresentQuality'),
     setShaderF16Enabled: record('setShaderF16Enabled'),
     setDirectPresentEnabled: record('setDirectPresentEnabled'),
     getDirectPresentStatus: () => ({ available: false, enabled: true, active: false, reason: 'storage-unavailable' as const }),

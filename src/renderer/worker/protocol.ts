@@ -29,6 +29,7 @@ import type { CanvasConfigureOptIns } from '../webgpu/device';
 import type { SlotMode } from '../webgpu/webgpuConstants';
 import type { SlotLayer } from '../layerState';
 import type { HdrToneMapSettings } from '../../services/hdrOutput';
+import type { PresentQualitySettings } from '../../services/presentQuality';
 import type { AudioOutDiagnostics, DirectPresentStatus, ShaderPrecisionInfo } from '../WebGPURenderer';
 import type { AudioChannelEnd } from '../audioChannel/channel';
 import type { CanvasColorState, DisplayP3Result, WebGpuProbeSerializable } from '../webgpuBootProbe';
@@ -105,6 +106,8 @@ export type RenderCommand =
   | { type: 'setSourceAutoExposure'; enabled: boolean }
   /** HDR canvas tonemap: paper white / peak nits (#1512). */
   | { type: 'setHdrToneMap'; settings: HdrToneMapSettings }
+  /** Dither and upscale filter of the present pass (Render quality). */
+  | { type: 'setPresentQuality'; settings: PresentQualitySettings }
   /** The `// @requires f16` half-variant path on / off (#1512). */
   | { type: 'setShaderF16Enabled'; enabled: boolean }
   /** Direct-to-swapchain present on / off (the page's `?no_direct_present`, #1512). */
@@ -340,6 +343,7 @@ export const RENDER_COMMAND_TYPES = [
   'setAdaptiveQuality',
   'setSourceAutoExposure',
   'setHdrToneMap',
+  'setPresentQuality',
   'setShaderF16Enabled',
   'setDirectPresentEnabled',
   'applyTestRenderState',

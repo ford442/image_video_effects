@@ -24,7 +24,15 @@ import {
   SCALE_COPY_WGSL,
   VIDEO_COPY_WGSL,
 } from '../ShaderTemplates';
-import { DEFAULT_HDR_TONE_MAP, hdrToneMapUniform, type HdrToneMapSettings } from '../../services/hdrOutput';
+import { DEFAULT_HDR_TONE_MAP, type HdrToneMapSettings } from '../../services/hdrOutput';
+import {
+  DEFAULT_PRESENT_QUALITY,
+  presentConstants,
+  presentParamsUniform,
+  resolvePresentQuality,
+  upscaleSharpness,
+  type PresentQuality,
+} from '../../services/presentQuality';
 import { fetchShaderWgsl } from '../../utils/fetchShaderWgsl';
 import { chooseF16Variant, type F16Choice } from '../wgslF16';
 import { rewriteWgslStorageFormats } from '../wgslFormatRewrite';
@@ -60,7 +68,7 @@ export function isHdrPresentFormat(format: GPUTextureFormat): boolean {
   return format === 'rgba16float';
 }
 
-/** Size of the present params uniform (vec4<f32>, ShaderTemplates HDR blit binding 1). */
+/** Size of the blit layout's binding 1: the present params (vec4<f32>), or the scale pass's target size. */
 export const PRESENT_PARAMS_BYTES = 16;
 
 export interface WebGPUBlitResources {
@@ -101,6 +109,8 @@ export class WebGPUShaderManager {
   private directPending = new Set<string>();
   /** Bumped on clear(): an in-flight direct compile from before is dropped. */
   private directGeneration = 0;
+  /** The direct variants dither like the blit does (compiled in). */
+  private directDither = true;
   private colorFormat: InternalColorFormat = 'rgba32float';
   /** `audio_main` pipelines of sound shaders (#1947), cached and evicted along with the visual ones. */
   readonly audio = new AudioOutPipelines();
@@ -216,11 +226,22 @@ export class WebGPUShaderManager {
     this.simRingShaders.clear();
     this.precisions.clear();
     this.sources.clear();
+    this.clearDirect();
+    this.simHashShaders.clear();
+    this.audio.clear();
+  }
+
+  private clearDirect(): void {
     this.directPipelines.clear();
     this.directPending.clear();
     this.directGeneration++;
-    this.simHashShaders.clear();
-    this.audio.clear();
+  }
+
+  /** Dither on / off for direct present: the variants compile again, frames use the blit meanwhile. */
+  setDirectDither(enabled: boolean): void {
+    if (this.directDither === enabled) return;
+    this.directDither = enabled;
+    this.clearDirect();
   }
 
   /**
@@ -259,7 +280,7 @@ export class WebGPUShaderManager {
     id: string,
     source: string,
   ): Promise<GPUComputePipeline | null> {
-    const variant = toDirectPresentVariant(source);
+    const variant = toDirectPresentVariant(source, this.directDither);
     if (!variant) return null;
     try {
       const code = rewriteWgslStorageFormats(variant, this.colorFormat);
@@ -540,9 +561,51 @@ export function createComputeBindGroupForPass(
 }
 
 /**
+ * The two present pipelines (image and generative orientation) for a canvas format. `sharpness`
+ * is compiled in (presentWgsl.ts px_sharpness), so a change of filter builds them again.
+ */
+function createPresentPipelines(
+  device: GPUDevice,
+  canvasFormat: GPUTextureFormat,
+  blitBindGroupLayout: GPUBindGroupLayout,
+  sharpness: number,
+): Pick<WebGPUBlitResources, 'blitPipeline' | 'generativeBlitPipeline'> {
+  const hdr = isHdrPresentFormat(canvasFormat);
+  const module = device.createShaderModule({ label: hdr ? 'hdrBlitShader' : 'blitShader', code: hdr ? HDR_BLIT_WGSL : BLIT_WGSL });
+  const generativeModule = device.createShaderModule({
+    label: hdr ? 'hdrGenerativeBlitShader' : 'generativeBlitShader',
+    code: hdr ? HDR_GENERATIVE_BLIT_WGSL : GENERATIVE_BLIT_WGSL,
+  });
+  const constants = presentConstants(sharpness);
+
+  const blitPipeline = device.createRenderPipeline({
+    label: 'blitPipeline',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [blitBindGroupLayout] }),
+    vertex: { module, entryPoint: 'vs' },
+    fragment: { module, entryPoint: 'fs', constants, targets: [{ format: canvasFormat }] },
+    primitive: { topology: 'triangle-list' },
+  });
+
+  const generativeBlitPipeline = device.createRenderPipeline({
+    label: 'generativeBlitPipeline',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [blitBindGroupLayout] }),
+    vertex: { module: generativeModule, entryPoint: 'vs' },
+    fragment: {
+      module: generativeModule,
+      entryPoint: 'fs',
+      constants,
+      targets: [{ format: canvasFormat }],
+    },
+    primitive: { topology: 'triangle-list' },
+  });
+  return { blitPipeline, generativeBlitPipeline };
+}
+
+/**
  * Present + input-scale pipelines. On an rgba16float canvas (HDR, #1512) the
  * present shaders are the HDR variants; the layout is the same on every format:
- * binding 0 the texture, binding 1 the present params uniform (unused on SDR).
+ * binding 0 the texture, binding 1 a 16-byte uniform: the present params, or the target size
+ * for the input-scale pass (present.ts binds its own buffer there).
  */
 export function createBlitPipeline(
   device: GPUDevice,
@@ -550,6 +613,7 @@ export function createBlitPipeline(
   blitReadTex: GPUTexture,
   internalColorFormat: InternalColorFormat = 'rgba32float',
   presentParams: GPUBuffer | null = null,
+  sharpness = 0,
 ): WebGPUBlitResources {
   const blitBindGroupLayout = device.createBindGroupLayout({
     label: 'blitBGL',
@@ -567,32 +631,7 @@ export function createBlitPipeline(
     ],
   });
 
-  const hdr = isHdrPresentFormat(canvasFormat);
-  const module = device.createShaderModule({ label: hdr ? 'hdrBlitShader' : 'blitShader', code: hdr ? HDR_BLIT_WGSL : BLIT_WGSL });
-  const generativeModule = device.createShaderModule({
-    label: hdr ? 'hdrGenerativeBlitShader' : 'generativeBlitShader',
-    code: hdr ? HDR_GENERATIVE_BLIT_WGSL : GENERATIVE_BLIT_WGSL,
-  });
-
-  const blitPipeline = device.createRenderPipeline({
-    label: 'blitPipeline',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [blitBindGroupLayout] }),
-    vertex: { module, entryPoint: 'vs' },
-    fragment: { module, entryPoint: 'fs', targets: [{ format: canvasFormat }] },
-    primitive: { topology: 'triangle-list' },
-  });
-
-  const generativeBlitPipeline = device.createRenderPipeline({
-    label: 'generativeBlitPipeline',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [blitBindGroupLayout] }),
-    vertex: { module: generativeModule, entryPoint: 'vs' },
-    fragment: {
-      module: generativeModule,
-      entryPoint: 'fs',
-      targets: [{ format: canvasFormat }],
-    },
-    primitive: { topology: 'triangle-list' },
-  });
+  const { blitPipeline, generativeBlitPipeline } = createPresentPipelines(device, canvasFormat, blitBindGroupLayout, sharpness);
 
   const params = presentParams ?? createPresentParamsBuffer(device);
   const blitBindGroup = createBlitBindGroup(device, blitBindGroupLayout, blitReadTex, params);
@@ -654,13 +693,17 @@ export function createBlitPipeline(
   };
 }
 
-export function createPresentParamsBuffer(device: GPUDevice, settings: HdrToneMapSettings = DEFAULT_HDR_TONE_MAP): GPUBuffer {
+export function createPresentParamsBuffer(
+  device: GPUDevice,
+  hdr: HdrToneMapSettings = DEFAULT_HDR_TONE_MAP,
+  quality: PresentQuality = resolvePresentQuality(DEFAULT_PRESENT_QUALITY, undefined),
+): GPUBuffer {
   const buffer = device.createBuffer({
     label: 'presentParams',
     size: PRESENT_PARAMS_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(buffer, 0, hdrToneMapUniform(settings));
+  device.queue.writeBuffer(buffer, 0, presentParamsUniform(quality, hdr));
   return buffer;
 }
 
@@ -693,10 +736,11 @@ export class WebGPUPipelineModule {
   videoCopyBindGroupLayout: GPUBindGroupLayout | null = null;
   supportsExternalTexture = false;
   colorFormat: InternalColorFormat = 'rgba32float';
-  /** Present params uniform (HDR tonemap); bound on every format, read only by the HDR blit. */
+  /** Present params uniform (HDR tonemap, dither): presentParamsUniform. */
   presentParamsBuf: GPUBuffer | null = null;
   private presentParamsDevice: GPUDevice | null = null;
   private hdrToneMap: HdrToneMapSettings = { ...DEFAULT_HDR_TONE_MAP };
+  private presentQuality: PresentQuality = resolvePresentQuality(DEFAULT_PRESENT_QUALITY, undefined);
   private hasF32Filterable = false;
   private canvasFormat: GPUTextureFormat = 'bgra8unorm';
   private blitReadTex!: GPUTexture;
@@ -804,10 +848,12 @@ export class WebGPUPipelineModule {
     this.blitReadTex = blitReadTex;
     this.colorFormat = colorFormat;
     if (!this.presentParamsBuf || this.presentParamsDevice !== device) {
-      this.presentParamsBuf = createPresentParamsBuffer(device, this.hdrToneMap);
+      this.presentParamsBuf = createPresentParamsBuffer(device, this.hdrToneMap, this.presentQuality);
       this.presentParamsDevice = device;
     }
-    const blit = createBlitPipeline(device, canvasFormat, blitReadTex, colorFormat, this.presentParamsBuf);
+    const blit = createBlitPipeline(
+      device, canvasFormat, blitReadTex, colorFormat, this.presentParamsBuf, this.presentSharpness,
+    );
     this.blitPipeline = blit.blitPipeline;
     this.generativeBlitPipeline = blit.generativeBlitPipeline;
     this.scaleCopyPipeline = blit.scaleCopyPipeline;
@@ -861,8 +907,29 @@ export class WebGPUPipelineModule {
   /** Paper white / peak for the HDR present; takes effect at the next present. */
   setHdrToneMap(device: GPUDevice | null, settings: HdrToneMapSettings): void {
     this.hdrToneMap = { ...settings };
+    this.writePresentParams(device);
+  }
+
+  /** The upscale filter compiled into the present pipelines (0 = bilinear). */
+  get presentSharpness(): number {
+    return upscaleSharpness(this.presentQuality);
+  }
+
+  /** Dither and upscale filter of the present; takes effect at the next present. */
+  setPresentQuality(device: GPUDevice | null, quality: PresentQuality): void {
+    const built = this.presentSharpness;
+    this.presentQuality = { ...quality };
+    this.shaderManager.setDirectDither(quality.dither);
+    this.writePresentParams(device);
+    // Pipelines of another device (or none yet) are built with this setting by setupBlitPipelines.
+    if (device && this.blitPipeline && this.presentParamsDevice === device && this.presentSharpness !== built) {
+      Object.assign(this, createPresentPipelines(device, this.canvasFormat, this.blitBindGroupLayout, this.presentSharpness));
+    }
+  }
+
+  private writePresentParams(device: GPUDevice | null): void {
     if (device && this.presentParamsBuf && this.presentParamsDevice === device) {
-      device.queue.writeBuffer(this.presentParamsBuf, 0, hdrToneMapUniform(settings));
+      device.queue.writeBuffer(this.presentParamsBuf, 0, presentParamsUniform(this.presentQuality, this.hdrToneMap));
     }
   }
 

@@ -26,6 +26,14 @@ import {
   type OutputConfig,
 } from '../../output/outputConfig';
 import { isFlatMesh, MESH_VERTEX_FLOATS, tessellate } from '../../output/meshWarp';
+import {
+  DEFAULT_PRESENT_QUALITY,
+  ditherAmount,
+  presentConstants,
+  resolvePresentQuality,
+  upscaleSharpness,
+  type PresentQuality,
+} from '../../services/presentQuality';
 
 /** What a stage hands the renderer: a canvas whose control it no longer has. */
 export interface OutputCanvas {
@@ -104,6 +112,8 @@ const clampDim = (v: number) => Math.max(1, Math.min(MAX_OUTPUT_DIM, Math.round(
 export class OutputPresenter {
   private readonly outputs = new Map<string, OutputEntry>();
   private device: GPUDevice | null = null;
+  /** Dither and upscale filter, shared with the main present. */
+  private quality = resolvePresentQuality(DEFAULT_PRESENT_QUALITY, undefined);
   private layout: GPUBindGroupLayout | null = null;
   private module: GPUShaderModule | null = null;
   private readonly pipelines = new Map<GPUTextureFormat, GPURenderPipeline>();
@@ -196,6 +206,17 @@ export class OutputPresenter {
     entry.dirty = true;
   }
 
+  /** Dither / upscale of every output, attached now or later; the next frame uses it. */
+  setPresentQuality(quality: PresentQuality): void {
+    // The filter is compiled into the pipelines, the dither is in each output's uniform.
+    if (quality.upscale !== this.quality.upscale) {
+      this.pipelines.clear();
+      this.meshPipelines.clear();
+    }
+    this.quality = { ...quality };
+    for (const entry of this.outputs.values()) entry.dirty = true;
+  }
+
   setSize(id: string, width: number, height: number): void {
     const entry = this.outputs.get(id);
     if (!entry) return;
@@ -230,6 +251,7 @@ export class OutputPresenter {
           generative,
           width: entry.canvas.width,
           height: entry.canvas.height,
+          dither: ditherAmount(this.quality),
         }, entry.uniformData);
         entry.singular = !outputInverse(entry.config).valid;
         device.queue.writeBuffer(entry.uniform, 0, entry.uniformData);
@@ -304,7 +326,7 @@ export class OutputPresenter {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
       // The pass reads the output's own size for pattern line widths: draw it at the capture size.
-      device.queue.writeBuffer(uniform, 0, packOutputUniform(entry.config, { generative, width, height }));
+      device.queue.writeBuffer(uniform, 0, packOutputUniform(entry.config, { generative, width, height, dither: ditherAmount(this.quality) }));
       const bindGroup = device.createBindGroup({
         label: `outputCaptureBG:${id}`,
         layout: this.layout,
@@ -451,7 +473,12 @@ export class OutputPresenter {
           }],
         }
         : { module: this.module, entryPoint: 'vs' },
-      fragment: { module: this.module, entryPoint: warped ? 'fs_mesh' : 'fs', targets: [{ format }] },
+      fragment: {
+        module: this.module,
+        entryPoint: warped ? 'fs_mesh' : 'fs',
+        constants: presentConstants(upscaleSharpness(this.quality)),
+        targets: [{ format }],
+      },
       primitive: { topology: 'triangle-list' },
     });
     cache.set(format, pipeline);

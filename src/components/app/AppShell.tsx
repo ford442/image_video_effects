@@ -14,6 +14,7 @@ import { RenderQualityMode } from '../../config/performancePolicy';
 import { isPublicPixelocityHost } from '../../utils/publicHost';
 import type { UseSlotCompositingReturn } from '../../hooks/useSlotCompositing';
 import type { UseHdrToneMapReturn } from '../../hooks/useHdrToneMap';
+import type { UsePresentQualityReturn } from '../../hooks/usePresentQuality';
 import type { UseCanvasColorReturn } from '../../hooks/useCanvasColor';
 import type { UseShaderSoundReturn } from '../../hooks/useShaderSound';
 import type { AudioSourcesControl } from '../../hooks/useAudioSources';
@@ -34,6 +35,7 @@ export interface AppShellProps {
     compositing?: UseSlotCompositingReturn;
     /** HDR canvas tonemap (paper white / peak). */
     hdrToneMap?: UseHdrToneMapReturn;
+    presentQuality?: UsePresentQualityReturn;
     canvasColor?: UseCanvasColorReturn;
     shaderSound?: UseShaderSoundReturn;
     audioSources?: AudioSourcesControl;
@@ -188,6 +190,7 @@ export function AppShell(props: AppShellProps) {
     const {
         compositing,
         hdrToneMap,
+        presentQuality,
         canvasColor,
         shaderSound,
         audioSources,
@@ -490,6 +493,7 @@ export function AppShell(props: AppShellProps) {
                         onImportStatus={onImportStatus}
                         compositing={compositing}
                         hdrToneMap={hdrToneMap}
+                        presentQuality={presentQuality}
                         canvasColor={canvasColor}
                         shaderSound={shaderSound}
                         audioSources={audioSources}

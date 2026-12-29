@@ -150,6 +150,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
     onImportStatus,
     compositing,
     hdrToneMap,
+    presentQuality,
     canvasColor,
     shaderSound,
     audioSources,
@@ -497,7 +498,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
         },
         {
             id: 'render-quality', group: 'output', title: 'Render Quality',
-            keywords: 'render quality resolution fps performance hdr exposure adaptive',
+            keywords: 'render quality resolution fps performance hdr exposure adaptive dither banding upscale sharp',
             node: (onRenderQualityChange && performanceHud) ? (
                 <RenderQualityPanel
                     qualityMode={renderQualityMode}
@@ -514,6 +515,9 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     hdrActive={canvasColor?.hdrActive}
                     hdrToneMap={hdrToneMap?.settings}
                     onHdrToneMapChange={hdrToneMap?.setSettings}
+                    presentQuality={presentQuality?.quality}
+                    onPresentQualityChange={presentQuality?.setQuality}
+                    presentQualityDisabled={activeRendererType !== 'webgpu'}
                     maxActiveSlots={maxActiveSlots}
                     internalResolution={performanceHud.internalWidth}
                     scale={performanceHud.scale}

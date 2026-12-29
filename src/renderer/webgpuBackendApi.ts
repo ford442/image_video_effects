@@ -76,6 +76,7 @@ export type WebGPUBackendApi = Pick<
   | 'captureChoresThumbnailPng'
   | 'setSourceAutoExposure'
   | 'setHdrToneMap'
+  | 'setPresentQuality'
   | 'setShaderF16Enabled'
   | 'getShaderPrecisionInfo'
   | 'setDirectPresentEnabled'

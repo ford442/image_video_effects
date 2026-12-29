@@ -43,6 +43,7 @@ import { RenderMode, ShaderEntry, ShaderCategory, InputSource, SlotParams } from
 import { touch as touchAudioParam } from './services/audioParamHold';
 import { LAYER_OPACITY_PARAM, useSlotCompositing } from './hooks/useSlotCompositing';
 import { useHdrToneMap } from './hooks/useHdrToneMap';
+import { usePresentQuality } from './hooks/usePresentQuality';
 import { useCanvasColor } from './hooks/useCanvasColor';
 import { useShaderSound } from './hooks/useShaderSound';
 import './styles/index.css';
@@ -193,6 +194,7 @@ function MainApp() {
         attachShaderSound();
     }, [onInitCanvas, attachShaderSound]);
     const hdr = useHdrToneMap(rendererRef, rendererReady);
+    const presentQuality = usePresentQuality(rendererRef, rendererReady);
 
     const {
                 isModelLoaded,
@@ -737,6 +739,7 @@ function MainApp() {
             <AppShell
                 compositing={compositing}
                 hdrToneMap={hdr}
+                presentQuality={presentQuality}
                 canvasColor={canvasColor}
                 shaderSound={shaderSound}
                 audioSources={audioSources}

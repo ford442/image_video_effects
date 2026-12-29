@@ -69,6 +69,7 @@ export type HostedRenderer = Pick<
   | 'setAdaptiveQuality'
   | 'setSourceAutoExposure'
   | 'setHdrToneMap'
+  | 'setPresentQuality'
   | 'setShaderF16Enabled'
   | 'getShaderPrecisionInfo'
   | 'setDirectPresentEnabled'
@@ -308,6 +309,7 @@ export function createRenderWorkerHost(deps: RenderWorkerHostDeps): RenderWorker
     setAdaptiveQuality: ({ enabled, targetFps }) => withRenderer((r) => r.setAdaptiveQuality(enabled, targetFps)),
     setSourceAutoExposure: ({ enabled }) => withRenderer((r) => r.setSourceAutoExposure(enabled)),
     setHdrToneMap: ({ settings }) => withRenderer((r) => r.setHdrToneMap(settings)),
+    setPresentQuality: ({ settings }) => withRenderer((r) => r.setPresentQuality(settings)),
     setShaderF16Enabled: ({ enabled }) => withRenderer((r) => r.setShaderF16Enabled(enabled)),
     setDirectPresentEnabled: ({ enabled }) => withRenderer((r) => r.setDirectPresentEnabled(enabled)),
     applyTestRenderState: ({ state }) => withRenderer((r) => r.applyTestRenderState(state)),

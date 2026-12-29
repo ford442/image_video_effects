@@ -100,6 +100,15 @@ describe('packOutputUniform', () => {
     expect([...u.slice(32, 36)]).toEqual([0, 0, 0, 0]); // no marker
   });
 
+  it('packs the dither switch into a spare lane; absent means off', () => {
+    const size = { generative: false, width: 64, height: 64 };
+    const plain = packOutputUniform(defaultOutputConfig(), size);
+    const u = packOutputUniform(defaultOutputConfig(), { ...size, dither: 1 });
+    expect([plain[31], u[31]]).toEqual([0, 1]);
+    const changed = [...u.keys()].filter((i) => u[i] !== plain[i]);
+    expect(changed).toEqual([31]);
+  });
+
   it('packs the inverse pin: an output corner maps to its program corner', () => {
     const cfg = { ...defaultOutputConfig(), corners: [[0.2, 0.1], [0.9, 0.2], [0.8, 0.9], [0.1, 0.8]] as const };
     const u = packOutputUniform(cfg as never, { generative: false, width: 100, height: 100 });

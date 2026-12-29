@@ -2,6 +2,8 @@ import { readdirSync } from 'fs';
 import { DIRECT_PRESENT_FORMAT, directPresentBlocker, makeDirectPresentFrame, toDirectPresentVariant, type DirectPresentInputs } from './directPresent';
 import type { FrameSlotDispatchPlan, SlotDispatchPlan } from './slotDispatch';
 import type { ComputeOp } from './framePlan';
+import { PRESENT_ENCODE_WGSL } from '../presentWgsl';
+import { BLIT_WGSL } from '../ShaderTemplates';
 import { readExpandedShader, SHADER_DIR } from '../../test-utils/shaderSource';
 import { loadRealNaga } from '../../test-utils/nagaWasmNode';
 
@@ -53,16 +55,35 @@ function inputs(overrides: Partial<DirectPresentInputs> = {}, plan: Partial<Fram
 }
 
 describe('direct-to-swapchain present (#1512)', () => {
-  it('retypes binding 2 and encodes every stored value', () => {
+  it('retypes binding 2 and sends every store through the encode helper', () => {
     const variant = toDirectPresentVariant(SHADER);
     expect(variant).not.toBeNull();
     expect(variant).toContain(`var writeTexture: texture_storage_2d<${DIRECT_PRESENT_FORMAT}, write>`);
     expect(variant).not.toContain('rgba32float');
-    expect(variant).toContain('textureStore(writeTexture, vec2<i32>(gid.xy), px_direct_present_encode(c))');
+    expect(variant).toContain('px_direct_present_store(vec2<i32>(vec2<i32>(gid.xy)), c);');
     expect(variant).toContain(
-      'px_direct_present_encode(vec4<f32>(select(0.0, 1.0, gid.x < 2u), c.gb, 1.0))',
+      'px_direct_present_store(vec2<i32>(vec2<i32>(i32(gid.x), i32(gid.y))), vec4<f32>(select(0.0, 1.0, gid.x < 2u), c.gb, 1.0));',
     );
-    expect(variant?.match(/px_direct_present_encode\(/g)).toHaveLength(3); // 2 calls + the definition
+    expect(variant?.match(/px_direct_present_store\(/g)).toHaveLength(3); // 2 calls + the definition
+    // The only store left is the helper's own.
+    expect(variant?.match(/textureStore\(/g)).toHaveLength(1);
+  });
+
+  it('encodes and dithers with the very code of the blit', () => {
+    const variant = toDirectPresentVariant(SHADER);
+    const call = 'px_present_dither(px_present_encode(c.rgb), ';
+    for (const wgsl of [variant, BLIT_WGSL]) {
+      expect(wgsl).toContain(PRESENT_ENCODE_WGSL);
+      expect(wgsl).toContain(call);
+    }
+    // Same pixel, same noise: the blit asks with its fragment position, the variant with the store's.
+    expect(BLIT_WGSL).toContain(`${call}vec2u(in.pos.xy), presentParams.z)`);
+    expect(variant).toContain(`${call}vec2<u32>(p), 1.0)`);
+  });
+
+  it('compiles the dither switch in', () => {
+    expect(toDirectPresentVariant(SHADER, true)).toContain('vec2<u32>(p), 1.0)');
+    expect(toDirectPresentVariant(SHADER, false)).toContain('vec2<u32>(p), 0.0)');
   });
 
   it('refuses shaders it cannot rewrite', () => {

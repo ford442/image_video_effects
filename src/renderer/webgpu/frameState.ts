@@ -52,8 +52,10 @@ export interface WebGPUFrameState {
   computeBindGroup: GPUBindGroup;
   blitBindGroup: GPUBindGroup;
   blitBindGroupLayout: GPUBindGroupLayout;
-  /** Present params uniform (blit binding 1; the HDR tonemap); null before setup. */
+  /** Present params uniform (blit binding 1; HDR tonemap, dither); null before setup. */
   presentParamsBuf: GPUBuffer | null;
+  /** Upscale filter compiled into the present pipelines (services/presentQuality.ts; 0 = bilinear). */
+  presentSharpness: number;
   blitPipeline: GPURenderPipeline;
   generativeBlitPipeline: GPURenderPipeline;
   scaleCopyPipeline: GPURenderPipeline;
@@ -167,6 +169,7 @@ export interface WebGPUFrameHost {
   blitBindGroup: GPUBindGroup;
   blitBindGroupLayout: GPUBindGroupLayout;
   presentParamsBuf: GPUBuffer | null;
+  presentSharpness: number;
   blitPipeline: GPURenderPipeline;
   generativeBlitPipeline: GPURenderPipeline;
   scaleCopyPipeline: GPURenderPipeline;
@@ -356,6 +359,7 @@ export function createRendererFrameHost(d: FrameContext): WebGPUFrameHost {
     set blitBindGroup(v) { d.pipeline.blitBindGroup = v; },
     get blitBindGroupLayout() { return d.pipeline.blitBindGroupLayout; },
     get presentParamsBuf() { return d.pipeline.presentParamsBuf; },
+    get presentSharpness() { return d.pipeline.presentSharpness; },
     get blitPipeline() { return d.pipeline.blitPipeline; },
     get generativeBlitPipeline() { return d.pipeline.generativeBlitPipeline; },
     get scaleCopyPipeline() { return d.pipeline.scaleCopyPipeline; },
@@ -463,6 +467,7 @@ export function createFrameState(host: WebGPUFrameHost): WebGPUFrameState {
     set blitBindGroup(v) { h.blitBindGroup = v; },
     get blitBindGroupLayout() { return h.blitBindGroupLayout; },
     get presentParamsBuf() { return h.presentParamsBuf; },
+    get presentSharpness() { return h.presentSharpness; },
     get blitPipeline() { return h.blitPipeline; },
     get generativeBlitPipeline() { return h.generativeBlitPipeline; },
     get scaleCopyPipeline() { return h.scaleCopyPipeline; },
