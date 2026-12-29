@@ -16,6 +16,8 @@ import { execFileSync } from 'node:child_process';
 export const BOT_OWNED_FILES = [
   'public/shader-id-aliases.json',
   'src/utils/shader-id-aliases.json',
+  // Number-key coordinate map (scripts/generate_shader_coordinates.mjs).
+  'public/shader_coordinates.json',
   'reports/thumbnail_coverage.md',
   // CLIP embeddings of every shader's name and description (build-shader-search-index.mjs).
   'public/shader-search-index.json',
@@ -38,6 +40,16 @@ const COUNT_SECTION = /(<!-- catalog-counts:([\w-]+):begin -->)([\s\S]*?)(<!-- c
 export function isBotOwned(file) {
   const p = file.split('\\').join('/');
   return BOT_OWNED_FILES.includes(p) || BOT_OWNED_DIRS.some((d) => p.startsWith(d));
+}
+
+/**
+ * False only for a listed file that `ref`'s copy of this list does not name yet: the PR that
+ * makes a file bot-owned has to commit its first version.
+ */
+export function wasBotOwnedAt(ref, file, opts) {
+  if (!BOT_OWNED_FILES.includes(file)) return true;
+  const list = showAt(ref, 'scripts/lib/botOwnedFiles.mjs', opts);
+  return list === null || list.includes(`'${file}'`);
 }
 
 /** Map of section name → body for every catalog-counts section in a README. */

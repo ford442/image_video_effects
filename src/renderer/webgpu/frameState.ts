@@ -379,12 +379,12 @@ export function createRendererFrameHost(d: FrameContext): WebGPUFrameHost {
     getSamplerSet: () => d.resources.getSamplerSet(),
     createBindGroupForPass: (read, write) =>
       d.pipeline.createBindGroupForPass(
-        d.device!, read, write,
+        requireDevice(d.device), read, write,
         d.resources.getTextureSet(), d.resources.getBufferSet(), d.resources.getSamplerSet(),
       ),
     createBindGroupForRoles: (roles) =>
       d.pipeline.createBindGroupForRoles(
-        d.device!, roles,
+        requireDevice(d.device), roles,
         d.resources.getTextureSet(), d.resources.getBufferSet(), d.resources.getSamplerSet(),
       ),
     get maxPassesPerFrame() { return d.maxPassesPerFrame; },
@@ -528,4 +528,9 @@ export function createFrameState(host: WebGPUFrameHost): WebGPUFrameState {
     afterFrameSubmit: () => h.afterFrameSubmit?.(),
     beforeFrame: () => h.beforeFrame?.(),
   };
+}
+
+function requireDevice(device: GPUDevice | null | undefined): GPUDevice {
+  if (!device) throw new Error('createBindGroup called without a GPU device');
+  return device;
 }

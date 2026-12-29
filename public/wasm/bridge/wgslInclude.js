@@ -80,7 +80,7 @@ async function expandWgslIncludes(source, resolve, entry = "<entry>") {
         out.push(line);
         continue;
       }
-      const name = match[1];
+      const name = match[1] ?? "";
       const lineNo = i + 1;
       validateName(name, file);
       if (stack.includes(name) || name === file) {

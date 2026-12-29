@@ -182,18 +182,21 @@ export async function performBackendSwitch(input: BackendSwitchInput): Promise<B
     };
   }
 
-  const mustReleaseFirst =
+  const exclusivePrevious =
     usesExclusiveWebGpu(targetType) &&
     previousRenderer != null &&
     previousType != null &&
-    usesExclusiveWebGpu(previousType);
+    usesExclusiveWebGpu(previousType)
+      ? previousRenderer
+      : null;
+  const mustReleaseFirst = exclusivePrevious !== null;
 
-  if (mustReleaseFirst) {
+  if (exclusivePrevious) {
     console.log(
       `[RendererManager] Releasing ${previousType} before switching to ${targetType} ` +
         '(exclusive WebGPU adapter/device ownership)',
     );
-    await releaseRendererGpu(previousRenderer!);
+    await releaseRendererGpu(exclusivePrevious);
   }
 
   let renderer: Renderer | null = null;

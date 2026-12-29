@@ -75,7 +75,7 @@ export const MEDIA_BASE_URL = (
 // (its /api/songs?type=video can include other videos on the VPS).
 // Set VITE_USE_STORAGE_API_MEDIA=true to merge the API listings back in as the primary source.
 export const USE_STORAGE_API_MEDIA = import.meta.env.VITE_USE_STORAGE_API_MEDIA === 'true';
-export const IMAGE_SUGGESTIONS_URL = '/image_suggestions.md';
+export const IMAGE_SUGGESTIONS_URL = './image_themes.json';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Fallback Content

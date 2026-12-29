@@ -117,15 +117,17 @@ export const ShaderMegaMenu: React.FC<ShaderMegaMenuProps> = ({
     const map = new Map<string, ShaderMegaMenuOption[]>();
     for (const opt of filteredOptions) {
       const cat = opt.category || 'other';
-      if (!map.has(cat)) map.set(cat, []);
-      map.get(cat)!.push(opt);
+      const bucket = map.get(cat);
+      if (bucket) bucket.push(opt);
+      else map.set(cat, [opt]);
     }
 
     // Sort by CATEGORY_ORDER, then append unknown categories
     const ordered: MenuGroup[] = [];
     for (const key of CATEGORY_ORDER) {
-      if (map.has(key)) {
-        const items = [...map.get(key)!].sort((a, b) => a.name.localeCompare(b.name));
+      const bucket = map.get(key);
+      if (bucket) {
+        const items = [...bucket].sort((a, b) => a.name.localeCompare(b.name));
         ordered.push({ key, label: CATEGORY_LABELS[key] || key, items });
       }
     }

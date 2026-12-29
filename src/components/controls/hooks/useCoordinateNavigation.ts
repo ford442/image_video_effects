@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { RenderMode, ShaderEntry } from '../../../renderer/types';
-// @ts-ignore
-import shaderCoordinates from '../../../shader_coordinates.json';
+import { loadShaderCoordinates, type ShaderCoordMap } from '../../../services/shaderCoordinates';
 import type { ShaderCoordData } from '../types';
 
 export interface ZoneGroup {
@@ -50,7 +49,15 @@ export function useCoordinateNavigation({
     const [showNumberOverlay, setShowNumberOverlay] = useState(false);
     const numberTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-    const coordMap = useMemo(() => shaderCoordinates as Record<string, ShaderCoordData>, []);
+    const [coordMap, setCoordMap] = useState<ShaderCoordMap>({});
+
+    useEffect(() => {
+        let cancelled = false;
+        void loadShaderCoordinates().then(map => {
+            if (!cancelled) setCoordMap(map);
+        });
+        return () => { cancelled = true; };
+    }, []);
 
     const getShaderCoordinate = useCallback((id: string): number | null => {
         return coordMap[id]?.coordinate ?? null;
@@ -119,13 +126,14 @@ export function useCoordinateNavigation({
         };
 
         window.addEventListener('keydown', handleKeyDown);
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-            if (numberTimeoutRef.current) {
-                clearTimeout(numberTimeoutRef.current);
-            }
-        };
+        return () => window.removeEventListener('keydown', handleKeyDown);
     }, [typedNumber, availableModes, activeSlot, setMode, findShaderByCoordinate]);
+
+    // Unmount only: this effect's sibling above re-runs on every typed digit, and clearing the
+    // timer there would cancel the navigation it just scheduled.
+    useEffect(() => () => {
+        if (numberTimeoutRef.current) clearTimeout(numberTimeoutRef.current);
+    }, []);
 
     const shadersByZone = useMemo(() => {
         const zones: ZoneGroup[] = [
@@ -139,7 +147,7 @@ export function useCoordinateNavigation({
         ];
 
         for (const [id, data] of Object.entries(coordMap)) {
-            const zone = zones.find(z => data.coordinate >= z.min && data.coordinate < z.max);
+            const zone = zones.find(z => data.coordinate >= z.min && (data.coordinate < z.max || z.max === 1000));
             if (zone) {
                 zone.shaders.push({ id, data });
             }

@@ -99,7 +99,7 @@ export function validateBindGroup(
     result.errors.push("Missing 'struct Uniforms' declaration");
     result.valid = false;
   } else {
-    const body = uniformsMatch[1]!;
+    const body = uniformsMatch[1] ?? '';
     for (const field of REQUIRED_UNIFORM_FIELDS) {
       if (!body.includes(field)) {
         result.errors.push(`Uniforms struct missing field: ${field}`);
@@ -137,7 +137,7 @@ export function validateBindGroup(
     const maxBinding = Math.max(
       ...extendedBinding.map((b) => {
         const m = b.match(/@binding\((\d+)\)/);
-        return m ? parseInt(m[1]!, 10) : 0;
+        return m ? parseInt(m[1] ?? '0', 10) : 0;
       })
     );
     if (maxBinding > 13) {

@@ -168,7 +168,8 @@ export function generateChainVariations(
     const slotParams: SlotParams[] = [];
 
     for (const [slotIndex, baseSlot] of baseSlots.entries()) {
-      const baseSlotParams = baseParams[slotIndex]!;
+      const baseSlotParams = baseParams[slotIndex];
+      if (!baseSlotParams) continue;
       const originalId = baseSlot.shaderId;
 
       enabled.push(baseSlot.enabled !== false);
@@ -293,10 +294,11 @@ export function breedVariations(
     const slotParams: SlotParams[] = [];
 
     for (let slotIndex = 0; slotIndex < slotCount; slotIndex++) {
-      const slotA = slotsA[slotIndex]!;
-      const slotB = slotsB[slotIndex]!;
-      const paramsA = expandedA.slotParams[slotIndex]!;
-      const paramsB = expandedB.slotParams[slotIndex]!;
+      const slotA = slotsA[slotIndex];
+      const slotB = slotsB[slotIndex];
+      const paramsA = expandedA.slotParams[slotIndex];
+      const paramsB = expandedB.slotParams[slotIndex];
+      if (!slotA || !slotB || !paramsA || !paramsB) continue;
 
       enabled.push(slotA.enabled !== false);
       slotModes.push(slotA.mode === 'parallel' ? 'parallel' : 'chained');

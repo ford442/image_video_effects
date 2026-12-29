@@ -267,7 +267,7 @@ export class GpuChoresHost {
     try {
       const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const floats = new Float32Array(image.data.length);
-      for (let i = 0; i < image.data.length; i++) floats[i] = image.data[i]! / 255;
+      for (let i = 0; i < image.data.length; i++) floats[i] = (image.data[i] ?? 0) / 255;
       this.ingestRgba(floats, canvas.width, canvas.height);
     } catch {
       // Offscreen may be tainted; GPU hist still runs when available.
@@ -693,9 +693,9 @@ export class GpuChoresHost {
     const count = reduceRaw[3] || 0;
     const reduce = count > 0
       ? {
-          min: reduceRaw[0]! / 65535,
-          max: reduceRaw[1]! / 65535,
-          mean: reduceRaw[2]! / 65535 / count,
+          min: (reduceRaw[0] ?? 0) / 65535,
+          max: (reduceRaw[1] ?? 0) / 65535,
+          mean: (reduceRaw[2] ?? 0) / 65535 / count,
         }
       : fromHist;
     this.breadcrumbs.autoUniforms = {
@@ -1023,10 +1023,10 @@ export function rgba16BufferToRgba32(
     }
     for (let x = 0; x < width; x++) {
       const di = (y * width + x) * 4;
-      out[di] = float16ToFloat32(row[x * 4]!);
-      out[di + 1] = float16ToFloat32(row[x * 4 + 1]!);
-      out[di + 2] = float16ToFloat32(row[x * 4 + 2]!);
-      out[di + 3] = float16ToFloat32(row[x * 4 + 3]!);
+      out[di] = float16ToFloat32(row[x * 4] ?? 0);
+      out[di + 1] = float16ToFloat32(row[x * 4 + 1] ?? 0);
+      out[di + 2] = float16ToFloat32(row[x * 4 + 2] ?? 0);
+      out[di + 3] = float16ToFloat32(row[x * 4 + 3] ?? 0);
     }
   }
   return out;

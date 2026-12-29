@@ -12,6 +12,9 @@ import {
   updateWebGpuProbeColor,
 } from './webgpuBootProbe';
 import { ADAPTER_ATTEMPT_LADDER } from './webgpuDevicePolicy';
+import { allowConsoleErrors } from '../test-utils/consoleErrors';
+
+allowConsoleErrors(/^\[WebGPU Renderer\] webgpu-unavailable: /);
 
 const formatProbe = vi.hoisted(() => ({ reject: null as Error | null }));
 vi.mock('../config/formatPolicy', async (importOriginal) => {

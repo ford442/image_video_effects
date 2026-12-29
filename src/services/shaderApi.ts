@@ -462,7 +462,6 @@ class ShaderApiService {
         filename: `${id}.json`,
         type: 'shader',
         format: 'wgsl',
-        description: data.reason,
         coordinate: data.coordinate,
         tags: data.tags || [],
         url: resolveShaderUrl(`shaders/${id}.wgsl`),

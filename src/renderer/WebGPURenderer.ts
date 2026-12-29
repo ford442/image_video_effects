@@ -515,7 +515,8 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     hasF32Filt: boolean,
     colorFormat: InternalColorFormat,
   ): Promise<'ok' | 'lost' | 'oom'> {
-    const d = this.device!;
+    const d = this.device;
+    if (!d) return 'lost';
     this.colorFormat = colorFormat;
     this.pipeline.setupComputeLayout(d, hasF32Filt, colorFormat);
 
@@ -1083,7 +1084,7 @@ export class WebGPURenderer implements Renderer, ShaderSlotRenderer {
     if (state.mouseX !== undefined) this.mouseX = state.mouseX;
     if (state.mouseY !== undefined) this.mouseYShader = state.mouseY;
     if (state.bass !== undefined) updateAudioData(this.audioDepth, state.bass, state.mid ?? 0, state.treble ?? 0);
-    this.frameRenderer.renderFrame(this.frameState!);
+    if (this.frameState) this.frameRenderer.renderFrame(this.frameState);
   }
 
   /**

@@ -267,11 +267,13 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
             await pendingTeardown;
             if (!mounted) return;
 
+            const canvas = canvasRef.current;
+            if (!canvas) return;
             let initOptions: { webGpuHandoff?: import('../renderer/webgpuBootProbe').WebGpuProbeHandoff } | undefined;
 
             if (urlRenderer !== 'js' && urlRenderer !== 'wasm' && !probeInWorker) {
                 const probe = await runWebGpuBootProbe(
-                    canvasRef.current!,
+                    canvas,
                     INTERNAL_RENDER_RESOLUTION,
                     INTERNAL_RENDER_RESOLUTION,
                 );
@@ -294,7 +296,7 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
                 initOptions = { webGpuHandoff: probe.handoff };
             }
 
-            const success = await renderer.init(canvasRef.current!, initOptions);
+            const success = await renderer.init(canvas, initOptions);
             // StrictMode guard: if unmounted during async init, discard the result
             if (!mounted) return; // cleanup's queued teardown destroys it
             if (success) {
@@ -444,7 +446,8 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
 
     // Handle Input Source & Video Source Changes
     useEffect(() => {
-        if (!videoRef.current) return;
+        const video = videoRef.current;
+        if (!video) return;
 
         const handleVideoSource = async () => {
             // Stop previous webcam stream if switching away or re-requesting
@@ -457,20 +460,20 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
                 // Use the webcam stream already acquired by App.tsx (via startWebcam)
                 // to avoid duplicate getUserMedia calls and leaked MediaStreams.
                 if (webcamVideoElement && webcamVideoElement.srcObject) {
-                    videoRef.current!.srcObject = webcamVideoElement.srcObject;
-                    videoRef.current!.play().catch(console.error);
+                    video.srcObject = webcamVideoElement.srcObject;
+                    video.play().catch(console.error);
                 }
             } else if (inputSource === 'live') {
                 // Live stream mode - use the HLS video element
                 if (hlsVideoRef.current) {
-                    videoRef.current!.src = hlsVideoRef.current.src;
-                    videoRef.current!.srcObject = hlsVideoRef.current.srcObject;
-                    videoRef.current!.play().catch(console.error);
+                    video.src = hlsVideoRef.current.src;
+                    video.srcObject = hlsVideoRef.current.srcObject;
+                    video.play().catch(console.error);
                 }
             } else if (inputSource === 'video') {
                 // Clean up srcObject if coming from webcam or live
-                if (videoRef.current!.srcObject) {
-                    videoRef.current!.srcObject = null;
+                if (video.srcObject) {
+                    video.srcObject = null;
                 }
 
                 // Determine URL
@@ -488,14 +491,14 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
                     console.log('[WebGPUCanvas] Video source:', { src, selectedVideo, videoSourceUrl, inputSource });
                 }
 
-                if (src && videoRef.current!.src !== src) {
+                if (src && video.src !== src) {
                     console.log('[WebGPUCanvas] Setting video src:', src);
-                    videoRef.current!.src = src;
+                    video.src = src;
 
                     // Add error handler to catch load failures
                     const errorHandler = (event: Event) => {
-                        const video = event.target as HTMLVideoElement;
-                        const errorCode = video.error?.code;
+                        const target = event.target as HTMLVideoElement;
+                        const errorCode = target.error?.code;
                         const errorMessages: Record<number, string> = {
                             1: 'Video loading aborted',
                             2: 'Network error while loading video',
@@ -504,10 +507,10 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
                         };
                         console.error('[WebGPUCanvas] Video error:', errorMessages[errorCode || 0] || 'Unknown error');
                     };
-                    videoRef.current!.addEventListener('error', errorHandler, { once: true });
+                    video.addEventListener('error', errorHandler, { once: true });
 
-                    videoRef.current!.load(); // Force browser to acknowledge the new source immediately
-                    const playPromise = videoRef.current!.play();
+                    video.load(); // Force browser to acknowledge the new source immediately
+                    const playPromise = video.play();
                     if (playPromise !== undefined) {
                         playPromise
                             .then(() => console.log('[WebGPUCanvas] Video playing'))
@@ -530,7 +533,7 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
                 }
             } else {
                 // Image or Generative mode: pause video to save resources
-                videoRef.current!.pause();
+                video.pause();
             }
         };
 
@@ -599,7 +602,8 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
 
     const addRippleAtMouseEvent = (event: React.MouseEvent<HTMLCanvasElement>) => {
         if (!rendererRef.current) return;
-        const canvas = canvasRef.current!;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
         const x = (event.clientX - rect.left) / rect.width;
         const y = (event.clientY - rect.top) / rect.height;
@@ -628,7 +632,8 @@ const WebGPUCanvas: React.FC<WebGPUCanvasProps> = ({
         setIsMouseDown(false);
         const plasmaMode = modes.includes('plasma');
         if (plasmaMode && dragStartPos.current && rendererRef.current) {
-            const canvas = canvasRef.current!;
+            const canvas = canvasRef.current;
+            if (!canvas) return;
             const rect = canvas.getBoundingClientRect();
             const currentX = (event.clientX - rect.left) / rect.width;
             const currentY = (event.clientY - rect.top) / rect.height;

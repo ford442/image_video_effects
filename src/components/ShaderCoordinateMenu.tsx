@@ -128,9 +128,8 @@ export const ShaderCoordinateMenu: React.FC<ShaderCoordinateMenuProps> = ({
   // NEW: Find closest shader to a coordinate
   const findClosestShader = useCallback((targetCoord: number): ShaderCoord | null => {
     // First try exact match
-    if (coordToShaderMap.has(targetCoord)) {
-      return coordToShaderMap.get(targetCoord)!;
-    }
+    const exact = coordToShaderMap.get(targetCoord);
+    if (exact) return exact;
     
     // Find closest by binary search
     const first = shaders[0];
@@ -255,7 +254,7 @@ export const ShaderCoordinateMenu: React.FC<ShaderCoordinateMenuProps> = ({
   //  Spectrum Menu (Visual Tempo)
   // ═══════════════════════════════════════════════════════════════════════════
   const renderSpectrumMenu = () => {
-    const zones = activeMenu.zones!;
+    const zones = activeMenu.zones ?? [];
     
     return (
       <div className="spectrum-menu">
@@ -343,7 +342,7 @@ export const ShaderCoordinateMenu: React.FC<ShaderCoordinateMenuProps> = ({
   //  Grouped Menu (By Input/Category)
   // ═══════════════════════════════════════════════════════════════════════════
   const renderGroupedMenu = () => {
-    const groups = activeMenu.groups!;
+    const groups = activeMenu.groups ?? [];
     
     return (
       <div className="grouped-menu">

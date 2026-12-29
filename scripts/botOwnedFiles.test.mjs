@@ -92,3 +92,11 @@ describe('check-pr-generated-files + restore-generated', () => {
     }
   });
 });
+
+it('a file that the base did not list yet may be committed by the PR that adds it', async () => {
+  const { wasBotOwnedAt } = await import('./lib/botOwnedFiles.mjs');
+  // No list at the ref: treated as already bot-owned.
+  assert.equal(wasBotOwnedAt('no-such-ref', 'public/shader_coordinates.json'), true);
+  // Directory entries are never exempt.
+  assert.equal(wasBotOwnedAt('HEAD', 'public/shader-lists/image.json'), true);
+});

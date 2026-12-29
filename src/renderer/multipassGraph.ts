@@ -567,7 +567,7 @@ export function countGraphPasses(graph: MultipassGraphDef): number {
 
 function lastColorWriterIndex(nodes: GraphNodeDef[]): number {
   for (let i = nodes.length - 1; i >= 0; i--) {
-    if ((nodes[i]!.writes ?? []).includes('color')) return i;
+    if ((nodes[i]?.writes ?? []).includes('color')) return i;
   }
   return -1;
 }

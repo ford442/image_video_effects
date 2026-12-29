@@ -120,10 +120,12 @@ Both backends share `startGpuEncodeSession` (`gpuEncodeSupport.ts`). Frame sourc
 | `public/shader-lists/*.json` | `scripts/generate_shader_lists.js` (from `shader_definitions/`) |
 | `public/shader-manifest-unified.json` | `npm run build:manifest` (`scripts/build-unified-manifest.ts`) |
 | `public/shader-id-aliases.json` | `scripts/generate-shader-id-aliases.mjs` (runs after list generation) |
+| `public/shader_coordinates.json` | `scripts/generate_shader_coordinates.mjs` (runs after list generation; keeps existing coordinates, fetched at runtime; CI: `verify:shader-coordinates`) |
+| `public/image_themes.json` (gitignored) | `scripts/generate_image_themes.mjs` (from `docs/image-suggestions/image_suggestions.md`) |
 | `README.md` catalog totals | `scripts/sync-readme-catalog-counts.mjs` (runs after `build:manifest`) |
 | `public/shader-search-index.json` | `npm run build:search-index` (`scripts/build-shader-search-index.mjs`; needs the CLIP model for new or edited shaders) |
 
-`npm run gen` runs all of them. Every file above except the gitignored unified manifest is **bot-owned** (`scripts/lib/botOwnedFiles.mjs`): a PR does not commit it (`npm run generated:restore`), and `regenerate-generated-files.yml` rebuilds it on `main` after each merge. CI's `verify:clean-tree` fails when a build changes any *other* committed file.
+`npm run gen` runs all of them. Every file above except the two gitignored ones is **bot-owned** (`scripts/lib/botOwnedFiles.mjs`): a PR does not commit it (`npm run generated:restore`), and `regenerate-generated-files.yml` rebuilds it on `main` after each merge. CI's `verify:clean-tree` fails when a build changes any *other* committed file.
 
 **URL policy:** committed lists use relative `shaders/...` paths for local dev and CI.
 Set `SHADER_LIST_BASE_URL` (or legacy `SHADER_BASE_URL`) only when building a deploy artifact

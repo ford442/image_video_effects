@@ -19,6 +19,7 @@ import {
   git,
   isBotOwned,
   showAt,
+  wasBotOwnedAt,
   withReadmeCountsFrom,
 } from './lib/botOwnedFiles.mjs';
 
@@ -54,7 +55,7 @@ function main() {
   }
 
   const restored = [];
-  for (const f of [...candidates].filter(isBotOwned).sort()) {
+  for (const f of [...candidates].filter((f) => isBotOwned(f) && wasBotOwnedAt(mergeBase, f, opts)).sort()) {
     const want = showAt(mergeBase, f, opts);
     const abs = path.join(ROOT, f);
     const have = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;

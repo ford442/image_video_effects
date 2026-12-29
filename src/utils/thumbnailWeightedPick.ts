@@ -13,7 +13,7 @@ export function pickWeighted<T>(items: T[], weightFn: (item: T) => number): T | 
   }
   let roll = Math.random() * total;
   for (const [i, item] of items.entries()) {
-    roll -= weights[i]!;
+    roll -= weights[i] ?? 0;
     if (roll <= 0) return item;
   }
   return items[items.length - 1] ?? null;

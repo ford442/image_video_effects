@@ -3,6 +3,9 @@ import { supportsVideoFrameIngest, VideoFramePump } from './videoFramePump';
 import { VideoIngest } from './videoIngest';
 import { createMediaInputState, WebGPUMediaInputContext } from '../webgpu/WebGPUMediaInput';
 import { createFakeGpu, summarizeOps } from '../testing/fakeGpu';
+import { allowConsoleErrors } from '../../test-utils/consoleErrors';
+
+allowConsoleErrors(/^\[WebGPU Renderer\] media-load: /);
 
 /** Fake VideoFrame that records close() calls (installed as the global). */
 class FakeVideoFrame {

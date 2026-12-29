@@ -21,6 +21,7 @@ import {
   isBotOwned,
   readmeCountsDiffer,
   showAt,
+  wasBotOwnedAt,
 } from './lib/botOwnedFiles.mjs';
 
 function parseArgs(argv) {
@@ -41,7 +42,7 @@ function main() {
   }
 
   const changed = git(['diff', '--name-only', `${mergeBase}`, 'HEAD']).split('\n').filter(Boolean);
-  const offending = changed.filter(isBotOwned);
+  const offending = changed.filter((f) => isBotOwned(f) && wasBotOwnedAt(mergeBase, f));
 
   if (changed.includes(README_PATH)) {
     if (readmeCountsDiffer(showAt(mergeBase, README_PATH), showAt('HEAD', README_PATH))) {

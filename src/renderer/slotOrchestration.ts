@@ -99,7 +99,8 @@ export function syncAllSlotParams(
   if (!backend || slotParams.length === 0) return;
   const count = Math.min(maxSlots, slotParams.length);
   for (let i = 0; i < count; i++) {
-    const p = slotParams[i]!;
+    const p = slotParams[i];
+    if (!p) continue;
     updateSlotParams(
       backend,
       {

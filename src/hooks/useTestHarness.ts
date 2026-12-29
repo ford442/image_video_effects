@@ -41,9 +41,9 @@ function measureCanvasStats(canvas: HTMLCanvasElement): CanvasImageStats {
     let active = 0;
     const pixels = w * h;
     for (let i = 0; i < data.length; i += 4) {
-        const r = data[i]! / 255;
-        const g = data[i + 1]! / 255;
-        const b = data[i + 2]! / 255;
+        const r = (data[i] ?? 0) / 255;
+        const g = (data[i + 1] ?? 0) / 255;
+        const b = (data[i + 2] ?? 0) / 255;
         const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         lumSum += lum;
         if (lum > 0.05) active++;
@@ -321,7 +321,8 @@ export function useTestHarness({
 
         let cleanup: (() => void) | undefined;
         import('../dev/shaderHotReload').then(({ attachShaderHotReload, wrapLoadShaderForHotReload }) => {
-            const manager = rendererRef.current!;
+            const manager = rendererRef.current;
+            if (!manager) return;
             const wrapped = wrapLoadShaderForHotReload(manager);
             (window as unknown as { __pixelocity__: Record<string, unknown> }).__pixelocity__ = {
                 ...(window as unknown as { __pixelocity__: Record<string, unknown> }).__pixelocity__,

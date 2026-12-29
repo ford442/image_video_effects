@@ -8,6 +8,9 @@ import {
   publishRendererDevice,
   resetRendererDeviceRegistryForTests,
 } from '../renderer/deviceRegistry';
+import { allowConsoleErrors } from '../test-utils/consoleErrors';
+
+allowConsoleErrors(/shaders? with errors/);
 
 vi.mock('../utils/fetchShaderWgsl', () => ({
   fetchShaderWgsl: vi.fn().mockResolvedValue('@compute @workgroup_size(16, 16) fn main() {}'),
