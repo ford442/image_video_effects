@@ -165,8 +165,7 @@ export class Alucinate {
         this.setStatus('loading-models', 'Fetching suggestions...');
         try {
             const suggestionsResponse = await fetch(imageSuggestionsUrl);
-            const suggestionsMarkdown = await suggestionsResponse.text();
-            this.imageThemes = this.parseImageSuggestions(suggestionsMarkdown);
+            this.imageThemes = this.parseImageThemes(await suggestionsResponse.json());
         } catch {
             console.warn("Could not load suggestions, using defaults.");
             this.imageThemes = ["abstract digital art", "neon geometric shapes", "fluid dynamics"];
@@ -228,14 +227,9 @@ export class Alucinate {
     }
   }
 
-  private parseImageSuggestions(markdown: string): string[] {
-      const suggestions: string[] = [];
-      const promptRegex = /- \*\*Prompt:\*\*\s*"(.*?)"/g;
-      let match;
-      while ((match = promptRegex.exec(markdown)) !== null) {
-          suggestions.push(match[1] ?? '');
-      }
-      return suggestions.length > 0 ? suggestions : ["vibrant colorful patterns"];
+  private parseImageThemes(data: unknown): string[] {
+      const themes = Array.isArray(data) ? data.filter((t): t is string => typeof t === 'string') : [];
+      return themes.length > 0 ? themes : ["vibrant colorful patterns"];
   }
 
   public static async buildShaderManifest(): Promise<ShaderRecord[]> {
@@ -778,8 +772,8 @@ Your Selection:
       if (presets.length > 0) {
         for (let i = 0; i < presets.length; i++) {
           const index = (this.presetCursor + i) % presets.length;
-          const preset = presets[index]!;
-          if (this.shaderSignature(preset.shaderIds) === signature) {
+          const preset = presets[index];
+          if (preset && this.shaderSignature(preset.shaderIds) === signature) {
             this.presetCursor = index + 1;
             return {
               params: this.snapTargetToSchema(this.sanitizeParamsToSchema(preset.params, schema), schema),
@@ -789,7 +783,8 @@ Your Selection:
           }
         }
 
-        const hardPreset = presets[this.presetCursor % presets.length]!;
+        const hardPreset = presets[this.presetCursor % presets.length];
+        if (!hardPreset) return null;
         this.presetCursor += 1;
         this.activeShaderIds = [...hardPreset.shaderIds];
         this.currentParams = hardPreset.params.map((p) => ({ ...p }));
@@ -867,6 +862,6 @@ Next Scene:`;
           }
       }
 
-      return bestImage || candidates[Math.floor(Math.random() * candidates.length)]!;
+      return bestImage || (candidates[Math.floor(Math.random() * candidates.length)] ?? { url: currentUrl, tags: [] });
   }
 }

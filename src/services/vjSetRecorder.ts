@@ -100,7 +100,7 @@ export function firstEventAfter(events: ReadonlyArray<{ t: number }>, time: numb
   let hi = events.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (events[mid]!.t <= time) lo = mid + 1;
+    if ((events[mid]?.t ?? Infinity) <= time) lo = mid + 1;
     else hi = mid;
   }
   return lo;

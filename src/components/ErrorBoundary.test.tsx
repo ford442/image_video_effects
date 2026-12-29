@@ -3,6 +3,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ErrorBoundary } from './ErrorBoundary';
 import { installChunkLoadRecovery, isChunkLoadError } from '../utils/chunkLoadRecovery';
+import { allowConsoleErrors } from '../test-utils/consoleErrors';
+
+// jsdom cannot reload; the recovery prompt tries to.
+allowConsoleErrors(/Not implemented: navigation/);
+
 
 let cleanupPrompt: (() => void) | undefined;
 

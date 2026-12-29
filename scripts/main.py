@@ -392,7 +392,7 @@ async def list_shaders():
 async def get_suggestions():
     try:
         # We are assuming the python server is run from the root of the project
-        with open("public/image_suggestions.md", "r") as f:
+        with open("docs/image-suggestions/image_suggestions.md", "r") as f:
             content = f.read()
         return Response(content=content, media_type="text/markdown")
     except FileNotFoundError:

@@ -1,5 +1,7 @@
 # image_video_effects — Weekly Plan
 
+> Vitest replaced Jest/CRA. Where an older section says `craco test` or `jest`, run `npm run test:ci` (or `npx vitest run <path>`).
+
 ## Today's focus
 <!-- Routine writes here each run. You can delete after day ends, or keep as history. -->
 

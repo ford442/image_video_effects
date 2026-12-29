@@ -17,6 +17,9 @@ import {
 } from './device';
 import canvasConfigureContract from '../../contracts/canvas_configure.json';
 import { setRendererErrorHandler, type RendererError } from '../ErrorHandling';
+import { allowConsoleErrors } from '../../test-utils/consoleErrors';
+
+allowConsoleErrors(/^\[WebGPU Renderer\] webgpu-unavailable: /);
 
 const TU = {
   COPY_SRC: 0x01,

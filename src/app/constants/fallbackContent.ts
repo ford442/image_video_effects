@@ -2,7 +2,7 @@ import { STORAGE_API_URL } from '../../config/appConfig';
 
 // Use VPS Storage API instead of HuggingFace
 export const SHADER_WGSL_URL = `${STORAGE_API_URL}/api/shaders`;
-export const IMAGE_SUGGESTIONS_URL = `/image_suggestions.md`;
+export const IMAGE_SUGGESTIONS_URL = './image_themes.json';
 
 export const FALLBACK_IMAGES = [
     "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop", // Liquid Metal

@@ -91,7 +91,7 @@ export function buildFrameSlotDispatchPlan(state: WebGPUFrameState): FrameSlotDi
     .map((slot, slotIndex) => ({ slot, slotIndex }))
     .filter(({ slot }) => slot.enabled && slot.shaderId && state.hasPipeline(slot.shaderId))
     .map(({ slot, slotIndex }): SlotDispatchPlan => {
-      const program = resolveSlotDispatchProgram(slot.shaderId!);
+      const program = resolveSlotDispatchProgram(slot.shaderId ?? '');
       let writesDataA = false;
       let writesDataB = false;
 
@@ -202,9 +202,8 @@ export function dispatchFrameSlots(
   );
 
   state.blitReadTex = framePlan.output === 'writeTex' ? state.writeTex : state.readTex;
-  if (framePlan.graphReports.length > 0) {
-    graphRunner.lastReport = framePlan.graphReports[framePlan.graphReports.length - 1]!;
-  }
+  const lastReport = framePlan.graphReports[framePlan.graphReports.length - 1];
+  if (lastReport) graphRunner.lastReport = lastReport;
   return result;
 }
 

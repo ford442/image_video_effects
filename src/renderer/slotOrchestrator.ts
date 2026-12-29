@@ -116,7 +116,7 @@ export function orchestrateSlots(
   // ── Validate every shader that will run ──
   const seenShaders = new Set<string>();
   for (const slot of enabled) {
-    const chain = resolveMultipassChain(slot.shaderId!);
+    const chain = resolveMultipassChain(slot.shaderId ?? '');
     for (const shaderId of chain) {
       if (seenShaders.has(shaderId)) continue;
       seenShaders.add(shaderId);
@@ -148,7 +148,7 @@ export function orchestrateSlots(
 
   // 1. Parallel slots
   for (const slot of parallelSlots) {
-    const chain = resolveMultipassChain(slot.shaderId!);
+    const chain = resolveMultipassChain(slot.shaderId ?? '');
     for (const [p, shaderId] of chain.entries()) {
       result.dispatches.push({
         slotIndex: slot.index,
@@ -171,7 +171,7 @@ export function orchestrateSlots(
 
   // 2. Chained slots
   for (const slot of chainedSlots) {
-    const chain = resolveMultipassChain(slot.shaderId!);
+    const chain = resolveMultipassChain(slot.shaderId ?? '');
     for (const [p, shaderId] of chain.entries()) {
       result.dispatches.push({
         slotIndex: slot.index,

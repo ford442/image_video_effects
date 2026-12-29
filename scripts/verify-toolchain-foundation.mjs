@@ -10,6 +10,7 @@ const GATES = [
   'verify:shader-definitions',
   'verify:generated-sync',
   'verify:catalog-counts',
+  'verify:shader-coordinates',
   'verify:wasm-bridge-sync',
   'verify:bundle-size',
   'verify:wasm-invariants',

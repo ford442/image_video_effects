@@ -11,6 +11,9 @@ import { vi } from "vitest";
  *    Promise; ccall without { async: true } would hand that Promise back as the value.
  */
 import compileFlags from '../contracts/wasm_compile_flags.json';
+import { allowConsoleErrors } from '../test-utils/consoleErrors';
+
+allowConsoleErrors(/^\[WASM\] (Failed to load script|jspi module instantiation failed)/, /HTMLCanvasElement\.prototype\.getContext/);
 
 type Shape = 'asyncify' | 'jspi';
 type Deferred = { resolve: (v: unknown) => void; ident: string; args: unknown[] };

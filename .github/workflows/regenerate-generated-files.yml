@@ -2,6 +2,7 @@ name: Regenerate generated files
 
 # Pull requests do not commit the catalog's generated files (scripts/lib/botOwnedFiles.mjs:
 # public/shader-lists/*.json, both shader-id-aliases.json copies, public/shader-search-index.json,
+# public/shader_coordinates.json,
 # README catalog-counts sections, reports/thumbnail_coverage.md). Every new-shader PR used to rewrite the same lines
 # of them, so any two such PRs conflicted. This job rebuilds them on main after each merge and
 # commits the result, and marks shader_plans/queue.json items completed once their shader lands.
@@ -19,6 +20,8 @@ on:
       - 'public/shader-id-aliases.json'
       - 'src/utils/shader-id-aliases.json'
       - 'public/shader-search-index.json'
+      - 'public/shader_coordinates.json'
+      - 'scripts/generate_shader_coordinates.mjs'
       - 'public/thumbnails/**'
       - 'reports/thumbnail_*'
       - 'shader_plans/queue.json'
@@ -93,7 +96,7 @@ jobs:
             node scripts/queue.mjs complete-landed --local || echo '::warning::shader_plans/queue.json not updated (see above)'
 
             git add -A -- public/shader-lists public/shader-id-aliases.json src/utils/shader-id-aliases.json \
-              public/shader-search-index.json reports/thumbnail_coverage.md shader_plans/queue.json
+              public/shader-search-index.json public/shader_coordinates.json reports/thumbnail_coverage.md shader_plans/queue.json
             # README: stage only if the change is confined to catalog-counts sections.
             if ! git diff --quiet -- README.md; then
               node --input-type=module -e "

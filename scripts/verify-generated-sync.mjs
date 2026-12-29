@@ -37,6 +37,7 @@ const FIXED = [
   'src/renderer/multipassRegistry.ts',
   'public/shader-id-aliases.json',
   'src/utils/shader-id-aliases.json',
+  'public/shader_coordinates.json',
   'src/types/ShaderDefinition.ts',
   'src/contracts/shaderDefinition.validate.js',
 ].map((f) => path.join(ROOT, f));

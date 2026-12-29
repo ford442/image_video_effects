@@ -101,13 +101,13 @@ export function validateGroup1Declarations(wgsl: string): string[] {
   const declRe = /@group\(\s*1\s*\)\s*@binding\(\s*(\d+)\s*\)\s*([^;]*);/g;
   let m: RegExpExecArray | null;
   while ((m = declRe.exec(src)) !== null) {
-    const binding = parseInt(m[1]!, 10);
+    const binding = parseInt(m[1] ?? '', 10);
     const spec = GROUP1_BINDING_PATTERNS[binding];
     if (!spec) {
       errors.push(`@group(1) @binding(${binding}) is outside the sim-ring contract (0–${SIM_HASH_BINDING})`);
       continue;
     }
-    if (!spec.pattern.test(m[2]!)) {
+    if (!spec.pattern.test(m[2] ?? '')) {
       errors.push(
         `@group(1) @binding(${binding}) must be \`${groupBindingWgsl(binding)}\``,
       );
@@ -122,7 +122,7 @@ export function validateGroup1Declarations(wgsl: string): string[] {
       errors.push('simParams declared without `struct SimParams`');
     } else {
       const fields = contractBinding(2).fields ?? [];
-      const body = struct[1]!;
+      const body = struct[1] ?? '';
       fields.forEach((field, i) => {
         const re = new RegExp(`\\b${field}\\s*:\\s*u32`);
         if (!re.test(body)) errors.push(`SimParams field ${i} must be \`${field}: u32\``);

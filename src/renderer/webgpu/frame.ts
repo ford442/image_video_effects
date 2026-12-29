@@ -119,7 +119,7 @@ export class WebGPUFrameRenderer {
     const data = new Float32Array(withParams.length * 4);
     const offsets = new Map<WebGPUFrameState['slots'][number], number>();
     withParams.forEach((slot, i) => {
-      data.set(slot.params!.slice(0, 4), i * 4);
+      data.set(slot.params?.slice(0, 4) ?? [], i * 4);
       offsets.set(slot, i * 16);
     });
     device.queue.writeBuffer(this.slotParamsBuf, 0, data);

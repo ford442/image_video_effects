@@ -26,6 +26,8 @@ __pycache__/
 
 # Auto-generated unified shader manifest (generated during prestart/prebuild via build:manifest script)
 public/shader-manifest-unified.json
+# AI VJ prompts extracted from docs/image-suggestions/ by scripts/generate_image_themes.mjs
+public/image_themes.json
 playwright-report/
 test-results/
 

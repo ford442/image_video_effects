@@ -276,6 +276,14 @@ if (fs.existsSync(DEFINITIONS_DIR)) {
         process.exit(1);
     }
 
+    try {
+        const { execSync } = require('child_process');
+        execSync('node scripts/generate_shader_coordinates.mjs', { stdio: 'inherit' });
+    } catch (e) {
+        console.error('Failed to generate shader coordinates:', e.message);
+        process.exit(1);
+    }
+
 } else {
     console.log("No shader_definitions directory found.");
 }

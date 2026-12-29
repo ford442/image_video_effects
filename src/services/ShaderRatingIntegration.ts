@@ -4,7 +4,6 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { useState, useEffect, useCallback } from 'react';
-import shaderCoordinates from '../shader_coordinates.json';
 import { STORAGE_API_URL } from '../config/appConfig';
 import {
   setRating as cacheSetRating,
@@ -12,6 +11,7 @@ import {
   getDirtyRatings,
   initOfflineSync,
 } from './ratingCache';
+import { loadShaderCoordinates } from './shaderCoordinates';
 import { postShaderRating } from './postShaderRating';
 
 const STORAGE_MANAGER_URL = STORAGE_API_URL;
@@ -36,14 +36,6 @@ function normalizeListedRating(raw: Record<string, unknown>): ShaderRating {
 // ═══════════════════════════════════════════════════════════════════════════════
 //  Types
 // ═══════════════════════════════════════════════════════════════════════════════
-
-interface ShaderCoordData {
-  coordinate: number;
-  name: string;
-  category: string;
-  features: string[];
-  tags: string[];
-}
 
 interface ShaderRating {
   id: string;
@@ -183,7 +175,10 @@ export class ShaderRatingService {
    * the user's most recent gesture, even before it has been synced.
    */
   async enrichWithRatings(): Promise<EnrichedShader[]> {
-    const ratings = await this.fetchAllRatings();
+    const [ratings, coordinates] = await Promise.all([
+      this.fetchAllRatings(),
+      loadShaderCoordinates(),
+    ]);
     const ratingMap = new Map(ratings.map(r => [r.id, r]));
 
     // Overlay dirty localStorage ratings so offline votes are shown immediately
@@ -201,20 +196,20 @@ export class ShaderRatingService {
       });
     }
     
-    return Object.entries(shaderCoordinates).map(([id, coordData]) => {
+    return Object.entries(coordinates).map(([id, coordData]) => {
       const rating = ratingMap.get(id);
-      const coord = (coordData as ShaderCoordData).coordinate;
+      const coord = coordData.coordinate;
       
       return {
         id,
         coordinate: coord,
-        name: (coordData as ShaderCoordData).name,
-        category: (coordData as ShaderCoordData).category,
+        name: coordData.name,
+        category: coordData.category,
         stars: rating?.stars ?? 0,
         ratingCount: rating?.rating_count ?? 0,
         playCount: rating?.play_count ?? 0,
-        features: (coordData as ShaderCoordData)?.features ?? [],
-        tags: (coordData as ShaderCoordData)?.tags ?? [],
+        features: coordData.features ?? [],
+        tags: coordData.tags ?? [],
         zone: this.getZoneFromCoordinate(coord),
       };
     });
@@ -260,7 +255,7 @@ export class CoordinateMenuBuilder {
     return zones.map(zone => ({
       label: zone.label,
       shaders: this.shaders
-        .filter(s => s.coordinate >= zone.min && s.coordinate < zone.max)
+        .filter(s => s.coordinate >= zone.min && (s.coordinate < zone.max || zone.max === 1000))
         .sort((a, b) => b.stars - a.stars), // Sort by rating within zone
     })).filter(g => g.shaders.length > 0);
   }

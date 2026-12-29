@@ -134,7 +134,7 @@ export async function expandWgslIncludes(
         continue;
       }
 
-      const name = match[1]!;
+      const name = match[1] ?? '';
       const lineNo = i + 1;
       validateName(name, file);
 
