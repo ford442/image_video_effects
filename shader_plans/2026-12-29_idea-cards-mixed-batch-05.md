@@ -121,3 +121,69 @@ RESCUES:
   d. uv had no half-texel offset
 A PACKING: raw (bass envelope, density, interaction, output alpha), exact C load; unchanged
 ```
+
+## Results (added after the edit)
+
+Where the result differs from the cards, or was found while implementing:
+
+- `aerogel-smoke`, idea 3: the tracks are drawn in the optical density of the current frame, not cut into the stored
+  density. Cut into the state, they were pulled into comb-like streaks by the flow. Only the heat of the impact goes into
+  the stored energy. So a track fades on its own clock (2.8 s) and the smoke does not heal it.
+- `atmos_volumetric_fog`: a small glow around the lamp was added, so the lamp can be seen when it hangs above the bank.
+- `atmos_volumetric_fog`: a hole punched by a click also piles up a denser rim.
+
+**Default pictures that change:**
+
+- `aurora_borealis`: ribbons sit elsewhere (rescues a and b) and carry rays. 95 % of pixels move.
+- `atmos_volumetric_fog`: the bank has a top with clear air above it, and the lamp shines down. 56 % of pixels move.
+- `alpha-watercolor-wetness`: strokes have no black rim and clicks leave no black disc. 10 % move with an idle pointer.
+- `aerogel-smoke`: same picture with a lit and a shaded side. 15 % move.
+
+Where each idea is: search `(2026-12-29)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings.
+
+### Render evidence (SwiftShader, not a real GPU)
+
+Share of pixels moved by more than 4/255 when one idea is turned off, 384 px, T=600, default params. Watercolour starts
+from a damp wash with one clean drop, aerogel and fog have one click:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| watercolor | wicking | 7.2 % | aurora | field-aligned rays | 41.6 % |
+| watercolor | tide line | 3.9 % | aurora | black aurora | 11.0 % |
+| watercolor | cauliflower | 3.9 % | aurora | picket fence | 3.0 % |
+| aerogel | lamp-side shading | 64.1 % | fog | billows | 17.8 % |
+| aerogel | milky haze | 6.2 % | fog | lanes that close | 5.0 % |
+| aerogel | Stardust tracks | 0.9 % | fog | lamp relief | 23.8 % |
+
+The tracks are small and brief on purpose: one every 3 s at most, plus one per click.
+
+HEAD against the edit:
+
+| | watercolor | aerogel | aurora | fog |
+|---|---|---|---|---|
+| mids +0.02 at T=600, pixels moved | not in the clock | not in the clock | 50.6 -> 0.5 % | 0.7 -> 0.0 % |
+| mean luma at T=600 | 0.335 -> 0.333 | 0.451 -> 0.448 | 0.610 -> 0.647 | 0.073 -> 0.119 |
+| largest luma step between frames, beating audio | .0008 -> .0007 | .0028 -> .0025 | .0192 -> .0148 | .0122 -> .0138 |
+| frame cost, 192 px, run alone | 5 -> 9 ms | 7 -> 12 ms | 7 -> 12 ms | 11 -> 13 ms |
+
+Pixels moved by each slider from 0 to its maximum, pointer moving:
+
+| | slider 1 | slider 2 | slider 3 | slider 4 |
+|---|---|---|---|---|
+| watercolor | 4.8 -> 6.1 % | 4.5 -> 7.3 % | 3.4 -> 5.3 % | 3.0 -> 3.4 % |
+| aerogel | 76.7 -> 74.5 % | 62.3 -> 60.4 % | 77.5 -> 74.3 % | 60.2 -> 60.6 % |
+| aurora | 70.8 -> 73.9 % | 71.8 -> 81.3 % | 93.9 -> 94.8 % | 71.5 -> 80.0 % |
+| fog | 71.5 -> 41.3 % | 0.0 -> 18.0 % | 0.0 -> 14.4 % | 0.0 -> 12.8 % |
+
+Fog Density covers less of the frame than before because the air above the bank is now clear.
+
+- Zero non-finite pixels and no validation errors in every run: `npm run shader:render` at T0=0 and T0=600, all params and
+  audio at full with nine clicks from T=7200, all params at zero, rgba16float state.
+- No strobe: with steady audio, once the first second has filled in, full-frame mean luma moves by at most 0.0003 between
+  frames over 300 frames from T=600. With a beating input the steps are the ones in the table.
+- **Watercolor, aerogel and aurora cost about 1.6 to 1.8 times HEAD.** Worth watching on slow GPUs.
+- Pointer probe on the fog: clicks `correct`, pointer `inconclusive` (HEAD: `mirrored (weak)`, clicks `no local
+  response`). The probe looks for a change near the pointer, and in a layered bank the lamp lights the fog below it. In a
+  scratch copy with the fog made even and the same pointer code, the pointer also reads `correct`.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.

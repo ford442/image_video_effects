@@ -1,7 +1,7 @@
 {
   "id": "aerogel-smoke",
   "name": "Aerogel Smoke",
-  "description": "Advected aerogel density transports scattering energy and flow through raw A/C state, with Rayleigh and Henyey-Greenstein light transport, Beer-Lambert extinction, cursor lighting, held injection, and click plumes.",
+  "description": "Advected aerogel density transports scattering energy and flow through raw A/C state, with Rayleigh and Henyey-Greenstein light transport, Beer-Lambert extinction, smoke that shades itself from the cursor lamp, milky haze over the photo behind it, held injection, click plumes, and carrot-shaped Stardust capture tracks.",
   "url": "shaders/aerogel-smoke.wgsl",
   "features": [
     "mouse-driven",

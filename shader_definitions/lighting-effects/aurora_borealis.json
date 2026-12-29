@@ -2,7 +2,7 @@
   "id": "aurora_borealis",
   "name": "Aurora Borealis",
   "url": "shaders/aurora_borealis.wgsl",
-  "description": "Flowing atmospheric ribbons with curl noise advection, altitude-based oxygen and nitrogen emission spectra, starfield composite, ACES tone mapping, and atmospheric persistence.",
+  "description": "Flowing atmospheric ribbons with curl noise advection and altitude-based oxygen and nitrogen colours. Field-aligned rays rise from each ribbon, dark curls of black aurora drift through the glow, and a green picket fence hangs under the southern proton arc, over a starfield composite.",
   "category": "lighting-effects",
   "tags": [
     "aurora",
@@ -52,7 +52,7 @@
       "step": 0.1
     }
   ],
-  "feedbackPacking": "A/C = ACES display RGBA for continuous atmospheric luminescence persistence; B is unused; depth passes through source depth.",
+  "feedbackPacking": "A/C = ACES display RGB for continuous atmospheric luminescence persistence, smoothed bass envelope in alpha; B is unused; depth passes through source depth.",
   "x-meta": {
     "upgrade": {
       "params": [

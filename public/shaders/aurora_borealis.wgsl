@@ -3,8 +3,9 @@
 //  Category: lighting-effects
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-11, 2026-10-31
+//  Upgraded: 2026-09-11, 2026-10-31, 2026-12-29
 //  Ideas: corona discharge crown at ribbon crest; magnetic reconnection sparks from C/bass; equatorward proton arc; star occultation
+//  Ideas (2026-12-29): field-aligned rays with flaming; black aurora curls in the glow; picket fence under the southern arc
 //  A packing: ACES display RGBA (A channel stores smoothed bass envelope for reconnection)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -16,17 +17,48 @@ fn hash2(p: vec2<f32>) -> f32 {
   return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453);
 }
 
-fn hash3(p: vec3<f32>) -> f32 {
-  let q = fract(p * 0.1031);
-  return fract((q.x + q.y) * q.z);
+fn valueNoise(p: vec2<f32>) -> f32 {
+  let cell = floor(p);
+  let f = fract(p);
+  let s = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(cell), hash2(cell + vec2<f32>(1.0, 0.0)), s.x),
+             mix(hash2(cell + vec2<f32>(0.0, 1.0)), hash2(cell + vec2<f32>(1.0, 1.0)), s.x), s.y);
 }
 
+// Curl of a smooth potential. The potential has to be continuous, or its slope is only cuts.
 fn curlNoise(p: vec2<f32>, time: f32) -> vec2<f32> {
-  let eps = 0.01;
-  let n = hash3(vec3<f32>(p, time * 0.1));
-  let nx = hash3(vec3<f32>(p + vec2<f32>(eps, 0.0), time * 0.1));
-  let ny = hash3(vec3<f32>(p + vec2<f32>(0.0, eps), time * 0.1));
+  let eps = 0.05;
+  let q = p + vec2<f32>(0.0, time * 0.1);
+  let n = valueNoise(q);
+  let nx = valueNoise(q + vec2<f32>(eps, 0.0));
+  let ny = valueNoise(q + vec2<f32>(0.0, eps));
   return vec2<f32>(ny - n, n - nx) / eps;
+}
+
+// ── Idea 1 (2026-12-29): field-aligned rays ──
+// Light rising from a ribbon's lower edge along the magnetic field, ray by ray.
+// up = height above the ribbon. x = brightness, y = how far up its own ray (0 foot, 1 top).
+fn curtainRay(x: f32, up: f32, width: f32, ribbonId: f32, time: f32) -> vec2<f32> {
+  if (up < -width * 0.25 || up > width * 11.0) { return vec2<f32>(0.0, 1.0); }
+  let seed = ribbonId * 17.3;
+  let tall = valueNoise(vec2<f32>(x * 9.0 + seed, time * 0.11));
+  let fine = valueNoise(vec2<f32>(x * 62.0 + seed * 3.0, time * 0.35 + seed));
+  let hair = valueNoise(vec2<f32>(x * 170.0 - seed, time * 0.5));
+  let reach = width * (2.0 + 6.0 * tall * tall + 3.0 * fine);
+  let rise = clamp(up / reach, 0.0, 1.0);
+  // Flaming: slow waves of brightness run up the rays
+  let flame = 0.72 + 0.28 * sin(up * 30.0 - time * 2.2 + tall * 9.0);
+  let body = smoothstep(-width * 0.25, width * 0.2, up) * (1.0 - rise) * (1.0 - rise);
+  return vec2<f32>(body * (0.25 + 1.1 * fine * fine + 0.35 * hair) * flame, rise);
+}
+
+// ── Idea 2 (2026-12-29): black aurora ──
+// Thin dark curls where the current flows back down. 1 = the glow is gone.
+fn blackAurora(p: vec2<f32>, time: f32) -> f32 {
+  let bend = vec2<f32>(valueNoise(p * 3.1 + vec2<f32>(time * 0.05, 4.0)), valueNoise(p * 3.1 + vec2<f32>(9.0, -time * 0.04)));
+  let field = valueNoise(p * vec2<f32>(3.4, 6.5) + bend * 2.6 + vec2<f32>(time * 0.07, 0.0));
+  let patches = smoothstep(0.35, 0.65, valueNoise(p * 2.3 + vec2<f32>(-time * 0.03, 21.0)));
+  return (1.0 - smoothstep(0.0, 0.17, abs(field - 0.5))) * patches;
 }
 
 fn auroraRibbon(x: f32, t: f32, ribbonId: f32) -> vec2<f32> {
@@ -94,7 +126,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let treble = audio.z;
 
   let numRibbons = i32(3.0 + u.zoom_params.x * 5.0);
-  let flowSpeed = (0.2 + u.zoom_params.y * 0.6) * (1.0 + mids * 0.25);
+  let flowSpeed = 0.2 + u.zoom_params.y * 0.6;
   let ribbonWidth = 0.02 + u.zoom_params.z * 0.06;
   let glowIntensity = (0.4 + u.zoom_params.w * 1.5) * (1.0 + bass * 0.35);
 
@@ -128,6 +160,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let mouseInfluence = smoothstep(0.55, 0.0, length((uv - mousePos) * aspectVec));
 
+  let voids = blackAurora(uv * aspectVec + ripplePerturb, time);
+
   // Starfield in background
   let starField = stars(uv + ripplePerturb * 0.2, time) * (0.6 + treble * 0.4);
 
@@ -138,10 +172,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   for (var i: i32 = 0; i < numRibbons; i = i + 1) {
     let fi = f32(i);
-    let ribbonBase = auroraRibbon(uv.x + ripplePerturb.x, time * flowSpeed, fi);
+    let ribbonBase = auroraRibbon(uv.x + ripplePerturb.x, time * flowSpeed + mids * 0.8, fi);
 
-    let curl = curlNoise(vec2<f32>(uv.x * 2.2, time * 0.2), time);
-    var ribbonPos = ribbonBase + curl * 0.08 * (1.0 + bass * 0.4);
+    let curl = curlNoise(vec2<f32>(uv.x * 2.2, time * 0.2 + fi * 5.3), time);
+    var ribbonPos = ribbonBase + curl * 0.035 * (1.0 + bass * 0.4);
 
     if (hasMouse) {
       let toMouse = mousePos - ribbonPos;
@@ -157,7 +191,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let height = clamp((uv.y - 0.3) / 0.45, 0.0, 1.0);
     let color = auroraColor(height, intensityMod * glowIntensity, treble);
 
-    let glow = smoothstep(width * 3.5, width, dist) * glowIntensity * 0.45;
+    let glow = smoothstep(width * 3.5, width, dist) * glowIntensity * 0.45 * (1.0 - 0.72 * voids);
 
     // Corona discharge crown at each ribbon crest (local max of ribbonShape)
     let crestMask = ribbonShape * smoothstep(width * 1.8, width * 0.35, dist);
@@ -169,8 +203,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let sparkCell = pow(max(0.0, sparkLon), 22.0) * sparkLat * ribbonShape;
     reconnectionSparks += sparkCell * reconnectionBurst;
 
-    let contribution = color * (ribbonShape + glow) + corona;
-    let alpha = ribbonShape * 0.8 + glow * 0.25 + crestMask * 0.2;
+    // Idea 1: green at the foot, red where the air is thin. Rays use up coverage like the rest,
+    // so overlapping curtains hide each other instead of adding up to white.
+    let ray = curtainRay(uv.x + ripplePerturb.x, ribbonPos.y - uv.y - ripplePerturb.y, width, fi, time);
+    let rayLight = ray.x * (1.0 - 0.72 * voids);
+    let rayColor = mix(vec3<f32>(0.16, 0.92, 0.40), vec3<f32>(0.80, 0.16, 0.24), smoothstep(0.2, 0.75, ray.y));
+
+    let contribution = color * (ribbonShape + glow) + corona + rayColor * rayLight * glowIntensity * (0.85 + treble * 0.3);
+    let alpha = ribbonShape * 0.8 + glow * 0.25 + crestMask * 0.2 + rayLight * 0.4;
 
     auroraRGB += contribution * (1.0 - auroraCoverage);
     auroraCoverage = min(auroraCoverage + alpha, 1.0);
@@ -186,18 +226,30 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let proton = smoothstep(ribbonWidth * 0.65, 0.0, arcDist);
   auroraRGB += vec3<f32>(0.78, 0.16, 0.12) * proton * glowIntensity * 0.42;
 
+  // ── Idea 3 (2026-12-29): picket fence ─────────────────────────────
+  // Green stripes standing in a row under the southern arc, drifting west. Only part of the arc
+  // carries them, and that part wanders.
+  let fenceX = uv.x * aspect * 34.0 + time * 0.22;
+  let picket = floor(fenceX);
+  let picketLen = ribbonWidth * (1.5 + 1.9 * hash2(vec2<f32>(picket, 5.0)));
+  let hang = uv.y + ripplePerturb.y - (firstRibbonY + ribbonWidth * 3.9);
+  let stripe = (1.0 - smoothstep(0.0, 0.46, abs(fract(fenceX) - 0.5))) * (0.45 + 0.75 * hash2(vec2<f32>(picket, 9.0)));
+  let fenceSpan = smoothstep(0.42, 0.66, valueNoise(vec2<f32>(uv.x * 2.6 + time * 0.02, time * 0.03 + 40.0)));
+  let fence = stripe * smoothstep(-ribbonWidth * 0.2, ribbonWidth * 0.25, hang) * (1.0 - smoothstep(0.0, picketLen, hang)) * fenceSpan;
+  auroraRGB += vec3<f32>(0.22, 0.95, 0.36) * fence * glowIntensity * (0.62 + 0.4 * mids);
+
   // ── Idea 2: star occultation ──────────────────────────────────────
   let visibleStars = starField * (1.0 - auroraCoverage);
   let bg = mix(src.rgb, src.rgb * 0.65 + visibleStars * 0.35, 0.4);
   let sparkColor = vec3<f32>(0.75, 0.92, 1.0) * reconnectionSparks * glowIntensity * 2.8;
-  var hdr = bg + auroraRGB + vec3<f32>(rippleGlow) + sparkColor;
+  let hdr = bg + auroraRGB + vec3<f32>(rippleGlow) + sparkColor;
 
   // Exact previous frame history load for continuous atmospheric persistence
+  // It holds display colour, so it is mixed in after the tone curve, not before it
   let history = historyAt(uv - ripplePerturb * 0.5, resolution);
-  hdr += history.rgb * 0.06;
 
-  let displayAlpha = clamp(src.a * 0.7 + auroraCoverage * 0.6 + length(visibleStars) * 0.2 + proton * 0.12 + reconnectionSparks * 0.15, 0.0, 1.0);
-  let toneMapped = aces(max(hdr, vec3<f32>(0.0)));
+  let displayAlpha = clamp(src.a * 0.7 + auroraCoverage * 0.6 + length(visibleStars) * 0.2 + proton * 0.12 + fence * 0.1 + reconnectionSparks * 0.15, 0.0, 1.0);
+  let toneMapped = mix(aces(max(hdr, vec3<f32>(0.0))), clamp(history.rgb, vec3<f32>(0.0), vec3<f32>(1.0)), select(0.0, 0.06, any(history.rgb > vec3<f32>(0.0))));
 
   textureStore(writeTexture, coord, vec4<f32>(toneMapped, displayAlpha));
   textureStore(dataTextureA, coord, vec4<f32>(toneMapped, bassSmooth));

@@ -2,7 +2,7 @@
   "id": "alpha-watercolor-wetness",
   "name": "Alpha Watercolor Wetness",
   "url": "shaders/alpha-watercolor-wetness.wgsl",
-  "description": "Watercolor simulation with wetness map in alpha. Pigment flows with water gradients via capillary action. Wet areas allow bleeding; dry areas lock pigment. Mouse drops colored water; ripples add water drops. Authentic dark-edge effects at wet boundaries.",
+  "description": "Watercolor simulation with wetness map in alpha. Water wicks along the paper fibres and carries pigment with it. Wet areas allow bleeding; dry areas lock pigment behind a dark tide line. The mouse paints colored water; clicks drop clean water that blooms into cauliflowers in a damp wash.",
   "tags": [
     "watercolor",
     "paint",

@@ -3,8 +3,9 @@
 //  Category: image
 //  Features: mouse-driven, audio-reactive, volumetric-transport, temporal-feedback, click-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-11-15
+//  Upgraded: 2026-11-15, 2026-12-29
 //  Ideas: sub-pixel exact-load advection & vorticity confinement (§12.2D); dichroic Rayleigh Beer-Lambert extinction (§12.2F)
+//  Ideas (2026-12-29): lamp-side shading through the stored density; milky haze over the photo; Stardust capture tracks
 //  A packing: raw [density, scattering energy, velocity.x, velocity.y]
 // ═══════════════════════════════════════════════════════════════════
 
@@ -46,6 +47,29 @@ fn curlAt(pixel: vec2<i32>, size: vec2<i32>) -> f32 {
   let b = stateAt(pixel + vec2<i32>(0, 1), size).z;
   let t = stateAt(pixel + vec2<i32>(0, -1), size).z;
   return 0.5 * ((r - l) - (b - t));
+}
+
+const TRACK_LIFE: f32 = 2.8;
+
+// ── Idea 3 (2026-12-29): Stardust tracks ──
+// Aerogel flown on the Stardust probe stopped comet grains: each left a hollow, wide at the entry
+// and tapering to the grain at its tip, with crushed gel packed round it.
+// p and entry are aspect-corrected uv, age is seconds since the hit. x = hollow, y = wall, z = grain.
+fn captureTrack(p: vec2<f32>, entry: vec2<f32>, heading: f32, reach: f32, age: f32) -> vec3<f32> {
+  let dir = vec2<f32>(cos(heading), sin(heading));
+  let rel = p - entry;
+  let along = dot(rel, dir);
+  let across = abs(dot(rel, vec2<f32>(-dir.y, dir.x)));
+  let head = reach * (1.0 - exp(-age * 9.0));
+  let healed = smoothstep(0.6, TRACK_LIFE, age);
+  let x = clamp(along / reach, 0.0, 1.0);
+  let radius = (0.028 * sqrt(sqrt(x)) * (1.0 - x) + 0.0012) * (1.0 - 0.6 * healed);
+  let cut = smoothstep(-0.004, 0.004, along) * (1.0 - smoothstep(head - 0.006, head, along));
+  let hollow = cut * (1.0 - smoothstep(radius * 0.7, radius, across));
+  let wall = cut * exp(-pow((across - radius * 1.2) / (0.0022 + radius * 0.16), 2.0));
+  let tip = rel - dir * head;
+  let grain = exp(-dot(tip, tip) * 60000.0);
+  return vec3<f32>(hollow, wall, grain) * (1.0 - healed);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -134,15 +158,50 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
+  // Idea 3: gather the tracks alive now, one from the calendar and one per click
+  let trackP = uv * aspectVec;
+  var track = vec3<f32>(0.0);
+  for (var k = 0; k < 2; k = k + 1) {
+    let beat = time / 6.0 + f32(k) * 0.5;
+    let age = fract(beat) * 6.0;
+    if (age >= TRACK_LIFE) { continue; }
+    let id = floor(beat) + f32(k) * 71.0;
+    let h = vec4<f32>(hash21(vec2<f32>(id, 3.7)), hash21(vec2<f32>(id, 11.9)), hash21(vec2<f32>(id, 23.1)), hash21(vec2<f32>(id, 41.3)));
+    track = max(track, captureTrack(trackP, (0.12 + 0.76 * h.xy) * aspectVec, h.z * 2.0 * PI, 0.16 + 0.12 * h.w, age));
+  }
+  for (var i = 0u; i < rippleCount; i = i + 1u) {
+    let ripple = u.ripples[i];
+    let age = time - ripple.z;
+    if (age >= 0.0 && age < TRACK_LIFE) {
+      track = max(track, captureTrack(trackP, ripple.xy * aspectVec, hash21(ripple.xy * 57.0) * 2.0 * PI, 0.24, age));
+    }
+  }
+  // The impact leaves its heat in the stored energy, where the smoke carries it off
+  energy += track.z * 0.12 * lightPower;
+
   density = clamp(density * exp(-0.006 - 0.004 * backgroundVisibility), 0.0, 2.5);
   energy = clamp(energy * exp(-0.014), 0.0, 3.0);
   velocity = clamp(velocity * 0.985, vec2<f32>(-0.75), vec2<f32>(0.75));
   textureStore(dataTextureA, coord, vec4<f32>(density, energy, velocity));
 
   let sourceUV = clamp(uv + velocity * 0.012, vec2<f32>(0.0), vec2<f32>(1.0));
-  let source = textureSampleLevel(readTexture, u_sampler, sourceUV, 0.0);
-  let opticalDepth = density * (0.65 + densityGain * 0.85);
+  let sharpSource = textureSampleLevel(readTexture, u_sampler, sourceUV, 0.0);
+  // Idea 3: what the light sees. Tracks only show where there is smoke to be cut.
+  let gel = smoothstep(0.01, 0.1, density);
+  let seen = density * (1.0 - 0.85 * track.x) + gel * track.y * 0.55;
+  let opticalDepth = seen * (0.65 + densityGain * 0.85);
   let transmittance = exp(-opticalDepth);
+  // ── Idea 2 (2026-12-29): milky haze ──
+  // Silica scatters by small angles too, so the photo loses its edges behind thick smoke
+  let haze = 1.0 - exp(-opticalDepth * 1.6);
+  var hazed = sharpSource.rgb;
+  let taps = select(0, 12, haze > 0.02); // clear air needs no blur
+  for (var k = 0; k < taps; k = k + 1) {
+    let angle = f32(k) * 2.39996;
+    let offset = vec2<f32>(cos(angle), sin(angle)) * sqrt((f32(k) + 0.5) / 12.0) * haze * 0.012 / aspectVec;
+    hazed += textureSampleLevel(readTexture, u_sampler, clamp(sourceUV + offset, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+  }
+  let source = vec4<f32>(hazed / f32(taps + 1), sharpSource.a);
   // ── Idea 2: dichroic Rayleigh Beer-Lambert extinction (§12.2F) ────────────
   // Silica aerogel scatters short blue wavelengths out of the beam, leaving
   // transmitted background silhouettes warm amber-orange.
@@ -157,16 +216,27 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let surfaceScatter = pow(clamp(dot(normal, lightVector), 0.0, 1.0), 2.0);
   let rayleigh = vec3<f32>(0.18, 0.62, 1.75) * rayleighPhase * blueScatter;
   let mie = vec3<f32>(1.35, 1.05, 0.72) * hgPhase * (0.65 + audio.x * 0.7);
+  // ── Idea 1 (2026-12-29): lamp-side shading ──
+  // Smoke between this pixel and the lamp dims the light that gets here
+  let toLamp = (mouse - uv) * aspectVec;
+  let reach = min(length(toLamp), 0.26);
+  let lampStep = toLamp / max(length(toLamp), 0.0001) * reach / 6.0 / aspectVec * resolution;
+  var between = 0.0;
+  for (var k = 1; k <= 6; k = k + 1) {
+    between += stateAt(coord + vec2<i32>(round(lampStep * f32(k))), size).x;
+  }
+  let lampReach = exp(-between * reach * 6.0 * (0.65 + densityGain * 0.85));
+  let shading = mix(0.42, 1.3, lampReach);
   let cursorLight = (0.18 + hoverLight * 1.8 + heldPlume * 2.4) * lightPower;
-  let inScatter = (rayleigh + mie) * density * (0.08 + surfaceScatter * 0.65) * cursorLight;
-  let multipleScatter = vec3<f32>(0.16, 0.48, 1.1) * energy * (0.35 + audio.y * 0.4);
+  let inScatter = (rayleigh + mie) * seen * (0.08 + surfaceScatter * 0.65) * cursorLight * shading;
+  let multipleScatter = vec3<f32>(0.16, 0.48, 1.1) * energy * (0.35 + audio.y * 0.4) * mix(1.0, shading, 0.6) + vec3<f32>(0.55, 0.75, 1.0) * gel * (track.y * 0.22 + track.z * 1.6) * lightPower;
   var hdr = source.rgb * mix(vec3<f32>(1.0), spectralTrans, 0.45 + 0.55 * backgroundVisibility);
   hdr += inScatter + multipleScatter + density * audio * vec3<f32>(0.05, 0.08, 0.12);
   let alpha = clamp(source.a * 0.15 + (1.0 - transmittance) * (0.78 + blueScatter * 0.08) + energy * 0.045, 0.0, 1.0);
   let result = vec4<f32>(aces(max(hdr, vec3<f32>(0.0))), alpha);
   textureStore(writeTexture, coord, result);
 
-  let sourceDepth = textureLoad(readDepthTexture, coord, 0).r;
+  let sourceDepth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let volumetricDepth = mix(sourceDepth, 0.5, alpha * 0.5);
   textureStore(writeDepthTexture, coord, vec4<f32>(volumetricDepth, 0.0, 0.0, 0.0));
 }
