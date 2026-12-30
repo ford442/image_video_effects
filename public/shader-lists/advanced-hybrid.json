@@ -3,7 +3,7 @@
     "id": "aero-chromatics-prismatic",
     "name": "Aero Chromatics Prismatic",
     "url": "shaders/aero-chromatics-prismatic.wgsl",
-    "description": "Wind-driven chromatic smoke trails enhanced with physical prismatic dispersion via Cauchy's equation. Each wavelength refracts at a different angle through a virtual lens, creating rainbow edge effects on advected smoke.",
+    "description": "Wind-driven chromatic smoke trails enhanced with physical prismatic dispersion via Cauchy's equation. Each wavelength refracts at a different angle through a virtual lens, creating rainbow edge effects on advected smoke. A bow shock stands ahead of the pointer at a Mach number set by Wind Force, vapour condensing behind it glows in iridescent bands, and small wool tufts show the local wind.",
     "tags": [
       "prismatic",
       "dispersion",

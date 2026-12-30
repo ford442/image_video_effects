@@ -323,7 +323,7 @@
     "category": "hybrid",
     "type": "compute",
     "url": "shaders/hyb-neural-voronoi-feedback.wgsl",
-    "description": "Voronoi neural cells, FBM-driven feedback drift, and glowing neural dust are blended over the input image while preserving alpha.",
+    "description": "Voronoi neural cells, FBM-driven feedback drift, and glowing neural dust are blended over the input image while preserving alpha. Each cell grows forking dendrites, releases vesicles across the seam when it fires, and seams between cells that fire together warm up.",
     "features": [
       "hybrid",
       "voronoi",
