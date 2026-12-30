@@ -7,6 +7,7 @@ import { readGraphLabEnabled } from '../../graphLab/graphLabFlags';
 import { GraphLabLauncher } from '../graphLab/GraphLabLauncher';
 import { ModMatrixHost } from '../modulation/ModMatrixHost';
 import { StageOutputHost } from '../output/StageOutputHost';
+import { ShowModeHost } from '../showMode/ShowModeHost';
 
 // Debug tool: kept out of the main bundle until it is first opened.
 const ShaderScanner = lazy(() => import(/* webpackChunkName: "shader-scanner" */ '../ShaderScanner'));
@@ -42,6 +43,12 @@ export interface AppOverlaysProps {
     slotParams?: SlotParams[];
     inputSource?: InputSource;
     currentImageUrl?: string;
+    /** The renderer and the startup effect are up. */
+    sessionReady?: boolean;
+    /** The main tab, with its canvas, is showing. */
+    rendering?: boolean;
+    /** Controls hidden: the canvas fills the window. */
+    canvasFull?: boolean;
 }
 
 export function AppOverlays({
@@ -73,6 +80,9 @@ export function AppOverlays({
     slotParams,
     inputSource,
     currentImageUrl,
+    sessionReady = false,
+    rendering = false,
+    canvasFull = false,
 }: AppOverlaysProps) {
     // Mount the lazy scanner on first open and keep it mounted (it owns scan state).
     const [scannerMounted, setScannerMounted] = useState(showShaderScanner);
@@ -127,6 +137,15 @@ export function AppOverlays({
             <ModMatrixHost modes={modes} availableModes={availableModes} />
             {/* Stage outputs: projector windows + corner pin (lazy panel, docs/STAGE_OUTPUTS.md). */}
             <StageOutputHost rendererRef={rendererRef} />
+            {rendererRef && (
+                <ShowModeHost
+                    ready={sessionReady}
+                    rendererRef={rendererRef}
+                    rendering={rendering}
+                    canvasFull={canvasFull}
+                    isRecording={isRecording}
+                />
+            )}
             <div
                 ref={rouletteFlashRef}
                 className="roulette-flash"

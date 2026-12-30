@@ -85,6 +85,8 @@ The OSC decoder ships as a lazy `osc` chunk — it is never in the main bundle (
 
 ## Project files
 
+The running session is also saved on its own and offered again after a crash or reload: [SHOW_MODE.md](SHOW_MODE.md).
+
 Use **Export project (.pixelocity.json)** to download a user-owned session file; no account or server is involved. **Import project…** validates the complete file before applying any part of it and lists anything that needs attention.
 
 Project schema v2 is an envelope around the existing formats, not another shader-stack model:

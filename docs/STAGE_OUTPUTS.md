@@ -18,6 +18,8 @@ as the control window: no second device, no readback.
                                               → one corner-pin pass per output ───►┘
 ```
 
+Running a show (session autosave, keeping displays awake, the close guard): [SHOW_MODE.md](SHOW_MODE.md).
+
 ## Using it
 
 1. Header → **📽 Stage** → **Open stage window**. With the Window Management API

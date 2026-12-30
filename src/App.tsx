@@ -252,7 +252,7 @@ function MainApp() {
         setStatus,
     });
 
-    useShaderBoot({
+    const bootSettled = useShaderBoot({
         rendererReady,
         shadersReady,
         modes,
@@ -896,6 +896,9 @@ function MainApp() {
                 slotParams={slotParams}
                 inputSource={inputSource}
                 currentImageUrl={currentImageUrl}
+                sessionReady={bootSettled}
+                rendering={rendererReady && activeTab === 'main'}
+                canvasFull={!showSidebar && activeTab === 'main'}
             />
         </div>
     );
