@@ -23,6 +23,8 @@ export interface DeviceRecoveryStatus {
   state: DeviceRecoveryState;
   /** Recovery attempts since the page loaded (auto + manual). */
   attempts: number;
+  /** Runtime device losses since the page loaded. */
+  losses: number;
   lastLoss: DeviceLossInfo | null;
   /** Why the last attempt failed (boot-probe lastError when available). */
   lastError: string | null;
@@ -48,6 +50,7 @@ export class DeviceRecoveryController {
   private status: DeviceRecoveryStatus = {
     state: 'idle',
     attempts: 0,
+    losses: 0,
     lastLoss: null,
     lastError: null,
     lastRecoveredAt: null,
@@ -67,7 +70,7 @@ export class DeviceRecoveryController {
     const now = this.deps.now?.() ?? Date.now();
     const recentRecovery =
       this.status.lastRecoveredAt !== null && now - this.status.lastRecoveredAt < AUTO_RECOVERY_COOLDOWN_MS;
-    this.update({ state: 'lost', lastLoss: info, lastError: null });
+    this.update({ state: 'lost', losses: this.status.losses + 1, lastLoss: info, lastError: null });
     if (recentRecovery) {
       this.fail(`GPU device lost again (${info.reason}) within ${AUTO_RECOVERY_COOLDOWN_MS / 1000}s of a recovery`);
       return;

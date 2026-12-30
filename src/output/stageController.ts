@@ -26,6 +26,7 @@ import {
 } from './outputLayout';
 import { getFramePacer, type PacingStatus } from './framePacer';
 import { getOutputLayoutStore, OutputLayoutStore, resetOutputLayoutStoreForTests } from './outputLayoutStore';
+import { setOpenStageCount } from './stageOpenStore';
 import {
   isValidOutputId,
   parseStageToControl,
@@ -674,6 +675,7 @@ export class StageController {
 
   private emit(): void {
     const snapshot = this.list();
+    setOpenStageCount(snapshot.filter((s) => s.state !== 'closed' && s.state !== 'failed').length);
     for (const l of this.listeners) l(snapshot);
   }
 }

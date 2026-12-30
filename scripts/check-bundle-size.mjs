@@ -56,7 +56,7 @@ if (!Number.isFinite(limitKib) || limitKib <= 0) {
 const limitBytes = Math.round(limitKib * 1024);
 
 const main = readAsset(manifest, 'main.js');
-const lazyAssets = ['auto-dj.js', 'transformers.js', 'web-llm.js', 'gpu-encode.js', 'render-worker.js', 'osc.js', 'graph-lab.js', 'graph-lab-canvas.js', 'graph-lab-editor.js', 'shader-scanner.js', 'main-renderer.js', 'shader-sound.js', 'shaderSound.worklet.js', 'live-sound.js', 'soundCapture.worklet.js']
+const lazyAssets = ['auto-dj.js', 'transformers.js', 'web-llm.js', 'gpu-encode.js', 'render-worker.js', 'osc.js', 'graph-lab.js', 'graph-lab-canvas.js', 'graph-lab-editor.js', 'shader-scanner.js', 'main-renderer.js', 'show-mode.js', 'show-mode-panel.js', 'shader-sound.js', 'shaderSound.worklet.js', 'live-sound.js', 'soundCapture.worklet.js']
   .map(key => readAsset(manifest, key))
   .filter(Boolean);
 

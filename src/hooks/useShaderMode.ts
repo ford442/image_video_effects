@@ -20,7 +20,8 @@ export interface UseShaderModeOptions {
 }
 
 export interface UseShaderModeReturn {
-    setMode: (index: number, mode: RenderMode) => Promise<void>;
+    /** `params`: values that come with the shader (shared chain, project); they win over its defaults. */
+    setMode: (index: number, mode: RenderMode, params?: Partial<SlotParams>) => Promise<void>;
     updateSlotParam: (slotIndex: number, updates: Partial<SlotParams>) => void;
     mapShaderParamUpdates: (slotParamsUpdates: Record<string, number>, slotIndex: number) => Partial<SlotParams>;
     handleApplyParamsDirect: (paramsList: Record<string, number>[]) => void;
@@ -67,7 +68,7 @@ export function useShaderMode({
         });
     }, [mapShaderParamUpdates, rendererRef]);
 
-    const applyMode = useCallback(async (index: number, mode: RenderMode) => {
+    const applyMode = useCallback(async (index: number, mode: RenderMode, params?: Partial<SlotParams>) => {
         // New shader → old performer bases for this slot are meaningless.
         if (modesRef.current[index] !== mode) clearAudioParamHolds(index);
 
@@ -105,7 +106,7 @@ export function useShaderMode({
                 const hardcodedDefaults = getShaderDefaults(shaderEntry.id, shaderEntry.params?.length || 4);
                 const hasHardcoded = hardcodedDefaults.some(v => v !== 0.5);
                 
-                if (ok && (shaderEntry.params?.length || hasHardcoded)) {
+                if (ok && (params || shaderEntry.params?.length || hasHardcoded)) {
                     const paramDefaults: Partial<SlotParams> = {};
                     const numParams = shaderEntry.params?.length || hardcodedDefaults.length;
                     
@@ -121,7 +122,7 @@ export function useShaderMode({
                         const current = prev[index];
                         if (!current) return prev;
                         const next = [...prev];
-                        next[index] = { ...current, ...paramDefaults };
+                        next[index] = { ...current, ...paramDefaults, ...params };
                         return next;
                     });
                 }
@@ -138,16 +139,16 @@ export function useShaderMode({
     }, [availableModes, rendererRef, modesRef, slotShaderStatusRef, setModes, setSlotShaderStatus, setSlotParams]);
 
     /** Picks made while a slot is loading; the newest one is applied when the load settles. */
-    const pendingModesRef = useRef(new Map<number, RenderMode>());
+    const pendingModesRef = useRef(new Map<number, { mode: RenderMode; params?: Partial<SlotParams> }>());
 
-    const setMode = useCallback(async (index: number, mode: RenderMode) => {
+    const setMode = useCallback(async (index: number, mode: RenderMode, params?: Partial<SlotParams>) => {
         if (slotShaderStatusRef.current[index] === 'loading') {
-            pendingModesRef.current.set(index, mode);
+            pendingModesRef.current.set(index, { mode, params });
             return;
         }
-        let next: RenderMode | undefined = mode;
+        let next: { mode: RenderMode; params?: Partial<SlotParams> } | undefined = { mode, params };
         while (next !== undefined) {
-            await applyMode(index, next);
+            await applyMode(index, next.mode, next.params);
             next = pendingModesRef.current.get(index);
             pendingModesRef.current.delete(index);
         }

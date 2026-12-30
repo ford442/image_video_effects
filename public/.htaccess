@@ -23,15 +23,27 @@
         Header set Expires "0"
     </FilesMatch>
 
-    # Cache hashed assets (JS/CSS with content hash) for 1 year
-    <FilesMatch "\.[0-9a-f]{8,}\.(js|css)$">
+    # Media with stable names: 30 days
+    <FilesMatch "\.(png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+
+    # Names that stay the same across deploys (shaders/*.wgsl, shader lists, manifests,
+    # version.json, wasm/*): keep a copy, but ask the server before every use. Otherwise an old
+    # wasm/ bridge can be paired with a new main bundle. A match costs one 304.
+    <FilesMatch "\.(wgsl|json|wasm|js|mjs|css)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+
+    # Content-hashed names (static/js/main.<hash>.js, <chunk>.<hash>.chunk.js, *.css, *.wasm):
+    # 1 year. After the block above, so it wins for them.
+    <FilesMatch "\.[0-9a-f]{8,}(\.chunk)?\.(js|css|wasm)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 
-    # Cache media files for 30 days
-    <FilesMatch "\.(png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|wasm)$">
-        Header set Cache-Control "public, max-age=2592000"
-    </FilesMatch>
+    # mod_deflate sends ETag "x-gzip" but compares If-None-Match with "x", so a compressed file
+    # would never get its 304. Drop the suffix from the request.
+    RequestHeader edit "If-None-Match" "-gzip\"" "\""
 </IfModule>
 
 # Enable gzip compression

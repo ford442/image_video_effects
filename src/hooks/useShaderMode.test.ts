@@ -21,7 +21,10 @@ function setup() {
   };
   const status: Array<'idle' | 'loading' | 'error'> = ['idle', 'idle', 'idle'];
   const modes: RenderMode[] = ['none', 'none', 'none'];
-  const entries = ['a', 'b', 'c'].map((id) => ({ id, name: id, url: `shaders/${id}.wgsl` })) as ShaderEntry[];
+  const entries = ['a', 'b', 'c'].map((id) => ({
+    id, name: id, url: `shaders/${id}.wgsl`, params: [{ id: 'p', name: 'P', default: 0.1 }],
+  })) as unknown as ShaderEntry[];
+  let params = [{ zoomParam1: 0.5, zoomParam2: 0.5 }] as SlotParams[];
   const { result } = renderHook(() =>
     useShaderMode({
       rendererRef: { current: renderer as unknown as RendererManager },
@@ -32,12 +35,12 @@ function setup() {
       inputSourceRef: { current: 'image' as InputSource },
       slotShaderStatusRef: { current: status },
       setModes: vi.fn(),
-      setSlotParams: vi.fn(),
+      setSlotParams: (next) => { params = typeof next === 'function' ? next(params) : next; },
       setSlotShaderStatus: vi.fn(),
       setInputSource: vi.fn(),
     }),
   );
-  return { result, renderer, loads };
+  return { result, renderer, loads, getParams: () => params };
 }
 
 describe('useShaderMode.setMode (#1395)', () => {
@@ -61,5 +64,20 @@ describe('useShaderMode.setMode (#1395)', () => {
 
     expect(renderer.loadShader.mock.calls.map(([id]) => id)).toEqual(['a', 'c']);
     expect(renderer.setSlotShader).toHaveBeenLastCalledWith(0, 'c');
+  });
+
+  it('keeps the params that came with the shader when its defaults arrive after the load (#1990)', async () => {
+    const { result, loads, getParams } = setup();
+    // A project import / session restore: the boot shader is still loading when it lands.
+    let boot: Promise<void> = Promise.resolve();
+    act(() => { boot = result.current.setMode(0, 'a'); });
+    await act(async () => { await result.current.setMode(0, 'b', { zoomParam1: 0.9 }); });
+    await act(async () => {
+      loads.get('a')!.resolve(true);
+      for (let i = 0; i < 20 && !loads.has('b'); i++) await Promise.resolve();
+      loads.get('b')!.resolve(true);
+      await boot;
+    });
+    expect(getParams()[0]).toMatchObject({ zoomParam1: 0.9, zoomParam2: 0.5 });
   });
 });

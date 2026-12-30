@@ -67,7 +67,15 @@ export interface ProjectImportOutcome {
 
 export interface UseProjectFileReturn {
   exportProject: () => { contents: string; filename: string };
-  importProject: (serialized: string) => Promise<ProjectImportOutcome>;
+  importProject: (serialized: string, options?: ProjectImportOptions) => Promise<ProjectImportOutcome>;
+}
+
+export interface ProjectImportOptions {
+  /**
+   * Load media refs that are not in this session's manifests too. For the session's own
+   * snapshots (services/session): the URL was playing in this browser a moment ago.
+   */
+  trustMediaRefs?: boolean;
 }
 
 function captureSource(options: UseProjectFileOptions): ProjectSource {
@@ -163,6 +171,12 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
       slotModes: options.slotModes,
       layers: options.slotLayers,
     });
+    // Links leave out values equal to the generic default. A project writes them all: on load a
+    // missing one would come back as the shader's own default instead.
+    chain.slots.forEach((slot, i) => {
+      const params = options.slotParams[i];
+      if (slot.shaderId && params) slot.params = { ...params };
+    });
     let timeline: VjSetExportPayload | undefined;
     if (options.timeline && options.recorderState !== 'recording') {
       timeline = buildVjSetExport('Project recording', chain, {
@@ -192,7 +206,7 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
     };
   }, [options]);
 
-  const importProject = useCallback(async (serialized: string): Promise<ProjectImportOutcome> => {
+  const importProject = useCallback(async (serialized: string, { trustMediaRefs = false }: ProjectImportOptions = {}): Promise<ProjectImportOutcome> => {
     const parsed = parseProjectFile(serialized);
     if (!parsed.ok) return { ok: false, errors: parsed.errors, warnings: [] };
 
@@ -210,6 +224,7 @@ export function useProjectFile(options: UseProjectFileOptions): UseProjectFileRe
       migratedFrom: parsed.migratedFrom,
       isMediaRefAvailable: source => {
         if (!source.ref) return false;
+        if (trustMediaRefs && source.kind !== 'stream') return true;
         if (source.kind === 'image') return imageRefs.has(source.ref);
         if (source.kind === 'video') return videoRefs.has(source.ref);
         if (source.kind === 'stream') return !!options.loadStream;

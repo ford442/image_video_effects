@@ -8,6 +8,7 @@
  * API is unavailable. Arrow keys / Tab are forwarded for corner calibration.
  */
 
+import { WakeLockController } from '../showMode/wakeLock';
 import { devicePixelSize, parseControlToStage, STAGE_TAG, type StageToControl } from './stageProtocol';
 
 const FORWARDED_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', '1', '2', '3', '4', 't', 'T', 'o', 'O', 'm', 'M']);
@@ -164,11 +165,16 @@ export function mountStage(win: Window, outputId: string): StagePageHandle {
   win.addEventListener('pagehide', onHide);
   doc.addEventListener('fullscreenchange', onFullscreen);
 
+  // The projector's own window: its lock does not depend on the control window being visible.
+  const wakeLock = new WakeLockController(win);
+  wakeLock.want(true);
+
   post({ px: STAGE_TAG, type: 'hello', outputId });
 
   return {
     dispose() {
       setPacing(false);
+      wakeLock.dispose();
       win.removeEventListener('message', onMessage);
       win.removeEventListener('resize', onResize);
       win.removeEventListener('keydown', onKey);

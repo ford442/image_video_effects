@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { sessionBridge } from '../../../services/session/sessionBridge';
 import type { UseProjectFileReturn } from '../../../hooks/useProjectFile';
 
 export interface ProjectFilePanelProps {
@@ -21,6 +22,7 @@ export const ProjectFilePanel: React.FC<ProjectFilePanelProps> = ({ projectFile 
       URL.revokeObjectURL(url);
       setWarnings([]);
       setStatus('Project exported');
+      sessionBridge.emit('exported');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Project export failed');
     }

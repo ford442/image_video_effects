@@ -22,7 +22,8 @@ import { useLiveControl } from './hooks/useLiveControl';
 import { useOscControl } from './hooks/useOscControl';
 import { useSetRecorder } from '../../hooks/useSetRecorder';
 import { useOfflineRender } from '../../hooks/useOfflineRender';
-import { useProjectFile } from '../../hooks/useProjectFile';
+import { useProjectFile, type UseProjectFileOptions } from '../../hooks/useProjectFile';
+import { useSessionBridge } from '../../hooks/useSessionBridge';
 import { useCoordinateNavigation } from './hooks/useCoordinateNavigation';
 import { useShaderMenuOptions } from './hooks/useShaderMenuOptions';
 import { useAiVjAutoTransition } from './hooks/useAiVjAutoTransition';
@@ -38,6 +39,7 @@ import { defaultSlotParams } from '../../app/constants/defaultSlotParams';
 import '../../styles/gold-glass-theme.css';
 
 const AudioInputPanel = lazy(() => import(/* webpackChunkName: "audio-input-panel" */ './panels/AudioInputPanel'));
+const ShowModePanel = lazy(() => import(/* webpackChunkName: "show-mode-panel" */ './panels/ShowModePanel'));
 const ShaderSoundPanel = lazy(() => import(/* webpackChunkName: "shader-sound-panel" */ './panels/ShaderSoundPanel'));
 
 const SIDEBAR_GROUPS = [
@@ -258,7 +260,7 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
             if (recorder.recorderState === 'playing') recorder.stopPlayback();
         },
     });
-    const projectFile = useProjectFile({
+    const projectOptions: UseProjectFileOptions = {
         modes,
         slotParams,
         slotModes: compositing?.slotModes,
@@ -289,7 +291,9 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
         setRenderQuality: onRenderQualityChange,
         setBindings: liveControl.setBindings,
         setTimeline: recorder.setTimeline,
-    });
+    };
+    const projectFile = useProjectFile(projectOptions);
+    useSessionBridge(projectFile, projectOptions, offlineRender.busy);
 
     const { shaders: ratedShaders, rateShader } = useShaderRatings();
     const { ratingMap, slotMenuOptions, generativeMenuOptions } = useShaderMenuOptions({
@@ -551,6 +555,15 @@ export const ControlsContainer: React.FC<ControlsProps> = ({
                     onIncludeSoundChange={onIncludeSoundChange}
                     onTakeScreenshot={onTakeScreenshot}
                 />
+            ),
+        },
+        {
+            id: 'show-mode', group: 'output', title: 'Show Mode',
+            keywords: 'show mode live wake lock display awake sleep autosave session snapshot restore backup crash',
+            node: (
+                <ErrorBoundary area="Show Mode" compact>
+                    <Suspense fallback={null}><ShowModePanel /></Suspense>
+                </ErrorBoundary>
             ),
         },
         {

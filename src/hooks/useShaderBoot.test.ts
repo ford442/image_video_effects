@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { useShaderBoot, type UseShaderBootOptions } from './useShaderBoot';
 import type { ShaderEntry } from '../renderer/types';
 
 const entry = (id: string): ShaderEntry => ({ id, name: id, url: `shaders/${id}.wgsl`, category: 'image' }) as ShaderEntry;
 
-function boot(ids: string[]) {
-  const setMode = vi.fn();
+function boot(ids: string[], setMode = vi.fn(async () => undefined)) {
   const setStatus = vi.fn();
   const options: UseShaderBootOptions = {
     rendererReady: true,
@@ -24,8 +23,8 @@ function boot(ids: string[]) {
     shaderCategory: 'image',
     syncInputSourceToRenderer: vi.fn(),
   };
-  renderHook(() => useShaderBoot(options));
-  return { setMode, setStatus };
+  const { result } = renderHook(() => useShaderBoot(options));
+  return { setMode, setStatus, result };
 }
 
 describe('useShaderBoot default Slot 1', () => {
@@ -40,9 +39,18 @@ describe('useShaderBoot default Slot 1', () => {
     expect(setMode).toHaveBeenCalledWith(0, 'liquid');
   });
 
+  it('is over once the startup effect has loaded, not before', async () => {
+    let loaded = () => undefined as void;
+    const { result } = boot(['liquid'], vi.fn(() => new Promise<undefined>((r) => { loaded = () => r(undefined); })));
+    expect(result.current).toBe(false);
+    await act(async () => { loaded(); });
+    expect(result.current).toBe(true);
+  });
+
   it('only prompts the user when neither default exists', () => {
-    const { setMode, setStatus } = boot(['datamosh']);
+    const { setMode, setStatus, result } = boot(['datamosh']);
     expect(setMode).not.toHaveBeenCalled();
     expect(setStatus).toHaveBeenCalledWith(expect.stringContaining('Select a shader'));
+    expect(result.current).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ export interface UseShareChainOptions {
     activeGenerativeShader: string;
     availableModesRef: RefObject<ShaderEntry[]>;
     aiVj: Alucinate | null;
-    setMode: (index: number, mode: RenderMode) => void;
+    setMode: (index: number, mode: RenderMode, params?: Partial<SlotParams>) => void;
     setActiveSlot: (index: number) => void;
     updateSlotParam: (slotIndex: number, updates: Partial<SlotParams>) => void;
     syncInputSourceToRenderer: (source: InputSource) => void;
@@ -212,8 +212,9 @@ export function useShareChain({
                 return;
             }
 
-            setMode(index, shaderId as RenderMode);
             const params = sharedParams[index];
+            // Only what the chain states wins over the shader's own defaults (packs leave params out).
+            setMode(index, shaderId as RenderMode, chain.slots[index]?.params);
             if (params) updateSlotParam(index, params);
         });
 

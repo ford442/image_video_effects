@@ -1,0 +1,53 @@
+.show-mode-banner {
+  position: fixed;
+  left: 16px;
+  bottom: 48px;
+  z-index: 1900;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 215, 0, 0.45);
+  border-radius: 8px;
+  background: rgba(12, 12, 20, 0.96);
+  color: #ddd;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.show-mode-banner p {
+  margin: 0 0 8px;
+}
+
+.show-mode-banner ul {
+  max-height: 30vh;
+  margin: 0 0 8px;
+  padding-left: 18px;
+  overflow: auto;
+}
+
+.show-mode-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.show-mode-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 48px;
+  z-index: 1900;
+  display: flex;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(12, 12, 20, 0.8);
+  color: #b8d8b8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.show-mode-pill strong {
+  color: #ffd700;
+}
+
+.show-mode-pill .warn {
+  color: #ffb347;
+}
