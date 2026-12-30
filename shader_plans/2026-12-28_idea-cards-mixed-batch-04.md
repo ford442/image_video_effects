@@ -124,3 +124,78 @@ RESCUES:
   e. Depth was read with working-size texel coordinates; now sampled at uv
 A PACKING: ACES display RGBA, exact C loads at coord and one texel either side; unchanged
 ```
+
+## Results (added after the edit)
+
+Where the result differs from the cards, or was found while implementing:
+
+- `hyb-neural-voronoi-feedback`, rescue a: raising the search start fixed only some wedges. The larger ones appear where two
+  sites nearly meet, because F2 - F1 is then near zero over a whole area. The seam now also checks the true distance to the
+  wall between the two sites. Ordinary seams keep their width.
+- `hyb-neural-voronoi-feedback`, rescue b: bass used to shorten the firing period. It now brightens the flash instead.
+- `aero-chromatics-prismatic`: without the compounding tone map most presets came out much darker, so the smoke feed is
+  lifted by part of what decay takes away. The lift fades out with Source Intensity, which still goes to black at 0.
+- `aero-chromatics-prismatic`: the vortex street flipped direction at a single pixel column and drew a vertical seam above
+  the pointer. It now turns over within a thin core.
+- `aero-chromatics-prismatic`: shock, bands and tufts are drawn on the output only. A keeps the ACES display RGBA of the
+  smoke, so the trails do not smear them.
+- `crt-phosphor-decay`, rescue b: the card says the spring let part of the frame read a half-written pointer. That was read
+  from the code, not seen in a render. What is certain is that its state never survived a frame.
+
+**Default pictures that change:**
+
+- `aero-chromatics-prismatic`: 97 % of pixels move. The photo is there again outside the lens instead of flat colour fields.
+- `crystal-facets`: 69 % move. Facets facing the lamp are tinted, and faint blue zones cross the stone. Same cut, same places.
+- `crt-phosphor-decay`: 50 % move. Dark areas lose their striped colour noise; two hair lines and soft streaks appear.
+- `hyb-neural-voronoi-feedback`: 39 % move. Somas have arms, and droplets cross the seams.
+
+Where each idea is: search `(2026-12-28)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings.
+
+### Render evidence (Mesa lavapipe, a software GPU, not a real one)
+
+`npm run shader:render` was run for all four at T0=0 and T0=600 with the arguments from section 3b: no non-finite pixels and
+no validation errors in any run. The script's Playwright Chromium is not available on this machine, so a local stand-in for
+the `playwright` module ran the script's own page function on Dawn (`webgpu` npm package) over lavapipe. Everything below
+comes from the same render core at 960x528 or 480x272.
+
+Share of pixels moved by more than 4/255 when one idea is turned off, T=600, default params, idle pointer in the centre:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| aero prismatic | bow shock | 3.8 % | crystal | fire | 46.2 % |
+| aero prismatic | iridescence | 4.2 % | crystal | doubling | 6.2 % |
+| aero prismatic | tufts | 1.5 % | crystal | growth zoning | 31.1 % |
+| neural voronoi | arbor | 25.4 % | CRT | damper wires | 0.8 % |
+| neural voronoi | vesicles | 6.6 % | CRT | streaking | 11.6 % |
+| neural voronoi | Hebbian seams | 1.8 % | CRT | high-voltage sag | 16.5 % |
+
+HEAD against the edit:
+
+| | aero prismatic | neural voronoi | crystal | CRT |
+|---|---|---|---|---|
+| mean luma, defaults, T=600 | 0.582 -> 0.512 | 0.670 -> 0.682 | 0.673 -> 0.663 | 0.427 -> 0.421 |
+| bass / mids / treble +0.02 at T=600, % moved | .1/.2/0 -> 0/0/0 | 4.2/9.3/0 -> 0/0.8/0 | 0/0/0 -> 0/0/0 | 0/0/.4 -> 0/0/0 |
+| largest luma step between frames, steady audio | .0002 -> .0001 | .0002 -> .0002 | .0228 -> .0032 | .0056 -> .0041 |
+| largest luma step between frames, beating audio | .0003 -> .0008 | .0102 -> .0098 | .1193 -> .1082 | .0354 -> .0406 |
+| frame time, less an empty shader, idle | 37 -> 45 ms | 42 -> 46 ms | 34 -> 43 ms | 43 -> 51 ms |
+
+Mean luma of the CRT after its source goes black: 0.237 / 0.211 / 0.210 at 6 / 120 / 300 frames on HEAD, 0.220 / 0.016 /
+0.001 now.
+
+Pixels moved by each slider from 0 to its maximum:
+
+| | slider 1 | slider 2 | slider 3 | slider 4 |
+|---|---|---|---|---|
+| aero prismatic | 32.4 -> 38.2 % | 88.3 -> 85.3 % | 4.4 -> 78.5 % | 97.3 -> 100 % |
+| neural voronoi | 85.3 -> 94.6 % | 88.3 -> 88.0 % | 4.5 -> 2.7 % | 99.3 -> 99.6 % |
+| crystal | 94.2 -> 94.6 % | 98.9 -> 98.8 % | 99.4 -> 98.6 % | 96.8 -> 97.5 % |
+| CRT | 40.6 -> 25.4 % | 100 -> 100 % | 0.6 -> 0.6 % | silent: 0 -> 0 % |
+
+- Zero non-finite pixels with all params and audio at full and nine clicks at T=7200, all params at zero, black and white
+  sources, the pointer in a corner and off the frame, and rgba16float state.
+- The luma steps under a beating input are the kick itself, which HEAD has too: `crystal-facets` brightens the whole frame
+  with bass. That was left alone.
+- CRT Halation Spread moves only 0.6 % of pixels on this scene, before and after.
+- naga clean 4 / 4; `npm run verify:shaders` passes all 11 gates.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.
