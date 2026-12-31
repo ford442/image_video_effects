@@ -2,30 +2,30 @@
 
 Module map after the App.tsx strangler and WebGPU frame-seam extraction.
 
-## Line counts (2026-08-01)
+## Core modules
 
-| Module | LOC | Epic target |
-|--------|-----|-------------|
-| [`src/App.tsx`](src/App.tsx) | ~692 | < 800 |
-| [`src/components/controls/ControlsContainer.tsx`](src/components/controls/ControlsContainer.tsx) | ~400 | < 500 |
-| [`src/components/app/AppShell.tsx`](src/components/app/AppShell.tsx) | ~442 | layout shell |
-| [`src/components/app/AppOverlays.tsx`](src/components/app/AppOverlays.tsx) | ~294 | modals + overlays |
-| [`src/renderer/WebGPURenderer.ts`](src/renderer/WebGPURenderer.ts) | ~470 | thin facade (IRenderer) |
+| Module | Role |
+|--------|-------------|
+| [`src/App.tsx`](../src/App.tsx) | state and hook wiring |
+| [`src/components/controls/ControlsContainer.tsx`](../src/components/controls/ControlsContainer.tsx) | controls panel host |
+| [`src/components/app/AppShell.tsx`](../src/components/app/AppShell.tsx) | layout shell |
+| [`src/components/app/AppOverlays.tsx`](../src/components/app/AppOverlays.tsx) | modals + overlays |
+| [`src/renderer/WebGPURenderer.ts`](../src/renderer/WebGPURenderer.ts) | IRenderer implementation |
 
 **WebGPU modules** (`src/renderer/webgpu/`, see [`src/renderer/README.md`](../src/renderer/README.md)):
 
-| Module | LOC | Mirrors |
-|--------|-----|---------|
-| `device.ts` | ~274 | `device.cpp` |
-| `resources.ts` | ~332 | `resources.cpp` |
-| `pipeline.ts` | ~470 | `pipeline.cpp` |
-| `frame.ts` | **~194** | thin `frame.cpp` facade |
-| `frameState.ts` | ~380 | renderer-owned state adapter |
-| `present.ts` | ~167 | scale copy + present portion of `frame.cpp` |
-| `slotDispatch.ts` | ~316 | slot/graph dispatch portion of `frame.cpp` |
-| `audioDepth.ts` | ~104 | `audio_depth.cpp` |
-| `WebGPUTiming.ts` | ~388 | `timing.cpp` |
-| `WebGPUMediaInput.ts` | ~326 | (image/video in `audio_depth.cpp`) |
+| Module | Mirrors |
+|--------|---------|
+| `device.ts` | `device.cpp` |
+| `resources.ts` | `resources.cpp` |
+| `pipeline.ts` | `pipeline.cpp` |
+| `frame.ts` | `frame.cpp` facade |
+| `frameState.ts` | renderer-owned state adapter |
+| `present.ts` | scale copy + present portion of `frame.cpp` |
+| `slotDispatch.ts` | slot/graph dispatch portion of `frame.cpp` |
+| `audioDepth.ts` | `audio_depth.cpp` |
+| `WebGPUTiming.ts` | `timing.cpp` |
+| `WebGPUMediaInput.ts` | (image/video in `audio_depth.cpp`) |
 
 `frame.ts` owns RAF/media refresh, uniforms, the history-ring head, FPS, and top-level timing.
 `slotDispatch.ts` owns parallel/chained ordering, the GraphRunner gate, quality pass caps,
@@ -76,7 +76,7 @@ Constants: [`src/app/constants/`](src/app/constants/) (`shaderDefaults`, `shader
 
 ## Controls — panels (#914)
 
-Directory: `src/components/controls/panels/` — see prior doc; `ControlsContainer` at ~400 LOC meets stretch target.
+Directory: `src/components/controls/panels/` — see prior doc.
 
 ---
 

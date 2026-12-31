@@ -483,16 +483,6 @@
       }
     },
     {
-      "id": "gen-prismatic-aether-loom",
-      "added_by": "thumbnail-campaign",
-      "deferred_at": "2026-09-26",
-      "expires": "2026-10-26",
-      "reason": "gpu-capture-pending",
-      "renewals": 1,
-      "renewed_at": "2026-09-26",
-      "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
-    },
-    {
       "id": "gen-prismatic-quantum-glass-chrysalis-engine",
       "added_by": "thumbnail-campaign",
       "deferred_at": "2026-09-26",
@@ -511,16 +501,6 @@
     },
     {
       "id": "gen-psychedelic-time-warp-kaleidoscope",
-      "added_by": "thumbnail-campaign",
-      "deferred_at": "2026-09-26",
-      "expires": "2026-10-26",
-      "reason": "gpu-capture-pending",
-      "renewals": 1,
-      "renewed_at": "2026-09-26",
-      "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
-    },
-    {
-      "id": "gen-quantum-singularity-forge",
       "added_by": "thumbnail-campaign",
       "deferred_at": "2026-09-26",
       "expires": "2026-10-26",
@@ -576,16 +556,6 @@
       "expires": "2027-01-12",
       "reason": "other",
       "failure_note": "Cloud VM has no GPU. SwiftShader frames are finite; real-GPU thumbnail capture is still external."
-    },
-    {
-      "id": "gen-sentient-cyber-chrono-void-serpent",
-      "added_by": "thumbnail-campaign",
-      "deferred_at": "2026-09-26",
-      "expires": "2026-10-26",
-      "reason": "gpu-capture-pending",
-      "renewals": 1,
-      "renewed_at": "2026-09-26",
-      "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
     },
     {
       "id": "gen-silhouette-laser-rim",
@@ -678,31 +648,11 @@
       }
     },
     {
-      "id": "gen-symbiotic-cyber-fungal-core-reactor",
-      "added_by": "thumbnail-campaign",
-      "deferred_at": "2026-09-26",
-      "expires": "2026-10-26",
-      "reason": "gpu-capture-pending",
-      "renewals": 1,
-      "renewed_at": "2026-09-26",
-      "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
-    },
-    {
       "id": "gen-symbiotic-neuro-lattice",
       "added_by": "defer-thumbnail",
       "deferred_at": "2026-10-19",
       "expires": "2026-11-18",
       "reason": "gpu-capture-pending"
-    },
-    {
-      "id": "gen-symbiotic-plasma-reef-matrix",
-      "added_by": "thumbnail-campaign",
-      "deferred_at": "2026-09-26",
-      "expires": "2026-10-26",
-      "reason": "gpu-capture-pending",
-      "renewals": 1,
-      "renewed_at": "2026-09-26",
-      "failure_note": "no self-hosted gpu runner registered (gpu-required.yml / thumbs-capture-farm.yml); next capture wave"
     },
     {
       "id": "gen-synaptic-void-weaver",

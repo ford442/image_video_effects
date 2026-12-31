@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 /**
  * Cue crossfade hold (presentHold.ts): one copy per cue, one linear mix in the present
  * pass, a cut — never a thrown frame — when the hold cannot exist. Driven over the fake
@@ -15,7 +16,7 @@ interface Harness {
   state: WebGPUFrameState;
   hold: PresentHold;
   canvas: GPUTexture;
-  textures: Array<{ desc: GPUTextureDescriptor; destroy: ReturnType<typeof vi.fn> }>;
+  textures: Array<{ desc: GPUTextureDescriptor; destroy: Mock<() => undefined> }>;
   clock: { now: number };
   /** Encode one frame the way the presenter does: optional capture first, then the present's binding. */
   frame(opts?: { capture?: boolean; generative?: boolean }): ReturnType<PresentHold['presentBinding']>;
@@ -27,8 +28,8 @@ function harness(): Harness {
   const textures: Harness['textures'] = [];
   const createTexture = fake.device.createTexture.bind(fake.device);
   fake.device.createTexture = ((desc: GPUTextureDescriptor) => {
-    const texture = createTexture(desc) as GPUTexture & { destroy: ReturnType<typeof vi.fn> };
-    texture.destroy = vi.fn();
+    const texture = createTexture(desc) as GPUTexture & { destroy: Mock<() => undefined> };
+    texture.destroy = vi.fn<() => undefined>();
     textures.push({ desc, destroy: texture.destroy });
     return texture;
   }) as GPUDevice['createTexture'];

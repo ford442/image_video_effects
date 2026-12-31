@@ -164,6 +164,11 @@ jobs:
       - name: Job summary
         if: always()
         run: |
+          NEEDS_GPU="$(grep -m1 '^NEEDS GPU PASS' /tmp/deferral-expiry.txt 2>/dev/null || true)"
+          if [ -n "$NEEDS_GPU" ]; then
+            { echo "## ⚠️ Needs a GPU pass"; echo ""; echo "$NEEDS_GPU"; echo ""; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Needs a GPU pass::${NEEDS_GPU#NEEDS GPU PASS: }"
+          fi
           cat /tmp/thumb-status.txt >> "$GITHUB_STEP_SUMMARY" || true
           if [ -f /tmp/deferral-expiry.txt ]; then
             { echo ""; echo "### Deferral expiry"; echo '```'; cat /tmp/deferral-expiry.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

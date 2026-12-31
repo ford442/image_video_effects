@@ -114,12 +114,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('forwards setSlotShader and updateSlotParams to WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -137,9 +137,9 @@ describe('RendererManager shader forwarding', () => {
 
   it('forwards setSlotShader and updateSlotParams to WebGPURenderer', async () => {
     const webgpu = makeMockWebGPU();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -155,12 +155,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('forwards loadShaders to WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -178,12 +178,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('syncAllSlotParams pushes each slot to WASM', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -204,12 +204,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('resyncShaderStack reloads active modes after backend switch', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -237,11 +237,11 @@ describe('RendererManager shader forwarding', () => {
 
   it('does not auto-fallback to Canvas2D when WebGPU init fails', async () => {
     const js = makeMockJS();
-    (JSRenderer as Mock).mockImplementation(() => js);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (JSRenderer as Mock).mockImplementation(function () { return js; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
+    }; });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     const ok = await manager.init(canvas);
@@ -251,11 +251,11 @@ describe('RendererManager shader forwarding', () => {
 
   it('no-ops shader calls when Canvas2D fallback is active', async () => {
     const js = makeMockJS();
-    (JSRenderer as Mock).mockImplementation(() => js);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (JSRenderer as Mock).mockImplementation(function () { return js; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
+    }; });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -269,12 +269,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('forwards setInputSource to WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -292,9 +292,9 @@ describe('RendererManager shader forwarding', () => {
 
   it('forwards setInputSource to WebGPURenderer', async () => {
     const webgpu = makeMockWebGPU();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -305,12 +305,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('render() uploads video frames on WASM backend', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -322,9 +322,9 @@ describe('RendererManager shader forwarding', () => {
 
   it('addRipplePoint forwards to addRipple on shader backends', async () => {
     const webgpu = makeMockWebGPU();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -342,9 +342,9 @@ describe('RendererManager shader forwarding', () => {
     const webgpu = new Proxy(base, {
       get: (t, k) => (k in t || k === 'then' || typeof k === 'symbol' ? t[k] : (t[k] = vi.fn())),
     });
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -363,12 +363,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('forwards updateAudioFrequencyBins to WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -381,12 +381,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('delegates takeScreenshot to WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -398,12 +398,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('exposes getSlotState and getGPUTimings from WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -420,12 +420,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('delegates startRecording and stopRendererRecording to WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -443,12 +443,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('delegates getAudioData and isRecording from WASMRenderer', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -463,12 +463,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('delegates loadImage to WASMRenderer via duck-typed loadImage', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -481,12 +481,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('delegates loadImage to WebGPURenderer', async () => {
     const webgpu = makeMockWebGPU();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => ({
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -499,9 +499,9 @@ describe('RendererManager shader forwarding', () => {
   it('re-uploads the current image after switching to WASM (#1206)', async () => {
     const webgpu = makeMockWebGPU();
     const wasm = makeMockWASM();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -524,9 +524,9 @@ describe('RendererManager shader forwarding', () => {
     (wasm as unknown as { loadImageFromElement: Mock }).loadImageFromElement = vi
       .fn()
       .mockReturnValue({ width: 16, height: 8 });
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -541,9 +541,9 @@ describe('RendererManager shader forwarding', () => {
   it('resyncs the stored shader stack as part of switchRenderer (#1206)', async () => {
     const webgpu = makeMockWebGPU();
     const wasm = makeMockWASM();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -572,12 +572,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('reloadShader prefers reloadShaderFromURL on shader backends', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -589,12 +589,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('firePlasma falls back to addRipple when backend has no firePlasma', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -606,12 +606,12 @@ describe('RendererManager shader forwarding', () => {
 
   it('reports renderer type from metrics rather than instanceof', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return {
       init: vi.fn().mockResolvedValue(false),
       destroy: vi.fn(),
-    }));
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    }; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -632,9 +632,9 @@ describe('RendererManager shader forwarding', () => {
       return true;
     });
 
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -651,7 +651,7 @@ describe('RendererManager shader forwarding', () => {
     let webgpuInitCount = 0;
     const webgpuInstances: Array<{ init: Mock; destroy: Mock }> = [];
 
-    (WebGPURenderer as Mock).mockImplementation(() => {
+    (WebGPURenderer as Mock).mockImplementation(function () {
       const instance = {
         init: vi.fn(async () => {
           webgpuInitCount += 1;
@@ -685,8 +685,8 @@ describe('RendererManager shader forwarding', () => {
 
     const wasm = makeMockWASM();
     wasm.init = vi.fn().mockResolvedValue(false);
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
@@ -705,10 +705,10 @@ describe('RendererManager shader forwarding', () => {
     // The worker took the canvas, so switchRenderer releases it before WASM init and
     // performBackendSwitch has no previous renderer to restore by itself.
     const webgpu = makeMockWebGPU();
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
     const wasm = makeMockWASM();
     wasm.init = vi.fn().mockResolvedValue(false);
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
 
     const fresh = document.createElement('canvas');
     const acquireFreshCanvas = vi.fn(async () => fresh);
@@ -768,9 +768,9 @@ describe('RendererManager lifecycle', () => {
     cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
       rafCallbacks.delete(id);
     });
-    (WebGPURenderer as Mock).mockImplementation(() => makeMockWebGPU());
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return makeMockWebGPU(); });
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
   });
 
   afterEach(() => {
@@ -807,7 +807,7 @@ describe('RendererManager lifecycle', () => {
 
   it('render() takes no arguments and uploads video frames only on WASM', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
     await manager.switchRenderer('wasm');
@@ -822,7 +822,7 @@ describe('RendererManager lifecycle', () => {
     (webgpu as unknown as { releaseExclusiveGpu: () => Promise<void> }).releaseExclusiveGpu = vi.fn(
       () => new Promise<void>((resolve) => setTimeout(() => { releaseDone = true; resolve(); }, 5)),
     );
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
     await manager.destroy();
@@ -834,7 +834,7 @@ describe('RendererManager lifecycle', () => {
     let fatal: ((message: string) => void) | null = null;
     const wasm = makeMockWASM();
     (wasm as unknown as { setFatalErrorHandler: Mock }).setFatalErrorHandler = vi.fn((h) => { fatal = h; });
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
     const onBackendFailure = vi.fn();
     const manager = new RendererManager(DEFAULT_CONFIG, undefined, { onBackendFailure });
     await manager.init(canvas);
@@ -852,12 +852,12 @@ describe('RendererManager lifecycle', () => {
     let fatal: ((message: string) => void) | null = null;
     const wasm = makeMockWASM();
     (wasm as unknown as { setFatalErrorHandler: Mock }).setFatalErrorHandler = vi.fn((h) => { fatal = h; });
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
     const onBackendFailure = vi.fn();
     const manager = new RendererManager(DEFAULT_CONFIG, undefined, { onBackendFailure });
     await manager.init(canvas);
     await manager.switchRenderer('wasm');
-    (WebGPURenderer as Mock).mockImplementation(() => ({ init: vi.fn().mockResolvedValue(false), destroy: vi.fn() }));
+    (WebGPURenderer as Mock).mockImplementation(function () { return { init: vi.fn().mockResolvedValue(false), destroy: vi.fn() }; });
 
     fatal!('render loop stopped');
     await new Promise((r) => setTimeout(r, 20));
@@ -896,8 +896,8 @@ describe('RendererManager device-loss recovery', () => {
     vi.clearAllMocks();
     rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) =>
       setTimeout(() => cb(performance.now()), 0) as unknown as number);
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
   });
 
   afterEach(() => {
@@ -905,7 +905,7 @@ describe('RendererManager device-loss recovery', () => {
   });
 
   async function bootWith(first: ReturnType<typeof lossAwareWebGPU>, options = {}) {
-    (WebGPURenderer as Mock).mockImplementationOnce(() => first);
+    (WebGPURenderer as Mock).mockImplementationOnce(function () { return first; });
     const statuses: string[] = [];
     const onBackendFailure = vi.fn();
     const manager = new RendererManager(DEFAULT_CONFIG, undefined, {
@@ -923,7 +923,7 @@ describe('RendererManager device-loss recovery', () => {
     const first = lossAwareWebGPU();
     const second = lossAwareWebGPU();
     const { manager, statuses, onBackendFailure } = await bootWith(first);
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
 
     first.fatal!('GPU device lost (unknown)', loss());
     await settle();
@@ -956,7 +956,7 @@ describe('RendererManager device-loss recovery', () => {
     const { manager, statuses } = await bootWith(first);
     let releaseInit!: (ok: boolean) => void;
     (second.init as Mock).mockReturnValue(new Promise<boolean>((r) => { releaseInit = r; }));
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
 
     first.fatal!('Render worker crashed (boom)', {
       kind: 'worker-died', reason: 'render worker crashed', message: 'boom', at: Date.now(),
@@ -978,7 +978,7 @@ describe('RendererManager device-loss recovery', () => {
     const first = lossAwareWebGPU();
     const failing = lossAwareWebGPU(false);
     const { manager, statuses, onBackendFailure } = await bootWith(first);
-    (WebGPURenderer as Mock).mockImplementation(() => failing);
+    (WebGPURenderer as Mock).mockImplementation(function () { return failing; });
 
     first.fatal!('GPU device lost (unknown)', loss());
     await settle();
@@ -990,7 +990,7 @@ describe('RendererManager device-loss recovery', () => {
     expect(JSRenderer).not.toHaveBeenCalled();
 
     const third = lossAwareWebGPU();
-    (WebGPURenderer as Mock).mockImplementation(() => third);
+    (WebGPURenderer as Mock).mockImplementation(function () { return third; });
     expect(await manager.recoverFromDeviceLoss()).toBe(true);
     expect(statuses.slice(-2)).toEqual(['recovering', 'idle']);
     expect(manager.getDeviceRecoveryStatus().attempts).toBe(2);
@@ -1002,7 +1002,7 @@ describe('RendererManager device-loss recovery', () => {
     const { manager } = await bootWith(first);
     const second = lossAwareWebGPU();
     (WebGPURenderer as Mock).mockClear();
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
     const [a, b] = await Promise.all([manager.recoverFromDeviceLoss(), manager.recoverFromDeviceLoss()]);
     expect(a).toBe(true);
     expect(b).toBe(true);
@@ -1013,7 +1013,7 @@ describe('RendererManager device-loss recovery', () => {
     const first = lossAwareWebGPU();
     const second = lossAwareWebGPU();
     const { manager, statuses, onBackendFailure } = await bootWith(first);
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
     first.fatal!('lost', loss());
     await settle();
     (WebGPURenderer as Mock).mockClear();
@@ -1034,7 +1034,7 @@ describe('RendererManager device-loss recovery', () => {
     const { manager } = await bootWith(first, { getSessionState: () => ({ ...rainStack, modes: ['none', 'none'] }) });
     await manager.loadShader('plasma', '/shaders/plasma.wgsl', { requiresHistoryRing: true });
     manager.setInputSource('generative');
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
 
     first.fatal!('lost', loss());
     await settle();
@@ -1059,7 +1059,7 @@ describe('RendererManager device-loss recovery', () => {
     });
     manager.overrideSlotCapForTests(6); // the cap override outlives the backend, as in the harness / VJ
     for (const id of ids) await manager.loadShader(id, `/${id}.wgsl`);
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
 
     first.fatal!('lost', loss());
     await settle();
@@ -1098,7 +1098,7 @@ describe('RendererManager device-loss recovery', () => {
     const { manager } = await bootWith(first);
     await manager.loadShader(GRAPH_LAB_RUNTIME_ID, '/graphlab-draft.wgsl');
     expect(manager.setRuntimeGraph(GRAPH_LAB_RUNTIME_ID, graph, { stateCount: 4096 })).toBe(true);
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
 
     first.fatal!('lost', loss());
     await settle();
@@ -1146,7 +1146,7 @@ describe('RendererManager device-loss recovery', () => {
     depth.fill(0); // the manager keeps its own copy
     manager.setSourceAutoExposure(true);
     manager.addRipple(0.25, 0.75);
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
 
     first.fatal!('lost', loss());
     await vi.waitFor(() => expect(statuses).toEqual(['lost', 'recovering', 'idle']));
@@ -1179,7 +1179,7 @@ describe('RendererManager device-loss recovery', () => {
     let finishInit!: (ok: boolean) => void;
     (second.init as Mock).mockImplementation(() => new Promise<boolean>((r) => { finishInit = r; }));
     const { manager } = await bootWith(first);
-    (WebGPURenderer as Mock).mockImplementation(() => second);
+    (WebGPURenderer as Mock).mockImplementation(function () { return second; });
     first.fatal!('lost', loss());
     await settle();
     expect(second.init).toHaveBeenCalled();
@@ -1207,8 +1207,8 @@ describe('RendererManager cue crossfade', () => {
   beforeEach(() => {
     canvas = document.createElement('canvas');
     vi.clearAllMocks();
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -1245,7 +1245,7 @@ describe('RendererManager cue crossfade', () => {
   }
 
   async function boot(backend = webgpuBackend()) {
-    (WebGPURenderer as Mock).mockImplementation(() => backend);
+    (WebGPURenderer as Mock).mockImplementation(function () { return backend; });
     const manager = new RendererManager(DEFAULT_CONFIG);
     expect(await manager.init(canvas)).toBe(true);
     return { manager, backend };
@@ -1344,8 +1344,8 @@ describe('RendererManager cue crossfade', () => {
 
   it('?renderer=wasm ignores the hold and cuts', async () => {
     const wasm = makeMockWASM();
-    (WASMRenderer as Mock).mockImplementation(() => wasm);
-    (WebGPURenderer as Mock).mockImplementation(() => ({ init: vi.fn().mockResolvedValue(false), destroy: vi.fn() }));
+    (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
+    (WebGPURenderer as Mock).mockImplementation(function () { return { init: vi.fn().mockResolvedValue(false), destroy: vi.fn() }; });
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
     expect(await manager.switchRenderer('wasm')).toBe(true);
@@ -1359,7 +1359,7 @@ describe('RendererManager cue crossfade', () => {
   });
 
   it('?renderer=js ignores the hold and cuts', async () => {
-    (WebGPURenderer as Mock).mockImplementation(() => ({ init: vi.fn().mockResolvedValue(false), destroy: vi.fn() }));
+    (WebGPURenderer as Mock).mockImplementation(function () { return { init: vi.fn().mockResolvedValue(false), destroy: vi.fn() }; });
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(canvas);
     expect(await manager.switchRenderer('js')).toBe(true);
@@ -1388,9 +1388,9 @@ describe('RendererManager offline render (#1401)', () => {
       setColorFormat: vi.fn(),
       getSlotState: vi.fn(() => null),
     });
-    (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-    (WASMRenderer as Mock).mockImplementation(() => makeMockWASM());
-    (JSRenderer as Mock).mockImplementation(() => makeMockJS());
+    (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+    (WASMRenderer as Mock).mockImplementation(function () { return makeMockWASM(); });
+    (JSRenderer as Mock).mockImplementation(function () { return makeMockJS(); });
 
     const manager = new RendererManager(DEFAULT_CONFIG);
     await manager.init(document.createElement('canvas'));
@@ -1425,7 +1425,7 @@ describe('RendererManager shader audio sink (#1948)', () => {
   it('connects the sink to the running backend and to every rebuilt one', async () => {
     const ends: unknown[] = [];
     const backends: Array<Record<string | symbol, unknown>> = [];
-    (WebGPURenderer as Mock).mockImplementation(() => {
+    (WebGPURenderer as Mock).mockImplementation(function () {
       const base: Record<string | symbol, unknown> = {
         ...makeMockWebGPU(),
         backendKind: 'webgpu',

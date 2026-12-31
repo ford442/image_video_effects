@@ -510,6 +510,10 @@ line is `<!-- thumbnail-deferral-expiry-sticky -->` (verifier output, expired/ex
 reason, renewals and `failure_note`, and the disposition commands); it is refreshed on green runs
 too. GitHub cron is best-effort, so the push-mode warning line is the backstop in every CI log.
 
+When rows have expired, `--expiry` prints `NEEDS GPU PASS: N deferral(s) expired`, and the workflow
+puts it at the top of the job summary and in an error annotation. The run stays red: the code is
+fine, but the thumbnails are still owed by someone with a GPU.
+
 Disposition is removal or capture, not bulk renewal: expired ids simply become "Missing", which is
 the honest meaning of expiry. **Next expiry: 2026-11-10** (`gen-liquid-metal-chrono-flora`;
 4 entries remain, see the 2026-10-18 disposition below).
