@@ -135,7 +135,7 @@ jobs:
       run: npm run wasm:validate
     
     - name: Upload coverage
-      uses: codecov/codecov-action@v5
+      uses: codecov/codecov-action@v7
       if: github.event_name == 'pull_request'
 
   wgsl-precommit-gate:
