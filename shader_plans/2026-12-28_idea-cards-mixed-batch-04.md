@@ -135,8 +135,8 @@ Where the result differs from the cards, or was found while implementing:
 - `hyb-neural-voronoi-feedback`, rescue b: bass used to shorten the firing period. It now brightens the flash instead.
 - `aero-chromatics-prismatic`: without the compounding tone map most presets came out much darker, so the smoke feed is
   lifted by part of what decay takes away. The lift fades out with Source Intensity, which still goes to black at 0.
-- `aero-chromatics-prismatic`: the vortex street flipped direction at a single pixel column and drew a vertical seam above
-  the pointer. It now turns over within a thin core.
+- `aero-chromatics-prismatic`: the vortex street flipped direction at a single pixel column. It now turns over across a
+  core. A faint vertical line can still show high above the pointer, where the flow from both sides meets; HEAD has it too.
 - `aero-chromatics-prismatic`: shock, bands and tufts are drawn on the output only. A keeps the ACES display RGBA of the
   smoke, so the trails do not smear them.
 - `crt-phosphor-decay`, rescue b: the card says the spring let part of the frame read a half-written pointer. That was read
@@ -177,7 +177,7 @@ HEAD against the edit:
 | mean luma, defaults, T=600 | 0.582 -> 0.512 | 0.670 -> 0.682 | 0.673 -> 0.663 | 0.427 -> 0.421 |
 | bass / mids / treble +0.02 at T=600, % moved | .1/.2/0 -> 0/0/0 | 4.2/9.3/0 -> 0/0.8/0 | 0/0/0 -> 0/0/0 | 0/0/.4 -> 0/0/0 |
 | largest luma step between frames, steady audio | .0002 -> .0001 | .0002 -> .0002 | .0228 -> .0032 | .0056 -> .0041 |
-| largest luma step between frames, beating audio | .0003 -> .0008 | .0102 -> .0098 | .1193 -> .1082 | .0354 -> .0406 |
+| largest luma step between frames, beating audio | .0003 -> .0009 | .0102 -> .0098 | .1193 -> .1082 | .0354 -> .0406 |
 | frame time, less an empty shader, idle | 37 -> 45 ms | 42 -> 46 ms | 34 -> 43 ms | 43 -> 51 ms |
 
 Mean luma of the CRT after its source goes black: 0.237 / 0.211 / 0.210 at 6 / 120 / 300 frames on HEAD, 0.220 / 0.016 /
@@ -187,7 +187,7 @@ Pixels moved by each slider from 0 to its maximum:
 
 | | slider 1 | slider 2 | slider 3 | slider 4 |
 |---|---|---|---|---|
-| aero prismatic | 32.4 -> 38.2 % | 88.3 -> 85.3 % | 4.4 -> 78.5 % | 97.3 -> 100 % |
+| aero prismatic | 32.4 -> 38.1 % | 88.3 -> 85.3 % | 4.4 -> 78.5 % | 97.3 -> 100 % |
 | neural voronoi | 85.3 -> 94.6 % | 88.3 -> 88.0 % | 4.5 -> 2.7 % | 99.3 -> 99.6 % |
 | crystal | 94.2 -> 94.6 % | 98.9 -> 98.8 % | 99.4 -> 98.6 % | 96.8 -> 97.5 % |
 | CRT | 40.6 -> 25.4 % | 100 -> 100 % | 0.6 -> 0.6 % | silent: 0 -> 0 % |

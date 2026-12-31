@@ -8,7 +8,7 @@
 //  Ideas (2026-12-28): bow shock (Billig stand-off, Wind Force sets the Mach number); aerodynamic iridescence in the
 //    condensing wake; wool tufts that show the local wind
 //  Rescued (2026-12-28): history is un-mapped before it is advected (ACES used to compound every frame until each channel
-//    was 0 or 0.7); Wind Force no longer multiplies absolute time; no seam on the wake's centreline
+//    was 0 or 0.7); Wind Force no longer multiplies absolute time; the vortex street turns over gradually across the wake's centreline
 //  A packing: ACES display RGBA of the smoke. The shock, bands and tufts are drawn on the output only, so they never smear
 // ═══════════════════════════════════════════════════════════════════
 
@@ -120,8 +120,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let curlX = sin(uv.y * 16.0 + vortexPhase) - cos(uv.x * 14.0);
     let curlY = cos(uv.x * 16.0 - vortexPhase) + sin(uv.y * 14.0);
     let vortexShedding = vec2<f32>(curlX, curlY) * (0.0025 + bass * 0.004) * wake;
-    // (2026-12-28) the sense turns over within a thin core instead of at one pixel column, which drew a vertical seam.
-    let sense = clamp(lateral / 0.03, -1.0, 1.0);
+    // (2026-12-28) the sense turns over across a core instead of at one pixel column.
+    let sense = clamp(lateral / 0.10, -1.0, 1.0);
     let gyre = vec2<f32>(-sense * downwind, lateral);
     let street = gyre / max(length(gyre), 0.02) * wake * (0.002 + bass * 0.0025);
 
