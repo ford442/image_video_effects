@@ -169,8 +169,8 @@ struct Uniforms {
    # Install if not already available
    git clone https://github.com/emscripten-core/emsdk.git
    cd emsdk
-   ./emsdk install latest
-   ./emsdk activate latest
+   ./emsdk install 7.0.5    # the pin: src/contracts/wasm_compile_flags.json
+   ./emsdk activate 7.0.5
    source ./emsdk_env.sh
    ```
 

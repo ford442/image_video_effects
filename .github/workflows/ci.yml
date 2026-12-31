@@ -32,6 +32,10 @@ jobs:
       env:
         ONNXRUNTIME_NODE_INSTALL: "skip"
 
+    # Shipped dependencies only; dev-tool advisories come in as Dependabot PRs.
+    - name: Audit production dependencies (high and critical fail)
+      run: npm audit --omit=dev --audit-level=high
+
     # Before anything below regenerates them: the committed multipass registry, ShaderDefinition
     # type and standalone validator must equal a fresh regeneration. Shader lists and alias maps
     # are bot-owned (scripts/lib/botOwnedFiles.mjs): PRs leave them stale, the next step rebuilds

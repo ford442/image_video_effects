@@ -15,16 +15,26 @@
  * this build. The measurement exports are exercised on a standalone instance
  * of the same artifact on a bare page, called with `{ async: true }`.
  */
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { expandWgslIncludes } from '../src/wasm/bridge/wgslInclude';
 import {
   buildAppUrl,
   installGpuUncapturedErrorHook,
   readGpuUncapturedErrors,
+  BUILD_DIR,
   startStaticServer,
   stopStaticServer,
 } from './helpers/rendererHarness';
 
 const PORT = 3463;
+
+/** Shader source as C++ sees it: the bridge expands `#include` before loadShader; this spec skips the bridge. */
+async function readExpandedShader(id: string): Promise<string> {
+  const read = (file: string) => readFile(resolve(BUILD_DIR, 'shaders', file), 'utf8');
+  return expandWgslIncludes(await read(`${id}.wgsl`), (name) => read(name).catch(() => null));
+}
 
 test.beforeAll(async () => {
   await startStaticServer(PORT);
@@ -70,7 +80,12 @@ test.describe('WASM measurement exports on SwiftShader WebGPU', () => {
     await page.addScriptTag({ url: '/wasm/pixelocity_wasm.js' });
     await page.waitForFunction(() => typeof (window as any).PixelocityWASM === 'function');
 
-    const result = await page.evaluate(async () => {
+    const shaderCode: Record<string, string> = {
+      plasma: await readExpandedShader('plasma'),
+      kaleidoscope: await readExpandedShader('kaleidoscope'),
+    };
+
+    const result = await page.evaluate(async (sources) => {
       const w = window as any;
       const canvas = document.createElement('canvas');
       canvas.id = 'px-measure-canvas';
@@ -126,8 +141,7 @@ test.describe('WASM measurement exports on SwiftShader WebGPU', () => {
       const ids = ['plasma', 'kaleidoscope'];
       const loaded: Record<string, number> = {};
       for (const id of ids) {
-        const code = await (await fetch(`/shaders/${id}.wgsl`)).text();
-        loaded[id] = await loadShader(id, code);
+        loaded[id] = await loadShader(id, sources[id]!);
       }
       call('setSlotShader', null, ['number', 'string'], [0, 'plasma']);
       call('setSlotShader', null, ['number', 'string'], [1, 'kaleidoscope']);
@@ -167,7 +181,7 @@ test.describe('WASM measurement exports on SwiftShader WebGPU', () => {
         before, init, loaded, frames, passes, timings, ringAfterFrames,
         badLoaded, ringAfterBad, lastError, ringCleared, lastAfterClear,
       };
-    });
+    }, shaderCode);
 
     console.log(`[wasm-measurement] ${JSON.stringify({ frames: result.frames, passes: result.passes, timings: result.timings })}`);
     console.log(`[wasm-measurement] ring after bad shader: ${JSON.stringify(result.ringAfterBad)}`);

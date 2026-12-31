@@ -12,9 +12,17 @@ on:
         description: Deployed URL to smoke (empty = fresh build/)
         required: false
         default: ''
-  pull_request:
+      grep:
+        description: Only tests whose title matches (empty = all)
+        required: false
+        default: ''
+      repeat_each:
+        description: Times to run each selected test (flake check)
+        required: false
+        default: '1'
+  push:
     branches: [ main ]
-    paths:
+    paths: &smoke_paths
       - 'src/**'
       - 'public/**'
       - 'index.html'
@@ -23,6 +31,9 @@ on:
       - 'playwright.config.ts'
       - 'tests/app-smoke.live.spec.ts'
       - '.github/workflows/app-smoke.yml'
+  pull_request:
+    branches: [ main ]
+    paths: *smoke_paths
 
 permissions:
   contents: read
@@ -55,10 +66,12 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run app smoke suite
-        run: npm run test:smoke
+        run: npm run test:smoke -- --trace off --grep "$SMOKE_GREP" --repeat-each "$SMOKE_REPEAT"
         env:
           CI: true
           SMOKE_BASE_URL: ${{ inputs.base_url }}
+          SMOKE_GREP: ${{ inputs.grep || '.' }}
+          SMOKE_REPEAT: ${{ inputs.repeat_each || '1' }}
 
       - name: Upload smoke report (readbacks, screenshots, log summary)
         if: always()

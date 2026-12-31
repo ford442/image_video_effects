@@ -106,7 +106,12 @@ export default defineConfig(({ mode }) => {
       css: false,
       // CRA ran Jest with resetMocks: true; keep that isolation.
       mockReset: true,
-      coverage: { provider: 'v8', reporter: ['text-summary', 'lcov'], include: ['src/**'] },
+      coverage: {
+        provider: 'v8',
+        reporter: ['text-summary', 'lcov'],
+        include: ['src/**/*.{ts,tsx,js,jsx}'],
+        exclude: ['src/**/*.d.ts'],
+      },
     },
   };
 });

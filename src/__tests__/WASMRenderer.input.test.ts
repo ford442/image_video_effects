@@ -92,7 +92,7 @@ describe('WASMRenderer input sources', () => {
     } as unknown as GPUCanvasContext);
 
     const decode = vi.fn().mockResolvedValue(undefined);
-    vi.spyOn(global, 'Image').mockImplementation(() => {
+    vi.spyOn(global, 'Image').mockImplementation(function () {
       const img = document.createElement('img');
       Object.defineProperty(img, 'naturalWidth', { value: 32 });
       Object.defineProperty(img, 'naturalHeight', { value: 24 });
@@ -120,7 +120,7 @@ describe('WASMRenderer input sources', () => {
       clearRect: vi.fn(),
     } as unknown as GPUCanvasContext);
 
-    vi.spyOn(global, 'Image').mockImplementation(() => {
+    vi.spyOn(global, 'Image').mockImplementation(function () {
       const img = document.createElement('img');
       Object.defineProperty(img, 'naturalWidth', { value: 8 });
       Object.defineProperty(img, 'naturalHeight', { value: 4 });

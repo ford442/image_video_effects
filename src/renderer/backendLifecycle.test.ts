@@ -164,8 +164,8 @@ describe('backendLifecycle', () => {
         destroy: vi.fn(),
         setVideo: vi.fn(),
       };
-      (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-      (WASMRenderer as Mock).mockImplementation(() => wasm);
+      (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+      (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
 
       const result = await performBackendSwitch({
         targetType: 'wasm',
@@ -189,8 +189,8 @@ describe('backendLifecycle', () => {
         releaseExclusiveGpu: vi.fn().mockResolvedValue(undefined),
         setVideo: vi.fn(),
       };
-      (WebGPURenderer as Mock).mockImplementation(() => webgpu);
-      (WASMRenderer as Mock).mockImplementation(() => {
+      (WebGPURenderer as Mock).mockImplementation(function () { return webgpu; });
+      (WASMRenderer as Mock).mockImplementation(function () {
         throw new Error('Loading chunk wasm-renderer failed');
       });
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -233,7 +233,7 @@ describe('backendLifecycle', () => {
       const canvas = document.createElement('canvas');
       const webgpu = { init: vi.fn().mockResolvedValue(true), destroy: vi.fn(), setVideo: vi.fn() };
       const wasm = { init: vi.fn().mockResolvedValue(false), destroy: vi.fn(), setVideo: vi.fn() };
-      (WASMRenderer as Mock).mockImplementation(() => wasm);
+      (WASMRenderer as Mock).mockImplementation(function () { return wasm; });
 
       const result = await performBackendSwitch({
         targetType: 'wasm',
@@ -295,9 +295,9 @@ describe('backendLifecycle', () => {
 
   describe('createRendererForType', () => {
     it('instantiates the three backend classes (WASM through its lazy chunk)', async () => {
-      (WebGPURenderer as Mock).mockImplementation(() => ({ tag: 'webgpu' }));
-      (WASMRenderer as Mock).mockImplementation(() => ({ tag: 'wasm' }));
-      (JSRenderer as Mock).mockImplementation(() => ({ tag: 'js' }));
+      (WebGPURenderer as Mock).mockImplementation(function () { return { tag: 'webgpu' }; });
+      (WASMRenderer as Mock).mockImplementation(function () { return { tag: 'wasm' }; });
+      (JSRenderer as Mock).mockImplementation(function () { return { tag: 'js' }; });
 
       expect(await createRendererForType('webgpu', DEFAULT_CONFIG)).toEqual({ tag: 'webgpu' });
       expect(await createRendererForType('wasm', DEFAULT_CONFIG)).toEqual({ tag: 'wasm' });

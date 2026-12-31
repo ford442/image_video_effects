@@ -28,6 +28,12 @@ function parseArgs(argv, env = process.env) {
   return opts;
 }
 
+const NEEDS_GPU_PASS = 'NEEDS GPU PASS';
+
+function needsGpuPass(count) {
+  return `${NEEDS_GPU_PASS}: ${count} deferral(s) expired. Run \`npm run thumbs:gpu-pass\` on a machine with a GPU (docs/THUMBNAIL_PIPELINE.md).`;
+}
+
 function main() {
   let opts;
   let now;
@@ -51,6 +57,9 @@ function main() {
   console.log(`Thumbnail deferrals: ${entries.length} (gpu-capture-pending ${pending}, ratchet ${ratchet.maxGpuCapturePending}, target ${ratchet.target ?? 'n/a'}; ${expiryMode} mode, today ${now}${base})`);
   for (const w of warnings) console.warn(`⚠ ${w}`);
   if (opts.expiry) console.log(nextExpiry ? `next expiry ${nextExpiry}` : 'next expiry: none (no unexpired deferrals)');
+  // Expired rows are not a code failure: only a capture on a real GPU clears them honestly.
+  const expired = opts.expiry ? entries.filter(e => (e.expires || e.until) < now).length : 0;
+  if (expired) console.error(needsGpuPass(expired));
   if (errors.length) {
     const shown = errors.slice(0, 50);
     console.error(`❌ ${errors.length} deferral violation(s):\n  ` + shown.join('\n  ') + (errors.length > shown.length ? `\n  … +${errors.length - shown.length} more` : ''));
@@ -61,4 +70,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs };
+module.exports = { parseArgs, NEEDS_GPU_PASS };

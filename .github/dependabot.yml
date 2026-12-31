@@ -1,0 +1,19 @@
+# Weekly dependency PRs. Minor and patch updates arrive as one PR per ecosystem;
+# majors open on their own. public/shader-lists and other bot-owned files are not touched.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
