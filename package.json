@@ -149,7 +149,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.11",
     "@types/react-dom": "^19.1.8",
-    "@vitejs/plugin-react": "^4.7.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@webgpu/types": "^0.1.64",
     "ajv": "^8.20.0",
