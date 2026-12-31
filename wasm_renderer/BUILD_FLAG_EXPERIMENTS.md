@@ -208,3 +208,36 @@ Release `npm run wasm:build` links the same sources twice from `wasm_compile_fla
 
 `asyncifyFallback` stays true. Debug and ASan profiles (`WASM_PROFILE=debug`) build the ASYNCIFY graph only and are not copied to `public/wasm/`. Both graphs take `extraFlags` (`-flto`, `-fno-rtti`) and the emsdk pin on this file's release row. CMake stays deleted; `build.sh` is the only build.
 
+
+## emsdk 6.0.13 → 7.0.5 (2026-12-31) — #1996
+
+Same sources, same flags, each emsdk in its own clean `EM_CACHE`.
+
+| Artifact | committed before | 6.0.13 rebuild | 7.0.5 | 7.0.5 vs 6.0.13 |
+|----------|-----------------:|---------------:|------:|----------------:|
+| `pixelocity_wasm.wasm` | 158,536 | 156,962 | 157,022 | +60 |
+| `pixelocity_wasm.js` | 77,618 | 77,618 | 78,663 | +1,045 |
+| `pixelocity_wasm_jspi.wasm` | 123,588 | 122,429 | 122,437 | +8 |
+| `pixelocity_wasm_jspi.js` | 74,398 | 74,398 | 75,489 | +1,091 |
+
+- **The previously committed binaries did not match the 6.0.13 pin** (nor 6.0.12), which is why
+  `wasm.yml`'s "Compare built WASM to committed artifact" step was red on `main`. CI's own 6.0.13 build has the
+  same hash as the 6.0.13 rebuild above. The 7.0.5 build is byte-identical from two different
+  checkout paths.
+- **No source or flag change was needed**, and the build prints no warnings. libc++ 23
+  (emsdk 7.0.0) drops many transitive includes, but these sources compile unchanged.
+- **Why 7.0.5:** 7.0.2 and 7.0.3 print a false Binaryen version warning and 7.0.4 ships a wrong
+  `version.h`; upstream's ChangeLog says to use 7.0.5.
+- **Browser floor:** 7.0.0 raises the default minimums (Chrome 93, Firefox 92, Safari 15.4) and
+  7.0.1 raises them for `-sJSPI` builds to the first versions with JSPI (Chrome 137, Firefox 153,
+  Safari 27). Neither matters here: WebGPU needs newer browsers than the first set, and the JSPI
+  glue is only loaded where `WebAssembly.Suspending` exists.
+
+Runtime check on SwiftShader, 6.0.13 and 7.0.5 side by side: both glues init, resize, load three
+shaders, dispatch, and read a frame back with an empty error ring. Not run: anything on a real GPU
+(`test:wasm:gpu`), so there is no performance or driver result for 7.0.5.
+
+Known gaps, identical on both emsdks: `wasm-bench-metric.swiftshader.spec.ts`'s WASM case gets
+`null` from `runUncappedBenchmark`; and with `WASM_GPU_TESTS=1` on SwiftShader the shader cases of
+`wasm-renderer.smoke.spec.ts` load and then fail on `activePixelRatio`, because a 2D `drawImage` of
+a SwiftShader WebGPU canvas is blank.

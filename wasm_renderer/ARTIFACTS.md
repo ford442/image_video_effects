@@ -82,7 +82,7 @@ machine-absolute. Generate it with `npm run wasm:compdb` (see the clangd section
 
 | What | Value | Where |
 |------|-------|-------|
-| emsdk / emcc | **6.0.12** | `src/contracts/wasm_compile_flags.json` → `emsdkVersion` |
+| emsdk / emcc | **7.0.5** | `src/contracts/wasm_compile_flags.json` → `emsdkVersion` |
 | std / opt / port / `-s` flags | two graphs | same JSON: top-level `sFlags` is ASYNCIFY; `jspi` swaps in JSPI. `extraFlags` (`-flto`, `-fno-rtti`) apply to both |
 | Exports | — | `src/contracts/wasm_exports.json` |
 
