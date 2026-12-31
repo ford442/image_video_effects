@@ -238,7 +238,7 @@
     "id": "long-exposure",
     "name": "Long Exposure Light Painting",
     "url": "shaders/long-exposure.wgsl",
-    "description": "Simulates an open camera shutter accumulating light over time. Bright regions of each frame persist and blend into a glowing exposure buffer stored in dataTextureC; darker regions fade slowly, leaving luminous light-painting trails. Mouse click resets the exposure. Bass brightens incoming frames for punchier accumulation; mids control bloom halo radius; treble adds sparkle to the brightest traces.",
+    "description": "Simulates an open camera shutter accumulating light over time. Bright regions of each frame persist and blend into a glowing exposure buffer stored in dataTextureC; darker regions fade slowly, leaving luminous light-painting trails. Mouse click resets the exposure. Bass brightens incoming frames for punchier accumulation; mids control bloom halo radius; treble adds sparkle to the brightest traces. The hovering pointer is a torch that exposes dark parts of the scene, a click's flash prints the photo onto the plate, and small hot lights grow six-rayed aperture stars.",
     "tags": [
       "long-exposure",
       "light-painting",
