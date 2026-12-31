@@ -1,8 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════
 //  Ink Marbling — Batch 68 persistent pigment/thickness simulation.
 //  Category: liquid-effects
-//  Upgraded: 2026-09-21, 2026-10-26
+//  Upgraded: 2026-09-21, 2026-10-26, 2026-12-30
 //  Ideas: Jaffer drop spread; comb rake; gall; stone outline
+//  Ideas (2026-12-30): sprinkled ground; suminagashi rings; shadow on the tray floor
 //  A packing: raw pigment.rgb + thickness; B is intentionally unwritten.
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
@@ -21,6 +22,34 @@ fn palette(t: f32) -> vec3<f32> {
   return vec3<f32>(0.5) + vec3<f32>(0.5) * cos(6.2831853 * (vec3<f32>(t) + vec3<f32>(0.0, 0.33, 0.67)));
 }
 
+fn hash21(p: vec2<f32>) -> f32 {
+  var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+// Jaffer's area-preserving drop map, for the radius a drop grew by this frame.
+fn dropPush(dv: vec2<f32>, age: f32, rMax: f32) -> vec2<f32> {
+  let r2 = dot(dv, dv);
+  let dropR = rMax * (1.0 - exp(-age * 2.5));
+  let dropRPrev = rMax * (1.0 - exp(-max(age - 0.0166667, 0.0) * 2.5));
+  let dR2 = dropR * dropR - dropRPrev * dropRPrev;
+  let outside = r2 > dropR * dropR && r2 > 1e-6;
+  return select(vec2<f32>(0.0), dv * (sqrt(max(1.0 - dR2 / max(r2, 1e-6), 0.0)) - 1.0), outside);
+}
+// The bath's own turbulence at a point, before pointer, comb and drops.
+fn bathWaves(p: vec2<f32>, time: f32, flowSpeed: f32, flowScale: f32, mids: f32) -> vec4<f32> {
+  let waveA = sin(p.yx * flowScale + vec2<f32>(time * flowSpeed, -time * flowSpeed * 0.7));
+  let waveB = cos((p.xy + waveA * 0.3) * flowScale * 1.7 + mids * 3.0);
+  return vec4<f32>(waveA, waveB);
+}
+// ── Idea (2026-12-30): suminagashi rings ─────────────────────────
+// Ink and clear gall touch the same spot in turn. Every touch has the same
+// area, so the phase runs with r squared and rings thin out toward the rim;
+// each new touch pushes the older ones outward. 1 = ink, 0 = gall.
+fn sumiRings(touches: f32, r2: f32, ringArea: f32) -> f32 {
+  return smoothstep(0.22, 0.78, 0.5 + 0.5 * cos(6.2831853 * (touches - r2 / ringArea)));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let res = u.config.zw; let pixel = vec2<i32>(gid.xy);
@@ -36,22 +65,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let detail = mix(0.3, 1.0, u.zoom_params.w);
 
   let rawMouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
-  let hasSpring = arrayLength(&extraBuffer) >= 139u;
-  var stirrer = rawMouse; var velocity = vec2<f32>(0.0); var lastTime = time; var initialized = false;
-  if (hasSpring) { stirrer = vec2<f32>(extraBuffer[133], extraBuffer[134]); velocity = vec2<f32>(extraBuffer[135], extraBuffer[136]); lastTime = extraBuffer[137]; initialized = extraBuffer[138] > 0.5; }
-  if (!initialized) { stirrer = rawMouse; velocity = vec2<f32>(0.0); }
-  let dt = select(0.0, clamp(time - lastTime, 0.0, 0.05), initialized);
-  let omega = 8.0; let springDecay = exp(-omega * dt); let delta = stirrer - rawMouse; let temp = (velocity + omega * delta) * dt;
-  velocity = (velocity - omega * temp) * springDecay; stirrer = rawMouse + (delta + temp) * springDecay;
-  if (hasSpring && gid.x == 0u && gid.y == 0u) { extraBuffer[133] = stirrer.x; extraBuffer[134] = stirrer.y; extraBuffer[135] = velocity.x; extraBuffer[136] = velocity.y; extraBuffer[137] = time; extraBuffer[138] = 1.0; }
-
-  let p = uv * aspectVec; let centerDelta = p - stirrer * aspectVec; let centerDist = length(centerDelta);
+  let p = uv * aspectVec; let centerDelta = p - rawMouse * aspectVec; let centerDist = length(centerDelta);
   let swirlMask = smoothstep(0.45, 0.0, centerDist) * (0.25 + 0.75 * u.zoom_config.w);
   let swirlDir = select(vec2<f32>(0.0), vec2<f32>(-centerDelta.y, centerDelta.x) / centerDist, centerDist > 0.001) / aspectVec;
-  let waveA = sin(p.yx * flowScale + vec2<f32>(time * flowSpeed, -time * flowSpeed * 0.7));
-  let waveB = cos((p.xy + waveA * 0.3) * flowScale * 1.7 + mids * 3.0);
+  let waves = bathWaves(p, time, flowSpeed, flowScale, mids);
+  let waveA = waves.xy; let waveB = waves.zw;
   var flow = (waveA + waveB * detail) * warpStrength * (1.0 + treble * 0.5);
-  flow += swirlDir * swirlMask * (0.015 + length(velocity) * 0.08);
+  flow += swirlDir * swirlMask * 0.015;
 
   // ── Idea 2: comb rake ─────────────────────────────────────────────
   // The tool that defines marbling. A comb of tines is drawn through the
@@ -70,14 +90,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let rakeDir = select(1.0, -1.0, (i32(rakePass) & 1) == 1);
   flow.y += rakeDir * rakeActive * u.zoom_params.x * 0.0012 * tineLambda / (tineDist + tineLambda);
 
-  var drop = 0.0; var dropColor = vec3<f32>(0.0); var jaffer = vec2<f32>(0.0); var stone = 0.0;
+  var drop = 0.0; var dropColor = vec3<f32>(0.0); var jaffer = vec2<f32>(0.0); var stone = 0.0; var gall = 0.0;
+  let ringCount = mix(1.5, 4.0, u.zoom_params.w);
   let rippleCount = min(u32(u.config.y), 50u);
   for (var i = 0u; i < rippleCount; i++) {
     let ripple = u.ripples[i]; let age = time - ripple.z;
     if (age < 0.0 || age > 3.0) { continue; }
     let d = length((uv - ripple.xy) * aspectVec);
-    let core = exp(-d * d * 90.0) * exp(-age * 1.1);
-    let ring = exp(-pow((d - age * 0.09) * 35.0, 2.0)) * (1.0 - age / 3.0);
+    let coreFull = exp(-d * d * 90.0) * exp(-age * 1.1);
+    let inkRing = sumiRings(age * ringCount * 0.75, d * d, 0.012);
+    let core = coreFull * mix(0.1, 1.0, inkRing);
+    gall += coreFull * (1.0 - inkRing);
+    let ringArg = (d - age * 0.09) * 35.0;
+    let ring = exp(-ringArg * ringArg) * (1.0 - age / 3.0);
     drop += core + ring * 0.45;
     stone += ring;
     dropColor += palette(fract(ripple.z * 0.17 + f32(i) * 0.13)) * (core + ring * 0.25);
@@ -88,24 +113,64 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // per frame, as the inverse lookup, for the radius the drop grew by this
     // frame. It replaces HEAD's ring-front push (dir * ring * warp * 1.5),
     // which approximated the same motion and would double-count it.
-    let dv = (uv - ripple.xy) * aspectVec;
-    let r2 = dot(dv, dv);
-    let dropRMax = 0.035 + u.zoom_params.x * 0.06;
-    let dropR = dropRMax * (1.0 - exp(-age * 2.5));
-    let dropRPrev = dropRMax * (1.0 - exp(-max(age - 0.0166667, 0.0) * 2.5));
-    let dR2 = dropR * dropR - dropRPrev * dropRPrev;
-    if (r2 > dropR * dropR && r2 > 1e-6) {
-      jaffer += (dv * sqrt(max(1.0 - dR2 / r2, 0.0)) - dv) / aspectVec;
+    jaffer += dropPush((uv - ripple.xy) * aspectVec, age, 0.035 + u.zoom_params.x * 0.06) / aspectVec;
+  }
+
+  // ── Idea (2026-12-30): sprinkled ground ──────────────────────────
+  // Before any comb touches it, the bath is covered by flicking a horsehair
+  // brush. Every patch of the bath gets a small drop now and then, each at a
+  // new place, in the colour of the photo where it lands. The clock runs at a
+  // fixed rate; Intensity only sets how much ink a drop carries.
+  let patchSize = 0.27; let period = 3.0; let home = floor(p / patchSize);
+  let inkLoad = min(u.zoom_params.x * 1.7, 1.0);
+  for (var j = -1; j <= 1; j++) {
+    for (var k = -1; k <= 1; k++) {
+      let cell = home + vec2<f32>(f32(k), f32(j));
+      let clock = time / period + hash21(cell + 3.7);
+      let turn = floor(clock); let age = (clock - turn) * period;
+      let seed = cell + turn * vec2<f32>(17.0, 59.0);
+      let landing = (cell + 0.1 + 0.8 * vec2<f32>(hash21(seed + 1.3), hash21(seed + 7.9))) * patchSize;
+      let size = mix(0.4, 1.0, hash21(seed + 12.1));
+      if (age < 0.16) {
+        // The drop is laid down in a sixth of a second and rides the bath's
+        // current meanwhile, so its rings stay round until the flow bends them.
+        // The ride is capped so that a drop never leaves the 3 x 3 patches searched.
+        let w = bathWaves(landing, time, flowSpeed, flowScale, mids);
+        let current = (w.xy + w.zw * detail) * warpStrength * (1.0 + treble * 0.5) * aspectVec;
+        let ride = current * age * 60.0;
+        let fromCentre = p - landing - ride * min(1.0, 0.19 / max(length(ride), 1e-5));
+        let r2 = dot(fromCentre, fromCentre);
+        let radius2 = 0.0095 * size * size;
+        let laid = smoothstep(0.0, 0.05, age) * smoothstep(0.16, 0.09, age);
+        let coreFull = smoothstep(1.0, 0.8, r2 / radius2) * laid;
+        if (coreFull > 0.0) {
+          let inkRing = sumiRings(0.0, r2, radius2 / ringCount);
+          let core = coreFull * inkRing * inkLoad;
+          let under = textureSampleLevel(readTexture, u_sampler, clamp(landing / aspectVec, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+          let grey = vec3<f32>(dot(under, vec3<f32>(0.2126, 0.7152, 0.0722)));
+          let ink = clamp(mix(grey, under, 1.9), vec3<f32>(0.02), vec3<f32>(1.0));
+          dropColor += mix(ink, palette(hash21(seed + 21.4)), 0.4) * core;
+          drop += core;
+          gall += coreFull * (1.0 - inkRing) * inkLoad;
+        }
+      }
+      jaffer += dropPush(p - landing, age, (0.02 + u.zoom_params.x * 0.04) * size) / aspectVec;
     }
   }
 
-  let advectedUV = clamp(uv - flow - velocity * swirlMask * 0.04 + jaffer, vec2<f32>(0.0), vec2<f32>(1.0));
+  let advectedUV = clamp(uv - flow + jaffer, vec2<f32>(0.0), vec2<f32>(1.0));
   let advectedCoord = historyCoord(advectedUV, dims);
   let previous = textureLoad(dataTextureC, advectedCoord, 0);
   let prevL = textureLoad(dataTextureC, clamp(advectedCoord + vec2<i32>(-1, 0), vec2<i32>(0), dims - vec2<i32>(1)), 0);
   let prevR = textureLoad(dataTextureC, clamp(advectedCoord + vec2<i32>(1, 0), vec2<i32>(0), dims - vec2<i32>(1)), 0);
   let prevD = textureLoad(dataTextureC, clamp(advectedCoord + vec2<i32>(0, -1), vec2<i32>(0), dims - vec2<i32>(1)), 0);
   let prevU = textureLoad(dataTextureC, clamp(advectedCoord + vec2<i32>(0, 1), vec2<i32>(0), dims - vec2<i32>(1)), 0);
+  // The five taps also carry the sub-texel part of the step. Rounding it off
+  // left saw-tooth edges on every moving sheet.
+  let frac2 = clamp(advectedUV * vec2<f32>(dims) - vec2<f32>(advectedCoord) - 0.5, vec2<f32>(-0.5), vec2<f32>(0.5));
+  let part = abs(frac2);
+  let carried = previous * (1.0 - part.x - part.y)
+    + select(prevL, prevR, frac2.x > 0.0) * part.x + select(prevD, prevU, frac2.y > 0.0) * part.y;
   // Viscosity-dependent pigment diffusion broadens marbled veins without
   // filtering the rgba32float state texture.
   let neighborState = (prevL + prevR + prevD + prevU) * 0.25;
@@ -114,7 +179,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // base rate; a steep pigment gradient diffuses less.
   let pigmentGrad = length(previous.rgb - neighborState.rgb);
   let diffusion = (0.008 + detail * 0.032 + mids * 0.004) * (1.0 - smoothstep(0.04, 0.28, pigmentGrad) * 0.75);
-  let diffusedState = mix(previous, neighborState, diffusion);
+  let diffusedState = mix(carried, neighborState, diffusion);
   let source = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
   let sourcePigment = mix(source.rgb, palette(fract(time * 0.025 + dot(uv, vec2<f32>(0.7, 0.3)))), 0.35 + treble * 0.2);
   let injection = clamp(swirlMask * u.zoom_params.x * (0.08 + bass * 0.08) + drop, 0.0, 1.0);
@@ -122,7 +187,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // ── Idea: stone outline ────────────────────────────────────────
   // The drop ring already pushes pigment. It also leaves a dark,
   // thicker front — the stone edge.
-  let thickness = clamp(max(retainedThickness, injection) + abs(waveA.x * waveB.y) * 0.002 * detail + stone * 0.4, 0.0, 1.0);
+  let thickness = clamp(max(retainedThickness, injection) + abs(waveA.x * waveB.y) * 0.002 * detail + stone * 0.4, 0.0, 1.0) * (1.0 - clamp(gall, 0.0, 1.0) * 0.3);
   let injectedPigment = select(sourcePigment, dropColor / max(drop, 0.001), drop > 0.001);
   let basePigment = clamp(mix(diffusedState.rgb * 0.995, injectedPigment, injection), vec3<f32>(0.0), vec3<f32>(1.5));
   let pigment = mix(basePigment, basePigment * vec3<f32>(0.42, 0.38, 0.5), clamp(stone * 2.0, 0.0, 0.65));
@@ -131,8 +196,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let effectRgb = pigment * (0.5 + thickness * 0.9) + palette(fract(thickness + time * 0.02)) * thickness * 0.18;
   let alpha = clamp(source.a + (1.0 - source.a) * thickness, 0.0, 1.0);
-  let displayRgb = acesToneMap(source.rgb * (1.0 - thickness * 0.72) + effectRgb * thickness);
+  // ── Idea (2026-12-30): shadow on the tray floor ──────────────────
+  // The ink floats on a deep tray of clear size and the photo lies at the
+  // bottom, so the film throws a soft shadow down and to the right.
+  var film = 0.0;
+  for (var i = 1; i <= 3; i++) {
+    let off = vec2<f32>(0.0045, 0.0075) * f32(i) / aspectVec;
+    film += textureLoad(dataTextureC, historyCoord(uv - off, dims), 0).a;
+  }
+  let traySource = source.rgb * (1.0 - 0.6 * smoothstep(0.03, 0.6, film / 3.0) * (1.0 - 0.7 * thickness));
+  let displayRgb = acesToneMap(traySource * (1.0 - thickness * 0.72) + effectRgb * thickness);
   textureStore(writeTexture, pixel, vec4<f32>(displayRgb, alpha));
-  let depth = textureLoad(readDepthTexture, pixel, 0).r;
+  let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   textureStore(writeDepthTexture, pixel, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }

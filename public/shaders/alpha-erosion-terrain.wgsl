@@ -3,15 +3,17 @@
 //  Category: simulation
 //  Features: mouse-driven, temporal, rgba-state-machine, audio-reactive, upgraded-rgba
 //  Complexity: High
-//  Upgraded: 2026-09-12, 2026-11-01
+//  Upgraded: 2026-09-12, 2026-11-01, 2026-12-30
 //  Ideas: alluvial fans where slope flattens; stream incision where water concentrates; talus slump (thermal erosion, mass-conserving); hillshaded relief with wet sheen
+//  Ideas (2026-12-30): runoff that carries water and mud downhill; isostatic rebound; bedded strata
 //  A packing: raw (height, water, sediment, erosion)
 // ═══════════════════════════════════════════════════════════════════
 //  RGBA Channels:
 //    R = Terrain height (from image luminance, can change)
 //    G = Water depth (0.0 to 1.0+)
 //    B = Sediment carried by water (0.0 to 1.0)
-//    A = Accumulated erosion amount (history of material removed)
+//    A = Accumulated erosion amount (history of material removed), stored below 0.9.
+//        A larger value cannot be this shader's own, so it marks a state to re-seed.
 //  Why f32: Hydraulic erosion requires tracking millimeter-scale
 //  height changes over thousands of iterations. 8-bit would make
 //  the terrain either flat or cliff with no gradual valleys.
@@ -38,6 +40,32 @@ fn slumpFlux(h0: f32, w0: f32, n: vec4<f32>, talus: f32) -> f32 {
     return wet * (max(n.r - h0 - talus, 0.0) - max(h0 - n.r - talus, 0.0));
 }
 
+const STATE_MAX: f32 = 2.0;
+
+// ── Idea (2026-12-30): runoff ──────────────────────────────────────
+// Water that crosses from a to b in one frame: driven by the drop in water
+// surface, limited by what a holds and by the room left in b. Built from previous-frame values only, so
+// a and b work out the same number and what one loses the other gains.
+fn runoff(a: vec4<f32>, b: vec4<f32>) -> f32 {
+    let drop = max((a.r + a.g * 0.1) - (b.r + b.g * 0.1), 0.0);
+    return min(drop * 1.5, min(max(a.g, 0.0) * 0.2, max(STATE_MAX - b.g, 0.0) * 0.25));
+}
+// Mud travels in proportion to the water that crosses, again only into free room.
+fn mudload(a: vec4<f32>, b: vec4<f32>, moved: f32) -> f32 {
+    return min(max(a.b, 0.0) * moved / max(a.g, 1e-4), max(STATE_MAX - b.b, 0.0) * 0.25);
+}
+
+fn lumaAt(uv: vec2<f32>) -> f32 {
+    return dot(textureSampleLevel(readTexture, u_sampler, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
+}
+
+// ── Idea (2026-12-30): bedded strata ───────────────────────────────
+// Rock laid down in beds, dipping gently across the frame. 0 = soft shale, 1 = hard sandstone.
+fn bedAt(h: f32, p: vec2<f32>) -> f32 {
+    let level = h * 11.0 + dot(p, vec2<f32>(0.9, 0.55)) + 0.35 * sin(p.x * 3.1 + p.y * 1.7);
+    return smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(level * 6.2831853));
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let res = u.config.zw;
@@ -57,10 +85,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var sediment = prevState.b;
     var erosion = prevState.a;
 
-    // Seed on first frame from image luminance
-    if (time < 0.1) {
-        let sourceLuma = dot(textureSampleLevel(readTexture, u_sampler, uv, 0.0).rgb, vec3<f32>(0.299, 0.587, 0.114));
-        height = sourceLuma;
+    // Seed from image luminance when there is no state of our own: at the start,
+    // on an empty buffer, or on one left behind by another shader.
+    let own = prevState.a <= 0.95 && prevState.r >= 0.0 && prevState.r + prevState.g + prevState.b + prevState.a > 0.0;
+    if (time < 0.1 || !own) {
+        height = lumaAt(uv);
         water = 0.0;
         sediment = 0.0;
         erosion = 0.0;
@@ -93,9 +122,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let waterCapacity = slope * water * erosionRate * sedimentCapacity;
     let sedimentExcess = sediment - waterCapacity;
 
+    let aspectVec = vec2<f32>(res.x / max(res.y, 1.0), 1.0);
+    let bed = bedAt(height, uv * aspectVec);
+    // Hard beds wear slower than soft ones and are left standing as ledges.
+    let softness = mix(1.35, 0.3, bed);
+
     // Erode if carrying too little sediment
     if (sedimentExcess < 0.0 && water > 0.01) {
-        let erodeAmount = min(-sedimentExcess * 0.1, height * 0.01);
+        let erodeAmount = min(-sedimentExcess * 0.1, height * 0.01) * softness;
         height -= erodeAmount;
         sediment += erodeAmount;
         erosion += erodeAmount;
@@ -125,25 +159,33 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     height += slumpNet;
     erosion += max(-slumpNet, 0.0);
 
-    // === WATER MOVEMENT (advect toward lower neighbors) ===
-    var flowOut = 0.0;
-    let myTotalHeight = height + water * 0.1;
-    let lTotal = left.r + left.g * 0.1;
-    let rTotal = right.r + right.g * 0.1;
-    let dTotal = down.r + down.g * 0.1;
-    let uTotal = up.r + up.g * 0.1;
+    // === WATER MOVEMENT (runoff to and from the four neighbours) ===
+    let outL = runoff(prevState, left);
+    let outR = runoff(prevState, right);
+    let outD = runoff(prevState, down);
+    let outU = runoff(prevState, up);
+    let inL = runoff(left, prevState);
+    let inR = runoff(right, prevState);
+    let inD = runoff(down, prevState);
+    let inU = runoff(up, prevState);
+    let flowOut = outL + outR + outD + outU;
+    let flowIn = inL + inR + inD + inU;
+    sediment += mudload(left, prevState, inL) + mudload(right, prevState, inR)
+              + mudload(down, prevState, inD) + mudload(up, prevState, inU)
+              - mudload(prevState, left, outL) - mudload(prevState, right, outR)
+              - mudload(prevState, down, outD) - mudload(prevState, up, outU);
 
-    flowOut += max(0.0, myTotalHeight - lTotal) * 0.1;
-    flowOut += max(0.0, myTotalHeight - rTotal) * 0.1;
-    flowOut += max(0.0, myTotalHeight - dTotal) * 0.1;
-    flowOut += max(0.0, myTotalHeight - uTotal) * 0.1;
+    // Soil creep, the partner of runoff: it rounds the ground between the rills, so
+    // water has to gather before it can cut. Pairwise and equal, like the flow.
+    height += 0.05 * (left.r + right.r + down.r + up.r - 4.0 * prevState.r);
 
-    water += rainRate;
-    water -= flowOut;
+    water += rainRate + flowIn - flowOut;
+    // Dry ground soaks up most of the rain, and open water evaporates.
+    water -= rainRate * 0.75 + water * 0.006;
     water = max(water, 0.0);
 
     // Idea 2 — stream incision: extra downcut where water concentrates
-    let incision = water * flowOut * erosionRate * 0.45 * smoothstep(0.04, 0.18, slope);
+    let incision = min(water * flowOut * erosionRate * 0.45 * smoothstep(0.04, 0.18, slope) * softness, height * 0.02);
     height -= incision;
     erosion += incision;
     sediment += incision * 0.35;
@@ -151,10 +193,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // Sediment moves with water
     sediment *= 0.995; // Some sediment settles
 
+    // ── Idea (2026-12-30): isostatic rebound ───────────────────────────
+    // The crust floats. It rises where rock was taken away and sinks under a
+    // load of mud, back toward the relief of the photo. It is stiff, so it
+    // answers to the ground around a point and not to the point alone.
+    let crust = (lumaAt(uv + ps * vec2<f32>(0.0, 2.6)) + lumaAt(uv + ps * vec2<f32>(2.25, -1.3))
+              + lumaAt(uv + ps * vec2<f32>(-2.25, -1.3))) / 3.0;
+    let rebound = 0.006;
+    height += (crust - height) * rebound;
+    erosion -= erosion * rebound;
+
     // === MOUSE RAIN ===
     let mousePos = u.zoom_config.yz;
     let mouseDown = u.zoom_config.w;
-    let mouseDist = length(uv - mousePos);
+    let mouseDist = length((uv - mousePos) * aspectVec);
     let mouseRain = smoothstep(0.15, 0.0, mouseDist) * mouseDown;
     water += mouseRain * 0.3;
 
@@ -162,7 +214,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let rippleCount = min(u32(u.config.y), 50u);
     for (var i = 0u; i < rippleCount; i = i + 1u) {
         let ripple = u.ripples[i];
-        let rDist = length(uv - ripple.xy);
+        let rDist = length((uv - ripple.xy) * aspectVec);
         let age = time - ripple.z;
         if (age >= 0.0 && age < 2.0) {
             let storm = exp(-abs(rDist - age * 0.2) * 52.0 - age * 1.4);
@@ -174,6 +226,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     water = clamp(water, 0.0, 2.0);
     height = clamp(height, 0.0, 2.0);
     sediment = clamp(sediment, 0.0, 2.0);
+
+    erosion = clamp(erosion, 0.0, 0.9);
 
     // === STORE STATE ===
     textureStore(dataTextureA, coord, vec4<f32>(height, water, sediment, erosion));
@@ -192,6 +246,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else {
         terrainColor = highColor;
     }
+
+    // Bedded strata (cont.): cut ground shows its beds as bands of rust and cream.
+    let cutBed = bedAt((height * 2.0 + left.r + right.r + down.r + up.r) / 6.0, uv * aspectVec);
+    let bedColor = mix(vec3<f32>(0.42, 0.24, 0.17), vec3<f32>(0.86, 0.74, 0.55), cutBed);
+    terrainColor = mix(terrainColor, bedColor * (0.55 + 0.6 * height), smoothstep(0.04, 0.45, erosion) * 0.6);
 
     // ── 2026-11-01 Idea 2: hillshaded relief ───────────────────────────
     // Lambert from a low north-west sun on the height gradient already loaded
