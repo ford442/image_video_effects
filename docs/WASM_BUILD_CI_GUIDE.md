@@ -44,8 +44,8 @@ To build the WASM renderer locally, you must have the **Emscripten SDK** install
 # Standard setup:
 git clone https://github.com/emscripten-core/emsdk.git
 cd emsdk
-./emsdk install 6.0.12    # pinned — see src/contracts/wasm_compile_flags.json
-./emsdk activate 6.0.12
+./emsdk install 7.0.5    # pinned — see src/contracts/wasm_compile_flags.json
+./emsdk activate 7.0.5
 source ./emsdk_env.sh
 
 # Then in the image_video_effects repo:
@@ -57,7 +57,7 @@ npm run wasm:build
 The Emscripten version is **pinned**, not `latest` — a moving emsdk silently changes the
 ABI of `public/wasm/pixelocity_wasm.{js,wasm}`.
 
-- **Pin:** `emsdkVersion` in [`src/contracts/wasm_compile_flags.json`](../src/contracts/wasm_compile_flags.json) (currently **6.0.12**). The same file holds `std`, `opt`, `usePort`, `sFlags`, `jsOutputName` — `build.sh` (the only build) reads it via `scripts/format-wasm-compile-flags.js`.
+- **Pin:** `emsdkVersion` in [`src/contracts/wasm_compile_flags.json`](../src/contracts/wasm_compile_flags.json) (currently **7.0.5**). The same file holds `std`, `opt`, `usePort`, `sFlags`, `jsOutputName` — `build.sh` (the only build) reads it via `scripts/format-wasm-compile-flags.js`.
 - **CI:** `setup-emsdk` `version:` must equal the pin; `npm run verify:wasm-invariants` fails on drift or on `-s` flags hardcoded in `build.sh`.
 
 ### IDE indexing: `compile_commands.json`
@@ -67,7 +67,7 @@ ABI of `public/wasm/pixelocity_wasm.{js,wasm}`.
 There is no CMake build. A release `npm run wasm:build` writes both `public/wasm/pixelocity_wasm` (ASYNCIFY) and `public/wasm/pixelocity_wasm_jspi`.
 - **Local gate:** `build.sh` runs `scripts/emcc-version-gate.sh`; a mismatched emcc fails the build. Emscripten 6.x glue does not embed its version, so `wasm:validate` can only check the pin exists (and would fail if a future glue embeds a mismatched version).
 - **Finding emsdk:** an `emcc` already on `PATH` (CI's `setup-emsdk`, or a shell that sourced `emsdk_env.sh`) is used as is. Otherwise `wasm_renderer/emsdk_env_locate.sh` sources the first of `$EMSDK_ENV`, `$EMSDK/emsdk_env.sh`, `<repo>/emsdk`, `~/emsdk`, `/usr/local/emsdk`. With several emsdks installed, point `EMSDK_ENV` at the one you want; the gate refuses any version but the pin.
-- **Cache:** `EM_CACHE` defaults to `/tmp/emscripten_cache`; set it to keep per-emsdk caches apart.
+- **Cache:** `EM_CACHE` defaults to `/tmp/emscripten_cache`; set it to keep per-emsdk caches apart, and export it *after* sourcing `emsdk_env.sh`, which unsets it.
 - **Cloud VMs / Jules:** plain `npm run build` (no `BUILD_WASM`). Do not compile with 3.1.x.
 - **Bumping:** edit the JSON + `.github/workflows/wasm.yml` together, rebuild, commit artifacts in the same PR, note size deltas in `wasm_renderer/BUILD_FLAG_EXPERIMENTS.md`.
 
@@ -118,10 +118,9 @@ node scripts/wasm-source-hash.mjs --write   # build.sh runs this after a release
 ```
 
 `npm run wasm:validate` (and so `ci.yml`'s `test` job) fails when the recorded hash differs from
-the tree, so a PR that edits a WASM input without rebuilding no longer merges green. While the
-file has not been committed yet the check only warns; committing the first hash from a
-pinned-emsdk build (or from `wasm.yml`'s `wasm-artifacts` upload, which includes it) makes it
-blocking. `wasm.yml` still compares the fresh binary to the committed one and warns when the
+the tree, so a PR that edits a WASM input without rebuilding no longer merges green. The hash was
+first committed with the 7.0.5 rebuild (2026-12-31), so the check is **blocking**. Take a fresh one
+from a pinned-emsdk build or from `wasm.yml`'s `wasm-artifacts` upload. `wasm.yml` still compares the fresh binary to the committed one and warns when the
 committed hash is missing or stale.
 
 **Local:** `npm run build` needs no emcc. `npm run wasm:build` / `BUILD_WASM=1 npm run build`
@@ -217,8 +216,8 @@ Install and activate the Emscripten SDK:
 ```bash
 git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 cd ~/emsdk
-./emsdk install 6.0.12
-./emsdk activate 6.0.12
+./emsdk install 7.0.5
+./emsdk activate 7.0.5
 source ./emsdk_env.sh
 ```
 
