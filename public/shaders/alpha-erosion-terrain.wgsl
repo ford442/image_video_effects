@@ -40,17 +40,19 @@ fn slumpFlux(h0: f32, w0: f32, n: vec4<f32>, talus: f32) -> f32 {
     return wet * (max(n.r - h0 - talus, 0.0) - max(h0 - n.r - talus, 0.0));
 }
 
+const STATE_MAX: f32 = 2.0;
+
 // ── Idea (2026-12-30): runoff ──────────────────────────────────────
 // Water that crosses from a to b in one frame: driven by the drop in water
-// surface, limited by what a holds. Built from previous-frame values only, so
+// surface, limited by what a holds and by the room left in b. Built from previous-frame values only, so
 // a and b work out the same number and what one loses the other gains.
 fn runoff(a: vec4<f32>, b: vec4<f32>) -> f32 {
     let drop = max((a.r + a.g * 0.1) - (b.r + b.g * 0.1), 0.0);
-    return min(drop * 1.5, max(a.g, 0.0) * 0.2);
+    return min(drop * 1.5, min(max(a.g, 0.0) * 0.2, max(STATE_MAX - b.g, 0.0) * 0.25));
 }
-// Mud travels in proportion to the water that leaves.
-fn mudload(a: vec4<f32>, moved: f32) -> f32 {
-    return max(a.b, 0.0) * moved / max(a.g, 1e-4);
+// Mud travels in proportion to the water that crosses, again only into free room.
+fn mudload(a: vec4<f32>, b: vec4<f32>, moved: f32) -> f32 {
+    return min(max(a.b, 0.0) * moved / max(a.g, 1e-4), max(STATE_MAX - b.b, 0.0) * 0.25);
 }
 
 fn lumaAt(uv: vec2<f32>) -> f32 {
@@ -168,8 +170,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let inU = runoff(up, prevState);
     let flowOut = outL + outR + outD + outU;
     let flowIn = inL + inR + inD + inU;
-    sediment += mudload(left, inL) + mudload(right, inR) + mudload(down, inD) + mudload(up, inU)
-              - mudload(prevState, flowOut);
+    sediment += mudload(left, prevState, inL) + mudload(right, prevState, inR)
+              + mudload(down, prevState, inD) + mudload(up, prevState, inU)
+              - mudload(prevState, left, outL) - mudload(prevState, right, outR)
+              - mudload(prevState, down, outD) - mudload(prevState, up, outU);
 
     // Soil creep, the partner of runoff: it rounds the ground between the rills, so
     // water has to gather before it can cut. Pairwise and equal, like the flow.

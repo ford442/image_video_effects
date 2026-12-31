@@ -132,28 +132,37 @@ A PACKING: raw HDR exposure RGB, .a = exposure density, exact C loads; unchanged
 
 Where the result differs from the cards, or was found while implementing:
 
-- `ink-marbling`: a sprinkled drop is laid down in 0.3 s and rides the bath's current meanwhile. A drop that stayed in place
+- `ink-marbling`: a sprinkled drop is laid down in 0.16 s and rides the bath's current meanwhile. A drop that stayed in place
   and kept injecting left a chain of echoes, because the current moves several pixels a frame.
+  The ride uses the same phase as the current itself, which multiplies time by Speed as HEAD does, so dragging Speed can move
+  a drop that is being laid. The ride is capped at 0.19 of the frame height. This is the one exception to the time rule above.
 - `ink-marbling`, extra rescue: the advected read rounded every step to a whole texel, which left saw-tooth edges on moving
   sheets. The sub-texel part is now taken from the same five exact loads. No new load, no sampler on C.
 - `alpha-erosion-terrain`, added to runoff: soil creep, a small pairwise smoothing of the ground. Without it the runoff only
   sharpened the photo's pixel noise. With it, rills have to gather water before they cut.
 - `alpha-erosion-terrain`, mass: with rain, soaking, erosion, deposit, settling and rebound switched off, 300 frames of runoff
-  and creep leave the totals unchanged (height 170457.6, water 132586.0, mud 51765.6, before and after). Rebound is the one
+  and creep leave the totals unchanged (height 170457.6, water 132586.0, mud 51765.6, before and after). Transfers are also
+  limited by the room left in the receiving cell, so basins that are full to the limit lose nothing either (water 963072.0 ->
+  963071.9 on a worst-case checkerboard; 253840 without the limit). Rebound is the one
   term that adds or removes rock, on purpose: it is the crust answering the load.
 - `alpha-erosion-terrain`: state left by another shader is recognised by a last channel above 0.95, which is where display
   alpha usually is. A shader that leaves a lower value there is not recognised; its relief then fades out through the rebound
   over about ten seconds.
-- `brush-strokes`: stored coverage is capped at 0.97, so a picture left behind by another shader is not taken for old paint.
+- `brush-strokes`: old paint is only kept when C is the brush's own. After another effect in the stack, or right after a
+  switch, C holds that effect's picture. The cursor texel tells them apart: its velocity is never above 0.08, while another
+  effect has its alpha there. Without the check, a stack with `pp-sharpen` in front changed 98.8 % of pixels; now 5.7 %, as on
+  HEAD (6.3 %). In such a stack the brush works as on HEAD and leaves no trail, because its paint is overwritten every frame.
 - `long-exposure`: star rays are drawn on the output only. They never enter the plate, so they cannot feed back.
-- `long-exposure`: the torch and the flash assume that near things are bright in the depth map.
+- `long-exposure`: the depth map is 0 = near. Without a depth map everything counts as near and gets the full torch and flash.
+- `long-exposure`: the press that fires a flash also holds the eraser. The eraser now waits a third of a second at a fresh flash,
+  so a normal click keeps what it printed. Holding longer erases as before.
 
 **Default pictures that change** (960x528, 4 s after opening at T=600, pointer in the centre):
 
 - `alpha-erosion-terrain`: 100 % of pixels move, because HEAD is one flat colour there. Opened at app start it is also 99.9 %:
   HEAD is washing out by then, now lakes, ledges and badlands form and stay.
 - `long-exposure`: 31 % at night. Lights keep their size and some colour, and get rays. A daylight photo is a photo again.
-- `ink-marbling`: 21 %. Ink now floats over the photo without a click.
+- `ink-marbling`: 5 to 9 %, depending on which drops have just fallen. Ink now floats over the photo without a click.
 - `brush-strokes`: 5 %. Only the disc under the pointer: colour streaks and canvas weave. The large change is while painting.
 
 Where each idea is: search `(2026-12-30)` in each file.
@@ -170,11 +179,11 @@ Share of pixels moved by more than 4/255 when one idea is turned off, T=600, def
 
 | Shader | Idea | Pixels | Shader | Idea | Pixels |
 |---|---|---|---|---|---|
-| ink | sprinkled ground | 47.6 % | erosion | runoff | 70.3 % |
-| ink | suminagashi rings | 30.7 % | erosion | isostatic rebound | 77.0 % |
-| ink | tray shadow | 35.5 % | erosion | bedded strata | 22.3 % |
+| ink | sprinkled ground | 21.3 % | erosion | runoff | 70.2 % |
+| ink | suminagashi rings | 20.8 % | erosion | isostatic rebound | 77.0 % |
+| ink | tray shadow | 17.2 % | erosion | bedded strata | 22.7 % |
 | brush, painting | open time | 24.0 % | long exposure | torch | 13.7 % |
-| brush, painting | double-loaded brush | 11.0 % | long exposure, after a click | flash prints the scene | 30.8 % |
+| brush, painting | double-loaded brush | 11.0 % | long exposure, after a click | flash prints the scene | 30.9 % |
 | brush, painting | canvas tooth | 15.9 % | long exposure | aperture stars | 19.6 % |
 | brush, painting | drying cracks | 1.2 % | | | |
 
@@ -182,22 +191,23 @@ HEAD against the edit:
 
 | | ink | brush | erosion | long exposure |
 |---|---|---|---|---|
-| mean luma, defaults, T=600 | 0.598 -> 0.586 | 0.609 -> 0.608 | 0.440 -> 0.569 | 0.049 -> 0.054 |
-| bass / mids / treble +0.02 in one frame at T=600, % moved | 0/0/0 -> .3/.8/.3 | 0/0/0 -> 0/0/0 | 0/0/0 -> 0/0/0 | 0/0/0 -> 0/0/0 |
-| largest full-frame luma step, steady audio | .0000 -> .0009 | .0000 -> .0000 | .0011 -> .0003 | .0001 -> .0008 |
-| largest full-frame luma step, beating audio | .0000 -> .0014 | .0067 -> .0070 | .0359 -> .0026 | .0010 -> .0023 |
-| frame time, less an empty shader | 24 -> 34 ms | 30 -> 32 ms | 22 -> 31 ms | 34 -> 69 ms |
+| mean luma, defaults, T=600 | 0.598 -> 0.593 | 0.609 -> 0.608 | 0.440 -> 0.569 | 0.049 -> 0.054 |
+| bass / mids / treble +0.02 in one frame at T=600, % moved | 0/0/0 -> .1/.5/.1 | 0/0/0 -> 0/0/0 | 0/0/0 -> 0/0/0 | 0/0/0 -> 0/0/0 |
+| largest full-frame luma step, steady audio | .0000 -> .0010 | .0000 -> .0000 | .0011 -> .0003 | .0001 -> .0008 |
+| largest full-frame luma step, beating audio | .0000 -> .0010 | .0067 -> .0070 | .0359 -> .0026 | .0010 -> .0023 |
+| frame time, less an empty shader | 21 -> 35 ms | 30 -> 33 ms | 15 -> 33 ms | 35 -> 75 ms |
 
 Pixels moved by each slider from 0 to its maximum, T=600:
 
 | | slider 1 | slider 2 | slider 3 | slider 4 |
 |---|---|---|---|---|
-| ink | 0 -> 31.1 % | 0 -> 56.9 % | 0 -> 42.8 % | 8.0 -> 54.2 % |
+| ink | 0 -> 22.8 % | 0 -> 35.5 % | 0 -> 32.2 % | 8.0 -> 48.1 % |
 | brush | 29.2 -> 27.7 % | 33.0 -> 35.7 % | 6.8 -> 3.8 % | 2.2 -> 2.3 % |
 | erosion (HEAD is blank there) | 100 -> 99.4 % | 0 -> 46.3 % | 0 -> 7.8 % | 0 -> 46.2 % |
 | long exposure | 8.0 -> 35.4 % | 12.7 -> 33.6 % | 95.9 -> 19.9 % | 53.1 -> 25.0 % |
 
-- Long exposure costs about twice as much as before, nearly all of it the star rays.
+- Long exposure and erosion cost about twice as much as before, ink about 1.6 times. Most of the long-exposure cost is the star
+  rays.
 - Zero non-finite pixels and state values with all params and audio at full and nine clicks at T=7200, all params at zero,
   black and white sources, the pointer in a corner, off the frame and jumping, display colour left in the state, and
   rgba16float state.

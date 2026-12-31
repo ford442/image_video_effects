@@ -253,9 +253,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // how much paint lies here, so the trail needs no new state: behind the
   // brush the stored colour is kept, the coverage dries down by a small step
   // a frame, and old paint sinks in and gives the photo back.
-  // Coverage is stored below 0.97. A larger value is a picture left behind by
-  // another shader, not paint.
-  let oldCover = select(clamp((hist.a - 0.75) * 5.0, 0.0, 1.0), 0.0, isStateTexel || hist.a > 0.985);
+  // C can hold another shader's picture: after a switch, or always when an effect
+  // runs before this one in the stack. Then texel (0,0) is a pixel of that picture
+  // and not our cursor state, whose velocity is never above 0.08. Coverage of our
+  // own is also stored below 0.97.
+  let ownHistory = all(abs(stateC.zw) <= vec2<f32>(0.081)) && any(stateC != vec4<f32>(0.0));
+  let oldCover = select(0.0, clamp((hist.a - 0.75) * 5.0, 0.0, 1.0), ownHistory && !isStateTexel && hist.a <= 0.985);
   let behind = smoothstep(brushRadius * 0.05, -brushRadius * 0.12, alongAxis) * smoothstep(0.08, 0.35, speedN);
   let lifted = max(behind, smoothstep(brushRadius * 0.9, brushRadius, dist));
   // Hollows of the weave hold less paint, so they dry out first.

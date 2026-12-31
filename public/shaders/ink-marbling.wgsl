@@ -131,14 +131,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let seed = cell + turn * vec2<f32>(17.0, 59.0);
       let landing = (cell + 0.1 + 0.8 * vec2<f32>(hash21(seed + 1.3), hash21(seed + 7.9))) * patchSize;
       let size = mix(0.4, 1.0, hash21(seed + 12.1));
-      if (age < 0.3) {
-        // The drop is laid down in a third of a second and rides the bath's
+      if (age < 0.16) {
+        // The drop is laid down in a sixth of a second and rides the bath's
         // current meanwhile, so its rings stay round until the flow bends them.
+        // The ride is capped so that a drop never leaves the 3 x 3 patches searched.
         let w = bathWaves(landing, time, flowSpeed, flowScale, mids);
         let current = (w.xy + w.zw * detail) * warpStrength * (1.0 + treble * 0.5) * aspectVec;
-        let r2 = dot(p - landing - current * age * 60.0, p - landing - current * age * 60.0);
+        let ride = current * age * 60.0;
+        let fromCentre = p - landing - ride * min(1.0, 0.19 / max(length(ride), 1e-5));
+        let r2 = dot(fromCentre, fromCentre);
         let radius2 = 0.0095 * size * size;
-        let laid = smoothstep(0.0, 0.1, age) * smoothstep(0.3, 0.15, age);
+        let laid = smoothstep(0.0, 0.05, age) * smoothstep(0.16, 0.09, age);
         let coreFull = smoothstep(1.0, 0.8, r2 / radius2) * laid;
         if (coreFull > 0.0) {
           let inkRing = sumiRings(0.0, r2, radius2 / ringCount);

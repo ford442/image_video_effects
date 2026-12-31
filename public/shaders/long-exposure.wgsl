@@ -58,9 +58,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let accumSpeed = 0.04 + u.zoom_params.x * 0.20;
     let contribution = curRGB * aboveThresh * accumSpeed * (1.0 + treble * 0.25);
 
-    // Near things are bright in the depth map. The torch and the flash both
-    // stand at the camera, so near things catch more of their light.
+    // The depth map is 0 = near, 1 = far. The torch and the flash both stand at
+    // the camera, so near things catch more of their light.
     let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
+    let nearness = clamp(1.0 - depth, 0.0, 1.0);
 
     let bandIdx   = clamp(u32(uv.y * 8.0), 0u, 7u) + 1u;
     let bandDrift = extraBuffer[4u + bandIdx * 12u] * 0.002;
@@ -79,21 +80,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mUV        = u.zoom_config.yz;
     let brushDist  = length(vec2<f32>((uv.x - mUV.x) * aspect, uv.y - mUV.y));
     let brush      = 1.0 - smoothstep(0.0, 0.25, brushDist);
-    let resetMix   = clamp(mouseDown * (0.015 + brush * 0.985), 0.0, 1.0);
-    let afterReset = mix(decayed, vec3<f32>(0.0), resetMix);
 
-    var accumulated = expose(afterReset, contribution);
-
-    // ── Idea (2026-12-30): torch ────────────────────────────────────
-    // Light painting proper: with the shutter open, the photographer walks a
-    // torch over the dark foreground. The hovering pointer is a soft beam, and
-    // what lies under it exposes even below the threshold. Holding the button
-    // still erases.
-    let beam = exp(-brushDist * brushDist * 38.0) * (1.0 - mouseDown);
-    let unlit = (1.0 - aboveThresh) * (1.0 - aboveThresh);
-    let torchLight = curRGB * vec3<f32>(5.0, 4.4, 3.4) * beam * accumSpeed * (0.4 + 0.6 * depth);
-    accumulated = expose(accumulated, torchLight * unlit * unlit);
-
+    // Clicks. The press that fires a flash also holds the eraser down, so the
+    // eraser waits a third of a second where a flash has just gone off.
+    var popLight = vec3<f32>(0.0);
+    var freshFlash = 0.0;
     let rippleCount = min(u32(u.config.y), 50u);
     for (var i: u32 = 0u; i < rippleCount; i = i + 1u) {
         let ripple  = u.ripples[i];
@@ -102,15 +93,32 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let rDist = length(vec2<f32>((uv.x - ripple.x) * aspect, uv.y - ripple.y));
         let blob  = smoothstep(0.25, 0.0, rDist) * exp(-max(elapsed, 0.0) * 2.0) * live;
         let warm  = vec3<f32>(1.0, 0.9, 0.75);
-        accumulated = expose(accumulated, warm * blob * 0.12);
+        popLight += warm * blob * 0.12;
         // ── Idea (2026-12-30): flash prints the scene ───────────────
         // The pop lasts a tenth of a second and freezes the photo onto the
         // plate. It falls off with distance: near things burn in, the
         // background hardly shows.
-        let reach = exp(-rDist * rDist * 5.0) * (0.12 + 0.88 * depth * depth);
+        let reach = exp(-rDist * rDist * 5.0) * (0.12 + 0.88 * nearness * nearness);
         let pop = smoothstep(0.12, 0.0, elapsed) * live;
-        accumulated = expose(accumulated, current.rgb * reach * pop * 0.55);
+        popLight += current.rgb * reach * pop * 0.55;
+        freshFlash = max(freshFlash, smoothstep(0.4, 0.25, elapsed) * smoothstep(0.45, 0.3, rDist) * live);
     }
+
+    let resetMix   = clamp(mouseDown * (0.015 + brush * 0.985), 0.0, 1.0) * (1.0 - freshFlash);
+    let afterReset = mix(decayed, vec3<f32>(0.0), resetMix);
+
+    var accumulated = expose(afterReset, contribution);
+    accumulated = expose(accumulated, popLight);
+
+    // ── Idea (2026-12-30): torch ────────────────────────────────────
+    // Light painting proper: with the shutter open, the photographer walks a
+    // torch over the dark foreground. The hovering pointer is a soft beam, and
+    // what lies under it exposes even below the threshold. Holding the button
+    // still erases.
+    let beam = exp(-brushDist * brushDist * 38.0) * (1.0 - mouseDown);
+    let unlit = (1.0 - aboveThresh) * (1.0 - aboveThresh);
+    let torchLight = curRGB * vec3<f32>(5.0, 4.4, 3.4) * beam * accumSpeed * (0.4 + 0.6 * nearness);
+    accumulated = expose(accumulated, torchLight * unlit * unlit);
 
     let glowR  = max(0.002, u.zoom_params.z * 0.008) * res.x;
     let gStep  = clamp(i32(glowR), 1, 64);
