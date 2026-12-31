@@ -296,4 +296,12 @@ describe('verify-thumbs-deferrals CLI', () => {
     assert.match(r.stdout, /enforce mode/);
     assert.match(r.stdout, /next expiry/);
   });
+
+  it('names the GPU pass when --expiry finds expired rows, not in push mode', () => {
+    const later = { THUMBS_DEFERRALS_NOW: '2999-01-01' };
+    const r = cli(['--expiry'], later);
+    assert.strictEqual(r.status, 1);
+    assert.match(r.stderr, /^NEEDS GPU PASS: \d+ deferral\(s\) expired/m);
+    assert.doesNotMatch(cli([], later).stderr, /NEEDS GPU PASS/);
+  });
 });
