@@ -21,7 +21,7 @@
  * screenshots are still saved: they show the UI chrome.
  */
 import { expect, test, chromium, type Page, type Request } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import sharp from 'sharp';
 import { startStaticServer, stopStaticServer, waitForBootDefaultShader } from './helpers/rendererHarness';
@@ -181,35 +181,27 @@ async function pickImageShader(page: Page): Promise<ListEntry> {
   return { ...pick, url: pick.url.startsWith('.') || pick.url.includes('://') ? pick.url : `./${pick.url}` };
 }
 
-test.describe.configure({ mode: 'serial' });
-
+// Not serial: every test boots its own page, so one failure must not hide the rest.
 test.beforeAll(async () => {
   if (!DEPLOYED) await startStaticServer(PORT, { isolated: true });
 });
 test.afterAll(async () => {
   if (!DEPLOYED) await stopStaticServer();
   mkdirSync(REPORT_DIR, { recursive: true });
-  writeFileSync(
-    resolve(REPORT_DIR, 'log-summary.json'),
-    JSON.stringify(
+  const file = resolve(REPORT_DIR, 'log-summary.json');
+  // Playwright restarts the worker after a failure: keep what the earlier worker recorded.
+  const earlier = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).runs : {};
+  const runs = Object.fromEntries(
+    Object.entries(summary).map(([k, v]) => [
+      k,
       {
-        baseUrl: BASE_URL,
-        allowHosts: ALLOW_HOSTS,
-        runs: Object.fromEntries(
-          Object.entries(summary).map(([k, v]) => [
-            k,
-            {
-              requests: v.requests,
-              blocking: v.problems.filter((p) => !p.allowed),
-              allowed: v.problems.filter((p) => p.allowed).length,
-            },
-          ]),
-        ),
+        requests: v.requests,
+        blocking: v.problems.filter((p) => !p.allowed),
+        allowed: v.problems.filter((p) => p.allowed).length,
       },
-      null,
-      2,
-    ),
+    ]),
   );
+  writeFileSync(file, JSON.stringify({ baseUrl: BASE_URL, allowHosts: ALLOW_HOSTS, runs: { ...earlier, ...runs } }, null, 2));
 });
 
 for (const thread of THREADS) {
@@ -259,9 +251,22 @@ for (const thread of THREADS) {
 
       await slider.fill(max!);
       await waitMoreFrames(page, 4);
-      const b = await readback(page);
-      save(`readback-${shader.id}-${thread}-p1-max.png`, b.png);
-      expect(await meanDiff(a.png, b.png), 'moving Param 1 did not change the output').toBeGreaterThan(0.5);
+      // The new value can reach the canvas later than any fixed frame count: poll until it shows.
+      let b = await readback(page);
+      try {
+        await expect
+          .poll(
+            async () => {
+              b = await readback(page);
+              return meanDiff(a.png, b.png);
+            },
+            { message: 'moving Param 1 did not change the output', timeout: 60_000, intervals: [250, 500, 1000] },
+          )
+          .toBeGreaterThan(0.5);
+      } finally {
+        // Saved on failure too: it is the frame to look at.
+        save(`readback-${shader.id}-${thread}-p1-max.png`, b.png);
+      }
       expectClean(problems);
     });
 
