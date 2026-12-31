@@ -243,7 +243,7 @@
     "id": "crystal-facets",
     "name": "Crystal Facets",
     "url": "shaders/crystal-facets.wgsl",
-    "description": "Crystal facets around the cursor: kite-cut crown and pavilion tiers, per-facet dispersion, Beer-Lambert body colour, and total internal reflection flashes past the critical angle.",
+    "description": "Crystal facets around the cursor: kite-cut crown and pavilion tiers, per-facet dispersion, Beer-Lambert body colour, and total internal reflection flashes past the critical angle. The lamp flash splits into spectral fire, the view through the stone doubles along its optic axis, and hexagonal growth zones band its colour.",
     "params": [
       {
         "name": "Facet Count",
