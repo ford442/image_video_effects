@@ -2,7 +2,7 @@
   "id": "ink-marbling",
   "name": "Ink Marbling",
   "url": "shaders/ink-marbling.wgsl",
-  "description": "Persistent pigment and thickness marbling with exact-load advection and neighbor diffusion, three-band plasma turbulence, sprung held stirring, bounded click ink drops, ACES output, and semantic alpha.",
+  "description": "Persistent pigment and thickness marbling with exact-load advection and neighbor diffusion, three-band plasma turbulence, sprung held stirring, bounded click ink drops, ACES output, and semantic alpha. Small drops in the photo's own colours are sprinkled over the bath, every drop lands as thin rings of ink and clear gall, and the floating film shades the photo below it.",
   "features": [
     "mouse-driven",
     "audio-reactive",

@@ -127,3 +127,79 @@ RESCUES:
   d. uv was the texel corner; now the centre
 A PACKING: raw HDR exposure RGB, .a = exposure density, exact C loads; unchanged
 ```
+
+## Results (added after the edit)
+
+Where the result differs from the cards, or was found while implementing:
+
+- `ink-marbling`: a sprinkled drop is laid down in 0.3 s and rides the bath's current meanwhile. A drop that stayed in place
+  and kept injecting left a chain of echoes, because the current moves several pixels a frame.
+- `ink-marbling`, extra rescue: the advected read rounded every step to a whole texel, which left saw-tooth edges on moving
+  sheets. The sub-texel part is now taken from the same five exact loads. No new load, no sampler on C.
+- `alpha-erosion-terrain`, added to runoff: soil creep, a small pairwise smoothing of the ground. Without it the runoff only
+  sharpened the photo's pixel noise. With it, rills have to gather water before they cut.
+- `alpha-erosion-terrain`, mass: with rain, soaking, erosion, deposit, settling and rebound switched off, 300 frames of runoff
+  and creep leave the totals unchanged (height 170457.6, water 132586.0, mud 51765.6, before and after). Rebound is the one
+  term that adds or removes rock, on purpose: it is the crust answering the load.
+- `alpha-erosion-terrain`: state left by another shader is recognised by a last channel above 0.95, which is where display
+  alpha usually is. A shader that leaves a lower value there is not recognised; its relief then fades out through the rebound
+  over about ten seconds.
+- `brush-strokes`: stored coverage is capped at 0.97, so a picture left behind by another shader is not taken for old paint.
+- `long-exposure`: star rays are drawn on the output only. They never enter the plate, so they cannot feed back.
+- `long-exposure`: the torch and the flash assume that near things are bright in the depth map.
+
+**Default pictures that change** (960x528, 4 s after opening at T=600, pointer in the centre):
+
+- `alpha-erosion-terrain`: 100 % of pixels move, because HEAD is one flat colour there. Opened at app start it is also 99.9 %:
+  HEAD is washing out by then, now lakes, ledges and badlands form and stay.
+- `long-exposure`: 31 % at night. Lights keep their size and some colour, and get rays. A daylight photo is a photo again.
+- `ink-marbling`: 21 %. Ink now floats over the photo without a click.
+- `brush-strokes`: 5 %. Only the disc under the pointer: colour streaks and canvas weave. The large change is while painting.
+
+Where each idea is: search `(2026-12-30)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings.
+
+### Render evidence (Mesa lavapipe, a software GPU, not a real one)
+
+`npm run shader:render` was run for all four at T0=0 and T0=600 with the arguments from section 3b: no non-finite pixels and
+no validation errors in any run. The script's Playwright Chromium is not available on this machine, so a local stand-in for
+the `playwright` module ran the script's own page function on Dawn (`webgpu` npm package) over lavapipe. Everything below
+comes from a multi-frame harness on the same two, at 960x528 or 480x272.
+
+Share of pixels moved by more than 4/255 when one idea is turned off, T=600, default params:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| ink | sprinkled ground | 47.6 % | erosion | runoff | 70.3 % |
+| ink | suminagashi rings | 30.7 % | erosion | isostatic rebound | 77.0 % |
+| ink | tray shadow | 35.5 % | erosion | bedded strata | 22.3 % |
+| brush, painting | open time | 24.0 % | long exposure | torch | 13.7 % |
+| brush, painting | double-loaded brush | 11.0 % | long exposure, after a click | flash prints the scene | 30.8 % |
+| brush, painting | canvas tooth | 15.9 % | long exposure | aperture stars | 19.6 % |
+| brush, painting | drying cracks | 1.2 % | | | |
+
+HEAD against the edit:
+
+| | ink | brush | erosion | long exposure |
+|---|---|---|---|---|
+| mean luma, defaults, T=600 | 0.598 -> 0.586 | 0.609 -> 0.608 | 0.440 -> 0.569 | 0.049 -> 0.054 |
+| bass / mids / treble +0.02 in one frame at T=600, % moved | 0/0/0 -> .3/.8/.3 | 0/0/0 -> 0/0/0 | 0/0/0 -> 0/0/0 | 0/0/0 -> 0/0/0 |
+| largest full-frame luma step, steady audio | .0000 -> .0009 | .0000 -> .0000 | .0011 -> .0003 | .0001 -> .0008 |
+| largest full-frame luma step, beating audio | .0000 -> .0014 | .0067 -> .0070 | .0359 -> .0026 | .0010 -> .0023 |
+| frame time, less an empty shader | 24 -> 34 ms | 30 -> 32 ms | 22 -> 31 ms | 34 -> 69 ms |
+
+Pixels moved by each slider from 0 to its maximum, T=600:
+
+| | slider 1 | slider 2 | slider 3 | slider 4 |
+|---|---|---|---|---|
+| ink | 0 -> 31.1 % | 0 -> 56.9 % | 0 -> 42.8 % | 8.0 -> 54.2 % |
+| brush | 29.2 -> 27.7 % | 33.0 -> 35.7 % | 6.8 -> 3.8 % | 2.2 -> 2.3 % |
+| erosion (HEAD is blank there) | 100 -> 99.4 % | 0 -> 46.3 % | 0 -> 7.8 % | 0 -> 46.2 % |
+| long exposure | 8.0 -> 35.4 % | 12.7 -> 33.6 % | 95.9 -> 19.9 % | 53.1 -> 25.0 % |
+
+- Long exposure costs about twice as much as before, nearly all of it the star rays.
+- Zero non-finite pixels and state values with all params and audio at full and nine clicks at T=7200, all params at zero,
+  black and white sources, the pointer in a corner, off the frame and jumping, display colour left in the state, and
+  rgba16float state.
+- naga clean 4 / 4; `npm run verify:shaders` passes all 11 gates.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.

@@ -2,7 +2,7 @@
   "id": "alpha-erosion-terrain",
   "name": "Alpha Erosion Terrain",
   "url": "shaders/alpha-erosion-terrain.wgsl",
-  "description": "Hydraulic erosion simulation with RGBA-packed terrain state. Height from image luminance is eroded by flowing water that picks up sediment and deposits it in flat areas. Mouse creates rainstorms; ripples trigger flash floods. Alpha tracks cumulative erosion history.",
+  "description": "Hydraulic erosion simulation with RGBA-packed terrain state. Height from image luminance is eroded by flowing water that picks up sediment and deposits it in flat areas. Mouse creates rainstorms; ripples trigger flash floods. Alpha tracks cumulative erosion history. Water carries mud downhill from cell to cell, the crust rises again where rock is worn away, and tilted hard and soft beds stand out as ledges.",
   "tags": [
     "erosion",
     "terrain",
