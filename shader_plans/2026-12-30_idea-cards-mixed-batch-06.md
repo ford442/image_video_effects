@@ -148,10 +148,12 @@ Where the result differs from the cards, or was found while implementing:
 - `alpha-erosion-terrain`: state left by another shader is recognised by a last channel above 0.95, which is where display
   alpha usually is. A shader that leaves a lower value there is not recognised; its relief then fades out through the rebound
   over about ten seconds.
-- `brush-strokes`: old paint is only kept when C is the brush's own. After another effect in the stack, or right after a
-  switch, C holds that effect's picture. The cursor texel tells them apart: its velocity is never above 0.08, while another
-  effect has its alpha there. Without the check, a stack with `pp-sharpen` in front changed 98.8 % of pixels; now 5.7 %, as on
-  HEAD (6.3 %). In such a stack the brush works as on HEAD and leaves no trail, because its paint is overwritten every frame.
+- `brush-strokes`: C is only read when it is the brush's own. After another effect in the stack, or right after a switch, C
+  holds that effect's state. A(1,0) therefore stores a fixed mark (0.0625, 0.9375, 0.1875, 3.5) every frame, and without that
+  exact value in C there is no paint and no cursor state to read. An earlier test on the cursor texel's range let dark pictures
+  through (16 % of pixels changed behind a `long-exposure` style state with a dark corner). With the mark, four kinds of foreign
+  state change 0 % against the brush alone; HEAD changes 6.7 %. In such a stack the brush leaves no trail and no grooves,
+  because its state is overwritten every frame. The mark also removes the false jolt from (0,0) on the first frame.
 - `long-exposure`: star rays are drawn on the output only. They never enter the plate, so they cannot feed back.
 - `long-exposure`: the depth map is 0 = near. Without a depth map everything counts as near and gets the full torch and flash.
 - `long-exposure`: the press that fires a flash also holds the eraser. The eraser now waits a third of a second at a fresh flash,
@@ -183,8 +185,8 @@ Share of pixels moved by more than 4/255 when one idea is turned off, T=600, def
 | ink | suminagashi rings | 20.8 % | erosion | isostatic rebound | 77.0 % |
 | ink | tray shadow | 17.2 % | erosion | bedded strata | 22.7 % |
 | brush, painting | open time | 24.0 % | long exposure | torch | 13.7 % |
-| brush, painting | double-loaded brush | 11.0 % | long exposure, after a click | flash prints the scene | 30.9 % |
-| brush, painting | canvas tooth | 15.9 % | long exposure | aperture stars | 19.6 % |
+| brush, painting | double-loaded brush | 10.9 % | long exposure, after a click | flash prints the scene | 30.9 % |
+| brush, painting | canvas tooth | 15.8 % | long exposure | aperture stars | 19.6 % |
 | brush, painting | drying cracks | 1.2 % | | | |
 
 HEAD against the edit:

@@ -6,7 +6,8 @@
 //  Upgraded: 2026-12-30 (prev 2026-11-01, 2026-10-04)
 //  Ideas: bristle combing along the stroke tangent; dry-brush skips at speed; raking light on impasto grooves; wet pickup smear along the tangent; side ridges at the brush edges
 //  Ideas (2026-12-30): open time (paint stays, then sinks in); double-loaded brush; canvas tooth; drying cracks
-//  A packing: ACES display RGBA (history decoded with acesInverse); texel (0,0) = cursor state (prevMouse.xy, vel.xy)
+//  A packing: ACES display RGBA (history decoded with acesInverse); texel (0,0) = cursor state (prevMouse.xy, vel.xy);
+//    texel (1,0) = a fixed mark that tells our own history from another shader's
 //  Motion: tangent-combed bristle stroke + wet paint ripple spatters
 // ═══════════════════════════════════════════════════════════════════
 
@@ -106,6 +107,11 @@ fn crackNet(p: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(wall, hash21(n + mg + 41.0));
 }
 
+// Stored in A(1,0) every frame. Only this file writes it, and an alpha of 3.5 is
+// in no picture, so finding it in C proves that C is our own last frame.
+// Each number is exact in a 16-bit float.
+const OWN_MARK = vec4<f32>(0.0625, 0.9375, 0.1875, 3.5);
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dims = u.config.zw;
@@ -153,9 +159,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Cursor state texel: A(0,0) holds (prevMouse.xy, smoothed per-frame velocity.xy);
   // every pixel reads last frame's copy exactly from C, only (0,0) writes it.
+  // C holds another shader's data after a switch, and always when an effect runs
+  // before this one in the stack. Without our mark there is no cursor state and no
+  // paint to read, so the brush starts at rest on a clean canvas.
   let isStateTexel = gid.x == 0u && gid.y == 0u;
-  let stateC = textureLoad(dataTextureC, vec2<i32>(0, 0), 0);
+  let isMarkTexel = gid.x == 1u && gid.y == 0u;
+  let ownHistory = all(textureLoad(dataTextureC, vec2<i32>(1, 0), 0) == OWN_MARK);
   let mouseValid = all(mouse >= vec2<f32>(0.0)) && all(mouse <= vec2<f32>(1.0));
+  let restState = vec4<f32>(select(vec2<f32>(0.5), mouse, mouseValid), 0.0, 0.0);
+  let stateC = select(restState, textureLoad(dataTextureC, vec2<i32>(0, 0), 0), ownHistory);
   let rawVel = select(vec2<f32>(0.0), clamp(mouse - stateC.xy, vec2<f32>(-0.08), vec2<f32>(0.08)), mouseValid);
   let strokeVel = mix(clamp(stateC.zw, vec2<f32>(-0.08), vec2<f32>(0.08)), rawVel, 0.35);
   let velA = strokeVel * aspectVec;
@@ -242,7 +254,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Exact previous frame history load from dataTextureC for persistent paint accumulation
   // A is ACES display, so decode it back to scene-linear before mixing into HDR.
   let hist = textureLoad(dataTextureC, coord, 0);
-  let histHdr = select(acesInverse(hist.rgb), hdr, isStateTexel);
+  let isPaint = ownHistory && !isStateTexel && !isMarkTexel;
+  let histHdr = select(hdr, acesInverse(hist.rgb), isPaint);
   let paintPersistence = mix(0.06, 0.30, brushMask);
   hdr = mix(hdr, histHdr, paintPersistence);
 
@@ -253,12 +266,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // how much paint lies here, so the trail needs no new state: behind the
   // brush the stored colour is kept, the coverage dries down by a small step
   // a frame, and old paint sinks in and gives the photo back.
-  // C can hold another shader's picture: after a switch, or always when an effect
-  // runs before this one in the stack. Then texel (0,0) is a pixel of that picture
-  // and not our cursor state, whose velocity is never above 0.08. Coverage of our
-  // own is also stored below 0.97.
-  let ownHistory = all(abs(stateC.zw) <= vec2<f32>(0.081)) && any(stateC != vec4<f32>(0.0));
-  let oldCover = select(0.0, clamp((hist.a - 0.75) * 5.0, 0.0, 1.0), ownHistory && !isStateTexel && hist.a <= 0.985);
+  let oldCover = select(0.0, clamp((hist.a - 0.75) * 5.0, 0.0, 1.0), isPaint);
   let behind = smoothstep(brushRadius * 0.05, -brushRadius * 0.12, alongAxis) * smoothstep(0.08, 0.35, speedN);
   let lifted = max(behind, smoothstep(brushRadius * 0.9, brushRadius, dist));
   // Hollows of the weave hold less paint, so they dry out first.
@@ -292,6 +300,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let outCol = vec4<f32>(finalRGB * (1.0 - crackShade * 0.22), paintAlpha);
 
   textureStore(writeTexture, coord, outCol);
-  textureStore(dataTextureA, coord, select(stored, vec4<f32>(select(stateC.xy, mouse, mouseValid), strokeVel), isStateTexel));
+  let state = vec4<f32>(select(stateC.xy, mouse, mouseValid), strokeVel);
+  textureStore(dataTextureA, coord, select(select(stored, state, isStateTexel), OWN_MARK, isMarkTexel));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(mix(depth, depth * depthFade + impastoRelief * 0.4, 0.35), 0.0, 1.0), 0.0, 0.0, 0.0));
 }
