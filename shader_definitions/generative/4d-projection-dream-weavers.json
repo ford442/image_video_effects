@@ -3,7 +3,7 @@
   "name": "4D Projection Dream Weavers",
   "url": "shaders/4d-projection-dream-weavers.wgsl",
   "category": "generative",
-  "description": "A hyper-rotating slice through 4-dimensional noise space, perspective-projected with colour dispersion along w. The mouse smoothly steers two extra dimensions. Audio modulates scale, speed, and detail.",
+  "description": "A hyper-rotating slice through 4-dimensional noise space, perspective-projected with colour dispersion along w and woven as a cloth whose threads are dyed by the fourth coordinate. A tesseract of light threads turns with it. The mouse smoothly steers two extra dimensions. Audio modulates scale, speed, and detail.",
   "features": [
     "4d-fractal",
     "smooth-navigation",

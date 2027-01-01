@@ -14,10 +14,9 @@
     "depth-aware",
     "click-reactive",
     "held-drag",
-    "spring-cursor",
     "aces-tone-map"
   ],
-  "description": "VHS capstan jitter and azimuth loss with sprung cursor, held tracking pull, a latched tracking error, luma a line off the chroma, capped dropout ripples, exact C row state, ACES output.",
+  "description": "A worn tape on a deck that cannot hold its tracking: a bar of snow rolls through the picture, hard edges tear off to the right, and the colour is coarse and late. Capstan jitter, latched tracking error, head-switch skew, line-repeat dropouts and field interlace. Hold the pointer to drag a second tracking bar; clicks drop out.",
   "params": [
     {
       "name": "Tracking Error",

@@ -136,3 +136,98 @@ RESCUES:
 A PACKING: HDR linear colour trail (pre-ACES); (0,0) = spring state; (1,0) = (fract(time), mark, mark, 0.7371); unchanged
   apart from the mark
 ```
+
+## Results (added after the edit)
+
+Where the result differs from the cards, or was found while implementing:
+
+- `alpha-paint-thickness`: texel (0,0) holds the last pointer position and press beside the mark, so the brush now covers the whole
+  way between two frames. Before, a fast stroke was a row of separate stamps, and grooves cannot be ploughed through gaps.
+- `alpha-paint-thickness`, extra rescue: thick paint was covered in white speckle. The knife ridge hung on the slope's direction
+  times uv, where a one-degree change between texels jumps a whole band, and the ridge noise was a new hash per texel. The ridge now
+  steps with the paint's height and the noise is a grain. Slopes of a thousandth count as flat.
+- `alpha-paint-thickness`, slump: with drying off, 410 frames of sliding leave the volume of paint unchanged
+  (34715.66 before and after) while 14928 texels change thickness.
+- `cyber-lens`, open call: the red hexagonal threat zone in the code has never been drawn. Its distance function never reaches the
+  value that the line looks for, so it adds 0.0 % to the picture. It is left as it is, because drawing it would be a new look.
+- `vhs-tracking`: four blur taps are gone. Their weight was an azimuth loss below 0.0000015, plus a one-texel colour blur with the mids, which the
+  colour-under taps now do.
+  The `spring-cursor` feature is dropped from the definition, because there is no spring.
+- `vhs-tracking`, open call: two slider names do not match what they drive, and did not before. Color Drift drives dropouts and
+  Scanlines drives the chroma phase. Names and roles are saved params, so they stay.
+- `4d-projection-dream-weavers`: threads, seam and tesseract use the slice without its audio terms. Mids zoom the field, and threads
+  that followed would jump several widths on a beat. The music still reaches them through the field that pulls them.
+- `4d-projection-dream-weavers`: dream dust skips cells that are too far away to be seen (3 or 4 of 27 are left). The error is below
+  0.0001, and it pays for a large part of the new work.
+
+**All four default pictures change** (960x528, T=600, pointer at rest, share of pixels moved by more than 4/255):
+
+- `alpha-paint-thickness`: 100 %. Flat grey is now a charcoal drawing of the photo on cream canvas.
+- `4d-projection-dream-weavers`: 100 %. The same fog and colours, now with cloth and the frame in it. Mean luma 0.679 -> 0.655.
+- `vhs-tracking`: 67 %, most of it faint hiss. Mean luma 0.441 -> 0.442. Noise Level at 0 removes the hiss.
+- `cyber-lens`: 42 %. The grey and teal disc is gone and the photo is visible in the lens.
+
+Where each idea is: search `(2027-01-01)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings, apart from the repairs and marks named above.
+
+### Render evidence (Mesa lavapipe, a software GPU, not a real one)
+
+`npm run shader:render` was run for all four at T0=0 and T0=600, in rgba32float and rgba16float, with the arguments from section 3b:
+16 runs, no non-finite pixels, no validation errors. The script's Playwright Chromium is not available on this machine, so a local
+stand-in for the `playwright` module ran the script's own page function on Dawn (`webgpu` npm package) over lavapipe. Everything
+below comes from a multi-frame harness on the same two, at 960x528 or 480x264.
+
+Share of pixels moved by more than 4/255 when one idea is turned off, T=600, default params:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| paint, after a stroke | underdrawing | 91.1 % | VHS | tracking bar | 10.1 % |
+| paint, after a stroke | bristle furrows | 6.1 % | VHS | edge tearing | 24.9 % |
+| paint, after a stroke | slump | 1.2 % | VHS | colour-under | 14.5 % |
+| cyber lens | lock-on zoom | 5.5 % | dream weavers | woven cloth | 99.2 % |
+| cyber lens | contrast gate | 0.3 % | dream weavers | tesseract frame | 10.8 % |
+| cyber lens | range readout | 0.2 % | dream weavers | dyed by the fourth coordinate | 96.6 % |
+
+The gate and the readout are thin lines, so their share of the frame is small by nature.
+
+Another effect's state in C (five kinds: a photo, HDR colour, black, Cyber Lens state, negative values), pixels changed against an
+empty C:
+
+| | paint | cyber lens | VHS | dream weavers |
+|---|---|---|---|---|
+| HEAD, worst case | 100 % | 83.6 % | 77.7 % | 100 % |
+| edit, all five | 0 % | 0 % | 0 % | 0 % |
+
+In such a stack the state is overwritten every frame, so paint does not stay and trails do not build up.
+
+HEAD against the edit:
+
+| | paint | cyber lens | VHS | dream weavers |
+|---|---|---|---|---|
+| bass / mids / treble +0.02 in one frame at T=600, % moved | 0/0/0 -> 0/0/0 | 69/0/.1 -> 9.3/0/.4 | 0/0/0 -> .1/0/0 | 0/1.6/0 -> 24/12/.5 |
+| largest full-frame luma step, steady audio | .0005 -> .0008 | .0067 -> .0081 | .0006 -> .0011 | .0002 -> .0002 |
+| largest full-frame luma step, beating audio | .0005 -> .0007 | .0125 -> .0266 | .0066 -> .0078 | .0493 -> .0516 |
+| time per frame, less an empty shader | 33 -> 30 ms, 0.9x | 28 -> 35 ms, 1.3x | 15 -> 17 ms, 1.1x | 19 -> 27 ms, 1.4x |
+
+Repeat runs of the timing differ by about 0.15x.
+
+The dream weavers' threads are fine lines, so a small push of the field by the music now moves visible edges.
+
+Pixels moved by each slider from 0 to its maximum, T=600:
+
+| | slider 1 | slider 2 | slider 3 | slider 4 |
+|---|---|---|---|---|
+| paint | 30.4 -> 27.5 % | 12.7 -> 9.4 % | 0.3 -> 0.8 % | 3.5 -> 6.0 % |
+| cyber lens | 19.4 -> 29.1 % | 4.1 -> 6.5 % | 85.5 -> 47.6 % | 4.4 -> 7.2 % |
+| VHS | 49.5 -> 63.2 % | 0.0 -> 74.2 % | 2.3 -> 2.4 % | 69.3 -> 67.0 % |
+| dream weavers, pointer centred | 90.7 -> 97.6 % | 99.0 -> 99.9 % | 75.0 -> 99.8 % | 0 -> 0 % |
+
+- 4D Mouse Sensitivity does nothing while the pointer is exactly in the centre, as before. Specular Power only touches highlights on
+  thick paint.
+- 80 stress runs (20 per shader) without a non-finite pixel or state value: all params and audio at full with nine clicks at T=7200 and
+  the pointer jumping on and off the frame, all params at zero, black, white and HDR sources, the pointer in a corner, and NaN, infinity
+  and large values left in C; each in rgba32float and rgba16float.
+- `node scripts/pointer-orientation-probe.mjs --gpu=node 4d-projection-dream-weavers`: no local response. The pointer steers the
+  whole frame, and no pointer coordinate was touched.
+- naga clean 4 / 4; `npm run verify:shaders` passes all 11 gates.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.
