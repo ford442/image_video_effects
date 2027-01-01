@@ -1,0 +1,137 @@
+# Idea Cards: mixed batch 08 (chroma threads, aurora bands, HDR bloom chain, crystal growth)
+
+Date: 2027-01-01. Written after reading and rendering `main` at 088a16b, before any WGSL edit in this repository.
+Contract: `docs/SHADER_UPGRADE_BATCH.md`. Ideas already named in each header are KEEP VERBATIM.
+
+- `chroma-threads`
+- `alpha-aurora-bands`
+- `alpha-hdr-bloom-chain`
+- `alpha-crystal-growth-phase`
+
+## Shared constraints
+
+- **Params:** all four `zoom_params` lanes are in use in every file. None added; saved params stay byte-exact.
+- **State:** every A packing stays as it is. The engine shares A and C between all slots and never clears them, so C can hold
+  another effect's state. Each file marks one texel of its own state, named on its card, and only trusts C when the mark is there.
+  No `extraBuffer` writes.
+- **Time:** no audio, pointer or slider value multiplies absolute time in anything added.
+- **Formats:** the engine's default state format is rgba16float (rgba32float is the ultra setting), so both are tested.
+- **Rescues** repair defects measured on HEAD. They are listed apart and are not counted as ideas.
+
+## What HEAD renders (software GPU, photo and painted night scene with depth, default params, T=600)
+
+| Shader | HEAD picture | Defect measured |
+|---|---|---|
+| chroma-threads | photo cut into dark-gapped threads, pulled sideways round the pointer | a bass change of 0.02 in one frame moves 20 % of pixels, mids 7 %, treble 9 %. Stacked behind another effect, 47 to 76 % of pixels are pulled by that effect's colours |
+| alpha-aurora-bands | wide soft pastel columns over the photo | a pointer move of 0.02 redraws 96 % of pixels, a mids change of 0.02 redraws 75 %. Stacked behind another effect, up to 98 % |
+| alpha-hdr-bloom-chain | bright photo; highlights have a thin hard green rim and no glow | the glow of a white disc ends 4 px out at the smallest visible radius and 6 px out at the largest, where the slider asks for 45 px, and it is pure green there. A treble change of 0.02 moves 18 % |
+| alpha-crystal-growth-phase | one flat blue | the seed is only planted in the first 0.1 s after the app starts, so choosing the effect later shows an empty frame, and after another effect it shows that effect's leftovers. When it is planted, the crystal gains 10 % in area in a minute. All four sliders move 0 % of pixels |
+
+## Cards
+
+```
+SHADER: chroma-threads
+IDENTITY: the picture woven from horizontal threads that are plucked at the pointer, with colour split along the pull
+KEEP VERBATIM: thread grid and its depth-driven density, anisotropic weave noise, pluck and vibration, weft crossing, ring-down
+  through C.r, silk sheen and subsurface tint, per-channel offsets, params Thread Density / Vibration Amp / RGB Split / Decay
+INTERROGATION: ask a weaver why silk changes colour when it moves. It is shot: warp and weft are dyed differently, and a pulled
+  thread shows you the other one. Ask what tells hand-reeled silk from nylon: slubs, the thick soft places in the yarn. And
+  look closely at one thread: it is not a wire, it is two strands twisted round each other.
+ADD:
+  1. Shot weft - where the weft passes over, it is now a thread with a dye of its own, the picture's colour turned towards its
+     complement, instead of a dark gap. A pulled warp uncovers more of it, so the cloth changes colour where it is plucked
+  2. Slubs - each warp thread swells and thins along its length, and every few threads carry a soft thick place. They are
+     fixed to the yarn, so they travel with the thread when it is pulled
+  3. Ply twist - each thread is two strands twisted together, S on one thread and Z on the next, and the light catches the
+     turns. It slides with the thread and fades out where a thread is too thin on screen to show it
+FORBID: a second pluck system, click shockwaves, rainbow palette, cloth solver
+RESCUES:
+  a. Bass and mids multiplied absolute time in the vibration and the sheen. Now bounded phase offsets on constant rates
+  b. C.r was taken as last frame's pull whoever wrote it. Texel (0,0) of A now carries a mark (an offset no thread can have)
+  c. uv was the texel corner, which softened the picture by half a pixel and mixed in the opposite edge at the border
+A PACKING: telemetry (offset, influence, sheen, alpha), unchanged, except texel (0,0) = mark; ACES on writeTexture only
+```
+
+```
+SHADER: alpha-aurora-bands
+IDENTITY: wide curtains of auroral light in the discrete oxygen and nitrogen colours, bent by a solar wind from the pointer
+KEEP VERBATIM: five altitude layers, emission lines, curtain noise and mask, field-aligned folds, green-line treble shimmer,
+  lower-border brightening, Rayleigh limb, substorm clicks, persistence, params Intensity / Curtain Frequency / Turbulence / Speed
+INTERROGATION: ask an auroral physicist why a curtain has bright edges when the sheet glows evenly. You look along the sheet
+  where it folds. Ask what comes along a quiet arc when a substorm breaks: the surge, a bulge that runs west. And ask why the
+  red is always soft and late: that oxygen line is forbidden, and the atom waits over a minute before it lets go.
+ADD:
+  1. Edge-on folds - the brightness of a thin sheet is how much of it you look through. Where the existing folds turn edge-on
+     the curtain draws a bright seam, and where it faces you it thins out, so the columns become folded cloth
+  2. Travelling surge - a bulge runs along the bands from right to left every 20 seconds or so: steep bright front, deeper
+     folds inside it, long fading tail
+  3. Forbidden-line afterglow - the three lines let go at their own pace. Nitrogen blue is prompt, oxygen green lingers a
+     little, oxygen red lingers long, so moving curtains, clicks and the surge leave a red trail. Uses the history already read
+FORBID: corona crown, reconnection sparks, proton arc, star occultation, field-aligned rays, black curls, picket fence (all
+  aurora_borealis)
+RESCUES:
+  a. Mids and the pointer's wind multiplied absolute time, so any change redrew the whole sky. Now a constant drift plus a
+     bounded offset. The default drift speed and the Speed slider are unchanged
+  b. C was read as this file's history whoever wrote it. Texel (0,0) of A now carries a mark
+  c. x-meta.upgrade.params listed other defaults than the saved params. Aligned; the saved params are not touched
+A PACKING: ACES display RGBA, exact loads, unchanged, except texel (0,0) = mark
+```
+
+```
+SHADER: alpha-hdr-bloom-chain
+IDENTITY: a photographic HDR bloom: exposure, bright pass, spectral spread, feedback, ACES
+KEEP VERBATIM: 16 spectral taps with the Cauchy ratio, soft threshold, energy taken from the source, hover halo and swirl, click
+  flash, history blend, params Bloom Radius / Bloom Intensity / Exposure / Saturation
+INTERROGATION: the file is called a chain and has one link. Ask a renderer what the chain is for: each level hands its blur to
+  a wider one, which is where the long tail of a real glare comes from. Ask an eye doctor what people see round a street lamp:
+  fine needles of light, from the fibres of the lens. Ask a cameraman what ruins a shot into the sun: the dust on the glass.
+ADD:
+  1. The chain - every frame hands last frame's glow one ring further out and a little weaker, so the glow gets a long smooth
+     tail. It is read from C as the light that is there beyond the exposed source, so nothing new is stored
+  2. Ciliary needles - the tail is combed into fine needles that point at the light. The direction comes from where the chain's
+     own taps found light; a broad even glow has no direction and stays smooth
+  3. Dust on the glass - motes and a wipe mark on the front element, invisible until glare falls on them
+FORBID: anamorphic streak (pp-bloom has it), flare ghosts, oil-slick colours, pointer-led dust
+RESCUES:
+  a. The bright pass tested the recombined colour of three taps in different places, then divided by whatever weight it found. A
+     glow could only start where the near green tap hit, and one hit out of 16 counted as much as all. Each channel now passes
+     for itself and the sum is divided by the full weight of the ring. THIS CHANGES THE DEFAULT PICTURE
+  b. Saturation above 1 clipped channels at zero and so added light. It now stops where the colour reaches the edge of the range
+  c. Treble multiplied absolute time in the tap rotation. Now a bounded offset
+  d. C was read as this file's history whoever wrote it. Texel (0,0) of A now carries a mark (a negative overexposure)
+  e. uv was the texel corner; depth was read with working-size coordinates
+A PACKING: raw HDR RGB + overexposure, exact loads through safeCoord, unchanged, except texel (0,0) = mark; ACES on writeTexture only
+```
+
+```
+SHADER: alpha-crystal-growth-phase
+IDENTITY: a phase-field crystal growing into an undercooled melt, coloured by the direction it grew in
+KEEP VERBATIM: the phase-field equation, phase / temperature / orientation / impurity state, secondary arms, grain boundaries,
+  recalescence layer and glowing tips, interface noise, pointer and click seeds, params Supercooling / Anisotropy / Growth Rate /
+  Impurity Level
+INTERROGATION: the equation in the file is Kobayashi's (1993), which draws snow crystals. Ask why it draws none here. Ask a
+  crystal grower what makes an arm: the face warms itself with its own freezing and stalls, and a tip that pokes into cold melt
+  runs on. Ask why six: the lattice. And ask how anyone looks at crystals: between crossed polarisers, turning the stage.
+ADD:
+  1. Self-heating front - latent heat now holds the front back, so flat faces stall, tips run on, and arms and side arms
+     form by themselves. Supercooling decides the shape, from a lone plate over a snow crystal to a solid block
+  2. Six-fold lattice - the front attaches faster along six directions. Anisotropy sets how strongly: at 0 the crystal
+     splits like coral, at 1 it is a strict star
+  3. Crossed polarisers - each part of the crystal goes dark four times in a full turn of the stage, by its own orientation. The stage
+     turns slowly, so a dark cross wanders through the crystal and a finished one stays alive
+FORBID: a second solver, a raymarched gem, frost overlay on the photo, sparkles
+RESCUES:
+  a. Seeding waited for the first 0.1 s of app time. Now it happens whenever C is not this file's own. Texel (0,0) of A carries the
+     mark (a phase no crystal can have). THIS CHANGES THE DEFAULT PICTURE from an empty frame to a growing crystal
+  b. The time step was about 1/150 of what the equation needs, so the front stuck to the pixel grid and rgba16float lost the
+     step altogether. Same equation, usable step, and the five-point Laplacian became the nine-point one so the grid does not show
+  c. Warm melt froze faster than cold melt (a sign). It is the sign that idea 1 needs
+  d. The code said impurity is pushed ahead of the crystal, but it was deleted. It is now moved to the neighbouring melt, so it
+     gathers between the arms
+  e. Orientation was averaged across the atan2 cut, and the hue wheel had three jumps. Both gave hard lines through the crystal
+  f. The seed, the pointer seed and the click rings were ellipses; now aspect corrected
+A PACKING: raw f32 (phase, temperature, orientation, impurity), exact clamped loads, unchanged, except texel (0,0) = mark
+```
+
+The solver repair of `alpha-crystal-growth-phase` was tried on a scratch copy outside the repository before this card was written, to
+know whether the equation can grow arms at all. No other idea had code when the cards were logged.
