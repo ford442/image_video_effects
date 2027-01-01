@@ -135,3 +135,97 @@ A PACKING: raw f32 (phase, temperature, orientation, impurity), exact clamped lo
 
 The solver repair of `alpha-crystal-growth-phase` was tried on a scratch copy outside the repository before this card was written, to
 know whether the equation can grow arms at all. No other idea had code when the cards were logged.
+
+## Results (added after the edit)
+
+Where the result differs from the cards, or was found while implementing:
+
+- `alpha-aurora-bands`, folds: the fold in the file makes only one or two turns across the frame, so its edge-on places alone were broad and
+  faint. The seams come from a finer pleat that rides on that fold and wanders with the curtain's own noise. The surge comes round every 26 s.
+- `alpha-hdr-bloom-chain`, needles and dust: they go on the displayed picture only and are not stored in A. Fed back through the chain
+  they turned into speckle, and the eye and the glass come after the light anyway.
+- `alpha-hdr-bloom-chain`, pointer halo: it is left out of the chain, or the tint under a resting pointer would grow several times brighter.
+- `alpha-hdr-bloom-chain`, first link: a highlight's own spread is drawn at 0.6 of its former strength, because the chain adds the rest.
+- `alpha-crystal-growth-phase`, pace: the step follows the square root of the growth rate, so the whole slider stays inside the range where
+  the explicit step is stable. At the default, arms reach across about half the height of a 528 px frame in 35 s. Growth is
+  measured in pixels, as before, so a larger canvas takes longer to fill.
+- `alpha-crystal-growth-phase`, open call: a click still freezes a whole disc, as the code on HEAD says. Its rim now grows arms. Left as it is.
+- `alpha-crystal-growth-phase`: a grown crystal stops when the melt between the arms has warmed up. The turning stage keeps it moving.
+- `chroma-threads`, open call: depth still bends the thread grid, which draws contour lines over the picture. That is HEAD's look and is kept.
+- `chroma-threads`, ply twist: nothing to see at 960x528 with the default density, where a thread is three pixels wide.
+
+**All four default pictures change** (960x528, T=600, pointer at rest, share of pixels moved by more than 4/255):
+
+- `alpha-crystal-growth-phase`: an empty blue frame is now a snow crystal growing from the centre. 11 % after 35 s.
+- `alpha-aurora-bands`: 99 % on the photo, 100 % on the night scene. Pastel columns are now folded curtains with dark between them. Mean luma
+  0.739 -> 0.664 and 0.526 -> 0.365.
+- `alpha-hdr-bloom-chain`: 85 % on the photo, 46 % on the night scene. The green rims are gone and highlights glow. Mean luma 0.729 -> 0.716 and
+  0.131 -> 0.132.
+- `chroma-threads`: 84 to 87 %. Same cloth, with a second colour in the weave and uneven yarn. Mean luma 0.403 -> 0.436 on the photo.
+
+Where each idea is: search `(2027-01-01)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings, apart from the repairs and marks named above.
+
+### Render evidence (Mesa lavapipe, a software GPU, not a real one)
+
+`npm run shader:render` was run for all four at T0=0 and T0=600, in rgba32float and rgba16float, with the arguments from section 3b:
+16 runs, no non-finite pixels, no validation errors. The script's Playwright Chromium is not available on this machine, so a local
+stand-in for the `playwright` module ran the script's own page function on Dawn (`webgpu` npm package) over lavapipe. Everything
+below comes from a multi-frame harness on the same two.
+
+Share of pixels moved by more than 4/255 when one idea is turned off, T=600, default params:
+
+| Shader | Idea | Pixels | Shader | Idea | Pixels |
+|---|---|---|---|---|---|
+| threads | shot weft | 38.8 % | bloom, night scene | the chain | 42.2 % |
+| threads | slubs | 31.1 % | bloom, night scene | ciliary needles | 4.2 % |
+| threads, 1920x1080 | ply twist | 56.7 % | bloom, night scene | dust on the glass | 1.2 % |
+| aurora | edge-on folds | 99.3 % | crystal, after 15 s | self-heating front | 32.5 % |
+| aurora | travelling surge | 5.8 % | crystal, after 15 s | six-fold lattice | 13.3 % |
+| aurora | forbidden-line afterglow | 5.8 % | crystal, after 15 s | crossed polarisers | 8.4 % |
+
+The surge was just entering the frame at the moment measured.
+
+Another effect's state in C (a photo, a night picture, HDR colour, negative values, Cyber Lens state, black), pixels changed against an empty C:
+
+| | threads | aurora | bloom | crystal |
+|---|---|---|---|---|
+| HEAD, stacked behind it, worst case | 75.6 % | 98.3 % | 51.0 % | 100 % |
+| edit, all six | 0 % | 0 % | 0 % | 0 % |
+
+In such a stack the state is overwritten every frame, so a crystal stays a seed, the bloom tail does not build up and the aurora has no afterglow.
+
+Glow of a white disc of 12 px radius at 960x528, distance from its edge at which the light falls to 0.02 over the background: HEAD 4 px at
+the default radius; edit about 40 px.
+
+HEAD against the edit:
+
+| | threads | aurora | bloom | crystal |
+|---|---|---|---|---|
+| mean change x1000 for bass +0.02 in one frame, T=600 | 14.9 -> 9.1 | 0.9 -> 0.7 | 0.55 -> 0.07 | 0 -> 0 |
+| the same for mids | 3.9 -> 1.0 | 23.1 -> 2.4 | 0.44 -> 0.08 | 0 -> 0 |
+| the same for treble | 3.8 -> 4.8 | 0.1 -> 0.1 | 9.6 -> 0.1 | 0 -> 0 |
+| the same for a pointer step of 0.02 | 10.8 -> 15.3 | 60.7 -> 6.9 | 0.12 -> 0.04 | 0 -> 0 |
+| largest full-frame luma step, beating audio | .0140 -> .0048 | .0283 -> .0257 | .0137 -> .0032 | 0 -> .0003 |
+| largest full-frame luma step, click and hold | .0067 -> .0062 | .0264 -> .0364 | .0010 -> .0002 | .0016 -> .0008 |
+| time per frame, less an empty shader | 21 -> 24 ms, 1.1x | 33 -> 39 ms, 1.2x | 84 -> 122 ms, 1.5x | 20 -> 23 ms, 1.2x |
+
+The threads answer the pointer a little more because the slubs travel with the yarn. Repeat runs of the timing differ by about 0.15x.
+
+Pixels moved by each slider from 0 to its maximum:
+
+| | slider 1 | slider 2 | slider 3 | slider 4 |
+|---|---|---|---|---|
+| threads | 86.6 -> 93.6 % | 26.7 -> 31.9 % | 79.9 -> 80.1 % | 29.5 -> 34.4 % |
+| aurora | 100 -> 100 % | 98.6 -> 98.3 % | 100 -> 100 % | 97.0 -> 96.8 % |
+| bloom | 34.0 -> 71.3 % | 75.9 -> 96.3 % | 100 -> 100 % | 69.9 -> 78.6 % |
+| crystal, edit after 15 s | 0 -> 59.3 % | 0 -> 25.7 % | 0 -> 50.1 % | 0 -> 98.3 % |
+
+- 80 stress runs (20 per shader) without a non-finite pixel, state or depth value: all params and audio at full with nine clicks at T=7200 and the
+  pointer jumping on and off the frame, all params at zero, black, white, strong red and blue HDR sources, the pointer in a corner, and
+  NaN, infinity and large values left in C; each in rgba32float and rgba16float. The bloom chain stays bounded in all of them.
+- Crystal: 7000 frames (about two minutes) in rgba16float without drift.
+- naga clean 4 / 4; `npm run verify:shaders` passes all 11 gates.
+- The unit tests, lint and `npm run build` were not run here: they need the project's packages, and `npm ci` fails on `main` at 088a16b
+  because of its `package-lock.json`. CI on `main` is red for the same reason.
+- Real-GPU visual QA and thumbnails: external. The upgrade ledger was not touched, by request.

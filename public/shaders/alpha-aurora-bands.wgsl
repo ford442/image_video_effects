@@ -3,12 +3,17 @@
 //  Category: lighting-effects
 //  Features: mouse-driven, audio-reactive, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-11, 2026-10-31
+//  Upgraded: 2026-09-11, 2026-10-31, 2027-01-01
 //  Ideas: field-aligned curtain folds; green-line treble shimmer; lower-border brightening; Rayleigh limb (§12.2F)
-//  A packing: ACES display RGBA
+//  Ideas (2027-01-01): edge-on folds; travelling substorm surge; forbidden-line afterglow
+//  A packing: ACES display RGBA; texel (0,0) = ownership mark
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
+
+// Texel (0,0) holds this mark instead of light. Display colour is never negative, so a C that
+// another effect wrote is never taken for this sky's past.
+const AURORA_MARK = vec4<f32>(-2.75, 5.5, -1.25, 8.25);
 
 fn hash12(p: vec2<f32>) -> f32 {
   var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
@@ -58,7 +63,17 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
 fn historyAt(uv: vec2<f32>, resolution: vec2<f32>) -> vec4<f32> {
   let hi = vec2<i32>(resolution) - vec2<i32>(1);
   let coord = clamp(vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)) * resolution), vec2<i32>(0), hi);
-  return textureLoad(dataTextureC, coord, 0);
+  return textureLoad(dataTextureC, max(coord, vec2<i32>(0, 1 - min(coord.x, 1))), 0);
+}
+
+// Where the surge head is (1 = right edge, 0 = left edge) and how far uv.x lies behind it.
+// x = brightness of the bulge: steep front, long tail. y = depth it adds to the folds.
+fn surgeAt(x: f32, layer: f32, time: f32) -> vec2<f32> {
+  let head = 1.25 - 2.9 * fract(time / 26.0);
+  let behind = x - head - layer * 0.035;
+  let front = smoothstep(-0.05, 0.015, behind);
+  let tail = exp(-max(behind, 0.0) * 3.2);
+  return vec2<f32>(front * tail, front * exp(-max(behind, 0.0) * 6.0));
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -80,7 +95,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let intensity = (0.3 + u.zoom_params.x * 1.8) * (1.0 + bass * 0.4);
   let curtainFrequency = mix(2.0, 9.0, u.zoom_params.y);
   let turbulence = (0.2 + u.zoom_params.z * 1.6) * (1.0 + mids * 0.35);
-  let speed = (0.05 + u.zoom_params.w * 0.35) * (1.0 + mids * 0.2);
+  let speed = 0.05 + u.zoom_params.w * 0.35;
 
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
   let src = textureSampleLevel(readTexture, u_sampler, uv, 0.0);
@@ -113,15 +128,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var totalEmission = vec3<f32>(0.0);
   var totalAltitude = 0.0;
 
+  // The sky drifts at a constant rate. The pointer's wind and the mids push it by a bounded
+  // amount, so a change moves the curtains and does not redraw them.
+  let gust = (windDir.x * windStrength - 0.5) * 1.2 + mids * 0.25;
+
   for (var layer = 0; layer < 5; layer = layer + 1) {
     let layerF = f32(layer);
     let baseAltitude = 0.2 + layerF * 0.15;
 
     // Field-aligned curtain folds — magnetic draping along wind direction
-    let foldPhase = sin((uv.x + layerF * 0.7) * curtainFrequency * 1.8 + time * speed * 1.4) * windStrength;
+    let surge = surgeAt(uv.x, layerF, time);
+    let foldTurn = (uv.x + layerF * 0.7) * curtainFrequency * 1.8 + time * speed * 1.4 + mids * 0.6;
+    let foldReach = windStrength + surge.y * 0.55;
+    let foldPhase = sin(foldTurn) * foldReach;
     let foldWarp = windDir * foldPhase * 0.09;
     let noiseUV = vec2<f32>(
-      (uv.x + ripplePerturb.x + foldWarp.x) * curtainFrequency + time * speed * windDir.x * windStrength + layerF * 3.2,
+      (uv.x + ripplePerturb.x + foldWarp.x) * curtainFrequency + time * speed * 0.5 + gust + layerF * 3.2,
       (uv.y + ripplePerturb.y + foldWarp.y) * 2.2 + time * speed * 0.35 + foldWarp.x * 0.4
     );
     let curtainNoise = fbm2(noiseUV, 3);
@@ -132,7 +154,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let altitudeVar = baseAltitude + sin(uv.y * 10.0 + time * 0.25 + layerF) * 0.08 + bass * 0.05;
     let altitude = clamp(altitudeVar, 0.0, 1.0);
 
-    let particleEnergy = curtainMask * intensity * (1.0 + rippleEnergy + select(0.0, 0.6, held));
+    // ── Idea 1 (2027-01-01): edge-on folds ──
+    // A curtain is a thin sheet, and its brightness is how much of it lies along the line of
+    // sight. Sideways folds squeeze it by the slope of the fold: a bright seam where it turns
+    // edge-on, thin cloth where it faces us. The wide fold above carries finer pleats, and the
+    // curtain's own noise lets them wander with height.
+    let pleatTurn = foldTurn * 4.3 + curtainNoise * 6.0 + layerF * 2.1;
+    let squeeze = 1.0 + windDir.x * cos(foldTurn) * foldReach * 0.09 * curtainFrequency * 1.8 +
+                  cos(pleatTurn) * (0.85 + surge.y * 0.5);
+    let sheet = min(0.34 / sqrt(squeeze * squeeze + 0.012), 2.8);
+
+    // ── Idea 2 (2027-01-01): travelling surge ──
+    // The bulge of a substorm runs along the bands. Inside it the folds are deeper (foldReach).
+    let burst = 1.0 + surge.x * 1.5;
+
+    let particleEnergy = curtainMask * intensity * sheet * burst * (1.0 + rippleEnergy + select(0.0, 0.6, held));
     var emission = auroraEmission(altitude, particleEnergy);
 
     // ── Idea 1: lower-border brightening ────────────────────────────
@@ -152,7 +188,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let avgAltitude = totalAltitude / (length(totalEmission) + 0.001);
 
   // Exact previous frame history load for atmospheric glow persistence
-  let history = historyAt(uv - ripplePerturb * 0.5, resolution);
+  let own = all(textureLoad(dataTextureC, vec2<i32>(0), 0) == AURORA_MARK);
+  let history = select(vec4<f32>(0.0), historyAt(uv - ripplePerturb * 0.5, resolution), own);
 
   var hdr = src.rgb * 0.8 + totalEmission;
   // ── Idea 2: Rayleigh limb (§12.2F) ────────────────────────────────
@@ -162,9 +199,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   hdr += history.rgb * 0.055;
 
   let alpha = clamp(src.a * 0.7 + clamp(avgAltitude * 0.4 + length(totalEmission) * 0.25, 0.0, 0.9), 0.0, 1.0);
-  let result = vec4<f32>(aces(max(hdr, vec3<f32>(0.0))), alpha);
+  var display = aces(max(hdr, vec3<f32>(0.0)));
+
+  // ── Idea 3 (2027-01-01): forbidden-line afterglow ──
+  // Nitrogen blue is over at once. The oxygen atom holds its green line for most of a second and
+  // its red line for over a minute (shortened here to a few seconds), so red trails behind.
+  // Only light above the photo itself lingers, or a cut in the video would leave a ghost.
+  let photo = aces(max(src.rgb * 0.8, vec3<f32>(0.0)));
+  let past = max(history.rgb - photo, vec3<f32>(0.0)) * vec3<f32>(0.988, 0.955, 0.0);
+  display = max(display, min(photo + past, vec3<f32>(1.0)));
+  let result = vec4<f32>(display, alpha);
 
   textureStore(writeTexture, coord, result);
-  textureStore(dataTextureA, coord, result);
+  textureStore(dataTextureA, coord, select(result, AURORA_MARK, all(gid.xy == vec2<u32>(0u))));
   textureStore(writeDepthTexture, coord, vec4<f32>(depth, 0.0, 0.0, 0.0));
 }
