@@ -2,7 +2,7 @@
   "id": "alpha-paint-thickness",
   "name": "Alpha Paint Thickness",
   "url": "shaders/alpha-paint-thickness.wgsl",
-  "description": "Impasto paint thickness simulation where alpha tracks paint depth. Thin paint creates transparent washes, medium shows full color, thick paint catches specular highlights and casts micro-shadows. Mouse paints with color-cycling brush; ripples create splatters.",
+  "description": "Impasto paint thickness simulation where alpha tracks paint depth. The photo waits on the canvas as a charcoal and umber underdrawing; thin paint lets it through, medium shows full color, thick paint catches specular highlights, casts micro-shadows and slowly slides down into a heavy lip. Hold and drag to paint with a color-cycling brush whose bristles plough furrows; clicks splatter.",
   "tags": [
     "paint",
     "impasto",

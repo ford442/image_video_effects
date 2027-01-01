@@ -3,9 +3,11 @@
 //  Category: retro-glitch
 //  Features: audio-reactive, mouse-driven, depth-aware, upgraded-rgba
 //  Complexity: Medium
-//  Upgraded: 2026-09-21, 2026-11-21
+//  Upgraded: 2026-09-21, 2026-11-21, 2027-01-01
 //  Ideas: head-switch skew (flagging); dropout-compensator line repeat;
 //         line-alternate chroma phase; Schmitt tracking lock (§12.2B); field interlace (§12.2B)
+//  Ideas (2027-01-01): rolling tracking bar (lost signal, comet snow, colour gone); edge tearing and ringing
+//         from the FM white clip; colour-under bandwidth (coarse, late, a line low)
 //  A packing: raw row state (walk, tracking lock, chroma phase, head band)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -50,6 +52,31 @@ fn hue_shift(color: vec3<f32>, shift: f32) -> vec3<f32> {
   return color * cs + cross(k, color) * sn + k * dot(k, color) * (1.0 - cs);
 }
 
+fn lumaOf(c: vec3<f32>) -> f32 {
+  return dot(c, vec3<f32>(0.299, 0.587, 0.114));
+}
+
+fn tapeLuma(uv: vec2<f32>) -> f32 {
+  return lumaOf(textureSampleLevel(readTexture, u_sampler, clamp_uv(uv), 0.0).rgb);
+}
+
+// Signal lost at distance d (in frame heights) from the middle of a tracking bar.
+fn barLoss(d: f32, halfWidth: f32) -> f32 {
+  return 1.0 - smoothstep(halfWidth * 0.35, halfWidth, abs(d));
+}
+
+// Comets: a flash where the noise beats the carrier, with a tail that dies away to the right.
+// x is in cells along the line, density 0..1 is the share of cells that flash.
+fn comet(x: f32, row: f32, tick: f32, density: f32) -> f32 {
+  let cell = floor(x);
+  let f = x - cell;
+  let here = hash12(vec2<f32>(cell + 3.0, row * 1.37 + tick * 11.0));
+  let before = hash12(vec2<f32>(cell + 2.0, row * 1.37 + tick * 11.0));
+  let head = select(0.0, exp(-f * 3.2), here < density);
+  let tail = select(0.0, exp(-(f + 1.0) * 3.2), before < density);
+  return max(head, tail);
+}
+
 fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
@@ -72,32 +99,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let held = u.zoom_config.w > 0.5;
   let mouse = u.zoom_config.yz;
 
-  var smoothMouse = mouse;
-  let hasSpring = arrayLength(&extraBuffer) > 138u;
-  if (hasSpring && extraBuffer[138] > 0.5) {
-    smoothMouse = vec2<f32>(extraBuffer[133], extraBuffer[134]);
-  }
-  if (global_id.x == 0u && global_id.y == 0u && hasSpring) {
-    var springPos = smoothMouse;
-    var springVel = vec2<f32>(extraBuffer[135], extraBuffer[136]);
-    if (extraBuffer[138] <= 0.5) {
-      springPos = mouse;
-      springVel = vec2<f32>(0.0);
-    } else {
-      let dt = clamp(time - extraBuffer[137], 0.001, 0.05);
-      let omega = 8.5;
-      let accel = (mouse - springPos) * (omega * omega) - springVel * (2.0 * omega);
-      springVel += accel * dt;
-      springPos += springVel * dt;
-    }
-    extraBuffer[133] = springPos.x;
-    extraBuffer[134] = springPos.y;
-    extraBuffer[135] = springVel.x;
-    extraBuffer[136] = springVel.y;
-    extraBuffer[137] = time;
-    extraBuffer[138] = 1.0;
-    smoothMouse = springPos;
-  }
+  // The raw pointer: the engine clears extraBuffer[133..255] every frame, so the spring that
+  // lived there never moved, and other threads could read it half written.
+  let smoothMouse = mouse;
 
   var rippleDrop = 0.0;
   let aspect = resolution.x / max(resolution.y, 1.0);
@@ -111,7 +115,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   }
   let mouseDown = select(clamp(u.zoom_config.w, 0.0, 1.0), 1.0, held);
 
-  let rowState = textureLoad(dataTextureC, vec2<i32>(0, coord.y), 0);
+  let bandWidth = 5.0 / resolution.y;
+  let headBand = max(
+    smoothstep(bandWidth, 0.0, abs(uv.y - 0.0)),
+    smoothstep(bandWidth, 0.0, abs(uv.y - 0.5))
+  );
+
+  // C is row state only if it looks like what this row must have written: this row's head band, a lock of
+  // exactly 0 or 1, a walk and a phase in range. Another effect's picture, or an empty texture (which
+  // read as a full walk to the left), starts the row at rest.
+  let rowRaw = textureLoad(dataTextureC, vec2<i32>(0, coord.y), 0);
+  let rowOwn = abs(rowRaw.a - headBand) < 0.002 && (rowRaw.g == 0.0 || rowRaw.g == 1.0)
+            && rowRaw.r >= 0.0 && rowRaw.r <= 1.0 && rowRaw.b > 0.1 && rowRaw.b < 0.9;
+  let rowState = select(vec4<f32>(0.5, 0.0, 0.5, headBand), rowRaw, rowOwn);
   let prevWalk = (rowState.r * 2.0 - 1.0) * 0.02;
   let sigma = (0.00015 + u.zoom_params.x * 0.0012) * (1.0 + bass * 2.5);
   let noise = gaussian_noise(vec2<f32>(f32(coord.y), floor(time * 60.0))) * sigma;
@@ -141,7 +157,19 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let skew = exp(-sinceSwitch * 55.0) * (0.006 + u.zoom_params.x * 0.05)
            * (0.45 + 0.55 * flagPhase) * (1.0 + bass * 0.8);
 
-  let totalOffset = capstan + walk + mouseTracking + skew;
+  // ── Idea (2027-01-01): tracking bar ───────────────────────────────
+  // Where the heads cross onto the neighbouring track the signal drops out. That place rolls slowly up
+  // the picture. Tracking Error sets the height of the bar, and a held pointer drags a second bar to
+  // itself, as turning the tracking knob does.
+  let barHalf = 0.015 + u.zoom_params.x * 0.085 + bass * 0.02;
+  let barY = 1.15 - fract(time * 0.043 + 0.35) * 1.3;
+  let barEdge = (hash12(vec2<f32>(f32(coord.y), floor(time * 24.0))) - 0.5) * barHalf * 0.35;
+  let barRoll = barLoss(uv.y - barY + barEdge, barHalf);
+  let barHeld = barLoss(uv.y - mouse.y + barEdge, barHalf * 0.8) * mouseDown;
+  let lost = max(barRoll, barHeld) * smoothstep(0.0, 0.12, u.zoom_params.x);
+  let barPull = lost * lost * (0.010 + 0.030 * hash12(vec2<f32>(floor(f32(coord.y) * 0.5), floor(time * 30.0))));
+
+  let totalOffset = capstan + walk + mouseTracking + skew + barPull;
 
   let sampleUV = clamp_uv(uv + vec2<f32>(totalOffset, 0.0));
   // ── Idea 2: field interlace (§12.2B) ───────────────────────────────
@@ -152,24 +180,45 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let lumaUV = clamp_uv(sampleUV + vec2<f32>(0.0, fieldShift));
   let source = textureSampleLevel(readTexture, u_sampler, sampleUV, 0.0);
   let lumaSource = textureSampleLevel(readTexture, u_sampler, lumaUV, 0.0);
-  let depth = textureLoad(readDepthTexture, coord, 0).r;
+  let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
 
   let thetaAz = u.zoom_params.y * 0.1 * PI / 180.0;
   let azimuthLoss = clamp(1.0 - cos(thetaAz), 0.0, 1.0);
-  let chromaRadius = (1.0 + azimuthLoss * 14.0 + bass * 3.0) * texel.x;
-  let lumaLeft = textureSampleLevel(readTexture, u_sampler, clamp_uv(lumaUV - vec2<f32>(texel.x, 0.0)), 0.0).rgb;
-  let lumaRight = textureSampleLevel(readTexture, u_sampler, clamp_uv(lumaUV + vec2<f32>(texel.x, 0.0)), 0.0).rgb;
-  let chromaLeft = textureSampleLevel(readTexture, u_sampler, clamp_uv(sampleUV - vec2<f32>(chromaRadius, 0.0)), 0.0).rgb;
-  let chromaRight = textureSampleLevel(readTexture, u_sampler, clamp_uv(sampleUV + vec2<f32>(chromaRadius, 0.0)), 0.0).rgb;
+  // The four blur taps that stood here are gone. This loss never exceeds 0.0000015, so all that was left
+  // of them was a one-texel colour blur with the mids, and colour-under below does that on a real scale.
 
   var yiq = rgb_to_yiq(source.rgb);
   yiq.x = dot(lumaSource.rgb, vec3<f32>(0.299, 0.587, 0.114));
-  let lumaBlur = dot((lumaLeft + lumaSource.rgb + lumaRight) / 3.0, vec3<f32>(0.299, 0.587, 0.114));
-  let chromaBlur = rgb_to_yiq((chromaLeft + source.rgb + chromaRight) / 3.0);
-  yiq.x = mix(yiq.x, lumaBlur, azimuthLoss * 0.9);
-  let chromaMix = clamp(azimuthLoss * 1.8 + mids * 0.25, 0.0, 1.0);
-  yiq.y = mix(yiq.y, chromaBlur.y, chromaMix);
-  yiq.z = mix(yiq.z, chromaBlur.z, chromaMix);
+
+  // ── Idea (2027-01-01): colour-under ───────────────────────────────
+  // The tape keeps colour in a channel a tenth as wide as the brightness, so along the line it is a slow
+  // smear that arrives late, and the decoder's delay line leaves it one scan line low (480 to a frame).
+  // Mids widen it a little, as they widened the blur that stood here.
+  let colourStep = 0.0078 * (1.0 + mids * 0.25);
+  let colourAt = sampleUV - vec2<f32>(0.0052, 1.0 / 480.0);
+  var under = textureSampleLevel(readTexture, u_sampler, clamp_uv(colourAt), 0.0).rgb * 0.4;
+  under += textureSampleLevel(readTexture, u_sampler, clamp_uv(colourAt - vec2<f32>(colourStep, 0.0)), 0.0).rgb * 0.3;
+  under += textureSampleLevel(readTexture, u_sampler, clamp_uv(colourAt + vec2<f32>(colourStep, 0.0)), 0.0).rgb * 0.3;
+  let underYiq = rgb_to_yiq(under);
+  yiq.y = mix(yiq.y, underYiq.y, 0.85);
+  yiq.z = mix(yiq.z, underYiq.z, 0.85);
+
+  // ── Idea (2027-01-01): edge tearing ───────────────────────────────
+  // Brightness is an FM carrier. A hard step from dark to bright overshoots it: the edge rings, and past
+  // the white clip the carrier is lost for a moment, so some lines tear off to the right in black.
+  let px = 1.0 / 720.0;
+  let y0 = yiq.x;
+  let y1 = tapeLuma(lumaUV - vec2<f32>(px * 2.0, 0.0));
+  let y2 = tapeLuma(lumaUV - vec2<f32>(px * 4.0, 0.0));
+  let y3 = tapeLuma(lumaUV - vec2<f32>(px * 7.0, 0.0));
+  let y4 = tapeLuma(lumaUV - vec2<f32>(px * 12.0, 0.0));
+  let ringing = (y0 - y1) * 0.28 - (y1 - y2) * 0.18 + (y2 - y3) * 0.09;
+  yiq.x = max(yiq.x + ringing, 0.0);
+  let stepNear = smoothstep(0.28, 0.55, y2 - y3);
+  let stepFar = smoothstep(0.28, 0.55, y3 - y4);
+  let tearRow = hash12(vec2<f32>(f32(coord.y) * 0.73, floor(time * 30.0) + 5.0));
+  let tear = max(stepNear, stepFar * 0.7) * step(tearRow, 0.10 + u.zoom_params.x * 0.30);
+  yiq.x = yiq.x * (1.0 - tear * 0.85);
 
   // ── Idea 3: line-alternate chroma phase ───────────────────────────
   // VHS records chroma "under" with the burst phase inverted on alternate
@@ -180,13 +229,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let phaseShift = sin(time * 0.7 + uv.y * 120.0) * phaseMag * lineFlip;
   var color = hue_shift(yiq_to_rgb(yiq), phaseShift);
 
-  let bandWidth = 5.0 / resolution.y;
-  let headBand = max(
-    smoothstep(bandWidth, 0.0, abs(uv.y - 0.0)),
-    smoothstep(bandWidth, 0.0, abs(uv.y - 0.5))
-  );
   let headNoise = (hash12(vec2<f32>(uv.x * resolution.x * 0.25, floor(time * 180.0))) - 0.5) * headBand;
   color = mix(color, vec3<f32>(0.02) + vec3<f32>(headNoise * 0.2), headBand * 0.9);
+
+  // Tracking bar, continued: with no carrier there is no colour, and what is left is snow.
+  // Noise Level sets how dense it is, and the faint hiss over the rest of the picture.
+  let noiseLevel = u.zoom_params.y;
+  let snowTick = floor(fract(time * 0.1) * 300.0);
+  var snow = 0.0;
+  if (lost > 0.0) {
+    snow = comet(uv.x * 62.0 + hash12(vec2<f32>(f32(coord.y), snowTick)) * 9.0, f32(coord.y), snowTick, 0.06 + noiseLevel * 0.55);
+  }
+  let barGrey = vec3<f32>(lumaOf(color) * 0.55 + 0.07);
+  color = mix(color, barGrey, lost * 0.85);
+  color = mix(color, vec3<f32>(0.92, 0.95, 1.0), clamp(snow * lost * (0.55 + noiseLevel), 0.0, 1.0));
+  let hissTick = floor(fract(time * 0.1) * 600.0);
+  let hiss = hash12(vec2<f32>(floor(uv.x * 360.0) + 0.5, f32(coord.y) + hissTick * 1.7)) - 0.5;
+  let hissTint = hash12(vec2<f32>(floor(uv.x * 60.0), floor(f32(coord.y) * 0.5) + hissTick * 2.3)) - 0.5;
+  color += (vec3<f32>(hiss) + vec3<f32>(0.6, -0.25, -0.6) * hissTint) * noiseLevel * 0.10;
+  color = max(color, vec3<f32>(0.0));
 
   let dropoutRate = clamp(u.zoom_params.z * (1.0 + bass * 1.5) + rippleDrop * 0.35, 0.0, 1.0);
   let rowDrop = step(1.0 - dropoutRate * 0.08, hash12(vec2<f32>(f32(coord.y), floor(time * 50.0))));
@@ -197,11 +258,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   // DOC delay line, not by printing white noise. The hash survives only as
   // the residue that leaks past the concealment.
   let docUV = clamp_uv(vec2<f32>(sampleUV.x, sampleUV.y - texel.y));
-  let docLine = textureSampleLevel(readTexture, u_sampler, docUV, 0.0).rgb;
-  let dropoutNoise = hash12(vec2<f32>(uv.x * 800.0, f32(coord.y) * 2.0 + floor(time * 120.0)));
-  let docResidue = mix(vec3<f32>(0.0), vec3<f32>(1.0), step(0.5, dropoutNoise));
-  let concealed = mix(docLine, docResidue, 0.22 + u.zoom_params.z * 0.3);
-  color = mix(color, concealed, dropoutMask * 0.95);
+  if (dropoutMask > 0.0) {
+    let docLine = textureSampleLevel(readTexture, u_sampler, docUV, 0.0).rgb;
+    let dropoutNoise = hash12(vec2<f32>(uv.x * 800.0, f32(coord.y) * 2.0 + floor(time * 120.0)));
+    let docResidue = mix(vec3<f32>(0.0), vec3<f32>(1.0), step(0.5, dropoutNoise));
+    let concealed = mix(docLine, docResidue, 0.22 + u.zoom_params.z * 0.3);
+    color = mix(color, concealed, dropoutMask * 0.95);
+  }
 
   let chromaSmear = textureSampleLevel(readTexture, u_sampler, clamp_uv(sampleUV - vec2<f32>((0.003 + bass * 0.004), 0.0)), 0.0).rgb;
   let smearYiq = rgb_to_yiq(chromaSmear);
@@ -218,7 +281,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color = color * scanline;
 
   color = acesToneMap(color * (0.95 + mids * 0.05));
-  let alpha = clamp(source.a * (0.88 + 0.12 * luma) + dropoutMask * 0.08 + rippleDrop * 0.06, 0.0, 1.0);
+  let alpha = clamp(source.a * (0.88 + 0.12 * luma) + dropoutMask * 0.08 + rippleDrop * 0.06 - lost * 0.12, 0.0, 1.0);
   textureStore(writeTexture, coord, vec4<f32>(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0)), alpha));
   textureStore(dataTextureA, coord, vec4<f32>((walk / 0.02) * 0.5 + 0.5, lock, phaseShift * 0.5 + 0.5, headBand));
   textureStore(writeDepthTexture, coord, vec4<f32>(clamp(depth * 0.9 + headBand * 0.08 + dropoutMask * 0.06, 0.0, 1.0), 0.0, 0.0, 0.0));
