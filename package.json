@@ -140,7 +140,7 @@
     "typecheck:tests": "tsc -p tests/tsconfig.json"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.8.0",
