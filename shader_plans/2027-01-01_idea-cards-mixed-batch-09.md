@@ -124,4 +124,104 @@ RESCUES:
 A PACKING: raw density, energy, velocity; exact clamped loads; unchanged, except texel (0,0) = mark; ACES on writeTexture only
 ```
 
-No idea had code when these cards were logged. Anything that turned out differently is listed under Results.
+No idea had code when these cards were logged.
+
+## Results (added after the edit)
+
+Where the result differs from the cards, or was found while implementing:
+
+- `kimi-liquid-glass`, the window: the seed cells are steps in the height field and cut the reflection into tiles. The slope is taken
+  against the sheet at rest, with each step rounded the way the solver rounds it. A few ragged pixels remain at cell borders.
+- `ascii-lens`, loupe: characters have a one-pixel soft edge now, because magnified cells no longer start on whole pixels. The bass still
+  widens the lens but not the magnification, or every letter would jump on the beat.
+- `audio-reactive-temporal-decay`, beat prints: the first version let the edges of a still photo flash, since the bass push also brings
+  "new" light. New now means brighter than the trail within three pixels, and a cut, where most of the picture is new, is left
+  out too. A light that moves less than about three pixels a frame leaves no print.
+- `audio-reactive-temporal-decay`, cooling: only the white part of a trail cools, so the coloured fringes keep their colour.
+- `aerogel-smoke-hdr`, wisps: an edge is where the smoke around a pixel is thinner on average than at its thickest. Density alone left
+  the old outline standing. The bloom ring follows the threads too. The stored smoke is untouched.
+- `aerogel-smoke-hdr`, lamp corona: the lamp drifts above the autopilot's path, so by default only its outer rings touch the smoke. It
+  shows best in smoke painted in the upper third.
+
+**All four default pictures change** (960x528, T=600, default params, pointer at rest, share of pixels moved by more than 4/255):
+
+- `kimi-liquid-glass`: 38 % on the photo, 8 % on the night scene. A window is reflected upper left, straight lines wander a little.
+- `ascii-lens`: 46 % and 15 %, all of it in the lens apart from a half-pixel shift. The black disc is now dim colour, letters grow in the middle.
+- `audio-reactive-temporal-decay`: 99.6 % and 76 %. Mid-tones are deeper (mean luma 0.497 -> 0.445 on the photo), wedges are soft fringes.
+- `aerogel-smoke-hdr`: 11 to 12 %, which is the plume. The slug is now frayed smoke.
+
+Where each idea is: search `(2027-01-01)` in each file.
+Kept verbatim: every idea in the earlier headers, all params, all A packings, DISP_K = 200, apart from the repairs and marks named above.
+
+### Render evidence (Mesa lavapipe, a software GPU, not a real one)
+
+`npm run shader:render` was run for all four at T0=0 and T0=600, in rgba32float and rgba16float, with the arguments from section 3b:
+16 runs, no non-finite pixels, no validation errors. The script's Playwright Chromium is not available on this machine, so a local
+stand-in for the `playwright` module ran the script's own page function on Dawn (`webgpu` npm package) over lavapipe. Everything
+below comes from a multi-frame harness on the same two.
+
+Share of pixels moved by more than 4/255 when one idea is turned off, default params:
+
+| Shader | Idea | Photo | Night scene |
+|---|---|---|---|
+| glass | cords | 34 % | 4.1 % |
+| glass | the window | 5.2 % | 5.1 % |
+| glass | standing off | 12.4 % | 2.4 % |
+| ascii | loupe | 9.5 % | 0.7 % |
+| ascii | double strike | 2.0 % | 0.2 % |
+| ascii | paper colour | 10.4 % | 11.8 % |
+| aerogel | wisps | 6.6 % | 6.8 % |
+| aerogel | Cherenkov rings, 0.5 s after a crossing | 0.6 % | 0.6 % |
+| aerogel | lamp corona | 0.2 % | 1.0 % |
+
+| Shader | Idea | Two moving lights, with a beat |
+|---|---|---|
+| decay | attack and release | 24.2 % |
+| decay | beat prints | 0.6 % |
+| decay | cooling trails | 8.9 % |
+
+On a still, silent picture only attack and release shows (19.6 % on the photo); the other two need movement.
+
+Another effect's state in C (a night picture, HDR colour, negative values, Cyber Lens state, black, noise, white), pixels changed
+against an empty C, worst case:
+
+| | glass | ascii | decay | aerogel |
+|---|---|---|---|---|
+| HEAD, stacked behind it | 99.6 % | 0 % | 100 % | 100 % |
+| HEAD, one second after switching from it | 99.7 % | 0 % | 92.2 % | 100 % |
+| edit, both, all seven | 0 % | 0 % | 0 % | 0 % |
+
+In a stack the state is overwritten every frame, so there the sheet stays at rest, and trails and smoke do not build up.
+
+HEAD against the edit:
+
+| | glass | ascii | decay | aerogel |
+|---|---|---|---|---|
+| largest full-frame luma step, beating audio, still photo | .0005 -> .0005 | .0029 -> .0044 | .0120 -> .0120 | .0033 -> .0028 |
+| the same with clicks and a held pointer | .0008 -> .0010 | .0006 -> .0009 | .0001 -> .0002 | .0007 -> .0007 |
+| mean change x1000 for a pointer step of 0.02 | 0.0 -> 0.0 | 0.6 -> 6.1 | 0.0 -> 0.0 | 0.0 -> 0.0 |
+| time per frame, less an empty shader | 21 -> 29 ms, 1.4x | 1.5 -> 2.7 ms, 1.8x | 71 -> 74 ms, 1.04x | 19 -> 28 ms, 1.4x |
+
+The ASCII lens answers the pointer more because the page moves under a loupe. Aerogel costs 1.7x while the pointer paints and smoke fills
+more of the frame. At these sizes repeat runs of the timing differ by about 0.1x.
+
+- Glass: speed of the swell at T=600 after ten seconds, silent against beating audio: HEAD 0.0040 -> 0.0009, edit 0.0040 -> 0.0038.
+- Decay, a hard cut from the night scene to the photo on a bass onset: the picture never overshoots its final brightness (peak 0.458, final
+  0.458). One second after a cut from the photo to black, mean luma is 0.010 (HEAD 0.007).
+
+Pixels moved by each slider from 0 to its maximum (480x272, one second):
+
+| | slider 1 | slider 2 | slider 3 | slider 4 |
+|---|---|---|---|---|
+| glass | 46.3 -> 61.2 % | 11.9 -> 22.6 % | 20.6 -> 26.1 % | 37.1 -> 48.7 % |
+| ascii | 93.0 -> 99.1 % | 10.0 -> 16.2 % | 4.1 -> 6.6 % | 8.2 -> 16.8 % |
+| decay | 57.0 -> 63.5 % | 50.1 -> 43.3 % | 67.4 -> 66.6 % | 77.8 -> 99.3 % |
+| aerogel | 6.8 -> 4.7 % | 6.9 -> 4.0 % | 7.9 -> 5.7 % | 5.7 -> 6.2 % |
+
+- 184 stress runs without a non-finite pixel, state or depth value: all params and audio at full with nine clicks at T=7200 and the pointer
+  jumping on and off the frame, all params at zero, black, white, strong red and blue HDR sources, the pointer in a corner, 600 frames at
+  full, and NaN, infinity and large values left in C; at 256x144 and 64x32, in rgba32float and rgba16float.
+- naga clean 4 / 4; `npm run verify:shaders` passes all 11 gates.
+- The unit tests, lint and `npm run build` were not run here: they need the project's packages, and `npm ci` fails on `main` at 088a16b
+  because of its `package-lock.json`. CI on `main` is red for the same reason.
+- Real-GPU visual QA and thumbnails: external. Generated catalog files and the upgrade ledger were not touched, by request.

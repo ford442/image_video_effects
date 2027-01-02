@@ -3,7 +3,7 @@
   "name": "Audio Reactive Temporal Decay",
   "url": "shaders/audio-reactive-temporal-decay.wgsl",
   "category": "post-processing",
-  "description": "Feedback trail effect whose per-pixel decay rate is modulated by the energy of a selectable FFT frequency bin range, now enhanced with spectral visualization overlay, chromatic aberration on trails, multi-pass bloom on bright areas, row anamorphic streaks, per-channel spectral persistence, bass-pushed trails, film grain, scanlines, color grading with lift/gamma/gain, and vignette. Low-band energy \u2192 long ghostly trails; high-band energy \u2192 fast fade with spectral color highlights.",
+  "description": "Feedback trail effect whose per-pixel decay rate is modulated by the energy of a selectable FFT frequency bin range, now enhanced with spectral visualization overlay, chromatic aberration on trails, multi-pass bloom on bright areas, row anamorphic streaks, per-channel spectral persistence, bass-pushed trails, film grain, scanlines, color grading with lift/gamma/gain, and vignette. Low-band energy \u2192 long ghostly trails; high-band energy \u2192 fast fade with spectral color highlights. Light enters the trail faster than it leaves, a bass onset prints moving lights brighter into it, and white trails cool to amber as they fade.",
   "tags": [
     "audio-reactive",
     "temporal",
@@ -60,5 +60,15 @@
       "max": 1.0,
       "step": 0.008
     }
-  ]
+  ],
+  "x-meta": {
+    "upgrade": {
+      "params": [
+        { "index": 0, "name": "Decay", "default": 0.15, "min": 0.0, "max": 1.0, "step": 0.01 },
+        { "index": 1, "name": "Audio Drive", "default": 0.6, "min": 0.0, "max": 1.0, "step": 0.01 },
+        { "index": 2, "name": "Bin Lo", "default": 0.0, "min": 0.0, "max": 1.0, "step": 0.008 },
+        { "index": 3, "name": "Bin Hi", "default": 0.2, "min": 0.0, "max": 1.0, "step": 0.008 }
+      ]
+    }
+  }
 }
