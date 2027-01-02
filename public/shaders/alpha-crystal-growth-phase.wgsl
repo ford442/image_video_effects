@@ -79,7 +79,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         impurity = hash12(uv * 100.0) * 0.1;
         // Seed crystal at center
         let centerDist = length((uv - vec2<f32>(0.5)) * aspect);
-        if (centerDist < 0.02) {
+        // At least a pixel in radius: in a frame 32 pixels high nothing lies within 0.02
+        if (centerDist < max(0.02, 1.0 / res.y)) {
             phase = 1.0;
             temp = 0.0;
             orientation = atan2(uv.y - 0.5, uv.x - 0.5);

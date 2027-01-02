@@ -14,6 +14,7 @@
 // Texel (0,0) holds this mark instead of light. Display colour is never negative, so a C that
 // another effect wrote is never taken for this sky's past.
 const AURORA_MARK = vec4<f32>(-2.75, 5.5, -1.25, 8.25);
+const RED_FADE: f32 = 0.45;   // share of the red line lost per second
 
 fn hash12(p: vec2<f32>) -> f32 {
   var p3 = fract(vec3<f32>(p.xyx) * 0.1031);
@@ -68,12 +69,21 @@ fn historyAt(uv: vec2<f32>, resolution: vec2<f32>) -> vec4<f32> {
 
 // Where the surge head is (1 = right edge, 0 = left edge) and how far uv.x lies behind it.
 // x = brightness of the bulge: steep front, long tail. y = depth it adds to the folds.
-fn surgeAt(x: f32, layer: f32, time: f32) -> vec2<f32> {
+// z = the same bulge in oxygen red, which fades later.
+fn surgeAt(x: f32, layer: f32, time: f32) -> vec3<f32> {
   let head = 1.25 - 2.9 * fract(time / 26.0);
   let behind = x - head - layer * 0.035;
   let front = smoothstep(-0.05, 0.015, behind);
   let tail = exp(-max(behind, 0.0) * 3.2);
-  return vec2<f32>(front * tail, front * exp(-max(behind, 0.0) * 6.0));
+  return vec3<f32>(front * tail, front * exp(-max(behind, 0.0) * 6.0), front * exp(-max(behind, 0.0) * 2.0));
+}
+
+// How much of the sheet lies along the line of sight, for a fold that has turned this far.
+// bend = how hard the wide fold squeezes it, pleat = depth of the finer pleats on top,
+// soft = how blurred the seam is (0.012 for one that is lit now).
+fn edgeOn(turn: f32, wander: f32, bend: f32, pleat: f32, soft: f32) -> f32 {
+  let squeeze = 1.0 + cos(turn) * bend + cos(turn * 4.3 + wander) * pleat;
+  return min(0.34 / sqrt(squeeze * squeeze + soft), 2.8);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -111,15 +121,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Click ripple interactions = auroral substorms
   var ripplePerturb = vec2<f32>(0.0);
   var rippleEnergy = 0.0;
+  var rippleEmber = 0.0;
   let rippleCount = min(u32(max(u.config.y, 0.0)), 50u);
   for (var r = 0u; r < rippleCount; r = r + 1u) {
     let ripple = u.ripples[r];
     let age = time - ripple.z;
-    if (age >= 0.0 && age < 3.0) {
+    if (age >= 0.0 && age < 7.0) {
       let rDelta = (uv - ripple.xy) * aspectVec;
       let rd = length(rDelta);
       let front = age * (0.35 + bass * 0.15);
-      let substorm = exp(-age * 0.8) * exp(-abs(rd - front) * 24.0);
+      let substorm = select(0.0, exp(-age * 0.8) * exp(-abs(rd - front) * 24.0), age < 3.0);
+      // Red left behind by the front (idea 3): as bright as the front was when it came by, then fading
+      let since = age - rd / 0.35;
+      rippleEmber += select(0.0, exp(-rd / 0.35 * 0.8 - since * RED_FADE), since > 0.0 && rd < 1.05);
       ripplePerturb += rDelta / max(rd, 0.0001) * substorm * 0.03;
       rippleEnergy += substorm * 1.5;
     }
@@ -159,17 +173,37 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // sight. Sideways folds squeeze it by the slope of the fold: a bright seam where it turns
     // edge-on, thin cloth where it faces us. The wide fold above carries finer pleats, and the
     // curtain's own noise lets them wander with height.
-    let pleatTurn = foldTurn * 4.3 + curtainNoise * 6.0 + layerF * 2.1;
-    let squeeze = 1.0 + windDir.x * cos(foldTurn) * foldReach * 0.09 * curtainFrequency * 1.8 +
-                  cos(pleatTurn) * (0.85 + surge.y * 0.5);
-    let sheet = min(0.34 / sqrt(squeeze * squeeze + 0.012), 2.8);
+    let wander = curtainNoise * 6.0 + layerF * 2.1;
+    let bend = windDir.x * foldReach * 0.09 * curtainFrequency * 1.8;
+    let pleat = 0.85 + surge.y * 0.5;
+    let sheet = edgeOn(foldTurn, wander, bend, pleat, 0.012);
 
     // ── Idea 2 (2027-01-01): travelling surge ──
     // The bulge of a substorm runs along the bands. Inside it the folds are deeper (foldReach).
     let burst = 1.0 + surge.x * 1.5;
 
-    let particleEnergy = curtainMask * intensity * sheet * burst * (1.0 + rippleEnergy + select(0.0, 0.6, held));
-    var emission = auroraEmission(altitude, particleEnergy);
+    let supply = curtainMask * intensity;
+    let stir = 1.0 + rippleEnergy + select(0.0, 0.6, held);
+    let particleEnergy = supply * sheet * burst * stir;
+
+    // ── Idea 3 (2027-01-01): forbidden-line afterglow ──
+    // Nitrogen blue is over at once. The oxygen atom holds its green line for most of a second and
+    // its red line for over a minute (shortened here to a few seconds), so red trails behind every
+    // seam, the surge and the click fronts. The folds are a formula of time, so what was lit a moment
+    // ago is asked of the formula and not of C: C also holds the photo, and a moving video would
+    // leave its own red ghosts. Each earlier moment is blurred into the next, or it would show as a comb.
+    let rate = speed * 1.4;
+    var greenSheet = max(sheet, edgeOn(foldTurn - rate * 0.4, wander, bend, pleat, 0.09) * 0.8);
+    var redSheet = sheet;
+    for (var k = 1; k <= 5; k = k + 1) {
+      let ago = f32(k) * 0.45;
+      redSheet = max(redSheet, edgeOn(foldTurn - rate * ago, wander, bend, pleat, 0.08 + ago * 0.05) *
+                               1.6 * exp(-ago * RED_FADE));
+    }
+    let emberStir = stir + rippleEmber * 1.5;
+    let redBurst = 1.0 + surge.z * 1.5;
+    var emission = auroraEmission(altitude, supply) *
+                   vec3<f32>(redSheet * redBurst * emberStir, greenSheet * burst * stir, sheet * burst * stir);
 
     // ── Idea 1: lower-border brightening ────────────────────────────
     // The nitrogen foot of each curtain is the bright edge of a real band.
@@ -199,15 +233,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   hdr += history.rgb * 0.055;
 
   let alpha = clamp(src.a * 0.7 + clamp(avgAltitude * 0.4 + length(totalEmission) * 0.25, 0.0, 0.9), 0.0, 1.0);
-  var display = aces(max(hdr, vec3<f32>(0.0)));
-
-  // ── Idea 3 (2027-01-01): forbidden-line afterglow ──
-  // Nitrogen blue is over at once. The oxygen atom holds its green line for most of a second and
-  // its red line for over a minute (shortened here to a few seconds), so red trails behind.
-  // Only light above the photo itself lingers, or a cut in the video would leave a ghost.
-  let photo = aces(max(src.rgb * 0.8, vec3<f32>(0.0)));
-  let past = max(history.rgb - photo, vec3<f32>(0.0)) * vec3<f32>(0.988, 0.955, 0.0);
-  display = max(display, min(photo + past, vec3<f32>(1.0)));
+  let display = aces(max(hdr, vec3<f32>(0.0)));
   let result = vec4<f32>(display, alpha);
 
   textureStore(writeTexture, coord, result);

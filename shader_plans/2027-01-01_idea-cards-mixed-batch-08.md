@@ -142,6 +142,12 @@ Where the result differs from the cards, or was found while implementing:
 
 - `alpha-aurora-bands`, folds: the fold in the file makes only one or two turns across the frame, so its edge-on places alone were broad and
   faint. The seams come from a finer pleat that rides on that fold and wanders with the curtain's own noise. The surge comes round every 26 s.
+- `alpha-aurora-bands`, afterglow: it does not use C after all. C holds the displayed photo too, so in a video every bright thing that moved left
+  a red trail (found in review: 0.34 red left 60 frames after a cut from grey to black, now 0). The folds, the surge and the click fronts
+  are formulas of time, so the shader asks them what was lit a moment ago. The trail now also works in a stack.
+- `alpha-hdr-bloom-chain`, chain: it had a milder form of the same fault. The carried glow is now limited by the light within reach of its
+  taps. After a cut from grey to black, 0.14 is left after 6 frames instead of 0.82. The steady picture moves by less than 0.4 %.
+- `alpha-crystal-growth-phase`, seed: at least one pixel in radius, or a frame 32 pixels high started with no seed.
 - `alpha-hdr-bloom-chain`, needles and dust: they go on the displayed picture only and are not stored in A. Fed back through the chain
   they turned into speckle, and the eye and the glass come after the light anyway.
 - `alpha-hdr-bloom-chain`, pointer halo: it is left out of the chain, or the tint under a resting pointer would grow several times brighter.
@@ -158,7 +164,7 @@ Where the result differs from the cards, or was found while implementing:
 
 - `alpha-crystal-growth-phase`: an empty blue frame is now a snow crystal growing from the centre. 11 % after 35 s.
 - `alpha-aurora-bands`: 99 % on the photo, 100 % on the night scene. Pastel columns are now folded curtains with dark between them. Mean luma
-  0.739 -> 0.664 and 0.526 -> 0.365.
+  0.739 -> 0.670 and 0.526 -> 0.379.
 - `alpha-hdr-bloom-chain`: 85 % on the photo, 46 % on the night scene. The green rims are gone and highlights glow. Mean luma 0.729 -> 0.716 and
   0.131 -> 0.132.
 - `chroma-threads`: 84 to 87 %. Same cloth, with a second colour in the weave and uneven yarn. Mean luma 0.403 -> 0.436 on the photo.
@@ -180,9 +186,9 @@ Share of pixels moved by more than 4/255 when one idea is turned off, T=600, def
 | threads | shot weft | 38.8 % | bloom, night scene | the chain | 42.2 % |
 | threads | slubs | 31.1 % | bloom, night scene | ciliary needles | 4.2 % |
 | threads, 1920x1080 | ply twist | 56.7 % | bloom, night scene | dust on the glass | 1.2 % |
-| aurora | edge-on folds | 99.3 % | crystal, after 15 s | self-heating front | 32.5 % |
+| aurora | edge-on folds | 98.2 % | crystal, after 15 s | self-heating front | 32.5 % |
 | aurora | travelling surge | 5.8 % | crystal, after 15 s | six-fold lattice | 13.3 % |
-| aurora | forbidden-line afterglow | 5.8 % | crystal, after 15 s | crossed polarisers | 8.4 % |
+| aurora | forbidden-line afterglow | 38.8 % | crystal, after 15 s | crossed polarisers | 8.4 % |
 
 The surge was just entering the frame at the moment measured.
 
@@ -193,7 +199,7 @@ Another effect's state in C (a photo, a night picture, HDR colour, negative valu
 | HEAD, stacked behind it, worst case | 75.6 % | 98.3 % | 51.0 % | 100 % |
 | edit, all six | 0 % | 0 % | 0 % | 0 % |
 
-In such a stack the state is overwritten every frame, so a crystal stays a seed, the bloom tail does not build up and the aurora has no afterglow.
+In such a stack the state is overwritten every frame, so a crystal stays a seed and the bloom tail does not build up.
 
 Glow of a white disc of 12 px radius at 960x528, distance from its edge at which the light falls to 0.02 over the background: HEAD 4 px at
 the default radius; edit about 40 px.
@@ -202,13 +208,13 @@ HEAD against the edit:
 
 | | threads | aurora | bloom | crystal |
 |---|---|---|---|---|
-| mean change x1000 for bass +0.02 in one frame, T=600 | 14.9 -> 9.1 | 0.9 -> 0.7 | 0.55 -> 0.07 | 0 -> 0 |
-| the same for mids | 3.9 -> 1.0 | 23.1 -> 2.4 | 0.44 -> 0.08 | 0 -> 0 |
+| mean change x1000 for bass +0.02 in one frame, T=600 | 14.9 -> 9.1 | 0.9 -> 0.8 | 0.55 -> 0.07 | 0 -> 0 |
+| the same for mids | 3.9 -> 1.0 | 23.1 -> 2.7 | 0.44 -> 0.08 | 0 -> 0 |
 | the same for treble | 3.8 -> 4.8 | 0.1 -> 0.1 | 9.6 -> 0.1 | 0 -> 0 |
-| the same for a pointer step of 0.02 | 10.8 -> 15.3 | 60.7 -> 6.9 | 0.12 -> 0.04 | 0 -> 0 |
-| largest full-frame luma step, beating audio | .0140 -> .0048 | .0283 -> .0257 | .0137 -> .0032 | 0 -> .0003 |
-| largest full-frame luma step, click and hold | .0067 -> .0062 | .0264 -> .0364 | .0010 -> .0002 | .0016 -> .0008 |
-| time per frame, less an empty shader | 21 -> 24 ms, 1.1x | 33 -> 39 ms, 1.2x | 84 -> 122 ms, 1.5x | 20 -> 23 ms, 1.2x |
+| the same for a pointer step of 0.02 | 10.8 -> 15.3 | 60.7 -> 10.1 | 0.12 -> 0.04 | 0 -> 0 |
+| largest full-frame luma step, beating audio | .0140 -> .0048 | .0283 -> .0295 | .0137 -> .0032 | 0 -> .0003 |
+| largest full-frame luma step, click and hold | .0067 -> .0062 | .0264 -> .0063 | .0010 -> .0002 | .0016 -> .0008 |
+| time per frame, less an empty shader | 21 -> 25 ms, 1.2x | 30 -> 38 ms, 1.3x | 80 -> 113 ms, 1.4x | 13 -> 17 ms, 1.3x |
 
 The threads answer the pointer a little more because the slubs travel with the yarn. Repeat runs of the timing differ by about 0.15x.
 
@@ -217,7 +223,7 @@ Pixels moved by each slider from 0 to its maximum:
 | | slider 1 | slider 2 | slider 3 | slider 4 |
 |---|---|---|---|---|
 | threads | 86.6 -> 93.6 % | 26.7 -> 31.9 % | 79.9 -> 80.1 % | 29.5 -> 34.4 % |
-| aurora | 100 -> 100 % | 98.6 -> 98.3 % | 100 -> 100 % | 97.0 -> 96.8 % |
+| aurora | 100 -> 100 % | 98.6 -> 98.3 % | 100 -> 100 % | 97.0 -> 97.3 % |
 | bloom | 34.0 -> 71.3 % | 75.9 -> 96.3 % | 100 -> 100 % | 69.9 -> 78.6 % |
 | crystal, edit after 15 s | 0 -> 59.3 % | 0 -> 25.7 % | 0 -> 50.1 % | 0 -> 98.3 % |
 

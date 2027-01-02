@@ -90,6 +90,11 @@ fn lensDust(p: vec2<f32>) -> f32 {
   return clamp(d, 0.0, 1.0);
 }
 
+// Colour of the pointer's halo at a distance from it.
+fn haloTint(dist: f32, time: f32) -> vec3<f32> {
+  return 0.55 + 0.45 * cos(TAU * (vec3<f32>(0.02, 0.36, 0.70) + time * 0.035 + dist * 0.28));
+}
+
 fn spectralSample(uv: vec2<f32>, direction: vec2<f32>, shift: f32) -> vec3<f32> {
   // ── Idea 1: Cauchy ratio (§12.2F) ──────────────────────────────
   // n(λ) = 1 + B/λ². Green keeps the small offset. Blue outruns red; directions stay opposite.
@@ -168,10 +173,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   // Each link of a bloom chain hands its blur to a wider one. Here each frame is a link: eight
   // taps pick up last frame's glow one ring further in, and pass it on a little weaker. Glow is
   // the light in C beyond the exposed source, so the long tail needs no state of its own.
-  let spectralTint = 0.55 + 0.45 * cos(TAU * (vec3<f32>(0.02, 0.36, 0.70) + time * 0.035 + mouseDist * 0.28));
-  let hoverLight = spectralTint * heldGain * intensity * (0.18 + treble * 0.22);
+  let spectralTint = haloTint(mouseDist, time);
+  let hoverLight = heldGain * intensity * (0.18 + treble * 0.22);
   var carried = vec3<f32>(0.0);
   var toward = vec2<f32>(0.0);
+  var lightNear = luma(bloom);
   if (own) {
     for (var i = 0; i < 8; i = i + 1) {
       let angle = TAU * (f32(i) + 0.5) / 8.0;
@@ -182,10 +188,14 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       let at = safeCoord(tapUV, resolution);
       let was = textureLoad(dataTextureC, max(at, vec2<i32>(0, 1)), 0).rgb;
       let lit = textureLoad(readTexture, max(at, vec2<i32>(0, 1)), 0).rgb * exposureScale;
+      lightNear = max(lightNear, luma(max(lit, vec3<f32>(0.0))) - 0.62);
       // The pointer's halo is a lamp held to the lens, not a highlight, so it stays out of the chain
-      let lamp = hoverLight * exp(-length((tapUV - mouse) * aspectVec) * (9.0 + u.zoom_params.x * 15.0));
+      let lampDist = length(((vec2<f32>(at) + 0.5) / resolution - mouse) * aspectVec);
+      let lamp = haloTint(lampDist, time) * hoverLight * exp(-lampDist * (9.0 + u.zoom_params.x * 15.0));
       let base = saturate3(max(lit, vec3<f32>(0.0)) + lamp, saturation);
-      let glow = clamp(was - base, vec3<f32>(0.0), vec3<f32>(6.0)) * inside;
+      var glow = clamp(was - base, vec3<f32>(0.0), vec3<f32>(6.0)) * inside;
+      // Only as much as the texel is really brighter: a shift of hue alone is not light
+      glow *= min(1.0, max(luma(was) - luma(base), 0.0) / max(luma(glow), 1e-5));
       // Saturation is applied again below; take it out here or the tail would turn neon
       let even = luma(glow);
       let plain = vec3<f32>(even) + (glow - vec3<f32>(even)) / max(saturation, 1.0);
@@ -193,6 +203,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       toward += dir * luma(plain);
     }
     carried *= CARRY / 8.0;
+    // When the picture gets darker, last frame's picture looks like glow to the line above. Real
+    // glow this strong has its light within reach of the taps; without one only a faint tail passes.
+    let most = intensity * 0.07 + (max(lightNear, 0.0) + clickFront) * intensity * 2.0;
+    carried *= min(1.0, most / max(luma(carried), 1e-5));
   }
 
   // ── Idea 2 (2027-01-01): ciliary needles ──
