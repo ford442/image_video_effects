@@ -4,11 +4,16 @@
 //  Features: mouse-driven, audio-reactive, depth-aware, upgraded-rgba
 //  Complexity: High
 //  Chunks From: chroma-threads
-//  Upgraded: 2026-05-30, 2026-11-15
+//  Upgraded: 2026-05-30, 2026-11-15, 2027-01-01
 //  Ideas: weft crossing; pluck ring-down through C.r
-//  A packing: telemetry (offset, influence, sheen, alpha); ACES display on writeTexture only
+//  Ideas (2027-01-01): shot weft with its own dye; slubs in the yarn; S/Z ply twist
+//  A packing: telemetry (offset, influence, sheen, alpha); texel (0,0) = ownership mark; ACES display on writeTexture only
 // ═══════════════════════════════════════════════════════════════════
 #include "_prelude.wgsl"
+
+// Texel (0,0) holds this mark instead of telemetry. No thread is ever pulled by -7.25, so a C
+// that another effect wrote is never taken for last frame's pull.
+const THREAD_MARK = vec4<f32>(-7.25, 2.5, -3.125, 6.75);
 
 fn hash21(p: vec2<f32>) -> f32 {
   return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
@@ -26,6 +31,13 @@ fn aniso_noise(p: vec2<f32>, angle: f32, scale: f32) -> f32 {
     mix(hash21(i + vec2<f32>(0.0, 1.0)), hash21(i + vec2<f32>(1.0, 1.0)), u.x),
     u.y
   );
+}
+
+// Smooth noise along one thread. x in yarn lengths, id picks the thread.
+fn yarnNoise(x: f32, id: f32) -> f32 {
+  let i = floor(x);
+  let f = fract(x);
+  return mix(hash21(vec2<f32>(i, id)), hash21(vec2<f32>(i + 1.0, id)), f * f * (3.0 - 2.0 * f));
 }
 
 fn aces_tone_map(x: vec3<f32>) -> vec3<f32> {
@@ -53,7 +65,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let resolution = u.config.zw;
   if (global_id.x >= u32(resolution.x) || global_id.y >= u32(resolution.y)) { return; }
 
-  let uv = vec2<f32>(global_id.xy) / resolution;
+  let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
   let mouse = clamp(u.zoom_config.yz, vec2<f32>(0.0), vec2<f32>(1.0));
   let time = u.config.x;
   let mouseDown = u.zoom_config.w;
@@ -76,8 +88,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   let tension = 1.0 + bass * 0.8;
   let weaveAngle = 0.785 + sin(threadID * 0.17) * 0.35;
-  let aniso = aniso_noise(uv, weaveAngle, density * tension * 0.5);
-  let weave = sin(distX * (20.0 + treble * 12.0) * tension - time * (6.0 + bass * 10.0));
+  let aniso = aniso_noise(uv + bass * 0.008, weaveAngle, density * 0.5);
+  let weave = sin(distX * (20.0 + treble * 12.0) * tension - time * 6.0 - bass * 4.0);
   let pluck = exp(-abs(distX) * (3.0 + decay * 5.0));
   let vibration = weave * pluck * (1.0 + aniso * 0.5);
   let activeAmp = amp * (1.0 + mouseDown * 2.5 + bass * 0.7);
@@ -91,13 +103,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // ── Idea 2: pluck ring-down through C.r ────────────────────────
   // Decay still shortens the trail: higher decay damps last frame's offset harder.
-  let prevOff = textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).r;
+  let own = all(textureLoad(dataTextureC, vec2<i32>(0), 0) == THREAD_MARK) && any(global_id.xy != vec2<u32>(0u));
+  let prevOff = select(0.0, textureLoad(dataTextureC, vec2<i32>(global_id.xy), 0).r, own);
   let ring = clamp(prevOff, -0.2, 0.2) * (1.0 - clamp(decay, 0.0, 1.0)) * 0.55;
   let offset = vibration * influence * activeAmp * (1.0 - duck * 0.85) + ring;
 
+  // ── Idea 2 (2027-01-01): slubs ─────────────────────────────────
+  // Hand-reeled yarn is uneven: it swells and thins, and here and there it is thick and soft.
+  // Measured along the yarn, so a slub travels with the thread when it is pulled.
+  let yarnX = (uv.x - offset) * resolution.x / resolution.y;
+  let uneven = yarnNoise(yarnX * 17.0, threadID) - 0.5;
+  let slub = smoothstep(0.7, 0.95, yarnNoise(yarnX * 5.0, threadID + 311.0)) * step(0.6, hash21(vec2<f32>(threadID, 7.0)));
+  let girth = 1.0 + uneven * 0.34 + slub * 0.42;
+
   let threadPattern = abs(fract(uv.y * density) - 0.5) * 2.0;
-  let mask = smoothstep(0.95, 0.5, threadPattern) * (1.0 - duck * 0.62);
-  let sheen = smoothstep(0.6, 1.0, sin((uv.y * density + time * (1.0 + mids * 5.0)) * 6.28318) * 0.5 + 0.5);
+  let body = smoothstep(0.95, 0.5, threadPattern / girth);
+  let mask = body * (1.0 - duck * 0.62);
+
+  // ── Idea 3 (2027-01-01): ply twist ─────────────────────────────
+  // Two strands twisted round each other, S on one thread and Z on the next. The light catches
+  // every turn. Below about three pixels per thread there is nothing to see, so it fades out.
+  let pitchPx = resolution.y / density;
+  let hand = 1.0 - 2.0 * fract(threadID * 0.5) * 2.0;
+  let turn = yarnX * density / 1.9 + hand * (fract(uv.y * density) - 0.5) * 0.9;
+  let plyLight = cos(turn * 6.28318) * smoothstep(3.0, 7.0, pitchPx) * body;
+  let sheen = smoothstep(0.6, 1.0, sin((uv.y * density + time + mids * 0.8) * 6.28318) * 0.5 + 0.5);
 
   let offsetR = offset * (1.0 + split * 12.0);
   let offsetG = offset * (0.85 + decay * 0.5);
@@ -121,7 +151,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let sss = vec3<f32>(1.0, 0.35 + mids * 0.3, 0.65) * max(offset, 0.0) * 1.6 * (1.0 - mask);
 
   let edgeCA = smoothstep(0.5, 0.0, abs(offset) * 10.0) * split * vec3<f32>(1.0, 0.6, 0.3);
-  let finalColor = aces_tone_map(sampled * mask + silk + sss + edgeCA);
+
+  // ── Idea 1 (2027-01-01): shot weft ─────────────────────────────
+  // Shot silk: the weft is dyed towards the complement of the warp. It shows where it passes
+  // over, and a pulled warp parts and uncovers more of it, so the cloth changes colour there.
+  let grey = dot(sampled, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let weftDye = clamp(vec3<f32>(grey) + (vec3<f32>(grey) - sampled) * 1.5, vec3<f32>(0.0), vec3<f32>(1.0)) * 0.72;
+  let parted = smoothstep(0.004, 0.05, abs(offset));
+  let weftRound = 1.0 - weftPattern * weftPattern;
+  let weftShows = body * duck * (0.5 + 0.45 * parted) + (1.0 - body) * weftRound * (0.1 + 0.45 * parted);
+
+  let warp = sampled * mask * (1.0 + plyLight * 0.28 + slub * 0.16 + uneven * 0.14);
+  let finalColor = aces_tone_map(mix(warp, weftDye, clamp(weftShows, 0.0, 1.0)) + silk + sss + edgeCA);
 
   let threadDensityVis = density / 320.0;
   let alpha = clamp(threadDensityVis * sheen * depth + abs(offset) * 4.0 + influence * 0.1, 0.08, 1.0);
@@ -129,5 +170,5 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   textureStore(writeTexture, vec2<i32>(global_id.xy), vec4<f32>(finalColor, alpha));
   textureStore(writeDepthTexture, global_id.xy, vec4<f32>(outDepth, 0.0, 0.0, 0.0));
-  textureStore(dataTextureA, vec2<i32>(global_id.xy), vec4<f32>(offset, influence, sheen, alpha));
+  textureStore(dataTextureA, vec2<i32>(global_id.xy), select(vec4<f32>(offset, influence, sheen, alpha), THREAD_MARK, all(global_id.xy == vec2<u32>(0u))));
 }

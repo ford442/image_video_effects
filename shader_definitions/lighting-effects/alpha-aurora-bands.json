@@ -2,7 +2,7 @@
   "id": "alpha-aurora-bands",
   "name": "Alpha Aurora Bands",
   "url": "shaders/alpha-aurora-bands.wgsl",
-  "description": "Multi-layer geomagnetic curtains with discrete spectral emission bands (oxygen green 557.7nm, oxygen red 630nm, nitrogen blue 427.8nm), solar wind cursor deflection, ACES tone mapping, and atmospheric persistence.",
+  "description": "Multi-layer geomagnetic curtains with discrete spectral emission bands (oxygen green 557.7nm, oxygen red 630nm, nitrogen blue 427.8nm), solar wind cursor deflection, ACES tone mapping, and atmospheric persistence. Folds draw bright seams where the curtain turns edge-on, a substorm surge runs along the bands, and the slow red oxygen line trails behind the light.",
   "features": [
     "mouse-driven",
     "temporal-feedback",
@@ -51,7 +51,7 @@
       "step": 0.01
     }
   ],
-  "feedbackPacking": "A/C = ACES display RGBA for continuous atmospheric luminescence persistence; B is unused; depth passes through source depth.",
+  "feedbackPacking": "A/C = ACES display RGBA for continuous atmospheric luminescence persistence, texel (0,0) is an ownership mark; B is unused; depth passes through source depth.",
   "x-meta": {
     "upgrade": {
       "params": [
@@ -74,7 +74,7 @@
         {
           "index": 2,
           "name": "Turbulence",
-          "default": 0.5,
+          "default": 0.3,
           "min": 0,
           "max": 1,
           "step": 0.01
@@ -82,7 +82,7 @@
         {
           "index": 3,
           "name": "Wind Speed",
-          "default": 0.5,
+          "default": 0.4,
           "min": 0,
           "max": 1,
           "step": 0.01

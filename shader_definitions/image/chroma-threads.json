@@ -9,7 +9,7 @@
     "depth-aware",
     "upgraded-rgba"
   ],
-  "description": "Woven fabric simulation with anisotropic noise, silk/sheen BRDF, subsurface scattering, and chromatic aberration on thread edges. A weft ducks alternate crossings, and the decay slider rings the pluck from the previous offset.",
+  "description": "Woven fabric simulation with anisotropic noise, silk/sheen BRDF, subsurface scattering, and chromatic aberration on thread edges. A weft ducks alternate crossings, and the decay slider rings the pluck from the previous offset. The weft has a dye of its own, like shot silk, and shows more where the warp is pulled; the yarn has slubs, and its two plies are twisted S and Z on alternate threads.",
   "params": [
     {
       "id": "thread_density",

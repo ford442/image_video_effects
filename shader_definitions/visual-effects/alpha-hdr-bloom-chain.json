@@ -2,7 +2,7 @@
   "id": "alpha-hdr-bloom-chain",
   "name": "Alpha HDR Bloom Chain",
   "url": "shaders/alpha-hdr-bloom-chain.wgsl",
-  "description": "Temporal spectral HDR bloom with multi-ring dispersion, a Cauchy red/blue ratio, energy taken from the highlight before it is spread, exposure-preserving feedback, audio-shaped radiance, held-pointer halos, and expanding click flashes.",
+  "description": "Temporal spectral HDR bloom with multi-ring dispersion, a Cauchy red/blue ratio, energy taken from the highlight before it is spread, exposure-preserving feedback, audio-shaped radiance, held-pointer halos, and expanding click flashes. Each frame carries the last frame's glow one ring further out, so highlights have a long soft tail combed into fine needles, and glare lights up the dust on the lens.",
   "tags": [
     "hdr",
     "bloom",
@@ -58,7 +58,7 @@
       "step": 0.01
     }
   ],
-  "feedbackPacking": "A/C = raw HDR RGB and overexposure in alpha via bounded exact temporal loads; writeTexture alone is ACES tone-mapped; B is unused",
+  "feedbackPacking": "A/C = raw HDR RGB and overexposure in alpha via bounded exact temporal loads; texel (0,0) is an ownership mark; writeTexture alone is ACES tone-mapped; B is unused",
   "x-meta": {
     "upgrade": {
       "params": [
