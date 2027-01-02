@@ -240,7 +240,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Line-printer pictures get their greys by striking a cell twice. In the brighter half of its tier a
         // character is struck again, a little off: . -> :   - -> =   + -> *   / -> //   and the @ gets a bolder dot.
         let cell = localUV - center;
-        let thin = min(width, 0.11);
+        // Two strokes are thinner than one, but never so thin that the brighter half of a tier gets less ink.
+        let thin = max(min(width, 0.11), width * 0.6);
 
         // Procedural Glyphs
         // Sorted by brightness

@@ -222,19 +222,31 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // ── Idea (2027-01-01): beat prints ───────────────────────────────
   // Edgerton fired his flash on the beat and got one clear print per step. On a bass onset (bass well over its slow
-  // level) light that has only just arrived is stored overexposed, so it outlives the smear around it. The guard keeps
-  // it to one print per onset. New means brighter than the trail was anywhere within three pixels, so the push of the bass
-  // and the fringe do not count, and a still picture does not flash. Where most of the picture is new it is a cut, not a
-  // moving light, and a cut is not overexposed either.
+  // level) a moving light is stored overexposed, so that print outlives the smear around it. The guard keeps it to one
+  // print per onset. What moves is found by its front: light that has just arrived has left nothing in the trail, while
+  // a still one left at least one attack step last frame, however far the push of the bass carries the rest. So a still
+  // picture does not flash. Where most of the picture is new it is a cut, and a cut is not overexposed either.
   let slowBass = select(bass, clamp(own.y, 0.0, 4.0), mine);
   let guard = select(1.0, clamp(own.z, 0.0, 1.0), mine);
   let onset = smoothstep(0.10, 0.30, bass - slowBass);
+  let live = lumaOf(current.rgb);
   var flash = max(onset - guard, 0.0);
-  if (flash > 0.0) {
-    var near = 0.0;
-    for (var k = 0; k < 9; k = k + 1) {
-      near = max(near, lumaOf(trailAt(vec2<i32>(global_id.xy) + 3 * vec2<i32>(k % 3 - 1, k / 3 - 1), resI).rgb));
+  if (flash > 0.15 && live > 0.2) {
+    // eight rays from here: the emptiest trail under light like this one, and how dark it is beside the light
+    var front = live;
+    var beside = 4.0;
+    for (var k = 0; k < 48; k = k + 1) {
+      let a = f32(k / 6) * 0.7854 + 0.2;
+      let q = clamp(vec2<i32>(global_id.xy) + vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * f32(k % 6) * res.y / 130.0)), vec2<i32>(0), resI);
+      let now = lumaOf(textureLoad(readTexture, q, 0).rgb);
+      let was = lumaOf(trailAt(q, resI).rgb);
+      if (now > 0.7 * live) { front = min(front, was * live / now); } else { beside = min(beside, min(now, was)); }
     }
+    beside = select(beside, 0.0, beside > live);
+    let trace = 1.0 - pow(1.0 - decayBase, 6.0); // the smallest attack step the music can leave
+    let held = clamp((front - beside) / max(live - beside, 0.001), 0.0, 1.0);
+    // With Decay near 0 that step is too small to tell the two apart, and the prints fade out.
+    let fresh = smoothstep(0.12, 0.25, live - front) * (1.0 - smoothstep(0.3 * trace, 0.6 * trace, held)) * smoothstep(0.08, 0.22, trace);
     var alsoNew = 0.0;
     for (var k = 0; k < 8; k = k + 1) {
       let a = f32(k) * 0.7854 + 0.3;
@@ -242,7 +254,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
       let was = lumaOf(trailAt(vec2<i32>(at * res), resI).rgb);
       alsoNew += 0.125 * smoothstep(0.03, 0.12, lumaOf(textureSampleLevel(readTexture, u_sampler, at, 0.0).rgb) - was);
     }
-    flash *= smoothstep(0.05, 0.20, lumaOf(current.rgb) - near) * (1.0 - smoothstep(0.2, 0.5, alsoNew));
+    flash *= fresh * (1.0 - smoothstep(0.2, 0.5, alsoNew));
+  } else {
+    flash = 0.0;
   }
 
   // ── Blend: per-channel decay toward the live frame ──

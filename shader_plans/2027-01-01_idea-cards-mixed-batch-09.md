@@ -134,9 +134,13 @@ Where the result differs from the cards, or was found while implementing:
   against the sheet at rest, with each step rounded the way the solver rounds it. A few ragged pixels remain at cell borders.
 - `ascii-lens`, loupe: characters have a one-pixel soft edge now, because magnified cells no longer start on whole pixels. The bass still
   widens the lens but not the magnification, or every letter would jump on the beat.
-- `audio-reactive-temporal-decay`, beat prints: the first version let the edges of a still photo flash, since the bass push also brings
-  "new" light. New now means brighter than the trail within three pixels, and a cut, where most of the picture is new, is left
-  out too. A light that moves less than about three pixels a frame leaves no print.
+- `audio-reactive-temporal-decay`, beat prints: in the first two versions parts of a still photo flashed, because the bass push keeps carrying
+  the trail away from a still light, so it looks new (found in review; up to 5 % of pixels at Decay 0 and Audio Drive 0). Now a light only
+  counts as moving if its front has left less in the trail than one attack step, which a still one always leaves. The whole light is
+  printed then, not only its front. A cut, where most of the picture is new, is left out. With Decay near 0 the step is too small to
+  tell, and the prints fade out.
+- `ascii-lens`, double strike: at a large Glyph Line Width the two strokes had less ink than the single one they replace (found in review).
+  They now grow with the slider.
 - `audio-reactive-temporal-decay`, cooling: only the white part of a trail cools, so the coloured fringes keep their colour.
 - `aerogel-smoke-hdr`, wisps: an edge is where the smoke around a pixel is thinner on average than at its thickest. Density alone left
   the old outline standing. The bloom ring follows the threads too. The stored smoke is untouched.
@@ -176,7 +180,7 @@ Share of pixels moved by more than 4/255 when one idea is turned off, default pa
 
 | Shader | Idea | Two moving lights, with a beat |
 |---|---|---|
-| decay | attack and release | 24.2 % |
+| decay | attack and release | 24.1 % |
 | decay | beat prints | 0.6 % |
 | decay | cooling trails | 8.9 % |
 
@@ -191,7 +195,8 @@ against an empty C, worst case:
 | HEAD, one second after switching from it | 99.7 % | 0 % | 92.2 % | 100 % |
 | edit, both, all seven | 0 % | 0 % | 0 % | 0 % |
 
-In a stack the state is overwritten every frame, so there the sheet stays at rest, and trails and smoke do not build up.
+Where another slot in the stack also writes its state (dataTextureA or B), C is overwritten every frame, so the sheet stays at rest and
+trails and smoke do not build up. Beside an effect that writes none, such as `liquid-original`, they work as on their own.
 
 HEAD against the edit:
 
@@ -203,9 +208,11 @@ HEAD against the edit:
 | time per frame, less an empty shader | 21 -> 29 ms, 1.4x | 1.5 -> 2.7 ms, 1.8x | 71 -> 74 ms, 1.04x | 19 -> 28 ms, 1.4x |
 
 The ASCII lens answers the pointer more because the page moves under a loupe. Aerogel costs 1.7x while the pointer paints and smoke fills
-more of the frame. At these sizes repeat runs of the timing differ by about 0.1x.
+more of the frame. On the one or two frames of a bass onset the search for moving lights brings decay to 1.2x. At these sizes repeat runs of the timing differ by about 0.1x.
 
 - Glass: speed of the swell at T=600 after ten seconds, silent against beating audio: HEAD 0.0040 -> 0.0009, edit 0.0040 -> 0.0038.
+- Decay, pixels printed on a bass onset in a still picture (night scene, 400 single white dots, coffee, cat, rocket): none at the default
+  settings; at Decay 0.05 and 0.15 with Audio Drive 0 at most 0.1 % of pixels, faintly, on the coffee photo.
 - Decay, a hard cut from the night scene to the photo on a bass onset: the picture never overshoots its final brightness (peak 0.458, final
   0.458). One second after a cut from the photo to black, mean luma is 0.010 (HEAD 0.007).
 
