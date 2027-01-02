@@ -2,7 +2,7 @@
   "id": "kimi-liquid-glass",
   "name": "Kimi Liquid Glass",
   "url": "shaders/kimi_liquid_glass.wgsl",
-  "description": "Persistent liquid-glass height and thickness with exact C loads, held lens push, click waves, three-band caustics, chromatic Snell refraction, interference highlights, ACES, and semantic alpha.",
+  "description": "Persistent liquid-glass height and thickness with exact C loads, held lens push, click waves, three-band caustics, chromatic Snell refraction, interference highlights, ACES, and semantic alpha. Wavy cords in the glass bend the photo, a four-pane window is reflected in the surface and bends with the waves, and near things in the depth map stay put while far things swim.",
   "features": [
     "mouse-driven",
     "liquid",

@@ -2,7 +2,7 @@
   "id": "ascii-lens",
   "name": "ASCII Lens",
   "url": "shaders/ascii-lens.wgsl",
-  "description": "Reveals the image as procedural ASCII characters within a lens radius around the mouse.",
+  "description": "Reveals the image as procedural ASCII characters within a lens radius around the mouse. The lens magnifies like a loupe, characters are struck twice for extra tones, and each cell has a dim paper colour taken from the picture.",
   "params": [
     {
       "id": "radius",

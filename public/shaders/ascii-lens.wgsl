@@ -3,10 +3,11 @@
 //  Category: interactive-mouse
 //  Features: mouse-driven, audio-reactive, click-reactive, depth-aware
 //  Complexity: Medium
-//  Upgraded: 2026-03-22, 2026-08-02, 2026-11-09
+//  Upgraded: 2026-03-22, 2026-08-02, 2026-11-09, 2027-01-01
 //  Ideas: cursor lens; click glyph scrambles + RGB split; per-cell FFT flicker; bass radius breath;
 //         cell-mean luma + Bayer-ordered tier dither (aalib/libcaca cell approximation);
 //         edge-directed strokes (structure-tensor orientation, §12.2A)
+//  Ideas (2027-01-01): loupe; double strike; paper colour
 //  A packing: display RGBA; texel (0,0) = (glide.x, glide.y, 7 marker, fract(time)) cursor state (not display data)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -71,6 +72,20 @@ fn bayer4(c: vec2<u32>) -> f32 {
     return (f32(idx) + 0.5) / 16.0 - 0.5;
 }
 
+// ── Idea (2027-01-01): loupe ──────────────────────────────────────────
+// How far the page under the lens is pulled in: LOUPE less in the middle (1.7x larger letters), 1 at the
+// rim with no kink, so the picture joins up with the one outside. t = distance from the centre / radius.
+const LOUPE: f32 = 0.42;
+fn loupeScale(t: f32) -> f32 {
+    let f = 1.0 - min(t * t, 1.0);
+    return 1.0 - LOUPE * f * f;
+}
+
+// Ink where d < halfWidth, with an edge one screen pixel wide. px = one screen pixel in cell units.
+fn ink(d: f32, halfWidth: f32, px: f32) -> f32 {
+    return clamp((halfWidth - d) / px + 0.5, 0.0, 1.0);
+}
+
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let resolution = u.config.zw;
@@ -78,7 +93,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    var uv = vec2<f32>(global_id.xy) / resolution;
+    // Rescue (2027-01-01): texel centre. The corner mixed the opposite edge into the first row and column (the sampler repeats).
+    let uv = (vec2<f32>(global_id.xy) + 0.5) / resolution;
     let aspect = resolution.x / resolution.y;
     let time = u.config.x;
 
@@ -119,7 +135,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             let weight = falloff * exp(-age * 2.5);
             if (weight > scramble) {
                 scramble = weight;
-                scrambleSeed = f32(ri) * 17.13 + ripple.z;
+                // Rescue (2027-01-01): the seed also held the click's place in the list, which changes when an older click is dropped.
+                scrambleSeed = ripple.z;
             }
         }
     }
@@ -132,8 +149,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
         // Define grid
         let grid = vec2<f32>(density * aspect, density); // Adjust X for aspect to make square cells
-        let cellUV = floor(uv * grid) / grid;
-        let localUV = fract(uv * grid);
+        // Idea (2027-01-01), loupe: the characters are printed on the page, and the page is seen through the lens. The bass
+        // moves the rim but not the magnification, so the letters do not jump with it.
+        let zoom = loupeScale(dist / max(u.zoom_params.x, 1e-4));
+        let page = mouse + (uv - mouse) * zoom;
+        let px = density * zoom / resolution.y; // one screen pixel in cells
+        let cellUV = floor(page * grid) / grid;
+        let localUV = fract(page * grid);
 
         // Sample color at cell center (pixelated look)
         // Add half pixel offset to sample center of block
@@ -148,11 +170,26 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let tapD = vec2<f32>(0.3) / grid;
         let lumaW = vec3<f32>(0.299, 0.587, 0.114);
         let lumaC = dot(col, lumaW);
-        let lumaL = dot(textureSampleLevel(readTexture, u_sampler, sampleUV - vec2<f32>(tapD.x, 0.0), 0.0).rgb, lumaW);
-        let lumaR = dot(textureSampleLevel(readTexture, u_sampler, sampleUV + vec2<f32>(tapD.x, 0.0), 0.0).rgb, lumaW);
-        let lumaU = dot(textureSampleLevel(readTexture, u_sampler, sampleUV - vec2<f32>(0.0, tapD.y), 0.0).rgb, lumaW);
-        let lumaD = dot(textureSampleLevel(readTexture, u_sampler, sampleUV + vec2<f32>(0.0, tapD.y), 0.0).rgb, lumaW);
+        let colL = textureSampleLevel(readTexture, u_sampler, sampleUV - vec2<f32>(tapD.x, 0.0), 0.0).rgb;
+        let colR = textureSampleLevel(readTexture, u_sampler, sampleUV + vec2<f32>(tapD.x, 0.0), 0.0).rgb;
+        let colU = textureSampleLevel(readTexture, u_sampler, sampleUV - vec2<f32>(0.0, tapD.y), 0.0).rgb;
+        let colD = textureSampleLevel(readTexture, u_sampler, sampleUV + vec2<f32>(0.0, tapD.y), 0.0).rgb;
+        let lumaL = dot(colL, lumaW);
+        let lumaR = dot(colR, lumaW);
+        let lumaU = dot(colU, lumaW);
+        let lumaD = dot(colD, lumaW);
         let cellLuma = (lumaC + lumaL + lumaR + lumaU + lumaD) * 0.2;
+
+        // ── Idea (2027-01-01): paper colour ──────────────────────────────
+        // A terminal cell has two colours, the character and what it is printed on. The paper takes the
+        // darkest of the five taps, dimmed: to about a third where the picture is dark and to a twentieth where
+        // it is bright, so the characters always stand out and a dark scene keeps its shapes.
+        var paper = vec4<f32>(col, lumaC);
+        paper = select(paper, vec4<f32>(colL, lumaL), lumaL < paper.w);
+        paper = select(paper, vec4<f32>(colR, lumaR), lumaR < paper.w);
+        paper = select(paper, vec4<f32>(colU, lumaU), lumaU < paper.w);
+        paper = select(paper, vec4<f32>(colD, lumaD), lumaD < paper.w);
+        let paperCol = paper.rgb * 0.05 / (max(paper.w, 0.0) + 0.12);
 
         // Per-cell audio flicker: each glyph cell shimmers by its own FFT bin.
         // (Rescue R2: was plasmaBuffer[1..8].x by cell hash, never uploaded; now
@@ -171,7 +208,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // +-0.06, so a tonal ramp steps through the glyph tiers as a fine ordered
         // pattern instead of a contour band, and a cell on a threshold keeps its
         // glyph from frame to frame (the pattern is static in cell space).
-        let cellIdx = vec2<u32>(floor(uv * grid));
+        let cellIdx = vec2<u32>(floor(page * grid));
         luma = luma + bayer4(cellIdx) * 0.12;
 
         var charVal = 0.0;
@@ -197,8 +234,14 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let diagN = vec2<f32>(0.70710678, select(-0.70710678, 0.70710678, n.x * n.y >= 0.0));
         let nQ = select(select(diagN, vec2<f32>(0.0, 1.0), ax < 0.41421356 * ay),
                         vec2<f32>(1.0, 0.0), ay < 0.41421356 * ax);
-        let edgeStroke = abs(dot(localUV - center, nQ)) < width;
         let isEdge = gLen > 0.08;
+
+        // ── Idea (2027-01-01): double strike ─────────────────────────────
+        // Line-printer pictures get their greys by striking a cell twice. In the brighter half of its tier a
+        // character is struck again, a little off: . -> :   - -> =   + -> *   / -> //   and the @ gets a bolder dot.
+        let cell = localUV - center;
+        // Two strokes are thinner than one, but never so thin that the brighter half of a tier gets less ink.
+        let thin = max(min(width, 0.11), width * 0.6);
 
         // Procedural Glyphs
         // Sorted by brightness
@@ -207,26 +250,32 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             charVal = 1.0;
         } else if (luma > 0.6) {
             // @ Square Frame + Dot
-            if (abs(localUV.x - 0.5) > 0.2 || abs(localUV.y - 0.5) > 0.2) { charVal = 1.0; }
-            if (distCenter < 0.1) { charVal = 1.0; }
+            charVal = 1.0 - ink(max(abs(cell.x), abs(cell.y)), 0.2, px);
+            charVal = max(charVal, ink(distCenter, select(0.1, 0.16, luma > 0.7), px));
         } else if (luma > 0.1 && isEdge) {
             // Idea 2: + - . on an edge cell become one stroke along the tangent
-            if (edgeStroke) { charVal = 1.0; }
+            let d = dot(cell, nQ);
+            let twice = luma > 0.5 || (luma > 0.325 && luma <= 0.4) || (luma > 0.175 && luma <= 0.25);
+            charVal = select(ink(abs(d), width, px), ink(abs(abs(d) - 0.2), thin, px), twice);
         } else if (luma > 0.4) {
             // + Plus
-            if (abs(localUV.x - 0.5) < width || abs(localUV.y - 0.5) < width) { charVal = 1.0; }
+            charVal = ink(min(abs(cell.x), abs(cell.y)), width, px);
+            if (luma > 0.5) {
+                let diag = min(abs(cell.x + cell.y), abs(cell.x - cell.y)) * 0.70710678;
+                charVal = max(charVal, ink(diag, thin, px) * ink(distCenter, 0.42, px));
+            }
         } else if (luma > 0.25) {
             // - Minus
-             if (abs(localUV.y - 0.5) < width) { charVal = 1.0; }
+            charVal = select(ink(abs(cell.y), width, px), ink(abs(abs(cell.y) - 0.2), thin, px), luma > 0.325);
         } else if (luma > 0.1) {
             // . Dot
-            if (distCenter < 0.15) { charVal = 1.0; }
+            charVal = select(ink(distCenter, 0.15, px), ink(length(vec2<f32>(cell.x, abs(cell.y) - 0.22)), 0.13, px), luma > 0.175);
         }
 
         // Audio shimmer: charVal dances with the cell's own FFT bin.
         charVal = charVal * (0.8 + flicker);
 
-        finalColor = col * charVal;
+        finalColor = col * charVal + paperCol * (1.0 - min(charVal, 1.0));
 
         // Calculate luminance-based alpha
         let lumaFinal = dot(finalColor, vec3<f32>(0.299, 0.587, 0.114));

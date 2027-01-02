@@ -4,9 +4,10 @@
 //  Features: audio-reactive, temporal, fft-bins, upgraded-rgba
 //  Complexity: High
 //  Created: 2026-05-23
-//  Upgraded: 2026-11-09
+//  Upgraded: 2026-11-09, 2027-01-01
 //  Ideas: row bright-pass anamorphic smear (replaces a fixed x=0.5 line); spectral persistence (bin range split in thirds -> separate R/G/B decay); bass push (trails re-sampled with a bass-scaled outward zoom)
-//  A packing: linear trail RGBA (pre-grade blended history, exact C loads)
+//  Ideas (2027-01-01): attack and release; beat prints; cooling trails
+//  A packing: linear trail RGBA (pre-grade blended history, exact C loads); texel (0,0) = (mark, slow bass, print guard, mark)
 // ═══════════════════════════════════════════════════════════════════
 
 #include "_prelude.wgsl"
@@ -17,6 +18,26 @@ fn acesToneMap(x: vec3<f32>) -> vec3<f32> {
     return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 // zoom_params: x=DecayBase, y=AudioDrive, z=BinLo, w=BinHi
+
+// Texel (0,0) holds this file's mark in x and w instead of light. Light is never negative, so a C that
+// another effect wrote is never taken for this file's own trail. y = slow bass level, z = print guard.
+const TRAIL_MARK: vec2<f32> = vec2<f32>(-9.5, 6.25);
+
+// Exact load of the trail. A load that lands on the mark takes the texel beside it.
+fn trailAt(p: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
+  let q = clamp(p, vec2<i32>(0), last);
+  return textureLoad(dataTextureC, select(q, vec2<i32>(1, 0), all(q == vec2<i32>(0))), 0);
+}
+
+// Rescue (2027-01-01): the trail between texels, four exact loads weighted by hand. HEAD cut the position to a whole
+// pixel, so a push or fringe of less than half a pixel did nothing and its edge showed as a wedge.
+fn trailBetween(pos: vec2<f32>, last: vec2<i32>) -> vec4<f32> {
+  let b = floor(pos); let f = pos - b; let i = vec2<i32>(b);
+  return mix(mix(trailAt(i, last), trailAt(i + vec2<i32>(1, 0), last), f.x),
+             mix(trailAt(i + vec2<i32>(0, 1), last), trailAt(i + vec2<i32>(1, 1), last), f.x), f.y);
+}
+
+fn lumaOf(c: vec3<f32>) -> f32 { return dot(c, vec3<f32>(0.299, 0.587, 0.114)); }
 
 // Return normalised [0,1] magnitude for FFT bin `idx` (0-127).
 fn fftBin(idx: u32) -> f32 {
@@ -127,7 +148,7 @@ fn spectralColor(energy: f32, binIndex: f32) -> vec3<f32> {
 fn colorGrade(color: vec3<f32>, lift: vec3<f32>, gamma: vec3<f32>, gain: vec3<f32>) -> vec3<f32> {
     var c = color;
     c = c + lift * (1.0 - c);
-    c = pow(c, gamma);
+    c = pow(max(c, vec3<f32>(0.0)), gamma); // rescue (2027-01-01): grain and lift can go below zero, where pow() is undefined
     c = c * gain;
     return c;
 }
@@ -179,19 +200,76 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   let histUv = (uv - 0.5) * push + 0.5;
   let caOffset = trailChromatic(uv, caStrength);
   let resI = vec2<i32>(res) - vec2<i32>(1);
-  let pc = clamp(vec2<i32>(histUv * res), vec2<i32>(0), resI);
-  let pr = clamp(vec2<i32>((histUv + caOffset) * res), vec2<i32>(0), resI);
-  let pb = clamp(vec2<i32>((histUv - caOffset) * res), vec2<i32>(0), resI);
+  let pc = histUv * res - 0.5;
+  let pr = (histUv + caOffset) * res - 0.5;
+  let pb = (histUv - caOffset) * res - 0.5;
   // Exact C loads (rgba32float is not filterable); CA on trails kept from HEAD.
-  let prevC = textureLoad(dataTextureC, pc, 0);
-  var previous = vec4<f32>(textureLoad(dataTextureC, pr, 0).r, prevC.g, textureLoad(dataTextureC, pb, 0).b, prevC.a);
+  let prevC = trailBetween(pc, resI);
+  var previous = vec4<f32>(trailBetween(pr, resI).r, prevC.g, trailBetween(pb, resI).b, prevC.a);
   previous = select(vec4<f32>(0.0), clamp(previous, vec4<f32>(0.0), vec4<f32>(4.0)), previous == previous);
-  // first frame / shader switch: empty history adopts the live frame
-  if (previous.a <= 0.0) { previous = current; }
+  // first frame / shader switch: a history that is empty or not this file's own adopts the live frame
+  let own = textureLoad(dataTextureC, vec2<i32>(0), 0);
+  let mine = own.x == TRAIL_MARK.x && own.w == TRAIL_MARK.y;
+  if (!mine || previous.a <= 0.0) { previous = current; }
+
+  // ── Idea (2027-01-01): attack and release ────────────────────────
+  // One rate for both directions makes a dark thing drag a shadow as long as a light's trail. A phosphor lights at
+  // once and fades slowly: where the live picture is brighter than the trail, six steps are taken in one.
+  // Decay and the music still set the release.
+  let rise = lumaOf(current.rgb) - lumaOf(previous.rgb);
+  let attack = vec3<f32>(1.0) - pow(vec3<f32>(1.0) - decayRgb, vec3<f32>(6.0));
+  let rate = mix(decayRgb, attack, smoothstep(0.0, 0.12, rise));
+
+  // ── Idea (2027-01-01): beat prints ───────────────────────────────
+  // Edgerton fired his flash on the beat and got one clear print per step. On a bass onset (bass well over its slow
+  // level) a moving light is stored overexposed, so that print outlives the smear around it. The guard keeps it to one
+  // print per onset. What moves is found by its front: light that has just arrived has left nothing in the trail, while
+  // a still one left at least one attack step last frame, however far the push of the bass carries the rest. So a still
+  // picture does not flash. Where most of the picture is new it is a cut, and a cut is not overexposed either.
+  let slowBass = select(bass, clamp(own.y, 0.0, 4.0), mine);
+  let guard = select(1.0, clamp(own.z, 0.0, 1.0), mine);
+  let onset = smoothstep(0.10, 0.30, bass - slowBass);
+  let live = lumaOf(current.rgb);
+  var flash = max(onset - guard, 0.0);
+  if (flash > 0.15 && live > 0.2) {
+    // eight rays from here: the emptiest trail under light like this one, and how dark it is beside the light
+    var front = live;
+    var beside = 4.0;
+    for (var k = 0; k < 48; k = k + 1) {
+      let a = f32(k / 6) * 0.7854 + 0.2;
+      let q = clamp(vec2<i32>(global_id.xy) + vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * f32(k % 6) * res.y / 130.0)), vec2<i32>(0), resI);
+      let now = lumaOf(textureLoad(readTexture, q, 0).rgb);
+      let was = lumaOf(trailAt(q, resI).rgb);
+      if (now > 0.7 * live) { front = min(front, was * live / now); } else { beside = min(beside, min(now, was)); }
+    }
+    beside = select(beside, 0.0, beside > live);
+    let trace = 1.0 - pow(1.0 - decayBase, 6.0); // the smallest attack step the music can leave
+    let held = clamp((front - beside) / max(live - beside, 0.001), 0.0, 1.0);
+    // With Decay near 0 that step is too small to tell the two apart, and the prints fade out.
+    let fresh = smoothstep(0.12, 0.25, live - front) * (1.0 - smoothstep(0.3 * trace, 0.6 * trace, held)) * smoothstep(0.08, 0.22, trace);
+    var alsoNew = 0.0;
+    for (var k = 0; k < 8; k = k + 1) {
+      let a = f32(k) * 0.7854 + 0.3;
+      let at = clamp(uv + vec2<f32>(cos(a), sin(a)) * vec2<f32>(0.22, 0.30), vec2<f32>(0.001), vec2<f32>(0.999));
+      let was = lumaOf(trailAt(vec2<i32>(at * res), resI).rgb);
+      alsoNew += 0.125 * smoothstep(0.03, 0.12, lumaOf(textureSampleLevel(readTexture, u_sampler, at, 0.0).rgb) - was);
+    }
+    flash *= fresh * (1.0 - smoothstep(0.2, 0.5, alsoNew));
+  } else {
+    flash = 0.0;
+  }
 
   // ── Blend: per-channel decay toward the live frame ──
-  var blended = vec4<f32>(mix(previous.rgb, current.rgb, decayRgb), mix(previous.a, current.a, decay));
+  var blended = vec4<f32>(mix(previous.rgb, current.rgb * (1.0 + 2.6 * flash), max(rate, vec3<f32>(0.85 * flash))),
+                          mix(previous.a, current.a, decay));
   let trail = blended;
+
+  // ── Idea (2027-01-01): cooling trails ────────────────────────────
+  // What the trail has over the live picture is light from something that is gone. Its white part cools like a
+  // filament that was switched off: blue goes first, then green. A coloured fringe keeps its colour. Screen only.
+  let left = max(blended.rgb - current.rgb, vec3<f32>(0.0));
+  let white = min(left.r, min(left.g, left.b));
+  blended = vec4<f32>(blended.rgb - white * vec3<f32>(0.0, 0.04, 0.16) / (white + vec3<f32>(1.0, 0.04, 0.16)), blended.a);
 
   // ── Spectral visualization overlay ──
   let midBin = f32(binLo + binHi) / 2.0;
@@ -230,10 +308,11 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
   color = color + streaks;
 
   color = max(color, vec3<f32>(0.0));
-  let display = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+  let display = acesToneMap(color);
   let alpha = clamp(blended.a + energy * 0.1, 0.0, 1.0);
 
-  textureStore(writeTexture, global_id.xy, vec4<f32>(acesToneMap(display), alpha));
+  // Rescue (2027-01-01): `display` is tone mapped already; HEAD sent it through the curve a second time.
+  textureStore(writeTexture, global_id.xy, vec4<f32>(display, alpha));
 
   // Pass-through depth
   let depth = textureSampleLevel(readDepthTexture, non_filtering_sampler, uv, 0.0).r;
@@ -241,5 +320,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
   // Persist blended frame in dataTextureA for next-frame access via dataTextureC
   // A keeps the ungraded trail so grade/vignette/scanlines never compound frame to frame.
-  textureStore(dataTextureA, global_id.xy, vec4<f32>(trail.rgb, max(trail.a, 0.004)));
+  var stored = vec4<f32>(trail.rgb, max(trail.a, 0.004));
+  if (all(global_id.xy == vec2<u32>(0u))) {
+    stored = vec4<f32>(TRAIL_MARK.x, mix(slowBass, bass, 0.06), max(guard * 0.9, onset), TRAIL_MARK.y);
+  }
+  textureStore(dataTextureA, global_id.xy, stored);
 }

@@ -2,7 +2,7 @@
   "id": "aerogel-smoke-hdr",
   "name": "Aerogel Smoke HDR",
   "url": "shaders/aerogel-smoke-hdr.wgsl",
-  "description": "Ethereal aerogel volumetric smoke with HDR bloom enhancement. Silica nanoparticle scattering combines with an HDR bloom kernel that amplifies overbright regions, creating luminous glow around dense scattering zones. Wavelength-dependent Rayleigh extinction reddens the light that passes through while the scattered haze stays blue; a drifting lamp behind the smoke gives the scatter a direction (forward Mie glare, Rayleigh lobe); the HDR bloom now moves energy out of the core instead of adding to it. Idles as a slow autopilot plume when the pointer is not held.",
+  "description": "Ethereal aerogel volumetric smoke with HDR bloom enhancement. Silica nanoparticle scattering combines with an HDR bloom kernel that amplifies overbright regions, creating luminous glow around dense scattering zones. Wavelength-dependent Rayleigh extinction reddens the light that passes through while the scattered haze stays blue; a drifting lamp behind the smoke gives the scatter a direction (forward Mie glare, Rayleigh lobe); the HDR bloom now moves energy out of the core instead of adding to it. The smoke frays into wisps along its flow, now and then (and on a click) a Cherenkov ring flashes in it, and it shows a diffraction corona where it passes the lamp. Idles as a slow autopilot plume when the pointer is not held.",
   "tags": [
     "volumetric",
     "HDR",
